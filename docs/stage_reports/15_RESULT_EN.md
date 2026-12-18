@@ -1859,3 +1859,21 @@ Verification commands and outcomes on the development host
 * `python3 tools/check_dev.py` passed 233 project tests and 60 reference tests. `python3 tools/build_openapi.py --check` passed.
 * `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_foundation` passed 57 tests on PostgreSQL 17. The subsequent focused run `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration.GatewayRegistrationTests -k pdp` passed six cases, including the new packet loss simulation.
 * `npm ci`, `npm run check:portal`, `npm run test:ui` with PostgreSQL and SQLite, and `npm run test:browser` passed.
+
+## PDP recovery after a GoIP output gap
+
+ATREF-002, ATREF-004, ATREF-006, ATREF-007, UI-02. The LINE23 report and the G610 job history from 18 December 2026 show a missing output packet on revision `1d3e374`, schema 62. Configuration succeeded at 22:57 Moscow time. The activation attempt at 22:58 ended with an unknown result after 34.95 seconds. At 23:02 the modem reported home packet registration, packet attachment and inactive IPv4 context 1 without an IP address. That history cannot identify the interrupted command or prove a network rejection.
+
+The [GoIP-1 AT handler](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c) reports `GETCMD` on enqueue. The [output sender](../../research/firmware_analysis/results/g1_ata/annotated/00033280_FUN_00033280.c) increments the counter before it sends each datagram. The [wire specification](../SMS_WIRE_PROTOCOL_SPEC_EN.md) describes the lack of delivery acknowledgements. The [parser](../../goipcore/radio_wire.py) separates a queue receipt from a subsequent modem echo, even without line endings.
+
+* The [worker](../../goipcontrol/native_radio.py) waits up to three seconds for a gap in query output to close. It discards incomplete output and requires a confirmed stop before it can request one new session. The original lease, authorization, binding, gateway session and operation deadline still apply.
+* The [PDP exchange](../../goipcore/packet_data.py) can repeat all checks before the first write. After any write the new session can only read. It checks the context ID, PDP type, APN and state. A modem rejection remains a failure. A lost address reply does not invalidate a confirmed state.
+* The [line panel](../../portal/app.js) and [API](../openapi.json) show the affected command and stage. The diagnostic excludes the APN and raw output. The [operator guide](../GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) explains when to refresh.
+
+Live verification remains open on G610 and M26. After upgrade, check the last automatic result on a home line. Use **Refresh** to compare the active state and IP address with the modem. If a gap occurs, record the step and counters. No live gateway commands were sent during development.
+
+Verification on the development host
+
+* `python3 tools/check_dev.py` passed 237 project tests and 60 reference tests. `python3 tools/build_openapi.py --check` passed. The [unit tests](../../tests/test_packet_data.py) cover queue receipts, APN changes, a different APN on the same active ID, and preservation of an explicit modem error.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_foundation` passed 59 tests on PostgreSQL 17. The subsequent `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration.GatewayRegistrationTests -k pdp` passed all seven [PDP tests](../../tests_postgres/test_gateway_registration.py). Scenarios include late packets, a lost final response, a missing stop confirmation, a second gap, and verification after a lost activation reply.
+* `npm ci --offline`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checks the transport diagnostic next to the confirmed context state.

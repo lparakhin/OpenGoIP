@@ -566,14 +566,124 @@ class GatewayRegistrationTests(PostgresCase):
             [cmd] = receive(7, b'write:AT+CGREG?\r\n+CGREG: 0,1\r\nOK')
             self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
             self.assertEqual(receive(9, b'OK'), ())
+            # A gap does not shorten the modem's activation time limit.
+            worker.radio.runs[int(session)].gap_deadline -= 5
+            self.assertEqual(worker.poll(), [])
             worker.radio.runs[int(session)].deadline -= 170
             self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+            [start] = worker.receive(b'STOP ' + session + b' OK', peer)
+            self.assertEqual(start.split()[0], b'ATSTART')
+            self.assertNotEqual(start.split()[1], session)
+            self.assertEqual(receive(8, b'write:AT+CGACT=1,1\r\nOK'), ())
+            session = start.split()[1]
+            [cmd] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for count, (expected, output) in enumerate([
+                (b'AT+CGREG?', b'+CGREG: 0,1'), (b'AT+CGATT?', b'+CGATT: 1'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"'),
+                (b'AT+CGACT?', b'+CGACT: 1,1'), (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.1.1.1'),
+            ], 1):
+                self.assertEqual(cmd.split()[2], expected)
+                [cmd] = receive(count, b'write:' + expected + b'\r\n' + output + b'\r\nOK')
+            self.assertEqual(cmd, b'ATSTOP ' + session + b' fixture-sms-key')
             worker.receive(b'STOP ' + session + b' OK', peer)
             result = admin.get(f'/api/v1/lines/{line}/radio').json()['pdp_defaults']
-            self.assertIn('missing packets', result['reason'])
+            self.assertIn('missing packets (expected 8, received 9)', result['reason'])
+            self.assertIn('confirmed active', result['reason'])
+            self.assertFalse(result['busy'])
             other = NativeSms(self.settings, worker.key)
             other.check_at = 0
             self.assertEqual(other.poll(), [])
+
+    def test_pdp_g610_missing_packets_during_manual_change(self):
+        registration = [(b'AT+CGREG?', b'+CGREG: 0,1'), (b'AT+CGATT?', b'+CGATT: 1')]
+        settings = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"'),
+                    (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","private.apn"'), (b'AT+CGACT?', b'+CGACT: 1,0')]
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
+            worker.check_at = float('inf')
+            path = f'lines/{line}/radio'
+
+            def receive(count, data):
+                return worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                                      b';id:fixture-line;password:fixture-sms-key;receive:' + data, peer)
+
+            def answer(cmd, steps):
+                for count, (expected, output) in enumerate(steps, 1):
+                    self.assertEqual(cmd.split()[2], expected)
+                    [cmd] = receive(count, b'write:' + expected + b'\r\n' + output + b'\r\nOK')
+                return cmd
+
+            for stage in ('verification', 'preflight', 'second_gap', 'no_stop', 'readback_gap', 'lost_final'):
+                with self.subTest(stage=stage):
+                    read = exchange({'action': 'read'}, [(c, x + b'\r\nOK') for c, x in registration + settings])
+                    job = write(path, dict(target='pdp', action='apply', mode='activate', cid=1,
+                                           snapshot=read['operations'][0]['id']), expected=202)
+                    [(start, _)] = worker.poll()
+                    session = start.split()[1]
+                    [cmd] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                    if stage in ('verification', 'readback_gap'):
+                        cmd = answer(cmd, settings)
+                        self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
+                        [cmd] = receive(4, b'write:AT+CGACT=1,1\r\nOK')
+                        self.assertEqual(cmd.split()[2], b'AT+CGREG?')
+                        self.assertEqual(receive(6, b'OK'), ())
+                    elif stage == 'lost_final':
+                        self.assertEqual(receive(1, b'write:AT+CGDCONT=?\r\n+CGDCONT: (1-3),"IP"\r\n'), ())
+                    else:
+                        self.assertEqual(receive(2, b'OK'), ())
+                    run = worker.radio.runs[int(session)]
+                    self.assertEqual(worker.poll(), [])
+                    if stage == 'lost_final':
+                        run.deadline -= 31
+                    else:
+                        run.gap_deadline -= 5
+                    self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+                    if stage == 'no_stop':
+                        run.deadline -= 5
+                        self.assertEqual(worker.poll(), [])
+                    else:
+                        [start] = worker.receive(b'STOP ' + session + b' OK', peer)
+                        self.assertNotEqual(start.split()[1], session)
+                        session = start.split()[1]
+                        [cmd] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                        if stage == 'verification':
+                            # The new session sees CID 1 inactive twice. Never send another activation.
+                            cmd = answer(cmd, registration + settings + settings[1:])
+                        elif stage == 'preflight':
+                            # No write had been sent. A complete new preflight permits exactly one.
+                            cmd = answer(cmd, settings)
+                            self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
+                            [cmd] = receive(4, b'write:AT+CGACT=1,1\r\nOK')
+                            for count, (expected, output) in enumerate(registration + [
+                                settings[1], (b'AT+CGACT?', b'+CGACT: 1,1'), (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.0.0.2')
+                            ], 5):
+                                self.assertEqual(cmd.split()[2], expected)
+                                [cmd] = receive(count, b'write:' + expected + b'\r\n' + output + b'\r\nOK')
+                        else:
+                            [cmd] = receive(150, b'OK')
+                        self.assertEqual(cmd, b'ATSTOP ' + session + b' fixture-sms-key')
+                        self.assertEqual(worker.receive(b'STOP ' + session + b' OK', peer), ())
+                    result = admin.get('/api/v1/' + path).json()['operations'][0]
+                    self.assertEqual(result['id'], job['job_id'])
+                    self.assertNotIn('private.apn', result['reason'])
+                    if stage in ('verification', 'preflight'):
+                        observation = result['observation']
+                        self.assertIn('PDP ' + stage, observation['transport_note'])
+                        self.assertNotIn('private.apn', observation['transport_note'])
+                        self.assertEqual(observation['contexts'][0]['active'], stage == 'preflight')
+                        self.assertEqual(result['status'], 'succeeded' if stage == 'preflight' else 'unknown')
+                    elif stage == 'readback_gap':
+                        self.assertEqual(result['status'], 'unknown')
+                        self.assertIn('PDP verification', result['reason'])
+                        self.assertIn('PDP readback', result['reason'])
+                        self.assertIn('unconfirmed', result['reason'])
+                    else:
+                        self.assertEqual(result['status'], 'failed')
+                        self.assertIn('No PDP change was sent', result['reason'])
+                        if stage == 'lost_final':
+                            self.assertIn('incomplete response', result['reason'])
+                    self.assertFalse(worker.radio.runs)
 
     def test_pdp_roaming_requires_assignment_opt_in_and_aborts_on_sim_change(self):
         with self.client() as admin:

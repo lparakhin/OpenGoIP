@@ -295,6 +295,7 @@ try {
     const observation=request.target==='pdp'?{
       packet_registration:5,attached:true,contexts_complete:true,warnings:[],supported:{1:['IP'],2:['IP','IPV6']},
       ...(packetDenied?{packet_registration:3,attached:false,cause_type:0,reject_cause:14}:{}),
+      ...(request.mode==='activate'?{transport_note:'PDP change · AT+CGACT · missing packets (expected 8, received 9). Requested a new session to check the settings.'}:{}),
       contexts:[{cid:1,pdp_type:'IP',apn:pdpApn,active:request.mode==='activate',
         addresses:request.mode==='activate'?['10.0.0.4']:[]},
         ...(request.mode==='activate'?[{cid:2,pdp_type:'IP',apn:'',active:true,addresses:[],
@@ -629,6 +630,7 @@ try {
   assert.ok(!await pdpSwitch.isChecked()&&await pdpSwitch.isDisabled());
   finishRadio();
   await pdp.getByText('10.0.0.4',{exact:true}).waitFor();
+  await pdp.getByText(/PDP change · AT\+CGACT · missing packets/).waitFor();
   const second=pdp.locator('.pdp-context').filter({hasText:'Context 2'});
   await second.getByText('Configured IP · CGDCONT',{exact:true}).waitFor();
   await second.getByText('10.20.30.40',{exact:true}).waitFor();

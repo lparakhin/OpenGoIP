@@ -18,6 +18,8 @@ The portal checks each G610 and M26 USSD reply for menu options and input prompt
 
 Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on G610 and M26 GoIP-1 lines. The portal reads packet registration and attach status, edits APNs and switches individual PDP contexts. A field report shows an assigned IPv4 address on M26. Schema 63 adds automatic activation of context 1 at home, optional roaming and a persistent manual switch-off for the current assignment. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-ipv4-on-g610-and-m26) for simulated tests and pending hardware checks.
 
+The [PDP worker](stage_reports/15_RESULT_EN.md#pdp-recovery-after-a-goip-output-gap) can request one fresh report after an incomplete AT response. It never repeats a change after a lost reply. The line panel shows which command lost data. This change uses schema 63.
+
 Schema 62 adds an administrator warning for [SMS queue failures](INTEGRATIONS_EN.md#integration-history). The installer detects an existing PPTP socket before it validates device networks. The SMS Server reports unreadable credentials in **Device connections**.
 
 The native SMS Server uses schema 61 to [check roaming](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) once per continuous registration on idle G610 and M26 lines. See the [stage report](stage_reports/15_RESULT_EN.md#one-roaming-check-per-registration) for coverage and limits.

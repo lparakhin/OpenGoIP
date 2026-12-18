@@ -19,6 +19,7 @@ from .sms_lab import Admission, admitted_session
 KEEPALIVE_SECONDS = 5
 SESSION_SECONDS = 270
 OUTPUT_WINDOW = 128
+PDP_REORDER_SECONDS = 3
 MAX_LINES = 128
 SETTING_QUERIES = ('AT+COPS?', 'AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?', 'AT+QENG?', 'AT+QLOCKF=?')
 BCCH_REGISTRATION_REQUIRED = 'BCCH selection requires a current GSM registration report.'
@@ -143,6 +144,8 @@ class Run:
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
     pdp: packet_data.Exchange | None = None
     pdp_tail: bytes = field(default=b'', repr=False)
+    gap_deadline: float | None = None
+    pdp_interruption: str | None = None
 
     def packet(self, verb, command=None):
         ident = self.command_id if verb == b'ATCMD' else self.session_id
@@ -252,6 +255,15 @@ class NativeRadio:
 
     def finalize(self, db, run, outcome, reason):
         self.runs.pop(run.session_id, None)
+        if run.pdp:
+            if run.pdp.rejection and run.pdp.rejection not in reason:
+                # Failure of the follow-up read cannot undo a modem error.
+                outcome, reason = 'failed', f'{run.pdp.rejection} {reason}'
+            if run.pdp.verify and not run.observation and not run.pdp.rejection:
+                outcome = 'unknown'
+            note = run.pdp.report.get('transport_note')
+            if note and (run.job_id is None or not run.observation):
+                reason = f'{note} {reason}'
         if run.job_id is None:
             if run.pdp:
                 pdp_defaults.finish(db, run, reason)
@@ -281,6 +293,51 @@ class NativeRadio:
         run.outcome = outcome, reason
         run.deadline = monotonic() + 4
         return (run.packet(b'ATSTOP'),)
+
+    def interrupt_pdp(self, run, received=None):
+        """Do not interpret data beyond a gap, even if it ends in OK."""
+        pdp = run.pdp
+        detail = pdp.interruption(run.command, run.next_count, received)
+        if run.command.startswith(packet_data.ADDRESS_QUERY):
+            # The state is already verified. Only the optional IP is missing.
+            outcome = pdp.address_timeout(run.command)
+            if received is not None:
+                pdp.report['transport_note'] = (pdp.report.get('transport_note', '') + ' ' + detail).strip()
+            run.observation = {**pdp.report, '_sms_epoch': run.epoch}
+            return self.close(run, *outcome)
+        # A new AT session needs a positive STOP acknowledgement. Never
+        # extend the original attempt deadline or reopen a second time.
+        if not pdp.recovered:
+            run.pdp_interruption = detail
+        if pdp.rejection:
+            return self.close(run, 'failed', f'{pdp.rejection} {detail}')
+        if pdp.write or pdp.verify:
+            return self.close(run, 'unknown', detail + ' The change is unconfirmed. Refresh packet data.')
+        if pdp.preflight or pdp.automatic:
+            return self.close(run, 'failed', detail + ' No PDP change was sent.')
+        return self.close(run, 'unknown', detail + ' Refresh packet data.')
+
+    def recover_pdp(self, db, run):
+        now = monotonic()
+        # A fresh preflight must still leave time for the original command.
+        budget = 190 if not run.pdp.write and (run.pdp.automatic or run.pdp.preflight) else 35
+        if run.end - now < budget:
+            return self.finalize(db, run, *run.outcome)
+        session_id = new_id(db)
+        if run.job_id is None:
+            moved = db.execute(
+                'UPDATE line_pdp_defaults SET session_id=? WHERE line_id=? AND session_id=? '
+                'AND lease_until>clock_timestamp() AND enabled',
+                (session_id, run.admission.line_id, run.session_id),
+            )
+            if not moved.rowcount:
+                return self.finalize(db, run, *run.outcome)
+        pdp = run.pdp.recovery(run.pdp_interruption)
+        fresh = Run(run.job_id, run.attempt_id, run.admission, run.session_key, run.peer, run.epoch,
+                    session_id, run.request, pdp.commands, run.end, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
+        self.runs.pop(run.session_id)
+        self.runs[session_id] = fresh
+        return (fresh.packet(b'ATSTART'),)
 
     def fail(self, db, run, outcome, reason):
         if run.format_changed and run.command != 'AT+COPS=3,0' and monotonic() + 12 < run.end:
@@ -393,6 +450,8 @@ class NativeRadio:
             return self.output(db, run, int(event[2]), event[5])
         verb, _, status = reply.groups()
         if verb == b'STOP' and status == b'OK' and run.phase == 'closing':
+            if run.pdp_interruption:
+                return self.recover_pdp(db, run)
             return self.finalize(db, run, *run.outcome)
         if verb == b'ATSTART' and status == b'OK' and run.phase == 'starting':
             return self.step(db, run)
@@ -439,11 +498,18 @@ class NativeRadio:
         if count < run.next_count:
             return ()
         if count - run.next_count >= OUTPUT_WINDOW:
+            if run.pdp and run.phase == 'command':
+                return self.interrupt_pdp(run, count)
             return self.fail(db, run, 'unknown', 'The modem output has missing packets.')
         run.pending.setdefault(count, payload)
+        if run.pdp and count > run.next_count and run.gap_deadline is None:
+            run.gap_deadline = monotonic() + PDP_REORDER_SECONDS
         while run.next_count in run.pending:
             fragment = run.pending.pop(run.next_count)
             run.next_count += 1
+            if run.pdp:
+                run.gap_deadline = (monotonic() + PDP_REORDER_SECONDS
+                                    if run.pending and run.next_count not in run.pending else None)
             if run.toolkit:
                 packets = run.toolkit.output(self, db, run, fragment)
                 if packets:
@@ -523,19 +589,19 @@ class NativeRadio:
         now = monotonic()
         for run in tuple(self.runs.values()):
             interactive = run.phase in ('waiting', 'prompt')
-            if now < run.deadline and not interactive and (run.phase != 'command' or now < run.keepalive):
+            # A slow change can still be running in the modem. Only shorten
+            # the wait for missing output on queries, never on a write.
+            gap = (run.phase == 'command' and run.pdp and run.command != run.pdp.write
+                   and run.gap_deadline is not None and now >= run.gap_deadline)
+            if not gap and now < run.deadline and not interactive and (run.phase != 'command' or now < run.keepalive):
                 continue
             if not self.still_admitted(db, run):
                 self.finalize(db, run, 'unknown', 'The SMS Server session or job authorization changed.')
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
-            elif (now >= run.deadline and run.phase == 'command' and run.pdp
-                  and run.command.startswith(packet_data.ADDRESS_QUERY)):
-                # CGACT? has already completed. Preserve its result even if the
-                # optional address query receives no reply.
-                outcome = run.pdp.address_timeout(run.command)
-                run.observation = {**run.pdp.report, '_sms_epoch': run.epoch}
-                outgoing.extend((packet, run.peer) for packet in self.close(run, *outcome))
+            elif (gap or now >= run.deadline) and run.phase == 'command' and run.pdp:
+                packets = self.interrupt_pdp(run, min(run.pending, default=None))
+                outgoing.extend((packet, run.peer) for packet in packets)
             elif now >= run.deadline:
                 packets = (run.toolkit.close(self, db, run, 'unknown', self.timeout_reason(run))
                            if run.toolkit else self.fail(db, run, 'unknown', self.timeout_reason(run)))

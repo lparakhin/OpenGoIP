@@ -189,6 +189,10 @@ Use **Refresh** to check an active context without changing it. The [Fibocom G60
 
 The worker checks the definition and state before a change. It sends `AT+CGACT=1,<cid>` or `AT+CGACT=0,<cid>` only for the selected context. It then reads the state again. If the modem still reports the previous state after `OK`, the worker can repeat the read once. Missing packets or a timeout cannot trigger a second write. No command starts a data call or routes traffic. An active context alone cannot prove Internet access.
 
+If packets arrive out of order during a query, the worker waits up to three seconds for the missing packet within the command deadline. A gap during activation does not shorten the activation timeout. The portal identifies the affected step and command. When a later packet reveals a gap, it also shows the expected and received sequence numbers.
+
+After an incomplete response, the gateway must confirm the end of the AT session before the worker can open one replacement session. The same SIM assignment, authorization and time limits apply. If the interruption occurred before a change, the worker checks all prerequisites again. If the worker already sent a change, it can only read the settings. A second interruption ends the attempt. If the result stays unknown, use **Refresh** to check the selected context. An error during the optional address query does not invalidate a confirmed context state.
+
 The command reference is [3GPP TS 27.007 V16.10.0](https://www.etsi.org/deliver/etsi_ts/127000_127099/127007/16.10.00_60/ts_127007v161000p.pdf), sections 9.2, 10.1.1, 10.1.9, 10.1.10, 10.1.14 and 10.1.20. The [Fibocom G600 manual V1.2.6](../research/modems/documents/Fibocom_G600_AT_manual.pdf), sections 9.1.4 and 14.2.2 through 14.2.8, gives example replies and time limits. Verify the supported operations on each G610 and M26 RSIM build.
 
 ## 6. What to ask for to close the documentation gaps
