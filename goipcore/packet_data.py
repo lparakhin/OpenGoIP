@@ -1,0 +1,261 @@
+"""Bounded 3GPP TS 27.007 packet domain queries and single-context changes."""
+
+from collections import deque
+import ipaddress
+import re
+
+
+TYPES = ('IP', 'IPV6', 'IPV4V6')
+LABEL = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+APN = re.compile(rf'{LABEL}(?:\.{LABEL})*')
+REGISTRATION = 'AT+CGREG?'
+ATTACH = 'AT+CGATT?'
+CAPABILITIES = 'AT+CGDCONT=?'
+DEFINITIONS = 'AT+CGDCONT?'
+STATES = 'AT+CGACT?'
+ADDRESSES = 'AT+CGPADDR'
+PREFIXES = {cmd: (cmd[2:].rstrip('=?') + ':',)
+            for cmd in (REGISTRATION, ATTACH, CAPABILITIES, DEFINITIONS, STATES, ADDRESSES)}
+# TS 27.007 section 9.2. These are command errors, independent of CGREG status.
+PDP_ERRORS = {
+    30: 'No network service', 31: 'Network timeout', 107: 'GPRS services not allowed',
+    111: 'PLMN not allowed', 113: 'Roaming not allowed in this location area',
+    114: 'GPRS services not allowed on this network', 127: 'Missing or unknown APN',
+    132: 'Service option not supported', 133: 'Service option not subscribed',
+    134: 'Service option temporarily out of order', 143: 'Unknown PDP context',
+    148: 'Unspecified GPRS error', 149: 'PDP authentication failure',
+}
+
+
+def definition(request):
+    return f'AT+CGDCONT={request["cid"]},"{request["pdp_type"]}","{request["apn"]}"'
+
+
+def validate(request):
+    keys = {'target', 'action'}
+    invalid = 'Invalid packet data operation.'
+    if request.get('target') != 'pdp':
+        return invalid
+    if request.get('action') == 'read':
+        return None if set(request) == keys else invalid
+    mode = request.get('mode')
+    if request.get('action') != 'apply' or mode not in ('configure', 'activate', 'deactivate'):
+        return invalid
+    keys.update(('mode', 'cid', 'snapshot'))
+    cid = request.get('cid')
+    if type(cid) is not int or not 1 <= cid <= 255:
+        return 'Select a valid PDP context ID.'
+    if not isinstance(request.get('snapshot'), str) or not re.fullmatch('[a-f0-9]{32}', request['snapshot']):
+        return 'Refresh the packet data settings first.'
+    if mode == 'configure':
+        keys.update(('apn', 'pdp_type'))
+        apn = request.get('apn')
+        if request.get('pdp_type') not in TYPES:
+            return 'Select a supported PDP type.'
+        if not isinstance(apn, str) or (apn and not APN.fullmatch(apn)):
+            return 'Use letters, digits and internal hyphens in each APN label. Separate labels with dots.'
+        if len(definition(request)) > 64:
+            return 'The APN is too long for the GoIP command.'
+    return None if set(request) == keys else invalid
+
+
+def context(report, cid):
+    return next((item for item in report.get('contexts', []) if item['cid'] == cid), None)
+
+
+def identity(item):
+    # The assigned IP address can change while the context stays active.
+    return (item['pdp_type'], item['apn']) if item else None
+
+
+def change_issue(request, report):
+    if not report.get('contexts_complete'):
+        return 'Refresh the PDP context definitions and states.'
+    cid = request['cid']
+    current = context(report, cid)
+    if current and current['active'] is None:
+        return 'The modem did not confirm the PDP state.'
+    if request['mode'] == 'configure':
+        if current and current['active']:
+            return 'Deactivate the context before changing the APN or PDP type.'
+        if request['pdp_type'] not in report['supported'].get(str(cid), []):
+            return 'The modem did not report this PDP type for the selected context.'
+    elif not current or current['pdp_type'] not in TYPES:
+        return 'Select a defined IP context.'
+    elif current['active'] == (request['mode'] == 'activate'):
+        return 'The PDP context is already in the requested state.'
+    return None
+
+
+def number(value, lower=0, upper=255):
+    if not re.fullmatch('[0-9]{1,3}', value) or not lower <= int(value) <= upper:
+        raise ValueError
+    return int(value)
+
+
+def capabilities(values):
+    result = {}
+    for value in values:
+        match = re.fullmatch(r'\(([0-9,\s-]+)\)\s*,\s*(\([^()]+\)|"[^"]+")\s*(?:,.*)?', value)
+        if not match:
+            raise ValueError
+        types = {s.strip().upper() for s in match[2].strip('()').split(',')}
+        types = [item for item in TYPES if f'"{item}"' in types]
+        for bounds in match[1].split(','):
+            start, separator, end = bounds.partition('-')
+            first = number(start.strip())
+            last = number(end.strip(), first) if separator else first
+            for cid in range(max(first, 1), last + 1):
+                if types:
+                    supported = result.get(str(cid), []) + types
+                    result[str(cid)] = [item for item in TYPES if item in supported]
+    if not result:
+        raise ValueError
+    return result
+
+
+def addresses(value):
+    result = []
+    for raw in value.split(','):
+        text = raw.strip().strip('"')
+        if not text:
+            continue
+        if not re.fullmatch('[0-9a-fA-F.:]+', text):
+            raise ValueError
+        if text.count('.') == 15:
+            text = bytes(number(part) for part in text.split('.'))
+        address = ipaddress.ip_address(text)
+        if not address.is_unspecified:
+            result.append(str(address))
+    return result
+
+
+def rows(command, values):
+    result = {}
+    for value in values:
+        ident, _, rest = value.partition(',')
+        cid = number(ident.strip(), 1)
+        if cid in result:
+            raise ValueError
+        if command == DEFINITIONS:
+            match = re.fullmatch(r'\s*"([a-zA-Z0-9-]{1,16})"\s*(?:,\s*(?:"([^"]{0,100})")?\s*(?:,.*)?)?', rest)
+            if not match or (match[2] and not APN.fullmatch(match[2])):
+                raise ValueError
+            result[cid] = {'pdp_type': match[1].upper(), 'apn': match[2] or ''}
+        elif command == STATES:
+            result[cid] = bool(number(rest.strip(), 0, 1))
+        else:
+            result[cid] = addresses(rest)
+    return result
+
+
+def registration(values):
+    # A one-field unsolicited indication is not a reply to the query.
+    replies = [v for v in values if re.match(r'[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*(?:,|$)', v)]
+    if len(replies) != 1:
+        raise ValueError
+    fields = [part.strip() for part in replies[0].split(',')]
+    mode, stat = number(fields[0], 0, 5), number(fields[1], 0, 11)
+    result = {'packet_registration': stat}
+    # The routing area code precedes the GMM cause fields in +CGREG.
+    if mode in (3, 5) and stat == 3 and len(fields) >= 8 and fields[6] and fields[7]:
+        result.update(cause_type=number(fields[6], 0, 1), reject_cause=number(fields[7]))
+    return result
+
+
+class Exchange:
+    """Read once, or check the CID again before one write and verify the result."""
+
+    def __init__(self, request, previous=None):
+        if issue := validate(request):
+            raise ValueError(issue)
+        self.request = request
+        self.previous = previous
+        self.preflight = request['action'] == 'apply'
+        self.commands = deque(() if self.preflight else (REGISTRATION, ATTACH))
+        self.commands.extend((CAPABILITIES, DEFINITIONS, STATES))
+        self.report = {'supported': {}, 'warnings': []}
+        self.results = {}
+        self.write = None
+        self.rejection = None
+
+    def parse(self, command, lines):
+        values = [line.partition(':')[2].strip() for line in lines]
+        if command == REGISTRATION:
+            self.report.update(registration(values))
+        elif command == ATTACH:
+            value, = values
+            self.report['attached'] = bool(number(value, 0, 1))
+        elif command == CAPABILITIES:
+            self.report['supported'] = capabilities(values)
+        else:
+            self.results[command] = rows(command, values)
+
+    def contexts(self):
+        definitions = self.results.get(DEFINITIONS, {})
+        states = self.results.get(STATES, {})
+        ips = self.results.get(ADDRESSES, {})
+        self.report['contexts_complete'] = DEFINITIONS in self.results and STATES in self.results
+        self.report['contexts'] = [
+            {'cid': cid, 'active': states.get(cid), 'addresses': ips.get(cid, []) if states.get(cid) else [],
+             **definitions.get(cid, {'apn': None, 'pdp_type': None})}
+            for cid in sorted(definitions.keys() | states.keys())
+        ]
+
+    def prepare(self):
+        cid = self.request['cid']
+        if issue := change_issue(self.request, self.report):
+            return 'failed', issue
+        if identity(context(self.previous, cid)) != identity(context(self.report, cid)):
+            return 'failed', 'The PDP context changed. Refresh packet data before trying again.'
+        mode = self.request['mode']
+        self.write = (definition(self.request) if mode == 'configure'
+                      else f'AT+CGACT={int(mode == "activate")},{cid}')
+        self.commands.append(self.write)
+        self.preflight = False
+        return None
+
+    def finish(self):
+        if self.rejection:
+            return 'failed', self.rejection
+        if not self.write:
+            if not self.report['contexts_complete']:
+                return 'failed', 'The modem did not report all PDP settings.'
+            return 'succeeded', 'The modem reported its PDP settings.'
+        item = context(self.report, self.request['cid'])
+        if item and self.report['contexts_complete']:
+            if self.request['mode'] == 'configure':
+                if (item['pdp_type'] == self.request['pdp_type'] and item['active'] is False
+                        and item['apn'].lower() == self.request['apn'].lower()):
+                    return 'succeeded', 'The modem confirmed the APN and PDP type.'
+            elif (item['active'] is (self.request['mode'] == 'activate')
+                  and identity(item) == identity(context(self.previous, item['cid']))):
+                return 'succeeded', 'The modem confirmed the PDP state.'
+        return 'unknown', 'The modem did not confirm the change. Refresh packet data.'
+
+    def reply(self, command, lines, error=None):
+        if command == self.write:
+            if error is not None:
+                code = re.fullmatch(r'\+CME ERROR:\s*([0-9]{1,5})', error)
+                self.rejection = 'The modem rejected the PDP command.'
+                if code:
+                    number = int(code[1])
+                    self.rejection += f' +CME ERROR {number}.'
+                    if number in PDP_ERRORS:
+                        self.rejection += f' {PDP_ERRORS[number]}.'
+            self.results.clear()
+            self.commands.extend((REGISTRATION, ATTACH, DEFINITIONS, STATES))
+            return None
+        try:
+            if error is not None:
+                raise ValueError
+            self.parse(command, lines)
+        except ValueError:
+            self.report['warnings'].append(command + (f' ({error})' if error else ''))
+        if self.commands:
+            return None
+        if command == STATES and not self.preflight and any(self.results.get(STATES, {}).values()):
+            self.commands.append(ADDRESSES)
+            return None
+        self.contexts()
+        return self.prepare() if self.preflight else self.finish()

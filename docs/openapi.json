@@ -13744,7 +13744,7 @@
       },
       "post": {
         "summary": "Queue a GoIP-1 radio operation",
-        "description": "Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. The gateway must confirm the assigned SIM in a current SMS Server report. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
+        "description": "Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. The gateway must confirm the assigned SIM in a current SMS Server report. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26. PDP changes require a current snapshot. Configure only inactive or unused contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
         "responses": {
           "200": {
             "description": "Success",
@@ -33926,6 +33926,109 @@
             "type": "object",
             "properties": {
               "target": {
+                "const": "pdp"
+              },
+              "action": {
+                "const": "read"
+              }
+            },
+            "required": [
+              "target",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "const": "pdp"
+              },
+              "action": {
+                "const": "apply"
+              },
+              "cid": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 255
+              },
+              "snapshot": {
+                "type": "string",
+                "maxLength": 32,
+                "description": "ID of the latest successful PDP operation in this SIM session.",
+                "pattern": "^[0-9a-f]{32}$",
+                "minLength": 1
+              },
+              "mode": {
+                "enum": [
+                  "activate",
+                  "deactivate"
+                ]
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "cid",
+              "snapshot",
+              "mode"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "const": "pdp"
+              },
+              "action": {
+                "const": "apply"
+              },
+              "cid": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 255
+              },
+              "snapshot": {
+                "type": "string",
+                "maxLength": 32,
+                "description": "ID of the latest successful PDP operation in this SIM session.",
+                "pattern": "^[0-9a-f]{32}$",
+                "minLength": 1
+              },
+              "mode": {
+                "const": "configure"
+              },
+              "pdp_type": {
+                "enum": [
+                  "IP",
+                  "IPV6",
+                  "IPV4V6"
+                ]
+              },
+              "apn": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "Empty selects the network default. The encoded AT command must fit in 64 bytes.",
+                "minLength": 0,
+                "pattern": "^(?:[a-zA-Z0-9]+(?:-+[a-zA-Z0-9]+|\\.[a-zA-Z0-9]+)*)?$"
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "cid",
+              "snapshot",
+              "mode",
+              "pdp_type",
+              "apn"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
                 "type": "string",
                 "enum": [
                   "operator",
@@ -34047,7 +34150,7 @@
               0,
               1
             ],
-            "description": "0 for MM, 1 for manufacturer-specific."
+            "description": "0 for MM or GMM, 1 for manufacturer-specific."
           },
           "reject_cause": {
             "type": "integer",
@@ -34064,6 +34167,82 @@
       "RadioObservation": {
         "type": "object",
         "properties": {
+          "packet_registration": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11,
+            "description": "CGREG status. 1 indicates home and 5 indicates roaming."
+          },
+          "attached": {
+            "type": "boolean"
+          },
+          "contexts_complete": {
+            "type": "boolean"
+          },
+          "supported": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "IP",
+                  "IPV6",
+                  "IPV4V6"
+                ]
+              }
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 256,
+              "description": ""
+            }
+          },
+          "contexts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cid": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 255
+                },
+                "pdp_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "apn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "active": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "addresses": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "description": ""
+                  }
+                }
+              },
+              "required": [
+                "cid",
+                "addresses"
+              ]
+            }
+          },
           "mode": {
             "type": "string",
             "enum": [
@@ -34101,7 +34280,7 @@
               0,
               1
             ],
-            "description": "0 for MM, 1 for manufacturer-specific."
+            "description": "0 for MM or GMM, 1 for manufacturer-specific."
           },
           "reject_cause": {
             "type": "integer",

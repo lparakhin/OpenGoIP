@@ -154,6 +154,29 @@ The native list functions on [GoIP-1](../research/firmware_analysis/results/g1_a
 
 [QuecCell V1.1](../research/modems/documents/Quectel_GSM_QuecCell_V1_1.pdf) sections 2.1.2, 2.1.3 and 3.3 describe the serving record, groups of ten neighbour fields and the lock status. The GoIP-1 firmware sends `AT+QLOCKF=1,2,<arfcn>`. The manual documents band selectors 0 and 1. OpenGoIP uses 2 only if `AT+QLOCKF=?` advertises it. With 0 and 1 both available, ARFCN 512 through 810 can refer to DCS 1800 or PCS 1900. Without an unambiguous selector the worker stops before it writes. Live M26 RSIM responses still need verification.
 
+### Packet data and GPRS
+
+Open **GoIP lines**, select the line, and expand **Packet data / GPRS**. The same administrator, gateway profile and SIM checks apply. The gateway must confirm the assigned SIM. You can read packet settings before voice registration.
+
+The portal requests one report when you expand the section. **Refresh** requests another report. The time next to **Modem** identifies the last report. Checks of job progress on the server do not start periodic PDP queries.
+
+| Field | Modem command | Interpretation |
+|---|---|---|
+| GPRS login | `AT+CGREG?` | Status 1 means home registration. Status 5 means roaming. Status 3 means registration denied. Check the GMM or manufacturer cause if available. |
+| GPRS attach | `AT+CGATT?` | 1 means attached to the packet service. 0 means detached. |
+| Context ID, PDP type, APN | `AT+CGDCONT?` | Each context has its own definition. `AT+CGDCONT=?` gives the IDs and types available for edits. |
+| Context switch | `AT+CGACT?` | 1 means active. 0 means inactive. An unknown state disables the switch. |
+| IP address | `AT+CGPADDR` | Only active contexts show addresses. The portal omits unspecified addresses such as `0.0.0.0`. |
+
+1. Select **Edit APN and PDP type** on an inactive context. To create a context, select **Add PDP context** and an unused ID from the modem list.
+2. Select IPv4, IPv6 or IPv4v6 from the types the modem reports. Enter an APN or leave the field empty to request the network default. Select **Save APN**. This sends `AT+CGDCONT=<cid>,"<type>","<apn>"`. The GoIP command limit is 64 ASCII bytes including the command and quotes.
+3. Use the context switch to activate or deactivate this ID. Activation can incur operator charges, especially while roaming. The modem can attach automatically. Deactivating one context leaves other contexts and the attach setting alone.
+4. Wait for confirmation. Activation can take 150 seconds. If the result is unknown, select **Refresh** before you decide whether to try again. A modem error alone cannot establish that the network denied registration.
+
+The worker checks the definition and state before a change. It sends `AT+CGACT=1,<cid>` or `AT+CGACT=0,<cid>` only for the selected context. It then reads the state again. No command starts a data call or routes traffic. An active context alone cannot prove Internet access.
+
+The command reference is [3GPP TS 27.007 V16.10.0](https://www.etsi.org/deliver/etsi_ts/127000_127099/127007/16.10.00_60/ts_127007v161000p.pdf), sections 9.2, 10.1.1, 10.1.9, 10.1.10, 10.1.14 and 10.1.20. The [Fibocom G600 manual V1.2.6](../research/modems/documents/Fibocom_G600_AT_manual.pdf), sections 9.1.4 and 14.2.2 through 14.2.8, gives example replies and time limits. Verify the supported operations on each G610 and M26 RSIM build.
+
 ## 6. What to ask for to close the documentation gaps
 
 A list of documents has been prepared; no requests have been sent to manufacturers:

@@ -141,7 +141,19 @@ radio_target = {'type': 'string', 'enum': ['operator', 'bcch']}
 radio_channel = {'type': 'integer', 'minimum': 0, 'maximum': 1023}
 radio_value = {'anyOf': [plmn_field, radio_channel, {'type': 'null'}]}
 radio_apply = {'action': {'const': 'apply'}}
+pdp_target = {'target': {'const': 'pdp'}}
+pdp_cid = {'type': 'integer', 'minimum': 1, 'maximum': 255}
+pdp_types = {'enum': ['IP', 'IPV6', 'IPV4V6']}
+pdp_change = {**pdp_target, **radio_apply, 'cid': pdp_cid,
+              'snapshot': string('ID of the latest successful PDP operation in this SIM session.',
+                                 limit=32, pattern='^[0-9a-f]{32}$')}
 radio_request = [
+    request({**pdp_target, 'action': {'const': 'read'}}, ('target', 'action')),
+    request({**pdp_change, 'mode': {'enum': ['activate', 'deactivate']}}, (*pdp_change, 'mode')),
+    request({**pdp_change, 'mode': {'const': 'configure'}, 'pdp_type': pdp_types,
+             'apn': string('Empty selects the network default. The encoded AT command must fit in 64 bytes.',
+                           limit=64, minLength=0, pattern=r'^(?:[a-zA-Z0-9]+(?:-+[a-zA-Z0-9]+|\.[a-zA-Z0-9]+)*)?$')},
+            (*pdp_change, 'mode', 'pdp_type', 'apn')),
     request({'target': radio_target, 'action': {'enum': ['scan', 'read']}}, ('target', 'action')),
     request({'target': radio_target, **radio_apply, 'mode': {'const': 'auto'}}, ('target', 'action', 'mode')),
     *[request({'target': {'const': target}, **radio_apply, 'mode': {'const': 'manual'}, 'value': shape},
@@ -152,13 +164,23 @@ for shape in radio_request:
     shape['additionalProperties'] = False
 schemas['RadioRequest'] = {'oneOf': radio_request}
 radio_cause = {
-    'cause_type': {'type': 'integer', 'enum': [0, 1], 'description': '0 for MM, 1 for manufacturer-specific.'},
+    'cause_type': {'type': 'integer', 'enum': [0, 1], 'description': '0 for MM or GMM, 1 for manufacturer-specific.'},
     'reject_cause': {'type': 'integer', 'minimum': 0, 'maximum': 255},
 }
 schemas['RegistrationReject'] = request({
     'source': {'const': 'CREG'}, 'stat': {'const': 3}, 'observed_at': string(format='date-time'), **radio_cause,
 }, ('source', 'stat', 'observed_at'))
 schemas['RadioObservation'] = request({
+    'packet_registration': {'type': 'integer', 'minimum': 0, 'maximum': 11,
+                            'description': 'CGREG status. 1 indicates home and 5 indicates roaming.'},
+    'attached': {'type': 'boolean'},
+    'contexts_complete': {'type': 'boolean'},
+    'supported': {'type': 'object', 'additionalProperties': {'type': 'array', 'items': pdp_types}},
+    'warnings': {'type': 'array', 'items': string()},
+    'contexts': {'type': 'array', 'items': request({
+        'cid': pdp_cid, 'pdp_type': {'type': ['string', 'null']}, 'apn': {'type': ['string', 'null']},
+        'active': {'type': ['boolean', 'null']}, 'addresses': {'type': 'array', 'items': string()},
+    }, ('cid', 'addresses'))},
     'mode': {'type': 'string', 'enum': ['auto', 'manual', 'deregistered', 'fallback', 'unknown']},
     'value': radio_value, 'registration': {'type': 'integer', 'minimum': 0},
     **radio_cause,
@@ -221,6 +243,8 @@ operation('post', radio_path, 'Queue a GoIP-1 radio operation', 'RadioRequest',
           description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
                       'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26. '
+                      'PDP changes require a current snapshot. Configure only inactive or unused contexts. '
+                      'Activation can incur operator charges. The server verifies each change with new queries. '
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({

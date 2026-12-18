@@ -388,6 +388,71 @@ class GatewayRegistrationTests(PostgresCase):
 
         return line, peer, worker, write, exchange
 
+    def test_pdp_m26_read_edit_switch_and_verify(self):
+        registration = [(b'AT+CGREG?', b'+CGREG: 2,5,"0001","00AE"\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK')]
+        capabilities = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),("IP","IPV6","IPV4V6"),,,(0),(0)\r\nOK')]
+
+        def settings(apn, active):
+            return [(b'AT+CGDCONT?', b'+CGDCONT: 2,"IP","' + apn + b'","0.0.0.0",0,0\r\nOK'),
+                    (b'AT+CGACT?', b'+CGACT: 2,' + active + b'\r\nOK')]
+
+        with self.client() as admin:
+            line, _, _, write, exchange = self.m26_radio(admin, 'pdp')
+            path = f'lines/{line}/radio'
+            original = settings(b'old', b'0')
+            off, on = settings(b'internet', b'0'), settings(b'internet', b'1')
+            read = exchange({'action': 'read'}, registration + capabilities + original)['operations'][0]
+            self.assertEqual(read['observation']['packet_registration'], 5)
+            self.assertTrue(read['observation']['attached'])
+            self.assertNotIn('_sms_epoch', read['observation'])
+            edit = dict(target='pdp', action='apply', cid=2, snapshot=read['id'],
+                        mode='configure', pdp_type='IP', apn='internet')
+            write(path, dict(edit, apn='name";AT+CGATT=0'), expected=422)
+            write(path, dict(edit, cid=4), expected=409)
+            changed = exchange(edit, capabilities + original + [(b'AT+CGDCONT=2,"IP","internet"', b'OK')]
+                               + registration + off)['operations'][0]
+            write(path, edit, expected=409)
+            switch = dict(target='pdp', action='apply', cid=2, snapshot=changed['id'], mode='activate')
+            result = exchange(switch, capabilities + off + [(b'AT+CGACT=1,2', b'OK')] + registration + on
+                              + [(b'AT+CGPADDR', b'+CGPADDR: 2,"10.0.0.1"\r\nOK')])['operations'][0]
+            self.assertEqual(result['observation']['contexts'][0]['addresses'], ['10.0.0.1'])
+            write(path, dict(edit, snapshot=result['id']), expected=409)
+            inactive = exchange(dict(switch, snapshot=result['id'], mode='deactivate'), capabilities + on
+                                + [(b'AT+CGACT=0,2', b'OK')] + registration + off)['operations'][0]
+            self.assertFalse(inactive['observation']['contexts'][0]['active'])
+            mismatch = exchange(dict(switch, snapshot=inactive['id']), capabilities + off
+                                + [(b'AT+CGACT=1,2', b'OK')] + registration + off, 'unknown')['operations'][0]
+            write(path, dict(switch, snapshot=mismatch['id']), expected=409)
+
+    def test_pdp_g610_session_and_reject(self):
+        registration = [(b'AT+CGREG?', b'+CGREG: 002,001,2648,988b\r\nOK'), (b'AT+CGATT?', b'+CGATT: 0\r\nOK')]
+        caps = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-2),("IP"),,,(0),(0,1)\r\nOK')]
+        current = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","cmnet","0.0.0.0",0,0\r\nOK'),
+                   (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
+        with self.client() as admin:
+            line, _, _, write, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
+            path = f'lines/{line}/radio'
+            read = exchange({'action': 'read'}, registration + caps + current)['operations'][0]
+            self.assertEqual(read['observation']['packet_registration'], 1)
+            self.assertFalse(read['observation']['attached'])
+            switch = dict(target='pdp', action='apply', cid=1, snapshot=read['id'], mode='activate')
+            write(path, dict(switch, mode='configure', pdp_type='IPV6', apn='test'), expected=409)
+            reject = [(b'AT+CGREG?', b'+CGREG: 3,3,,,,,0,14\r\nOK'), registration[1]]
+            result = exchange(switch, caps + current + [(b'AT+CGACT=1,1', b'+CME ERROR: 149')]
+                              + reject + current, 'failed')['operations'][0]
+            self.assertIn('149', result['reason'])
+            self.assertIn('PDP authentication failure', result['reason'])
+            self.assertEqual(result['observation']['reject_cause'], 14)
+            self.assertIsNone(admin.get('/api/v1/' + path).json()['registration_reject'])
+            read = exchange({'action': 'read'}, registration + caps + current)['operations'][0]
+            updated = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","other"\r\nOK'), current[1]]
+            exchange(dict(switch, snapshot=read['id']), caps + updated, 'failed')
+            read = exchange({'action': 'read'}, registration + caps + current)['operations'][0]
+            with Connection(self.settings) as db:
+                db.execute('UPDATE sms_lab_sessions SET retired_at=clock_timestamp() WHERE line_id=?', (line,))
+            write(path, dict(switch, snapshot=read['id']), expected=409)
+            self.assertEqual(admin.get('/api/v1/' + path).json()['operations'], [])
+
     def finish_check(self, worker, peer, packet, output=b'+CREG: 2,5\r\nOK', wire=b'fixture-line'):
         verb, session, password = packet.split()
         self.assertEqual((verb, password), (b'ATSTART', b'fixture-sms-key'))
@@ -1061,6 +1126,9 @@ class GatewayRegistrationTests(PostgresCase):
     def test_native_radio_scans_and_confirms_both_modes(self):
         with self.client() as admin, self.client() as viewer:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            # Test the manual command stream independently of the background CREG timer.
+            # Other tests drive check_at explicitly to exercise registration checks.
+            worker.check_at = float('inf')
             path = f'lines/{line}/radio'
             url = '/api/v1/' + path
             self.login(viewer, 'viewer')

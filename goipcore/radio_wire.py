@@ -2,7 +2,7 @@
 
 import re
 
-from . import sms_wire, telemetry
+from . import packet_data, sms_wire, telemetry
 
 
 AT_EVENT = re.compile(
@@ -36,6 +36,8 @@ def packet(verb, ident, key, command=None):
 def commands(request, *, queccell=False):
     """Build only the commands for the validated portal operation."""
     target, action = request['target'], request['action']
+    if target not in ('operator', 'bcch'):
+        raise ValueError('Unsupported radio selection')
     if target == 'bcch' and queccell:
         # Never clear a lock to discover cells. Check the actual module before a write.
         if action == 'read':
@@ -70,12 +72,12 @@ def read_lines(command, payload):
                 'AT+GTBCCH?': ('+BCCH:', '+BCCH1:', '+BCCH3:', '+GTBCCH:', '+BCCH ')}
     for data in payload.decode('utf-8', errors='replace').splitlines():
         line = data.strip()
-        if line.startswith(prefixes.get(command, ())):
+        if line.startswith(prefixes.get(command, packet_data.PREFIXES.get(command, ()))):
             yield 'data', line
         elif line == 'OK':
             yield 'ok', ''
         elif line in ('ERROR', 'NO CARRIER') or line.startswith(('+CME ERROR:', '+CMS ERROR:')):
-            yield 'error', ''
+            yield 'error', line if re.fullmatch(r'\+CME ERROR:\s*[0-9]{1,5}', line) else ''
         elif line in (command, 'write:' + command):
             yield 'echo', ''
 

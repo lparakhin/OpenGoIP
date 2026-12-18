@@ -264,6 +264,7 @@ try {
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
+  let pdpApn='initial', packetDenied=false;
   let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
   function observeRadio(result){
     if(result.observation?.mode)radioState.observed=[
@@ -282,7 +283,13 @@ try {
     radioRequests.push(request);
     const id='radio-'+radioRequests.length, at=new Date(1768644000000+1000*radioRequests.length).toISOString();
     const operator=request.target==='operator';
-    const observation=request.action==='scan'?(operator?{operators:[
+    if(request.target==='pdp'&&request.mode==='configure')pdpApn=request.apn;
+    const observation=request.target==='pdp'?{
+      packet_registration:5,attached:true,contexts_complete:true,warnings:[],supported:{1:['IP'],2:['IP','IPV6']},
+      ...(packetDenied?{packet_registration:3,attached:false,cause_type:0,reject_cause:14}:{}),
+      contexts:[{cid:1,pdp_type:'IP',apn:pdpApn,active:request.mode==='activate',
+        addresses:request.mode==='activate'?['10.0.0.4']:[]}],
+    }:request.action==='scan'?(operator?{operators:[
       {name:'Fixture operator',plmn:'00101',availability:1,access_technologies:[0]},
       {name:'Forbidden operator',plmn:'00102',availability:3,access_technologies:[0]},
     ]}:{channels:[113,115],locked:false}):request.action==='read'?
@@ -290,7 +297,8 @@ try {
       {mode:request.mode,value:request.value??null,...(operator?{registration:2}:{})};
     const completed={id,status:'succeeded',reason:'The modem returned the radio result.',
       request,created_at:at,observed_at:at,observation};
-    const deferred=request.action==='scan'||(operator&&request.action==='apply')||radioRequests.length===1;
+    const deferred=request.action==='scan'||(operator&&request.action==='apply')||radioRequests.length===1||
+      request.mode==='activate';
     radioState.operations=[deferred?
       {...completed,status:'dispatching',observation:null,observed_at:null}:completed,...radioState.operations.filter(item=>
       item.request.action!==request.action||item.request.target!==request.target)];
@@ -581,6 +589,44 @@ try {
     {target:'operator',action:'apply',mode:'manual',value:'00101'},
     {target:'operator',action:'apply',mode:'auto'},
   ]);
+  const pdp=lineDetails.locator('[data-pdp]');
+  assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
+  await pdp.getByText('Packet data / GPRS',{exact:true}).click();
+  await pdp.getByText('Registered · Roaming (R)',{exact:true}).waitFor();
+  await pdp.getByText('Attached',{exact:true}).waitFor();
+  const pdpSwitch=pdp.getByRole('switch',{name:'PDP context 1'});
+  assert.equal(await pdpSwitch.isChecked(),false);
+  await pdp.getByText('Edit APN and PDP type').click();
+  const apnField=pdp.locator('.pdp-context [data-pdp-apn]');
+  await pdp.locator('[data-pdp-toggle]:disabled').waitFor();
+  await apnField.fill('internet.example');
+  await delay(5400);
+  assert.equal(await apnField.inputValue(),'internet.example');
+  assert.deepEqual(radioRequests.filter(x=>x.target==='pdp'),[{target:'pdp',action:'read'}]);
+  const snapshot=radioState.operations[0].id;
+  await pdp.locator('.pdp-context [data-pdp-save]').click();
+  await pdp.getByText('internet.example',{exact:true}).waitFor();
+  assert.deepEqual(radioRequests.at(-1),{target:'pdp',action:'apply',mode:'configure',cid:1,pdp_type:'IP',
+    apn:'internet.example',snapshot});
+  await pdpSwitch.click();
+  await pdp.getByText('Activating PDP…').waitFor();
+  assert.ok(!await pdpSwitch.isChecked()&&await pdpSwitch.isDisabled());
+  finishRadio();
+  await pdp.getByText('10.0.0.4',{exact:true}).waitFor();
+  assert.ok(await pdpSwitch.isChecked());
+  assert.equal(await pdp.locator('.pdp-context [data-pdp-save]').count(),0);
+  await pdp.scrollIntoViewIfNeeded();
+  await capture('pdp-active');
+  await pdpSwitch.click();
+  await pdp.getByText('Edit APN and PDP type').waitFor();
+  assert.ok(!await pdpSwitch.isChecked());
+  assert.deepEqual(radioRequests.slice(-2).map(x=>x.mode),['activate','deactivate']);
+  packetDenied=true;
+  await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
+  await pdp.getByText('GMM cause 14 · GPRS services not allowed on this network').waitFor();
+  await pdp.getByText('Detached',{exact:true}).waitFor();
+  assert.equal(radioRequests.filter(x=>x.target==='pdp'&&x.action==='read').length,2);
+  await pdp.getByText('Packet data / GPRS',{exact:true}).click();
   await page.unroute(radioPath);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();

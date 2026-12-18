@@ -7,7 +7,7 @@ import hmac
 import json
 from time import monotonic
 
-from goipcore import g610_toolkit, radio_wire
+from goipcore import g610_toolkit, packet_data, radio_wire
 
 from . import g610_probe, native_toolkit, registration_poll, sms_profiles
 from .external_auth import dispatch_allowed
@@ -58,6 +58,10 @@ def operator_recovery(db, report, setting):
     observation = setting['observation'] or {}
     if observation.get('mode') not in (None, 'unknown') or 'registration' not in observation:
         return False
+    return current_session(db, setting['id'])
+
+
+def current_session(db, job_id):
     # A search can take longer than a keepalive interval. Require a current
     # SIM report and the same modem session, even after a reset on this binding.
     return db.execute(
@@ -66,11 +70,13 @@ def operator_recovery(db, report, setting):
         'LEFT JOIN native_sim_routes route ON route.binding_id=p.binding_id AND route.generation=p.binding_generation '
         "WHERE r.job_id=? AND r.observation->>'_sms_epoch'=s.epoch::text "
         'AND (route.card_at IS NULL OR EXISTS (SELECT 1 FROM job_attempts a WHERE a.job_id=r.job_id '
-        'AND a.dispatch_started_at>=route.card_at))', (setting['id'],),
+        'AND a.dispatch_started_at>=route.card_at))', (job_id,),
     ).fetchone() is not None
 
 
 def radio_issue(db, line_id, request):
+    if request.get('target') == 'pdp' and (issue := packet_data.validate(request)):
+        return issue
     report = binding_reports(db, [line_id]).get(line_id, {})
     issue = sim_issue(report)
     if issue or request['action'] in ('read', 'probe'):
@@ -88,6 +94,11 @@ def radio_issue(db, line_id, request):
     ).fetchone()
     # A scan can report a lock even if the previous BCCH read reported automatic mode.
     observation = (setting or {}).get('observation') or {}
+    if request['target'] == 'pdp':
+        if (not setting or setting['id'] != request['snapshot'] or setting['status'] != 'succeeded'
+                or not current_session(db, setting['id'])):
+            return 'Refresh packet data for the current SIM and modem session.'
+        return packet_data.change_issue(request, observation)
     locked = observation.get('locked')
     if request['target'] == 'operator' and operator_recovery(db, report, setting):
         return None
@@ -130,6 +141,7 @@ class Run:
     change_accepted: bool = False
     outcome: tuple | None = None
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
+    pdp: packet_data.Exchange | None = None
 
     def packet(self, verb, command=None):
         ident = self.command_id if verb == b'ATCMD' else self.session_id
@@ -184,15 +196,23 @@ class NativeRadio:
         db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '285 seconds' WHERE id=?",
                    (lease.attempt_id,))
         now = monotonic()
+        pdp = None
         if probe:
             commands = g610_toolkit.COMMANDS
         elif menu:
             commands = ('AT+QSTK?', 'AT+QSTKMM?')
+        elif request.get('target') == 'pdp':
+            previous = None
+            if request['action'] == 'apply':
+                previous = db.execute('SELECT observation FROM line_radio_results WHERE job_id=?',
+                                      (request['snapshot'],)).fetchone()['observation']
+            pdp = packet_data.Exchange(request, previous)
+            commands = pdp.commands
         else:
             commands = radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
-                  request, deque(commands), now + SESSION_SECONDS,
-                  now + 12, now + KEEPALIVE_SECONDS)
+                  request, commands if pdp else deque(commands), now + SESSION_SECONDS,
+                  now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
         if probe:
             run.toolkit = g610_probe.Probe()
         elif menu:
@@ -213,6 +233,8 @@ class NativeRadio:
             (run.attempt_id, run.admission.native_generation, *run.peer),
         ).fetchone()
         if not current:
+            return False
+        if run.pdp and sim_issue(binding_reports(db, [run.admission.line_id]).get(run.admission.line_id, {})):
             return False
         if run.toolkit and (not native_toolkit.current(db, run.admission.line_id, run.request)
                             or radio_issue(db, run.admission.line_id, run.request)):
@@ -299,8 +321,8 @@ class NativeRadio:
                     return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
-        # Recheck the SIM and registration after probes, immediately before changing a lock.
-        if run.job_id is not None and (run.phase == 'starting' or
+        # Recheck the SIM and the operation prerequisites immediately before a change.
+        if run.job_id is not None and (run.phase == 'starting' or (run.pdp and run.remaining[0] == run.pdp.write) or
                 run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0'))):
             if issue := radio_issue(db, run.admission.line_id, run.request):
                 return self.close(run, 'unknown' if run.change_accepted else 'failed', issue)
@@ -318,6 +340,8 @@ class NativeRadio:
                    else 30)
         if isinstance(run.toolkit, g610_probe.Probe):
             timeout = 8
+        if run.command.startswith('AT+CGACT='):
+            timeout = 160
         run.deadline = min(run.end, monotonic() + timeout)
         return (run.packet(b'ATCMD', run.command),)
 
@@ -425,6 +449,12 @@ class NativeRadio:
                     if len(run.lines) >= MAX_LINES:
                         return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                     run.lines.append(line)
+                elif run.pdp:
+                    outcome = run.pdp.reply(run.command, run.lines, line if kind == 'error' else None)
+                    if outcome:
+                        run.observation = {**run.pdp.report, '_sms_epoch': run.epoch}
+                        return self.close(run, *outcome)
+                    return self.step(db, run)
                 elif kind == 'error':
                     query = run.command if run.command in SETTING_QUERIES else 'The radio command'
                     return self.read_failure(db, run, f'{query} returned a modem error.')

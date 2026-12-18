@@ -1783,3 +1783,17 @@ The [gateway report](../../goipcontrol/gateway_sim.py) and [voice projection](..
 * An initial run exposed a new AT session during Toolkit shutdown. The regression test now forces both operations into the same pass. Separate test databases isolate the PostgreSQL advisory lock used by the Telegram test. A fresh process verified the regenerated OpenAPI contract.
 
 Hardware verification remains open. On each authorized bench, confirm a single check during steady registration. Test a reachable PLMN, an unavailable PLMN and an interruption between `AT+COPS=4` and `AT+COPS=3,0`. Verify the selected operator, registration state and restored format separately. No commands were sent to deployed equipment.
+
+## Packet data on G610 and M26
+
+ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02. The [line panel](../../portal/app.js) requests one packet report when the administrator opens **Packet data / GPRS**. It shows the time, packet registration, attach state, PDP contexts and assigned addresses. The report keeps PS registration and GMM causes separate from voice registration and the summary counts. See the [command references and operating limits](../GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs).
+
+The [radio endpoint](../../goipcontrol/radio_api.py) and [native worker](../../goipcontrol/native_radio.py) use the existing exclusive job, confirmed SIM, binding generation and SMS session. The [packet exchange](../../goipcore/packet_data.py) validates APN labels and the 64-byte GoIP token limit. It checks the context again before a write. Each change targets one ID. A successful response requires a matching modem report. A timeout does not retry the change. The portal disables edits on active contexts. The server sends no dial, routing or global detach command.
+
+### Local verification
+
+* `python3 tools/check_dev.py` passed 225 application and 60 protocol tests. The [packet tests](../../tests/test_packet_data.py) cover addresses, zero-padded registration, incomplete reports, APN validation and creating an inactive context.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration` and the same command with `test_foundation` passed 46 and 7 tests on PostgreSQL 17. The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover both profiles, session changes, rejected activation, independent registration domains and a mismatch after command acceptance. The manual radio test now isolates the background registration timer. The portal asset check ran again with a stable script hash.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) uses simulated radio replies. It checks a single read, an APN draft during history updates, verified switch positions, the address and GMM cause 14. `python3 tools/build_openapi.py --check` passed.
+
+Hardware acceptance remains open. On each authorized bench, check the reported context ranges, APN persistence, activation time, addresses, deactivation and the result of an unsupported command. Check operator charges before activation. No live modem, network or VPS was used.
