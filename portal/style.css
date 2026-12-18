@@ -6,6 +6,11 @@
 .network-stale{opacity:.62;border-style:dashed}
 .network-detail,.card-diagnostics{margin-top:18px}
 .card-diagnostics code{overflow-wrap:anywhere}
+.terminal-profile{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:16px}
+.terminal-profile code{display:block;white-space:normal;line-height:1.6}
+.profile-capabilities{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px 20px;margin:12px 0}
+.profile-capabilities>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px}
+.profile-capabilities dd{margin:0}
 #modal:has(.apdu-diagnostics){width:min(920px,94vw)}
 .card-exchange{table-layout:fixed}
 .softsim-startup{margin-block:12px;border:1px solid var(--line);border-radius:8px;padding:10px}

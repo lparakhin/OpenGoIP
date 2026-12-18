@@ -12,6 +12,89 @@ from tools.sim_startup_capture import summarize
 
 
 class CardTransportTests(unittest.TestCase):
+    def test_terminal_profile_requires_an_accepted_complete_download(self):
+        body = bytes.fromhex('09 00 87 21') + bytes(14)
+        for cla in ('a0', '80'):
+            header = bytes.fromhex(cla + '10000012')
+            for headers_only in (False, True):
+                for split in (False, True):
+                    with self.subTest(cla=cla, headers_only=headers_only, split=split):
+                        trace = Trace(headers_only=headers_only)
+                        trace.atr(bytes.fromhex('3b80800f0f'), decode_t0=True)
+                        if split:
+                            trace.command(header)
+                            trace.response(b'\x60')
+                            trace.response(b'\x10')
+                            trace.command(body)
+                        else:
+                            trace.command(header + body)
+                        self.assertIsNone(trace.profile.accepted)
+                        trace.response(b'\x91\x14' if split else b'\x10\x90\x00')
+                        profile = trace.profile.accepted
+                        self.assertEqual(profile['cla'], cla.upper())
+                        self.assertEqual(profile['status'], '91 14' if split else '90 00')
+                        self.assertEqual(profile['profile_hex'], body.hex(' ').upper())
+                        self.assertNotIn(profile['profile_hex'], json.dumps(list(trace.items)))
+                        trace.reset()
+                        self.assertIsNone(trace.profile.accepted)
+
+    def test_opaque_malformed_or_rejected_frames_cannot_supply_a_profile(self):
+        command = bytes.fromhex('801000000409008721')
+        for seq in (
+            [command, b'\x6a\x80'], [command, b'\x00\x90\x00'],
+            [command[:-1], b'\x90\x00'], [command + b'\x00', b'\x90\x00'],
+            [command[:5], b'\x10', command[5:-1], b'\x90\x00'],
+            [command[:5], b'\x90\x00'], [b'\xff' + command, b'\x90\x00'],
+            [b'\x00', b'\x90\x00', command, b'\x90\x00'],
+            [bytes.fromhex('a0d6000009'), b'\xd6', command, b'\x90\x00'],
+            [bytes.fromhex('001000000409008721'), b'\x90\x00'],
+            [bytes.fromhex('801000010409008721'), b'\x90\x00'],
+        ):
+            trace = Trace(headers_only=True)
+            trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+            for i, data in enumerate(seq):
+                (trace.response if i % 2 else trace.command)(data)
+            self.assertIsNone(trace.profile.accepted)
+        for decode, atr in ((False, '3b00'), (True, '3b800181')):
+            trace = Trace()
+            trace.atr(bytes.fromhex(atr), decode_t0=decode)
+            trace.command(command)
+            trace.response(b'\x90\x00')
+            self.assertIsNone(trace.profile.accepted)
+
+    def test_passive_profile_after_m26_select_keeps_following_status_readable(self):
+        for cla in ('a0', '80'):
+            trace = Trace(headers_only=True)
+            trace.atr(bytes.fromhex('3b9e97801fc68031e073fe211b66d0025e951500dc'), decode_t0=True)
+            for command, response in (
+                ('00a40804022f05', 'a46119'), ('00c0000019', 'c0' + '00' * 25 + '9000'),
+                ('00b0000002', 'b0ffff9000'), (cla + '1000000409008721', '109000'),
+                ('80f2000000', '6c26'),
+            ):
+                trace.command(bytes.fromhex(command))
+                trace.response(bytes.fromhex(response))
+            self.assertEqual(trace.profile.accepted['profile_hex'], '09 00 87 21')
+            self.assertEqual(trace.items[-1]['code'], '6C 26')
+            self.assertFalse(any('wire_hex' in item for item in trace.items if item['kind'] != 'atr'))
+
+    def test_softsim_profile_survives_trace_rotation_but_not_reset(self):
+        trace = Trace()
+        trace.reset(local=True)
+        profile = bytes.fromhex('a01000000409008721')
+        trace.local_exchange(profile[:5], b'\x10', None, procedure_header=profile[:5])
+        self.assertIsNone(trace.profile.accepted)
+        ok = b'\x90\x00'
+        trace.local_exchange(profile[5:], ok, (profile, ok, None))
+        for _ in range(SOFTSIM_STARTUP_TRACE_LIMIT):
+            trace.local_exchange(b'\xa0\xf2\x00\x00\x16', ok, (b'\xa0\xf2\x00\x00\x16', ok, None))
+        trace.local_exchange(profile, b'\x67\x00', (profile, b'\x67\x00', None))
+        items, startup, accepted = trace.snapshot()
+        self.assertEqual(accepted['profile_hex'], '09 00 87 21')
+        self.assertNotIn(accepted['profile_hex'], json.dumps([items, startup, trace.access_snapshot()]))
+        trace.reset(local=True)
+        self.assertIsNone(trace.profile.accepted)
+        self.assertEqual(accepted['cla'], 'A0')
+
     def test_passive_t0_trace_excludes_card_data_and_stops_on_ambiguous_frames(self):
         trace = Trace(headers_only=True)
         trace.atr(bytes.fromhex('3b80800f0f'), decode_t0=True)

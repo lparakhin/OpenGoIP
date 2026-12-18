@@ -730,6 +730,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertNotIn('31 32 33 34', json.dumps(startup))
                             view = admin.get(f'/api/v1/lines/{line}/apdu', params={'sim_id': card}).json()
                             self.assertEqual(len(view['items']), 24)
+                            profile = view['terminal_profile']
+                            self.assertEqual((profile['cla'], profile['status']), ('80', '90 00'))
+                            self.assertEqual(profile['profile_hex'], 'FF FF FF FF 7F' + ' 00' * 13)
+                            self.assertNotIn(profile['profile_hex'], json.dumps(view['startup']))
                             self.assertEqual([entry['code'] for entry in view['startup']], [e['code'] for e in startup])
                             self.assertNotIn('wire_hex', json.dumps(view['startup']))
                             self.assertIn('3F00/7FFF/6F07', [entry.get('file_path') for entry in view['startup']])
@@ -1354,6 +1358,21 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual((bank['ready'], bank['connected_slots']), (1, 1))
             self.assertFalse(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in summary['incidents']))
             self.assertTrue(any(event['kind'] == 'card_response_relay' for event in summary['events']))
+            # The passive observer must not change the bytes in either direction.
+            profile = wire.SignedFrame.decode(await send(0, 29, bytes.fromhex('a01000000409008721')))
+            self.assertEqual(await bank_packet(41), profile.relay(bank_id))
+            pending = await send_bank(0, 29, bytes.fromhex('9114'))
+            self.assertEqual(await receive(34), pending.relay(ID))
+            async with asyncio.timeout(4):
+                while True:
+                    trace = admin.get(line_path + '/apdu').json()
+                    if 'terminal_profile' in trace:
+                        break
+                    await asyncio.sleep(0.05)
+            self.assertEqual(trace['terminal_profile']['profile_hex'], '09 00 87 21')
+            self.assertEqual(trace['terminal_profile']['status'], '91 14')
+            self.assertEqual(trace['terminal_profile']['cla'], 'A0')
+            self.assertNotIn('09 00 87 21', json.dumps(trace['items']))
             status, = summary['lines']
             self.assertEqual((status['status'], status['roaming'], status['roaming_badge'], status['sim_id']),
                              ('registered', 'unknown', None, card['id']))
@@ -1380,6 +1399,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                         break
                     await asyncio.sleep(0.02)
             self.assertIn(physical_atr.hex(' ').upper(), [item.get('wire_hex') for item in trace['items']])
+            self.assertNotIn('terminal_profile', trace)
             write('POST', f"bindings/{assignment['id']}/actions", {'action': 'release', 'expected_generation': 1})
             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 90))
             self.assertEqual(admin.get(line_path + '/apdu').json(),
@@ -1850,6 +1870,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                 if passive_m26:
                     self.assertFalse(route.ghsfvt_long)
                     self.assertTrue(route.trace.headers_only)
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 14,
+                                   bytes.fromhex('801000000409008721'), destination=bank_id)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 14,
+                                   bytes.fromhex('109000'), destination=ID)
+                    self.assertEqual(route.trace.profile.accepted['profile_hex'], '09 00 87 21')
                     await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 15,
                                    bytes.fromhex('80f2000000'), destination=bank_id)
                     await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 15,

@@ -1083,8 +1083,31 @@ function atrDetails(atr,source,observedAt){
             (observedAt?' · '+date(observedAt):''))+'</p>';
 }
 
+function terminalProfileDetails(profile,connected){
+    if(!profile)return '<p class="muted">No accepted profile recorded. The modem can send one when the SIM starts.</p>';
+    const bytes=profile.profile_hex.split(' ').map(value=>parseInt(value,16));
+    // ETSI TS 102 223 §5.2. Both byte and bit numbers start at 1, b1 is the low bit.
+    const capabilities=[
+        ['Set up menu',4,6],['Menu selection',1,4],['Select item',4,1],
+        ['Display text',3,1],['Get inkey',3,2],['Get input',3,3],
+        ['Refresh',3,8],['Send USSD',4,4],['Send SMS',4,2],
+    ];
+    const fields=capabilities.map(([name,byte,bit])=>{
+        const present=bytes.length>=byte;
+        const supported=present&&!!(bytes[byte-1]&(1<<(bit-1)));
+        return `<div title="Byte ${byte}, bit ${bit}"><dt>${name}</dt><dd class="badge${supported?' good':''}">${!present?'Unknown':supported?'Yes':'No'}</dd></div>`;
+    }).join('');
+    const family=profile.cla==='A0'?'SIM · A0':'UICC · 80';
+    const pending=profile.status.startsWith('91 ')?' · Proactive command pending at download':'';
+    return `<p class="muted">${connected?'Current':'Closed'} SIM path · ${family} · ${bytes.length} ${bytes.length===1?'byte':'bytes'} · SW ${esc(profile.status)}${pending} · ${esc(date(profile.at))}</p>
+        <code>${esc(profile.profile_hex)}</code>
+        <dl class="profile-capabilities">${fields}</dl>
+        <small class="muted">The modem reports these capabilities. The SIM provides the menu separately.</small>`;
+}
+
 function cardDiagnosticsSection(id,{apdu=false,simId=''}={}){
     return `<section class="card-diagnostics${apdu?' apdu-diagnostics':''}" data-card-diagnostics="${esc(id)}" data-assigned-sim="${esc(simId)}">
+      ${apdu?'<section class="terminal-profile"><h3>Terminal profile</h3><div data-terminal-profile></div></section>':''}
       <h3>${apdu?'APDU exchange':'ATR'}</h3>
       ${apdu?'<button type="button" class="small" data-card-diagnostics-refresh>Refresh APDU</button>':''}
       <div data-diagnostics-output aria-live="polite"><p class="muted">Loading…</p></div></section>`;
@@ -1132,6 +1155,7 @@ function softsimStartup(items){
 async function showCardDiagnostics(pane){
     const output=pane.querySelector('[data-diagnostics-output]');
     const refresh=pane.querySelector('[data-card-diagnostics-refresh]');
+    const profile=pane.querySelector('[data-terminal-profile]');
     if(refresh)refresh.disabled=true;
     try{
         const path=encodeURIComponent(pane.dataset.cardDiagnostics);
@@ -1143,11 +1167,13 @@ async function showCardDiagnostics(pane){
             output.innerHTML=atrDetails(result.atr,result.source,result.observed_at);
             return;
         }
+        profile.innerHTML=terminalProfileDetails(result.terminal_profile,result.connected);
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
         output.innerHTML=softsimStartup(result.startup)+(result.items.length?
             '<p class="muted">'+pathState+' · Newest first</p>'+cardExchangeTable(result.items,true):
             '<p class="muted">No APDU exchange has been recorded for this assignment.</p>');
     }catch(error){
+        if(profile)profile.textContent='';
         if(pane.isConnected)output.textContent=error.status===404?
             'Card diagnostics are unavailable for this record.':error.message;
     }finally{

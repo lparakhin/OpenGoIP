@@ -12,18 +12,59 @@ Open **SIM cards** or **SIM Bank slots**. The IMSI column shows **Multi-IMSI (2)
 
 The portal restricts identifiers to authorized users. An enabled [Telegram monitor](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) includes the count in the summary. Use the slot or confirmed line details for the full list. The history describes observed identifiers. It cannot prove how the SIM selected an IMSI or whether a menu exists.
 
+## Terminal profile in GoIP lines
+
+Open **GoIP lines**, then open the line. **Terminal profile** appears above **APDU exchange**. Use **Refresh APDU** to read the latest observations. This action does not query the modem. Operators and administrators need access to the line and the assigned SIM.
+
+The panel shows the command class, byte count, profile bytes in transmission order, card status word and observation time. **Closed SIM path** identifies an observation from a disconnected route. A new card reset or connection clears the profile. A released assignment cannot supply a profile to a new one. Earlier logs contain headers only. Wait for the next normal card initialization to collect the bytes.
+
+[Schema 57](../goipcontrol/migrations/057_terminal_profile.sql) keeps the last accepted profile on the route, outside the 24 recent events. The [observer](../goipcontrol/card_diagnostics.py) uses a completed SoftSIM exchange or a recognized physical T=0 command boundary on the supported GoIP-1 long paths. It accepts a complete short command or a header followed by procedure byte `10` and the specified data. It requires `A0 10 00 00 Lc` or `80 10 00 00 Lc`, exactly Lc bytes and status `90 00` or `91 xx`. It cannot recover a profile from an opaque stream, a truncated transfer or a request that the modem handled locally. The [API](openapi.json) omits `terminal_profile` when there is no such evidence. Profile bytes stay out of the APDU history and its text export.
+
+[ETSI TS 102 223 V15.3.0](https://www.etsi.org/deliver/etsi_ts/102200_102299/102223/15.03.00_60/ts_102223v150300p.pdf) §5.2 defines the common fields. See also 3GPP TS 31.111 V16.4.0 §5.2 and TS 51.014 V4.5.0 §5.2. The first byte is byte 1. Bit 1 is the least significant bit. The panel shows **Yes** for a set bit, **No** for a clear bit and **Unknown** if the byte was absent.
+
+| Capability | Byte | Bit |
+|---|---:|---:|
+| MENU SELECTION | 1 | 4 |
+| DISPLAY TEXT, GET INKEY, GET INPUT | 3 | 1, 2, 3 |
+| REFRESH | 3 | 8 |
+| SELECT ITEM | 4 | 1 |
+| SEND SHORT MESSAGE, SEND USSD | 4 | 2, 4 |
+| SET UP MENU | 4 | 6 |
+
+The bits describe the terminal. Even when both menu bits are set, a specific SIM may provide no menu. A profile response of `91 xx` indicated a pending command at that time. The command could be unrelated to a menu.
+
 ## SIM Toolkit evidence
 
 Static review covered the extracted application and base images, web assets, [AT literal index](../research/firmware_analysis/modem_reference/firmware_at_literals.json), and the program paths below. The review found no complete interface to list menu items and select one. The firmware programs were not executed.
 
 | Image | Evidence | Limit |
 |---|---|---|
-| [GoIP-1 GHSFVT-1.1-68-9](GOIP1_COMPARISON_EN.md) | The Remote SIM client [processes modem SIM data](../research/firmware_analysis/results/g1_smb_module/annotated/00009d94_FUN_00009d94.c) and [returns card data to the modem](../research/firmware_analysis/results/g1_smb_module/annotated/0000c548_FUN_0000c548.c). It can handle some file requests locally. | No dedicated STK menu command or web page was identified. The separate 68-2 image was unavailable for this review. |
+| [GoIP-1 GHSFVT-1.1-68-9](GOIP1_COMPARISON_EN.md) | The Remote SIM client [processes modem SIM data](../research/firmware_analysis/results/g1_smb_module/annotated/00009d94_FUN_00009d94.c) and [returns card data to the modem](../research/firmware_analysis/results/g1_smb_module/annotated/0000c548_FUN_0000c548.c). It can handle some file requests locally. | No dedicated STK menu command or web page was identified. The comparison below includes 68-2, 68-10 and 68-11. |
 | [GST1610-1.01-70-18](FIRMWARE_FINDINGS_EN.md) | The [module initialization path](../research/firmware_analysis/results/gst_ata/annotated/00036d10_FUN_00036d10.c#L11-L38) conditionally sends `AT+QSTK=0` before SIM type configuration. The [SIM client](../research/firmware_analysis/results/gst_smb_module/annotated/00009dd8_FUN_00009dd8.c) handles card traffic. | The conditional disable request does not establish the running state of any particular modem. No matching enable, menu retrieval or selection flow was found. |
 | [GS-4.01-102](GS_AND_MODEM_AT_REFERENCE_EN.md) | [process_ata_info](../research/firmware_analysis/results/gs_smb_module/annotated/0001019c_process_ata_info.c) receives SIM data and reset indications. [Serial forwarding](../research/firmware_analysis/results/gs_smb_module/annotated/00012c4c_FUN_00012c4c.c) returns data to the modem. | No menu API was identified. |
 | [SMBT32-1.01-4-10](FIRMWARE_FINDINGS_EN.md) | The [reader](../research/firmware_analysis/results/smb_sim/annotated/0000d420_FUN_0000d420.c) extracts identifiers. The [slot](../research/firmware_analysis/results/smb_sim/annotated/0000dd48_FUN_0000dd48.c) and [registration handler](../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L60-L71) send identity reports. | The bank relays card data. No separate STK terminal or menu transport was identified in the bank software. |
 
 The [Fibocom G610 datasheet](../research/modems/documents/Fibocom_G610_Datasheet.pdf#page=2) lists STK. The [G600 manual](../research/modems/documents/Fibocom_G600_AT_manual.pdf#page=170) and [H3 manual](../research/modems/documents/Fibocom_H3_Family_AT.pdf#page=183) describe proactive handling for those families. These documents do not establish an AT interface for the G610 RSIM build. The [M26 hardware guide](../research/modems/documents/Quectel_M26_Hardware_Design_FCC.pdf) does not establish a menu command set for M26FBR03A01_RSIM. Do not apply a command from a different module family.
+
+### GoIP-1 and M26 comparison
+
+The review used static extraction only. The DBL length and MD5 checks passed. These checks do not authenticate the publisher. The JFFS2 data and the SquashFS 2.1 files were read offline. The values in `/usr/etc/VERSION` and `/usr/etc/PATCH` matched all four package names.
+
+| GHSFVT-1.1 release | Package SHA-256 | First 16 SHA-256 digits for `/usr/bin/ata` |
+|---|---|---|
+| 68-2 | `869cc98fe79c0d672e311d842bbe3d94110ba2de015f7be906e2140fc7b147fd` | `f4aa38eaa88a935a` |
+| 68-9 | `d17b949477a9570bc4b1bcb291e6aa58e60a2b73caa09ac8b01dbcdbababfa16` | `2c2da8e593e6af55` |
+| 68-10 | `33a6436a4a585bdf2dc7c2890410294583d327c52aa2a1fda24be25f37d808bb` | `8b84f3601f08c2b8` |
+| 68-11 | `e655637e72c4bf45bf64a2bf93638d70fc9911e74d6716810888f98edff9b3de` | `8b84f3601f08c2b8` |
+
+All four copies of `/usr/bin/smb_module` have SHA-256 `e6cdf326fb2bbbc401108f7d3f9911da321a28791c915f4632498574c8497ba4`. The 68-9 Remote SIM code references above therefore apply to that executable in all four packages. The modem controller `ata` differs between 68-2, 68-9 and 68-10. The copies in 68-10 and 68-11 match. No menu controls or dedicated `+CUSAT` or `+QSTK` interface were identified in these GoIP-1 files. The [68-9 response parser](../research/firmware_analysis/results/g1_ata/annotated/000176e8_FUN_000176e8.c#L731-L734) recognizes `+CSIM`. This alone does not provide a proactive event channel. The comparison does not authorize dispatch on additional firmware versions.
+
+The separate `M26FBR03A02_RSIM.bin` (SHA-256 `502a2e372b9c96d95ef72db040b89fd3e4c593db07a133d5442f13be27f38279`) identifies an MT6261 build. The [ALICE_2 format](https://github.com/donnm/mtk_fw_tools) starts at file offset `0x22F638`. All 4,674 pairs of 64-byte blocks matched their mapping boundaries. The offsets below refer to the 598,272 decoded bytes before branch address conversion.
+
+* The proactive command decoder compares the command type with `21` and `25` at `0x29884` and `0x29888`. Type `25` takes a separate branch at `0x29918`. The same type has a separate path at `0x33386`. The image contains a `pSetUpMenu` diagnostic at `0x33490` and a reference to `l4c_sat_terminal_rsp` at `0x32B50`. These support internal processing of DISPLAY TEXT and SET UP MENU. That decoder branch does not list SELECT ITEM (`24`).
+* The packed region before ALICE_2 was only partially inspected. The available evidence does not establish a user-facing menu, a supported AT command set or delivery of unsolicited events through GoIP. A02 and the observed A01 are different builds.
+
+For a matching bench comparison, obtain the installed `M26FBR03A01_RSIM` and [`G610_V0C.58.0D_T1B`](stage_reports/15_RESULT_EN.md#ghsfvt-switch-to-a-physical-sim-bank-slot) module images and any matching STK AT command references. The bank image is needed only if the installed version differs from SMBT32-1.01-4-10. No firmware change is required for passive observation.
 
 ## What a trace can establish
 
@@ -34,4 +75,15 @@ Use ETSI TS 102 221, ETSI TS 102 223, 3GPP TS 31.111 and legacy 3GPP TS 51.014 f
 3. The terminal sends `TERMINAL RESPONSE` (INS `14`). A user selection from an installed menu uses `ENVELOPE` (INS `C2`) with a Menu Selection object (`D3`). A response to `SELECT ITEM` uses the terminal response instead.
 4. A modem can process these exchanges locally. The relay can also receive opaque fragments. For hardware acceptance, use a test card with a known menu and verify a single terminal owner and the complete exchange. Do not inject a second terminal profile or replay a command during an active session.
 
-This change only observes identity reports. It sends no AT commands or APDUs, selects no menu items and does not request an IMSI switch.
+## Standard menu control and acceptance criteria
+
+ETSI TS 102 223 §§6.4.8, 6.4.9, 6.8 and 7.2 specify SET UP MENU, SELECT ITEM, TERMINAL RESPONSE and menu selection. For a legacy SIM see 3GPP TS 51.014 §§6.4.8, 6.4.9 and 8. The modem usually owns the card session. The portal must not inject a competing FETCH or a second profile.
+
+[3GPP TS 27.007 V16.10.0](https://www.etsi.org/deliver/etsi_ts/127000_127099/127007/16.10.00_60/ts_127007v161000p.pdf) §§12.1 to 12.3 describe an optional USAT interface between the external terminal and the modem.
+
+1. Verify the exact module build and the AT transport on an authorized bench. Check profile readout (`+CUSATR`) and whether the transport delivers unsolicited events. Profile configuration and activation (`+CUSATW`, `+CUSATD`, `+CUSATA`) affect the terminal session. They need a separate capability test.
+2. With a single owner, observe `+CUSATP` or the corresponding card exchange. Decode the proactive command template (`D0`), command details, result, text encoding, title and item identifiers. A successful response to SET UP MENU installs the menu. A removal command clears it. Preserve an installed menu across the end of the proactive session.
+3. For an explicit user choice, send the installed item identifier in a Menu Selection envelope (`+CUSATE`). For a pending SELECT ITEM prompt, include that identifier in TERMINAL RESPONSE (`+CUSATT`). Only the entity responsible for the command can send its response.
+4. Associate each action with the authorized line, binding generation, card reset and menu revision. Invalidate stale choices on reset, replacement, relevant REFRESH or connection loss. Do not retry an uncertain selection. It can change the subscription or trigger a charge.
+
+OpenGoIP currently observes the terminal profile. It sends no toolkit commands and makes no menu selections. A separate hardware test must confirm unsolicited events, a complete menu exchange and terminal ownership before control can be enabled.

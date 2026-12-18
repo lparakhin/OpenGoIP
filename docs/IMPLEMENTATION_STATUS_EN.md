@@ -16,6 +16,8 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
+Schema 57 shows the [terminal profile](PHYSICAL_SIM_TOOLKIT_EN.md#terminal-profile-in-goip-lines) in **GoIP lines**. The panel reports SIM Toolkit capabilities from accepted downloads. Active menu control still requires a verified modem interface and a single terminal owner.
+
 Schema 56 records [physical Multi-IMSI observations and SIM Toolkit evidence](PHYSICAL_SIM_TOOLKIT_EN.md). The portal and Telegram identify a physical card after two distinct IMSIs with the same ICCID. Active binding checks still use the expected identity. Interactive SIM Toolkit menus require further hardware evidence.
 
 Schema 55 adds [detailed Telegram SMS, read-only fleet status and availability alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts). The existing forwarding service processes the optional command reader and availability checks. The SIM inventory and Telegram share an updated offline MCC/MNC directory. Live Telegram and device tests remain pending.

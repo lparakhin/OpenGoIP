@@ -75,6 +75,7 @@ MIGRATIONS = (
     Migration(54, '054_m26_operator_selection.sql'),
     Migration(55, '055_telegram_monitor.sql'),
     Migration(56, '056_physical_sim_imsis.sql'),
+    Migration(57, '057_terminal_profile.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

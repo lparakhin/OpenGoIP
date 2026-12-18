@@ -1659,3 +1659,19 @@ SIM-04, SIM-07, SIM-09, TG-02, CMD-02, UI-02. See the [identity evidence rules](
 | `python3 tools/repository_manifest.py`, `python3 tools/repository_checks.py --verify-manifest` | Delivery manifest regenerated and checked. |
 
 The [static firmware review](../PHYSICAL_SIM_TOOLKIT_EN.md#sim-toolkit-evidence) covers GHSFVT 68-9, GST1610, GS and SMBT32. The 68-2 image was unavailable. The GST initialization path includes a conditional STK disable request. No complete menu interface was identified. A physical card with a known menu is still required for hardware acceptance. No commands were sent to equipment.
+
+## Terminal profile and SIM Toolkit
+
+SIM-04, SIM-07, SIM-09, UI-02. The [previous review](../PHYSICAL_SIM_TOOLKIT_EN.md#sim-toolkit-evidence) now includes the 68-2, 68-10 and 68-11 packages. The four GoIP-1 Remote SIM executables match. The [static modem review](../PHYSICAL_SIM_TOOLKIT_EN.md#goip-1-and-m26-comparison) identified an internal SET UP MENU branch in the decoded ALICE_2 section of M26FBR03A02_RSIM. The installed M26 A01 and G610 module images and an end-to-end menu test remain outstanding. No firmware, AT command or toolkit request was sent to any device.
+
+Nine earlier SoftSIM text exports contained three `A0 10 00 00 12` commands and three `80 10 00 00 12` commands. Each returned `90 00`. No `91 xx`, FETCH, TERMINAL RESPONSE or ENVELOPE appeared in those exports. Their headers establish a length of 18 bytes. They cannot establish which flags the modems set.
+
+The [observer](../../goipcontrol/card_diagnostics.py) reads complete SoftSIM exchanges and recognized physical T=0 transfers. [Route snapshots](../../goipcontrol/native_sim_relay.py) preserve the last accepted capability bytes separately from APDU history and clear them on reset and reconnection. The [schema 57 migration](../../goipcontrol/migrations/057_terminal_profile.sql) leaves old rows empty. The [line APDU contract](../../portal/openapi.py) keeps the existing line and SIM access checks. The [portal](../../portal/app.js) displays nine declared capabilities and distinguishes a missing byte from a clear bit. See the [control requirements](../PHYSICAL_SIM_TOOLKIT_EN.md#standard-menu-control-and-acceptance-criteria).
+
+| Check | Result |
+|---|---|
+| `uv run --locked python tools/check_dev.py` and `uv run --locked python tools/build_openapi.py --check` | 214 application tests, 60 protocol tests, JavaScript syntax and the contract passed. [Transport tests](../../tests/test_card_transport.py) cover split and complete downloads, response framing, ambiguous bytes, command isolation, trace rotation and reset. |
+| `bash tools/test_postgres.sh` with `GOIP_TEST_MODULE` set separately to `test_remote_sim_registration`, `test_softsim_integration` and `test_foundation` | 35, 16 and 7 tests passed. The [relay tests](../../tests_postgres/test_remote_sim_registration.py) check physical data in both directions and the scoped line response. The [upgrade test](../../tests_postgres/test_softsim_integration.py) preserves existing traces. Two old MNC fixtures assumed that 270-02 was unknown. The tests now use a private test prefix for an unknown operator and expect a two-digit MNC for MTX Connect. No operator data changed. |
+| `npm ci --no-fund --no-audit`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_MODULE=test_inventory_jobs bash tools/test_postgres.sh --ui` | Portal checks, 7 PostgreSQL tests and both DOM checks passed. |
+| `GOIP_TEST_MODULE=test_network_observations bash tools/test_postgres.sh --browser` | 6 tests and the [Chromium checks](../../tools/test_noc_browser.mjs) passed. The line dialog used synthetic profiles for empty, complete and short inputs. |
+| `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` | Delivery manifest regenerated and checked. |
