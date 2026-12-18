@@ -178,7 +178,7 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
         elif gateway['observed_state'] == 'different_sim':
             observed_state, binding = 'different_sim', 'mismatch'
     native_report = state.get('registration_source') == 'gateway_report'
-    if native_report and signal is None and gateway['line_rssi'] is not None:
+    if (native_report or report.get('source') == 'CREG') and signal is None and gateway['line_rssi'] is not None:
         signal = {'value': gateway['line_rssi'], 'unit': 'RSSI'}
     return {'id': context['line_id'], 'line_id': context['line_id'], 'gateway': context['gateway'], 'device_id': context['device_id'],
             'ordinal': context['ordinal'], 'enabled': bool(context['enabled']), 'site_id': context['site_id'],
@@ -216,26 +216,27 @@ def inventory(db, user, filters, domain, now):
     lines, available = [], []
     ordered_ids = [line['id'] for line in scope_records(db, user, 'lines') if line['device_id'] in gateways]
     contexts = network_store.line_contexts(db,ordered_ids)
+    reports = binding_reports(db, ordered_ids)
     for context in contexts.values():
         if context['binding_id'] and context['binding_id'] not in visible_bindings:
             context.update(sim_id=None, sim_alias=None, imsi=None, iccid=None, sim_group=None, binding_id=None,
                            binding_generation=None, desired_state=None, observed_state=None, synthetic_binding=False, stamp='')
+        ident = context['line_id']
+        gateway = reports.get(ident)
+        if gateway and (gateway['binding_id'] != context['binding_id'] or gateway['generation'] != context['binding_generation']):
+            reports.pop(ident)
+        elif (gateway and not context['sim_id'] and context['desired_state'] == 'bound' and
+              gateway['observed_state'] == 'bound' and gateway['sim_id'] in sims):
+            contexts[ident] = network_store.confirmed_context(context, sims[gateway['sim_id']])
     current = current_bindings(db,contexts,now)
-    observations = network_store.snapshots(db,contexts,now,catalog)
-    reports = binding_reports(db, ordered_ids)
+    observations = network_store.snapshots(db,contexts,now,catalog,gateways=reports)
     for ident in ordered_ids:
         context = contexts[ident]
         observation = observations[ident]
         gateway = reports.get(ident)
-        if gateway and (gateway['binding_id'] != context['binding_id'] or gateway['generation'] != context['binding_generation']):
-            gateway = None
         sim = sims.get(context['sim_id'])
-        if gateway:
-            network_store.add_gateway_report(observation, gateway)
-            if context['desired_state'] == 'bound' and sim is None:
-                sim = sims.get(gateway['sim_id'])
-                if sim and gateway['observed_state'] == 'bound':
-                    observation['subscription'] = network_store.subscription(db, {**sim, 'sim_id': sim['id']}, catalog)
+        if gateway and context['desired_state'] == 'bound' and sim is None:
+            sim = sims.get(gateway['sim_id'])
         provider = sources.get(sim['source_id']) if sim else None
         item = line_projection(context, observation, sim, provider, domain, current, gateway)
         available.append(item)

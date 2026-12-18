@@ -152,6 +152,8 @@ The [SoftSIM APDU log](SOFTSIM_LAB_EN.md#inspect-the-apdu-sequence-for-a-card-se
 
 The line status shows an explicit registration denial and any reported cause for a current G610 or M26 CREG result. Administrators can check recent SIM Bank timeouts separately. The M26 physical card trace supports passive T=0 diagnostics on long frames. [Stage report](stage_reports/15_RESULT_EN.md#remote-sim-interruptions-and-registration-denial)
 
+[GoIP lines](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) shows **R** beside the serving operator. The line details, voice registration table, CSV and Summary use the same current CREG evidence. This change uses schema 60. [Stage report](stage_reports/15_RESULT_EN.md#voice-roaming-in-goip-lines)
+
 The listener can close a silent physical slot during a card exchange and wait for a new connection. The USSD form shows the current line and the reason it cannot send. The TCP and UDP checks use simulated equipment. [Stage report](stage_reports/15_RESULT_EN.md#silent-sim-bank-slot-and-ussd-line-selection)
 
 The listener waits 60 seconds for activity on an authenticated GoIP TCP session. On Linux it resets the expired connection if the socket still has unacknowledged output. The VPS report shows active slots, SoftSIM and physical assignment history, and the served portal asset versions. Live SIM registration remains open. [Stage report](stage_reports/15_RESULT_EN.md#pending-goip-tcp-data-after-a-timeout)

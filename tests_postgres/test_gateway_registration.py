@@ -370,6 +370,67 @@ class GatewayRegistrationTests(PostgresCase):
 
         return line, peer, worker, write, exchange
 
+    def test_m26_roaming_in_lines_and_network_summary_uses_current_creg(self):
+        with self.client() as admin:
+            line, peer, worker, _, exchange = self.m26_radio(admin, 'operator')
+            url = '/api/v1/lines/' + line
+
+            def heartbeat(seq, status='LOGIN'):
+                packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                          f'gsm_status:{status};pro:Visited;signal:17;').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(
+                    self.settings, bytes.fromhex('a1' * 32), packet, *peer))
+                worker.receive(packet, peer)
+
+            def read(stat):
+                return exchange({'action': 'read'}, [(b'AT+COPS?', b'+COPS: 0,0,"Visited"\r\nOK'),
+                                (b'AT+CREG?', f'+CREG: 2,{stat}\r\nOK'.encode())])
+
+            heartbeat(72)
+            self.assertEqual(admin.get(url).json()['roaming_state'], 'unknown')
+            result = read(5)
+            at = result['operations'][0]['observed_at']
+            self.assertEqual(result['gateway_report']['creg_stat'], 5)
+            heartbeat(73)
+            item = admin.get('/api/v1/lines').json()['items'][0]
+            self.assertEqual(item, admin.get(url).json())
+            self.assertEqual((item['serving_operator'], item['roaming_badge'], item['roaming_source'],
+                              item['roaming_observed_at']), ('Visited', 'current', 'CREG', at))
+            summary = '/api/v1/network/summary?roaming=roaming'
+            voice = admin.get(summary).json()['items'][0]
+            self.assertEqual(voice['registration_state'], 'registered_roaming')
+            self.assertEqual(voice['report']['observed_at'], at)
+            self.assertEqual(admin.get(summary + '&domain=PS').json()['total'], 0)
+            self.assertEqual(admin.get(url + '/network').json()['domains']['CS']['roaming_badge'], 'current')
+            self.assertIn('registered_roaming', admin.get('/api/v1/network/export?roaming=roaming').text)
+            dashboard = admin.get('/api/v1/dashboards/summary').json()['lines'][0]
+            self.assertEqual((dashboard['roaming_badge'], dashboard['serving_operator']), ('current', 'Visited'))
+            self.assertEqual(dashboard['signal']['value'], 17)
+            with Connection(self.settings) as db:
+                # Display evidence cannot authorize activity or refresh a stale CREG.
+                context = network_store.line_context(db, line)
+                state = network_store.snapshot(db, context, network_store.clock(db))['domains']['CS']
+                self.assertEqual(state['roaming_state'], 'unknown')
+                db.execute("UPDATE line_radio_results SET observed_at=clock_timestamp()-interval '61 seconds'")
+            heartbeat(74)
+            self.assertEqual(admin.get(url).json()['roaming_badge'], 'stale')
+            self.assertNotIn('creg_stat', admin.get(url + '/radio').json()['gateway_report'])
+            self.assertEqual(admin.get(summary).json()['total'], 0)
+            read(1)
+            item = admin.get(url).json()
+            self.assertEqual((item['roaming_state'], item['roaming_badge']), ('home', None))
+            read(5)
+            heartbeat(75, 'LOGOUT')
+            self.assertIsNone(admin.get(url).json()['roaming_badge'])
+            self.assertEqual(admin.get(summary).json()['total'], 0)
+            self.assertEqual(worker.poll(), [])
+            heartbeat(76)
+            read(5)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE sms_lab_sessions SET retired_at=clock_timestamp() WHERE line_id=?", (line,))
+            self.assertIsNone(admin.get(url).json()['roaming_badge'])
+            self.assertEqual(admin.get(summary).json()['total'], 0)
+
     def test_m26_operator_selection_before_registration_never_sends_gtbcch(self):
         with self.client() as admin:
             line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
@@ -892,10 +953,12 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertIsNone(admin.get(url).json()['registration_reject'])
             self.assertTrue(admin.get(url).json()['operator_recovery'])
             exercise(read_operator, [(b'AT+COPS?', b'ERROR\r\n'), (b'AT+CREG?', b'+CREG: 2,5\r\n')])
+            self.assertEqual(admin.get(line_url).json()['roaming_badge'], 'current')
             self.assertTrue(admin.get(url).json()['operator_recovery'])
             self.assertEqual(exercise(scan, [(b'AT+COPS=?', b'+COPS: (1,"Other","O","00102")\r\n')])['status'],
                              'succeeded')
             exercise(read_operator, [(b'AT+COPS?', b'ERROR\r\n'), (b'AT+CREG?', b'ERROR\r\n')])
+            self.assertIsNone(admin.get(line_url).json()['roaming_badge'])
             self.assertNotIn('registration_reject', admin.get(line_url).json())
             exercise(read_operator, [(b'AT+COPS?', b'+COPS: 0\r\n'), (b'AT+CREG?', b'+CREG: 2,3\r\n')])
             self.assertEqual(admin.get(line_url).json()['gsm_state'], 'denied')

@@ -78,7 +78,9 @@ def binding_reports(db, line_ids, *, include_local_card=False):
     records = db.execute(
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
-        'radio.observed_at AS reject_at,radio.observation AS rejection,'
+        'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
+        'sess.network_valid_until>clock_timestamp() AS network_fresh,'
+        "radio.observed_at>clock_timestamp()-interval '60 seconds' AS creg_fresh,"
         'route.closed_at AS relay_closed,route.reset_at,route.atr_at,route.card_at,route.binding_id AS relay_binding,'
         f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_EXCHANGE}),FALSE) AS relay_can_resume,"
         'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.msisdn,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
@@ -131,8 +133,8 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
         "LEFT JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
         'AND c.device_id=l.device_id AND c.line=l.ordinal '
-        # Check the latest operator result before testing for a denial. A new
-        # search, setting change or SIM reset must supersede old evidence.
+        # Select the last completed operator read or change before checking its
+        # CREG result. A failed read or a new SIM exchange supersedes old evidence.
         'LEFT JOIN sms_lab_sessions sess ON sess.line_id=l.id AND sess.retired_at IS NULL '
         'LEFT JOIN LATERAL ('
         'SELECT r.observed_at,r.observation FROM jobs j JOIN job_plans p ON p.job_id=j.id '
@@ -143,9 +145,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         'AND EXISTS (SELECT 1 FROM job_attempts a WHERE a.job_id=j.id '
         'AND a.dispatch_started_at>=COALESCE(route.card_at,b.created_at::timestamptz)) '
         'ORDER BY j._row_order DESC LIMIT 1) radio '
-        "ON radio.observation->>'registration'='3' AND radio.observation->>'_sms_epoch'=sess.epoch::text "
-        "AND radio.observed_at>clock_timestamp()-interval '60 seconds' "
-        "AND (g.registration<>'registered' OR radio.observed_at>g.observed_at) WHERE l.id=ANY(?)",
+        "ON radio.observation->>'_sms_epoch'=sess.epoch::text WHERE l.id=ANY(?)",
         (line_ids,),
     )
     values = {}
@@ -166,12 +166,22 @@ def binding_reports(db, line_ids, *, include_local_card=False):
             observed = 'bound'
         registration = report['registration'] if active and matched else 'unknown'
         reject = None
-        if active and matched and report['desired_state'] == 'bound' and report['reject_at']:
+        creg = None
+        stat = (report['radio_result'] or {}).get('registration') if report['desired_state'] == 'bound' else None
+        if (active and matched and stat == 3 and report['creg_fresh'] and
+                (registration != 'registered' or report['creg_at'] > report['observed_at'])):
             registration = 'denied'
-            reject = {'source': 'CREG', 'stat': 3, 'observed_at': report['reject_at'].isoformat()}
+            reject = {'source': 'CREG', 'stat': 3, 'observed_at': report['creg_at'].isoformat()}
             for key in ('cause_type', 'reject_cause'):
-                if key in report['rejection']:
-                    reject[key] = report['rejection'][key]
+                if key in report['radio_result']:
+                    reject[key] = report['radio_result'][key]
+        elif registration == 'registered' and stat in (1, 5):
+            # LOGIN corroborates registration, but cannot renew the CREG timestamp.
+            creg = {'stat': stat, 'observed_at': report['creg_at'], 'epoch': report['radio_epoch'],
+                    'profile': report['profile_id'], 'fresh': report['creg_fresh'] and report['network_fresh']}
+        operator = report['serving_operator']
+        if not operator and creg and creg['fresh']:
+            operator = report['radio_result'].get('operator_name') or report['radio_result'].get('value')
         report_matches_assignment = active and report['after_assignment'] and current_exchange and (
             report['matches'] and not report['mismatch']
         )
@@ -186,6 +196,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
             'binding_state': binding_state(report, observed, fresh),
             'registration_state': registration,
             'registration_reject': reject,
+            'line_creg': creg,
             'serving_operator': report['serving_operator'] if active and matched else None,
             'gateway_msisdn': report['msisdn'] if show_card else None,
             'gateway_iccid': report['gateway_iccid'] if show_card else None,
@@ -211,7 +222,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
                                report['registration'] if show_line_radio else
                                'observation_stale' if report['has_report'] and report['gateway_enabled'] else 'unknown'),
             'line_observed_at': report['observed_at'].isoformat() if report['has_report'] and not awaiting_sim else None,
-            'line_operator': report['serving_operator'] if show_line_radio else None,
+            'line_operator': operator if show_line_radio else None,
             'line_rssi': report['rssi'] if show_line_radio else None,
             'line_cell_info': report['cell_info'] if show_line_radio else None,
             'line_packet_attached': report['packet_attached'] if show_line_radio else None,

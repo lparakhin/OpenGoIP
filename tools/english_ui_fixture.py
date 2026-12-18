@@ -85,6 +85,8 @@ def seed_network_fixture(settings, actor):
             packet = f"req:1;id:{line['wire_id']};pass:locked-fixture;".encode()
             await worker.receive(Datagram(peer, packet))
             ticket = await worker.network_ticket(peer)
+            await worker.observe_modem(ticket, '+COPS: 0,2,"00102",0', profile=EC25, form='query',
+                                       observed_at=datetime.now(timezone.utc))
             await worker.observe_modem(ticket, '+CREG: 2,5,"001A","00AB",0', profile=EC25, form='query',
                                        observed_at=datetime.now(timezone.utc))
             incoming = f"RECEIVE:3;id:{line['wire_id']};password:locked-fixture;srcnum:carrier;msg:Fixture text".encode()

@@ -224,6 +224,16 @@ try {
   const liveLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
   await liveLine.getByText('Registered',{exact:true}).waitFor();
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
+  const operatorBadge=page.locator('#records-table .network-r[aria-label="Roaming"]');
+  await operatorBadge.waitFor();
+  assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').cellIndex),4);
+  assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').textContent),'00102 R');
+  assert.equal(await liveLine.locator('.network-r').count(),0);
+  await page.locator('#network-panel').getByText('Registered while roaming',{exact:true}).waitFor();
+  await page.locator('#network-panel').getByText(/^Last observed roaming · /).waitFor();
+  await checkViewport(1920,1080);
+  await capture('line-roaming');
+  await checkViewport(390,680);
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
   const radioState={available:true,reason:null,binding_id:'fixture-assignment',binding_generation:1,
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
@@ -425,7 +435,10 @@ try {
   await toolkit.getByRole('button',{name:'Check again'}).waitFor();
   await page.waitForFunction(()=>!document.querySelector('[data-stk="recheck"]').disabled);
   assert.deepEqual(toolkitRequests.slice(4),[{action:'recheck',epoch:'g610'}]);
+  const updatedLines=page.waitForResponse(r=>r.url().includes('/api/v1/lines?')&&r.ok());
+  const updatedNetwork=page.waitForResponse(r=>r.url().includes('/api/v1/network/summary?')&&r.ok());
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+  await Promise.all([updatedLines,updatedNetwork]);
   const beforeReopen=radioRequests.length;
   radioState.available=false;
   radioState.reason='Waiting for the line to register with the SMS Server.';

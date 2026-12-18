@@ -42,6 +42,7 @@ Object.assign(captions,{assignment_available:'Can queue assignment',bank_sim_sta
 Object.assign(captions,{signal:'RSSI',cell_info:'Cell ID and LAC',packet_attached:'GPRS attached',ussd_ready:'USSD ready',
   gateway_sim_state:'Remote SIM'});
 Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:'Awaiting registration',
+  registered_home:'Registered at home',registered_roaming:'Registered while roaming',
   recent_registration:'Recent registration',registration_expired:'Registration expired',disabled:'Disabled',
   starting:'Starting',stopping:'Stopping'});
 Object.assign(captions,{smsc:'Service centre',sender_timestamp:'Reported send time',last_bank_timeout:'Last SIM Bank timeout'});
@@ -70,7 +71,7 @@ function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
-function badge(value){let cls=['online','sent','delivered','running','active','present','registered','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
+function badge(value){let cls=['online','sent','delivered','running','active','present','registered','registered_home','registered_roaming','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(statusNames[value]||value||'—')}</span>`;}
 function route(){const key=location.hash.slice(1).split('?')[0];return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function stopSummary(){closeSummary?.();closeSummary=null;closeRecords?.();closeRecords=null;$('#workspace').classList.remove('noc-mode','noc-wallboard-mode');}
@@ -156,7 +157,17 @@ const bankTimeoutLabels={
   bank_card_tcp_unacked:'TCP acknowledgment of the card request was pending at timeout'
 };
 
+function lineRegistration(record){
+  if(record.roaming_state==='roaming')return 'registered_roaming';
+  if(record.roaming_state==='home')return 'registered_home';
+  return record.gsm_state;
+}
+
 function cell(key,value,record=null){
+  if(key==='gsm_state'&&record)value=lineRegistration(record);
+  if(key==='serving_operator'&&record?.roaming_badge){
+    return esc(value||'—')+' '+roamingHtml(roamingIndicator(record));
+  }
   if(key==='observed_imsis')return value.map(esc).join('<br>');
   if(key==='multi_imsi')return '<span class="badge">Multi-IMSI</span>';
   if(key==='last_bank_timeout')return esc([date(value.at),bankTimeoutLabels[value.reason],
@@ -561,30 +572,42 @@ async function connectionPage(spec,ticket){
 let networkRequest=0;
 const networkDomains={CS:'Voice (CS)',PS:'Mobile data (PS)',EPS:'LTE (EPS)',unspecified:'Other reports'};
 
-function networkMark(state,domain,serving,homeOperator,asOf,gateway){
-    const titles={registered_home:'Registered home',registered_roaming:'Registered roaming',registered:'Registered',searching:'Searching',
-        denied:'Registration denied',not_registered:'Unregistered',conflict:'Conflicting sources',unknown:'No registration report'};
-    const showGateway=domain==='CS'&&state.registration_state==='unknown'&&
-        ['registered','not_registered','awaiting_sim_report'].includes(gateway?.gsm_state);
+function roamingIndicator(state,domain='CS',serving=state.serving_plmn,homeOperator=state.home_operator,asOf=Date.now()){
+    if(!['current','stale'].includes(state.roaming_badge))return null;
     const report=state.report;
-    const stamp=report&&(report.observed_at||report.received_at);
+    const stamp=state.roaming_observed_at||report?.observed_at||report?.received_at;
     const stale=state.roaming_badge==='stale';
     const age=stamp?Math.max(0,Math.round((new Date(asOf)-new Date(stamp))/1000)):null;
     const name=stale?'Last observed roaming':'Roaming';
     const tooltip=[name,'Serving PLMN '+(serving||'unknown'),'Home operator '+(homeOperator||'unknown'),
-        networkDomains[domain],stamp||'Unknown time',report?.source||'Unknown source',stale&&age!==null?age+' seconds old':'']
+        networkDomains[domain],stamp||'Unknown time',state.roaming_source||report?.source||'Unknown source',stale&&age!==null?age+' seconds old':'']
         .filter(Boolean).join(' · ');
+    return {name,tooltip,stale};
+}
+
+function roamingHtml(mark){
+    return mark?'<span class="badge network-r'+(mark.stale?' network-stale':'')+
+        '" aria-label="'+esc(mark.name)+'" title="'+esc(mark.tooltip)+'">R</span>':'';
+}
+
+function networkMark(state,domain,serving,homeOperator,asOf,gateway){
+    const titles={...statusNames,searching:'Searching',
+        denied:'Registration denied',not_registered:'Unregistered',conflict:'Conflicting sources',unknown:'No registration report'};
+    const showGateway=domain==='CS'&&state.registration_state==='unknown'&&
+        ['registered','not_registered','awaiting_sim_report'].includes(gateway?.gsm_state);
+    const mark=roamingIndicator(state,domain,serving,homeOperator,asOf);
     const tone={registered_home:'good',registered_roaming:'good',registered:'good',searching:'warn',denied:'bad'}[state.registration_state]||'';
     const policy=state.policy?.alert?'<span class="badge bad">Roaming policy blocked</span>':'';
-    const mark=state.roaming_badge?'<span class="badge network-r '+(stale?'network-stale':'')+
-        '" aria-label="'+esc(name)+'" title="'+esc(tooltip)+'">R</span>':'';
     const registration=showGateway?badge(gateway.gsm_state):
         '<span class="badge '+tone+'">'+esc(titles[state.registration_state])+'</span>';
-    const roaming=state.registration_state==='registered'?'<span class="badge">Roaming unknown</span>':'';
+    const roaming=state.registration_state==='registered'&&!mark?'<span class="badge">Roaming unknown</span>':'';
     const gatewayTime=state.registration_observed_at||(showGateway?gateway.observed_at:null);
+    const modemTime=state.report?.observed_at||state.report?.received_at;
     const detail=state.registration_reject?registrationDiagnostic(state.registration_reject):
+        mark?.stale?'Last observed roaming · '+date(modemTime):
+        state.report?.source?.startsWith('CREG')&&state.registration_source!=='gateway_report'?'+CREG · '+date(modemTime):
         gatewayTime?'Gateway report · '+date(gatewayTime):'';
-    return '<div class="network-marks">'+registration+roaming+mark+policy+'</div>'+
+    return '<div class="network-marks">'+registration+roaming+roamingHtml(mark)+policy+'</div>'+
         (detail?'<small>'+esc(detail)+'</small>':'');
 }
 
@@ -1296,7 +1319,8 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[name];
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
-    const rows=data.items.map((record,i)=>({id:record.id,name:record.name,values:columns.map(col=>
+    const rows=data.items.map((record,i)=>({id:record.id,name:record.name,roaming:roamingIndicator(record),values:columns.map(col=>
+      col.name==='gsm_state'?lineRegistration(record):
       col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
       selection&&col.name==='transport_state'?deviceConnection(record):
       selection&&record['reported_'+col.name]?record['reported_'+col.name]:
@@ -3039,7 +3063,8 @@ function showRadioNetwork(card,gateway,observed,reject){
   // A saved setting can outlive its registration evidence.
   const stat=observed?.observation.registration;
   const registration=stat===3?'':registrationDescriptions[stat];
-  const text=reject?'Registration denied · '+registrationDiagnostic(reject):newer?['Gateway',gateway.registration==='registered'?'Registered':'Not registered',
+  const confirmed=card.dataset.radioTarget==='operator'&&registrationDescriptions[gateway?.creg_stat];
+  const text=reject?'Registration denied · '+registrationDiagnostic(reject):confirmed?confirmed:newer?['Gateway',gateway.registration==='registered'?'Registered':'Not registered',
     gateway.operator_name,date(gateway.observed_at)].filter(Boolean).join(' · '):registration||'';
   setRadioText(output,text);
   output.hidden=!text;
@@ -3157,6 +3182,8 @@ async function loadLineRadio(section){
       if(data.bcch_supported===false)state.reads.delete('bcch');
     }
     const refresh=state.data&&(data.binding_id!==state.data.binding_id||data.binding_generation!==state.data.binding_generation||
+      data.gateway_report?.creg_stat!==state.data.gateway_report?.creg_stat||
+      data.observed?.find(x=>x.target==='operator')?.observed_at!==state.data.observed?.find(x=>x.target==='operator')?.observed_at||
       data.registration_reject?.observed_at!==state.data.registration_reject?.observed_at||
       data.gateway_report?.observed_at!==state.data.gateway_report?.observed_at||data.available!==state.data.available);
     state.data=data;
@@ -3246,6 +3273,14 @@ function detailFields(record,line){
       'assignment_eligible','saved_identifiers','registration_reject'].includes(key));
   return fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
+
+// Opening a line can obtain a new CREG result. Read the updated list and
+// the selected network domain when the operator returns to the table.
+$('#modal').addEventListener('close',()=>{
+  if(me&&summaryEnabled&&route()==='lines'&&!$('#modal').open&&$('#modal-content [data-line-summary]')){
+    void listPage(specs.lines,++requestSerial).catch(error=>toast(error.message));
+  }
+});
 
 async function refreshLineStatus(){
   const grid=$('#modal-content [data-line-summary]');

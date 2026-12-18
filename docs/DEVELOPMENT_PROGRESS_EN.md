@@ -352,3 +352,7 @@ SIM-04, SIM-07, SIM-09, UI-02. [Schema 59](../goipcontrol/migrations/059_g610_to
 SIM-06, SMS-01, FWD-01, TG-02, CMD-02, ALERT-01, ATREF-006, DASH-05. [Schema 60](../goipcontrol/migrations/060_integration_maintenance.sql) adds integration retention indexes, temporary Telegram lookup records and recovery for the operator display format. The physical relay releases the shared lock before bank I/O. PostgreSQL savepoints protect the inbox and ACK. The monitor builds status and availability reports in read-only transactions. [Upgrade instructions](NATIVE_DEPLOYMENT_EN.md#device-source-networks) cover the explicit device network list.
 
 The [stage report](stage_reports/15_RESULT_EN.md#relay-sms-and-integration-review) records the source review, test commands, results and equipment checks that remain open.
+
+## Voice roaming in GoIP lines
+
+ROAM-01 to ROAM-05, UI-02. The portal uses the result of an existing operator read for the same SIM and SMS session. The serving operator and the voice registration table distinguish current roaming from an earlier observation. [Display rules](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) · [Checks and limits](stage_reports/15_RESULT_EN.md#voice-roaming-in-goip-lines)
