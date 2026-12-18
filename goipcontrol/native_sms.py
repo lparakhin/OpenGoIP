@@ -1,10 +1,14 @@
 """Store authenticated inbound SMS and USSD notifications."""
 
 import hmac
+import logging
 
 from portal.db import uid
 
 from . import device_connections, gateway_sim, integrations
+
+
+LOG = logging.getLogger(__name__)
 
 
 def receive(db, key, credential, event, peer, settings):
@@ -39,7 +43,12 @@ def receive(db, key, credential, event, peer, settings):
             (uid(), line['id'], sim, event.metadata['srcnum'], event.text,
              event.metadata.get('smscnum'), event.metadata.get('senttime')),
         ).fetchone()
-        integrations.queue_sms(db, settings, saved_message['id'], line['id'], sim, report, saved_message['received'])
+        # A failed outbox insert must not roll back the message or its deduplication key.
+        try:
+            with db.raw.transaction():
+                integrations.queue_sms(db, settings, saved_message['id'], line['id'], sim, report, saved_message['received'])
+        except Exception as exc:
+            LOG.warning('Cannot create Telegram SMS event (%s)', type(exc).__name__)
     else:
         db.execute(
             "INSERT INTO ussd (id,line_id,command,response,status,created_at) VALUES (?,?,'',?,'notification',clock_timestamp()::text)",

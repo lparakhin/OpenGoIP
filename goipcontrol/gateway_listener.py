@@ -30,7 +30,10 @@ REGISTERED_LIMIT = 256
 def sms_registration(settings, key, packet, source, port=None):
     if not packet.startswith(SMS_EVENTS):
         return None
-    event = sms_wire.parse_event(packet, SMS_PROFILE)
+    try:
+        event = sms_wire.parse_event(packet, SMS_PROFILE)
+    except ValueError:
+        return None
     with Connection(settings) as db:
         credential = db.execute(
             registration.CREDENTIALS +
@@ -133,10 +136,7 @@ class SmsDatagrams(asyncio.DatagramProtocol):
         while True:
             packet, peer = await self.queue.get()
             try:
-                try:
-                    reply = await asyncio.to_thread(sms_registration, self.settings, self.key, packet, *peer)
-                except (ValueError, InvalidTag):
-                    reply = None
+                reply = await asyncio.to_thread(sms_registration, self.settings, self.key, packet, *peer)
                 if reply is not None:
                     self.transport.sendto(reply, peer)
                     if packet.startswith(b'req:'):
@@ -147,8 +147,8 @@ class SmsDatagrams(asyncio.DatagramProtocol):
                 else:
                     for response in await asyncio.to_thread(self.live.receive, packet, peer):
                         self.transport.sendto(response, peer)
-            except Exception:
-                LOG.error('Gateway SMS registration processing failed')
+            except Exception as exc:
+                LOG.error('Gateway SMS registration processing failed (%s)', type(exc).__name__)
 
 
 class RadminConnections:

@@ -130,7 +130,14 @@ def http_post(host,path,payload,headers,*,read_body=False):
             conn.request('POST',path,body=payload,headers=headers)
             answer=conn.getresponse()
             result=Result(answer.status,delay(answer.getheader('Retry-After')))
-            return result,answer.read(65536) if read_body else b''
+            if not read_body:
+                return result, b''
+            # A getUpdates page can contain 100 long Unicode messages.
+            limit = 4 * 1024 * 1024 if host == 'api.telegram.org' and path.endswith('/getUpdates') else 65536
+            body = answer.read(limit + 1)
+            if len(body) > limit:
+                return Result(uncertain=True), b''
+            return result, body
         except (OSError,HTTPException):
             return Result(uncertain=True),b''
     finally:

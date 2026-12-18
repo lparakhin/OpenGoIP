@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 import json
+import logging
 import re
 from secrets import randbelow, token_urlsafe
 
@@ -10,9 +11,10 @@ from portal.resources import APIError, audit, row
 from goipcore.subscription import fields, integer, string
 
 from .database import Connection
-from . import external_auth, integration_events as events, integration_transport as transport, network_store, telegram_sms
+from . import external_auth, integration_events as events, integration_transport as transport, network_store, telegram_inventory, telegram_sms
 
 
+LOG = logging.getLogger(__name__)
 CHANNEL_FIELDS=('name','group_id','provider','destination','secret_ref','key_id','event_types')
 CHANNEL_OPTIONAL=('principal_id','enabled','inbound_enabled','inbound_ref')
 DELIVERY_WINDOW=timedelta(hours=24)
@@ -171,11 +173,18 @@ def queue_sms(db, settings, message_id, line_id, sim_id, report, now):
                        "source_key,occurred_at,data) VALUES('sms.received','message',?,?,?,?,?,'{}'::jsonb) "
                        'RETURNING seq', (message_id, line_id, sim_id, 'message:' + message_id, now)).fetchone()
     if any(c['telegram_options'].get('detailed_sms') for c in channels) and settings.integration_wrapping_key:
-        from .telegram_inventory import receipt
-        row = receipt(db, line_id, sim_id, report, now)
-        telegram_sms.snapshot(db, settings, event['seq'], row, now + DELIVERY_WINDOW, message_id)
+        try:
+            with db.raw.transaction():
+                row = telegram_inventory.receipt(db, line_id, sim_id, report, now)
+                telegram_sms.snapshot(db, settings, event['seq'], row, now + DELIVERY_WINDOW, message_id)
+        except Exception as exc:
+            LOG.warning('Telegram SMS details unavailable (%s)', type(exc).__name__)
     for channel in channels:
-        enqueue(db, channel, event['seq'], now)
+        try:
+            with db.raw.transaction():
+                enqueue(db, channel, event['seq'], now)
+        except Exception as exc:
+            LOG.warning('Cannot queue Telegram SMS for channel %s (%s)', channel['id'], type(exc).__name__)
 
 
 def event_in_scope(db,channel,event):

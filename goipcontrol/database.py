@@ -78,6 +78,7 @@ MIGRATIONS = (
     Migration(57, '057_terminal_profile.sql'),
     Migration(58, '058_sim_toolkit.sql'),
     Migration(59, '059_g610_toolkit_probe.sql'),
+    Migration(60, '060_integration_maintenance.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

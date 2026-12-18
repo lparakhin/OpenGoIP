@@ -342,7 +342,7 @@ def bucketed(db, user, start, end, previous_start, cutoff, scoped_lines, filters
             'SELECT FLOOR(EXTRACT(EPOCH FROM (a.finished_at-?::timestamptz)) / ?)::int AS bucket,COUNT(*) AS amount '
             'FROM job_attempts a JOIN jobs ON jobs.id=a.job_id JOIN job_plans p ON p.job_id=jobs.id '
             'JOIN messages ON messages.id=jobs.target_id WHERE jobs.kind=\'sms.send\' '
-            f"AND a.phase='failed' AND p.line_id=ANY(?) AND a.finished_at>=? AND a.finished_at<? AND {predicate} GROUP BY 1",
+            f"AND a.phase IN ('failed','unknown') AND p.line_id=ANY(?) AND a.finished_at>=? AND a.finished_at<? AND {predicate} GROUP BY 1",
             (start,seconds,scoped_lines,start,end,*params)).fetchall()
     outgoing = Counter(int((row['stamp']-start).total_seconds()//seconds) for row in recent)
     received, failed = ({row['bucket']:row['amount'] for row in rows} for rows in (inbound,errors))

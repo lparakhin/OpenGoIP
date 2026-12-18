@@ -1,11 +1,11 @@
 """Administrator-authorized forwarding of new gateway SMS to a fixed Telegram chat."""
 
 from dataclasses import dataclass
+import hmac
 import json
 import re
 from secrets import token_bytes
 from time import time
-from zoneinfo import ZoneInfo
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -49,10 +49,46 @@ def check_recipient(token, destination):
         raise APIError(422, 'Chat ID is the bot ID. Use Find my chat or enter the recipient chat ID.')
 
 
-def find_chat(token, code):
+def lookup_key(token, code):
+    return hmac.digest(token.encode('ascii'), b'OpenGoIP/chat/' + code.encode('ascii'), 'sha256')
+
+
+def private_challenge(message, now):
+    if not isinstance(message, dict) or not isinstance(message.get('text'), str):
+        return None
+    match = re.fullmatch(r'/start goip_([a-f0-9]{24})', message['text'])
+    chat, sender, at = message.get('chat'), message.get('from'), message.get('date')
+    if not match or not isinstance(chat, dict) or not isinstance(sender, dict):
+        return None
+    ident = chat.get('id')
+    if (chat.get('type') == 'private' and type(ident) is int and 0 < ident < 2**63
+            and type(sender.get('id')) is int and sender['id'] == ident and sender.get('is_bot') is False
+            and not any(k in message for k in ('sender_chat', 'forward_origin', 'forward_date', 'via_bot'))
+            and type(at) is int and now - 300 <= at <= now + 30):
+        return match[1], ident, at
+    return None
+
+
+def unique_chat(ids):
+    if len(ids) != 1:
+        raise APIError(409, 'No unique chat found. Send the exact command to the bot in private and check again within five minutes.')
+    return {'chat_id': str(ids.pop())}
+
+
+def find_chat(db, token, code):
     """Look up only a fresh private challenge. Never confirm updates or change webhook settings."""
     if not isinstance(code, str) or not re.fullmatch('[a-f0-9]{24}', code):
         raise APIError(422, 'Generate a new chat lookup code.')
+    # The monitor owns getUpdates and stores only validated challenges with its cursor.
+    reader = db.execute(
+        'SELECT m.channel_id FROM telegram_monitors m JOIN integration_channels c ON c.id=m.channel_id '
+        'WHERE c.enabled AND c.revision=m.revision AND m.bot_id=?', (token.partition(':')[0],),
+    ).fetchone()
+    if reader:
+        return unique_chat({r['chat_id'] for r in db.execute(
+            'SELECT chat_id FROM telegram_chat_lookups WHERE channel_id=? AND challenge=? AND expires_at>clock_timestamp()',
+            (reader['channel_id'], lookup_key(token, code)),
+        )})
     result, payload = transport.http_post(
         'api.telegram.org', '/bot' + token + '/getUpdates', b'{"timeout":0,"limit":100}',
         {'Content-Type': 'application/json'}, read_body=True,
@@ -69,22 +105,9 @@ def find_chat(token, code):
             raise ValueError
     except (ValueError, AttributeError, RecursionError):
         raise APIError(503, 'Cannot read Telegram updates. Check connectivity or enter the chat ID manually.') from None
-    ids = set()
     now = time()
-    for update in data['result']:
-        message = update.get('message') if isinstance(update, dict) else None
-        if not isinstance(message, dict) or message.get('text') != '/start goip_' + code:
-            continue
-        chat, sender, at = message.get('chat'), message.get('from'), message.get('date')
-        if not isinstance(chat, dict) or not isinstance(sender, dict) or chat.get('type') != 'private':
-            continue
-        ident = chat.get('id')
-        if (type(ident) is int and ident > 0 and sender.get('id') == ident and sender.get('is_bot') is False
-                and type(at) is int and now - 300 <= at <= now + 30):
-            ids.add(ident)
-    if len(ids) != 1:
-        raise APIError(409, 'No unique chat found. Send the exact command to the bot in private and check again within five minutes.')
-    return {'chat_id': str(ids.pop())}
+    return unique_chat({found[1] for update in data['result'] if isinstance(update, dict)
+                        and (found := private_challenge(update.get('message'), now))})
 
 
 OPTIONS = ('detailed_sms', 'monitor_status', 'offline_alerts')
@@ -203,10 +226,12 @@ def snapshot(db, settings, seq, value, expires, message_id=None):
                (seq, message_id, sealed, expires))
 
 
-def read_snapshot(db, settings, event):
+def read_snapshot(db, settings, event, *, optional=False):
     row = db.execute('SELECT sealed FROM telegram_snapshots WHERE event_seq=? AND expires_at>clock_timestamp()',
                      (event['seq'],)).fetchone()
     if not row:
+        if optional:
+            return None
         raise ValueError('message_unavailable')
     data = row['sealed']
     try:
@@ -263,14 +288,14 @@ def prepare(db, settings, channel, event, index):
     if len(chunks) > 1:
         title += f' · {index + 1}/{len(chunks)}'
     options = channel['telegram_options']
-    if options.get('detailed_sms'):
-        row = read_snapshot(db, settings, event)
-        lines = telegram_inventory.sms_header(row, message, event['occurred_at'])
+    row = read_snapshot(db, settings, event, optional=True) if options.get('detailed_sms') else None
+    if row is not None:
+        lines = telegram_inventory.sms_header(db, row, message, event['occurred_at'])
         header = '\n'.join([title.replace('Incoming SMS', 'MT SMS'), *lines])
         return Post(token, header + '\n\n' + chunks[index], index + 1 < len(chunks))
-    received = event['occurred_at'].astimezone(ZoneInfo('Europe/Moscow'))
+    received = telegram_inventory.stamp(db, event['occurred_at'])
     header = [title, f"From {label(message['sender'])}", f"{label(message['name'])} · Line {message['ordinal']}"]
     if message['sim']:
         header.append('SIM · ' + label(message['sim']))
-    header.append(f'{received:%d/%m/%Y %H:%M:%S} MSK')
+    header.append(received)
     return Post(token, '\n'.join(header) + '\n\n' + chunks[index], index + 1 < len(chunks))

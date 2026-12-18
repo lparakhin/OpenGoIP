@@ -1707,3 +1707,28 @@ The [HTTPS administrator panel](../../portal/app.js) waits for radio reads and r
 | PostgreSQL 17 with `PYTHONPATH=tests_postgres python -m unittest` | All 39 targeted tests passed. These included `test_foundation`, `test_gateway_registration`, the physical binding exchange and the M26 long-frame relay. The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover migration from schema 58, both G610 profiles, M26 isolation, job exclusion, duplicate requests, reordered output, timeouts and stale card sessions. |
 
 An earlier portal check compared the script URL from before an edit with the new file. The clean run above used one build throughout. No hardware commands were sent. Check the actual AT responses on G610_V0C.58.0D_T1B before implementing active menu control.
+
+## Relay, SMS and integration review
+
+SIM-06, SMS-01, FWD-01, TG-02, CMD-02, ALERT-01, ATREF-006, DASH-05. [Schema 60](../../goipcontrol/migrations/060_integration_maintenance.sql) upgrades the existing schema 59 database. See the [device source network requirement](../NATIVE_DEPLOYMENT_EN.md#device-source-networks) before the first upgrade.
+
+| Review | Implementation and evidence |
+|---|---|
+| PR 6 | [Device source validation](../../goipcontrol/device_networks.py) applies to all three listeners. The [installer](../../deploy/install-native.sh) checks the saved or supplied list before service changes. Only an explicit PPTP installation adds the pool. |
+| H2, PR 7 | The [relay](../../goipcontrol/native_sim_relay.py) forwards the first physical frame outside the lock. The [test](../../tests_postgres/test_remote_sim_registration.py) takes the lock during forwarding. |
+| H3 | [SMS reception](../../goipcontrol/native_sms.py) isolates the queue and [details and channel inserts](../../goipcontrol/integrations.py) use savepoints. [PostgreSQL tests](../../tests_postgres/test_telegram_sms.py) inject a Python exception and SQL division by zero. A repeated authenticated datagram gets the same ACK. Only one inbox row remains. The optional receipt query still runs inside the receive transaction. |
+| H4 | [Daily cleanup](../../goipcontrol/device_connections.py) checks both event times and protects active or recently replayed deliveries and command references. The migration test retains a pending delivery. |
+| H5–H7 | [Monitor](../../goipcontrol/telegram_monitor.py) reads use repeatable snapshots. The write checks the channel revision and the poll lease or sample deadline. Tests acquire the write lock from another connection and edit the channel during a status request. Both SMS headers, alerts and status use the configured time zone. The [transport test](../../tests_postgres/test_external_integrations.py) covers responses above 64 KiB and the size limit. |
+| H8 | [Radio commands](../../goipcore/radio_wire.py) use manual selection with automatic fallback. See 3GPP TS 27.007 §7.3 and the Fibocom G600 AT manual §9.1.5. The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover modes 0, 1 and 4 and a session loss before the display format acknowledgment. |
+| H9–H10 | [Monitor tests](../../tests_postgres/test_telegram_monitor.py) run in the target stack. [NOC tests](../../tests_postgres/test_dashboard.py) count failed and unknown attempts in the same time series. |
+
+PR 10 overlaps the existing ten-byte CPHS short name in DF.GSM. The eight-byte USIM file remains separate. PR 11 would suppress independent SMS reports. The inbox and Telegram retain each report as specified in `0f201fc9`. PR 12 overlaps the existing GHSFVT 68-9 M26 profile and migration 053. Its older migration number 052 belongs to Telegram.
+
+| Local check | Result |
+|---|---|
+| `python3 tools/check_dev.py` without psycopg, `python3 tools/build_openapi.py --check` | 219 application tests and 60 protocol tests passed. The contract has 155 paths and 203 operations. |
+| PostgreSQL 17, `PYTHONPATH=tests_postgres python -m unittest -v` | 86 distinct targeted tests passed across Telegram, integrations, foundation, physical SIM, dashboard, gateway registration and relay. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | TypeScript and bundle checks passed. DOM checks passed on SQLite and PostgreSQL. Chromium passed with PostgreSQL. |
+| `bash -n deploy/install-native.sh`, `docker compose config --no-env-resolution --quiet` | The three device overlays rejected an absent source list and accepted a direct and tunnel network list. |
+
+No live SMS, Telegram requests, modem commands or VPS upgrades were run. Check the source list on the deployment host and verify manual fallback on each admitted modem before hardware acceptance.

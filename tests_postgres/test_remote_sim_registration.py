@@ -73,6 +73,27 @@ class RemoteSimRegistrationTests(PostgresCase):
         })
         self.assertEqual(result.status_code, 200, result.text)
 
+    def test_first_physical_frame_allows_bank_update_to_take_lock(self):
+        async def exercise():
+            relay = native_sim_relay.NativeRelay(self.settings)
+            line = SimpleNamespace(role=wire.MODULE, wire_id=ID, connection_id='line')
+            relay.sessions[line.role, line.wire_id] = line
+            route = SimpleNamespace(bank=object(), pending_atr=None, local=False)
+            received = []
+
+            async def attach(session, command):
+                self.assertTrue(relay.lock.locked())
+                relay.routes[session.connection_id] = route
+
+            async def forward(current, session, frame, peer):
+                async with relay.lock:
+                    received.append((current, frame.command))
+
+            relay.attach, relay.handle_physical = attach, forward
+            await asyncio.wait_for(relay.handle(line, SimpleNamespace(command=50), None), 1)
+            self.assertEqual(received, [(route, 50)])
+        asyncio.run(exercise())
+
     def test_schema_upgrade_and_split_role_inventory(self):
         with self.client() as admin:
             headers = self.login(admin)

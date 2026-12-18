@@ -133,7 +133,7 @@ def telegram_lookup(db, settings, user, route, body):
                 audit(db, account, 'integration.telegram_token_revealed', ident)
                 return {'value': token}
     # Do not keep the database write lock while contacting the Bot API.
-    return telegram_sms.find_chat(token, body['code'])
+    return telegram_sms.find_chat(db, token, body['code'])
 
 
 def write(db, settings, user, path, method, body, idem):

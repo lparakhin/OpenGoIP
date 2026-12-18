@@ -233,7 +233,7 @@ const tableFields:Record<string,[string,string][]> = {
   bindings:[['gateway','Gateway'],['ordinal','Line'],['desired','Desired'],['observed','Observed'],['binding','Condition'],['source','Provider'],
     ['remote_sim_path','Remote SIM path'],['slot_last_seen','Last slot registration']],
   incidents:[['gateway','Gateway'],['ordinal','Line'],['title','Condition'],['severity','Severity'],['acknowledged','Acknowledged'],['suppressed','Suppressed']],
-  sms:[['time','Bucket start'],['submitted','Submitted'],['received','Received'],['failed','Failed attempts']],
+  sms:[['time','Bucket start'],['submitted','Submitted'],['received','Received'],['failed','Failed or unknown attempts']],
   queue:[['id','Job'],['status','Job state'],['age_seconds','Age (s)'],['created_at','Queued at']],
   services:[['label','Component'],['status','Evidence'],['detail','Period details']],
   sources:[['type','Provider'],['total','SIMs'],['enabled','Enabled'],['ready','Ready'],['connected_slots','Connected TCP slots']],
