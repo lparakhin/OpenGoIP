@@ -3107,6 +3107,7 @@ function pdpResults(report,editable){
     <div><small>GPRS login</small><strong>${registration}</strong>${cause?`<div>${esc(cause)}</div>`:''}</div>
     <div><small>GPRS attach</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
     </div>
+    ${report.transport_note?`<p class="muted" role="status">${esc(report.transport_note)}</p>`:''}
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
     <p class="muted">Deactivate a context before you edit its APN.</p>
     ${contexts.map(item=>{

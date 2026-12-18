@@ -74,7 +74,10 @@ def pdp_fragment(command, tail, payload):
     data = tail + payload
     boundary = max(data.rfind(b'\n'), data.rfind(b'\r')) + 1
     last = data[boundary:].strip()
-    if (not last or last in (b'OK', b'ERROR', b'NO CARRIER', command.encode(), b'write:' + command.encode())
+    # GETCMD is a separate queue receipt. Do not join it to the modem echo
+    # or consider it proof that the modem executed the command.
+    if (not last or last in (b'OK', b'ERROR', b'NO CARRIER', command.encode(),
+                             b'write:' + command.encode(), b'GETCMD:' + command.encode())
             or last.startswith((b'+CME ERROR:', b'+CMS ERROR:'))):
         return data, b''
     if len(data) - boundary > 2048:

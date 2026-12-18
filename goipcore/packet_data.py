@@ -196,6 +196,35 @@ class Exchange:
         self.results = {}
         self.write = None
         self.rejection = None
+        self.verify = None
+        self.recovered = False
+
+    def recovery(self, reason):
+        """Start with an empty report. Once a write was issued, only read back."""
+        if self.write:
+            fresh = Exchange({'target': 'pdp', 'action': 'read'}, roaming=self.roaming)
+            fresh.verify = self
+            fresh.rejection = self.rejection
+        else:
+            # A preflight interruption cannot authorize a change. Check the
+            # original snapshot and the modem again, including roaming policy.
+            fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming)
+        fresh.recovered = True
+        fresh.report['transport_note'] = reason + ' Requested a new session to check the settings.'
+        return fresh
+
+    def interruption(self, command, expected, received):
+        # Never put command arguments (notably an APN) or raw output in the log.
+        name = command if command in PREFIXES else command.partition('=')[0]
+        if self.verify:
+            stage = 'readback'
+        elif self.write:
+            stage = 'change' if command == self.write else 'verification'
+        else:
+            stage = 'preflight' if self.preflight or self.automatic else 'read'
+        problem = (f'missing packets (expected {expected}, received {received})'
+                   if received is not None else 'incomplete response')
+        return f'PDP {stage} · {name} · {problem}.'
 
     def parse(self, command, lines):
         values = [line.partition(':')[2].strip() for line in lines]
@@ -239,9 +268,10 @@ class Exchange:
         # A successful CGACT can precede the new state in CGACT?. Re-read
         # once without sending another activation or deactivation.
         unsettled = False
-        if self.write and self.write.startswith('AT+CGACT=') and not self.rejection:
-            cid = 1 if self.automatic else self.request['cid']
-            expected = self.automatic or self.request['mode'] == 'activate'
+        change = self.verify or self
+        if change.write and change.write.startswith('AT+CGACT=') and not self.rejection:
+            cid = 1 if change.automatic else change.request['cid']
+            expected = change.automatic or change.request['mode'] == 'activate'
             unsettled = states.get(cid) is not expected
         if definitions.keys() == states.keys() and (definitions or self.preflight) and not unsettled:
             return False
@@ -341,21 +371,36 @@ class Exchange:
     def finish(self):
         if self.rejection:
             return 'failed', self.rejection
+        if self.verify:
+            return self.verify.confirm_change(self.report)
         if self.automatic:
             return 'succeeded', 'The modem confirmed active IPv4 on context 1.'
         if not self.write:
             if not self.report['contexts_complete']:
                 return 'failed', 'The modem did not report all PDP settings.'
             return 'succeeded', 'The modem reported its PDP settings.'
-        item = context(self.report, self.request['cid'])
-        if item and self.report['contexts_complete']:
+        return self.confirm_change(self.report)
+
+    def confirm_change(self, report):
+        item = context(report, 1 if self.automatic else self.request['cid'])
+        if self.automatic:
+            if (self.activating and item and report['contexts_complete']
+                    and item['active'] and identity(item) == self.previous):
+                return 'succeeded', 'The modem confirmed active IPv4 on context 1.'
+            if (self.created and not self.activating and report['contexts_complete']
+                    and identity(item) == ('IP', '')):
+                return 'unknown', 'The modem confirmed the IPv4 definition. Check the context switch before activation.'
+            return 'unknown', 'The modem did not confirm IPv4 activation. Refresh packet data.'
+        if item and report['contexts_complete']:
             if self.request['mode'] == 'configure':
                 if (item['pdp_type'] == self.request['pdp_type'] and item['active'] is False
                         and item['apn'].lower() == self.request['apn'].lower()):
                     return 'succeeded', 'The modem confirmed the APN and PDP type.'
-            elif (item['active'] is (self.request['mode'] == 'activate')
-                  and identity(item) == identity(context(self.previous, item['cid']))):
-                return 'succeeded', 'The modem confirmed the PDP state.'
+            elif identity(item) == identity(context(self.previous, item['cid'])):
+                if item['active'] is (self.request['mode'] == 'activate'):
+                    return 'succeeded', 'The modem confirmed the PDP state.'
+                state = 'active' if item['active'] else 'inactive'
+                return 'unknown', f"The modem still reports context {item['cid']} as {state}. Refresh before trying again."
         return 'unknown', 'The modem did not confirm the change. Refresh packet data.'
 
     def reply(self, command, lines, error=None):

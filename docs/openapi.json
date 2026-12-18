@@ -34288,6 +34288,11 @@
           "contexts_complete": {
             "type": "boolean"
           },
+          "transport_note": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "PDP command stage and missing output sequence numbers, without command arguments."
+          },
           "supported": {
             "type": "object",
             "additionalProperties": {

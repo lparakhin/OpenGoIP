@@ -181,6 +181,7 @@ schemas['RadioObservation'] = request({
                             'description': 'CGREG status. 1 indicates home and 5 indicates roaming.'},
     'attached': {'type': 'boolean'},
     'contexts_complete': {'type': 'boolean'},
+    'transport_note': string('PDP command stage and missing output sequence numbers, without command arguments.'),
     'supported': {'type': 'object', 'additionalProperties': {'type': 'array', 'items': pdp_types}},
     'warnings': {'type': 'array', 'items': string()},
     'contexts': {'type': 'array', 'items': request({

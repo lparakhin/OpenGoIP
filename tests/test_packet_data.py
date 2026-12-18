@@ -4,6 +4,13 @@ from goipcore import packet_data as pdp, radio_wire
 
 
 class PacketDataTests(unittest.TestCase):
+    def test_gateway_queue_receipt_does_not_replace_or_hide_the_echo(self):
+        tail = b''
+        for data, expected in ((b'GETCMD:AT+CGACT?', []), (b'AT+CGACT?', [('echo', '')])):
+            fragment, tail = radio_wire.pdp_fragment(pdp.STATES, tail, data)
+            self.assertEqual(list(radio_wire.read_lines(pdp.STATES, fragment)), expected)
+            self.assertFalse(tail)
+
     def test_fragmented_echo_definition_and_ok_at_each_datagram_boundary(self):
         data = b'write:AT+CGDCONT?\r\n+CGDCONT: 1,"IP","example.net"\r\nOK'
         expected = list(radio_wire.read_lines(pdp.DEFINITIONS, data))
@@ -20,12 +27,16 @@ class PacketDataTests(unittest.TestCase):
 
     def exchange(self, steps, **kwargs):
         exchange = pdp.Exchange({'action': 'read', 'target': 'pdp'}, **kwargs)
-        for command, lines, *error in steps:
-            self.assertEqual(exchange.commands.popleft(), command)
-            result = exchange.reply(command, lines, *error)
+        result = self.feed(exchange, steps)
         self.assertFalse(exchange.commands)
         self.assertIsNotNone(result)
         return exchange.report, result
+
+    def feed(self, exchange, steps):
+        for command, lines, *error in steps:
+            self.assertEqual(exchange.commands.popleft(), command)
+            result = exchange.reply(command, lines, *error)
+        return result
 
     caps = [(pdp.CAPABILITIES, ['+CGDCONT: (1-3),"IP"'])]
     empty = [(pdp.DEFINITIONS, []), (pdp.STATES, [])]
@@ -36,6 +47,50 @@ class PacketDataTests(unittest.TestCase):
     activate = [('AT+CGACT=1,1', [])]
     define = [('AT+CGDCONT=1,"IP",""', [])]
     address = [('AT+CGPADDR=1', ['+CGPADDR: 1,10.0.0.1'])]
+
+    def test_lost_apn_reply_requires_matching_definition_and_hides_arguments(self):
+        read = self.home[::-1] + self.caps
+        previous, _ = self.exchange(read + self.off)
+        request = dict(target='pdp', action='apply', mode='configure', snapshot='a' * 32,
+                       cid=1, pdp_type='IP', apn='private.apn')
+        change = pdp.Exchange(request, previous)
+        self.assertIsNone(self.feed(change, self.caps + self.off))
+        write = change.commands.popleft()
+        self.assertEqual(write, 'AT+CGDCONT=1,"IP","private.apn"')
+        note = change.interruption(write, 9, 10)
+        self.assertNotIn('private.apn', note)
+        self.assertIn('expected 9, received 10', note)
+        updated = [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","private.apn"']), self.off[1]]
+        for settings, expected in ((updated, 'succeeded'), (self.off, 'unknown')):
+            verify = change.recovery(note)
+            self.assertEqual(self.feed(verify, read + settings)[0], expected)
+            self.assertFalse(verify.commands)
+
+    def test_active_cid_with_a_different_apn_cannot_confirm_activation(self):
+        read = self.home[::-1] + self.caps
+        previous, _ = self.exchange(read + self.off)
+        change = pdp.Exchange(dict(target='pdp', action='apply', mode='activate', snapshot='a' * 32,
+                                   cid=1), previous)
+        self.assertIsNone(self.feed(change, self.caps + self.off + self.activate))
+        verify = change.recovery('Missing packets.')
+        other = [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","other"']), self.on[1]]
+        self.assertEqual(self.feed(verify, read + other + self.address)[0], 'unknown')
+        self.assertFalse(verify.commands)
+
+    def test_lost_verification_preserves_rejection_and_never_activates_after_definition(self):
+        request = dict(target='pdp', action='read')
+        read = self.home[::-1] + self.caps + self.off
+        for steps, expected, message in (
+            (self.empty * 2 + self.home + self.define, 'unknown', 'confirmed the IPv4 definition'),
+            (self.off + self.home + [('AT+CGACT=1,1', [], '+CME ERROR: 127')], 'failed', 'Missing or unknown APN'),
+        ):
+            change = pdp.Exchange(request, automatic=True)
+            self.assertIsNone(self.feed(change, self.caps + steps))
+            verify = change.recovery('Missing packets.')
+            status, reason = self.feed(verify, read)
+            self.assertEqual(status, expected)
+            self.assertIn(message, reason)
+            self.assertFalse(verify.commands)
 
     def test_read_confirms_an_empty_list_without_writes(self):
         read = self.home[::-1] + self.caps
