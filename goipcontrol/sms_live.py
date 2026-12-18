@@ -127,7 +127,7 @@ class NativeSms:
 
     def check_registration(self, db, busy_lines):
         outgoing = []
-        for entry, report in registration_poll.due(db, ADMISSIONS):
+        for entry, report, automatic in registration_poll.due(db, ADMISSIONS):
             if entry['line_id'] in busy_lines:
                 continue
             try:
@@ -139,7 +139,8 @@ class NativeSms:
             if not endpoint:
                 continue
             ledger, key, peer = endpoint
-            packet = self.radio.check_registration(db, ledger.admission, key, peer, entry['profile_id'], report)
+            packet = self.radio.check_registration(db, ledger.admission, key, peer, entry['profile_id'], report,
+                                                   automatic=automatic, roaming=entry['allow_roaming'])
             if packet:
                 outgoing.append((packet, peer))
             if len(outgoing) >= registration_poll.BATCH_SIZE:

@@ -3058,6 +3058,12 @@ function lineRadioPanel(id){
           <div role="status" data-pdp-status></div>
           <button type="button" data-pdp-refresh disabled>Refresh</button>
         </div>
+        <div class="pdp-policy" data-pdp-policy hidden>
+          <label><input type="checkbox" data-pdp-enabled> Auto-activate IPv4 on context 1</label>
+          <label><input type="checkbox" data-pdp-roaming> Allow automatic activation while roaming</label>
+          <small>Applies to this SIM assignment. Switching off context 1 disables automatic activation. Operator charges may apply.</small>
+          <small data-pdp-auto-result></small>
+        </div>
         <div data-pdp-results></div>
       </div>
     </details>
@@ -3102,7 +3108,7 @@ function pdpResults(report,editable){
     <div><small>GPRS attach</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
     </div>
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
-    <p class="muted">Activation can incur operator charges. Deactivate a context before you edit its APN.</p>
+    <p class="muted">Deactivate a context before you edit its APN.</p>
     ${contexts.map(item=>{
       const {cid,active,apn,pdp_type:type,addresses,address_note,definition_addresses}=item;
       const fallback=active&&!addresses.length&&definition_addresses?.length;
@@ -3138,16 +3144,33 @@ function showPacketData(section,state,busy){
   const available=data?.available&&!loadError;
   const output=card.querySelector('[data-pdp-results]');
   const message=card.querySelector('[data-pdp-status]');
+  const policy=data?.pdp_defaults;
+  const controls=card.querySelector('[data-pdp-policy]');
+  controls.hidden=!available||!policy;
+  if(available&&policy){
+    const enabled=controls.querySelector('[data-pdp-enabled]');
+    const roaming=controls.querySelector('[data-pdp-roaming]');
+    enabled.checked=policy.enabled;
+    roaming.checked=policy.roaming;
+    enabled.disabled=Boolean(busy)||state.reads.size>0;
+    roaming.disabled=enabled.disabled||!policy.enabled;
+    setRadioText(controls.querySelector('[data-pdp-auto-result]'),policy.reason?'Last automatic check · '+policy.reason:'');
+  }
   card.querySelector('[data-pdp-refresh]').disabled=!available||Boolean(busy)||state.reads.size>0;
   const progress=({activate:'Activating PDP…',deactivate:'Deactivating PDP…',configure:'Saving APN…'})[pending?.mode];
   message.classList.toggle('line-radio-searching',Boolean(pending||waiting));
   setRadioText(message,loadError||data?.reason||pdp.error||progress||
+    (pending?.action==='automatic'?'Checking automatic IPv4 activation…':pending?.action==='defaults'?'Saving preferences…':'')||
     (pending||waiting?'Reading packet data…':latest?.status==='succeeded'&&latest.observation?
       'Modem · '+date(latest.observed_at):latest?.reason||'Refresh to read the current settings.'));
   // Keep the last confirmed switch position during a change. Never show an optimistic result.
   if(available&&pending?.action==='apply'&&pdp.rendered){
     for(const input of output.querySelectorAll('input,button,select'))input.disabled=true;
     delete pdp.rendered;
+    return;
+  }
+  if(pending?.action==='defaults'&&available){
+    output.inert=true;
     return;
   }
   if(pending?.action==='apply'&&available)return;
@@ -3193,6 +3216,11 @@ function pdpControl(event){
   const editor=input.closest('.pdp-edit');
   if(event.type==='click'&&input.matches('[data-pdp-refresh]')){
     void submitLineRadio(card,{action:'read'});
+  }else if(event.type==='change'&&input.matches('[data-pdp-enabled],[data-pdp-roaming]')){
+    const {binding_id,binding_generation}=state.data;
+    const enabled=card.querySelector('[data-pdp-enabled]').checked;
+    const roaming=enabled&&card.querySelector('[data-pdp-roaming]').checked;
+    void submitLineRadio(card,{action:'defaults',binding_id,binding_generation,enabled,roaming});
   }else if(event.type==='change'&&input.matches('[data-pdp-toggle]')){
     const mode=input.checked?'activate':'deactivate';
     input.checked=!input.checked;
@@ -3253,6 +3281,7 @@ function showRadioScan(card,scan,pending,current){
 }
 
 function pendingRadio(data){
+  if(data?.pdp_defaults?.busy)return {request:{target:'pdp',action:'automatic'}};
   return data?.operations.find(item=>pendingRadioPhases.includes(item.status));
 }
 
@@ -3381,8 +3410,11 @@ async function loadLineRadio(section){
       for(const target of Object.keys(radioTargets))state[target]={};
       state.reads=new Set(data.available?Object.keys(radioTargets):[]);
       if(data.bcch_supported===false)state.reads.delete('bcch');
-      state.pdp={onOpen:state.pdp.onOpen};
+      state.pdp={onOpen:section.querySelector('[data-pdp]').open};
       if(data.available&&state.pdp.onOpen)state.reads.add('pdp');
+    }else if(section.querySelector('[data-pdp]').open&&data.pdp_defaults?.started_at&&
+        data.pdp_defaults.started_at!==state.data.pdp_defaults?.started_at){
+      state.reads.add('pdp');
     }
     const refresh=state.data&&(data.binding_id!==state.data.binding_id||data.binding_generation!==state.data.binding_generation||
       data.gateway_report?.creg_stat!==state.data.gateway_report?.creg_stat||

@@ -1835,3 +1835,27 @@ The monitor checks the saved state and schedule before it commits a sample. An o
 * `npm run test:browser` passed in Chromium. The [browser test](../../tools/test_noc_browser.mjs) checks the timing instructions in the forwarding form.
 
 Live verification is pending. For a known incident, compare the ID on **OFFLINE** and **RECOVERED** and the order of the next SMS in the same chat. The tests used simulated gateways and Telegram responses.
+
+## Automatic IPv4 on G610 and M26
+
+Requirements ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02.
+
+The LINE22 field reports show an attached G610 with an empty list and later an inactive IPv4 context 1. The M26 report shows a roaming line with a working IPv4 context and an assigned address. A missing-packet warning in the first operator query gives no proof of a lost PDP reply. Attachment alone does not establish an active context.
+
+The [registration worker](../../goipcontrol/registration_poll.py) waits for fresh home registration, a confirmed assignment and an idle admitted line. The [policy](../../goipcontrol/pdp_defaults.py) scopes roaming permission and the attempt to the assignment generation. A different assignment starts with roaming disabled. [Migration 63](../../goipcontrol/migrations/063_pdp_defaults.sql) preserves an earlier manual switch-off of context 1. An exclusive lease protects the AT exchange from concurrent dispatch. A worker restart or heartbeat alone cannot replay an uncertain write.
+
+The [PDP exchange](../../goipcore/packet_data.py) checks attachment and packet registration before changing the modem. It preserves any active connection, the configured APN and other context types. Two empty pairs of successful definition and state queries, plus modem support for IP on CID 1, permit creation with the network default APN. The worker verifies the new definition before activation. It can repeat a read once when the state lags behind a successful command. Only a matching state report confirms activation. The [AT receiver](../../goipcore/radio_wire.py) joins fragments from consecutive datagrams. A missing count still blocks completion.
+
+### Verification
+
+* [Packet tests](../../tests/test_packet_data.py) cover fragmented replies, inconsistent or empty lists, modem errors, delayed state changes, the roaming gate and definition readback.
+* [PostgreSQL tests](../../tests_postgres/test_gateway_registration.py) cover migration from schema 62, authenticated policy changes, a changed assignment, competing listeners, a lost activation result, restart and manual deactivation.
+* The [Chromium test](../../tools/test_noc_browser.mjs) exercises the opt-in, APN editor and context switch. The [operator guide](../GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) describes the two checkboxes and carrier charges.
+
+Live acceptance remains open. On each model, check a home registration with a configured APN and an empty list. Confirm the result with **Refresh** and verify that the APN is unchanged. Check roaming first with automatic roaming disabled. Test the opt-in only on a subscription approved for roaming charges. Confirm that a manual switch-off survives a service restart. Traffic routing is outside this change.
+
+Verification commands and outcomes on the development host
+
+* `python3 tools/check_dev.py` passed 233 project tests and 60 reference tests. `python3 tools/build_openapi.py --check` passed.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_foundation` passed 57 tests on PostgreSQL 17. The subsequent focused run `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration.GatewayRegistrationTests -k pdp` passed six cases, including the new packet loss simulation.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` with PostgreSQL and SQLite, and `npm run test:browser` passed.

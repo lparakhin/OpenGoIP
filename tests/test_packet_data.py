@@ -4,6 +4,86 @@ from goipcore import packet_data as pdp, radio_wire
 
 
 class PacketDataTests(unittest.TestCase):
+    def test_fragmented_echo_definition_and_ok_at_each_datagram_boundary(self):
+        data = b'write:AT+CGDCONT?\r\n+CGDCONT: 1,"IP","example.net"\r\nOK'
+        expected = list(radio_wire.read_lines(pdp.DEFINITIONS, data))
+        for split in range(1, len(data)):
+            tail = b''
+            lines = []
+            for payload in (data[:split], data[split:]):
+                fragment, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, tail, payload)
+                lines.extend(radio_wire.read_lines(pdp.DEFINITIONS, fragment))
+            self.assertEqual(lines, expected, split)
+            self.assertFalse(tail)
+        with self.assertRaises(ValueError):
+            radio_wire.pdp_fragment(pdp.DEFINITIONS, b'', b'A' * 2049)
+
+    def exchange(self, steps, **kwargs):
+        exchange = pdp.Exchange({'action': 'read', 'target': 'pdp'}, **kwargs)
+        for command, lines, *error in steps:
+            self.assertEqual(exchange.commands.popleft(), command)
+            result = exchange.reply(command, lines, *error)
+        self.assertFalse(exchange.commands)
+        self.assertIsNotNone(result)
+        return exchange.report, result
+
+    caps = [(pdp.CAPABILITIES, ['+CGDCONT: (1-3),"IP"'])]
+    empty = [(pdp.DEFINITIONS, []), (pdp.STATES, [])]
+    off = [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IP",""']), (pdp.STATES, ['+CGACT: 1,0'])]
+    on = [off[0], (pdp.STATES, ['+CGACT: 1,1'])]
+    home = [(pdp.ATTACH, ['+CGATT: 1']), (pdp.REGISTRATION, ['+CGREG: 2,1'])]
+    visited = [home[0], (pdp.REGISTRATION, ['+CGREG: 2,5'])]
+    activate = [('AT+CGACT=1,1', [])]
+    define = [('AT+CGDCONT=1,"IP",""', [])]
+    address = [('AT+CGPADDR=1', ['+CGPADDR: 1,10.0.0.1'])]
+
+    def test_read_confirms_an_empty_list_without_writes(self):
+        read = self.home[::-1] + self.caps
+        report, result = self.exchange(read + self.empty + self.on + self.address)
+        self.assertEqual(result[0], 'succeeded')
+        self.assertTrue(report['contexts'][0]['active'])
+        report, result = self.exchange(read + self.empty * 2)
+        self.assertTrue(report['contexts_complete'])
+        self.assertEqual(report['contexts'], [])
+        partial = [self.off[0], self.empty[1]]
+        for retry in (partial, self.empty):
+            report, result = self.exchange(read + partial + retry)
+            self.assertFalse(report['contexts_complete'])
+            self.assertEqual(result[0], 'failed')
+
+    def test_empty_g610_creates_only_after_confirmation_and_verifies_before_activation(self):
+        steps = self.caps + self.empty * 2 + self.home + self.define + self.off
+        _, result = self.exchange(steps + self.home + self.activate + self.on + self.address, automatic=True)
+        self.assertEqual(result[0], 'succeeded')
+        _, result = self.exchange(steps + self.visited, automatic=True)
+        self.assertEqual(result[0], 'failed')
+        _, result = self.exchange(self.caps + self.empty * 2 + self.home + self.define + self.empty * 2,
+                                  automatic=True)
+        self.assertEqual(result[0], 'unknown')
+
+    def test_default_does_not_override_active_or_other_contexts_or_guess_registration(self):
+        for rows in (self.on, [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IPV6","v6"']), self.off[1]],
+                     [(pdp.DEFINITIONS, ['+CGDCONT: 2,"IP","other"']), (pdp.STATES, ['+CGACT: 2,0'])],
+                     [(pdp.DEFINITIONS, [], ''), self.empty[1]]):
+            self.exchange(self.caps + rows, automatic=True)
+        for registration in (self.visited, [(pdp.ATTACH, ['+CGATT: 0']), self.home[1]],
+                             [self.home[0], (pdp.REGISTRATION, ['+CGREG: 3,3'])],
+                             [self.home[0], (pdp.REGISTRATION, [], '')]):
+            _, result = self.exchange(self.caps + self.off + registration, automatic=True)
+            self.assertEqual(result[0], 'failed')
+        _, result = self.exchange(self.caps + self.off + self.visited + self.activate + self.on + self.address,
+                                  automatic=True, roaming=True)
+        self.assertEqual(result[0], 'succeeded')
+
+    def test_automatic_rejection_and_uncertain_activation_never_replay(self):
+        steps = self.caps + self.off + self.home
+        _, result = self.exchange(steps + [('AT+CGACT=1,1', [], '+CME ERROR: 127')] + self.off, automatic=True)
+        self.assertIn('Missing or unknown APN', result[1])
+        _, result = self.exchange(steps + self.activate + self.off * 2, automatic=True)
+        self.assertEqual(result[0], 'unknown')
+        _, result = self.exchange(steps + self.activate + self.off + self.on + self.address, automatic=True)
+        self.assertEqual(result[0], 'succeeded')
+
     def test_strict_request_and_token_limit(self):
         request = dict(target='pdp', action='apply', mode='configure', snapshot='a' * 32,
                        cid=1, pdp_type='IPV4V6', apn='')

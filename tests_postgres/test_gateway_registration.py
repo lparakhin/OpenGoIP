@@ -421,7 +421,7 @@ class GatewayRegistrationTests(PostgresCase):
                                 + [(b'AT+CGACT=0,2', b'OK')] + registration + off)['operations'][0]
             self.assertFalse(inactive['observation']['contexts'][0]['active'])
             mismatch = exchange(dict(switch, snapshot=inactive['id']), capabilities + off
-                                + [(b'AT+CGACT=1,2', b'OK')] + registration + off, 'unknown')['operations'][0]
+                                + [(b'AT+CGACT=1,2', b'OK')] + registration + off * 2, 'unknown')['operations'][0]
             write(path, dict(switch, snapshot=mismatch['id']), expected=409)
 
     def test_pdp_g610_address_query_is_optional_and_scoped(self):
@@ -493,6 +493,121 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute('UPDATE sms_lab_sessions SET retired_at=clock_timestamp() WHERE line_id=?', (line,))
             write(path, dict(switch, snapshot=read['id']), expected=409)
             self.assertEqual(admin.get('/api/v1/' + path).json()['operations'], [])
+
+    def automatic_exchange(self, worker, peer, steps):
+        worker.check_at = 0
+        [(packet, address)] = worker.poll()
+        self.assertEqual(address, peer)
+        session = packet.split()[1]
+        [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+        for count, (expected, output) in enumerate(steps, 1):
+            self.assertEqual(command.split()[2], expected)
+            [command] = worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output, peer)
+        self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+        worker.receive(b'STOP ' + session + b' OK', peer)
+
+    def test_pdp_auto_home_once_keep_apn_and_remember_manual_off(self):
+        caps = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
+        definition = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK')]
+        on = definition + [(b'AT+CGACT?', b'+CGACT: 1,1\r\nOK')]
+        off = definition + [(b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
+        registration = [(b'AT+CGREG?', b'+CGREG: 0,1\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK')]
+        address = [(b'AT+CGPADDR=1', b'+CGPADDR: 1,10.1.2.3\r\nOK')]
+        with self.client() as admin:
+            line, peer, worker, _, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
+            url = f'/api/v1/lines/{line}/radio'
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            self.automatic_exchange(worker, peer, caps + off + registration[::-1] +
+                                    [(b'AT+CGACT=1,1', b'OK')] + on + address)
+            policy = admin.get(url).json()['pdp_defaults']
+            self.assertTrue(policy['enabled'])
+            self.assertFalse(policy['roaming'] or policy['busy'])
+            self.assertIn('confirmed active', policy['reason'])
+            other = NativeSms(self.settings, worker.key)
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+            read = exchange({'action': 'read'}, registration + caps + on + address)['operations'][0]
+            view = exchange({'action': 'apply', 'snapshot': read['id'], 'mode': 'deactivate', 'cid': 1},
+                            caps + on + [(b'AT+CGACT=0,1', b'OK')] + registration + off)
+            self.assertFalse(view['pdp_defaults']['enabled'])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp()")
+            other.check_at = 0
+            [(probe, _)] = other.poll()
+            self.finish_check(other, peer, probe, b'+CREG: 0,1\r\nOK')
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+
+    def test_pdp_fragmented_reply_and_lost_activation_result_do_not_replay(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, None)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            worker.check_at = 0
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            worker.receive(b'ATSTART ' + session + b' OK', peer)
+
+            def receive(count, data):
+                return worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                                      b';id:fixture-line;password:fixture-sms-key;receive:' + data, peer)
+
+            receive(1, b'write:AT+CGDCONT=?\r\n+CGDCONT: (1-3),"IP"\r\nOK')
+            self.assertEqual(receive(3, b'ONT: 1,"IP","example.net"\r\nO'), ())
+            self.assertEqual(receive(2, b'write:AT+CGDCONT?\r\n+CGDC'), ())
+            [cmd] = receive(4, b'K')
+            self.assertEqual(cmd.split()[2], b'AT+CGACT?')
+            receive(5, b'write:AT+CGACT?\r\n+CGACT: 1,0\r\nOK')
+            receive(6, b'write:AT+CGATT?\r\n+CGATT: 1\r\nOK')
+            [cmd] = receive(7, b'write:AT+CGREG?\r\n+CGREG: 0,1\r\nOK')
+            self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
+            self.assertEqual(receive(9, b'OK'), ())
+            worker.radio.runs[int(session)].deadline -= 170
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            result = admin.get(f'/api/v1/lines/{line}/radio').json()['pdp_defaults']
+            self.assertIn('missing packets', result['reason'])
+            other = NativeSms(self.settings, worker.key)
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+
+    def test_pdp_roaming_requires_assignment_opt_in_and_aborts_on_sim_change(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            path = f'lines/{line}/radio'
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe)
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            view = admin.get('/api/v1/' + path).json()
+            body = dict(target='pdp', action='defaults', enabled=True, roaming=True,
+                        binding_id=view['binding_id'], binding_generation=view['binding_generation'])
+            write(path, dict(body, binding_id='wrong'), expected=409)
+            write(path, dict(body, roaming=1), expected=422)
+            write(path, dict(body, enabled=False), expected=422)
+            saved = write(path, body, expected=200, idem='roam')
+            self.assertTrue(saved['pdp_defaults']['roaming'])
+            worker.check_at = 0
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            self.assertEqual(write(path, body, expected=200, idem='roam'), saved)
+            write(path, {'target': 'pdp', 'action': 'read'}, expected=409)
+            other = NativeSms(self.settings, worker.key)
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+            [cmd] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            self.assertEqual(cmd.split()[2], b'AT+CGDCONT=?')
+            with Connection(self.settings) as db:
+                db.execute('UPDATE bindings SET generation=generation+1 WHERE line_id=?', (line,))
+            self.assertEqual(worker.receive(b'AT:' + session + b';count:1;id:fixture-line;password:fixture-sms-key;'
+                                            b'receive:write:AT+CGDCONT=?\r\n+CGDCONT: (1),"IP"\r\nOK', peer), ())
+            self.assertNotIn(int(session), worker.radio.runs)
+            self.assertFalse(admin.get('/api/v1/' + path).json()['pdp_defaults']['roaming'])
 
     def finish_check(self, worker, peer, packet, output=b'+CREG: 2,5\r\nOK', wire=b'fixture-line'):
         verb, session, password = packet.split()
@@ -654,6 +769,12 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertIsNone(admin.get(url).json()['roaming_badge'])
             self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
             self.assertEqual(admin.get(url).json()['roaming_state'], 'home')
+            # The next session checks PDP once. It must not issue another CREG or change an active CID.
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-2),"IP"\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'),
+                (b'AT+CGACT?', b'+CGACT: 1,1\r\nOK'),
+            ])
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
 
@@ -1920,6 +2041,27 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_pdp_upgrade_62_keeps_latest_manual_switch_off(self):
+        migrate(self.settings, target=62)
+        actor = self.seed_user()
+        with Connection(self.settings) as db:
+            device = dispatch(db, {'id': actor, 'role': 'admin', 'username': 'admin'}, 'POST', '/api/v1/devices',
+                              {'name': 'Legacy gateway', 'kind': 'gateway', 'capacity': 1}, idem='pre-upgrade')
+            line = db.execute('SELECT id FROM lines WHERE device_id=?', (device['id'],)).fetchone()['id']
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('sim','sample',clock_timestamp()::text)")
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('b','sim',?,clock_timestamp()::text)",
+                       (line,))
+            for index, mode in enumerate(('activate', 'deactivate', 'read')):
+                db.execute("INSERT INTO jobs(id,kind,target_id,status,reason,payload,actor_id,created_at) "
+                           "VALUES(?,'radio.control',?,'succeeded','',?,?,clock_timestamp()::text)",
+                           (str(index), line, '{"target":"pdp","cid":1,"mode":"' + mode + '"}', actor))
+                db.execute("INSERT INTO job_plans(job_id,device_id,profile_id,line_id,binding_id,binding_generation) "
+                           "VALUES(?,?,?,?,'b',1)", (str(index), device['id'], GHSFVT_M26_BENCH, line))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT enabled,roaming,lease_until FROM line_pdp_defaults').fetchone(),
+                             {'enabled': False, 'roaming': False, 'lease_until': None})
+
     def test_upgrade_61_preserves_existing_sms_without_queue_errors(self):
         migrate(self.settings, target=61)
         with Connection(self.settings) as db:

@@ -179,13 +179,18 @@ def registration(values):
 class Exchange:
     """Read once, or check the CID again before one write and verify the result."""
 
-    def __init__(self, request, previous=None):
+    def __init__(self, request, previous=None, *, automatic=False, roaming=False):
         if issue := validate(request):
             raise ValueError(issue)
         self.request = request
         self.previous = previous
+        self.automatic = automatic
+        self.roaming = roaming
+        self.recheck = None
+        self.created = False
+        self.activating = False
         self.preflight = request['action'] == 'apply'
-        self.commands = deque(() if self.preflight else (REGISTRATION, ATTACH))
+        self.commands = deque(() if self.preflight or automatic else (REGISTRATION, ATTACH))
         self.commands.extend((CAPABILITIES, DEFINITIONS, STATES))
         self.report = {'supported': {}, 'warnings': []}
         self.results = {}
@@ -207,17 +212,87 @@ class Exchange:
     def contexts(self):
         definitions = self.results.get(DEFINITIONS, {})
         states = self.results.get(STATES, {})
-        self.report['contexts_complete'] = DEFINITIONS in self.results and STATES in self.results
+        self.report['contexts_complete'] = (DEFINITIONS in self.results and STATES in self.results
+                                            and definitions.keys() == states.keys())
         self.report['contexts'] = []
         for cid in sorted(definitions.keys() | states.keys()):
             item = {'cid': cid, 'active': states.get(cid), 'addresses': [],
                     **definitions.get(cid, {'apn': None, 'pdp_type': None})}
             self.report['contexts'].append(item)
-            if not self.preflight and item['active'] and item['pdp_type'] in TYPES:
+            if not self.preflight and not self.automatic and item['active'] and item['pdp_type'] in TYPES:
                 # Both GoIP-1 profiles can reject the command without a CID.
                 self.commands.append(f'{ADDRESS_QUERY}{cid}')
             else:
                 item.pop('definition_addresses', None)
+
+    def confirm_list(self):
+        # A GoIP can return bare OK during initialization. Confirm an empty
+        # list or different sets of CIDs once, only after two successful reads.
+        if DEFINITIONS not in self.results or STATES not in self.results:
+            return False
+        definitions, states = self.results[DEFINITIONS], self.results[STATES]
+        if self.recheck is not None:
+            if not self.recheck.issubset(definitions):
+                self.results.clear()
+                self.report['warnings'].append('PDP contexts changed during the read')
+            return False
+        # A successful CGACT can precede the new state in CGACT?. Re-read
+        # once without sending another activation or deactivation.
+        unsettled = False
+        if self.write and self.write.startswith('AT+CGACT=') and not self.rejection:
+            cid = 1 if self.automatic else self.request['cid']
+            expected = self.automatic or self.request['mode'] == 'activate'
+            unsettled = states.get(cid) is not expected
+        if definitions.keys() == states.keys() and (definitions or self.preflight) and not unsettled:
+            return False
+        self.recheck = definitions.keys() | states.keys()
+        self.results.clear()
+        self.commands.extend((DEFINITIONS, STATES))
+        return True
+
+    def default_ipv4(self, command):
+        # Internal worker only. Never change an existing definition, attach the
+        # modem, reactivate after rejection or guess a CID on a provisioned SIM.
+        if self.rejection:
+            return 'failed', self.rejection
+        if not self.report['contexts_complete']:
+            return 'unknown', 'The modem did not confirm the PDP contexts.'
+        item = context(self.report, 1)
+        if self.activating:
+            if not item or not item['active'] or identity(item) != self.previous:
+                return 'unknown', 'The modem did not confirm IPv4 activation. Refresh packet data.'
+            self.commands.append(ADDRESS_QUERY + '1')
+            return None
+        if self.created and identity(item) != ('IP', ''):
+            return 'unknown', 'The modem did not confirm the new IPv4 context.'
+        if any(c['active'] for c in self.report['contexts']):
+            return 'succeeded', 'An active PDP context was left unchanged.'
+        if self.report['warnings'] or 'IP' not in self.report['supported'].get('1', []):
+            return 'failed', 'The modem did not confirm IPv4 support for context 1.'
+        if item and item['pdp_type'] != 'IP':
+            return 'failed', 'Context 1 has a different PDP type.'
+        if not item and self.report['contexts']:
+            return 'failed', 'No supported default IPv4 context. Check the context settings.'
+        if command != REGISTRATION:
+            # Check packet registration immediately before each possible write.
+            self.report.pop('attached', None)
+            self.report.pop('packet_registration', None)
+            self.commands.extend((ATTACH, REGISTRATION))
+            return None
+        stat = self.report.get('packet_registration')
+        if stat == 5 and not self.roaming:
+            return 'failed', 'Automatic IPv4 activation while roaming is off.'
+        if stat not in (1, 5) or not self.report.get('attached'):
+            return 'failed', 'Packet registration and GPRS attach were not confirmed.'
+        if item:
+            self.previous = identity(item)
+            self.activating = True
+            self.write = 'AT+CGACT=1,1'
+        else:
+            self.created = True
+            self.write = 'AT+CGDCONT=1,"IP",""'
+        self.commands.append(self.write)
+        return None
 
     def address_reply(self, command, lines, error):
         cid = number(command.removeprefix(ADDRESS_QUERY), 1)
@@ -266,6 +341,8 @@ class Exchange:
     def finish(self):
         if self.rejection:
             return 'failed', self.rejection
+        if self.automatic:
+            return 'succeeded', 'The modem confirmed active IPv4 on context 1.'
         if not self.write:
             if not self.report['contexts_complete']:
                 return 'failed', 'The modem did not report all PDP settings.'
@@ -295,7 +372,10 @@ class Exchange:
                     if number in PDP_ERRORS:
                         self.rejection += f' {PDP_ERRORS[number]}.'
             self.results.clear()
-            self.commands.extend((REGISTRATION, ATTACH, DEFINITIONS, STATES))
+            self.recheck = None
+            if not self.automatic:
+                self.commands.extend((REGISTRATION, ATTACH))
+            self.commands.extend((DEFINITIONS, STATES))
             return None
         try:
             if error is not None:
@@ -303,9 +383,11 @@ class Exchange:
             self.parse(command, lines)
         except ValueError:
             self.report['warnings'].append(command + (f' ({error})' if error else ''))
-        if self.commands:
+        if self.commands or self.confirm_list():
             return None
         self.contexts()
+        if self.automatic:
+            return self.default_ipv4(command)
         if self.preflight:
             return self.prepare()
         return None if self.commands else self.finish()

@@ -81,6 +81,7 @@ MIGRATIONS = (
     Migration(60, '060_integration_maintenance.sql'),
     Migration(61, '061_registration_checks.sql'),
     Migration(62, '062_sms_forward_failure.sql'),
+    Migration(63, '063_pdp_defaults.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

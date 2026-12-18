@@ -1,8 +1,8 @@
-"""One read-only CS check per continuous registration on idle SMS endpoints."""
+"""One CS check and one eligible PDP session per registration on idle SMS endpoints."""
 
 import json
 
-from . import sms_profiles
+from . import pdp_defaults, sms_profiles
 from .gateway_sim import binding_reports
 from .sms_lab import admitted_session
 
@@ -13,35 +13,44 @@ BATCH_SIZE = 8
 
 def due(db, admissions):
     """Check under the same write lock as job claims. Give queued work priority."""
-    entries = db.execute(
+    idle = (
         admissions +
         f"AND {sms_profiles.GHSFVT_ID_SQL} AND jsonb_exists(p.capabilities,'radio.control') "
         'AND device_source_allowed(c.device_id,c.source_ip,host(c.peer_ip)) '
-        'AND EXISTS (SELECT 1 FROM gateway_sim_observations g JOIN sms_lab_sessions s USING(line_id) '
-        'LEFT JOIN line_registration_checks r USING(line_id) '
-        "WHERE g.line_id=l.id AND g.generation=c.generation AND g.registration='registered' "
-        "AND g.observed_at>clock_timestamp()-interval '60 seconds' "
-        'AND s.retired_at IS NULL AND s.network_valid_until>clock_timestamp() '
-        'AND (r.lease_until IS NULL OR r.lease_until<=clock_timestamp()) '
-        'AND (r.epoch IS DISTINCT FROM s.epoch OR r.started_at<g.registration_since '
-        'OR EXISTS (SELECT 1 FROM native_sim_routes route WHERE route.binding_id=r.binding_id '
-        'AND route.generation=r.binding_generation AND route.card_at>r.started_at))) '
         "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=d.id AND a.phase IN ('claimed','dispatching')) "
         "AND NOT EXISTS (SELECT 1 FROM job_plans jp JOIN jobs j ON j.id=jp.job_id "
         "WHERE jp.device_id=d.id AND j.status='queued') "
         'AND NOT EXISTS (SELECT 1 FROM activity_calls a WHERE a.line_id=l.id AND a.closed_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM calls x WHERE x.line_id=l.id AND x.reserve_until>clock_timestamp()) '
-        'ORDER BY (SELECT started_at FROM line_registration_checks WHERE line_id=l.id) NULLS FIRST,l.id'
+    )
+    entries = db.execute(
+        'SELECT * FROM (SELECT a.*,'
+        '(r.epoch IS DISTINCT FROM s.epoch OR r.started_at<g.registration_since OR n.card_at>r.started_at) AS creg_due,'
+        '(b.id IS NOT NULL AND g.packet_attached IS NOT FALSE AND COALESCE(v.enabled,TRUE) AND '
+        '(v.started_at IS NULL OR v.epoch<>s.epoch OR v.started_at<g.registration_since OR n.card_at>v.started_at)) '
+        'AS pdp_due,COALESCE(v.roaming,FALSE) AS allow_roaming, r.started_at AS checked_at '
+        f'FROM ({idle}) a JOIN gateway_sim_observations g ON g.line_id=a.line_id AND a.generation=g.generation '
+        'JOIN sms_lab_sessions s ON s.line_id=a.line_id AND s.retired_at IS NULL '
+        "LEFT JOIN bindings b ON b.line_id=a.line_id AND b.desired_state='bound' "
+        'LEFT JOIN native_sim_routes n ON n.binding_id=b.id AND n.generation=b.generation '
+        'LEFT JOIN line_registration_checks r ON r.line_id=a.line_id '
+        'LEFT JOIN line_pdp_defaults v ON v.line_id=a.line_id AND v.binding_id=b.id AND v.binding_generation=b.generation '
+        "WHERE g.registration='registered' AND g.observed_at>clock_timestamp()-interval '60 seconds' "
+        'AND s.network_valid_until>clock_timestamp() '
+        'AND (r.lease_until IS NULL OR r.lease_until<=clock_timestamp()) '
+        'AND NOT EXISTS (SELECT 1 FROM line_pdp_defaults x WHERE x.line_id=a.line_id AND x.lease_until>clock_timestamp()) '
+        ') candidates WHERE creg_due OR pdp_due ORDER BY checked_at NULLS FIRST,line_id'
     ).fetchall()
     if not entries:
         return
     reports = binding_reports(db, [entry['line_id'] for entry in entries], include_local_card=True)
     for entry in entries:
         report = reports[entry['line_id']]
-        # A manual result can already identify this registration.
-        if registered(report) and not report['line_creg']:
-            yield entry, report
+        if entry['creg_due'] and registered(report) and not report['line_creg']:
+            yield entry, report, False
+        elif entry['pdp_due'] and pdp_defaults.admitted(report, entry['allow_roaming']):
+            yield entry, report, True
 
 
 def registered(report):
@@ -67,12 +76,16 @@ def current(db, run):
     session = admitted_session(db, run.admission, run.session_key)
     if not session or session['epoch'] != run.epoch:
         return False
+    table = 'line_pdp_defaults' if run.pdp else 'line_registration_checks'
     valid = db.execute(
-        'SELECT 1 FROM line_registration_checks r JOIN lines l ON l.id=r.line_id '
+        f'SELECT r.binding_id,r.binding_generation FROM {table} r JOIN lines l ON l.id=r.line_id '
+        'JOIN devices d ON d.id=l.device_id AND d.profile_id=r.profile_id AND d.enabled=1 '
+        'JOIN device_profiles p ON p.id=d.profile_id '
         'JOIN gateway_sim_observations g ON g.line_id=l.id '
         "JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
         'LEFT JOIN native_sim_routes route ON route.binding_id=r.binding_id AND route.generation=r.binding_generation '
         'WHERE r.line_id=? AND r.session_id=? AND r.lease_until>clock_timestamp() '
+        f"AND {sms_profiles.ADMITTED} AND jsonb_exists(p.capabilities,'radio.control') "
         'AND (g.registration_since IS NULL OR g.registration_since<=r.started_at) '
         'AND (route.card_at IS NULL OR route.card_at<=r.started_at) '
         'AND c.generation=? AND c.peer_ip=?::inet AND c.peer_port=? '
@@ -82,7 +95,11 @@ def current(db, run):
     if not valid:
         return False
     line = run.admission.line_id
-    return registered(binding_reports(db, [line], include_local_card=True)[line])
+    report = binding_reports(db, [line], include_local_card=True)[line]
+    if run.pdp:
+        return (valid['binding_id'] == report['binding_id'] and valid['binding_generation'] == report['generation']
+                and pdp_defaults.admitted(report, run.pdp.roaming))
+    return registered(report)
 
 
 def finish(db, run, success):

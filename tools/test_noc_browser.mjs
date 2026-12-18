@@ -261,6 +261,7 @@ try {
   await checkViewport(390,680);
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
   const radioState={available:true,reason:null,binding_id:'fixture-assignment',binding_generation:1,
+    pdp_defaults:{enabled:true,roaming:false,busy:false},
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
@@ -280,6 +281,13 @@ try {
   await page.route(radioPath,route=>{
     if(route.request().method()==='GET')return route.fulfill({json:radioState});
     const request=route.request().postDataJSON();
+    if(request.action==='defaults'){
+      assert.equal(request.binding_id,radioState.binding_id);
+      assert.equal(request.binding_generation,radioState.binding_generation);
+      radioState.pdp_defaults={enabled:request.enabled,roaming:request.roaming,busy:false};
+      return route.fulfill({json:{pdp_defaults:radioState.pdp_defaults}});
+    }
+    if(request.mode==='deactivate')radioState.pdp_defaults={enabled:false,roaming:false,busy:false};
     radioRequests.push(request);
     const id='radio-'+radioRequests.length, at=new Date(1768644000000+1000*radioRequests.length).toISOString();
     const operator=request.target==='operator';
@@ -597,6 +605,12 @@ try {
   await pdp.getByText('Registered · Roaming (R)',{exact:true}).waitFor();
   await pdp.getByText('Attached',{exact:true}).waitFor();
   const pdpSwitch=pdp.getByRole('switch',{name:'PDP context 1'});
+  const autoPdp=pdp.getByRole('checkbox',{name:'Auto-activate IPv4 on context 1'});
+  const allowRoaming=pdp.getByRole('checkbox',{name:'Allow automatic activation while roaming'});
+  assert.ok(await autoPdp.isChecked()&&!await allowRoaming.isChecked());
+  await allowRoaming.click();
+  await pdp.locator('[data-pdp-roaming]:checked:enabled').waitFor();
+  assert.ok(radioState.pdp_defaults.roaming);
   assert.equal(await pdpSwitch.isChecked(),false);
   await pdp.getByText('Edit APN and PDP type').click();
   const apnField=pdp.locator('.pdp-context [data-pdp-apn]');
@@ -629,6 +643,7 @@ try {
   await pdp.getByText('Edit APN and PDP type').waitFor();
   assert.ok(!await pdpSwitch.isChecked());
   assert.deepEqual(radioRequests.slice(-2).map(x=>x.mode),['activate','deactivate']);
+  assert.ok(!await autoPdp.isChecked()&&await allowRoaming.isDisabled()&&!await allowRoaming.isChecked());
   packetDenied=true;
   await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
   await pdp.getByText('GMM cause 14 · GPRS services not allowed on this network').waitFor();

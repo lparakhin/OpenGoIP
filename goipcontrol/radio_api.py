@@ -6,9 +6,9 @@ import re
 from goipcore import packet_data, radio_wire
 from portal.api import job
 from portal.inventory import require_admin
-from portal.resources import APIError, row
+from portal.resources import APIError, audit, row
 
-from . import sms_profiles
+from . import pdp_defaults, sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
@@ -22,6 +22,13 @@ PENDING = ('queued', 'claimed', 'dispatching')
 def validate(body):
     target, action = body.get('target'), body.get('action')
     if target == 'pdp':
+        if action == 'defaults':
+            if (set(body) != {'target', 'action', 'enabled', 'roaming', 'binding_id', 'binding_generation'}
+                    or type(body['enabled']) is not bool or type(body['roaming']) is not bool
+                    or not isinstance(body['binding_id'], str) or type(body['binding_generation']) is not int
+                    or (body['roaming'] and not body['enabled'])):
+                raise APIError(422, 'Invalid IPv4 activation preferences.')
+            return body
         if issue := packet_data.validate(body):
             raise APIError(422, issue)
         return body
@@ -112,6 +119,7 @@ def read(db, settings, user, line_id):
         if report['line_creg'] and report['line_creg']['fresh']:
             gateway['creg_stat'] = report['line_creg']['stat']
     return {'available': True, 'reason': None, 'operations': history, 'observed': observed,
+            'pdp_defaults': pdp_defaults.settings(db, line_id, report),
             'binding_id': report['binding_id'], 'binding_generation': report['generation'],
             'gateway_report': gateway, 'registration_reject': report['registration_reject'],
             'operator_recovery': operator_recovery(db, report, settings_by_target.get('operator')),
@@ -140,17 +148,33 @@ def write(db, settings, user, line_id, body, idem):
         _, reason = radio_endpoint(db, settings, line_id, validated['target'])
         if reason:
             raise APIError(409, reason)
-        if reason := radio_issue(db, line_id, validated):
+        report = binding_reports(db, [line_id]).get(line_id, {})
+        if reason := sim_issue(report):
             raise APIError(409, reason)
+        if pdp_defaults.settings(db, line_id, report)['busy']:
+            raise APIError(409, 'Automatic IPv4 activation is in progress.')
         if db.execute("SELECT id FROM jobs WHERE target_id=? AND kind=ANY(?) AND status=ANY(?)",
                       (line_id, list(sms_profiles.AT_JOBS), list(PENDING))).fetchone():
             raise APIError(409, 'A radio operation is already pending on this line.')
-        ident = job(db, actor, 'radio.control', line_id, validated)
-        try:
-            queue_in_transaction(db, ident, 'sms_native')
-        except QueueError as error:
-            raise APIError(409, str(error)) from error
-        response = {'job_id': ident}
+        if validated['action'] == 'defaults':
+            if (validated['binding_id'], validated['binding_generation']) != (report['binding_id'], report['generation']):
+                raise APIError(409, 'The SIM assignment changed. Open the line again.')
+            pdp_defaults.save(db, line_id, report, validated['enabled'], validated['roaming'])
+            audit(db, actor, 'radio.pdp_defaults', line_id,
+                  f"enabled={validated['enabled']} roaming={validated['roaming']}")
+            response = {'pdp_defaults': pdp_defaults.settings(db, line_id, report)}
+        else:
+            if reason := radio_issue(db, line_id, validated):
+                raise APIError(409, reason)
+            ident = job(db, actor, 'radio.control', line_id, validated)
+            try:
+                queue_in_transaction(db, ident, 'sms_native')
+            except QueueError as error:
+                raise APIError(409, str(error)) from error
+            if validated.get('cid') == 1 and validated.get('mode') == 'deactivate':
+                # Persist the operator's intent even if the modem reply is lost.
+                pdp_defaults.save(db, line_id, report, False, False)
+            response = {'job_id': ident}
         db.execute('INSERT INTO idempotency(actor_id,scope,idem,fingerprint,response) VALUES(?,?,?,?,?)',
                    (actor['id'], scope, idem, mark, json.dumps(response)))
     return response

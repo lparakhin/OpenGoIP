@@ -16,7 +16,7 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
-Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on G610 and M26 GoIP-1 lines. The portal reads packet registration and attach status, edits APNs and switches individual PDP contexts. Field reports confirm active context 1 on both lines. The server now queries the address by context ID. Live verification of this query is pending. The server uses the existing radio jobs and schema 62.
+Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on G610 and M26 GoIP-1 lines. The portal reads packet registration and attach status, edits APNs and switches individual PDP contexts. A field report shows an assigned IPv4 address on M26. Schema 63 adds automatic activation of context 1 at home, optional roaming and a persistent manual switch-off for the current assignment. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-ipv4-on-g610-and-m26) for simulated tests and pending hardware checks.
 
 Schema 62 adds an administrator warning for [SMS queue failures](INTEGRATIONS_EN.md#integration-history). The installer detects an existing PPTP socket before it validates device networks. The SMS Server reports unreadable credentials in **Device connections**.
 
