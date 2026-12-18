@@ -95,7 +95,8 @@ class SoftSimTests(SimFixture):
         self.assertIsNone(metadata['group_id'])
         self.assertEqual(self.auth_row(auto)['last_sqn'], 0)
 
-        unknown = {**payload, 'label': 'Unknown network', 'imsi': '270020000000001'}
+        # Use a private MCC with neither prefix in the public operator list.
+        unknown = {**payload, 'label': 'Unknown network', 'imsi': '999980000000001'}
         unknown_id = self.post(path, unknown)['id']
         self.assertIsNone(self.http.get(f'/api/v1/{path}/{unknown_id}').json()['mnc_length'])
         self.activate(unknown_id)
@@ -106,9 +107,9 @@ class SoftSimTests(SimFixture):
         self.assertEqual(card.transmit(bytes.fromhex('00a4000c026fad')), b'\x90\x00')
         self.assertEqual(card.transmit(bytes.fromhex('00b0000004')), bytes.fromhex('000000ff9000'))
         self.post('network/operator-registry', {'source': 'fixture', 'networks': [
-            {'plmn': '270020', 'name': 'Fixture network', 'source': 'fixture'},
+            {'plmn': '999980', 'name': 'Fixture network', 'source': 'fixture'},
         ]})
-        configured = self.post(path, {**unknown, 'label': 'Configured network', 'imsi': '270020000000002'})['id']
+        configured = self.post(path, {**unknown, 'label': 'Configured network', 'imsi': '999980000000002'})['id']
         self.assertEqual(self.http.get(f'/api/v1/{path}/{configured}').json()['mnc_length'], 3)
         ambiguous = {**payload, 'label': 'Ambiguous network', 'imsi': '310260000000001'}
         ambiguous_id = self.post(path, {**ambiguous, 'imsi': '310260000000002'})['id']
@@ -240,7 +241,7 @@ class SoftSimTests(SimFixture):
         self.assertEqual(edited.status_code, 200, edited.text)
         metadata = self.http.get(path).json()
         self.assertEqual((metadata['label'], metadata['imsi'], metadata['msisdn'], metadata['mnc_length']),
-                         ('Renamed', '270020000000001', '+12025550101', None))
+                         ('Renamed', '270020000000001', '+12025550101', 2))
         self.assertEqual(metadata['credential_version'], 2)
         self.assertEqual(self.auth_row(sim)['last_sqn'], WATERMARK - 1)
         self.assertEqual(change('DELETE', expected_revision=1).status_code, 409)
@@ -629,11 +630,12 @@ class SoftSimMigrationTests(PostgresCase):
         with Connection(self.settings) as db:
             profile = db.execute("SELECT smsc,enabled,revision FROM softsim_profiles WHERE sim_id='sim'").fetchone()
             self.assertEqual(profile, {'smsc': '', 'enabled': True, 'revision': 3})
-            route = db.execute("SELECT card_started_at,reset_at,apdu_trace,softsim_startup_trace FROM native_sim_routes "
+            route = db.execute("SELECT card_started_at,reset_at,apdu_trace,softsim_startup_trace,terminal_profile FROM native_sim_routes "
                                "WHERE binding_id='binding'").fetchone()
             self.assertEqual(route['card_started_at'], route['reset_at'])
             self.assertEqual(route['apdu_trace'], [{'kind': 'reset'}])
             self.assertEqual(route['softsim_startup_trace'], [])
+            self.assertIsNone(route['terminal_profile'])
 
     def test_migration_from_pcsc_preserves_reader_and_bank_records(self):
         migrate(self.settings, target=9)

@@ -334,3 +334,7 @@ TG-02, CMD-02. The [Telegram summary](../goipcontrol/telegram_inventory.py) now 
 ## Physical Multi-IMSI detection and SIM Toolkit review
 
 SIM-04, SIM-07, SIM-09, TG-02, CMD-02, UI-02. [Schema 56](../goipcontrol/migrations/056_physical_sim_imsis.sql) records reported ICCID and IMSI pairs. The SIM and slot lists, Telegram summaries and details use the same evidence. [The status guide](PHYSICAL_SIM_TOOLKIT_EN.md) describes the detection limits and the four firmware images. See the [Stage 15 checks](stage_reports/15_RESULT_EN.md#physical-multi-imsi-detection-and-sim-toolkit-review) for coverage. A live profile change and menu selection remain unverified.
+
+## Terminal profile and menu support
+
+SIM-04, SIM-07, SIM-09, UI-02. [Schema 57](../goipcontrol/migrations/057_terminal_profile.sql) keeps the last accepted TERMINAL PROFILE for the current card reset. **GoIP lines** shows the bytes, card result and nine capability flags. The [firmware comparison](PHYSICAL_SIM_TOOLKIT_EN.md#goip-1-and-m26-comparison) covers the four GoIP-1 images and the decoded M26 A02 section. The [stage report](stage_reports/15_RESULT_EN.md#terminal-profile-and-sim-toolkit) lists the API, tests and remaining hardware checks. Active STK control remains unverified.

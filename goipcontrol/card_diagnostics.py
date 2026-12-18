@@ -3,6 +3,7 @@
 from collections import deque
 from datetime import datetime, timezone
 import json
+from typing import NamedTuple
 from uuid import uuid4
 
 from goipcore.card_transport import ATR
@@ -90,7 +91,7 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
     if binding:
         row(db, 'sims', binding['sim_id'], user)
         route = db.execute(
-            'SELECT r.apdu_trace AS items, r.softsim_startup_trace AS startup, r.closed_at IS NULL '
+            'SELECT r.apdu_trace AS items, r.softsim_startup_trace AS startup, r.terminal_profile, r.closed_at IS NULL '
             'AND EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=? AND c.ordinal=? '
             'AND c.role=2 AND c.tcp_connection_id=r.line_session) '
             'AND (r.bank_session IS NULL OR EXISTS (SELECT 1 FROM simbank_native_slots n '
@@ -99,6 +100,8 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
             (line['device_id'], line['ordinal'], binding['id'], binding['generation']),
         ).fetchone()
         if route:
+            if route['terminal_profile'] is None:
+                del route['terminal_profile']
             startup = route.pop('startup')
             if startup:
                 # Expose headers, status words and file paths only. Never copy
@@ -126,9 +129,60 @@ def hex_bytes(value):
     return value.hex(' ').upper()
 
 
+def profile_header(data):
+    return (len(data) >= 5 and data[:4] in (b'\xa0\x10\x00\x00', b'\x80\x10\x00\x00')
+            and data[4] != 0)
+
+
+class ProfileDownload:
+    """Observe TERMINAL PROFILE without changing relay framing or retry decisions."""
+
+    def __init__(self):
+        self.accepted = None
+        self.pending = b''
+        self.awaiting_body = False
+
+    def command(self, data, *, boundary):
+        # A T=0 procedure byte authorizes exactly Lc bytes, even if they look
+        # like another header. Never search an opaque fragment for a command.
+        if self.awaiting_body:
+            self.pending = self.pending + data if len(data) == self.pending[4] else b''
+        elif boundary and profile_header(data) and len(data) in (5, 5 + data[4]):
+            self.pending = data
+        else:
+            self.pending = b''
+        self.awaiting_body = False
+
+    def response(self, data):
+        if not self.pending or data == b'\x60':
+            return
+        if len(self.pending) == 5 and not self.awaiting_body and data == b'\x10':
+            self.awaiting_body = True
+            return
+        if len(data) == 2 or (len(data) == 3 and data[0] == 0x10):
+            self.complete(self.pending, data[-2:])
+        self.pending = b''
+        self.awaiting_body = False
+
+    def complete(self, apdu, status):
+        if (profile_header(apdu) and len(apdu) == 5 + apdu[4] and len(status) == 2
+                and (status == b'\x90\x00' or status[0] == 0x91)):
+            self.accepted = {
+                'at': datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
+                'cla': hex_bytes(apdu[:1]), 'profile_hex': hex_bytes(apdu[5:]), 'status': hex_bytes(status),
+            }
+
+
+class TraceSnapshot(NamedTuple):
+    items: tuple
+    startup: tuple
+    profile: dict | None
+
+
 class Trace:
     def __init__(self, *, headers_only=False):
         self.headers_only = headers_only
+        self.profile = ProfileDownload()
         self.items = deque(maxlen=TRACE_LIMIT)
         self.updates = deque(maxlen=TRACE_LIMIT)
         self.dirty = False
@@ -167,6 +221,7 @@ class Trace:
         self.dirty = True
 
     def reset(self, *, local=False):
+        self.profile = ProfileDownload()
         self.phase = 'opaque'
         self.pending_select = None
         self.selected = self.selected_size = self.pending_write = None
@@ -195,6 +250,7 @@ class Trace:
             self.phase = 'startup'
 
     def command(self, data):
+        self.profile.command(data, boundary=self.phase in ('startup', 'ready'))
         if self.phase in ('startup', 'pps') and data == DEFAULT_PPS:
             self.phase = 'pps'
             self.add('to_card', 'pps', len(data), wire_data=data)
@@ -235,7 +291,7 @@ class Trace:
             self.phase, self.width = 'read', p3 or 256
         elif self.headers_only and data in (b'\x00\x20\x00\x01\x00', b'\x00\x2c\x00\x01\x00'):
             self.phase = 'response'
-        elif (ins in WRITE or (self.headers_only and data[:4] == b'\x80\x10\x00\x00')) and p3 and len(data) in (5, 5 + p3):
+        elif (ins in WRITE or (self.headers_only and profile_header(data))) and p3 and len(data) in (5, 5 + p3):
             self.phase, self.width = ('write_header' if len(data) == 5 else 'response'), p3
         else:
             return False
@@ -245,6 +301,7 @@ class Trace:
         return True
 
     def response(self, data):
+        self.profile.response(data)
         if self.phase == 'pps' and data == DEFAULT_PPS[1:]:
             self.phase = 'ready'
             self.add('from_card', 'pps', len(data), wire_data=data)
@@ -257,8 +314,12 @@ class Trace:
             self.add('from_card', 'procedure', 1, wire_data=data)
             return 'procedure'
         if self.phase in ('read', 'response', 'write_header'):
+            # Only the passive M26 decoder may also accept a procedure byte
+            # with a SELECT or TERMINAL PROFILE result. G610 uses this phase
+            # for relay decisions, so its original framing stays unchanged.
+            with_ack = self.instruction in (0xD6, 0xDC) or (self.headers_only and self.instruction in (0xA4, 0x10))
             exact = (len(data) == 2 or (len(data) == 3 and self.phase == 'response'
-                                       and self.instruction in (0xD6, 0xDC) and data[0] == self.instruction)
+                                       and with_ack and data[0] == self.instruction)
                      or (self.phase == 'read' and len(data) == self.width + 3 and data[0] == self.instruction))
             if exact and data[-2] != 0x60 and data[-2] >> 4 in (6, 9):
                 self.phase = 'ready'
@@ -290,6 +351,7 @@ class Trace:
     def local_exchange(self, data, reply, exchange, access=None, *, procedure_header=None, response_kind=''):
         if exchange is not None:
             apdu, status, file = exchange
+            self.profile.complete(apdu, status)
             header = apdu[:5]
             select = header[0] in (0x00, 0xA0) and header[1:] == b'\xa4\x00\x00\x02' and len(apdu) == 7
             # A SELECT in one application can immediately precede the other
@@ -329,13 +391,16 @@ class Trace:
             if reply:
                 self.add('from_card', 'fragment', len(reply))
 
-    def persist(self, db, route, *, items=None, softsim_startup=None):
+    def snapshot(self):
+        return TraceSnapshot(tuple(self.items), tuple(self.softsim_startup), self.profile.accepted)
+
+    def persist(self, db, route, *, snapshot=None):
+        items, startup, profile = self.snapshot() if snapshot is None else snapshot
         db.execute(
-            'UPDATE native_sim_routes SET apdu_trace=?::jsonb, softsim_startup_trace=?::jsonb '
+            'UPDATE native_sim_routes SET apdu_trace=?::jsonb, softsim_startup_trace=?::jsonb, terminal_profile=?::jsonb '
             'WHERE binding_id=? AND generation=? '
             'AND line_session=? AND bank_session IS NOT DISTINCT FROM ? AND closed_at IS NULL',
-            (json.dumps(list(self.items) if items is None else items),
-             json.dumps(self.softsim_startup if softsim_startup is None else softsim_startup),
+            (json.dumps(items), json.dumps(startup), json.dumps(profile) if profile else None,
              route.binding_id, route.generation,
              route.line.connection_id,
              route.bank.connection_id if route.bank else None),

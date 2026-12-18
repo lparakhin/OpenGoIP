@@ -566,7 +566,8 @@ class NativeRelay:
                     return False
             db.execute(
                 'UPDATE native_sim_routes SET line_session=?,bank_session=?,softsim_fence=?,reset_at=NULL,atr_at=NULL,card_at=NULL,'
-                "card_started_at=NULL,closed_at=NULL,softsim_startup_trace='[]',observed_at=clock_timestamp() WHERE binding_id=?",
+                "card_started_at=NULL,closed_at=NULL,softsim_startup_trace='[]',terminal_profile=NULL,"
+                "observed_at=clock_timestamp() WHERE binding_id=?",
                 (route.line.connection_id, route.bank.connection_id if route.bank else None,
                  route.local.card.grant.fence if route.local else None, route.binding_id),
             )
@@ -601,7 +602,7 @@ class NativeRelay:
                 'reset_at=NULL,atr_at=NULL,card_at=NULL,card_started_at=NULL,'
                 "apdu_trace=CASE WHEN native_sim_routes.generation=EXCLUDED.generation AND EXCLUDED.bank_session IS NOT NULL "
                 "THEN native_sim_routes.apdu_trace ELSE '[]' END,"
-                "softsim_startup_trace='[]',observed_at=clock_timestamp(),closed_at=NULL RETURNING apdu_trace",
+                "softsim_startup_trace='[]',terminal_profile=NULL,observed_at=clock_timestamp(),closed_at=NULL RETURNING apdu_trace",
                 (route.binding_id, route.generation, lease.job_id, lease.attempt_id, route.line.connection_id,
                  route.bank.connection_id if route.bank else None, pair.get('slot_id'),
                  route.local.card.grant.fence if route.local else None),
@@ -1374,9 +1375,8 @@ class NativeRelay:
                 sample = route.line.tcp_acknowledged(pending.end_offset)
                 if sample is not None:
                     pending.acknowledged = sample
-        snapshots = [(route, tuple(route.trace.items) if route.trace.dirty else (), route.startup, route.card_report,
-                      tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot(),
-                      tuple(route.trace.softsim_startup))
+        snapshots = [(route, route.trace.snapshot() if route.trace.dirty else None, route.startup, route.card_report,
+                      tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot())
                      for route in routes if route.trace.dirty or route.card_report is not None]
         events = tuple(self.card_events)
         self.card_events.clear()
@@ -1387,8 +1387,8 @@ class NativeRelay:
         except DatabaseError:
             self.card_events.extendleft(reversed(events))
             raise
-        for route, items, _, report, updates, _, _, _ in snapshots:
-            if items and route.trace.items[-1] is items[-1]:
+        for route, snapshot, _, report, updates, _, _ in snapshots:
+            if snapshot and snapshot.items and route.trace.items[-1] is snapshot.items[-1]:
                 route.trace.dirty = False
             if updates:
                 saved = {item['id'] for item in updates}
@@ -1401,14 +1401,14 @@ class NativeRelay:
         with self.connect(self.settings) as db, db.write_transaction():
             for session, peer, command, size, reason, at, result in events:
                 self.write_relay_event(db, session, peer, command, size, reason, at, result)
-            for route, items, startup, report, _, _, _, softsim_startup in snapshots:
-                if items:
-                    route.trace.persist(db, route, items=items, softsim_startup=softsim_startup)
+            for route, snapshot, startup, report, _, _, _ in snapshots:
                 if startup is not None:
                     self.write_physical_startup(db, route, startup)
+                if snapshot:
+                    route.trace.persist(db, route, snapshot=snapshot)
                 if report is not None:
                     self.write_physical_card_report(db, route, report)
-        for route, _, _, _, updates, session, access, _ in snapshots:
+        for route, _, _, _, updates, session, access in snapshots:
             self.save_file_diagnostics(route, updates, session, access)
 
     def save_file_diagnostics(self, route, updates, session, access):
@@ -1460,11 +1460,12 @@ class NativeRelay:
     def write_physical_startup(self, db, route, startup):
         updated = db.execute(
             'UPDATE native_sim_routes SET reset_at=?,atr_at=?,observed_at=clock_timestamp(),'
+            'terminal_profile=CASE WHEN reset_at IS DISTINCT FROM ? THEN NULL ELSE terminal_profile END,'
             'card_at=CASE WHEN reset_at IS DISTINCT FROM ? THEN NULL ELSE card_at END '
             'WHERE binding_id=? AND generation=? AND line_session=? AND bank_session=? AND closed_at IS NULL '
             'AND (reset_at IS NULL OR reset_at<=?) AND (reset_at IS DISTINCT FROM ? OR atr_at IS DISTINCT FROM ?) '
             'RETURNING slot_id',
-            (startup.reset_at, startup.atr_at, startup.reset_at, route.binding_id, route.generation,
+            (startup.reset_at, startup.atr_at, startup.reset_at, startup.reset_at, route.binding_id, route.generation,
              route.line.connection_id, route.bank.connection_id, startup.reset_at, startup.reset_at, startup.atr_at),
         ).fetchone()
         if updated and startup.atr is not None:
@@ -1503,7 +1504,7 @@ class NativeRelay:
 
     def checkpoint(self, route, session, peer, frame, stage, reason):
         with self.connect(self.settings) as db, db.write_transaction():
-            update = {'reset': 'reset_at=clock_timestamp(),atr_at=NULL,card_at=NULL',
+            update = {'reset': 'reset_at=clock_timestamp(),atr_at=NULL,card_at=NULL,terminal_profile=NULL',
                       'card': 'card_at=clock_timestamp()'}[stage]
             current = db.execute(f'UPDATE native_sim_routes SET {update},observed_at=clock_timestamp() '
                                  'WHERE binding_id=? AND generation=? AND line_session=? AND closed_at IS NULL '

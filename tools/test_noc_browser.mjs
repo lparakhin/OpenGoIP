@@ -484,6 +484,9 @@ try {
   await page.unroute(radioPath);
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
+  const profile=apdu.locator('.terminal-profile');
+  await profile.getByRole('heading',{name:'Terminal profile',exact:true}).waitFor();
+  await profile.getByText(/^No accepted profile recorded/).waitFor();
   const fileResponse=['C0',...Array(34).fill('35'),'90','00'].join(' ');
   const updatedKc={id:'fixture-update',file_id:'6F20',name:'EF_Kc',path:'3F00/7F20/6F20',offset:0,length:9,
     at:'2026-01-17T10:00:00.060Z',status:'90 00',written_hex:'01 02 03 04 05 06 07 08 02',contents_hex:'01 02 03 04 05 06 07 08 02'};
@@ -548,13 +551,25 @@ try {
     {...startupCommand('00 A4 08 04 04','3F00/7FFF/6F07'),file_name:'EF_IMSI'},startupStatus('61 18'),
   ];
   const startupPath=/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/;
-  await page.route(startupPath,route=>route.fulfill({json:{connected:true,startup,items:[
+  const terminalProfile={at:updatedKc.at,cla:'80',status:'90 00',profile_hex:'09 00 85 20'+' 00'.repeat(14)};
+  await page.route(startupPath,route=>route.fulfill({json:{connected:true,startup,terminal_profile:terminalProfile,items:[
     startupCommand('80 F2 00 00 00'),startupStatus('6C 15'),
     {...startupCommand('00 D6 00 00 09'),kind:'fragment'},
     {...startupStatus('D6'),kind:'procedure',bytes:1},
   ]}}));
   const refreshTrace=apdu.getByRole('button',{name:'Refresh APDU',exact:true});
   await refreshTrace.click();
+  await profile.getByText(/UICC · 80 · 18 bytes · SW 90 00/).waitFor();
+  await profile.getByText(terminalProfile.profile_hex,{exact:true}).waitFor();
+  const capability=name=>profile.getByText(name,{exact:true}).locator('..').locator('dd');
+  for(const name of ['Menu selection','Set up menu','Display text','Get input','Refresh']){
+    assert.equal(await capability(name).innerText(),'Yes');
+  }
+  for(const name of ['Select item','Get inkey','Send SMS','Send USSD']){
+    assert.equal(await capability(name).innerText(),'No');
+  }
+  await profile.scrollIntoViewIfNeeded();
+  await capture('terminal-profile');
   await apdu.getByText('SoftSIM startup · No full IMSI read in these events',{exact:true}).click();
   await apdu.getByText('TERMINAL PROFILE',{exact:true}).waitFor();
   await apdu.getByText('Selects EF.LP (3F00/7F20/6F05). GSM language preference in one-byte codes',{exact:true}).waitFor();
@@ -566,7 +581,11 @@ try {
   await apdu.getByText('UPDATE BINARY header',{exact:true}).waitFor();
   await apdu.getByText(/^SoftSIM requested the command data/).waitFor();
   startup.push({...startupCommand('00 B0 87 00 09','3F00/7FFF/6F07'),file_name:'EF_IMSI'},{...startupStatus('90 00'),bytes:12});
+  Object.assign(terminalProfile,{cla:'A0',status:'91 18',profile_hex:'00'});
   await refreshTrace.click();
+  await profile.getByText(/SIM · A0 · 1 byte · SW 91 18 · Proactive command pending at download/).waitFor();
+  assert.equal(await capability('Set up menu').innerText(),'Unknown');
+  assert.equal(await capability('Menu selection').innerText(),'No');
   await apdu.getByText('SoftSIM startup · IMSI read confirmed',{exact:true}).click();
   await apdu.getByText('Reads up to 9 bytes at offset 0 in EF.IMSI (3F00/7FFF/6F07).',{exact:true}).waitFor();
   await page.unroute(startupPath);

@@ -1048,6 +1048,8 @@ operation('get', '/api/v1/lines/{id}/apdu', 'Read recent GoIP card exchanges',
                       'can contain the header and the procedure code can contain the instruction byte. '
                       'Only the subsequent status confirms the command outcome. The optional wire_hex field contains '
                       'complete ATR, PPS, procedure bytes, and supported file selection exchanges. '
+                      'The optional terminal_profile contains only the latest accepted SIM Toolkit capability bytes '
+                      'since the last card reset on this assignment. It does not indicate that a menu is installed. '
                       'An HTTPS administrator session can also see volatile payloads for confirmed EF writes. '
                       'If the current assignment has no entries, the response can show the previous assignment for the same SIM and line. '
                       'If the line has no assignment, the response can show the latest released exchange that the operator can access.')
@@ -1065,6 +1067,13 @@ apdu_file_fields = {
 }
 paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['application/json']['schema'] = request({
     'connected': {'type': 'boolean'},
+    'terminal_profile': request({
+        'at': {'type': 'string', 'format': 'date-time'},
+        'cla': {'type': 'string', 'enum': ['A0', '80']},
+        'profile_hex': string('TERMINAL PROFILE data in byte order, without the header.', 764,
+                              pattern='^[0-9A-F]{2}( [0-9A-F]{2}){0,254}$'),
+        'status': string('Card status word for this profile.', 5, pattern='^(90 00|91 [0-9A-F]{2})$'),
+    }, ('at', 'cla', 'profile_hex', 'status')),
     'previous_assignment': {'const': True, 'description': 'The entries belong to an earlier assignment.'},
     'startup': {'type': 'array', 'maxItems': 128, 'description': 'First events after the latest SoftSIM reset on this assignment. '
                 'Only headers, procedure bytes, status words, metadata and file paths are included.',
