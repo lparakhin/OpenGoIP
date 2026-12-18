@@ -147,7 +147,13 @@ pdp_types = {'enum': ['IP', 'IPV6', 'IPV4V6']}
 pdp_change = {**pdp_target, **radio_apply, 'cid': pdp_cid,
               'snapshot': string('ID of the latest successful PDP operation in this SIM session.',
                                  limit=32, pattern='^[0-9a-f]{32}$')}
+pdp_policy = {'enabled': {'type': 'boolean', 'default': True}, 'roaming': {'type': 'boolean', 'default': False}}
+pdp_defaults = request({**pdp_policy, 'busy': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']},
+                        'started_at': {'type': ['string', 'null']}}, ('enabled', 'roaming', 'busy'))
 radio_request = [
+    request({**pdp_target, 'action': {'const': 'defaults'}, **pdp_policy,
+             'binding_id': string(), 'binding_generation': {'type': 'integer', 'minimum': 1}},
+            ('target', 'action', 'enabled', 'roaming', 'binding_id', 'binding_generation')),
     request({**pdp_target, 'action': {'const': 'read'}}, ('target', 'action')),
     request({**pdp_change, 'mode': {'enum': ['activate', 'deactivate']}}, (*pdp_change, 'mode')),
     request({**pdp_change, 'mode': {'const': 'configure'}, 'pdp_type': pdp_types,
@@ -245,11 +251,14 @@ radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
           description='Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM '
                       'report for the current confirmed SIM assignment. This request sends no commands to the modem.')
-operation('post', radio_path, 'Queue a GoIP-1 radio operation', 'RadioRequest',
+operation('post', radio_path, 'Queue a GoIP-1 radio operation or save IPv4 preferences', 'RadioRequest',
           description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
                       'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26. '
                       'PDP changes require a current snapshot. Configure only inactive or unused contexts. '
+                      'The defaults action stores the policy for the current SIM assignment. Context 1 defaults to '
+                      'automatic IPv4 activation at home. Roaming requires explicit opt-in. Switching off context 1 '
+                      'also disables automatic activation. Saving preferences does not disconnect active contexts. '
                       'Activation can incur operator charges. The server verifies each change with new queries. '
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
@@ -257,6 +266,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'available': {'type': 'boolean', 'description': 'The line can read the modem settings.'},
     'reason': {'type': ['string', 'null']},
     'binding_id': string(), 'binding_generation': {'type': 'integer', 'minimum': 1},
+    'pdp_defaults': pdp_defaults,
     'registration_reject': {'anyOf': [{'$ref': '#/components/schemas/RegistrationReject'}, {'type': 'null'}]},
     'gateway_report': {'anyOf': [request({
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
@@ -278,6 +288,10 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
         'target': radio_target, 'observed_at': string(format='date-time'), 'observation': radio_observation,
     }, ('target', 'observed_at', 'observation'))},
 }, ('available', 'operator_recovery', 'bcch_supported', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
+paths[radio_path]['post']['responses']['200'] = {
+    'description': 'Saved automatic IPv4 preferences for this assignment.',
+    'content': {'application/json': {'schema': request({'pdp_defaults': pdp_defaults}, ('pdp_defaults',))}},
+}
 paths[radio_path]['post']['responses']['202'] = {
     'description': 'The radio request was queued for the native listener.',
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},

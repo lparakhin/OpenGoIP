@@ -9,7 +9,7 @@ from time import monotonic
 
 from goipcore import g610_toolkit, packet_data, radio_wire
 
-from . import g610_probe, native_toolkit, registration_poll, sms_profiles
+from . import g610_probe, native_toolkit, pdp_defaults, registration_poll, sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -142,6 +142,7 @@ class Run:
     outcome: tuple | None = None
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
     pdp: packet_data.Exchange | None = None
+    pdp_tail: bytes = field(default=b'', repr=False)
 
     def packet(self, verb, command=None):
         ident = self.command_id if verb == b'ATCMD' else self.session_id
@@ -155,15 +156,21 @@ class NativeRadio:
         # All methods that touch runs use the native worker write transaction.
         self.runs = {}
 
-    def check_registration(self, db, admission, session_key, peer, profile, report):
+    def check_registration(self, db, admission, session_key, peer, profile, report, *, automatic, roaming):
         session = admitted_session(db, admission, session_key)
         if not session or len(admission.key) > 64:
             return None
         now = monotonic()
-        # A background run has no administrator job. Its only command is fixed.
-        run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
-                  {'action': 'read'}, deque(['AT+CREG?']), now + 10, now + 5, now + KEEPALIVE_SECONDS)
-        registration_poll.reserve(db, run, profile, report)
+        if automatic:
+            request = {'target': 'pdp', 'action': 'read'}
+            pdp = packet_data.Exchange(request, automatic=True, roaming=roaming)
+            run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
+                      request, pdp.commands, now + SESSION_SECONDS, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
+            pdp_defaults.reserve(db, run, profile, report)
+        else:
+            run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
+                      {'action': 'read'}, deque(['AT+CREG?']), now + 10, now + 5, now + KEEPALIVE_SECONDS)
+            registration_poll.reserve(db, run, profile, report)
         self.runs[run.session_id] = run
         return run.packet(b'ATSTART')
 
@@ -246,7 +253,10 @@ class NativeRadio:
     def finalize(self, db, run, outcome, reason):
         self.runs.pop(run.session_id, None)
         if run.job_id is None:
-            registration_poll.finish(db, run, outcome == 'succeeded' and run.registration_at is not None)
+            if run.pdp:
+                pdp_defaults.finish(db, run, reason)
+            else:
+                registration_poll.finish(db, run, outcome == 'succeeded' and run.registration_at is not None)
             return ()
         attempt = db.execute('SELECT phase FROM job_attempts WHERE id=?', (run.attempt_id,)).fetchone()
         if not attempt or attempt['phase'] != 'dispatching':
@@ -330,6 +340,7 @@ class NativeRadio:
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
         run.echo = False
+        run.pdp_tail = b''
         run.lines.clear()
         if run.command.startswith('AT+COPS=4,'):
             # Commit the cleanup marker before the worker sends the selection packet.
@@ -440,6 +451,11 @@ class NativeRadio:
                 continue
             if run.phase != 'command':
                 continue
+            if run.pdp:
+                try:
+                    fragment, run.pdp_tail = radio_wire.pdp_fragment(run.command, run.pdp_tail, fragment)
+                except ValueError:
+                    return self.fail(db, run, 'unknown', 'The PDP response exceeded the line limit.')
             for kind, line in radio_wire.read_lines(run.command, fragment):
                 if kind == 'echo':
                     run.echo = True

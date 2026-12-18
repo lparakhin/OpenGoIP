@@ -160,6 +160,16 @@ Open **GoIP lines**, select the line, and expand **Packet data / GPRS**. The sam
 
 The portal requests one report when you expand the section. **Refresh** requests another report. The time next to **Modem** identifies the last report. Checks of job progress on the server do not start periodic PDP queries.
 
+#### Automatic IPv4 activation
+
+**Auto-activate IPv4 on context 1** is on by default for the current SIM assignment. **Allow automatic activation while roaming** is off by default. Enabling it can incur roaming charges. A new SIM assignment starts with the default preferences. Turning off automatic activation leaves an active connection in place. Switching off context 1 also disables automatic activation. To restore it, select the checkbox again.
+
+The SMS Server waits for an idle G610 or M26 line, a confirmed SIM assignment and a current registration result. It checks the PDP definitions and states once per eligible registration, including the first eligible registration after upgrade. The browser can stay closed. Before each automatic change, the modem must confirm packet attachment and packet registration. Both voice and packet registration must show home service unless you allow roaming. An unknown registration state blocks automatic activation.
+
+The server leaves any active context alone. It uses context 1 only when the modem supports IPv4. It preserves the configured APN. If two complete reads show no contexts, it defines context 1 with the network default APN and verifies the definition before activation. A different PDP type or a list containing only other context IDs requires manual selection. Check **Last automatic check** for the result. If activation fails, check the APN and use **Refresh** before making a manual change.
+
+#### Read and change contexts
+
 | Field | Modem command | Interpretation |
 |---|---|---|
 | GPRS login | `AT+CGREG?` | Status 1 means home registration. Status 5 means roaming. Status 3 means registration denied. Check the GMM or manufacturer cause if available. |
@@ -177,7 +187,7 @@ Use **Refresh** to check an active context without changing it. The [Fibocom G60
 3. Use the context switch to activate or deactivate this ID. Activation can incur operator charges, especially while roaming. The modem can attach automatically. Deactivating one context leaves other contexts and the attach setting alone.
 4. Wait for confirmation. Activation can take 150 seconds. If the result is unknown, select **Refresh** before you decide whether to try again. A modem error alone cannot establish that the network denied registration.
 
-The worker checks the definition and state before a change. It sends `AT+CGACT=1,<cid>` or `AT+CGACT=0,<cid>` only for the selected context. It then reads the state again. No command starts a data call or routes traffic. An active context alone cannot prove Internet access.
+The worker checks the definition and state before a change. It sends `AT+CGACT=1,<cid>` or `AT+CGACT=0,<cid>` only for the selected context. It then reads the state again. If the modem still reports the previous state after `OK`, the worker can repeat the read once. Missing packets or a timeout cannot trigger a second write. No command starts a data call or routes traffic. An active context alone cannot prove Internet access.
 
 The command reference is [3GPP TS 27.007 V16.10.0](https://www.etsi.org/deliver/etsi_ts/127000_127099/127007/16.10.00_60/ts_127007v161000p.pdf), sections 9.2, 10.1.1, 10.1.9, 10.1.10, 10.1.14 and 10.1.20. The [Fibocom G600 manual V1.2.6](../research/modems/documents/Fibocom_G600_AT_manual.pdf), sections 9.1.4 and 14.2.2 through 14.2.8, gives example replies and time limits. Verify the supported operations on each G610 and M26 RSIM build.
 
