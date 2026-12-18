@@ -10,6 +10,7 @@ LABEL = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
 APN = re.compile(rf'{LABEL}(?:\.{LABEL})*')
 REGISTRATION = 'AT+CGREG?'
 ATTACH = 'AT+CGATT?'
+ATTACH_GPRS = 'AT+CGATT=1'
 CAPABILITIES = 'AT+CGDCONT=?'
 DEFINITIONS = 'AT+CGDCONT?'
 STATES = 'AT+CGACT?'
@@ -177,9 +178,9 @@ def registration(values):
 
 
 class Exchange:
-    """Read once, or check the CID again before one write and verify the result."""
+    """Verify packet service and context changes without repeating a write."""
 
-    def __init__(self, request, previous=None, *, automatic=False, roaming=False):
+    def __init__(self, request, previous=None, *, automatic=False, roaming=False, detached=False):
         if issue := validate(request):
             raise ValueError(issue)
         self.request = request
@@ -191,7 +192,12 @@ class Exchange:
         self.activating = False
         self.preflight = request['action'] == 'apply'
         self.commands = deque(() if self.preflight or automatic else (REGISTRATION, ATTACH))
-        self.commands.extend((CAPABILITIES, DEFINITIONS, STATES))
+        # A detached modem can reject the context queries. Check the current
+        # state directly before any attempt to attach it.
+        self.check_attach_first = automatic and detached
+        self.attach_rechecked = False
+        self.commands.extend((ATTACH, REGISTRATION) if self.check_attach_first
+                             else (CAPABILITIES, DEFINITIONS, STATES))
         self.report = {'supported': {}, 'warnings': []}
         self.results = {}
         self.write = None
@@ -208,7 +214,8 @@ class Exchange:
         else:
             # A preflight interruption cannot authorize a change. Check the
             # original snapshot and the modem again, including roaming policy.
-            fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming)
+            fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming,
+                             detached=self.check_attach_first)
         fresh.recovered = True
         fresh.report['transport_note'] = reason + ' Requested a new session to check the settings.'
         return fresh
@@ -280,13 +287,60 @@ class Exchange:
         self.commands.extend((DEFINITIONS, STATES))
         return True
 
+    def check_service(self):
+        for field in ('attached', 'packet_registration', 'cause_type', 'reject_cause'):
+            self.report.pop(field, None)
+        self.commands.extend((ATTACH, REGISTRATION))
+
+    def service_result(self):
+        # Automatic sessions have a fresh voice registration and permission
+        # for that network. Packet registration has its own roaming state.
+        stat = self.report.get('packet_registration')
+        attached = self.report.get('attached')
+        if stat == 3:
+            cause = self.report.get('reject_cause')
+            suffix = '' if cause is None else f' Cause {cause}.'
+            return 'failed', 'The network denied packet registration.' + suffix
+        if stat == 5 and not self.roaming:
+            return 'failed', 'Automatic IPv4 activation while roaming is off.'
+        if attached is False and stat in (0, 1, 5) and self.write is None:
+            self.write = ATTACH_GPRS
+            self.commands.append(self.write)
+            return None
+        if stat not in (1, 5) or attached is not True:
+            # An OK can precede the updated CGREG state. Confirm a transitional
+            # result once without another write or a periodic modem poll.
+            if (self.write == ATTACH_GPRS and self.check_attach_first and not self.attach_rechecked
+                    and attached is not None and stat in (0, 1, 2, 5)):
+                self.attach_rechecked = True
+                self.check_service()
+                return None
+            return 'failed', 'Packet registration and GPRS attach were not confirmed. Check GPRS Registration on the GoIP.'
+        if self.check_attach_first:
+            self.check_attach_first = False
+            self.commands.extend((CAPABILITIES, DEFINITIONS, STATES))
+            return None
+        # The context was checked just before this pair of queries.
+        item = context(self.report, 1)
+        if item:
+            self.previous = identity(item)
+            self.activating = True
+            self.write = 'AT+CGACT=1,1'
+        else:
+            self.created = True
+            self.write = 'AT+CGDCONT=1,"IP",""'
+        self.commands.append(self.write)
+        return None
+
     def default_ipv4(self, command):
-        # Internal worker only. Never change an existing definition, attach the
-        # modem, reactivate after rejection or guess a CID on a provisioned SIM.
         if self.rejection:
             return 'failed', self.rejection
+        if command == REGISTRATION:
+            return self.service_result()
         if not self.report['contexts_complete']:
-            return 'unknown', 'The modem did not confirm the PDP contexts.'
+            details = ', '.join(self.report['warnings'])
+            reason = 'The modem did not confirm the PDP contexts.'
+            return 'unknown', f'{reason} {details}' if details else reason
         item = context(self.report, 1)
         if self.activating:
             if not item or not item['active'] or identity(item) != self.previous:
@@ -303,25 +357,7 @@ class Exchange:
             return 'failed', 'Context 1 has a different PDP type.'
         if not item and self.report['contexts']:
             return 'failed', 'No supported default IPv4 context. Check the context settings.'
-        if command != REGISTRATION:
-            # Check packet registration immediately before each possible write.
-            self.report.pop('attached', None)
-            self.report.pop('packet_registration', None)
-            self.commands.extend((ATTACH, REGISTRATION))
-            return None
-        stat = self.report.get('packet_registration')
-        if stat == 5 and not self.roaming:
-            return 'failed', 'Automatic IPv4 activation while roaming is off.'
-        if stat not in (1, 5) or not self.report.get('attached'):
-            return 'failed', 'Packet registration and GPRS attach were not confirmed.'
-        if item:
-            self.previous = identity(item)
-            self.activating = True
-            self.write = 'AT+CGACT=1,1'
-        else:
-            self.created = True
-            self.write = 'AT+CGDCONT=1,"IP",""'
-        self.commands.append(self.write)
+        self.check_service()
         return None
 
     def address_reply(self, command, lines, error):
@@ -384,6 +420,10 @@ class Exchange:
     def confirm_change(self, report):
         item = context(report, 1 if self.automatic else self.request['cid'])
         if self.automatic:
+            if self.write == ATTACH_GPRS:
+                if report.get('attached') and report.get('packet_registration') in (1, 5):
+                    return 'unknown', 'GPRS attachment confirmed. No PDP activation was sent. Refresh packet data.'
+                return 'unknown', 'GPRS attachment was not confirmed. No PDP activation was sent.'
             if (self.activating and item and report['contexts_complete']
                     and item['active'] and identity(item) == self.previous):
                 return 'succeeded', 'The modem confirmed active IPv4 on context 1.'
@@ -410,7 +450,8 @@ class Exchange:
         if command == self.write:
             if error is not None:
                 code = re.fullmatch(r'\+CME ERROR:\s*([0-9]{1,5})', error)
-                self.rejection = 'The modem rejected the PDP command.'
+                self.rejection = ('The modem rejected the GPRS attach request.' if command == ATTACH_GPRS
+                                  else 'The modem rejected the PDP command.')
                 if code:
                     number = int(code[1])
                     self.rejection += f' +CME ERROR {number}.'
@@ -418,16 +459,25 @@ class Exchange:
                         self.rejection += f' {PDP_ERRORS[number]}.'
             self.results.clear()
             self.recheck = None
+            if command == ATTACH_GPRS:
+                if self.rejection:
+                    return 'failed', self.rejection
+                # The last gateway heartbeat can still say detached. Use fresh
+                # modem results, then re-read the APN and active contexts.
+                self.check_attach_first = True
+                self.check_service()
+                return None
             if not self.automatic:
                 self.commands.extend((REGISTRATION, ATTACH))
             self.commands.extend((DEFINITIONS, STATES))
             return None
-        try:
-            if error is not None:
-                raise ValueError
-            self.parse(command, lines)
-        except ValueError:
-            self.report['warnings'].append(command + (f' ({error})' if error else ''))
+        if error is not None:
+            self.report['warnings'].append(f"{command} ({error or 'modem error'})")
+        else:
+            try:
+                self.parse(command, lines)
+            except ValueError:
+                self.report['warnings'].append(f'{command} (invalid reply)')
         if self.commands or self.confirm_list():
             return None
         self.contexts()

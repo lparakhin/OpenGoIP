@@ -29,7 +29,7 @@ def admitted(report, roaming):
     creg = report['line_creg']
     return (report['desired_state'] == 'bound' and report['observed_state'] == 'bound'
             and report['gateway_report_fresh'] and report['registration_state'] == 'registered'
-            and report['line_packet_attached'] is not False and creg and creg['fresh']
+            and creg and creg['fresh']
             and (creg['stat'] == 1 or (creg['stat'] == 5 and roaming)))
 
 

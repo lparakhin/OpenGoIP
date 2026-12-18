@@ -44,6 +44,8 @@ class PacketDataTests(unittest.TestCase):
     on = [off[0], (pdp.STATES, ['+CGACT: 1,1'])]
     home = [(pdp.ATTACH, ['+CGATT: 1']), (pdp.REGISTRATION, ['+CGREG: 2,1'])]
     visited = [home[0], (pdp.REGISTRATION, ['+CGREG: 2,5'])]
+    detached = [(pdp.ATTACH, ['+CGATT: 0']), (pdp.REGISTRATION, ['+CGREG: 0,0'])]
+    attach = [('AT+CGATT=1', [])]
     activate = [('AT+CGACT=1,1', [])]
     define = [('AT+CGDCONT=1,"IP",""', [])]
     address = [('AT+CGPADDR=1', ['+CGPADDR: 1,10.0.0.1'])]
@@ -121,7 +123,7 @@ class PacketDataTests(unittest.TestCase):
                      [(pdp.DEFINITIONS, ['+CGDCONT: 2,"IP","other"']), (pdp.STATES, ['+CGACT: 2,0'])],
                      [(pdp.DEFINITIONS, [], ''), self.empty[1]]):
             self.exchange(self.caps + rows, automatic=True)
-        for registration in (self.visited, [(pdp.ATTACH, ['+CGATT: 0']), self.home[1]],
+        for registration in (self.visited, [(pdp.ATTACH, [], ''), self.home[1]],
                              [self.home[0], (pdp.REGISTRATION, ['+CGREG: 3,3'])],
                              [self.home[0], (pdp.REGISTRATION, [], '')]):
             _, result = self.exchange(self.caps + self.off + registration, automatic=True)
@@ -129,6 +131,59 @@ class PacketDataTests(unittest.TestCase):
         _, result = self.exchange(self.caps + self.off + self.visited + self.activate + self.on + self.address,
                                   automatic=True, roaming=True)
         self.assertEqual(result[0], 'succeeded')
+
+    def test_detached_modem_must_confirm_attach_before_context_changes(self):
+        steps = self.detached + self.attach + self.home + self.caps + self.off + self.home
+        report, result = self.exchange(steps + self.activate + self.on + self.address, automatic=True, detached=True)
+        self.assertEqual(result[0], 'succeeded')
+        self.assertTrue(report['attached'])
+        # A stale gateway report never overrides a direct modem reply.
+        self.exchange(self.home + self.caps + self.on, automatic=True, detached=True)
+        self.exchange(self.caps + self.off + self.detached + self.attach + self.home + self.caps + self.on,
+                      automatic=True)
+        transition = [self.home[0], (pdp.REGISTRATION, ['+CGREG: 0,2'])]
+        self.exchange(self.detached + self.attach + transition + self.home + self.caps + self.on,
+                      automatic=True, detached=True)
+        for state in (self.detached * 2, self.visited, [self.home[0], (pdp.REGISTRATION, [], '')]):
+            _, result = self.exchange(self.detached + self.attach + state, automatic=True, detached=True)
+            self.assertEqual(result[0], 'failed')
+        _, result = self.exchange(self.detached + [(pdp.ATTACH_GPRS, [], '+CME ERROR: 107')],
+                                  automatic=True, detached=True)
+        self.assertEqual(result[0], 'failed')
+        self.assertIn('GPRS services not allowed', result[1])
+
+    def test_no_attach_on_packet_denial_search_or_uncertain_registration(self):
+        for value in ('0,2', '3,3,,,,,0,14', '0,4', '0,5', '5', 'bad'):
+            _, result = self.exchange([self.detached[0], (pdp.REGISTRATION, ['+CGREG: ' + value])],
+                                      automatic=True, detached=True)
+            self.assertEqual(result[0], 'failed')
+            self.assertEqual('denied' in result[1], value.startswith('3,3'))
+
+    def test_lost_attach_reply_can_only_read_back(self):
+        change = pdp.Exchange({'target': 'pdp', 'action': 'read'}, automatic=True, detached=True)
+        self.assertIsNone(self.feed(change, self.detached))
+        self.assertEqual(change.commands.popleft(), pdp.ATTACH_GPRS)
+        for service in (self.home, self.detached):
+            verify = change.recovery('Missing packets.')
+            result = self.feed(verify, service[::-1] + self.caps + self.off)
+            self.assertEqual(result[0], 'unknown')
+            self.assertIn('No PDP activation was sent', result[1])
+            self.assertFalse(verify.commands)
+
+    def test_line24_failed_context_reads_distinguish_modem_and_parser(self):
+        report, result = self.exchange(self.detached[::-1] + self.caps + [
+            (pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","secret apn"']),
+            (pdp.STATES, [], ''),
+        ])
+        self.assertEqual(result[0], 'failed')
+        self.assertFalse(report['contexts_complete'])
+        self.assertEqual(report['warnings'], ['AT+CGDCONT? (invalid reply)', 'AT+CGACT? (modem error)'])
+        self.assertNotIn('secret', str(report))
+        _, result = self.exchange(self.detached + self.attach + self.home + self.caps + [
+            (pdp.DEFINITIONS, [], ''), (pdp.STATES, [], '+CME ERROR: 4')
+        ], automatic=True, detached=True)
+        self.assertEqual(result[0], 'unknown')
+        self.assertIn('AT+CGACT? (+CME ERROR: 4)', result[1])
 
     def test_automatic_rejection_and_uncertain_activation_never_replay(self):
         steps = self.caps + self.off + self.home

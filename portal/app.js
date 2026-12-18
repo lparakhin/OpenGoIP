@@ -3061,7 +3061,7 @@ function lineRadioPanel(id){
         <div class="pdp-policy" data-pdp-policy hidden>
           <label><input type="checkbox" data-pdp-enabled> Auto-activate IPv4 on context 1</label>
           <label><input type="checkbox" data-pdp-roaming> Allow automatic activation while roaming</label>
-          <small>Applies to this SIM assignment. Switching off context 1 disables automatic activation. Operator charges may apply.</small>
+          <small>Automatic activation can request GPRS attachment once per registration. Switching off context 1 disables it for this SIM assignment. Operator charges may apply.</small>
           <small data-pdp-auto-result></small>
         </div>
         <div data-pdp-results></div>
@@ -3107,9 +3107,10 @@ function pdpResults(report,editable){
     <div><small>GPRS login</small><strong>${registration}</strong>${cause?`<div>${esc(cause)}</div>`:''}</div>
     <div><small>GPRS attach</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
     </div>
+    ${attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
     ${report.transport_note?`<p class="muted" role="status">${esc(report.transport_note)}</p>`:''}
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
-    <p class="muted">Deactivate a context before you edit its APN.</p>
+    ${contexts.some(item=>item.active)?'<p class="muted">Deactivate a context before you edit its APN.</p>':''}
     ${contexts.map(item=>{
       const {cid,active,apn,pdp_type:type,addresses,address_note,definition_addresses}=item;
       const fallback=active&&!addresses.length&&definition_addresses?.length;
@@ -3155,7 +3156,15 @@ function showPacketData(section,state,busy){
     roaming.checked=policy.roaming;
     enabled.disabled=Boolean(busy)||state.reads.size>0;
     roaming.disabled=enabled.disabled||!policy.enabled;
-    setRadioText(controls.querySelector('[data-pdp-auto-result]'),policy.reason?'Last automatic check · '+policy.reason:'');
+    let status=policy.reason?'Last automatic check · '+policy.reason:'';
+    if(policy.enabled&&!policy.started_at&&!policy.busy){
+      const gateway=data.gateway_report;
+      if(gateway?.registration==='not_registered')status='Waiting for GSM registration.';
+      else if(gateway?.creg_stat===5&&!policy.roaming)status='Automatic activation is off while roaming.';
+      else if(!gateway?.creg_stat)status='Waiting for the modem to confirm home or roaming registration.';
+      else status='Waiting for an idle line to check packet service.';
+    }
+    setRadioText(controls.querySelector('[data-pdp-auto-result]'),status);
   }
   card.querySelector('[data-pdp-refresh]').disabled=!available||Boolean(busy)||state.reads.size>0;
   const progress=({activate:'Activating PDP…',deactivate:'Deactivating PDP…',configure:'Saving APN…'})[pending?.mode];
