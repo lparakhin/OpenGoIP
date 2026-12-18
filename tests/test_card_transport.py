@@ -88,7 +88,8 @@ class CardTransportTests(unittest.TestCase):
         for _ in range(SOFTSIM_STARTUP_TRACE_LIMIT):
             trace.local_exchange(b'\xa0\xf2\x00\x00\x16', ok, (b'\xa0\xf2\x00\x00\x16', ok, None))
         trace.local_exchange(profile, b'\x67\x00', (profile, b'\x67\x00', None))
-        items, startup, accepted = trace.snapshot()
+        items, startup, accepted, toolkit = trace.snapshot()
+        self.assertIsNone(toolkit)
         self.assertEqual(accepted['profile_hex'], '09 00 87 21')
         self.assertNotIn(accepted['profile_hex'], json.dumps([items, startup, trace.access_snapshot()]))
         trace.reset(local=True)

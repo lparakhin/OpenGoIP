@@ -338,3 +338,7 @@ SIM-04, SIM-07, SIM-09, TG-02, CMD-02, UI-02. [Schema 56](../goipcontrol/migrati
 ## Terminal profile and menu support
 
 SIM-04, SIM-07, SIM-09, UI-02. [Schema 57](../goipcontrol/migrations/057_terminal_profile.sql) keeps the last accepted TERMINAL PROFILE for the current card reset. **GoIP lines** shows the bytes, card result and nine capability flags. The [firmware comparison](PHYSICAL_SIM_TOOLKIT_EN.md#goip-1-and-m26-comparison) covers the four GoIP-1 images and the decoded M26 A02 section. The [stage report](stage_reports/15_RESULT_EN.md#terminal-profile-and-sim-toolkit) lists the API, tests and remaining hardware checks. Active STK control remains unverified.
+
+## Physical SIM Toolkit menus
+
+SIM-04, SIM-07, SIM-09, UI-02. [Schema 58](../goipcontrol/migrations/058_sim_toolkit.sql) records the current menu and one active prompt per line. [GoIP lines](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) shows physical SIM menus and reported IMSIs. M26 has a restricted AT session for operator-confirmed choices. The [stage report](stage_reports/15_RESULT_EN.md#physical-sim-toolkit-menus) covers the parser, authenticated worker and UI tests. G610 remains observation only. Physical menu navigation and a change of subscription need bench testing.

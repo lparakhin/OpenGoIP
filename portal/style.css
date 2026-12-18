@@ -65,6 +65,15 @@
 .softsim-file-access ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
 .softsim-file-access li{padding:4px 8px;border:1px solid var(--line);border-radius:6px}
 .softsim-file-access li small{display:block;color:var(--muted)}
+.line-toolkit{margin:18px 0;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.line-toolkit summary{padding:14px;font-weight:600;cursor:pointer}
+.line-toolkit [data-stk-content]{padding:0 14px 8px}
+.stk-actions,.stk-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.stk-title{justify-content:space-between;margin-bottom:4px}
+.stk-menu{display:grid;gap:6px;margin:12px 0}
+.stk-menu button{display:flex;align-items:baseline;text-align:left;gap:10px;white-space:normal}
+.stk-menu button span{font-variant-numeric:tabular-nums;color:var(--teal);min-width:2ch}
+.stk-menu button:disabled{opacity:1;color:var(--muted);background:transparent;cursor:default}
 .line-radio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
 .line-radio-grid fieldset{align-self:start;margin:0;border:1px solid var(--line);border-radius:8px;min-width:0;padding:12px}
 .line-radio-grid fieldset legend{padding:0 6px;font-weight:600}

@@ -363,6 +363,38 @@ try {
     {target:'operator',action:'scan'},
     {target:'operator',action:'scan'},
   ]);
+  const toolkitRequests=[];
+  const stk={available:true,epoch:'fixture',imsi:'001010000000001',imsis:['001010000000001','001010000000002'],
+    menu:{type:37,title:'Profiles',items:[{id:7,label:'Switch <profile>'}]}};
+  await page.route(/\/api\/v1\/lines\/[^/]+\/toolkit$/,route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:stk});
+    const body=route.request().postDataJSON();
+    toolkitRequests.push(body);
+    if(body.action==='read')Object.assign(stk,{state:'menu',prompt:'main',expires:new Date(Date.now()+60000).toISOString()});
+    if(body.action==='select')Object.assign(stk,{prompt:'submenu',menu:{type:36,title:'Choose',items:[{id:9,label:'Travel'}]}});
+    if(body.action==='cancel')Object.assign(stk,{prompt:null,state:null,menu:null,reason:'Session ended.'});
+    return route.fulfill({status:202,json:{job_id:'fixture'}});
+  });
+  const toolkit=lineDetails.locator('[data-toolkit]');
+  await toolkit.locator('summary').click();
+  const choice=toolkit.getByRole('button',{name:/Switch <profile>/});
+  await choice.waitFor();
+  assert.ok(await choice.isDisabled());
+  assert.equal(toolkitRequests.length,0);
+  await toolkit.getByRole('button',{name:'Read menu'}).click();
+  await toolkit.getByRole('button',{name:'Close session'}).waitFor();
+  await toolkit.scrollIntoViewIfNeeded();
+  await capture('sim-toolkit-menu');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await choice.click();
+  assert.equal(toolkitRequests.length,1);
+  page.once('dialog',dialog=>dialog.accept());
+  await choice.click();
+  await toolkit.getByRole('button',{name:'Back',exact:true}).waitFor();
+  await toolkit.getByRole('button',{name:'Cancel request'}).click();
+  await toolkit.getByText('Session ended.').waitFor();
+  assert.deepEqual(toolkitRequests,[{action:'read',epoch:'fixture'},
+    {action:'select',epoch:'fixture',prompt:'main',item:7},{action:'cancel',epoch:'fixture',prompt:'submenu'}]);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   const beforeReopen=radioRequests.length;
   radioState.available=false;
@@ -1205,7 +1237,7 @@ try {
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM Toolkit menus','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

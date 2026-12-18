@@ -521,6 +521,111 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE bindings SET desired_state='released' WHERE id=?", (binding,))
             blocked('assigned SIM')
 
+    def test_m26_toolkit_session_uses_current_menu_and_one_shot_item_ids(self):
+        from goipcore.toolkit import proactive
+
+        with self.client() as admin, self.client() as viewer:
+            line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            path = f'lines/{line}/toolkit'
+            url = '/api/v1/' + path
+            self.login(viewer, 'viewer')
+            self.assertEqual(viewer.get(url).status_code, 403)
+            self.assertFalse(admin.get(url).json()['available'])
+            read = {'action': 'read', 'epoch': 'a' * 64}
+            write(path, read, expected=409)
+            raw = b'D0128103012500820281828501418F040758595A'
+            submenu = raw.replace(b'012500', b'022400')
+            state = {'revision': 'one', 'menu': proactive(bytes.fromhex(raw.decode()))}
+            card = dict(epoch=read['epoch'], sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'],
+                        slot_imsi='250010123456789', toolkit=state, matches=True)
+            with patch('goipcontrol.toolkit_store.current', return_value=card):
+                self.assertTrue(admin.get(url).json()['available'])
+                write(path, dict(read, command='AT'), expected=422)
+                write(path, read, expected=202)
+                write(path, read, expected=409)
+                write(f'lines/{line}/radio', {'target': 'operator', 'action': 'read'}, expected=409)
+                [(packet, address)] = worker.poll()
+                verb, session, password = packet.split()
+                self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
+                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+
+                def reply(count, packet, at, result=b''):
+                    self.assertEqual(packet.split()[2], at)
+                    return worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                                          b';id:fixture-line;password:fixture-sms-key;receive:write:' +
+                                          at + b'\r\n' + result + b'OK', peer)
+
+                [probe] = reply(1, command, b'AT+QSTK?', b'+QSTK: 1\r\n')
+                [cache] = reply(2, probe, b'AT+QSTKAUTORSP?', b'+QSTKAUTORSP: 0,30\r\n')
+                self.assertEqual(reply(3, cache, b'AT+QSTKMM?', b'+STKPCI: 0,"' + raw + b'"\r\n'), ())
+                prompt = admin.get(url).json()['prompt']
+                select = dict(read, action='select', prompt=prompt, item=7)
+                write(path, dict(select, item=1), expected=422)
+                write(path, dict(select, epoch='stale'), expected=409)
+                write(path, select, expected=202, idem='stk')
+                write(path, select, expected=202, idem='stk')
+                write(path, select, expected=409)
+                [(envelope, _)] = worker.poll()
+                self.assertEqual(reply(4, envelope, b'AT+STKENV="D30782020181900107"',
+                                       b'+STKPCI: 1,"' + submenu + b'"\r\n'), ())
+                self.assertNotIn('prompt', admin.get(url).json())
+                state.update(revision='two', pending=proactive(bytes.fromhex(submenu.decode())))
+                self.assertEqual(worker.poll(), [])
+                current = admin.get(url).json()
+                self.assertEqual(current['menu']['type'], 0x24)
+                write(path, select, expected=409)
+                write(path, dict(read, action='back', prompt=current['prompt']), expected=202)
+                [(response, _)] = worker.poll()
+                [stop] = reply(5, response, b'AT+STKTR="810302240002028281830111"', b'+STKPCI: 2\r\n')
+                self.assertEqual(stop, b'ATSTOP ' + session + b' fixture-sms-key')
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                self.assertNotIn('prompt', admin.get(url).json())
+                self.assertEqual(admin.get(url).json()['status'], 'succeeded')
+
+    def test_toolkit_refuses_local_responses_stale_cache_and_swapped_card(self):
+        from goipcore.toolkit import proactive
+
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            path = f'lines/{line}/toolkit'
+            url = '/api/v1/' + path
+            read = {'action': 'read', 'epoch': 'a' * 64}
+            raw = b'D0128103012500820281828501418F040758595A'
+            state = {'revision': 'one', 'menu': proactive(bytes.fromhex(raw.decode()))}
+            card = dict(epoch=read['epoch'], sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'],
+                        slot_imsi='250010123456789', toolkit=state, matches=True)
+            with patch('goipcontrol.toolkit_store.current', return_value=card):
+                def open_menu(mode, automatic, cached):
+                    write(path, read, expected=202)
+                    [(packet, _)] = worker.poll()
+                    session = packet.split()[1]
+                    [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                    steps = [(b'AT+QSTK?', b'+QSTK: ' + mode)]
+                    if mode == b'1':
+                        steps.append((b'AT+QSTKAUTORSP?', b'+QSTKAUTORSP: ' + automatic + b',30'))
+                    steps.append((b'AT+QSTKMM?', b'+STKPCI: 0,"' + cached + b'"'))
+                    response = (command,)
+                    for index, (at, result) in enumerate(steps, 1):
+                        self.assertEqual(response[0].split()[2], at)
+                        response = worker.receive(b'AT:' + session + b';count:' + str(index).encode() +
+                                                  b';id:fixture-line;password:fixture-sms-key;receive:write:' +
+                                                  at + b'\r\n' + result + b'\r\nOK', peer)
+                    return session, response
+
+                for mode, auto, cached in ((b'0', b'0', raw), (b'1', b'1', raw),
+                                           (b'1', b'0', raw[:-2] + b'58'), (b'1', b'0', raw[:-2])):
+                    session, response = open_menu(mode, auto, cached)
+                    self.assertEqual(response, (b'ATSTOP ' + session + b' fixture-sms-key',))
+                    self.assertNotIn('prompt', admin.get(url).json())
+                    worker.receive(b'STOP ' + session + b' OK', peer)
+                _, response = open_menu(b'1', b'0', raw)
+                self.assertEqual(response, ())
+                prompt = admin.get(url).json()['prompt']
+                write(path, dict(read, action='select', prompt=prompt, item=7), expected=202)
+                card['epoch'] = 'b' * 64
+                self.assertEqual(worker.poll(), [])
+                self.assertNotIn('prompt', admin.get(url).json())
+
     def test_native_radio_scans_and_confirms_both_modes(self):
         with self.client() as admin, self.client() as viewer:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
@@ -1272,7 +1377,7 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
-    def test_upgrade_53_adds_only_m26_radio_capability(self):
+    def test_upgrade_53_adds_only_m26_radio_and_toolkit_capabilities(self):
         migrate(self.settings, target=53)
 
         def capabilities():
@@ -1281,7 +1386,7 @@ class M26ProfileUpgradeTests(PostgresCase):
 
         expected = capabilities()
         self.assertNotIn('radio.control', expected[GHSFVT_M26_BENCH])
-        expected[GHSFVT_M26_BENCH].append('radio.control')
+        expected[GHSFVT_M26_BENCH].extend(['radio.control', 'toolkit.session'])
         migrate(self.settings)
         self.assertEqual(capabilities(), expected)
 

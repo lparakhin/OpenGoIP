@@ -172,6 +172,36 @@ schemas['RadioObservation'] = request({
     }, ('plmn', 'name', 'availability', 'access_technologies'))},
 })
 radio_observation = {'$ref': '#/components/schemas/RadioObservation'}
+toolkit_path = '/api/v1/lines/{id}/toolkit'
+toolkit_item = request({'id': {'type': 'integer', 'minimum': 1, 'maximum': 255}, 'label': string()}, ('id',))
+toolkit_menu = request({'title': string(), 'number': {'type': 'integer'}, 'tag': {'type': 'integer'},
+                        'type': {'type': 'integer', 'enum': [36, 37]}, 'qualifier': {'type': 'integer'},
+                        'items': {'type': 'array', 'items': toolkit_item}}, ('type', 'items'))
+schemas['ToolkitRequest'] = {'oneOf': []}
+for actions, extra in [(['read'], {}), (['select'], {'prompt': string(), 'item': toolkit_item['properties']['id']}),
+                       (['close', 'cancel', 'back'], {'prompt': string()})]:
+    fields = {'action': string(enum=actions), 'epoch': string(), **extra}
+    schemas['ToolkitRequest']['oneOf'].append({**request(fields, fields), 'additionalProperties': False})
+operation('get', toolkit_path, 'Inspect the current physical SIM menu',
+          description='HTTPS administrators only. Reads decoded card observations without contacting the modem. '
+                      'Only the administrator who opened the active session can see the one-use prompt.')
+operation('post', toolkit_path, 'Request or answer a SIM Toolkit menu', 'ToolkitRequest',
+          description='HTTPS administrators only. Read starts an M26 session. Select uses the item ID supplied '
+                      'by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. '
+                      'A selection may change the IMSI or activate a paid service.')
+paths[toolkit_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'available': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']}, 'epoch': string(),
+    'event': {'type': ['string', 'null']}, 'at': {'type': ['string', 'null'], 'format': 'date-time'},
+    'menu': {'anyOf': [toolkit_menu, {'type': 'null'}]}, 'pending_type': {'type': ['integer', 'null']},
+    'imsi': {'type': ['string', 'null']}, 'imsis': {'type': 'array', 'items': string()},
+    'status': string(), 'state': string(), 'enabled': {'type': ['boolean', 'null']},
+    'prompt': string(), 'expires': string(format='date-time'),
+}, ('available',))
+paths[toolkit_path]['post']['responses']['202'] = {
+    'description': 'The listener will process the toolkit action.',
+    'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
+}
+
 radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
           description='Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM '

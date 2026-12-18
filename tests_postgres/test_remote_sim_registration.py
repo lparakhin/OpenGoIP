@@ -1373,6 +1373,27 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(trace['terminal_profile']['status'], '91 14')
             self.assertEqual(trace['terminal_profile']['cla'], 'A0')
             self.assertNotIn('09 00 87 21', json.dumps(trace['items']))
+            for seq, request, response in (
+                (30, 'a012000014', '12d0128103012500820281828501418f040158595a9000'),
+                (31, 'a01400000c810301250002028281830100', '9000'),
+            ):
+                frame = wire.SignedFrame.decode(await send(0, seq, bytes.fromhex(request)))
+                self.assertEqual(await bank_packet(32 + len(bytes.fromhex(request))), frame.relay(bank_id))
+                reply = await send_bank(0, seq, bytes.fromhex(response))
+                self.assertEqual(await receive(32 + len(bytes.fromhex(response))), reply.relay(ID))
+            async with asyncio.timeout(4):
+                while True:
+                    observed = admin.get(line_path + '/toolkit').json()
+                    if observed.get('event') == 'installed':
+                        break
+                    await asyncio.sleep(0.05)
+            self.assertEqual(observed['menu']['items'], [{'id': 1, 'label': 'XYZ'}])
+            self.assertNotIn('prompt', observed)
+            with Connection(self.settings) as db:
+                # The older diagnostic flush must never replace a newer card menu.
+                active = relay.routes[relay.sessions[wire.BANK, bank_id].connection_id]
+                card_diagnostics.Trace().persist(db, active, reset_at='2001-01-01T00:00:00+00:00')
+            self.assertEqual(admin.get(line_path + '/toolkit').json()['menu'], observed['menu'])
             status, = summary['lines']
             self.assertEqual((status['status'], status['roaming'], status['roaming_badge'], status['sim_id']),
                              ('registered', 'unknown', None, card['id']))
@@ -1886,16 +1907,24 @@ class RemoteSimRegistrationTests(PostgresCase):
                 with Connection(self.settings) as db:
                     db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '30 seconds' WHERE job_id=?",
                                (assignment['job_id'],))
-                # The first response and the next command must pass while the
-                # database writer and relay control plane both hold their locks.
+                # M26 already answered TERMINAL PROFILE and STATUS before the lock.
+                # That first response may have reached the database in the meantime.
+                if passive_m26:
+                    self.assertTrue(route.card_response)
                 async with connections.relay.lock:
                     with Connection(self.settings) as db, db.write_transaction():
+                        def card_at():
+                            return db.execute('SELECT card_at FROM native_sim_routes WHERE binding_id=?',
+                                              (assignment['id'],)).fetchone()['card_at']
+
+                        before = card_at()
+                        if not passive_m26:
+                            self.assertIsNone(before)
                         await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 17, b'\xa4', destination=ID)
                         await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 18,
                                        b'\xa0\xb0\x00\x00\x0a', destination=bank_id)
                         await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 18, b'\x90\x00', destination=ID)
-                        self.assertIsNone(db.execute('SELECT card_at FROM native_sim_routes WHERE binding_id=?',
-                                                     (assignment['id'],)).fetchone()['card_at'])
+                        self.assertEqual(card_at(), before)
                 async with asyncio.timeout(3):
                     while client.get(binding_path).json()['remote_sim_path'] != 'relay_confirming':
                         await asyncio.sleep(0.02)

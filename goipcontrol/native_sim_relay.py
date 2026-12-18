@@ -247,7 +247,7 @@ def pending_job(db, binding_id):
 
 def end_route(db, binding_id, *, reason='The authenticated SIM path closed'):
     route = db.execute(
-        'UPDATE native_sim_routes SET closed_at=clock_timestamp() WHERE binding_id=? AND closed_at IS NULL '
+        'UPDATE native_sim_routes SET closed_at=clock_timestamp(),toolkit=NULL WHERE binding_id=? AND closed_at IS NULL '
         'RETURNING attempt_id,job_id,softsim_fence', (binding_id,),
     ).fetchone()
     if route and route['softsim_fence'] is not None:
@@ -566,7 +566,7 @@ class NativeRelay:
                     return False
             db.execute(
                 'UPDATE native_sim_routes SET line_session=?,bank_session=?,softsim_fence=?,reset_at=NULL,atr_at=NULL,card_at=NULL,'
-                "card_started_at=NULL,closed_at=NULL,softsim_startup_trace='[]',terminal_profile=NULL,"
+                "card_started_at=NULL,closed_at=NULL,softsim_startup_trace='[]',terminal_profile=NULL,toolkit=NULL,"
                 "observed_at=clock_timestamp() WHERE binding_id=?",
                 (route.line.connection_id, route.bank.connection_id if route.bank else None,
                  route.local.card.grant.fence if route.local else None, route.binding_id),
@@ -602,7 +602,7 @@ class NativeRelay:
                 'reset_at=NULL,atr_at=NULL,card_at=NULL,card_started_at=NULL,'
                 "apdu_trace=CASE WHEN native_sim_routes.generation=EXCLUDED.generation AND EXCLUDED.bank_session IS NOT NULL "
                 "THEN native_sim_routes.apdu_trace ELSE '[]' END,"
-                "softsim_startup_trace='[]',terminal_profile=NULL,observed_at=clock_timestamp(),closed_at=NULL RETURNING apdu_trace",
+                "softsim_startup_trace='[]',terminal_profile=NULL,toolkit=NULL,observed_at=clock_timestamp(),closed_at=NULL RETURNING apdu_trace",
                 (route.binding_id, route.generation, lease.job_id, lease.attempt_id, route.line.connection_id,
                  route.bank.connection_id if route.bank else None, pair.get('slot_id'),
                  route.local.card.grant.fence if route.local else None),
@@ -1405,7 +1405,8 @@ class NativeRelay:
                 if startup is not None:
                     self.write_physical_startup(db, route, startup)
                 if snapshot:
-                    route.trace.persist(db, route, snapshot=snapshot)
+                    # A queued observation can finish after a new reset on the same pair of sockets.
+                    route.trace.persist(db, route, snapshot=snapshot, reset_at=startup.reset_at if startup else None)
                 if report is not None:
                     self.write_physical_card_report(db, route, report)
         for route, _, _, _, updates, session, access in snapshots:
@@ -1460,12 +1461,13 @@ class NativeRelay:
     def write_physical_startup(self, db, route, startup):
         updated = db.execute(
             'UPDATE native_sim_routes SET reset_at=?,atr_at=?,observed_at=clock_timestamp(),'
+            'toolkit=CASE WHEN reset_at IS DISTINCT FROM ? THEN NULL ELSE toolkit END,'
             'terminal_profile=CASE WHEN reset_at IS DISTINCT FROM ? THEN NULL ELSE terminal_profile END,'
             'card_at=CASE WHEN reset_at IS DISTINCT FROM ? THEN NULL ELSE card_at END '
             'WHERE binding_id=? AND generation=? AND line_session=? AND bank_session=? AND closed_at IS NULL '
             'AND (reset_at IS NULL OR reset_at<=?) AND (reset_at IS DISTINCT FROM ? OR atr_at IS DISTINCT FROM ?) '
             'RETURNING slot_id',
-            (startup.reset_at, startup.atr_at, startup.reset_at, startup.reset_at, route.binding_id, route.generation,
+            (startup.reset_at, startup.atr_at, startup.reset_at, startup.reset_at, startup.reset_at, route.binding_id, route.generation,
              route.line.connection_id, route.bank.connection_id, startup.reset_at, startup.reset_at, startup.atr_at),
         ).fetchone()
         if updated and startup.atr is not None:
@@ -1504,7 +1506,7 @@ class NativeRelay:
 
     def checkpoint(self, route, session, peer, frame, stage, reason):
         with self.connect(self.settings) as db, db.write_transaction():
-            update = {'reset': 'reset_at=clock_timestamp(),atr_at=NULL,card_at=NULL,terminal_profile=NULL',
+            update = {'reset': 'reset_at=clock_timestamp(),atr_at=NULL,card_at=NULL,terminal_profile=NULL,toolkit=NULL',
                       'card': 'card_at=clock_timestamp()'}[stage]
             current = db.execute(f'UPDATE native_sim_routes SET {update},observed_at=clock_timestamp() '
                                  'WHERE binding_id=? AND generation=? AND line_session=? AND closed_at IS NULL '
