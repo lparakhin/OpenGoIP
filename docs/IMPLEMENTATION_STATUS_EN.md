@@ -16,7 +16,9 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
-Schema 61 adds [automatic roaming checks](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) to the native SMS Server. The worker reads voice registration on idle G610 and M26 lines while the portal is closed. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-voice-registration-checks) for coverage and limits.
+Schema 62 adds an administrator warning for [SMS queue failures](INTEGRATIONS_EN.md#integration-history). The installer detects an existing PPTP socket before it validates device networks. The SMS Server reports unreadable credentials in **Device connections**.
+
+The native SMS Server uses schema 61 to [check roaming](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines) once per continuous registration on idle G610 and M26 lines. See the [stage report](stage_reports/15_RESULT_EN.md#one-roaming-check-per-registration) for coverage and limits.
 
 Schema 60 requires [device source networks](NATIVE_DEPLOYMENT_EN.md#device-source-networks) for public listeners. It protects incoming SMS from [Telegram processing errors](INTEGRATIONS_EN.md#integration-history) and adds integration history cleanup. Manual network selection permits automatic fallback. See the [stage report](stage_reports/15_RESULT_EN.md#relay-sms-and-integration-review) for test coverage.
 
@@ -205,7 +207,7 @@ This is the primary source of the actual status of code 0.3 and documentation 0.
 | Config | Masked text import for viewing | Full-fledged backup storage, diff/apply/read-back |
 | Schedules | Definitions off and timezone validation | Performer, windows, exceptions, enable workflow |
 | Webhooks | Definitions HTTPS endpoints off | Signature, outbox, retry/replay, SSRF policy |
-| Server | Real settings portal, schema state, JSON catalog export | Adapter metrics, service lifecycle, retention executor |
+| Server | Settings portal, schema state, JSON catalog export, daily integration cleanup | Adapter metrics, service lifecycle |
 | Audit | Persistent append-only records of user transactions | External durable storage and expanded exports |
 | Tests | 81 unittest (32 core + 28 portal/HTTP/backup + 21 network/operator), JS syntax check | Hardware fixtures, load/end-to-end tests, authenticated browser QA |
 

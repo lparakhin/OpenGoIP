@@ -45,11 +45,11 @@ SMS Server, RADMIN, Remote SIM and Auto-provision check the source address befor
 | Device path | Installer option |
 |---|---|
 | Direct or NAT | `--device-network 192.0.2.10/32,198.51.100.0/28` with your actual source addresses |
-| Existing OpenGoIP PPTP tunnel only | `--device-network 10.243.84.0/24` |
-| Direct and existing PPTP tunnel | `--device-network 192.0.2.10/32,10.243.84.0/24` with the actual direct source |
+| Existing OpenGoIP PPTP tunnel only | No option required. Use `--device-network 10.243.84.0/24` to replace previously saved direct sources. |
+| Direct and existing PPTP tunnel | `--device-network 192.0.2.10/32` with the actual direct source |
 | Add PPTP to an installation with saved sources | `--with-pptp` adds the tunnel pool to the list |
 
-The installer checks the list before package changes, migrations or service stops. It stores the list as `GOIP_DEVICE_NETWORK` in `/etc/opengoip/platform.env`. A new `--device-network` replaces that list. An explicit `--with-pptp` adds the tunnel pool even if you supply a new list. If the pool is the only entry, direct setup and RADMIN connections from outside the tunnel cannot reach the application. Include the direct source during initial device setup if necessary.
+The installer checks the list before package changes, migrations or service stops. It stores the list as `GOIP_DEVICE_NETWORK` in `/etc/opengoip/platform.env`. A new `--device-network` replaces that list. The installer includes the tunnel pool when you specify `--with-pptp` or the host already has `/etc/systemd/system/opengoip-pptp-control.socket`. This applies to saved and explicit lists. If the pool is the only entry, direct setup and RADMIN connections from outside the tunnel cannot reach the application. Include the direct source during initial device setup if necessary.
 
 For Compose, set `GOIP_DEVICE_NETWORK` in the Compose environment before you enable a device listener. For a standalone listener, `--allow-network` takes precedence over that variable. Only IPv4 loopback has a default (`127.0.0.0/8`). The value `0.0.0.0/0` permits every IPv4 source. Avoid this setting on Internet interfaces.
 
@@ -277,7 +277,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
    git rev-parse --short HEAD
    ```
 
-4. Run the installer with the existing certificate mode. On the first upgrade to schema 60, supply [the device source networks](#device-source-networks) if `platform.env` has no `GOIP_DEVICE_NETWORK`. Check the **Device connections** log for the source addresses of all gateways and SIM banks. Subsequent upgrades reuse the saved list.
+4. Run the installer with the existing certificate mode. If `platform.env` has no `GOIP_DEVICE_NETWORK`, specify [the device source networks](#device-source-networks) for any devices outside the OpenGoIP tunnel. The installer detects an existing OpenGoIP PPTP socket unit before it checks the list. Check the **Device connections** log for the source addresses of all gateways and SIM banks. Subsequent upgrades reuse the saved list.
 
    ```bash
    cd /srv/opengoip &&
@@ -300,7 +300,11 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    Schema 55 adds [Telegram status and alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts). Existing connections keep their previous delivery settings. Enable options in **Integrations → Edit**. Check `systemctl is-active opengoip@telegram-forward.service`. Command polling only needs outbound HTTPS to `api.telegram.org`.
 
+   Schema 62 adds a [Telegram queue failure indicator](INTEGRATIONS_EN.md#integration-history) to new incoming SMS. The upgrade keeps existing messages.
+
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
+
+   If **Device connections** reports `credential_unreadable`, check the original `GOIP_GATEWAY_WRAPPING_KEY` for the restored database. The SMS Server could not decrypt the saved credential. Keep the key and device password private.
 
    A pending physical assignment can start when the devices are connected and the slot reports the assigned card. After a GoIP reconnect following a completed T=0 exchange, the relay can reuse the current bank session and waits for a new A50 and valid ATR. If the APDU outcome is uncertain, the relay waits for a fresh bank session. Each eligible reconnect can start another exchange on the same assignment. For a closed physical exchange with an unknown outcome, **Retry** can save a new assignment of the same SIM and line. **Show history** includes the closed assignment.
 

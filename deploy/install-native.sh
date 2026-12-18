@@ -79,6 +79,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
 # Validate the intended policy before package changes, migrations or service stops.
+if [[ -f /etc/systemd/system/opengoip-pptp-control.socket ]]; then with_pptp=true; fi
 if [[ ! $device_network && -f $env_file ]]; then
     device_network=$(sed -n 's/^GOIP_DEVICE_NETWORK=//p' "$env_file" | tail -n 1)
 fi
@@ -92,7 +93,6 @@ printf '%s\n' 'Install PostgreSQL, Nginx, and system tools.'
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl iproute2 nftables nginx openssl postgresql python3-venv
-if [[ -f /etc/systemd/system/opengoip-pptp-control.socket ]]; then with_pptp=true; fi
 if [[ $with_pptp == true ]]; then
     if systemctl is-active --quiet pptpd.service || systemctl is-enabled --quiet pptpd.service; then
         fail 'An independent pptpd service is configured. Disable it before installing OpenGoIP PPTP.'

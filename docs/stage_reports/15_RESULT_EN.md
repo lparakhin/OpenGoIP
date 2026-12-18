@@ -1760,3 +1760,26 @@ ROAM-01 to ROAM-05, UI-02. A GHSFVT LOGIN packet does not distinguish home servi
 | `npm ci`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` | TypeScript and bundle checks passed. DOM checks passed on SQLite and PostgreSQL. [Chromium](../../tools/test_noc_browser.mjs) showed a change in both tables with the line dialog closed. The pending filter value and input focus remained intact. |
 
 The tests used synthetic devices. On installed G610 and M26 gateways, verify the first CREG result with the portal closed. Then check the refresh interval and operation priority during live traffic. Hardware acceptance remains pending.
+
+## One roaming check per registration
+
+ROAM-01 to ROAM-05, UI-02. The [registration worker](../../goipcontrol/registration_poll.py) now uses the registration start time, SMS session and card exchange to decide when to read `AT+CREG?`. It records the attempt before transmission. An expired lease or timeout does not schedule another attempt. The [SMS listener](../../goipcontrol/sms_live.py) skips a line that had an AT session at the start of the pass. This also covers a Toolkit session that closed because the card changed.
+
+The [gateway report](../../goipcontrol/gateway_sim.py) and [voice projection](../../goipcontrol/network_store.py) retain the original sample time. Current heartbeats keep a matching home or roaming result valid. A 60-second gap ends continuity. Registration denial still requires fresh evidence. The two visible tables read the database every 30 seconds. Display data does not grant activity permission.
+
+| Review | Change and evidence |
+|---|---|
+| R2-1 | The [installer](../../deploy/install-native.sh) detects the existing PPTP socket before network validation. [Policy tests](../../tests/test_device_networks.py) exercise the shell fragment with no list, an explicit source, a saved list and all IPv4 addresses. |
+| R2-2, SMS-01 | The [SMS listener](../../goipcontrol/gateway_listener.py) records `credential_unreadable` for a decryption failure. The [gateway tests](../../tests_postgres/test_gateway_registration.py) check the portal event and the exclusion of packet data and passwords. |
+| R2-3, UI-02 | The [settings page](../../portal/app.js) explains the Telegram time zone and the limits of daily integration cleanup. The [DOM checks](../../tools/smoke_english_ui.mjs) distinguish PostgreSQL and SQLite. |
+| R2-4, FWD-01, TG-02 | [Migration 062](../../goipcontrol/migrations/062_sms_forward_failure.sql) preserves old messages. The [receiver](../../goipcontrol/native_sms.py) marks a failed event or delivery insertion separately from SMS receipt. [Telegram tests](../../tests_postgres/test_telegram_sms.py) cover partial success, a skipped insert, duplicate acknowledgment and short-format fallback. Only administrators see the warning. |
+| R2-5, ATREF-006 | The [gateway tests](../../tests_postgres/test_gateway_registration.py) use simulated G610 68-2 and M26 68-9 endpoints. Both profiles accept mode 1 or 4 for the requested PLMN. Mode 0 fails the manual request. An interrupted read restores the name format on the next query without repeating the selection. |
+
+### Local verification
+
+* `bash -n deploy/install-native.sh`, `python3 tools/check_dev.py` and `python3 tools/build_openapi.py --check` passed. The baseline includes 220 application tests and 60 protocol tests. The contract has 155 paths and 203 operations.
+* `npm ci`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. SQLite and PostgreSQL DOM checks covered the settings hints. [Chromium](../../tools/test_noc_browser.mjs) checked the SMS warning and the two tables. The browser test uses the line ID after the fixture's single heartbeat expires.
+* PostgreSQL 17 passed 106 distinct tests across the final runs. The commands used `PYTHONPATH=tests_postgres python -m unittest -v` with `test_gateway_registration`, `test_telegram_sms`, `test_dashboard test_inventory_jobs` and `test_foundation test_network_observations`. The latter run also repeated the Toolkit card change test. The tests cover the upgrade from schema 61, a two-hour continuous registration, a gap in reports, worker recovery and the original sample time.
+* An initial run exposed a new AT session during Toolkit shutdown. The regression test now forces both operations into the same pass. Separate test databases isolate the PostgreSQL advisory lock used by the Telegram test. A fresh process verified the regenerated OpenAPI contract.
+
+Hardware verification remains open. On each authorized bench, confirm a single check during steady registration. Test a reachable PLMN, an unavailable PLMN and an interruption between `AT+COPS=4` and `AT+COPS=3,0`. Verify the selected operator, registration state and restored format separately. No commands were sent to deployed equipment.

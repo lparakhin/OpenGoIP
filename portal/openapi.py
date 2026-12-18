@@ -300,7 +300,8 @@ for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
 operation('get','/api/v1/lines/{id}/network','Current network observations',
           description='gateway_report gives the GSM state and SMS keepalive time. A fresh explicit registration '
           'denial in the CS domain has its own registration_reject with the CREG observation time. '
-          'A matching operator read with CREG status 1 or 5 gives CS home or roaming for 60 seconds. '
+          'CREG status 1 or 5 gives CS home or roaming while fresh gateway reports confirm the same registration. '
+          'The native worker checks an idle supported line once per registration. '
           'A gateway report alone supplies registration with roaming unknown. '
           'A pending SIM assignment has gsm_state awaiting_sim_report and a null report time.')
 operation('get','/api/v1/lines/{id}/network/history','Network observation history',params=[
@@ -844,6 +845,13 @@ paths['/api/v1/calls']['post']['responses']['202'] = {
     'content': {'application/json': {'schema': {'$ref': '#/components/schemas/ObjectResult'}}},
 }
 paths['/api/v1/messages']['get']['description'] += ' Incoming native reports can include smsc and sender_timestamp.'
+for route in ('/api/v1/messages','/api/v1/messages/{id}'):
+    paths[route]['get']['description'] += (
+        ' Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more '
+        'Telegram chats. This flag does not report the delivery result.')
+paths['/api/v1/settings']['patch']['description'] = (
+    'Admin only. The time zone applies to Telegram timestamps. Daily cleanup applies retention_days to eligible '
+    'integration events and deliveries. It keeps SMS, jobs and audit records.')
 paths['/api/v1/messages']['post']['description'] = (
     'Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states.'
 )

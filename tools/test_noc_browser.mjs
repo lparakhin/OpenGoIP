@@ -221,7 +221,10 @@ try {
   await page.getByText('No connection events',{exact:true}).waitFor();
 
   await page.goto(new URL('#lines',fixture.url).href);
-  const liveLine=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
+  const carrierRow=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
+  // The fixture sends a single heartbeat. Keep using the same line after its carrier expires.
+  const carrierLineId=await carrierRow.getByRole('button',{name:'Open',exact:true}).getAttribute('data-detail');
+  const liveLine=page.locator('#records-table').getByRole('row').filter({has:page.locator(`[data-detail="${carrierLineId}"]`)});
   await liveLine.getByText('Registered',{exact:true}).waitFor();
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
   const operatorBadge=page.locator('#records-table .network-r[aria-label="Roaming"]');
@@ -250,7 +253,7 @@ try {
     Object.assign(item,{registration_state:'registered_roaming',roaming_state:'roaming',roaming_badge:'current'});
     await route.fulfill({response,json:body});
   },{times:1});
-  await liveLine.getByText('Registered while roaming',{exact:true}).waitFor({timeout:20000});
+  await liveLine.getByText('Registered while roaming',{exact:true}).waitFor({timeout:40000});
   await page.locator('#network-panel .network-r[aria-label="Roaming"]').nth(1).waitFor({timeout:10000});
   assert.equal(await draftFilter.inputValue(),'00101');
   assert.ok(await draftFilter.evaluate(input=>input===document.activeElement));
@@ -699,10 +702,13 @@ try {
   await page.waitForURL(/direction=incoming/);
   await page.locator('.operation-tabs a[aria-current="page"]').filter({hasText:'Inbox'}).waitFor();
   await page.route(/\/api\/v1\/messages\?.*direction=incoming/,route=>route.fulfill({json:{
-    total:1,items:[{id:'mt-refresh',direction:'incoming',status:'received',sender:'Bench',text:'Incoming refresh fixture',
+    total:1,items:[{id:'mt-refresh',direction:'incoming',status:'received',forward_failed:true,sender:'Bench',text:'Incoming refresh fixture',
       created_at:new Date().toISOString()}],
   }}),{times:1});
   await page.getByText('Incoming refresh fixture',{exact:true}).first().waitFor({timeout:10000});
+  const failedQueue=page.getByRole('row').filter({hasText:'Incoming refresh fixture'});
+  await failedQueue.getByText('Received',{exact:true}).waitFor();
+  await failedQueue.getByText('Telegram queue failed',{exact:true}).waitFor();
   await page.getByRole('button',{name:/Compose SMS$/}).first().click();
   await form.getByLabel('Message',{exact:true}).fill('Fixture SMS');
   await form.getByText('11 / 3000 bytes',{exact:true}).waitFor();

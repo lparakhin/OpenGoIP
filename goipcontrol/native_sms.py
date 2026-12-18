@@ -46,9 +46,18 @@ def receive(db, key, credential, event, peer, settings):
         # A failed outbox insert must not roll back the message or its deduplication key.
         try:
             with db.raw.transaction():
-                integrations.queue_sms(db, settings, saved_message['id'], line['id'], sim, report, saved_message['received'])
+                failed = integrations.queue_sms(db, settings, saved_message['id'], line['id'], sim, report,
+                                                saved_message['received'])
         except Exception as exc:
+            failed = True
             LOG.warning('Cannot create Telegram SMS event (%s)', type(exc).__name__)
+        if failed:
+            # Keep receipt and the ACK independent of the diagnostic write too.
+            try:
+                with db.raw.transaction():
+                    db.execute('UPDATE messages SET forward_failed=TRUE WHERE id=?', (saved_message['id'],))
+            except Exception as exc:
+                LOG.warning('Cannot record Telegram SMS queue failure (%s)', type(exc).__name__)
     else:
         db.execute(
             "INSERT INTO ussd (id,line_id,command,response,status,created_at) VALUES (?,?,'',?,'notification',clock_timestamp()::text)",

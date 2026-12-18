@@ -225,7 +225,7 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
         radio = {
             'id': None, 'kind': 'registration', 'domain': 'CS', 'source': 'CREG', 'profile': creg['profile'],
             'epoch': epoch, 'binding_generation': gateway['generation'], 'observed_at': at, 'received_at': at,
-            'valid_until': at + timedelta(seconds=60), 'normalized': {'registration': REGISTRATION[creg['stat']]},
+            'valid_until': creg['valid_until'], 'normalized': {'registration': REGISTRATION[creg['stat']]},
         }
         reports = sorted([*reports, radio], key=lambda r: r['observed_at'] or r['received_at'], reverse=True)
     domains = {}

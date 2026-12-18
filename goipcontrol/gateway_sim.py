@@ -87,6 +87,8 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
         'sess.network_valid_until>clock_timestamp() AS network_fresh,'
+        "LEAST(sess.network_valid_until,g.observed_at+interval '60 seconds',"
+        "c.last_seen+interval '60 seconds') AS registration_valid_until,"
         "radio.observed_at>clock_timestamp()-interval '60 seconds' AS creg_fresh,"
         'route.closed_at AS relay_closed,route.reset_at,route.atr_at,route.card_at,route.binding_id AS relay_binding,'
         f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_EXCHANGE}),FALSE) AS relay_can_resume,"
@@ -192,9 +194,11 @@ def binding_reports(db, line_ids, *, include_local_card=False):
                 if key in report['radio_result']:
                     reject[key] = report['radio_result'][key]
         elif stat in (1, 5) and (registration == 'registered' or (local and report['registration'] == 'registered')):
-            # LOGIN corroborates registration, but cannot renew the CREG timestamp.
+            # Retain the CREG time. Only continuous registration in this same
+            # SIM and gateway session keeps its home/roaming result applicable.
             creg = {'stat': stat, 'observed_at': report['creg_at'], 'epoch': report['radio_epoch'],
-                    'profile': report['profile_id'], 'fresh': report['creg_fresh'] and report['network_fresh']}
+                    'profile': report['profile_id'], 'fresh': report['network_fresh'],
+                    'valid_until': report['registration_valid_until']}
         operator = report['serving_operator']
         if not operator and creg and creg['fresh']:
             operator = report['radio_result'].get('operator_name') or report['radio_result'].get('value')

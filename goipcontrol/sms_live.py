@@ -125,9 +125,11 @@ class NativeSms:
         ledger, key, _ = endpoint
         return ledger.receive(key, payload)
 
-    def check_registration(self, db):
+    def check_registration(self, db, busy_lines):
         outgoing = []
         for entry, report in registration_poll.due(db, ADMISSIONS):
+            if entry['line_id'] in busy_lines:
+                continue
             try:
                 endpoint = self.endpoint(db, entry)
             except (InvalidTag, ValueError):
@@ -154,6 +156,9 @@ class NativeSms:
         with Connection(self.settings) as db:
             with db.write_transaction():
                 native_call.expire(db)
+                # A session can close in tick() because its SIM changed. Do not start
+                # another AT session on that line in the same pass.
+                busy_lines = {run.admission.line_id for run in self.radio.runs.values()} if now >= self.check_at else ()
                 outgoing.extend(self.radio.tick(db, recover=recover))
                 if recover:
                     db.execute(
@@ -165,7 +170,7 @@ class NativeSms:
             if now >= self.check_at:
                 self.check_at = now + registration_poll.SCAN_SECONDS
                 with db.write_transaction():
-                    outgoing.extend(self.check_registration(db))
+                    outgoing.extend(self.check_registration(db, busy_lines))
             due = db.execute(
                 'SELECT r.job_id,r.attempt_id,a.worker_id,a.fence,p.line_id,'
                 '(r.deadline<=clock_timestamp()) AS expired FROM sms_lab_runs r '
