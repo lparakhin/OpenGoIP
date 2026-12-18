@@ -192,6 +192,16 @@ try {
     await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
+    if (hash === '#server') {
+      const hints = document.querySelector('#settings-form').textContent;
+      if (backend === 'postgres') {
+        assert.match(hints, /timestamps for Telegram/);
+        assert.match(hints, /Daily cleanup removes eligible integration events and deliveries/);
+        assert.match(hints, /SMS, jobs and audit records are kept/);
+      } else {
+        assert.match(hints, /without running cleanup/);
+      }
+    }
     if (hash === '#pptp') {
       assert.equal(document.querySelector('#pptp-listener').textContent, 'Failed');
       assert.match(document.querySelector('#pptp-diagnostic').textContent, /\/dev\/net\/tun/);

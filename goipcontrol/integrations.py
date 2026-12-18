@@ -163,12 +163,12 @@ def enqueue(db,channel,event_seq,now,replay_of=None):
                       (ident,channel['id'],event_seq,channel['revision'],now+DELIVERY_WINDOW,replay_of,now)).fetchone()
 
 
-def queue_sms(db, settings, message_id, line_id, sim_id, report, now):
-    """Called in the same transaction as the authenticated, deduplicated RECEIVE."""
+def queue_sms(db, settings, message_id, line_id, sim_id, report, now) -> bool:
+    """Return True if at least one configured chat could not enter the queue."""
     channels = db.execute('SELECT id,revision,telegram_options FROM integration_channels '
                           'WHERE enabled AND telegram_token IS NOT NULL').fetchall()
     if not channels:
-        return
+        return False
     event = db.execute('INSERT INTO integration_events(event_type,resource_type,resource_id,line_id,sim_id,'
                        "source_key,occurred_at,data) VALUES('sms.received','message',?,?,?,?,?,'{}'::jsonb) "
                        'RETURNING seq', (message_id, line_id, sim_id, 'message:' + message_id, now)).fetchone()
@@ -179,12 +179,18 @@ def queue_sms(db, settings, message_id, line_id, sim_id, report, now):
                 telegram_sms.snapshot(db, settings, event['seq'], row, now + DELIVERY_WINDOW, message_id)
         except Exception as exc:
             LOG.warning('Telegram SMS details unavailable (%s)', type(exc).__name__)
+    failed = False
     for channel in channels:
         try:
             with db.raw.transaction():
-                enqueue(db, channel, event['seq'], now)
+                # This event was just created. A skipped insert has no earlier delivery to resume.
+                if enqueue(db, channel, event['seq'], now) is None:
+                    failed = True
+                    LOG.warning('No delivery queued for Telegram SMS channel %s', channel['id'])
         except Exception as exc:
+            failed = True
             LOG.warning('Cannot queue Telegram SMS for channel %s (%s)', channel['id'], type(exc).__name__)
+    return failed
 
 
 def event_in_scope(db,channel,event):

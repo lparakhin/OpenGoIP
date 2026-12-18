@@ -4316,7 +4316,7 @@
     "/api/v1/messages": {
       "get": {
         "summary": "List messages",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result.",
         "responses": {
           "200": {
             "description": "Success",
@@ -4738,7 +4738,7 @@
     "/api/v1/messages/{id}": {
       "get": {
         "summary": "Get messages",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result.",
         "responses": {
           "200": {
             "description": "Success",
@@ -10068,7 +10068,7 @@
     "/api/v1/settings": {
       "patch": {
         "summary": "Change settings",
-        "description": "Admin only. Saves the retention policy without executing cleanup.",
+        "description": "Admin only. The time zone applies to Telegram timestamps. Daily cleanup applies retention_days to eligible integration events and deliveries. It keeps SMS, jobs and audit records.",
         "responses": {
           "200": {
             "description": "Success",
@@ -13921,7 +13921,7 @@
     "/api/v1/lines/{id}/network": {
       "get": {
         "summary": "Current network observations",
-        "description": "gateway_report gives the GSM state and SMS keepalive time. A fresh explicit registration denial in the CS domain has its own registration_reject with the CREG observation time. A matching operator read with CREG status 1 or 5 gives CS home or roaming for 60 seconds. A gateway report alone supplies registration with roaming unknown. A pending SIM assignment has gsm_state awaiting_sim_report and a null report time. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "gateway_report gives the GSM state and SMS keepalive time. A fresh explicit registration denial in the CS domain has its own registration_reject with the CREG observation time. CREG status 1 or 5 gives CS home or roaming while fresh gateway reports confirm the same registration. The native worker checks an idle supported line once per registration. A gateway report alone supplies registration with roaming unknown. A pending SIM assignment has gsm_state awaiting_sim_report and a null report time. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",

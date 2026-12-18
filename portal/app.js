@@ -45,7 +45,7 @@ Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:
   registered_home:'Registered at home',registered_roaming:'Registered while roaming',
   recent_registration:'Recent registration',registration_expired:'Registration expired',disabled:'Disabled',
   starting:'Starting',stopping:'Stopping'});
-Object.assign(captions,{smsc:'Service centre',sender_timestamp:'Reported send time',last_bank_timeout:'Last SIM Bank timeout'});
+Object.assign(captions,{forward_failed:'Telegram forwarding',smsc:'Service centre',sender_timestamp:'Reported send time',last_bank_timeout:'Last SIM Bank timeout'});
 Object.assign(statusNames,{denied:'Registration denied',submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
@@ -164,6 +164,7 @@ function lineRegistration(record){
 }
 
 function cell(key,value,record=null){
+  if(key==='forward_failed'&&value)return '<span class="badge bad">Could not queue forwarding to one or more Telegram chats.</span>';
   if(key==='gsm_state'&&record)value=lineRegistration(record);
   if(key==='serving_operator'&&record?.roaming_badge){
     return esc(value||'—')+' '+roamingHtml(roamingIndicator(record));
@@ -544,6 +545,7 @@ async function connectionPage(spec,ticket){
     tcp_registered_limit:'The listener is at its registered TCP connection limit',
     radmin_registration_invalid:'RADMIN credentials or registration format did not match',
     sms_registration_invalid:'SMS Server credentials or registration format did not match',
+    credential_unreadable:'Cannot decrypt the saved SMS Server credential. Check GOIP_GATEWAY_WRAPPING_KEY.',
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',
     sms_received:'Incoming SMS saved',sms_parts_repeated:'Repeated SMS parts of a saved message ignored',ussd_notification:'USSD notification saved'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
@@ -1277,7 +1279,7 @@ function watchLines(ticket,params,previous,renderRows){
       }catch{/* Keep the last snapshot on a transient connection error. */}
     }
     if(active())watchLines(ticket,params,previous,renderRows);
-  },10000);
+  },30000);
 }
 function watchInbox(spec,ticket,params,previous){
   clearTimeout(inboxTimer);
@@ -1354,7 +1356,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[name];
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
-    const renderRows=items=>items.map(record=>({id:record.id,name:record.name,roaming:roamingIndicator(record),values:columns.map(col=>
+    const renderRows=items=>items.map(record=>({id:record.id,name:record.name,forwardFailed:record.forward_failed===true,roaming:roamingIndicator(record),values:columns.map(col=>
       col.name==='gsm_state'?lineRegistration(record):
       col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
       selection&&col.name==='transport_state'?deviceConnection(record):
@@ -3508,7 +3510,7 @@ function detail(id){
   modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);
   if(radio)void loadLineRadio($('#modal-content [data-line-radio]'));
 }
-async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label><label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">The policy value is saved. Automatic data cleanup is not implemented yet.</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
+async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label>${summaryEnabled?'<p class="field-hint">The time zone sets the timestamps for Telegram SMS, status reports and alerts.</p>':''}<label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">${summaryEnabled?'Daily cleanup removes eligible integration events and deliveries after this period. SMS, jobs and audit records are kept.':'This development server saves the value without running cleanup.'}</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.setupTab){
     selectDeviceSetupPane(button.dataset.setupTab);return;
   }if(button.dataset.openDeviceSetup){

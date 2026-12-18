@@ -72,7 +72,9 @@ For API setup, use `POST /api/v1/integrations` with `provider` set to `telegram`
 
 Set **Time zone** and **Retention policy, days** on the server settings page. Telegram uses the time zone for both SMS formats, status replies and availability alerts. The daily `prune-device-connections` task removes old integration events, completed deliveries, attempts and expired reply routes in batches. The default retention period is 90 days. An active delivery, recent replay or attempt, valid snapshot, live reply route or retained command reference protects the related event. This cleanup leaves the SMS inbox intact.
 
-If OpenGoIP cannot prepare the encrypted SMS details, it saves the SMS and queues the short format. If the queue itself fails, check the listener log and the inbox. The gateway acknowledgment confirms storage of the SMS. It does not confirm delivery to Telegram. If the integration key is missing, the worker cannot decrypt the bot token. Restore the original key and check suspended deliveries before you replay them.
+If OpenGoIP cannot prepare the encrypted SMS details, it saves the SMS and queues the short format. If the event or a chat delivery cannot enter the queue, administrators see **Telegram queue failed** beside **Received** in the inbox. The message API includes `forward_failed: true` for administrators. Other chats keep their queued deliveries. The server does not retry the failed insertion. Check the listener log for the error.
+
+The gateway acknowledgment confirms storage of the SMS. Check **Integrations** for subsequent delivery results. If the integration key is missing, the worker cannot decrypt the bot token. Restore the original key and check suspended deliveries before you replay them.
 
 ### MT SMS, status and offline alerts
 

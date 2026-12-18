@@ -57,6 +57,24 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertNotIn('sensitive packet', str(logs.output))
         asyncio.run(exercise())
 
+    def test_unreadable_sms_credential_is_visible_without_packet_or_password(self):
+        async def exercise():
+            peer = ('127.0.0.1', 17200)
+            packet = b'req:71;id:fixture-line;pass:fixture-sms-key;gsm_status:LOGIN;'
+            udp = gateway_listener.SmsDatagrams(self.settings, bytes.fromhex('a2' * 32), DeviceNetworks('127.0.0.0/8'))
+            with patch.object(udp.queue, 'get', side_effect=[(packet, peer), asyncio.CancelledError()]):
+                with self.assertRaises(asyncio.CancelledError):
+                    await udp.run()
+
+        with self.client() as admin:
+            self.configure(admin, self.login(admin), 'sms', 'fixture-sms-key')
+            with self.assertLogs(gateway_listener.LOG, level='ERROR') as logs:
+                asyncio.run(exercise())
+            events = admin.get('/api/v1/device-connections?service=sms&result=rejected')
+            self.assertEqual([x['reason'] for x in events.json()['items']], ['credential_unreadable'])
+            self.assertNotIn('fixture-sms-key', events.text + str(logs.output))
+            self.assertNotIn('req:71', events.text + str(logs.output))
+
     def test_write_only_configuration_and_revocation(self):
         secret = 'fixture-sms-password'
         with self.client() as admin, self.client() as viewer:
@@ -346,8 +364,8 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertIsNone(device['profile_id'])
             self.assertFalse(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
 
-    def m26_radio(self, admin, target):
-        line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+    def m26_radio(self, admin, target, firmware='GHSFVT-1.1-68-9'):
+        line, peer, worker, write = self.native_bench(admin, None, firmware=firmware)
         path = f'lines/{line}/radio'
         url = '/api/v1/' + path
 
@@ -380,7 +398,7 @@ class GatewayRegistrationTests(PostgresCase):
         self.assertEqual(worker.receive(event, peer), (b'ATSTOP ' + session + b' fixture-sms-key',))
         self.assertEqual(worker.receive(b'STOP ' + session + b' OK', peer), ())
 
-    def test_automatic_registration_updates_without_portal_jobs(self):
+    def test_one_check_per_registration_survives_worker_restart_and_new_heartbeat(self):
         with self.client() as admin:
             line, peer, worker, _ = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
             worker.check_at = 0
@@ -398,9 +416,23 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             with Connection(self.settings) as db:
                 # Move the first registration and observation back together.
-                db.execute("UPDATE gateway_sim_observations SET registration_since=registration_since-interval '45 seconds'")
-                db.execute("UPDATE line_registration_checks SET started_at=started_at-interval '45 seconds',"
-                           "observed_at=observed_at-interval '45 seconds'")
+                db.execute("UPDATE gateway_sim_observations SET registration_since=registration_since-interval '2 hours'")
+                at = db.execute("UPDATE line_registration_checks SET started_at=started_at-interval '2 hours',"
+                                "observed_at=observed_at-interval '2 hours' RETURNING observed_at").fetchone()['observed_at']
+            login = b'id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+            packet = b'req:72;' + login + b'signal:24;'
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+            worker.receive(packet, peer)
+            for instance in (worker, other):
+                instance.check_at = 0
+                self.assertEqual(instance.poll(), [])
+            item = admin.get(url).json()
+            self.assertEqual((item['roaming_badge'], item['roaming_observed_at']), ('current', at.isoformat()))
+            self.assertEqual(admin.get('/api/v1/network/summary').json()['counts']['roaming'], 1)
+            packet = b'req:73;' + login + b'pro:Visited;'
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+            worker.receive(packet, peer)
+            self.assertIsNone(admin.get(url).json()['roaming_badge'])
             worker.check_at = 0
             [(packet, _)] = worker.poll()
             self.finish_check(worker, peer, packet, b'+CREG: 0,1\r\nOK')
@@ -453,15 +485,23 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(command.split()[2], b'AT+COPS?')
             self.assertEqual(worker.receive(b'ATSTART ' + probe.split()[1] + b' OK', peer), ())
 
-    def test_registration_check_recovers_after_restart_and_rejects_old_session(self):
+    def test_expired_check_and_error_do_not_trigger_retries_after_restart(self):
         with self.client() as admin:
             line, peer, worker, _ = self.native_bench(admin, GHSFVT_SMS_BENCH)
             worker.check_at = 0
             [(first, _)] = worker.poll()
             second = NativeSms(self.settings, worker.key)
             with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp()-interval '2 hours'")
                 db.execute("UPDATE line_registration_checks SET lease_until=clock_timestamp()-interval '1 second',"
                            "started_at=clock_timestamp()-interval '45 seconds'")
+            second.check_at = 0
+            self.assertEqual(second.poll(), [])
+            for seq, status in ((72, 'LOGOUT'), (73, 'LOGIN')):
+                packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                          f'gsm_status:{status};').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+                second.receive(packet, peer)
             second.check_at = 0
             [(next_packet, _)] = second.poll()
             self.assertNotEqual(first, next_packet)
@@ -471,8 +511,8 @@ class GatewayRegistrationTests(PostgresCase):
             with Connection(self.settings) as db:
                 row = db.execute('SELECT lease_until,observation FROM line_registration_checks').fetchone()
                 self.assertEqual(row, {'lease_until': None, 'observation': None})
+                db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp()-interval '2 hours'")
                 db.execute("UPDATE line_registration_checks SET started_at=clock_timestamp()-interval '45 seconds'")
-                db.execute("UPDATE devices SET enabled=0 WHERE id=?", (self.device,))
             second.check_at = 0
             self.assertEqual(second.poll(), [])
 
@@ -486,6 +526,30 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             with Connection(self.settings) as db:
                 self.assertIsNone(db.execute('SELECT 1 FROM line_registration_checks').fetchone())
+
+    def test_gap_in_gateway_reports_permits_one_new_registration_check(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe)
+            url = '/api/v1/lines/' + line
+            self.assertEqual(admin.get(url).json()['roaming_badge'], 'current')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '61 seconds'")
+            self.assertIsNone(admin.get(url).json()['roaming_badge'])
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            login = b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
+            worker.receive(login, peer)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.assertIsNone(admin.get(url).json()['roaming_badge'])
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            self.assertEqual(admin.get(url).json()['roaming_state'], 'home')
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
 
     def test_background_read_invalidated_by_logout_and_card_change(self):
         with self.client() as admin:
@@ -551,16 +615,16 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual((dashboard['roaming_badge'], dashboard['serving_operator']), ('current', 'Visited'))
             self.assertEqual(dashboard['signal']['value'], 17)
             with Connection(self.settings) as db:
-                # Display evidence cannot authorize activity or refresh a stale CREG.
+                # Display evidence cannot authorize activity.
                 context = network_store.line_context(db, line)
                 state = network_store.snapshot(db, context, network_store.clock(db))['domains']['CS']
                 self.assertEqual(state['roaming_state'], 'unknown')
                 db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp()-interval '62 seconds'")
                 db.execute("UPDATE line_radio_results SET observed_at=clock_timestamp()-interval '61 seconds'")
             heartbeat(74)
-            self.assertEqual(admin.get(url).json()['roaming_badge'], 'stale')
-            self.assertNotIn('creg_stat', admin.get(url + '/radio').json()['gateway_report'])
-            self.assertEqual(admin.get(summary).json()['total'], 0)
+            self.assertEqual(admin.get(url).json()['roaming_badge'], 'current')
+            self.assertEqual(admin.get(url + '/radio').json()['gateway_report']['creg_stat'], 5)
+            self.assertEqual(admin.get(summary).json()['total'], 1)
             read(1)
             item = admin.get(url).json()
             self.assertEqual((item['roaming_state'], item['roaming_badge']), ('home', None))
@@ -635,14 +699,24 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/jobs/' + queued['job_id']).json()['status'], 'failed')
 
-    def test_operator_fallback_and_interrupted_name_restore(self):
+    def test_m26_operator_fallback_and_interrupted_name_restore(self):
+        self.check_operator_fallback('GHSFVT-1.1-68-9')
+
+    def test_g610_operator_fallback_and_interrupted_name_restore(self):
+        self.check_operator_fallback('GHSFVT-1.1-68-2')
+
+    def check_operator_fallback(self, firmware):
         with self.client() as admin:
-            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator', firmware)
             read = {'action': 'read'}
             apply = {'action': 'apply', 'mode': 'manual', 'value': '00101'}
             select = b'AT+COPS=4,2,"00101"'
             auto = [(b'AT+COPS?', b'+COPS: 0,2,"00102"\r\nOK'), (b'AT+CREG?', b'+CREG: 0,1\r\nOK')]
             exchange(read, auto)
+            for code, mode in ((1, 'manual'), (4, 'fallback')):
+                selected = (b'AT+COPS?', f'+COPS: {code},2,"00101"\r\nOK'.encode())
+                view = exchange(apply, [(select, b'OK'), selected, (b'AT+COPS=3,0', b'OK'), auto[1]])
+                self.assertEqual(view['observed'][0]['observation']['mode'], mode)
             view = exchange(apply, [(select, b'OK'), auto[0], (b'AT+COPS=3,0', b'OK'), auto[1]], 'failed')
             self.assertIn('automatic', view['operations'][0]['reason'])
             exchange(read, auto)
@@ -980,6 +1054,7 @@ class GatewayRegistrationTests(PostgresCase):
                 prompt = admin.get(url).json()['prompt']
                 write(path, dict(read, action='select', prompt=prompt, item=7), expected=202)
                 card['epoch'] = 'b' * 64
+                worker.check_at = 0
                 self.assertEqual(worker.poll(), [])
                 self.assertNotIn('prompt', admin.get(url).json())
 
@@ -1736,6 +1811,16 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_upgrade_61_preserves_existing_sms_without_queue_errors(self):
+        migrate(self.settings, target=61)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO messages(id,direction,status,text,created_at) "
+                       "VALUES('existing','incoming','received','sample',clock_timestamp()::text)")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT text,forward_failed FROM messages WHERE id='existing'").fetchone(),
+                             {'text': 'sample', 'forward_failed': False})
+
     def test_upgrade_60_preserves_existing_gateway_reports_without_inventing_roaming(self):
         migrate(self.settings, target=60)
         actor = self.seed_user()

@@ -123,7 +123,7 @@ When the line is available, **Radio selection** reads the operator mode and GSM 
 
 - Turn off **Automatic** to search for visible operators (`AT+COPS=?`). The search can take up to three minutes. The switch works before registration, during a network search, after a denial and while registered. Select an available operator to request registration. The portal disables entries that the modem marks as forbidden.
 - If the mode is **Unknown** but the modem answered `AT+CREG?` in this session, the first switch action starts the same search. The portal clears the list when the SIM assignment changes.
-- Manual selection uses `AT+COPS=4,2,"PLMN"` (3GPP TS 27.007 §7.3). The modem can return to automatic selection if the manual attempt fails. OpenGoIP checks the mode and numeric operator code. A return to automatic does not confirm the requested operator. Registration has a separate status.
+- Manual selection uses `AT+COPS=4,2,"PLMN"` (3GPP TS 27.007 §7.3). OpenGoIP accepts readback mode 1 or 4 with the requested numeric operator code. If the modem reports mode 0, OpenGoIP marks the manual selection as failed. Registration has a separate status. These checks use simulated G610 and M26 replies. Hardware verification is pending.
 - After the operator read, OpenGoIP restores the long name format with `AT+COPS=3,0`. If the session ends first, the next successful operator query with the same gateway credentials completes the pending format change. It does not repeat the network selection.
 - Turn **Automatic** back on to close the list. If the modem is already in automatic mode, closing the list sends no command. Otherwise, this requests automatic selection with `AT+COPS=0`. Turn **Automatic** off again to repeat the search.
 

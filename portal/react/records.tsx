@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 
 type Action = { label:string; operation:string };
-type RecordRow = {id:string;name?:string;actions:Action[];values:unknown[];
+type RecordRow = {id:string;name?:string;actions:Action[];values:unknown[];forwardFailed?:boolean;
   roaming?:{name:string;tooltip:string;stale:boolean}|null};
 type Column = {name:string;title:string};
 type Props = {
@@ -30,6 +30,7 @@ function Records({columns,rows,selection,format,statuses}:Props) {
           format(key,value);
         return <td key={key} title={typeof value==='string'?value:undefined}>
           {index===0?<button type="button" className="name" data-detail={row.id}>{cell}</button>:cell}
+          {key==='status'&&row.forwardFailed&&<> <span className="badge bad">Telegram queue failed</span></>}
           {key==='serving_operator'&&row.roaming&&<> <span
             className={'badge network-r'+(row.roaming.stale?' network-stale':'')}
             aria-label={row.roaming.name} title={row.roaming.tooltip}>R</span></>}

@@ -360,3 +360,9 @@ ROAM-01 to ROAM-05, UI-02. The portal uses the result of an existing operator re
 ## Automatic voice registration checks
 
 ROAM-01 to ROAM-05, UI-02. [Schema 61](../goipcontrol/migrations/061_registration_checks.sql) stores the latest automatic registration result and a short lease for each line. The [SMS Server](../goipcontrol/sms_live.py) reads CREG on idle G610 and M26 lines without a browser session. The [portal](../portal/app.js) refreshes both tables and keeps pending filter edits. The [stage report](stage_reports/15_RESULT_EN.md#automatic-voice-registration-checks) lists the migration, PostgreSQL and Chromium tests. Verification on installed gateways remains open.
+
+## One roaming check per registration
+
+ROAM-01 to ROAM-05, UI-02, SMS-01, FWD-01, TG-02, ATREF-006. The [worker](../goipcontrol/registration_poll.py) now checks an idle line once per registration. The [installer](../deploy/install-native.sh) includes the existing PPTP pool. The portal identifies unreadable SMS credentials and shows [queue failures](../goipcontrol/migrations/062_sms_forward_failure.sql) separately from receipt. The settings page describes daily cleanup and the Telegram time zone.
+
+`python3 tools/check_dev.py` and the [PostgreSQL gateway tests](../tests_postgres/test_gateway_registration.py) verified the network policy and simulated registration changes. The [stage report](stage_reports/15_RESULT_EN.md#one-roaming-check-per-registration) lists the other checks and the G610 and M26 hardware tests that remain open.

@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import gateway_listener, integration_transport, network_store, simbank_observations, telegram_monitor
+from goipcontrol import gateway_listener, integration_transport, integrations, network_store, simbank_observations, telegram_monitor
 from goipcontrol.database import Connection, migrate, WRITE_LOCK
 from goipcontrol.device_connections import prune_integrations
 from goipcontrol.integrations import Worker
@@ -238,6 +238,7 @@ class ForwardingTests(PostgresCase):
             self.assertIn('private body', text)
         self.assertEqual(self.bot.call_count, 2)
         with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT id FROM messages WHERE forward_failed').fetchone())
             for table in ('messages', 'integration_deliveries', 'integration_events', 'native_sms_receive'):
                 self.assertEqual(db.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'], 2)
 
@@ -249,7 +250,42 @@ class ForwardingTests(PostgresCase):
         self.receive()
         with Connection(self.settings) as db:
             self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 1)
+        [message] = self.portal.get('/api/v1/messages').json()['items']
+        self.assertEqual((message['status'], message['forward_failed']), ('received', True))
+        self.assertTrue(self.portal.get('/api/v1/messages/' + message['id']).json()['forward_failed'])
         self.assertFalse(self.worker.tick())
+
+    def test_skipped_enqueue_is_visible_after_receipt(self):
+        self.create()
+        with patch.object(integrations, 'enqueue', return_value=None):
+            with self.assertLogs(integrations.LOG, level='WARNING'):
+                self.receive()
+        [message] = self.portal.get('/api/v1/messages').json()['items']
+        self.assertTrue(message['forward_failed'])
+        self.assertFalse(self.worker.tick())
+
+    def test_partial_queue_failure_keeps_successful_chat_and_never_resends_sms(self):
+        broken = self.create()
+        self.create(name='Second chat', destination={'chat_id': '987654321'})
+        original = integrations.enqueue
+
+        def partial(db, channel, *args):
+            if channel['id'] == broken['id']:
+                db.execute('SELECT 1/0')
+            return original(db, channel, *args)
+
+        with patch.object(integrations, 'enqueue', side_effect=partial):
+            with self.assertLogs(integrations.LOG, level='WARNING'):
+                self.receive()
+        self.receive()
+        self.assertTrue(self.worker.tick())
+        self.assertFalse(self.worker.tick())
+        self.assertEqual(self.bot.call_count, 1)
+        self.assertEqual(str(json.loads(self.bot.call_args.args[2])['chat_id']), '987654321')
+        [message] = self.portal.get('/api/v1/messages').json()['items']
+        self.assertTrue(message['forward_failed'])
+        self.receive(2)
+        self.assertNotIn('forward_failed', self.portal.get('/api/v1/messages').json()['items'][0])
 
     def test_missing_key_preserves_sms_and_short_delivery_when_key_returns(self):
         self.create(detailed_sms=True, confirm_monitor=True)

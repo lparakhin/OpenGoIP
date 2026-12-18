@@ -1,3 +1,7 @@
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 import unittest
 from ipaddress import IPv4Address
 
@@ -25,6 +29,30 @@ class ListenerNetworkTests(unittest.TestCase):
         self.assertEqual(combined, '10.243.84.0/24,192.0.2.5/32,192.0.2.9/32')
         self.assertEqual(install_networks(combined, add_pptp=False), combined)
         self.assertEqual(install_networks('0.0.0.0/0', add_pptp=True), '0.0.0.0/0')
+
+    def test_update_detects_installed_pptp_before_validating_sources(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / 'deploy/install-native.sh').read_text()
+        # Run only the policy check with a temporary socket unit and platform.env.
+        check = script[script.index('# Validate the intended policy'):script.index('if [[ $networks ==')]
+        check = check.replace('/etc/systemd/system/opengoip-pptp-control.socket', '"$socket"')
+        with TemporaryDirectory() as folder:
+            socket = Path(folder) / 'opengoip-pptp-control.socket'
+            socket.touch()
+            env_file = Path(folder) / 'platform.env'
+            for explicit, saved, expected in (
+                ('', '', '10.243.84.0/24'),
+                ('192.0.2.5', '', '10.243.84.0/24,192.0.2.5/32'),
+                ('', '198.51.100.0/24', '10.243.84.0/24,198.51.100.0/24'),
+                ('0.0.0.0/0', '', '0.0.0.0/0'),
+            ):
+                with self.subTest(explicit=explicit, saved=saved):
+                    env_file.write_text('GOIP_DEVICE_NETWORK=' + saved if saved else '')
+                    env = dict(os.environ, source_dir=str(root), with_pptp='false', device_network=explicit,
+                               env_file=str(env_file), socket=str(socket))
+                    result = subprocess.run(['bash', '-ec', check + 'echo "$networks"'], env=env,
+                                            text=True, capture_output=True, check=True)
+                    self.assertEqual(result.stdout.strip(), expected)
 
     def test_other_listeners_require_networks(self):
         for host in ('198.51.100.7', '0.0.0.0', 'device.example'):

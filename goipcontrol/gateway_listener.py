@@ -136,7 +136,13 @@ class SmsDatagrams(asyncio.DatagramProtocol):
         while True:
             packet, peer = await self.queue.get()
             try:
-                reply = await asyncio.to_thread(sms_registration, self.settings, self.key, packet, *peer)
+                try:
+                    reply = await asyncio.to_thread(sms_registration, self.settings, self.key, packet, *peer)
+                except InvalidTag:
+                    LOG.error('Cannot decrypt the SMS Server credential. Check GOIP_GATEWAY_WRAPPING_KEY.')
+                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sms', 'udp', peer,
+                                            reason='credential_unreadable')
+                    continue
                 if reply is not None:
                     self.transport.sendto(reply, peer)
                     if packet.startswith(b'req:'):

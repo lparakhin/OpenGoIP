@@ -91,8 +91,11 @@ def redact(db,user,collection,item):
                 item[field]=item[field].isoformat()
         if user['role']=='viewer':
             item.pop('destination',None)
-    if collection=='messages' and user['role']=='viewer':
-        item['text']='[no permission to read message text]'
+    if collection=='messages':
+        if user['role']!='admin' or not item.get('forward_failed'):
+            item.pop('forward_failed',None)
+        if user['role']=='viewer':
+            item['text']='[no permission to read message text]'
     if getattr(db,'group_scopes',False) and user['role']!='admin':
         if collection=='devices':
             item.pop('secret_ref',None)

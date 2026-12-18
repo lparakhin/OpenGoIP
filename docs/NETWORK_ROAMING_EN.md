@@ -44,11 +44,15 @@ A fresh GoIP SMS keepalive can supply voice (CS) registration. The GHSFVT firmwa
 
 The native SMS Server checks voice registration even when the portal is closed. Schema 61 enables the checks on admitted GHSFVT GoIP-1 profiles for G610 (68-2) and M26 (68-9). The gateway must have an authenticated SMS session and report GSM registration. For an assigned SIM, its identity must match the current assignment and card exchange. For a local SIM, the gateway must report an IMSI or ICCID.
 
-The worker checks for eligible lines every four seconds. It starts up to eight checks per pass, with the oldest checks first. On an idle line the worker reads `AT+CREG?` about every 40 seconds. Status 5 confirms roaming. Status 1 confirms home registration. A recent operator read also supplies this result. Queued work, active calls and other operations on the gateway take priority. The check cannot change the network or lock a channel.
+The worker checks the local queue every four seconds. It starts up to eight checks per pass. It sends `AT+CREG?` once per continuous registration when the line is idle. A matching operator read can already supply this result. Status 5 confirms roaming. Status 1 confirms home registration. Queued work, active calls and other operations on the gateway take priority.
+
+The worker saves the start time before sending the command. A timeout, an invalid reply or a worker restart does not schedule another attempt for the same registration. If the result is unknown, open the line details to read the operator settings. A manual operator operation can also read registration.
 
 **Serving operator** shows **R** for voice roaming. **Network observations** shows **Registered while roaming**, **R** and the observation time for **Voice (CS)**. The network filter can select another domain without changing the voice indicator in the line table.
 
-While **GoIP lines** is visible and the dialog is closed, both tables refresh every 10 seconds. Changing a filter or refreshing the portal does not send a modem command. The registration result is current for 60 seconds. A timeout or another `LOGIN` cannot extend this interval. A muted **R** identifies a previous observation. A logout, change of operator, replacement session or change of SIM invalidates the result.
+While **GoIP lines** is visible and the dialog is closed, both tables read the server every 30 seconds. Changing a filter or refreshing the list does not send a modem command.
+
+The original CREG timestamp stays visible while authenticated reports confirm the same registration. A logout, a different operator, a new SIM exchange or a replacement session invalidates the result. If gateway reports stop for 60 seconds, the portal no longer shows a current result. The next valid registration permits one new check. The separate 60-second limit for explicit registration denials still applies.
 
 The automatic check retains one normalized result per line for display. It does not create operator jobs, change activity permissions or add events to the network history.
 
