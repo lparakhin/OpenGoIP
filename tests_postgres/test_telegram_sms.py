@@ -9,7 +9,8 @@ from uuid import uuid4
 from pydantic import SecretStr
 
 from goipcontrol import gateway_listener, integration_transport, network_store, simbank_observations, telegram_monitor
-from goipcontrol.database import Connection, migrate
+from goipcontrol.database import Connection, migrate, WRITE_LOCK
+from goipcontrol.device_connections import prune_integrations
 from goipcontrol.integrations import Worker
 from goipcontrol.integration_transport import Result
 from test_foundation import PostgresCase
@@ -219,6 +220,82 @@ class ForwardingTests(PostgresCase):
         self.assertEqual(self.worker.tick(), 0)
         self.assertEqual(self.bot.call_count, 1)
 
+    def test_detail_errors_preserve_ack_message_and_short_delivery(self):
+        self.create(detailed_sms=True, confirm_monitor=True)
+
+        def broken(db, *_):
+            db.execute('SELECT 1/0')
+
+        for seq, failure in enumerate((ValueError('private body'), broken), 1):
+            with patch('goipcontrol.telegram_inventory.receipt', side_effect=failure):
+                with self.assertLogs('goipcontrol.integrations', level='WARNING') as logs:
+                    self.receive(seq, body='private body')
+                    self.receive(seq, body='private body')
+                self.assertNotIn('private body', str(logs.output))
+            self.assertTrue(self.worker.tick())
+            text = json.loads(self.bot.call_args.args[2])['text']
+            self.assertIn('Incoming SMS', text)
+            self.assertIn('private body', text)
+        self.assertEqual(self.bot.call_count, 2)
+        with Connection(self.settings) as db:
+            for table in ('messages', 'integration_deliveries', 'integration_events', 'native_sms_receive'):
+                self.assertEqual(db.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n'], 2)
+
+    def test_queue_sql_error_does_not_change_gateway_ack(self):
+        self.create()
+        with patch('goipcontrol.integrations.queue_sms', side_effect=lambda db, *_: db.execute('SELECT 1/0')):
+            with self.assertLogs('goipcontrol.native_sms', level='WARNING'):
+                self.receive()
+        self.receive()
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 1)
+        self.assertFalse(self.worker.tick())
+
+    def test_missing_key_preserves_sms_and_short_delivery_when_key_returns(self):
+        self.create(detailed_sms=True, confirm_monitor=True)
+        key = self.settings.integration_wrapping_key
+        self.settings.integration_wrapping_key = None
+        self.receive()
+        self.assertFalse(self.worker.tick())
+        self.assertEqual(self.delivery()['last_code'], 'secret_unavailable')
+        self.bot.assert_not_called()
+        self.receive(2)
+        self.settings.integration_wrapping_key = key
+        self.assertTrue(self.worker.tick())
+        self.assertIn('Incoming SMS', json.loads(self.bot.call_args.args[2])['text'])
+
+    def test_server_timezone_applies_to_both_header_formats(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE settings SET value='Asia/Kathmandu' WHERE key='timezone'")
+        self.create()
+        self.create(detailed_sms=True, confirm_monitor=True)
+        self.receive()
+        for _ in range(2):
+            self.assertTrue(self.worker.tick())
+            self.assertIn('GMT +05:45', json.loads(self.bot.call_args.args[2])['text'])
+
+    def test_retention_preserves_pending_and_recent_replay(self):
+        self.create()
+        self.receive()
+        self.assertTrue(self.worker.tick())
+        self.receive(2)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE settings SET value='2' WHERE key='retention_days'")
+            db.execute("UPDATE integration_events SET recorded_at=now()-interval '3 days',occurred_at=now()-interval '3 days'")
+            db.execute("UPDATE integration_deliveries SET created_at=now()-interval '3 days'")
+            db.execute("UPDATE integration_delivery_attempts SET finished_at=now()-interval '3 days',started_at=now()-interval '3 days'")
+            db.execute("INSERT INTO integration_deliveries(id,channel_id,event_seq,revision,replay_of,status,expires_at) "
+                       "SELECT 'replayed',channel_id,event_seq,revision,id,'unknown',expires_at "
+                       "FROM integration_deliveries WHERE status='acknowledged'")
+            prune_integrations(db, 1)
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_events').fetchone()['n'], 2)
+            db.execute("UPDATE integration_deliveries SET created_at=now()-interval '3 days' WHERE id='replayed'")
+            prune_integrations(db, 1)
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_events').fetchone()['n'], 1)
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_delivery_attempts').fetchone())
+            self.assertEqual(db.execute('SELECT status FROM integration_deliveries').fetchall(), [{'status': 'pending'}])
+        self.assertTrue(self.worker.tick())
+
     def test_rate_limit_applies_to_the_chat_and_unconfirmed_success_is_unknown(self):
         self.create()
         self.receive()
@@ -371,6 +448,43 @@ class ForwardingTests(PostgresCase):
         self.bot.return_value = (Result(200), json.dumps({'ok': True, 'result': updates}).encode())
         self.assertTrue(telegram_monitor.poll(self.settings))
         self.bot.return_value = ACK
+
+    def test_active_reader_resolves_private_challenge_without_second_poll(self):
+        self.create(monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
+        route, code = 'integrations/telegram/find-chat', 'ab' * 12
+        body = {'bot_token': TOKEN, 'code': code}
+        msg = {'date': int(time()), 'text': '/start goip_' + code, 'chat': {'id': 567, 'type': 'private'},
+               'from': {'id': 567, 'is_bot': False}}
+        self.write(route, body, expected=409)
+        self.bot.assert_not_called()
+        self.poll_updates(msg)
+        self.assertEqual(self.write(route, body), {'chat_id': '567'})
+        self.write(route, {**body, 'bot_token': TOKEN + 'x'}, expected=409)
+        with Connection(self.settings) as db:
+            db.execute('UPDATE telegram_chat_lookups SET expires_at=now()')
+        self.write(route, body, expected=409)
+        self.assertEqual(self.bot.call_count, 1)
+        self.assertFalse(self.worker.tick())
+
+    def test_inventory_reads_allow_writes_and_stale_status_is_discarded(self):
+        channel = self.create(monitor_status=True, offline_alerts=True, confirm_monitor=True, destination={'chat_id': '456'})
+        def check_lock(db, *args, **kwargs):
+            self.assertEqual(db.execute('SHOW transaction_read_only').fetchone()['transaction_read_only'], 'on')
+            with Connection(self.settings) as other:
+                self.assertTrue(other.execute('SELECT pg_try_advisory_xact_lock(?) AS free', (WRITE_LOCK,)).fetchone()['free'])
+            return []
+        with patch.object(telegram_monitor.fleet, 'inventory', side_effect=check_lock) as inventory:
+            telegram_monitor.check_availability(self.settings)
+            inventory.assert_called_once()
+        def edit(db, *args):
+            check_lock(db)
+            self.write('integrations/' + channel['id'], {'expected_revision': 1, 'enabled': False}, 'PATCH')
+            return 'stale'
+        with patch.object(telegram_monitor.fleet, 'status', side_effect=edit) as status:
+            self.poll_updates({'date': int(time()), 'text': '/status all', 'chat': {'id': 456, 'type': 'private'},
+                               'from': {'id': 456, 'is_bot': False}})
+            status.assert_called_once()
+        self.assertFalse(self.worker.tick())
 
     def test_status_group_scope_replay_and_identifiers(self):
         self.create(monitor_status=True, status_user_id='456', confirm_monitor=True)
@@ -539,6 +653,22 @@ class ForwardingTests(PostgresCase):
 
 
 class MonitorUpgradeTests(PostgresCase):
+    def test_upgrade_59_preserves_pending_delivery_and_operator_state(self):
+        migrate(self.settings, target=59)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO integration_channels(id,provider,name,destination,telegram_token,secret_ref,key_id,"
+                       "enabled,event_types) VALUES('legacy','telegram','West','{}',?,'','default',true,ARRAY['sms.received'])",
+                       (bytes(64),))
+            db.execute("INSERT INTO integration_events(event_type,resource_type,resource_id,source_key,occurred_at,data) "
+                       "VALUES('integration.test','integration','legacy','test:1',now(),'{}')")
+            db.execute("INSERT INTO integration_deliveries(id,channel_id,event_seq,revision,expires_at) "
+                       "SELECT 'queued','legacy',seq,1,now()+interval '1 hour' FROM integration_events")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT status FROM integration_deliveries').fetchall(), [{'status': 'pending'}])
+            self.assertIsNone(db.execute('SELECT 1 FROM telegram_chat_lookups').fetchone())
+            self.assertIsNone(db.execute('SELECT 1 FROM gateway_credentials WHERE operator_format_generation IS NOT NULL').fetchone())
+
     def test_existing_forwarder_does_not_start_polling_or_share_new_fields(self):
         migrate(self.settings, target=54)
         with Connection(self.settings) as db:

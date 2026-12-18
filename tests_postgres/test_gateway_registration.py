@@ -38,6 +38,25 @@ class GatewayRegistrationTests(PostgresCase):
         result = client.post(self.path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
         self.assertEqual(result.status_code, 200, result.text)
 
+    def test_bad_packet_and_processing_error_have_distinct_diagnostics(self):
+        async def exercise():
+            udp = gateway_listener.SmsDatagrams(self.settings, bytes.fromhex('a1' * 32), DeviceNetworks('127.0.0.0/8'))
+            for _ in range(3):
+                udp.datagram_received(b'RECEIVE:bad', ('127.0.0.1', 1234))
+            with (
+                patch.object(gateway_listener, 'sms_registration',
+                             side_effect=[None, ValueError('sensitive packet'), asyncio.CancelledError()]),
+                patch.object(gateway_listener.device_connections, 'rejected') as rejected,
+                self.assertLogs(gateway_listener.LOG, level='ERROR') as logs,
+            ):
+                with self.assertRaises(asyncio.CancelledError):
+                    await udp.run()
+                rejected.assert_called_once()
+                self.assertEqual(rejected.call_args.kwargs['reason'], 'sms_event_invalid')
+                self.assertIn('ValueError', str(logs.output))
+                self.assertNotIn('sensitive packet', str(logs.output))
+        asyncio.run(exercise())
+
     def test_write_only_configuration_and_revocation(self):
         secret = 'fixture-sms-password'
         with self.client() as admin, self.client() as viewer:
@@ -393,7 +412,7 @@ class GatewayRegistrationTests(PostgresCase):
             view = exchange(scan, [(b'AT+COPS=?', b'+COPS: (1,"Available","A","00101"),,(0-4),(0-2)\r\nOK')])
             self.assertEqual(view['operations'][0]['observation']['operators'][0]['plmn'], '00101')
             view = exchange({'action': 'apply', 'mode': 'manual', 'value': '00101'}, [
-                (b'AT+COPS=1,2,"00101"', b'OK'), (b'AT+COPS=3,2', b'OK'),
+                (b'AT+COPS=4,2,"00101"', b'OK'),
                 (b'AT+COPS?', b'+COPS: 1,2,"00101"\r\nOK'), (b'AT+COPS=3,0', b'OK'),
                 (b'AT+CREG?', b'+CREG: 0,2\r\nOK'),
             ])
@@ -409,6 +428,32 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE jobs SET payload=? WHERE id=?", ('{"action":"read","target":"unknown"}', queued['job_id']))
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/jobs/' + queued['job_id']).json()['status'], 'failed')
+
+    def test_operator_fallback_and_interrupted_name_restore(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
+            read = {'action': 'read'}
+            apply = {'action': 'apply', 'mode': 'manual', 'value': '00101'}
+            select = b'AT+COPS=4,2,"00101"'
+            auto = [(b'AT+COPS?', b'+COPS: 0,2,"00102"\r\nOK'), (b'AT+CREG?', b'+CREG: 0,1\r\nOK')]
+            exchange(read, auto)
+            view = exchange(apply, [(select, b'OK'), auto[0], (b'AT+COPS=3,0', b'OK'), auto[1]], 'failed')
+            self.assertIn('automatic', view['operations'][0]['reason'])
+            exchange(read, auto)
+            # Lose the AT session after the PLMN read. The next session must restore
+            # long names once and must never repeat the selection.
+            write(f'lines/{line}/radio', {'target': 'operator', **apply}, expected=202)
+            [(packet, _)] = worker.poll()
+            session = packet.split()[1]
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for count, (expected, output) in enumerate([(select, b'OK'), auto[0]], 1):
+                self.assertEqual(command.split()[2], expected)
+                [command] = worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output, peer)
+            self.assertEqual(command.split()[2], b'AT+COPS=3,0')
+            self.assertEqual(worker.receive(b'ATALIVE ' + session + b' Not_Start', peer), ())
+            exchange(read, [auto[0], (b'AT+COPS=3,0', b'OK'), auto[1]])
+            exchange(read, auto)
 
     def test_m26_queccell_scan_lock_verify_and_release(self):
         with self.client() as admin:
@@ -861,8 +906,8 @@ class GatewayRegistrationTests(PostgresCase):
 
             manual = {'target': 'operator', 'action': 'apply', 'mode': 'manual', 'value': '00101'}
             result = exercise(manual, [
-                (b'AT+COPS=1,2,"00101"', b''), (b'AT+COPS=3,2', b''),
-                (b'AT+COPS?', b'+COPS: 1,2,"00101",0\r\n'), (b'AT+COPS=3,0', b''),
+                (b'AT+COPS=4,2,"00101"', b''),
+                (b'AT+COPS?', b'+COPS: 4,2,"00101",0\r\n'), (b'AT+COPS=3,0', b''),
                 (b'AT+CREG?', b'+CREG: 2,2\r\n'),
             ])
             self.assertEqual(result['status'], 'succeeded')

@@ -384,6 +384,24 @@ class ExternalTests(NetworkFixture):
 
 
 class TransportTests(PostgresCase):
+    def test_large_update_page_does_not_change_other_response_limits(self):
+        with patch.object(transport, 'PinnedHTTPS') as client:
+            response = client.return_value.getresponse.return_value
+            response.status = 200
+            response.getheader.return_value = None
+            page = json.dumps({'ok': True, 'result': [{'message': {'text': 'A' * 4096}}] * 100}).encode()
+            response.read.side_effect = lambda limit: page[:limit]
+            result, body = transport.http_post('api.telegram.org', '/botfixture/getUpdates', b'{}', {}, read_body=True)
+            self.assertEqual((result.code, len(body)), (200, len(page)))
+            for path in ('/botfixture/sendMessage', '/botfixture/getMe'):
+                result, body = transport.http_post('api.telegram.org', path, b'{}', {}, read_body=True)
+                self.assertTrue(result.uncertain)
+                self.assertFalse(body)
+            response.read.side_effect = lambda limit: b'x' * limit
+            result, body = transport.http_post('api.telegram.org', '/botfixture/getUpdates', b'{}', {}, read_body=True)
+            self.assertTrue(result.uncertain)
+            self.assertFalse(body)
+
     def test_private_resolution_is_rejected_even_when_dns_has_a_public_result(self):
         def resolver(*args, **kwargs):
             return [(socket.AF_INET,socket.SOCK_STREAM,6,'',('1.1.1.1',443)),
