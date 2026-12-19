@@ -2,6 +2,23 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Synchronize the current SIM Bank inventory
+
+SIMOV-01, SIMOV-02, SIMOV-03, INV-03, SIM-04, SIM-07 and UI-02. The field screenshots showed four occupied slots, one SoftSIM and eleven detached records in the summary.
+
+* [Migration 073](../../goipcontrol/migrations/073_current_sim_inventory.sql) defines the current inventory. The [upgrade](../../goipcontrol/database.py) reconciles saved observations once. The SIM list, summary, counters, CSV, dashboard and new activity selection use that inventory within existing group permissions.
+* The [bank reader](../../goipcontrol/simbank_observations.py) applies removals from the whole status response before assigning cards. A newer ICCID report can move a card within its group before the previous slot reports removal. [Remote SIM](../../goipcontrol/native_simbank.py) retains sequence checks on the old connection. The server requires new identity evidence after a reset. A previous relay on a different slot cannot confirm the new path.
+* A replacement gets its own identity. Messages, settings and reservations remain with their original SIM. Multi-IMSI evidence uses the card identity and no longer records the slot. There is no slot history page. The [portal](../../portal/app.js) checks visible lists against the server every ten seconds without requesting hardware reads.
+
+Local checks passed for 269 distinct tests across the PostgreSQL suites, including Remote SIM, the gateway worker, VoWiFi, SoftSIM and PC/SC. The tests used isolated PostgreSQL 17 databases, synthetic devices and fictional identifiers.
+
+* Run `PYTHONPATH=tests_postgres:. python3 -m unittest test_physical_sim test_remote_sim_registration test_native_remote_web test_inventory_jobs test_subscription_activity test_dashboard` with `GOIP_TEST_DATABASE_URL` set. The [inventory tests](../../tests_postgres/test_physical_sim.py) cover schema 72 upgrades, a 32-slot bank with four cards, a software source, eleven detached records, moves to lower ordinals, simultaneous swaps, partial reports, duplicate IMSIs, permissions and late packets. The upgrade fixture returns five cards, including one software source, before pagination.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. The [Chromium checks](../../tools/test_noc_browser.mjs) cover replacement in the slot table, a move in the summary and removal in the fallback SIM list while each page remains open.
+* The [G610 Toolkit test](../../tests_postgres/test_gateway_registration.py) disables the independent background registration scan in its fixture. On a slow database that scan could issue a second AT session during the assertion. Other tests exercise the scan separately.
+* `python3 tools/check_dev.py` passed 298 application and 60 analysis tests. `python3 tools/build_openapi.py --check` verified 161 paths and 210 operations. After `uv build --wheel`, migration 073, the portal script and the changed Python modules in the wheel matched the working tree.
+
+Physical removal and reinsertion still need a bank test. A portal refresh uses the latest accepted report. A bank that has yet to report a change may require [Read SIM cards](../NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory).
+
 ## Use the live IMSI for VoWiFi
 
 SIM-04, SIM-06, SIM-07, SSIM-07, IAM-01 and UI-02. In the field report, the bank supplied only an IMSI. The assigned ICCID matched EF_ICCID but EF_IMSI differed from the saved IMSI. Registration stopped before DNS. The report cannot establish why the two IMSIs differed.

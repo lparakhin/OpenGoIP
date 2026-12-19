@@ -50,6 +50,46 @@ class PhysicalSimCase(PostgresCase):
 
 
 class UpgradeTests(PhysicalSimCase):
+    def test_from_72_counts_only_four_bank_cards_and_the_software_source(self):
+        migrate(self.settings, target=72)
+        self.db.execute("UPDATE devices SET capacity=32 WHERE id='bank'")
+        self.db.execute("INSERT INTO slots(id,device_id,ordinal) SELECT 'slot'||n,'bank',n FROM generate_series(2,32) n")
+        self.db.execute("INSERT INTO sim_sources(id,name,kind,created_at) VALUES ('sw','SoftSIM','software_sim',now())")
+        self.db.execute("INSERT INTO sims(id,label,source_id,created_at) VALUES ('soft','Virtual','sw',now())")
+        self.db.execute("INSERT INTO sims(id,label,iccid,imsi,created_at,auto_discovered) "
+                        "SELECT 'old'||n,'Removed','89123456789012345'||n,'001010000000002',now(),TRUE "
+                        "FROM generate_series(10,20) n")
+        self.db.execute("INSERT INTO simbank_observations(slot_id,radmin_generation,presence,power,iccid,imsi,observed_at) "
+                        "SELECT id,'web','present','on','89010000000000'||lpad(ordinal::text,5,'0'),"
+                        "'0010100000'||lpad(ordinal::text,5,'0'),now() FROM slots WHERE ordinal IN (1,2,3,25)")
+        self.db.execute("INSERT INTO sims(id,label,slot_id,iccid,imsi,created_at,auto_discovered) "
+                        "SELECT 'sim-'||slot_id,'Card',slot_id,iccid,imsi,now(),TRUE FROM simbank_observations")
+        self.assertEqual(self.db.execute("SELECT count(*) AS total FROM sims").fetchone()['total'], 16)
+        migrate(self.settings)
+        self.seed_user()
+        with self.client() as portal:
+            self.login(portal)
+            self.assertEqual(portal.get('/api/v1/slots').json()['total'], 32)
+            cards = portal.get('/api/v1/sims?limit=2&offset=4').json()
+            self.assertEqual((cards['total'], len(cards['items'])), (5, 1))
+            self.assertEqual(cards['items'][0]['id'], 'soft')
+            self.assertEqual(portal.get('/api/v1/sims?q=Removed').json()['total'], 0)
+            self.assertEqual(portal.get('/api/v1/sims/summary').json()['counts']['total'], 5)
+            self.assertEqual(portal.get('/api/v1/dashboard').json()['counts']['sims'], 5)
+
+    def test_from_72_repairs_a_move_missed_by_the_old_snapshot_reader(self):
+        migrate(self.settings, target=72)
+        self.db.execute("INSERT INTO slots(id,device_id,ordinal) VALUES ('second','bank',2)")
+        self.db.execute("INSERT INTO sims(id,label,iccid,imsi,created_at,auto_discovered) "
+                        "VALUES ('kept','Personal card',?,?,now(),TRUE)", (ICCID, A))
+        self.db.execute("INSERT INTO simbank_observations(slot_id,radmin_generation,presence,power,iccid,imsi,observed_at) "
+                        "VALUES ('slot','web','present','on',?,?,now()),('second','web','absent','on',NULL,NULL,now())",
+                        (ICCID, A))
+        migrate(self.settings)
+        migrate(self.settings)
+        self.assertEqual(self.card()['id'], 'kept')
+        self.assertEqual(self.db.execute("SELECT id FROM current_sim_inventory").fetchall(), [{'id': 'kept'}])
+
     def test_upgrade_seeds_only_matching_observations(self):
         self.db.execute("INSERT INTO sims(id,label,slot_id,iccid,imsi,created_at,auto_discovered) "
                         "VALUES ('card','test','slot',?,?,now(),TRUE),('manual','other',NULL,?,?,now(),FALSE)",
@@ -67,6 +107,88 @@ class PhysicalSimTests(PhysicalSimCase):
     def setUp(self):
         super().setUp()
         migrate(self.settings)
+
+    def test_swap_removal_reinsert_and_lower_slot_are_current_on_all_pages(self):
+        self.db.execute("INSERT INTO slots(id,device_id,ordinal) VALUES ('second','bank',2)")
+        self.db.execute("INSERT INTO sims(id,label,created_at) VALUES ('local','Other source',now())")
+        self.seed_user()
+        portal = self.enterContext(self.client())
+        self.login(portal)
+
+        def snapshot(t, left, right):
+            reports = [simbank_observations.SlotObservation(n, 'present' if pair else 'absent', 'on',
+                                                           *(pair or (None, None)))
+                       for n, pair in enumerate((left, right), 1)]
+            with self.db.write_transaction():
+                simbank_observations.store(self.db, 'bank', 'web', self.start + timedelta(seconds=t), reports)
+
+        def check(expected):
+            slots = portal.get('/api/v1/slots').json()['items']
+            cards = portal.get('/api/v1/sims').json()
+            summary = portal.get('/api/v1/sims/summary').json()
+            self.assertEqual({s['id']: s['iccid'] for s in slots if s['presence'] == 'present'}, expected)
+            self.assertEqual({s['slot_id']: s['iccid'] for s in cards['items'] if s['slot_id']}, expected)
+            self.assertEqual(cards['total'], len(expected) + 1)
+            self.assertEqual(summary['counts']['total'], cards['total'])
+            self.assertEqual(portal.get('/api/v1/dashboard').json()['counts']['sims'], cards['total'])
+            self.assertEqual({(s['id'], s['slot_id']) for s in cards['items']},
+                             {(s['id'], s['slot_id']) for s in summary['items']})
+            csv = portal.get('/api/v1/sims/summary/export').text
+            self.assertEqual(len(csv.splitlines()), len(expected) + 2)
+            return {s['iccid']: s['id'] for s in cards['items'] if s['slot_id']}
+
+        first, second = (ICCID, A), (OTHER, B)
+        snapshot(1, first, second)
+        ids = check({'slot': ICCID, 'second': OTHER})
+        snapshot(2, second, first)
+        self.assertEqual(check({'slot': OTHER, 'second': ICCID}), ids)
+        snapshot(3, first, None)
+        self.assertEqual(check({'slot': ICCID}), {ICCID: ids[ICCID]})
+        snapshot(2, second, first)  # A late read cannot restore either old position.
+        check({'slot': ICCID})
+        snapshot(4, None, None)
+        check({})
+        snapshot(5, None, second)
+        self.assertEqual(check({'second': OTHER}), {OTHER: ids[OTHER]})
+
+    def test_remote_move_before_removal_and_same_imsi_replacement(self):
+        self.db.execute("INSERT INTO slots(id,device_id,ordinal) VALUES ('second','bank',2)")
+        self.db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
+                        "data_format,generation,nonce,ciphertext,last_seen) "
+                        "VALUES ('bank',2,1,1,102,'127.0.0.1','tcp','','second',?,'',clock_timestamp())", (bytes(12),))
+        self.native(1, 1, startup={'imsi': (A, 10), 'iccid': (ICCID, 11)})
+        first = self.card()['id']
+        self.db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES ('bind',?,'line',?)",
+                        (first, self.start.isoformat()))
+        entry = {'device_id':'bank','ordinal':2,'generation':'second'}
+        for cmd, seq, body in ((1,1,''),(76,20,A),(77,21,ICCID)):
+            self.assertTrue(native_simbank.record(self.db, entry, SimpleNamespace(command=cmd,sequence=seq,payload=body.encode()),
+                                                  ('127.0.0.1',1235), 'another', cmd != 1))
+        self.assertIsNone(self.card())
+        self.assertEqual(self.db.execute("SELECT id FROM sims WHERE slot_id='second'").fetchone()['id'], first)
+        self.assertIsNone(self.db.execute("SELECT iccid FROM simbank_card_observations WHERE slot_id='slot'").fetchone()['iccid'])
+        self.native(1, 12)  # Keepalive after a move cannot reset sequence checks.
+        self.native(77, 11, ICCID)
+        self.assertIsNone(self.card())
+        self.native(77, 12, OTHER)
+        self.native(76, 13, A)
+        self.assertNotEqual(self.card()['id'], first)
+        self.assertEqual(self.card()['iccid'], OTHER)
+        self.assertEqual(self.db.execute("SELECT sim_id FROM bindings WHERE id='bind'").fetchone()['sim_id'], first)
+        self.assertEqual(self.db.execute('SELECT count(*) AS n FROM current_sim_inventory').fetchone()['n'], 2)
+
+    def test_old_slot_reports_a_move_late(self):
+        self.db.execute("INSERT INTO slots(id,device_id,ordinal) VALUES ('second','bank',2)")
+        self.report(1, A)
+        first = self.card()['id']
+        simbank_observations.store(self.db, 'bank', 'web', self.start + timedelta(seconds=3), [
+            simbank_observations.SlotObservation(2, 'present', 'on', ICCID, A)])
+        self.report(2, A)
+        self.assertIsNone(self.card())
+        self.assertEqual(self.db.execute("SELECT slot_id FROM simbank_card_observations WHERE iccid=?",
+                                         (ICCID,)).fetchall(), [{'slot_id': 'second'}])
+        self.report(4, A)
+        self.assertEqual(self.card()['id'], first)
 
     def test_stable_card_repeats_reordering_replacement_and_return(self):
         self.report(1, A)
@@ -102,6 +224,10 @@ class PhysicalSimTests(PhysicalSimCase):
         self.assertEqual(self.card(), {**first, 'imsi': B})
         self.assertEqual(self.identities(), [B, A])
         self.native(93, 6)
+        self.assertFalse(self.db.execute('SELECT id FROM current_sim_inventory').fetchall())
+        for ims in (True, False):
+            states = native_simbank.bank_assignment_states(self.db, [first['id']], for_ims=ims)
+            self.assertFalse(states[first['id']]['assignment_available'])
         self.native(77, 7, ICCID)
         self.native(76, 8, C)
         self.assertEqual(self.identities(), [C, B, A])
@@ -112,17 +238,20 @@ class PhysicalSimTests(PhysicalSimCase):
         self.assertIsNone(self.identities())
         self.assertEqual(self.card()['iccid'], OTHER)
 
-    def test_return_after_power_loss_waits_for_iccid_before_discovery(self):
+    def test_return_after_power_loss_waits_for_iccid_before_linking_a_new_imsi(self):
         self.native(1, 1, startup={'imsi': (A, 10), 'iccid': (ICCID, 11)})
         first = self.card()
         self.native(11, 12)
         self.native(1, 13)
         self.native(76, 14, B)
-        self.assertIsNone(self.card())
+        self.assertNotEqual(self.card()['id'], first['id'])
+        self.assertEqual((self.card()['imsi'], self.card()['iccid']), (B, ''))
+        self.assertIsNone(self.identities())
         self.native(77, 15, ICCID)
         self.assertEqual(self.card(), {**first, 'imsi': B})
         self.assertEqual(self.identities(), [B, A])
-        self.assertEqual(self.db.execute('SELECT id FROM sims').fetchall(), [{'id': first['id']}])
+        self.assertEqual(self.db.execute('SELECT id FROM current_sim_inventory').fetchall(), [{'id': first['id']}])
+        self.assertFalse(self.db.execute('SELECT 1 FROM physical_sim_imsis WHERE last_slot_id IS NOT NULL').fetchall())
 
     def test_startup_change_invalidates_cached_other_field(self):
         reports = {}
@@ -170,8 +299,11 @@ class PhysicalSimTests(PhysicalSimCase):
             self.login(portal)
             for path in ('sims/' + first['id'], 'slots/slot', 'slots/slot/card'):
                 details = portal.get('/api/v1/' + path).json()
+                self.assertEqual(details['imsi'], B)
                 self.assertTrue(details['multi_imsi'])
                 self.assertEqual(details['observed_imsis'], [B, A])
+            summary = portal.get('/api/v1/sims/summary').json()['items']
+            self.assertEqual(summary[0]['imsi_suffix'], B[-4:])
         with self.client() as portal:
             self.login(portal, 'reader')
             for path in ('sims', 'slots', 'slots/slot/card'):

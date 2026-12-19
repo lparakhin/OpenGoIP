@@ -162,6 +162,14 @@ The action requests `/default/en_US/sim_status.xml` through RADMIN. **Refresh** 
 
 On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send these reports before A1 or after the server replies to A1. An A1 keepalive does not contain card identifiers. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
+## Check the current SIM Bank inventory
+
+Run `bash deploy/install-native.sh` during the normal upgrade. Keep `--local-cert` if you use the local certificate. Migration 073 checks the latest stored bank reports once. It requires no card reset. If a bank has yet to report a physical change, use **SIM Bank → Read SIM cards** to request a fresh snapshot through RADMIN.
+
+Compare **SIM Bank slots**, **SIM cards** and **SIM summary**. The first page lists physical slots, including empty ones. The other two list current cards and include configured sources such as SoftSIM. They check the server every 10 seconds while visible. This check sends no command to a bank. The summary identifies a physical card by bank and slot. The dashboard and CSV export use the same inventory.
+
+An empty or powered-off slot drops its previous card from the list. A replacement has its own identity and cannot inherit an assignment or messages from its predecessor. When a card moves, the latest matching ICCID report identifies its current slot. An existing assignment still needs confirmation on the new path.
+
 ## Restart one SIM Bank slot
 
 1. Sign in as an administrator over HTTPS. In **SIM Bank slots**, select **Restart** in the row for the card.
@@ -368,7 +376,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":72}` for the release with [USIM identity selection](VOWIFI_EN.md#check-the-sim-identity-before-dns). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":73}` for the release with the [current SIM Bank inventory](#check-the-current-sim-bank-inventory). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

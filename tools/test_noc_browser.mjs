@@ -1230,6 +1230,15 @@ try {
   await restartDialog.getByRole('button',{name:'Close',exact:true}).last().click();
   await restartDialog.waitFor({state:'hidden'});
 
+  await page.route('**/api/v1/slots?*device_id=*',async route=>{
+    const response=await route.fetch(),json=await response.json();
+    const slot=json.items.find(item=>item.id===restartSlotId);
+    Object.assign(slot,{iccid:'8901000000000000802',imsi:'001010000000802',presence:'present',power:'on'});
+    await route.fulfill({response,json});
+  },{times:1});
+  await page.getByText('8901000000000000802',{exact:true}).waitFor({timeout:20000});
+  assert.equal(await savedSlot.count(),0);
+
   await page.goto(new URL('#softsim',fixture.url).href);
   await page.getByRole('button',{name:'Add SoftSIM',exact:true}).click();
   const softsimForm=page.locator('#softsim-form');
@@ -1582,9 +1591,30 @@ try {
   const tile=page.locator('.kpi').first();
   await tile.waitFor();
   assert.equal(await tile.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(23, 33, 46)');
+  const freeCard=page.getByRole('row').filter({hasText:'001010000000999'});
+  await freeCard.getByText('Fixture bank · slot 2',{exact:true}).waitFor();
+  const currentSummary='**/api/v1/sims/summary?*';
+  await page.route(currentSummary,async route=>{
+    const data=await (await route.fetch()).json();
+    const card=data.items.find(item=>item.label==='Free card');
+    const slots=await page.evaluate(async()=> (await (await fetch('/api/v1/slots')).json()).items);
+    card.slot_id=slots.find(slot=>slot.device_id===slots.find(old=>old.id===card.slot_id).device_id&&slot.ordinal===1).id;
+    await route.fulfill({json:data});
+  });
+  await freeCard.getByText('Fixture bank · slot 1',{exact:true}).waitFor({timeout:20000});
+  assert.equal(await freeCard.count(),1);
+  await page.unroute(currentSummary);
   await page.route('**/api/v1/virtual-card-templates',request=>request.fulfill({status:503,json:{error:'Unavailable'}}));
   await page.goto(new URL('#sims',fixture.url).href);
   await page.reload();
+  await freeCard.waitFor();
+  await page.route('**/api/v1/sims?*limit=50',async route=>{
+    const response=await route.fetch(),json=await response.json();
+    json.items=json.items.filter(card=>card.label!=='Free card');
+    json.total--;
+    await route.fulfill({response,json});
+  },{times:1});
+  await freeCard.waitFor({state:'detached',timeout:20000});
   await page.getByRole('row').filter({hasText:'8912345678901234560'}).getByRole('button',{name:'Open',exact:true}).click();
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);

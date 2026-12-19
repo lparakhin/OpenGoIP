@@ -1,5 +1,7 @@
 # Development stage status
 
+The [current inventory](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) reflects the latest SIM Bank reports across the SIM list, summary, dashboard and CSV. A card can move between slots without taking another card's assignment. The portal checks for changes every 10 seconds on the visible SIM list, summary and slot pages.
+
 For SIM Bank and PC/SC cards, the IMS worker automatically uses the IMSI read from the USIM when the ICCID matches the assignment. A different ICCID stops registration before DNS. The [IMS log](VOWIFI_EN.md#check-the-sim-identity-before-dns) compares the assigned, bank and USIM values for administrators. The slot inventory marks saved identifiers.
 
 The [IMS log](VOWIFI_EN.md#check-eap-aka-timing-and-results) separates card processing, Challenge response preparation and ePDG reply time. The SIM Bank worker prepares the USIM on its reserved channel before IKE. Live timing and operator acceptance remain open.

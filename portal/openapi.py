@@ -704,9 +704,13 @@ for name in ('HomeFreeCallNumber','RoamingFreeCallNumber','AllNetworksFreeCallNu
 SIM_SUMMARY_FILTERS = [{'name':name,'in':'query','schema':{'type':'string'}} for name in (
     'q','group_id','source_id','source','site_id','gateway_id','home','serving','line_id','roaming','network','freshness','balance','balance_health','activity','policy_id',
 )]
-operation('get','/api/v1/sims/summary','Read the independent SIM status components',params=SIM_SUMMARY_FILTERS+[
+current_sims = ('The SIM list, summary, counters and CSV use the same current inventory. '
+                'Removed bank cards are excluded. The slot_id identifies the current physical slot. '
+                'Other configured SIM sources remain visible within the user scope.')
+paths['/api/v1/sims']['get']['description'] += ' ' + current_sims
+operation('get','/api/v1/sims/summary','Read the independent SIM status components',description=current_sims,params=SIM_SUMMARY_FILTERS+[
     {'name':name,'in':'query','schema':cursor_field} for name in ('limit','offset')])
-operation('get','/api/v1/sims/summary/export','Export scoped SIM status as CSV',params=SIM_SUMMARY_FILTERS)
+operation('get','/api/v1/sims/summary/export','Export scoped SIM status as CSV',description=current_sims,params=SIM_SUMMARY_FILTERS)
 paths['/api/v1/sims/summary/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}
 operation('get','/api/v1/balance-profiles','List administrator balance profiles',description='Admin only.')
 operation('post','/api/v1/balance-profiles','Publish an operator balance profile','BalanceProfileRevision',description='Admin only.')

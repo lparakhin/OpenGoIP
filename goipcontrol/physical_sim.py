@@ -3,33 +3,23 @@
 from goipcore.sim_identity import ICCID, IMSI, identity
 
 
-def remember(db, sim_id, iccid, imsi, at, source, *, slot_id=None):
+def remember(db, sim_id, iccid, imsi, at, source):
     if not identity(iccid or '', ICCID) or not identity(imsi or '', IMSI):
         return False
     saved = db.execute(
-        'INSERT INTO physical_sim_imsis(sim_id,group_id,iccid,imsi,first_seen,last_seen,last_source,last_slot_id) '
-        'SELECT s.id,s.group_id,s.iccid,?,?,?,?,COALESCE(?,s.slot_id) FROM sims s '
+        'INSERT INTO physical_sim_imsis(sim_id,group_id,iccid,imsi,first_seen,last_seen,last_source) '
+        'SELECT s.id,s.group_id,s.iccid,?,?,?,? FROM sims s '
         'LEFT JOIN sim_sources p ON p.id=s.source_id '
         "WHERE s.id=? AND s.iccid=? AND p.kind IS DISTINCT FROM 'software_sim' "
         'AND NOT EXISTS (SELECT 1 FROM softsim_profiles soft WHERE soft.sim_id=s.id) '
         'AND NOT EXISTS (SELECT 1 FROM sims x WHERE x.id<>s.id AND x.iccid=s.iccid '
         'AND x.group_id IS NOT DISTINCT FROM s.group_id) '
         'ON CONFLICT(sim_id,group_id,iccid,imsi) DO UPDATE SET '
-        'last_seen=EXCLUDED.last_seen,last_source=EXCLUDED.last_source,last_slot_id=EXCLUDED.last_slot_id '
+        'last_seen=EXCLUDED.last_seen,last_source=EXCLUDED.last_source '
         'WHERE physical_sim_imsis.last_seen<EXCLUDED.last_seen RETURNING sim_id',
-        (imsi, at, at, source, slot_id, sim_id, iccid),
+        (imsi, at, at, source, sim_id, iccid),
     ).fetchone()
     return saved is not None
-
-
-def awaiting_iccid(db, slot_id, group_id):
-    """Avoid a provisional duplicate when a removed card returns with a new IMSI."""
-    return db.execute(
-        'SELECT 1 FROM physical_sim_imsis h JOIN sims s ON s.id=h.sim_id AND s.iccid=h.iccid '
-        'WHERE h.last_slot_id=? AND h.group_id IS NOT DISTINCT FROM s.group_id '
-        'AND s.group_id IS NOT DISTINCT FROM ? AND s.slot_id IS NULL AND s.auto_discovered LIMIT 1',
-        (slot_id, group_id),
-    ).fetchone() is not None
 
 
 def gateway_report(db, report, iccid, imsi):

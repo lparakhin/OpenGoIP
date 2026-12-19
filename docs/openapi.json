@@ -2537,7 +2537,7 @@
     "/api/v1/sims": {
       "get": {
         "summary": "List sims",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. The list includes the home network and visible gateway assignment. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The SIM list, summary, counters and CSV use the same current inventory. Removed bank cards are excluded. The slot_id identifies the current physical slot. Other configured SIM sources remain visible within the user scope. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. The list includes the home network and visible gateway assignment. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
         "responses": {
           "200": {
             "description": "Success",
@@ -18910,7 +18910,7 @@
     "/api/v1/sims/summary": {
       "get": {
         "summary": "Read the independent SIM status components",
-        "description": "",
+        "description": "The SIM list, summary, counters and CSV use the same current inventory. Removed bank cards are excluded. The slot_id identifies the current physical slot. Other configured SIM sources remain visible within the user scope.",
         "responses": {
           "200": {
             "description": "Success",
@@ -19153,7 +19153,7 @@
     "/api/v1/sims/summary/export": {
       "get": {
         "summary": "Export scoped SIM status as CSV",
-        "description": "",
+        "description": "The SIM list, summary, counters and CSV use the same current inventory. Removed bank cards are excluded. The slot_id identifies the current physical slot. Other configured SIM sources remain visible within the user scope.",
         "responses": {
           "200": {
             "description": "Success",

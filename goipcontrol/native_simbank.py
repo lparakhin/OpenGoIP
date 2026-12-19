@@ -46,6 +46,8 @@ def assignment_availability(*, for_ims=False):
     return (
         'SELECT s.id,p.id AS slot_id,'
         "COALESCE(p.id IS NOT NULL AND o.presence IS DISTINCT FROM 'absent' AND s.enabled=1 "
+        "AND o.power IS DISTINCT FROM 'off' "
+        "AND (NOT s.auto_discovered OR (o.presence='present' AND o.power='on' AND (o.iccid=s.iccid OR o.imsi=s.imsi))) "
         "AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
         "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind='slot.restart' AND j.target_id=p.id "
         "AND j.status IN ('queued','claimed','dispatching')) "
@@ -139,7 +141,7 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
     if established and not same_peer:
         return False
     if frame.command == 1:
-        if not same_peer or not state['live'] or state['presence'] != 'present':
+        if not same_peer or not state['live'] or state['power'] != 'on':
             identities = startup_identities or {}
             iccid, iccid_sequence = identities.get('iccid', (None, None))
             imsi, imsi_sequence = identities.get('imsi', (None, None))
@@ -159,7 +161,7 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                 if 'atr' in identities:
                     card_diagnostics.observe_bank_atr(db, slot, connection_id)
         return True
-    if not same_peer or not state['live'] or state['presence'] != 'present':
+    if not same_peer or not state['live'] or state['power'] != 'on':
         return True
     if frame.command == 11:
         # Firmware sends this report for both power-off and no-card detection.
@@ -187,7 +189,7 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
             other_value = None if changed else state[other]
             startup_atr = None if changed else state['startup_atr']
             db.execute(
-                f'UPDATE simbank_native_slots SET {name}=?,{name}_sequence=?,{other}=?,'
+                f"UPDATE simbank_native_slots SET presence='present',{name}=?,{name}_sequence=?,{other}=?,"
                 'startup_atr=?,observed_at=clock_timestamp() WHERE slot_id=?',
                 (value, frame.sequence, other_value, startup_atr, slot),
             )
