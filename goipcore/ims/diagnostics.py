@@ -76,7 +76,6 @@ EVENTS = {
     'sync': ('IMS AKA', 'The SIM requested resynchronization.'),
     'aes': ('IMS IPsec', 'ESP transport with AES-CBC and HMAC-SHA-1-96.'),
     'null': ('IMS IPsec', 'ESP transport with null encryption and HMAC-SHA-1-96.'),
-    'subscribe': ('SIP', 'Sent SUBSCRIBE for registration events.'),
     'ready': ('SIP', 'NOTIFY confirmed the active contact.'),
     'inactive': ('SIP', 'NOTIFY did not confirm an active contact.'),
     'timeout': ('SIP', 'No final response to REGISTER.'),
@@ -256,6 +255,13 @@ class Trace:
 
     def sip(self, code):
         self._record('SIP', f'REGISTER returned SIP {code}.')
+
+    def subscription_request(self, associated, same, expires, tcp):
+        source = 'profile (no usable SIP identity in P-Associated-URI)'
+        if associated:
+            source = 'P-Associated-URI · ' + ('matches profile' if same else 'differs from profile')
+        transport = 'TCP' if tcp else 'UDP'
+        self._record('SIP', f'Sent SUBSCRIBE for registration events. {source} · Expires {expires} s · {transport}.')
 
     def subscription(self, code):
         self._record('SIP', f'SUBSCRIBE returned SIP {code}.')

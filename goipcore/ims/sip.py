@@ -19,6 +19,7 @@ COMPACT = {'v': 'via', 'f': 'from', 't': 'to', 'i': 'call-id', 'm': 'contact',
 TOKEN = r"[a-zA-Z0-9.!%*_+'~-]+"
 T1, T2 = 0.5, 4
 TIMER_F = 64 * T1
+REG_EVENT_EXPIRES = 600000  # TS 24.229 §5.1.1.3, independent of the REGISTER grant.
 
 
 def parse_head(block):
@@ -190,6 +191,22 @@ class Security:
         self.inbound = {spi: Esp(spi, key, integrity, 'sha1') for spi in (self.spi_s, self.spi_c)}
 
 
+def associated_identity(values):
+    """Step18 uses the first SIP public identity in P-Associated-URI order."""
+    for value in values:
+        for item in parse_http_list(value):
+            # Keep URI parameters inside the brackets. Drop display names and header parameters.
+            address = re.fullmatch(r'[^<>]*<([^<>]+)>(?:\s*;.*)?', item)
+            uri = address[1] if address else item
+            # This value goes into a request line. Do not copy passwords, headers or control bytes.
+            if len(uri) > 1024 or re.search(r'%(?:[01]|7f|(?![0-9a-f]{2}))', uri, re.I):
+                continue
+            if re.fullmatch(r"sip:[a-z0-9._!~*'()+%&=;$/-]+@(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])"
+                            r"(?::[0-9]{1,5})?(?:;[a-z0-9._!~*'()+%&=$:/\[\]-]+)*", uri, re.ASCII | re.I):
+                return uri
+    return None
+
+
 def accepted_lifetime(headers, endpoint):
     contacts = [s for row in headers.get('contact', []) for s in parse_http_list(row)]
     lifetime = get(headers, 'expires', '')
@@ -264,6 +281,8 @@ class Registrar:
         self.ready = self.registered = False
         self.expires = self.refresh = self.event_until = 0
         self.route = []
+        self.associated = None
+        self.event_tag = None
         self.event_sequence = 0
         self.subscription = None
         self.flow = None
@@ -389,6 +408,7 @@ class Registrar:
                 self.trace.subscription(code)
                 if code not in (200, 202):
                     self.ready = False
+                    self.event_tag = None
             return
         if not tx:
             return
@@ -488,22 +508,26 @@ class Registrar:
         self.refresh = self.expires - min(600, lifetime * 0.3)
         self.registered = True
         self.trace.lifetime(lifetime)
-        self.route = reply.get('service-route', [])
-        self.subscribe(lifetime)
+        # A successful refresh can omit metadata supplied at initial registration.
+        self.route = reply.get('service-route', self.route)
+        if 'p-associated-uri' in reply:
+            self.associated = associated_identity(reply['p-associated-uri'])
+        self.subscribe()
 
-    def subscribe(self, lifetime):
-        p = self.profile
+    def subscribe(self):
+        identity = self.associated or self.profile.impu
         self.events = token_hex(16)
+        self.event_tag = token_hex(8)
         self.event_sequence = 0
         self.ready = False
         endpoint = f'{self.packets.local}:{self.security.server}'
         branch = 'z9hG4bK' + token_hex(8)
-        headers = [f'SUBSCRIBE {p.impu} SIP/2.0', f'Via: SIP/2.0/UDP {endpoint};branch={branch};rport',
-                   f'From: <{p.impu}>;tag={self.tag}', f'To: <{p.impu}>', 'Call-ID: ' + self.events,
+        headers = [f'SUBSCRIBE {identity} SIP/2.0', f'Via: SIP/2.0/UDP {endpoint};branch={branch};rport',
+                   f'From: <{identity}>;tag={self.event_tag}', f'To: <{identity}>', 'Call-ID: ' + self.events,
                    'CSeq: 1 SUBSCRIBE', 'Max-Forwards: 70', f'Contact: <sip:{endpoint}>',
-                   'Event: reg', 'Accept: application/reginfo+xml', f'Expires: {lifetime}',
+                   'Event: reg', 'Accept: application/reginfo+xml', f'Expires: {REG_EVENT_EXPIRES}',
                    'P-Access-Network-Info: IEEE-802.11', 'Security-Verify: ' + self.security.verify,
-                   'Require: sec-agree', 'Proxy-Require: sec-agree']
+                   'Require: sec-agree', 'Proxy-Require: sec-agree', 'User-Agent: OpenGoIP']
         data = serialize(headers + ['Route: ' + route for route in self.route])
         first = self.route[0].split(',', 1)[0] if self.route else ''
         tcp = len(data) > 1300 or bool(re.search(r';transport=tcp(?:;|>|$)', first, re.I))
@@ -512,7 +536,8 @@ class Registrar:
             self.send_tcp(data.replace(b'Via: SIP/2.0/UDP ', b'Via: SIP/2.0/TCP ', 1))
         else:
             self.send(data, True)
-        self.trace.event('subscribe')
+        self.trace.subscription_request(self.associated is not None, identity == self.profile.impu,
+                                        REG_EVENT_EXPIRES, tcp)
 
     def incoming(self, start, headers, body, tcp=False):
         method = start.split()[0].upper()
@@ -527,8 +552,10 @@ class Registrar:
         response = '200 OK' if method == 'OPTIONS' else '480 Temporarily Unavailable'
         if method == 'NOTIFY':
             response = '481 Call/Transaction Does Not Exist'
+            params = get(headers, 'to').rsplit('>', 1)[-1]
+            tag = re.search(r';\s*(?i:tag)\s*=\s*(' + TOKEN + r')(?=\s*(?:;|$))', params)
             if (get(headers, 'call-id') == self.events and get(headers, 'event', '').split(';')[0] == 'reg'
-                    and (';tag=' + self.tag) in get(headers, 'to')):
+                    and tag and tag[1] == self.event_tag):
                 response = '200 OK'
                 cseq = int(sequence[1])
                 if cseq > self.event_sequence:

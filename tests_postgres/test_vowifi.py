@@ -965,6 +965,7 @@ class Lines(SimFixture):
             third.pending.extend(third.packets.send(b'private-data', 6101, third.port, third.tx))
             third.pending.extend(third.packets.send(sip.serialize(['SIP/2.0 100 Trying', *reply[1:]]),
                                                    6101, third.port, third.tx))
+            reply.append('P-Associated-URI: <sip:lab-subscriber@ims.example.test>')
             third.pending.extend(third.packets.send(sip.serialize(reply), 6102, third.client, third.alternate))
 
         third.protected_reply = replies
@@ -982,17 +983,22 @@ class Lines(SimFixture):
         self.assertEqual(access.call_count, 3)
         self.assertEqual(worker.PROFILES.order(PROFILE.host)[0], third.variant)
         self.assertEqual(third.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
+        start, headers = third.subscription_request
+        self.assertEqual(start, 'SUBSCRIBE sip:lab-subscriber@ims.example.test SIP/2.0')
+        self.assertEqual(headers['expires'], ['600000'])
         self.assertEqual(self.page()['items'][0]['state'], 'idle')
         log = self.download()
         markers = ('INVALID_SYNTAX', 'Response payload types · None', 'Auto profile 3/9 · epcNoCert',
                    'Response payload types · IDr, EAP', 'INTEROP_DEFERRED_EAP_MSK', 'AUTHENTICATE returned',
                    'Accepted EAP Success.', 'Verified final authentication.', 'REGISTER returned SIP 401.',
                    'null encryption', 'REGISTER CSeq 2 · Protected UDP', 'Missing SIP header terminator.',
-                   'Provisional SIP 100', 'spi-c · UDP', 'REGISTER returned SIP 200.', '1 ignored')
+                   'Provisional SIP 100', 'spi-c · UDP', 'REGISTER returned SIP 200.', '1 ignored',
+                   'P-Associated-URI · differs from profile · Expires 600000 s · UDP')
         offsets = [log.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(offsets))
         self.assertNotIn(third.msk.hex(), log.lower())
         self.assertNotIn('private-data', log)
+        self.assertNotIn('lab-subscriber', log)
         self.assertNotIn(third.nonce, log)
 
     def test_strict_registration_explains_the_third_profile_stop(self):

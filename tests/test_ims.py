@@ -231,6 +231,9 @@ class Network:
         start, headers, _ = sip.parse(data)
         method = start.split()[0]
         self.requests.append(method)
+        if method == 'SUBSCRIBE':
+            self.case.assertTrue(protected)
+            self.subscription_request = start, headers
         if method != 'REGISTER':
             return
         common = [k+': '+sip.get(headers, k) for k in ('via', 'call-id', 'cseq', 'from', 'to')]

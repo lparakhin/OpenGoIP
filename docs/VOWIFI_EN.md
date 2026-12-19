@@ -134,6 +134,15 @@ The worker uses one ePDG tunnel for the registration. Inside this tunnel, the UE
 
 For interoperability with the supplied Step18 client, the worker uses T1 of 500 ms, T2 of 4 s and Timer F of 32 s. These are the RFC 3261 defaults. TS 24.229 table 7.7.1 recommends 2 s, 16 s and 128 s for a UE that signals IEEE-802.11. The worker requests a registration interval of 600000 seconds. It uses the interval that the registrar grants.
 
+### Check the registration event subscription
+
+1. Find `Registration confirmed` in **IMS Log**. This entry gives the lifetime that the registrar granted.
+2. Find `Sent SUBSCRIBE for registration events`. The worker requests 600000 seconds for this subscription. This value does not change the REGISTER renewal time.
+3. Check the identity source. `P-Associated-URI` means that the worker used the first usable SIP public identity from the protected REGISTER response. The log shows whether this identity matches the profile. It omits the address. If a refresh omits the header, the worker keeps the previous identity for this session. Without a usable SIP identity, it uses the profile.
+4. Check the SUBSCRIBE result. SIP 200 or 202 indicates acceptance of the request. Look for `NOTIFY confirmed the active contact.` to confirm the contact state. The NOTIFY can arrive before the SUBSCRIBE response.
+
+If SUBSCRIBE returns SIP 403 after REGISTER returns SIP 200, the registration stays active. The network refused the subscription to registration events. That code alone does not identify the cause.
+
 ### Check the SIM identity before DNS
 
 1. Find the run number, source and slot. The **SIM** entries show reset time, file operations, card status words and response lengths. `SW 61xx` requests GET RESPONSE. Check its final status. A successful read can still return a different identity.

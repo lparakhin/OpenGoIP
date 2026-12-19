@@ -2,6 +2,23 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Select the public identity for IMS registration events
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. In `ims-log-20261219T214918Z.txt`, the protected UDP REGISTER received SIP 200 after 2285 ms. The registrar granted 13800 seconds. The next SUBSCRIBE received SIP 403. The log did not contain the associated identity or a reason for rejection.
+
+### Reference and implementation
+
+* [TS 24.229 V16.10.0](https://www.etsi.org/deliver/etsi_ts/124200_124299/124229/16.10.00_60/ts_124229v161000p.pdf) clause 5.1.1.2.1 defines the first associated URI as the default public user identity. Clause 5.1.1.3 expects a SIP URI. It specifies that identity in the Request-URI, From and To, with Event `reg` and Expires `600000`.
+* The supplied Step18 v2.13.83 source and JAR use `VowifiSession.updateRegistrationMetadata`, `defaultPublicIdentity` and `SipIms.buildRegEventSubscribe`. The [registrar](../../goipcore/ims/sip.py) follows their selection of the first usable SIP URI. It keeps existing metadata if a refresh omits it. The profile supplies the fallback identity. A new subscription has its own Call-ID and local tag.
+* The [IMS log](../../goipcore/ims/diagnostics.py) records the identity source, profile comparison, requested interval and transport. It omits the URI. The [operator procedure](../VOWIFI_EN.md#check-the-registration-event-subscription) separates the subscription response from the contact state.
+
+### Verification
+
+* `python3 tools/check_dev.py` passed 313 application tests and 60 analysis tests. The [SIP tests](../../tests/test_ims_sip.py) check repeated and folded headers, unsupported URIs, refresh, fallback, independent timers, NOTIFY matching and SIP 403 over TCP.
+* `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_vowifi test_vowifi_bank` passed 59 tests with PostgreSQL 17. The [worker test](../../tests_postgres/test_vowifi.py) checks the selected address on the simulated network and its exclusion from the TXT export.
+* `npm ci`, `npm run test:ui`, `python3 tools/build_openapi.py --check` and `uv build --wheel` passed. No API or schema change was necessary.
+* No operator connection was made. Verify the SUBSCRIBE result and the contact state in a new field log.
+
 ## Handle protected IMS registration responses
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The field log `ims-log-20261219T205357Z.txt` showed an initial SIP 401, a successful ISIM authentication, ESP with null encryption and the protected REGISTER. Local IKE cleanup followed about 2.2 seconds later. The trace contained no protected SIP code, transport size or packet details. It cannot identify the cause of the stop.
