@@ -1,5 +1,11 @@
 # Development progress
 
+## Complete IMS history
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 68 preserves the [IMS events](VOWIFI_EN.md#ims-log) saved by schema 67. It keeps all subsequent events until SIM release. The portal shows 100 events per page. The TXT file includes all saved pages. The log shows key setup and verification results without secret values.
+
+`python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, 57 PostgreSQL tests, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. The [stage report](stage_reports/15_RESULT_EN.md#complete-ims-history) includes the 50,000-event export check. Physical SIM and operator acceptance remain open.
+
 ## IMS registration log
 
 SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 67 adds an [IMS log](VOWIFI_EN.md#ims-log) for each VoWiFi assignment. Administrators can check DNS, IKEv2 Notify codes, authentication stages, IPsec addresses and SIP responses. Release clears the assignment history. The TXT file contains the same event details as the portal.

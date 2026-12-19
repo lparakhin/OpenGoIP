@@ -243,7 +243,7 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
-Schema 67 adds **VoWiFi lines → IMS Log**. [Check registration events](VOWIFI_EN.md#ims-log) after the next worker attempt. Earlier failures have no event history. Download any log you need before you release the SIM.
+Schema 68 migrates the saved [IMS log](VOWIFI_EN.md#ims-log) for each VoWiFi assignment. PostgreSQL keeps all new events until you release the SIM. Monitor database disk space. Select **VoWiFi lines → IMS Log → Download TXT** before release if you need to retain the history.
 
 Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. It does not start an operator registration. No external client is required. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again.
 
@@ -335,7 +335,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":67}` for the release with the [IMS log](VOWIFI_EN.md#ims-log). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":68}` for the release with [complete IMS history](VOWIFI_EN.md#ims-log). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

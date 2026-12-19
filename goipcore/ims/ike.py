@@ -356,6 +356,7 @@ class Ike:
         require(1 < y < params.p - 1)
         shared = private.exchange(dh.DHPublicNumbers(y, params).public_key())
         self.keys = Keys(self.response[:16], ni, nr, shared, suite)
+        self.trace.event('ike_keys')
         self.link.natt()
         self.trace.event('natt')
 
@@ -368,7 +369,11 @@ class Ike:
         fragments = {}
         while True:
             require(header(reply)[1:] == (IKE_AUTH, 32, mid))
-            items = self.keys.unprotect(1, reply, fragments)
+            try:
+                items = self.keys.unprotect(1, reply, fragments)
+            except ProtocolError:
+                self.trace.event('ike_invalid')
+                raise
             if items is not None:
                 self.trace.auth(mid, reply=True)
                 notices(items, self.trace, 'IKE_AUTH')
@@ -386,7 +391,7 @@ class Ike:
         verify_gateway(reply, signed, profile.host)
         self.trace.event('verified')
         stage('aka')
-        peer = Peer(profile, card)
+        peer = Peer(profile, card, self.trace)
         for _ in range(10):
             request = one(reply, EAP)
             if request:
@@ -401,9 +406,9 @@ class Ike:
             raise ProtocolError('Too many EAP exchanges.')
         auth = self.keys.proof(peer.msk, self.keys.signed(0, self.init, identity))
         reply = self.exchange([(AUTH, auth)])
-        require(hmac.compare_digest(one(reply, AUTH), self.keys.proof(peer.msk, signed)),
-                'The final ePDG authentication failed.')
-        self.trace.event('auth_ok')
+        verified = hmac.compare_digest(one(reply, AUTH), self.keys.proof(peer.msk, signed))
+        self.trace.event('auth_ok' if verified else 'auth_failed')
+        require(verified, 'The final ePDG authentication failed.')
         outgoing, suite = selected(one(reply, SA), child=True)
         config = one(reply, CP)
         local, proxy = address(config, 1), address(config, 20)

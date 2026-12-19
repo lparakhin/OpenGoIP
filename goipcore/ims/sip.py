@@ -246,6 +246,7 @@ class Registrar:
                     continue
                 self.nc, self.res = 1, v.res
                 security.bind(v)
+                self.trace.event('transport_ready')
                 self.trace.event('aes' if security.aes else 'null')
                 self.request(authorization(p, self.params, v.res), True)
                 code, reply = self.result(True)

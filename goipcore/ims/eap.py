@@ -5,6 +5,7 @@ import hmac
 from struct import pack, unpack
 
 from . import require
+from .diagnostics import Trace
 from .uicc import Resync
 
 
@@ -88,7 +89,8 @@ def parse_attrs(raw):
 
 
 class Peer:
-    def __init__(self, profile, uicc):
+    def __init__(self, profile, uicc, trace=None):
+        self.trace = trace or Trace()
         self.profile, self.card = profile, uicc
         self.method = self.mac_key = self.msk = self.last = None
         self.identity = profile.identity().encode()
@@ -178,11 +180,14 @@ class Peer:
         try:
             v = self.card.authenticate(rand, autn)
         except Resync as sync:
+            self.trace.event('eap_sync')
             require(not self.resynced, 'SIM synchronization failed.')
             self.resynced = True
             return response(4, attribute(4, sync.auts) + b''.join(attribute(24, kdf) for kdf in kdfs))
         self.mac_key, msk = keys(self.identity, v, autn, network)
-        require(hmac.compare_digest(self.mac(unsigned), signature), 'EAP network authentication failed.')
+        verified = hmac.compare_digest(self.mac(unsigned), signature)
+        self.trace.event('eap_mac_ok' if verified else 'eap_mac_failed')
+        require(verified, 'EAP network authentication failed.')
         self.msk = msk
         self.protected = 135 in attrs
         data = attribute(3, (8 * len(v.res)).to_bytes(2) + v.res) + checkcode

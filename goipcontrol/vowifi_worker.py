@@ -39,7 +39,7 @@ def claim(db, kinds, *, readers=None):
         for kind in kinds:
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
-        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,ims_log FROM vowifi_lines "
+        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state FROM vowifi_lines "
                               "WHERE state IN ('queued','waiting') "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
             card = registration_card(db, row['sim_id'])
@@ -57,29 +57,41 @@ def claim(db, kinds, *, readers=None):
             row['card_snapshot'] = fingerprint(card)
             db.execute(f"UPDATE vowifi_lines SET owner=?,lease_until={LEASE},state='card',"
                        "card_snapshot=?,updated_at=clock_timestamp() WHERE id=?", (owner, row['card_snapshot'], row['id']))
-            trace = Trace(row['generation'], row.pop('ims_log'))
+            trace = Trace(row['generation'])
             return dict(row, card=card, owner=owner, trace=trace)
 
 
+def append_events(db, line):
+    """The owner update holds the line lock until this batch commits."""
+    events = line['trace'].events
+    if events:
+        db.execute("""
+            INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail)
+            SELECT ?,base.last_seq+e.seq,(e.item->>'at')::timestamptz,?,e.item->>'stage',e.item->>'detail'
+            FROM (SELECT COALESCE(max(seq),0) AS last_seq FROM vowifi_ims_events WHERE line_id=?) base
+            CROSS JOIN jsonb_array_elements(?::jsonb) WITH ORDINALITY AS e(item,seq)
+        """, (line['id'], line['generation'], line['id'], encoded(events)))
+
+
 def checkpoint(settings, line, state, reason=None):
-    trace = line['trace']
     with Connection(settings) as db, db.raw.transaction():
         current(db, line)
         db.execute(f'UPDATE vowifi_lines SET lease_until={LEASE},updated_at=CASE WHEN state<>? OR '
-                   'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=?,'
-                   'ims_log=COALESCE(?::jsonb,ims_log) WHERE id=? AND owner=?',
-                   (state, reason, state, reason, encoded(list(trace.events)) if trace.dirty else None,
-                    line['id'], line['owner']))
-    trace.dirty = False
+                   'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=? '
+                   'WHERE id=? AND owner=?', (state, reason, state, reason, line['id'], line['owner']))
+        append_events(db, line)
+    line['trace'].events.clear()
 
 
 def finish(settings, line, outcome, reason):
-    with Connection(settings) as db:
-        db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),"
-                   "state=CASE WHEN state='stopping' THEN 'idle' ELSE ? END,"
-                   "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1,"
-                   "ims_log=?::jsonb WHERE id=? AND owner=?",
-                   (outcome, reason, encoded(list(line['trace'].events)), line['id'], line['owner']))
+    with Connection(settings) as db, db.raw.transaction():
+        updated = db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),"
+                             "state=CASE WHEN state='stopping' THEN 'idle' ELSE ? END,"
+                             "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1 "
+                             "WHERE id=? AND owner=?", (outcome, reason, line['id'], line['owner']))
+        if updated.rowcount:
+            append_events(db, line)
+    line['trace'].events.clear()
 
 
 class Registration:
