@@ -13435,7 +13435,7 @@
     "/api/v1/vowifi-lines": {
       "get": {
         "summary": "List virtual lines, free SIMs and IMS workers",
-        "description": "HTTPS administrators only. Does not contact cards or networks.",
+        "description": "HTTPS administrators only. Lists free SIMs from all banks, enabled SoftSIM profiles and identified cards in connected PC/SC readers. Does not contact cards or networks.",
         "responses": {
           "200": {
             "description": "Success",
@@ -13488,6 +13488,13 @@
                             "maxLength": 256,
                             "description": ""
                           },
+                          "source_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Bank and slot or PC/SC agent and reader."
+                          },
                           "reason": {
                             "type": [
                               "string",
@@ -13527,6 +13534,13 @@
                             "type": "string",
                             "maxLength": 256,
                             "description": ""
+                          },
+                          "source_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Bank and slot or PC/SC agent and reader."
                           }
                         },
                         "required": []

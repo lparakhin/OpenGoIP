@@ -1931,7 +1931,7 @@ The operator requested an internal IMS registration service for SoftSIM, SIM Ban
 
 * [Migration 064](../../goipcontrol/migrations/064_vowifi.sql) adds reservations, generation checks, worker status and exclusive ownership. [The API](../../goipcontrol/vowifi.py) requires an HTTPS administrator session. Mutations also require CSRF protection and an idempotency key. Only an explicit registration request puts a line in the queue. A restore invalidates pending and active sessions.
 * The [worker](../../goipcontrol/vowifi_worker.py) checks the source, generation, lease and card snapshot. [The providers](../../goipcontrol/vowifi_cards.py) use the existing SoftSIM vault and sequence state, an exclusive PC/SC handle or an [admitted SMBT32 TCP session](../../goipcontrol/vowifi_bank.py). Reader renewal uses the original card epoch. No public APDU interface was added.
-* The first version at `3acb6dab` used an external Java process. This revision removes the Java adapter, process, pipes, checksum and installation dependency. The supplied step18 bundle served as a reference for the protocol sequence. The [native installer](../../deploy/install-native.sh) now includes the [service](../../deploy/native/opengoip-vowifi.service). The [bank helper](../../deploy/enable-vowifi.sh) only updates a slot list. No schema change is necessary.
+* The first version at `3acb6dab` used an external Java process. This revision removes the Java adapter, process, pipes, checksum and installation dependency. The supplied step18 bundle served as a reference for the protocol sequence. The [native installer](../../deploy/install-native.sh) now includes the [service](../../deploy/native/opengoip-vowifi.service). A subsequent revision removed the bank slot list. No schema change is necessary.
 * [UICC profile and authentication](../../goipcore/ims/uicc.py) uses the home MNC length from the card or explicit subscription data for the current identity. The [UDP transport](../../goipcore/ims/access.py) only resolves the home ePDG. The [IKEv2 initiator](../../goipcore/ims/ike.py) checks the certificate chain, host name and signature before [EAP-AKA or AKA prime](../../goipcore/ims/eap.py) can use the card.
 * [ESP and IPv4](../../goipcore/ims/esp.py) carry the [IMS registration](../../goipcore/ims/sip.py). The worker accepts a protected SIP 200 response that matches the transaction and has a valid registration lifetime. Registration event reports track contact activity separately. The [portal](../../portal/app.js) reads these states from PostgreSQL. The browser does not control renewal.
 
@@ -1943,3 +1943,20 @@ Verification on the development host
 * `npm ci --offline`, `npm run check:portal`, `npm run test:ui` (26 PostgreSQL sections and 20 SQLite sections) and `npm run test:browser` passed. [Chromium](../../tools/test_noc_browser.mjs) checked the virtual line controls.
 
 No operator, VPS, SIM Bank or physical reader was connected. Network interoperability, hardware behavior, operator release and live renewal remain unverified. Voice calls, media and SMS on virtual lines are outside this registration change.
+
+## Automatic SIM source selection for VoWiFi
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The operator requested one list of free SIMs from all banks, SoftSIM profiles and connected PC/SC readers. The [operator guide](../VOWIFI_EN.md) describes the upgrade. This change keeps schema 64.
+
+* The [selector](../../goipcontrol/vowifi.py) checks enabled profiles, current bank observations, reader identity, agent connection, reservations and active card sessions. The [portal](../../portal/app.js) shows the bank and slot or the agent and reader with the card label. A reservation does not contact the operator.
+* The [listener](../../goipcontrol/remote_sim_listener.py) starts the [bank worker](../../goipcontrol/vowifi_bank.py) without a file of slot IDs. Each session requires an authenticated TCP endpoint, a current generation and exclusive access. The SMBT32 startup command remains specific to that model.
+* The [broker](../../goipcontrol/pcsc_service.py) starts its [worker](../../goipcontrol/vowifi_worker.py) with the existing mutual TLS configuration. Each broker takes requests for its own agent connections. A card change invalidates the session.
+
+Local verification
+
+* `PYTHONPATH=tests_postgres python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_inventory_jobs` passed 38 tests. The [inventory tests](../../tests_postgres/test_vowifi.py) check the first and last slots of two 32-slot banks. The [transport tests](../../tests_postgres/test_vowifi_bank.py) cover a second bank on encrypted TCP. The [reader tests](../../tests_postgres/test_pcsc_integration.py) cover worker startup, disconnection, replacement and ownership.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_remote_sim_registration test_simbank test_sim_control` passed 48 tests. `python3 tools/check_dev.py` passed 258 application tests and 60 reference tests.
+* `npm ci --offline`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed. [Chromium](../../tools/test_noc_browser.mjs) checked the bank label, assignment and release.
+* `python3 tools/build_openapi.py --check` verified 156 paths and 205 operations. `bash -n deploy/install-native.sh` and `uv build --wheel --offline` passed.
+
+No VPS, operator, physical SIM Bank or PC/SC reader was connected. Hardware and network acceptance remain open.

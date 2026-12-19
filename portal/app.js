@@ -1633,6 +1633,7 @@ const integrationEvents={
 };
 
 const wifiSources={software_sim:'SoftSIM',pcsc_reader:'PC/SC',dbl_sim_bank:'SIM Bank'};
+const wifiSourceLabel=card=>[wifiSources[card.kind],card.source_label].filter(Boolean).join(' · ');
 const wifiStates={idle:'Idle',card:'Reading the SIM',ike:'Connecting to the ePDG',aka:'Authenticating the tunnel',
   registering:'Registering with IMS',registered:'Registered',queued:'Queued',stopping:'Disconnecting',
   failed:'Failed',unknown:'Unknown'};
@@ -1660,7 +1661,7 @@ async function wifiPage(spec,ticket){
         !line.worker?'Start the VoWiFi worker for this source.':'';
       const stage=busy&&!['queued','stopping','registered'].includes(line.state)?'starting':line.state;
       return `<tr data-index="${index}"><td><strong>${esc(line.name)}</strong></td>
-        <td>${esc(line.label||'Unassigned')}<br><small class="muted">${esc(wifiSources[line.kind]||'')}</small></td>
+        <td>${esc(line.label||'Unassigned')}<br><small class="muted">${esc(wifiSourceLabel(line))}</small></td>
         <td>${badge(stage,wifiStates[line.state])}
           <br><small class="muted">${esc(line.reason||info)}</small></td><td>${date(line.updated_at,true)}</td>
         <td><div class="head-actions">${controls}</div></td></tr>`;
@@ -1684,11 +1685,11 @@ async function wifiPage(spec,ticket){
         disconnect:'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
         release:'This makes the SIM available to other lines.',delete:'This removes the empty virtual line.'};
       modal(titles[action],`<form id="wifi-form">
-        ${line?`<p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}</p>`:''}
+        ${line?`<p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}<br>${esc(wifiSourceLabel(line))}</p>`:''}
         ${action==='create'?'<label>Line name<input name="name" required maxlength="64" autofocus></label>':''}
         ${action==='assign'?data.cards.length?`<label>Available SIM<select name="sim_id" required>
-          <option value="">Select a SIM</option>${data.cards.map(c=>`<option value="${esc(c.id)}">${esc(wifiSources[c.kind])} · ${esc(c.label)}</option>`).join('')}</select></label>`:
-          '<p>No free SIMs. Enable a card or release an assignment first.</p>':''}
+          <option value="">Select a SIM</option>${data.cards.map(c=>`<option value="${esc(c.id)}">${esc(wifiSourceLabel(c))} · ${esc(c.label)}</option>`).join('')}</select></label>`:
+          '<p>No free SIMs. Check the bank slots, enable a SoftSIM or identify a card in a connected PC/SC reader. Release any previous assignment first.</p>':''}
         ${hints[action]?`<p class="muted">${hints[action]}</p>`:''}
         <p class="error" role="alert"></p><div class="modal-actions"><button type="button" data-close>Cancel</button>
         <button class="primary" ${action==='assign'&&!data.cards.length?'disabled':''}>${titles[action]}</button></div></form>`);

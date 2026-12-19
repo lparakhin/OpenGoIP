@@ -169,6 +169,41 @@ class PcscBrokerTests(SimFixture):
         self.assertFalse(self.node()['connected'])
         self.assertTrue(self.driver.cancelled)
 
+    def test_vowifi_card_workers_start_before_cards_connect(self):
+        from goipcontrol.vowifi_bank import Slot
+        from goipcontrol.vowifi_worker import embedded
+
+        def page():
+            return self.http.get('/api/v1/vowifi-lines').json()
+
+        with embedded(self.settings, bank=Slot), embedded(self.settings, broker=self.broker):
+            wait_until(lambda: set(page()['workers']) == {'dbl_sim_bank', 'pcsc_reader'})
+            self.assertFalse(any(c['kind'] == 'pcsc_reader' for c in page()['cards']))
+            self.attach()
+            self.identify(1)
+            self.assertIn(self.pcsc_sim, {c['id'] for c in page()['cards']})
+            self.assertFalse(self.driver.sent)
+
+    def test_vowifi_requires_an_identified_connected_reader(self):
+        path = 'vowifi-lines'
+        ident = self.post(path, {'action': 'create', 'name': 'Reader line'})['id']
+        assignment = {'action': 'assign', 'sim_id': self.pcsc_sim, 'id': ident, 'generation': 1}
+
+        def choices():
+            return [card for card in self.http.get('/api/v1/' + path).json()['cards'] if card['kind'] == 'pcsc_reader']
+
+        self.assertFalse(choices())
+        stop, _ = self.attach()
+        wait_until(lambda: self.reader()['state'] == 'present')
+        self.assertFalse(choices())
+        self.post(path, assignment, status=409)
+        self.identify(1)
+        card, = choices()
+        self.assertEqual((card['id'], card['source_label']), (self.pcsc_sim, 'lab-agent · one'))
+        stop()
+        self.assertFalse(choices())
+        self.post(path, assignment, status=409)
+
     def test_vowifi_reader_lease_and_replacement(self):
         from goipcontrol import vowifi_worker as ims
         from goipcontrol.vowifi_cards import Reader, Interrupted
@@ -182,7 +217,8 @@ class PcscBrokerTests(SimFixture):
             db.execute("UPDATE sims SET imsi='001010123456789' WHERE id=?", (self.pcsc_sim,))
             ims.claim(db, ['pcsc_reader'])
             self.post(path, {'action': 'register', 'id': ident, 'generation': 2})
-            line = ims.claim(db, ['pcsc_reader'])
+            self.assertIsNone(ims.claim(db, ['pcsc_reader'], readers=set()))
+            line = ims.claim(db, ['pcsc_reader'], readers=self.broker.connections())
         reader = Reader(self.settings, line, self.broker)
         self.assertEqual(reader.reset(), self.driver.info_value.atr)
         reader.renew()
@@ -192,6 +228,7 @@ class PcscBrokerTests(SimFixture):
         self.assertEqual(self.driver.sent, [('Reader 1', select[:-1])])
         self.driver.states['Reader 1'] = ReaderState(True, True, 13)
         wait_until(lambda: self.reader()['card_epoch'] > first)
+        self.assertFalse(self.http.get('/api/v1/' + path).json()['items'][0]['available'])
         with self.assertRaises(PcscError):
             reader.renew()
         with self.assertRaises(Interrupted):

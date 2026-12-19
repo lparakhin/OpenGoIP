@@ -6,7 +6,7 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 
 ## Prepare the server
 
-1. Disconnect any active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. This update keeps schema 64, line assignments and the bank slot list.
+1. Disconnect any active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. This update keeps schema 64 and existing assignments. The service ignores any previous `/opt/opengoip/vowifi/slots.json` file, including an empty list.
 2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. The worker verifies the ePDG certificate, host name and signature before it sends an AKA challenge to the SIM.
 3. Check the service and database.
 
@@ -20,14 +20,8 @@ The native installation includes the IMS stack and the SoftSIM worker. There is 
 ## Select the SIM source
 
 * **SoftSIM** requires an enabled USIM profile with the correct home MNC length and a working credential vault. The card engine commits AKA sequence state before it returns the response. The network stack receives the session keys and response. Ki and OPc stay in the card engine.
-* **SIM Bank** requires a connected SMBT32 slot on native TCP or encrypted TCP with a T=0 USIM. Enable only the approved slot Wire IDs. For example, to enable two slots with Wire IDs `101` and `128`, run the following command as root.
-
-  ```bash
-  cd /srv/opengoip && bash deploy/enable-vowifi.sh 101,128
-  ```
-
-  The command replaces the list in `/opt/opengoip/vowifi/slots.json`. The list is empty on a new installation. The Remote SIM listener reads the list every 10 seconds. To disable the bank worker, disconnect its virtual lines and run `bash deploy/enable-vowifi.sh off`.
-* **PC/SC** requires the updated [broker and reader agent](PCSC_AGENT_LAB_EN.md#enroll-and-connect-the-agent). Update OpenGoIP on the broker host. Add `--vowifi` to the existing `python -m goipcontrol.pcsc_service serve` command. Keep the existing mutual TLS settings. Use a private, available port. Enroll the agent and identify the current card first. The reader needs exclusive access and support for a warm reset. Both ends must support lease renewal.
+* **SIM Bank** lists free cards from all enabled banks. The portal shows the bank name and the slot Wire ID. If the slot has no Wire ID, the portal shows its position in the bank. You can reserve a known card before the bank connects. Registration requires an authenticated Remote SIM TCP or encrypted TCP session, a matching card report and a T=0 USIM. The listener accepts new slots without a restart or a separate slot list.
+* **PC/SC** lists identified cards in connected readers. Update and restart the [broker](PCSC_AGENT_LAB_EN.md#enroll-and-connect-the-agent) with the existing mutual TLS settings. The broker starts its VoWiFi worker automatically. The former `--vowifi` option is optional and has no effect. Enroll the agent and identify the current card. Identify the card again after a replacement or a reconnect. The reader needs exclusive access and support for a warm reset. Both ends must support lease renewal.
 
 Use a card that can perform USIM AKA and does not require PIN entry. A GSM-only SIM cannot complete IMS authentication. The worker checks the USIM service table before it uses the MNC length from EF_AD. If the card cannot supply this value, set the correct length in the subscription data for the current identity. A card label or a readable ICCID alone does not establish compatibility. The worker checks the profile against the assigned identity before it contacts the operator.
 
@@ -39,7 +33,7 @@ Use a card that can perform USIM AKA and does not require PIN entry. A GSM-only 
 4. Check the **IMS status** column. **Reading the SIM**, **Connecting to the ePDG**, **Authenticating the tunnel** and **Registering with IMS** are intermediate states. The worker sets **Registered** after a protected SIP 200 response with a valid lifetime. The service readiness note is a separate observation. The worker checks tunnel liveness without a SIM operation. It refreshes registration before expiry.
 5. Select **Disconnect** to request deregistration and close the local tunnel. Wait for **Idle** before you release the SIM. Closing a tunnel does not confirm immediate removal of the operator registration. The registration can remain until its expiry.
 
-If the worker reports **Failed**, check the specified stage. Check the slot list, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. If the operator requires an equipment identity (IMEI or IMEISV), registration stops. A virtual line has no equipment identity.
+If the worker reports **Failed**, check the specified stage. Check the slot connection, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. If the operator requires an equipment identity (IMEI or IMEISV), registration stops. A virtual line has no equipment identity.
 
 If the result is **Unknown**, check the operator session before another attempt. The service does not automatically retry an interrupted registration or an uncertain card command. Loss of the card, reader session or worker lease invalidates the session. A restore does not resume a live registration.
 

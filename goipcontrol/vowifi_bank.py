@@ -1,25 +1,19 @@
-"""Opt-in SMBT32 provider for a locally hosted virtual UE on an authenticated slot."""
+"""T=0 provider for a virtual UE on an authenticated Remote SIM bank slot."""
 
 import asyncio
-from functools import partial
-import json
 from secrets import randbelow, token_hex
-from threading import Thread
 
 from goipcore import sim_transport as wire
 from goipcore.card_transport import ATR, response_apdu
 
 from .vowifi_cards import Interrupted, Unavailable
-from .vowifi_worker import serve
 
 
 class Slot:
     """The reader runs on the listener loop. The synchronous caller is an IMS worker thread."""
 
-    def __init__(self, card, *, loop, relay, allowed):
-        if card['wire_id'] not in allowed:
-            raise Unavailable('This SIM Bank slot is not enabled for VoWiFi.')
-        self.card, self.loop, self.relay, self.allowed = card, loop, relay, allowed
+    def __init__(self, card, *, loop, relay):
+        self.card, self.loop, self.relay = card, loop, relay
         self.key = token_hex(16).encode()
         self.sequence = randbelow(2**30)
         self.session = None
@@ -65,9 +59,11 @@ class Slot:
 
     def valid(self):
         session = self.session
-        return (not self.invalid and self.card['wire_id'] in self.allowed
+        return (not self.invalid and session is not None
                 and self.relay.sessions.get((wire.BANK, self.card['wire_id'])) is session
-                and session is not None and session.vowifi is self and not session.writer.is_closing()
+                and session.connection_id == self.card['connection_id']
+                and session.generation == self.card['slot_generation']
+                and session.vowifi is self and not session.writer.is_closing() and not session.bank_update
                 and session.connection_id not in self.relay.routes and not session.bank_requires_registration)
 
     async def release(self):
@@ -91,9 +87,10 @@ class Slot:
             async with self.relay.lock:
                 s = self.relay.sessions.get((wire.BANK, self.card['wire_id']))
                 if (not s or s.connection_id != self.card['connection_id'] or s.generation != self.card['slot_generation']
-                        or s.connection_id in self.relay.routes or not s.smbt32 or s.vowifi or s.bank_update
+                        or s.connection_id in self.relay.routes or s.vowifi or s.bank_update
+                        or s.bank_requires_registration or s.writer.is_closing()
                         or s.mode not in ('tcp', 'tcp_rc4')):
-                    raise Unavailable('The admitted SMBT32 session is unavailable or busy.')
+                    raise Unavailable('The SIM Bank slot is offline or busy.')
                 self.session = s
                 s.vowifi = self
                 s.bank_reset_dispatched = True
@@ -163,29 +160,3 @@ class Slot:
                 output.extend(await take(count))
             remaining -= count
         raise Interrupted()
-
-
-async def watch(settings, relay, config, log):
-    """Provision the optional provider without dropping the other bank connections."""
-    worker = None
-    allowed = set()
-    factory = partial(Slot, loop=asyncio.get_running_loop(), relay=relay, allowed=allowed)
-    invalid = False
-    while True:
-        try:
-            ids = config.read_text() if config.is_file() else '[]'
-            slots = json.loads(ids)
-            if not isinstance(slots, list) or any(type(i) is not int or not 1 <= i < 2**32 for i in slots):
-                raise ValueError()
-            allowed.intersection_update(slots)
-            allowed.update(slots)
-            invalid = False
-        except (OSError, ValueError):
-            allowed.clear()
-            if not invalid:
-                log.error('Invalid VoWiFi bank slot configuration. Access to these slots is off.')
-            invalid = True
-        if allowed and (worker is None or not worker.is_alive()):
-            worker = Thread(target=serve, args=(settings, None, factory, allowed), name='vowifi-bank', daemon=True)
-            worker.start()
-        await asyncio.sleep(10)

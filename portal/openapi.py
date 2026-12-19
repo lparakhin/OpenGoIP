@@ -260,13 +260,16 @@ for action in ('create', 'assign', 'release', 'register', 'disconnect', 'delete'
         args['sim_id'] = string()
     wifi_ops.append({**request(args, tuple(args)), 'additionalProperties': False})
 operation('get', wifi, 'List virtual lines, free SIMs and IMS workers',
-          description='HTTPS administrators only. Does not contact cards or networks.')
+          description='HTTPS administrators only. Lists free SIMs from all banks, enabled SoftSIM profiles and '
+                      'identified cards in connected PC/SC readers. Does not contact cards or networks.')
 operation('post', wifi, 'Manage a VoWiFi line or request IMS registration', {'oneOf': wifi_ops},
           description='HTTPS administrators only. Assignment reserves a SIM. Only register queues an IMS session. '
                       'Disconnect stops the local tunnel. Refresh the list to check the operator result.')
-wifi_card = {'id': string(), 'label': string(), 'kind': string()}
+wifi_source_label = {'type': ['string', 'null'], 'description': 'Bank and slot or PC/SC agent and reader.'}
+wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label': wifi_source_label}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
              'sim_id': refid(), 'kind': refid(), 'label': refid(), 'state': string(),
+             'source_label': wifi_source_label,
              'reason': {'type': ['string', 'null']}, 'updated_at': {'type': 'string', 'format': 'date-time'},
              'available': {'type': 'boolean'}, 'worker': {'type': 'boolean'}}
 paths[wifi]['get']['responses']['200']['content']['application/json']['schema'] = request({

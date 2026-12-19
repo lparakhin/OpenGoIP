@@ -7,30 +7,54 @@ from portal.inventory import require_admin
 from portal.resources import APIError, audit
 
 from .binding_management import require_available_sim
+from .native_simbank import ASSIGNMENT_AVAILABILITY
 from .network_store import fingerprint, identity_stamp
+from .pcsc_store import RECENT
 
 ROOT = '/api/v1/vowifi-lines'
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
 ACTIONS = {'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
            'disconnect': set(), 'delete': set()}
-CARD = """
+CARD = f"""
 SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discovered,
        COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
        COALESCE(src.enabled,1)=1 AND s.enabled=1 AND
-       CASE WHEN src.kind='software_sim' THEN COALESCE(p.enabled,FALSE) ELSE TRUE END AS available,
+       CASE WHEN src.kind='software_sim' THEN COALESCE(p.enabled,FALSE)
+            WHEN src.kind='pcsc_reader' THEN a.id IS NOT NULL
+            ELSE sl.id IS NOT NULL AND COALESCE(bank.assignment_available,TRUE) END AS available,
        p.revision,p.credential_version,p.mnc_length,p.smsc,
        c.wire_id,n.connection_id,n.generation AS slot_generation,
        a.id AS agent,a.connection_epoch,r.id AS reader,r.card_epoch
 FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id
-LEFT JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id
+LEFT JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id AND p.removed_at IS NULL
 LEFT JOIN slots sl ON sl.id=s.slot_id
+LEFT JOIN ({ASSIGNMENT_AVAILABILITY}) bank ON bank.id=s.id
 LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1
 LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation
-  AND n.presence='present' AND n.power='on'
+  AND bank.slot_ready AND c.transport IN ('tcp','tcp_rc4')
 LEFT JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='present'
 LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
-  AND a.last_seen>clock_timestamp()-interval '12 seconds'
+  AND a.{RECENT}
 """
+# Keep display names out of the card fingerprint used during registration.
+INVENTORY = f"""
+SELECT card.*,d.name AS bank_name,sl.ordinal FROM ({CARD}) card
+LEFT JOIN slots sl ON sl.id=card.slot_id LEFT JOIN devices d ON d.id=sl.device_id
+ORDER BY card.kind,d.name,sl.ordinal,card.agent,card.reader,card.label,card.id
+"""
+CARD_SESSIONS = ' UNION ALL '.join(
+    f'SELECT sim_id FROM {table} WHERE ended_at IS NULL AND expires_at>clock_timestamp()'
+    for table in ('pcsc_leases', 'simbank_card_leases', 'softsim_sessions')
+)
+
+
+def source_label(card):
+    if card.get('bank_name'):
+        slot = card['wire_id'] or card['ordinal']
+        return f"{card['bank_name']} · Slot {slot}"
+    if card.get('agent'):
+        return f"{card['agent']} · {card['reader']}"
+    return None
 
 
 def registration_card(db, sim):
@@ -52,8 +76,9 @@ def ready_workers(db):
 def read(db, user):
     require_admin(user)
     workers = ready_workers(db)
-    cards = {r['id']: r for r in db.execute(CARD + ' ORDER BY s.label,s.id')}
-    busy = {r['sim_id'] for r in db.execute("SELECT sim_id FROM bindings WHERE desired_state<>'released'")}
+    cards = {r['id']: r for r in db.execute(INVENTORY)}
+    busy = {r['sim_id'] for r in db.execute("SELECT sim_id FROM bindings WHERE desired_state<>'released' "
+                                           "UNION ALL " + CARD_SESSIONS)}
     lines = []
     for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,'
                            "(lease_until<=clock_timestamp() OR (state='queued' AND updated_at<clock_timestamp()-"
@@ -65,9 +90,11 @@ def read(db, user):
             line['generation'] += 1
             line.update(state='unknown', reason='Worker heartbeat expired. Check the operator session.')
         kind = card.get('kind')
+        ready = card.get('available') and (kind != 'dbl_sim_bank' or card['connection_id'])
         lines.append(dict(line, updated_at=line['updated_at'].isoformat(), label=card.get('label'),
-                          kind=kind, worker=kind in workers, available=bool(card.get('available'))))
-    choices = [{'id': c['id'], 'label': c['label'], 'kind': c['kind']} for c in cards.values()
+                          source_label=source_label(card), kind=kind, worker=kind in workers, available=bool(ready)))
+    choices = [{'id': c['id'], 'label': c['label'], 'kind': c['kind'], 'source_label': source_label(c)}
+               for c in cards.values()
                if c['available'] and c['kind'] in KINDS and c['id'] not in busy]
     return {'items': lines, 'cards': choices, 'workers': sorted(workers)}
 
@@ -75,14 +102,12 @@ def read(db, user):
 def select_card(db, ident):
     card = db.execute(CARD + ' WHERE s.id=? FOR UPDATE OF s', (ident,)).fetchone()
     if not card or not card['available'] or card['kind'] not in KINDS:
-        raise APIError(409, 'Select an enabled SoftSIM, SIM Bank card or PC/SC card.')
+        raise APIError(409, 'Select an enabled SoftSIM, a SIM Bank card or an identified card in a connected PC/SC reader.')
     require_available_sim(db, card)
     if db.execute("SELECT 1 FROM bindings WHERE sim_id=? AND desired_state<>'released'", (ident,)).fetchone():
         raise APIError(409, 'Release the GoIP assignment first.')
-    for table in ('pcsc_leases', 'simbank_card_leases', 'softsim_sessions'):
-        if db.execute(f'SELECT 1 FROM {table} WHERE sim_id=? AND ended_at IS NULL AND expires_at>clock_timestamp()',
-                      (ident,)).fetchone():
-            raise APIError(409, 'The SIM still has a card session.')
+    if db.execute(f'SELECT 1 FROM ({CARD_SESSIONS}) active WHERE sim_id=?', (ident,)).fetchone():
+        raise APIError(409, 'The SIM still has a card session.')
     return card
 
 
