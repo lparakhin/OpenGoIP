@@ -14013,6 +14013,11 @@
                       "description": "",
                       "minLength": 1
                     },
+                    "reason": {
+                      "type": "string",
+                      "description": "Current failure or unknown outcome, independent of the page.",
+                      "minLength": 1
+                    },
                     "items": {
                       "type": "array",
                       "maxItems": 100,
@@ -14070,6 +14075,7 @@
                   },
                   "required": [
                     "state",
+                    "reason",
                     "items",
                     "total",
                     "first",
@@ -14209,7 +14215,7 @@
     "/api/v1/vowifi-lines/{id}/log.txt": {
       "get": {
         "summary": "Download the complete IMS log for the current VoWiFi assignment",
-        "description": "HTTPS administrators only. Streams all saved events as UTF-8 text in receipt order.",
+        "description": "HTTPS administrators only. Shows the current status and failure reason. Streams all saved events as UTF-8 text in receipt order.",
         "responses": {
           "200": {
             "description": "IMS log attachment",

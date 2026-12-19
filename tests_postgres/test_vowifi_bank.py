@@ -55,6 +55,34 @@ class BankSelection(unittest.TestCase):
             self.uicc.authenticate(bytes(16), bytes(16), ims=True)
         self.assertEqual(self.chip.transmit.call_args_list[-2].args[0], bytes.fromhex('00a4040c07') + ISIM)
 
+    def test_card_identity_reasons_are_specific_and_do_not_weaken_the_binding(self):
+        iccid, imsi = '8901000000000000801', '001010000000801'
+        expected = dict(iccid=iccid, imsi=imsi)
+        for saved, reason in ((dict(iccid=iccid, imsi=''), None), (dict(iccid='', imsi=imsi), None),
+                              (dict(iccid='', imsi=''), 'no SIM identity'),
+                              (dict(iccid=iccid+'0', imsi=imsi[:-1]+'2'), 'ICCID and IMSI mismatch')):
+            if reason:
+                with self.assertRaisesRegex(ProtocolError, reason):
+                    self.uicc.check_identity(saved, iccid, imsi)
+            else:
+                self.uicc.check_identity(saved, iccid, imsi)
+        with self.assertRaisesRegex(ProtocolError, 'Invalid IMSI digits'):
+            self.uicc.check_identity(expected, iccid, imsi[:-1]+'d')
+        self.assertIn('Invalid EF_IMSI', str(self.trace.events))
+        for secret in (iccid, imsi):
+            self.assertNotIn(secret, str(self.trace.events))
+        self.chip.transmit.assert_not_called()
+
+    def test_file_error_keeps_the_command_and_final_status_without_reply_bytes(self):
+        self.chip.transmit.side_effect = [b'\x61\2', b'private\x69\x82']
+        with self.assertRaisesRegex(ProtocolError, 'SELECT EF_IMSI returned SW 6982'):
+            self.uicc.read(0x6f07)
+        details = str(self.trace.events)
+        self.assertIn('SELECT EF_IMSI · SW 6102', details)
+        self.assertIn('GET RESPONSE · SELECT EF_IMSI · SW 6982', details)
+        self.assertNotIn('private', details)
+        self.assertEqual(self.chip.transmit.call_count, 2)
+
     def test_short_select_is_limited_to_bank_mf_and_permitted_applications(self):
         other = CardChannel(self.chip)
         other.reset()

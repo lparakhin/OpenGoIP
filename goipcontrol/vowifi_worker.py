@@ -3,7 +3,7 @@
 from contextlib import contextmanager, suppress
 import logging
 from threading import Event, Thread
-from time import monotonic, sleep
+from time import monotonic, monotonic_ns, sleep
 
 import psycopg
 from cryptography.exceptions import InvalidSignature
@@ -88,15 +88,43 @@ def checkpoint(settings, line, state, reason=None):
     line['trace'].events.clear()
 
 
-def finish(settings, line, outcome, reason):
+def trace_bank_report(db, line):
+    """Compare the last report on this connection with the assignment, never with a later slot owner."""
+    card = line['card']
+    row = db.execute("SELECT observed_at,iccid,imsi FROM simbank_native_slots "
+                     "WHERE slot_id=? AND generation=? AND connection_id=?",
+                     (card['slot_id'], card['slot_generation'], card['connection_id'])).fetchone()
+    trace = line['trace']
+    if not row:
+        trace.event('no_bank_report')
+        return
+    trace.bank_report(row['observed_at'])
+    for field in ('iccid', 'imsi'):
+        reported, saved = row[field] or '', card[field] or ''
+        if not reported:
+            result = 'Not reported'
+        elif not saved:
+            result = 'Not in assignment'
+        else:
+            result = 'Match' if reported == saved else 'Mismatch'
+        trace.identity_check(field.upper(), result, len(saved), len(reported), source='Bank')
+
+
+def finish(settings, line, outcome, reason, *, stage=None, elapsed=0):
     with Connection(settings) as db, db.raw.transaction():
         # An expired worker must leave the line and its log to the expiry handler.
         updated = db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),"
                              "state=CASE WHEN state='stopping' THEN 'idle' ELSE ? END,"
                              "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1 "
-                             "WHERE id=? AND owner=? AND lease_until>clock_timestamp()",
-                             (outcome, reason, line['id'], line['owner']))
-        if updated.rowcount:
+                             "WHERE id=? AND owner=? AND lease_until>clock_timestamp() RETURNING state",
+                             (outcome, reason, line['id'], line['owner'])).fetchone()
+        if updated:
+            if updated['state'] == 'idle':
+                line['trace'].event('interrupted')
+            elif stage:
+                if stage == 'card' and line['card']['kind'] == 'dbl_sim_bank':
+                    trace_bank_report(db, line)
+                line['trace'].stopped(stage, outcome, reason, elapsed)
             append_events(db, line)
     line['trace'].events.clear()
 
@@ -231,12 +259,13 @@ class RecoveryLimit(ProtocolError):
 
 
 def run(settings, line, broker, bank):
+    started = monotonic_ns()
     session = None
     outcome = 'failed'
-    interrupted = False
     trace = line['trace']
     trace.event('card')
     try:
+        trace.source(line['card']['kind'], line['card'].get('wire_id'))
         checkpoint(settings, line, 'card')
         with channel(settings, line, broker, bank) as card:
             session = Registration(settings, line, card)
@@ -257,9 +286,10 @@ def run(settings, line, broker, bank):
         reason = FAILURES[stage]
         if stage in ('aka', 'registering', 'registered'):
             outcome = 'unknown'
-        interrupted = isinstance(error, Interrupted)
-    trace.event('interrupted' if interrupted else outcome)
-    finish(settings, line, outcome, reason)
+        if isinstance(error, Interrupted):
+            reason = 'The session stopped. Check the SIM source, reservation and worker lease.'
+    finish(settings, line, outcome, reason, stage=session.state if session else 'card',
+           elapsed=monotonic_ns() - started)
 
 
 def serve(settings, broker=None, bank=None, *, stop=None):

@@ -295,11 +295,14 @@ operation('get', wifi_log, 'Read the IMS log for the current VoWiFi assignment',
 wifi_event = request({'at': string(format='date-time'), 'attempt': {'type': 'integer', 'minimum': 1},
                       'stage': string(), 'detail': string()}, ('at', 'attempt', 'stage', 'detail'))
 paths[wifi_log]['get']['responses']['200']['content']['application/json']['schema'] = request(
-    {'state': string(), 'items': {'type': 'array', 'maxItems': 100, 'items': wifi_event},
+    {'state': string(), 'reason': {'type': ['string', 'null'],
+                                   'description': 'Current failure or unknown outcome, independent of the page.'},
+     'items': {'type': 'array', 'maxItems': 100, 'items': wifi_event},
      **{k: {'type': 'integer', 'minimum': 0} for k in ('total', 'first', 'last', 'skipped')}},
-    ('state', 'items', 'total', 'first', 'last', 'skipped'))
+    ('state', 'reason', 'items', 'total', 'first', 'last', 'skipped'))
 operation('get', wifi_log + '.txt', 'Download the complete IMS log for the current VoWiFi assignment',
-          description='HTTPS administrators only. Streams all saved events as UTF-8 text in receipt order.')
+          description='HTTPS administrators only. Shows the current status and failure reason. '
+                      'Streams all saved events as UTF-8 text in receipt order.')
 paths[wifi_log + '.txt']['get']['responses']['200'] = {
     'description': 'IMS log attachment', 'content': {'text/plain': {'schema': {'type': 'string'}}}}
 

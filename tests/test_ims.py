@@ -815,6 +815,18 @@ class NativeTests(unittest.TestCase):
         registrar.update_event(headers, xml(registrar.security.server, 'terminated'))
         self.assertFalse(registrar.registered)
 
+    def test_ike_error_preserves_a_valid_eap_result_without_accepting_success(self):
+        for raw, result in ((b'\4\1\0\4', 'Failure'), (b'\3\1\0\4', 'Success'),
+                            (b'\4\1\0\5', None), (b'\4\1\0\4private', None)):
+            trace = Trace(1)
+            items = {ike.NOTIFY: [bytes.fromhex('01002af9')], ike.EAP: [raw]}
+            with self.assertRaisesRegex(ProtocolError, 'access type restriction'):
+                ike.notices(items, trace, 'IKE_AUTH', challenge=True)
+            self.assertIn('Notify 11001 (RAT_TYPE_NOT_ALLOWED)', str(trace.events))
+            self.assertEqual([e['detail'] for e in trace.events if e['stage'] == 'EAP'],
+                             [result] if result else [])
+            self.assertNotIn('private', str(trace.events))
+
     def test_ims_trace_records_notify_types_without_data(self):
         trace = Trace(1)
         notices = [ike.notify(code, b'private data')[1] for code in (14, 16430)]

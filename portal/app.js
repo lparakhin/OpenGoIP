@@ -164,7 +164,15 @@ function lineRegistration(record){
   return record.gsm_state;
 }
 
+function savedIdentifier(record,key){
+  return ['iccid','imsi','phone'].includes(key)&&record?.saved_identifiers?.includes(key);
+}
 function cell(key,value,record=null){
+  if(savedIdentifier(record,key))return esc(value)+'<br><small>Saved in inventory</small>';
+  if(key==='identified'&&Array.isArray(record?.saved_identifiers)){
+    const read=['iccid','imsi'].filter(field=>record[field]&&!savedIdentifier(record,field));
+    return read.length===2?'ICCID and IMSI':read.length?read[0].toUpperCase()+' only':'None';
+  }
   if(key==='forward_failed'&&value)return '<span class="badge bad">Could not queue forwarding to one or more Telegram chats.</span>';
   if(key==='gsm_state'&&record)value=lineRegistration(record);
   if(key==='serving_operator'&&record?.roaming_badge){
@@ -1366,6 +1374,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
         checked:record.pdp_observed_at?date(record.pdp_observed_at,true):null}:undefined,
       values:columns.map(col=>
       col.name==='gsm_state'?lineRegistration(record):
+      savedIdentifier(record,col.name)?record[col.name]+' · Saved in inventory':
       col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
       selection&&col.name==='transport_state'?deviceConnection(record):
       selection&&record['reported_'+col.name]?record['reported_'+col.name]:
@@ -1652,6 +1661,7 @@ function imsLog(line){
       <div class="head-actions"><button type="button" data-refresh>Refresh</button>
         <button type="button" data-download class="primary" disabled>Download TXT</button></div>
     </div>
+    <div class="ims-reason" hidden><strong>Current issue</strong><span></span></div>
     <div class="ims-pages">
       <span class="muted" role="status">Loading events…</span>
       <div class="head-actions" hidden>
@@ -1662,6 +1672,7 @@ function imsLog(line){
     <div class="ims-events" tabindex="0" role="region" aria-label="IMS events" hidden></div>
   </section>`);
   const root=$('.ims-log'),dialog=$('#modal'),events=root.querySelector('.ims-events');
+  const issue=root.querySelector('.ims-reason');
   const refresh=root.querySelector('[data-refresh]'),download=root.querySelector('[data-download]');
   const note=root.querySelector('[role="status"]');
   const older=root.querySelector('[data-older]'),newer=root.querySelector('[data-newer]');
@@ -1683,10 +1694,13 @@ function imsLog(line){
     try{
       const page=await api(path+cursor,{cache:'no-store'});
       if(!root.isConnected||!dialog.open)return;
-      const {items,state,total,skipped=0}=page;
+      const {items,state,total,reason,skipped=0}=page;
       const status=wifiStates[state]||'Unknown';
       root.querySelector('[data-state]').innerHTML=badge(state,status);
+      issue.hidden=!reason;
+      issue.querySelector('span').textContent=reason||'';
       note.textContent=items.length?`Events ${page.first-skipped}–${page.last-skipped} of ${total} · TXT includes all events.`:
+        reason?'No events were saved for this assignment.':
         'No IMS events yet. Events appear when the worker starts a new registration.';
       if(!auto||page.first!==first||page.last!==last){
         const rows=items.map(e=>({...e,time:new Date(e.at).toISOString()}));
@@ -1704,7 +1718,7 @@ function imsLog(line){
       newer.disabled=last>=skipped+total;
       older.parentElement.hidden=older.disabled&&newer.disabled;
       refresh.textContent=cursor?'Latest':'Refresh';
-      download.disabled=!total;
+      download.disabled=!total&&!reason;
       if(!cursor&&['queued','card','ike','aka','registering','stopping','waiting'].includes(state)){
         timer=setTimeout(()=>{
           if(events.scrollHeight-events.clientHeight-events.scrollTop<20)loadLog('',true);

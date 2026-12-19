@@ -1,5 +1,7 @@
 # Development stage status
 
+The [IMS log](VOWIFI_EN.md#check-the-sim-identity-before-dns) separates the current line issue, the card file results and the last SIM Bank report. The slot inventory marks saved identifiers. A mismatch with the assignment still stops registration before DNS.
+
 The [IMS log](VOWIFI_EN.md#check-eap-aka-timing-and-results) separates card processing, Challenge response preparation and ePDG reply time. The SIM Bank worker prepares the USIM on its reserved channel before IKE. Live timing and operator acceptance remain open.
 
 The [IMS worker](VOWIFI_EN.md#epdg-authentication-mode) uses step18 interoperability mode for all operators by default. It checks certificate signatures when supplied. It requires the final EAP-MSK proof for the original responder identity before IPsec setup. Administrators can require certificate authentication before EAP.
