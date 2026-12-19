@@ -19,7 +19,8 @@ from .device_networks import parse_ipv4
 ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration')
 REVEAL_ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration/reveal')
 CREDENTIALS = (
-    'SELECT c.*,d.host AS device_host FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
+    "SELECT c.*,d.host AS device_host,c.last_seen<clock_timestamp()-interval '60 seconds' AS was_offline "
+    'FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
     'WHERE d.enabled=1 '
 )
 

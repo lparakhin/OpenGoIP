@@ -306,6 +306,16 @@ operation('get', wifi_log + '.txt', 'Download the complete IMS log for the curre
 paths[wifi_log + '.txt']['get']['responses']['200'] = {
     'description': 'IMS log attachment', 'content': {'text/plain': {'schema': {'type': 'string'}}}}
 
+device_restart = '/api/v1/devices/{id}/restart'
+operation('post', device_restart, 'Restart an entire GoIP gateway or SIM Bank',
+          {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
+          description='HTTPS administrators only. Interrupts all lines or slots on the selected device. '
+                      'Sends one restart via Remote SIM or a unique gateway SMS Server endpoint. '
+                      'Follow the returned job for reconnection. SIM assignments are preserved.')
+paths[device_restart]['post']['responses']['202'] = {
+    'description': 'The device restart is queued.',
+    'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
+}
 restart_path = '/api/v1/lines/{id}/restart'
 operation('post', restart_path, 'Restart one GoIP modem',
           {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},

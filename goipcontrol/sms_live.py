@@ -202,7 +202,7 @@ class NativeSms:
                 'SELECT p.*,j.kind,j.target_id FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.job_id=?',
                 (lease.job_id,),
             ).fetchone()
-            if plan['kind'] == 'line.restart':
+            if plan['kind'] in ('line.restart', 'device.restart'):
                 if prepared := line_restart.prepare(db, lease, self.key):
                     entry, packet = prepared
                     outgoing.append((packet, (entry['host'], entry['port'])))

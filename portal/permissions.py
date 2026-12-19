@@ -7,6 +7,7 @@ JOB_TARGETS = {
     'ussd.start': 'ussd',
     'remote.open': 'remotes',
     'device.reboot': 'devices',
+    'device.restart': 'devices',
     'device.config_backup': 'devices',
     'activity.call': 'lines',
     'call.dial': 'calls',

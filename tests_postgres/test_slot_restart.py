@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import remote_sim_listener, slot_restart
+from goipcontrol import line_restart, remote_sim_listener, slot_restart
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcore import sim_transport as wire
@@ -54,6 +54,11 @@ class SlotRestarts(PostgresCase):
 
     def test_requires_confirmation_admin_and_connected_slot(self):
         self.seed_user('operator', 'operator')
+        self.check_permissions()
+        self.path = '/api/v1/devices/' + self.bank + '/restart'
+        self.check_permissions()
+
+    def check_permissions(self):
         with self.client() as operator:
             headers = {**self.login(operator, 'operator'), 'Idempotency-Key': 'denied'}
             self.assertEqual(operator.post(self.path, json={'confirm': True}, headers=headers).status_code, 403)
@@ -82,6 +87,7 @@ class SlotRestarts(PostgresCase):
         self.relay = listener.relay
         self.peers = {}
         async with await asyncio.start_server(lambda r, w: listener.handle(r, w, self.mode), '127.0.0.1', 0) as server:
+            self.address = server.sockets[0].getsockname()
             try:
                 for ident in (101, 102):
                     reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
@@ -111,6 +117,63 @@ class SlotRestarts(PostgresCase):
             data, = wire.EncryptedFrames(CIPHER).feed(data)
         frame = wire.SignedFrame.decode(data)
         self.assertEqual((frame.wire_id, frame.source_role, frame.command, frame.payload), (102, wire.MODULE, 50, b''))
+
+    def test_one_machine_restart_for_whole_bank(self):
+        self.path = '/api/v1/devices/' + self.bank + '/restart'
+        for mode in ('tcp', 'tcp_rc4'):
+            self.exercise(mode, self.whole_bank)
+
+    def test_bank_checks_calls_on_bound_lines_and_preserves_bindings(self):
+        self.path = '/api/v1/devices/' + self.bank + '/restart'
+        self.exercise('tcp', self.assigned_bank)
+
+    async def assigned_bank(self):
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('gw','GoIP','gateway',1,now()::text)")
+            db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES('l','gw',1,'gw.1')")
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('b','sample','l',now()::text)")
+            db.execute("INSERT INTO calls(id,line_id,destination,duration_seconds,status) VALUES('c','l','123',5,'waiting')")
+            self.restart(409)
+            db.execute("UPDATE calls SET status='cancelled' WHERE id='c'")
+            ident = self.restart()
+            lease, entry, packet = line_restart.next_remote(self.relay, KEY)
+            self.assertEqual(lease.job_id, ident)
+            self.assertIsNone(line_restart.send_tcp(self.relay, entry, packet))
+            self.assertEqual(await asyncio.wait_for(self.peers[101][0].readexactly(12), 4),
+                             bytes.fromhex('78562143650000003c000000'))
+            self.assertEqual(db.execute("SELECT desired_state,generation FROM bindings WHERE id='b'").fetchone(),
+                             {'desired_state': 'bound', 'generation': 1})
+
+    async def whole_bank(self):
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state) VALUES('line','IMS','sample','queued')")
+            self.restart(409)
+            db.execute("DELETE FROM vowifi_lines WHERE id='line'")
+        ident = self.restart(idem=self.mode)
+        self.assertEqual(self.restart(idem=self.mode), ident)
+        self.restart(409)
+        lease, entry, packet = line_restart.next_remote(self.relay, KEY)
+        self.assertEqual((lease.job_id, entry['wire_id']), (ident, 101))
+        self.assertIsNone(line_restart.send_tcp(self.relay, entry, packet))
+        expected = self.encode(bytes.fromhex('78562143650000003c000000'))
+        self.assertEqual(await asyncio.wait_for(self.peers[101][0].readexactly(len(expected)), 4), expected)
+        await self.echo(102)
+        await self.echo(101)
+        self.assertIsNone(line_restart.next_remote(self.relay, KEY))
+        self.assertEqual(self.admin.get('/api/v1/jobs/' + ident).json()['status'], 'dispatching')
+        for port in (101, 102):
+            reader, writer = self.peers[port]
+            writer.close()
+            await writer.wait_closed()
+            await asyncio.wait_for(reader.read(), 4)
+            reader, writer = await asyncio.open_connection(*self.address)
+            self.peers[port] = reader, writer
+            writer.write(self.packet(port))
+            reply = self.encode(wire.ControlFrame(port, 92).encode()) + self.packet(port)
+            self.assertEqual(await asyncio.wait_for(reader.readexactly(len(reply)), 4), reply)
+            record = self.admin.get('/api/v1/jobs/' + ident).json()
+            self.assertEqual((record['kind'], record['target_id']), ('device.restart', self.bank))
+            self.assertEqual(record['status'], 'dispatching' if port == 101 else 'succeeded', record)
 
     def test_one_reset_on_plain_and_encrypted_tcp(self):
         for mode in ('tcp', 'tcp_rc4'):

@@ -1,4 +1,4 @@
-"""One administrator request, one line, one authenticated transport and at most one send."""
+"""One administrator request, one restart target and at most one send."""
 
 import asyncio
 import json
@@ -11,30 +11,36 @@ from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
 
-from . import gateway_registration, jobs, remote_sim_registration
+from . import device_restart, gateway_registration, jobs, remote_sim_registration
 from .network_store import fingerprint
 
 
 LOG = logging.getLogger(__name__)
-ROUTE = re.compile(r'/api/v1/(lines|slots)/([^/]+)/restart')
-ACK = re.compile(rb'(svr_reboot_module) ([1-9][0-9]{0,9}) ok|ERROR ([1-9][0-9]{0,9}) PasswordError')
+ROUTE = re.compile(r'/api/v1/(devices|lines|slots)/([^/]+)/restart')
+ACK = re.compile(rb'(svr_reboot_module|svr_reboot_dev) ([1-9][0-9]{0,9}) ok|ERROR ([1-9][0-9]{0,9}) PasswordError')
+SMS_VERB = {'line.restart': b'svr_reboot_module', 'device.restart': b'svr_reboot_dev'}
 ACTIVE = (
     " FROM line_restarts r JOIN jobs j ON j.id=r.job_id JOIN job_attempts a ON a.job_id=j.id "
-    "WHERE j.kind='line.restart' AND j.status='dispatching' AND a.phase='dispatching' AND a.lease_until>clock_timestamp() "
+    "WHERE j.status='dispatching' AND a.phase='dispatching' AND a.lease_until>clock_timestamp() "
 )
-CHANGED = 'The gateway connection changed. No restart was sent.'
+CHANGED = 'The device connection changed. No restart was sent.'
 
 
-def endpoint(db, line_id):
+def endpoint(db, target_id, *, whole=False):
+    if whole and (bank := device_restart.bank_endpoint(db, target_id)):
+        return 'sim_native', bank
     # The session belongs to the module independently of its SIM route and cellular registration.
+    target = 'l.device_id' if whole else 'l.id'
     remote = db.execute(
         'SELECT c.*,host(c.module_peer_ip) AS host,c.module_peer_port AS port,l.wire_id AS line_wire,'
         'd.firmware,d.model,d.profile_id FROM lines l JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
         'JOIN remote_sim_credentials c ON c.device_id=l.device_id AND c.ordinal=l.ordinal '
-        "WHERE l.id=? AND c.role=2 AND c.module_peer_port IS NOT NULL AND "
+        f"WHERE {target}=? AND d.kind='gateway' AND l.ordinal BETWEEN 1 AND d.capacity "
+        "AND c.role=2 AND c.module_peer_port IS NOT NULL AND "
         "c.last_seen>clock_timestamp()-interval '60 seconds' "
         "AND (c.transport IN ('udp','udp_rc4') OR c.tcp_connection_id IS NOT NULL) "
-        'AND device_source_allowed(c.device_id,c.source_ip,host(c.module_peer_ip))', (line_id,),
+        'AND device_source_allowed(c.device_id,c.source_ip,host(c.module_peer_ip)) '
+        'ORDER BY (c.tcp_connection_id IS NULL),l.ordinal LIMIT 1', (target_id,),
     ).fetchone()
     if remote:
         return 'sim_native', remote
@@ -43,12 +49,13 @@ def endpoint(db, line_id):
         'SELECT c.*,host(c.peer_ip) AS host,c.peer_port AS port,l.wire_id AS line_wire,'
         'd.firmware,d.model,d.profile_id FROM lines l JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
         'JOIN gateway_credentials c ON c.device_id=l.device_id AND c.line=l.ordinal '
-        "WHERE l.id=? AND c.protocol='sms' AND c.peer_port IS NOT NULL "
+        f"WHERE {target}=? AND d.kind='gateway' AND l.ordinal BETWEEN 1 AND d.capacity "
+        "AND c.protocol='sms' AND c.peer_port IS NOT NULL "
         "AND c.last_seen>clock_timestamp()-interval '60 seconds' "
         'AND device_source_allowed(c.device_id,c.source_ip,host(c.peer_ip)) '
         "AND NOT EXISTS (SELECT 1 FROM gateway_credentials other WHERE other.protocol='sms' "
         'AND other.generation<>c.generation AND other.peer_ip=c.peer_ip AND other.peer_port=c.peer_port '
-        "AND other.last_seen>clock_timestamp()-interval '60 seconds')", (line_id,),
+        "AND other.last_seen>clock_timestamp()-interval '60 seconds') ORDER BY l.ordinal LIMIT 1", (target_id,),
     ).fetchone()
     return 'sms_native', sms
 
@@ -59,37 +66,22 @@ def destination(entry):
                         entry.get('transport'), entry.get('tcp_connection_id')])
 
 
-def busy(db, line_id, exclude=''):
-    return db.execute(
-        'SELECT 1 FROM lines l WHERE l.id=? AND ('
-        "EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=l.device_id AND a.job_id<>? "
-        "AND a.phase IN ('claimed','dispatching')) OR "
-        "EXISTS (SELECT 1 FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE p.line_id=l.id "
-        "AND j.status='queued' AND j.id<>?) OR "
-        'EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=l.device_id AND c.ordinal=l.ordinal '
-        "AND c.module_busy AND c.last_seen>clock_timestamp()-interval '60 seconds') OR "
-        "EXISTS (SELECT 1 FROM calls c WHERE c.line_id=l.id AND (c.status IN ('queued','checking','waiting') "
-        'OR c.reserve_until>clock_timestamp())) OR '
-        'EXISTS (SELECT 1 FROM activity_calls c WHERE c.line_id=l.id AND c.closed_at IS NULL) OR '
-        'EXISTS (SELECT 1 FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL) OR '
-        'EXISTS (SELECT 1 FROM line_registration_checks x WHERE x.line_id=l.id AND x.lease_until>clock_timestamp()) OR '
-        'EXISTS (SELECT 1 FROM line_pdp_defaults x WHERE x.line_id=l.id AND x.lease_until>clock_timestamp()))',
-        (line_id, exclude, exclude),
-    ).fetchone()
-
-
-def queue_line(db, actor, line_id):
-    if busy(db, line_id):
+def queue_restart(db, actor, target_id, *, whole):
+    if not whole and device_restart.lines_busy(db, target_id):
         raise APIError(409, 'A call or another operation is in progress. Try again when the line is idle.')
-    mode, entry = endpoint(db, line_id)
+    mode, entry = endpoint(db, target_id, whole=whole)
     if not entry:
+        if whole:
+            raise APIError(409, 'Connect the device to Remote SIM or register a unique gateway SMS Server endpoint.')
         raise APIError(409, 'No active Remote SIM connection or unique SMS Server endpoint for this line.')
-    ident = job(db, actor, 'line.restart', line_id, {})
+    kind = 'device.restart' if whole else 'line.restart'
+    payload = {'snapshot': device_restart.snapshot(db, target_id)} if whole else {}
+    ident = job(db, actor, kind, target_id, payload)
     jobs.queue_in_transaction(db, ident, mode)
     db.execute('INSERT INTO line_restarts(job_id,generation,destination,native_id) '
                "VALUES(?,?,?,CASE WHEN ? THEN nextval('sms_lab_native_id') END)",
                (ident, entry['generation'], destination(entry), mode == 'sms_native'))
-    audit(db, actor, 'line.restart', line_id, mode)
+    audit(db, actor, kind, target_id, mode)
     return ident
 
 
@@ -112,8 +104,10 @@ def write(db, user, resource, target_id, body, idem):
         if saved:
             return json.loads(saved['response'])
         try:
-            enqueue = slot_restart.enqueue if resource == 'slots' else queue_line
-            ident = enqueue(db, actor, target_id)
+            if resource == 'slots':
+                ident = slot_restart.enqueue(db, actor, target_id)
+            else:
+                ident = queue_restart(db, actor, target_id, whole=resource == 'devices')
         except jobs.QueueError as error:
             raise APIError(409, str(error)) from error
         result = {'job_id': ident}
@@ -132,43 +126,55 @@ def prepare(db, lease, key):
     with db.write_transaction():
         jobs.active_attempt(db, lease, ('claimed',))
         plan = db.execute(
-            "SELECT p.line_id,p.execution_mode,r.*,r.requested_at>clock_timestamp()-interval '20 seconds' AS fresh "
-            'FROM job_plans p JOIN line_restarts r USING(job_id) WHERE p.job_id=?', (lease.job_id,),
+            "SELECT j.kind,j.target_id,p.execution_mode,r.*,r.requested_at>clock_timestamp()-interval '20 seconds' AS fresh "
+            'FROM job_plans p JOIN line_restarts r USING(job_id) JOIN jobs j ON j.id=p.job_id WHERE p.job_id=?',
+            (lease.job_id,),
         ).fetchone()
-        mode, entry = endpoint(db, plan['line_id'])
+        whole = plan['kind'] == 'device.restart'
+        mode, entry = endpoint(db, plan['target_id'], whole=whole)
         if not plan['fresh'] or not entry or mode != plan['execution_mode'] or destination(entry) != plan['destination']:
             finish(db, lease.attempt_id, lease.job_id, 'failed', CHANGED)
             return None
-        if busy(db, plan['line_id'], lease.job_id):
+        if not whole and device_restart.lines_busy(db, plan['target_id'], lease.job_id):
             finish(db, lease.attempt_id, lease.job_id, 'failed', 'The line became busy. No restart was sent.')
             return None
         try:
             if mode == 'sms_native':
                 password = sms_wire.token(gateway_registration.decrypt(key, entry))
-                packet = b' '.join((b'svr_reboot_module', sms_wire.number(plan['native_id']), password))
+                packet = b' '.join((SMS_VERB[plan['kind']], sms_wire.number(plan['native_id']), password))
             else:
-                packet = wire.ControlFrame(entry['wire_id'], wire.MODULE_RESTART).encode()
+                packet = (wire.machine_restart(entry['wire_id']) if whole else
+                          wire.ControlFrame(entry['wire_id'], wire.MODULE_RESTART).encode())
                 if entry['transport'].startswith('udp'):
                     _, cipher = remote_sim_registration.decrypt(key, entry)
                     packet = wire.encode_transport(packet, entry['transport'], cipher)
         except (ValueError, InvalidTag):
-            finish(db, lease.attempt_id, lease.job_id, 'failed', 'Check the line credentials. No restart was sent.')
+            finish(db, lease.attempt_id, lease.job_id, 'failed', 'Check the device credentials. No restart was sent.')
             return None
         if not jobs.start_attempt(db, lease):
             return None
         path = 'Remote SIM' if mode == 'sim_native' else 'SMS Server'
+        if whole and entry.get('tcp_connection_id'):
+            previous = device_restart.connections(db, plan['target_id'])
+            db.execute('UPDATE line_restarts SET previous_connections=? WHERE job_id=?',
+                       (list(previous.values()), lease.job_id))
+        entry['whole_device'] = whole
+        evidence = 'device to reconnect' if whole else 'module to report startup or reconnect'
         db.execute('UPDATE jobs SET reason=? WHERE id=?',
-                   (f'Restarting via {path}. Waiting for the module to report startup or reconnect.', lease.job_id))
+                   (f'Restarting via {path}. Waiting for the {evidence}.', lease.job_id))
         return entry, packet
 
 
 def acknowledge(db, match, peer):
     native_id = int(match[2] or match[3])
-    pending = db.execute('SELECT r.*,a.id AS attempt,j.target_id' + ACTIVE + 'AND r.native_id=?',
+    pending = db.execute('SELECT r.*,a.id AS attempt,j.target_id,j.kind' + ACTIVE + 'AND r.native_id=?',
                          (native_id,)).fetchone()
     if not pending or pending['acknowledged_at']:
         return False
-    mode, entry = endpoint(db, pending['target_id'])
+    if match[1] and match[1] != SMS_VERB[pending['kind']]:
+        return False
+    whole = pending['kind'] == 'device.restart'
+    mode, entry = endpoint(db, pending['target_id'], whole=whole)
     if (mode != 'sms_native' or not entry or (entry['host'], entry['port']) != peer
             or destination(entry) != pending['destination']):
         return False
@@ -176,14 +182,16 @@ def acknowledge(db, match, peer):
         finish(db, pending['attempt'], pending['job_id'], 'failed', 'The gateway rejected the SMS Server password.')
     else:
         db.execute('UPDATE line_restarts SET acknowledged_at=clock_timestamp() WHERE job_id=?', (pending['job_id'],))
-        db.execute("UPDATE jobs SET reason='The gateway accepted the restart. Waiting for the line to reconnect.' "
-                   'WHERE id=?', (pending['job_id'],))
+        target = 'device' if whole else 'line'
+        db.execute('UPDATE jobs SET reason=? WHERE id=?',
+                   (f'The gateway accepted the restart. Waiting for the {target} to reconnect.', pending['job_id']))
     return True
 
 
 def observe(db, generation, event):
     """Only authenticated startup or a down/up transition is evidence. A1 and SMS ACK are insufficient."""
-    pending = db.execute('SELECT r.*,a.id AS attempt' + ACTIVE + 'AND r.generation=?', (generation,)).fetchone()
+    pending = db.execute('SELECT r.*,a.id AS attempt' + ACTIVE + "AND j.kind='line.restart' AND r.generation=?",
+                         (generation,)).fetchone()
     if not pending or (pending['native_id'] is not None and not pending['acknowledged_at']):
         return
     if event == 'down' and not pending['offline_at']:
@@ -199,10 +207,13 @@ def observe(db, generation, event):
 def next_remote(relay, key):
     with relay.connect(relay.settings) as db:
         item = db.execute(
-            "SELECT j.id FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE j.kind='line.restart' "
+            "SELECT j.id,j.kind FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE j.kind IN ('line.restart','device.restart') "
             "AND j.status='queued' AND p.execution_mode='sim_native' ORDER BY j._row_order LIMIT 1"
         ).fetchone()
-    if item and (lease := relay.queue.claim(relay.worker, 90, job_id=item['id'], mode='sim_native')):
+    if not item:
+        return None
+    seconds = 180 if item['kind'] == 'device.restart' else 90
+    if lease := relay.queue.claim(relay.worker, seconds, job_id=item['id'], mode='sim_native'):
         with relay.connect(relay.settings) as db:
             if prepared := prepare(db, lease, key):
                 return lease, *prepared
@@ -216,14 +227,19 @@ def not_sent(relay, lease, reason):
 
 
 def send_tcp(relay, entry, packet):
-    session = relay.sessions.get((wire.MODULE, entry['wire_id']))
+    session = relay.sessions.get((entry['role'], entry['wire_id']))
     if (not session or session.generation != entry['generation']
             or session.connection_id != entry['tcp_connection_id']):
         return CHANGED
-    route = relay.routes.get(session.connection_id)
-    if route and (route.bank_card_pending or route.peer_pending or route.bank_reset_since is not None
-                  or route.restart_after_peer or (route.reset_task and not route.reset_task.done())):
-        return 'The SIM is busy. No restart was sent.'
+    sessions = (session,)
+    if entry['whole_device']:
+        sessions = (s for s in relay.sessions.values() if s.device_id == session.device_id)
+    for peer in sessions:
+        route = relay.routes.get(peer.connection_id)
+        if peer.vowifi or peer.bank_update or (route and (
+                route.bank_card_pending or route.peer_pending or route.bank_reset_since is not None
+                or route.restart_after_peer or (route.reset_task and not route.reset_task.done()))):
+            return 'The SIM is busy. No restart was sent.'
     return None if session.send(packet) else CHANGED
 
 
@@ -242,4 +258,4 @@ async def remote_worker(relay, key, listeners):
             if reason := send_tcp(relay, entry, packet):
                 await asyncio.to_thread(not_sent, relay, lease, reason)
         except Exception as error:
-            LOG.error('Line restart worker failed (%s)', type(error).__name__)
+            LOG.error('Restart worker failed (%s)', type(error).__name__)

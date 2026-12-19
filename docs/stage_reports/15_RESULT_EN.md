@@ -2,6 +2,18 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restart a gateway or SIM Bank
+
+Scheduler 1.21 [machine_reboot](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler/functions/0804ff77_machine_reboot.c) selects one client for the device and sends C60 with auxiliary value zero. The [G1](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c8b4_FUN_0000c8b4.c#L121), [GS](../../research/firmware_analysis/results/gs_smb_module/annotated/0001306c_handle_net_msg.c#L117) and [GST](../../research/firmware_analysis/results/gst_smb_module/annotated/0000d0d4_FUN_0000d0d4.c#L107) handlers send MACHINERB. The [SMBT32 receiver](../../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L180) calls [machine reboot](../../research/firmware_analysis/results/smb_sim/annotated/00010068_FUN_00010068.c#L18). The [gateway SMS handler](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L558) acknowledges `svr_reboot_dev` before restart.
+
+| Requirement | Evidence and verification |
+|---|---|
+| INV-02, INV-03, SIM-08 | [Migration 071](../../goipcontrol/migrations/071_device_restart.sql) and [device checks](../../goipcontrol/device_restart.py). With `tests_postgres` on the Python path, `python -m unittest -v test_line_restart test_slot_restart` checks G610 and M26 profiles, a four-line gateway, two simultaneous connections to a 32-slot bank, plain and encrypted transports, busy lines and preservation of assignments. |
+| IAM-01, OPS-01 | The [restart worker](../../goipcontrol/line_restart.py) keeps the original endpoint and sends once. The same tests check administrator access, confirmation, duplicate requests, stale state, acknowledgments, reconnection and timeout. `python -m unittest -v test_foundation test_inventory_jobs` covers the runtime contract, migration and job controls. Earlier `device.reboot` jobs remain separate. |
+| UI-02 | `npm run test:browser` checked both [confirmation dialogs](../../tools/test_noc_browser.mjs), cancellation, the selected device URL and the result in Chromium. `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` checked the English portal. See the [operator procedure](../NATIVE_DEPLOYMENT_EN.md#restart-a-gateway-or-sim-bank). |
+
+These are local tests. Verify the physical reboot and recovery of all lines and cards on each hardware version. The portal can detect only reported activity. A short UDP interruption can leave the job in the unknown state.
+
 ## Restart one SIM Bank slot
 
 In the [Scheduler 1.21 archive](../../research/original_software/smb_scheduler_install-v1.21.tar.gz), `en/all_sim.php` lines 321–322 request `MACHINE_REBOOT` with `TYPE_SIM`. The [machine_reboot function](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler/functions/0804ff77_machine_reboot.c) divides the client ID by 100 to select the bank and sends C60. The slot controls in `en/all_sim.php` lines 199–209 change the enable state. Neither action supplies a single card reset.

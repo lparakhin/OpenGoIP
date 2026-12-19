@@ -93,6 +93,11 @@ class SignedFrame:
         return raw[:4] + struct.pack('<I', identifier(destination_id)) + raw[8:]
 
 
+def machine_restart(recipient):
+    """Scheduler machine_reboot. Keep this out of the generic relay controls."""
+    return struct.pack('<IIHH', DEVICE_MAGIC, identifier(recipient), 60, 0)
+
+
 @dataclass(frozen=True)
 class ControlFrame:
     recipient: int

@@ -1356,7 +1356,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
     (showWifi?'<div id="wifi-bindings"></div>':'')+
     `<section class="panel">${showWifi?'<div class="panel-title"><h2>GoIP assignments</h2></div>':''}
     <div class="toolbar"><input id="search" aria-label="Search this section" placeholder="Search by name, ID or value..." value="${esc(search)}">
-    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Restart selected devices</button>':''}${readCards}${history}<span class="count">Total: ${data.total}</span></div>
+    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Create pending restart jobs</button>':''}${readCards}${history}<span class="count">Total: ${data.total}</span></div>
     ${data.items.length?table:showWifi&&!search?'<div class="empty">No GoIP assignments</div>':empty}<div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span>
     <button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=data.total?'disabled':''}>Next</button></div></section>`;
   if(summaryEnabled&&data.items.length){
@@ -1542,8 +1542,10 @@ function recordActions(s,r){
     }
   }
   if(s.table==='jobs'&&['waiting_adapter','queued','claimed'].includes(r.status)&&!['sim.bind','sim.unbind'].includes(r.kind))add('cancel','Cancel');
-  if(me.role==='admin'&&['lines','slots'].includes(s.table)){
-    if(summaryEnabled)add(s.table==='lines'?'restart-line':'restart-slot',r.restart_job_id?'Restarting…':'Restart');
+  if(me.role==='admin'&&['lines','slots','devices'].includes(s.table)){
+    if(summaryEnabled&&(s.table!=='devices'||r.enabled||r.restart_job_id)){
+      add({lines:'restart-line',slots:'restart-slot',devices:'restart-device'}[s.table],r.restart_job_id?'Restarting…':'Restart');
+    }
     if(s.table==='lines')add('wire','Wire ID');
   }
   if(['devices','sims','users'].includes(s.table)&&me.role==='admin')add(r.enabled?'disable':'enable',r.enabled?'Disable':'Enable');
@@ -2915,7 +2917,7 @@ function deviceSetupRequest(form,data){
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
   const builtInProfiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,'enrolled-remote-sim-tcp',
-    'ghsfvt-68-2-softsim-bench','native-line-restart','native-slot-restart'];
+    'ghsfvt-68-2-softsim-bench','native-line-restart','native-slot-restart','native-gateway-restart','native-bank-restart'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
     !builtInProfiles.includes(item.id)).map(item=>
     `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
@@ -3765,12 +3767,26 @@ document.addEventListener('click',event=>{
   }
 });
 
-function restartDialog(item,slot){
-  const name=entityName('devices',item.device_id)+(slot?' · Slot ':' · Line ')+item.ordinal;
-  const hint=slot?
-    'This will reset the SIM in this slot only. The bank and the other slots will stay online. Wait for the card to answer before you use it.':
-    'This line will lose cellular service temporarily. Its SIM assignment and the other lines on this gateway will stay unchanged.';
-  modal(slot?'Restart SIM Bank slot':'Restart modem',`<form id="restart-form" data-resource="${slot?'slots':'lines'}" data-id="${esc(item.id)}">
+function restartDialog(item,resource){
+  let title,name,hint;
+  if(resource==='devices'){
+    const bank=item.kind==='simbank',unit=bank?'slot':'line';
+    title=bank?'Restart SIM Bank':'Restart GoIP gateway';
+    name=item.name+(item.serial&&item.serial!==item.name?' · '+item.serial:'');
+    const count=Number(item.capacity);
+    hint=`This will restart the entire ${bank?'SIM Bank':'gateway'} (${count} ${unit}${count===1?'':'s'}). `+
+      (bank?'Every connected gateway will temporarily lose access to its SIMs in this bank. ':
+        'All lines will temporarily lose cellular service. ')+
+      'SIM assignments will stay saved.';
+  }else{
+    const slot=resource==='slots';
+    title=slot?'Restart SIM Bank slot':'Restart modem';
+    name=entityName('devices',item.device_id)+(slot?' · Slot ':' · Line ')+item.ordinal;
+    hint=slot?
+      'This will reset the SIM in this slot only. The bank and the other slots will stay online. Wait for the card to answer before you use it.':
+      'This line will lose cellular service temporarily. Its SIM assignment and the other lines on this gateway will stay unchanged.';
+  }
+  modal(title,`<form id="restart-form" data-resource="${resource}" data-id="${esc(item.id)}">
     <p><strong>${esc(name)}</strong></p>
     <p data-restart-hint>${hint}</p>
     <p role="status" aria-live="polite"></p>
@@ -3816,7 +3832,7 @@ function detailFields(record,line){
 // the selected network domain when the operator returns to the table.
 $('#modal').addEventListener('close',()=>{
   const section=route();
-  if(me&&summaryEnabled&&['lines','slots'].includes(section)&&!$('#modal').open&&$('#modal-content [data-line-summary], #restart-form [role=status]:not(:empty)')){
+  if(me&&summaryEnabled&&['lines','slots','gateways','banks'].includes(section)&&!$('#modal').open&&$('#modal-content [data-line-summary], #restart-form [role=status]:not(:empty)')){
     void listPage(specs[section],++requestSerial).catch(error=>toast(error.message));
   }
 });
@@ -4022,9 +4038,9 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   }if(button.hasAttribute('data-copy-provision')){
     await navigator.clipboard.writeText(button.closest('form').querySelector('[data-provision-url]').value);
     toast('Provision Server URL copied.');return;
-  }if(['restart-line','restart-slot'].includes(button.dataset.op)){
+  }if(['restart-line','restart-slot','restart-device'].includes(button.dataset.op)){
     const target=currentRows.find(item=>item.id===button.dataset.id);
-    if(target)restartDialog(target,button.dataset.op==='restart-slot');
+    if(target)restartDialog(target,specs[route()].table);
     return;
   }if(button.dataset.op==='remote-web'){
     await openRemoteWeb(button.dataset.id);
