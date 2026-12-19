@@ -303,6 +303,31 @@ class Lines(SimFixture):
         self.assertEqual(card.authenticate(RAND, AUTN).res, RES)
         self.assertRaises(Interrupted, card.authenticate, RAND, AUTN)
 
+    def test_reserved_bank_profile_keeps_the_usim_for_one_challenge(self):
+        session = self.start()
+        # Use the synthetic UICC as the chip behind an exclusive bank channel.
+        chip = session.card.provider
+        channel = CardChannel(chip, bank=True)
+        lease = Mock(wraps=session.heartbeat)
+        card = Uicc(channel, lease, session.line['trace'])
+        with patch.object(chip, 'transmit', wraps=chip.transmit) as send:
+            self.assertEqual(card.profile(session.line['card']), PROFILE)
+            self.assertEqual(send.call_args_list[0].args[0], bytes.fromhex('00a4000c023f00'))
+            self.assertEqual(sum(call.args[0][:4] == bytes.fromhex('00a4040c')
+                                 for call in send.call_args_list), 1)
+            send.reset_mock()
+            lease.reset_mock()
+            for _ in range(3):  # Auto 1 and 2 fail before EAP.
+                card.prepare_eap()
+            send.assert_not_called()
+            self.assertEqual(card.authenticate(RAND, AUTN).res, RES)
+            lease.assert_any_call(True)
+            self.assertEqual(send.call_args_list[0].args[0][1], 0x88)
+            self.assertFalse(card.usim_ready)
+            self.assertIn('USIM already selected', str(session.line['trace'].events))
+            self.assertRaises(Interrupted, card.authenticate, RAND, AUTN)
+            self.assertEqual(sum(call.args[0][1] == 0x88 for call in send.call_args_list), 1)
+
     def test_confirmed_length_expires_when_the_card_changes_identity(self):
         with Connection(self.settings) as db:
             card = registration_card(db, self.sim_id)
@@ -775,6 +800,38 @@ class Lines(SimFixture):
         self.assertIn('Response payload types · IDr, EAP', log)
         self.assertIn('Certificate authentication requires', log)
         self.assertNotIn('AUTHENTICATE returned', log)
+
+    def test_notify_24_after_verified_challenge_stops_without_a_second_aka(self):
+        session = self.start()
+        networks = self.third_profile_peers()
+        third = networks[2]
+
+        def request(raw):
+            output = Network.request(third, raw)
+            if ike.header(raw)[-1] != 2:
+                return output
+            return third.derived.protect(1, ike.IKE_AUTH, 32, 2, [(ike.NOTIFY, b'\x01\0\0\x18')])
+
+        third.request = request
+        with patch.object(worker, 'Access', side_effect=networks) as access:
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_count, 3)
+        self.assertFalse(third.requests)
+        self.assertEqual(self.page()['items'][0]['state'], 'failed')
+        log = self.download()
+        self.assertEqual(log.count('AUTHENTICATE returned SW 9000.'), 1)
+        markers = ('Profile read', 'Auto profile 3/9', 'Request · Challenge', 'Lease check',
+                   'AKA field lengths', 'Verified the challenge MAC.', 'AT_RES 64 bits · Match OK',
+                   'AT_MAC self-check OK', 'AOSP layout OK', 'Challenge response ready in',
+                   'Send request 2.', 'Response 2 verified in', 'Notify 24 (AUTHENTICATION_FAILED)',
+                   'Notify 24 after the Challenge response.')
+        offsets = [log.index(marker) for marker in markers]
+        self.assertEqual(offsets, sorted(offsets))
+        for marker in ('Auto profile 4/9', 'Accepted EAP Success', 'Send REGISTER', PROFILE.imsi, PROFILE.iccid):
+            self.assertNotIn(marker, log)
+        for private in (RAND, AUTN, RES, CK, IK, KEY, OPC, third.mac, third.msk):
+            self.assertNotIn(private.hex(), log.lower())
+            self.assertNotIn(b64encode(private).decode(), log)
 
     def test_auto_stops_after_each_variant_once_before_card_authentication(self):
         session = self.start()

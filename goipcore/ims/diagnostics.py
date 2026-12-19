@@ -57,6 +57,9 @@ EVENTS = {
     'eap_mac_ok': ('EAP', 'Verified the challenge MAC.'),
     'eap_mac_failed': ('EAP', 'Challenge MAC verification failed.'),
     'eap_sync': ('EAP', 'The SIM requested resynchronization.'),
+    'select_fcp': ('SIM', 'The card rejected SELECT without file parameters. Request file parameters on this channel.'),
+    'slow_challenge': ('EAP', 'Warning · Challenge processing exceeded 1000 ms. This threshold is diagnostic only.'),
+    'challenge_rejected': ('IKE_AUTH', 'Notify 24 after the Challenge response. This code alone gives no specific cause. Auto stopped.'),
     'auth_failed': ('IKE_AUTH', 'Final ePDG authentication failed.'),
     'auth_ok': ('IKE_AUTH', 'Verified final authentication.'),
     'peer_close': ('IPsec', 'The ePDG requested tunnel deletion.'),
@@ -87,6 +90,10 @@ def notify_label(code):
     return f'Notify {code} ({name})'
 
 
+def ms(ns):
+    return ns // 1_000_000
+
+
 class Trace:
     """One worker owns the buffer. Do not pass packets, headers or exception text."""
 
@@ -105,6 +112,50 @@ class Trace:
     def card_status(self, status, auth):
         operation = 'AUTHENTICATE' if auth else 'Card operation'
         self._record('SIM', f'{operation} returned SW {status:04X}.')
+
+    def profile_read(self, reset, files, commands, responses):
+        self._record('SIM', f'Reset {ms(reset)} ms · Profile read {ms(files)} ms · '
+                     f'{commands:d} file commands and {responses:d} GET RESPONSE commands.')
+
+    def usim_selected(self, elapsed):
+        self._record('SIM', f'Selected the USIM before IKE in {ms(elapsed)} ms.')
+
+    def card_timing(self, ready, select, lease, auth, read, count):
+        selection = 'USIM already selected' if ready else f'SELECT {ms(select)} ms'
+        self._record('SIM', f'{selection} · Lease check {ms(lease)} ms · AUTHENTICATE {ms(auth)} ms · '
+                     f'GET RESPONSE × {count:d} in {ms(read)} ms.')
+
+    def vector_lengths(self, res, ck, ik, kc):
+        suffix = {0: 'Kc absent', 8: 'Kc 8 (unused)'}.get(kc, 'Unrecognized trailing data')
+        self._record('SIM', f'AKA field lengths in bytes · RES {res:d} · CK {ck:d} · IK {ik:d} · {suffix}.')
+
+    def challenge_checks(self, method, size, bits, checkcode, result_ind, exact, valid_mac, layout):
+        def result(ok):
+            return 'OK' if ok else 'FAILED'
+
+        stage = 'EAP-AKA' if method == 23 else "EAP-AKA'"
+        check = {None: 'absent', 0: 'empty'}.get(checkcode, 'verified')
+        self._record(stage, f'Challenge response {size:d} bytes · AT_CHECKCODE {check} · '
+                     f'AT_RESULT_IND {"yes" if result_ind else "no"}.')
+        reference = 'AOSP layout' if method == 23 else 'Response layout'
+        self._record(stage, f'AT_RES {bits:d} bits · Match {result(exact)} · '
+                     f'AT_MAC self-check {result(valid_mac)} · {reference} {result(layout)}.')
+
+    def challenge_ready(self, elapsed):
+        self._record('EAP', f'Challenge response ready in {ms(elapsed)} ms.')
+        if ms(elapsed) > 1000:
+            self.event('slow_challenge')
+
+    def peer_timing(self, mid, elapsed):
+        self._record('IKE_AUTH', f'Response {mid:d} verified in {ms(elapsed)} ms.')
+
+    def aka_notification(self, method, code, verified):
+        stage = 'EAP-AKA' if method == 23 else "EAP-AKA'"
+        label = {0: 'General failure after authentication', 1026: 'Temporarily denied',
+                 1031: 'Service not subscribed', 16384: 'General failure',
+                 32768: 'Success'}.get(code, 'Unknown notification')
+        status = 'Verified MAC' if verified else 'Unverified'
+        self._record(stage, f'{status} · AT_NOTIFICATION {code:d} · {label}.')
 
     def dns(self, host):
         if re.fullmatch(r'epdg\.epc\.mnc[0-9]{3}\.mcc[0-9]{3}\.pub\.3gppnetwork\.org', host):

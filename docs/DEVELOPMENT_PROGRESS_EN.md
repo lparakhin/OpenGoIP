@@ -1,5 +1,9 @@
 # Development progress
 
+## SIM Bank latency and EAP-AKA diagnostics
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The [bank test](../tests_postgres/test_vowifi_bank.py) reduced the number of outgoing T=0 frames during a Challenge from six to three with a prepared USIM. The [IMS log](VOWIFI_EN.md#check-eap-aka-timing-and-results) records timings, outgoing response checks and the stage of a Notify 24 rejection. The [stage report](stage_reports/15_RESULT_EN.md#sim-bank-latency-and-eap-aka-diagnostics) records the step18 comparison and test commands. Live bank timing remains unverified.
+
 ## Step18 responder authentication for all operators
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The [VoWiFi worker](../goipcontrol/vowifi_worker.py) uses the [step18 interoperability mode](VOWIFI_EN.md#epdg-authentication-mode) for all nine profiles. It requires the final responder proof before IPsec and SIP. The [stage report](stage_reports/15_RESULT_EN.md#step18-responder-authentication-for-all-operators) records the offline JAR comparison, the synthetic three-profile registration and the strict mode checks. `python3 tools/check_dev.py` and 58 PostgreSQL tests passed. Live operator acceptance remains open.

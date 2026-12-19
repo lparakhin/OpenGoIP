@@ -38,8 +38,9 @@ def current(db, line):
 
 
 class CardChannel:
-    def __init__(self, provider):
+    def __init__(self, provider, *, bank=False):
         self.provider = provider
+        self.bank = bank
         self.challenges = set()
         self.started = False
 
@@ -63,9 +64,12 @@ class CardChannel:
         if not self.started or apdu[0] != 0:
             raise Interrupted()
         if apdu[1] == 0xA4:
-            if apdu[2] not in (0, 4) or apdu[3] != 4 or len(apdu) < 7:
+            if apdu[2] not in (0, 4) or len(apdu) < 7:
                 raise Interrupted()
             name = apdu[5:5 + apdu[4]]
+            if apdu[3] != 4 and not (self.bank and apdu[3] == 12 and len(apdu) == 5 + apdu[4]
+                                     and (apdu[2] == 4 or name == b'\x3f\0')):
+                raise Interrupted()
             if apdu[2] == 4 and not name.startswith(APPLICATIONS):
                 raise Interrupted()
             if apdu[2] == 0 and (len(name) != 2 or int.from_bytes(name) not in PROFILE_FILES):
@@ -159,6 +163,6 @@ def channel(settings, line, broker, bank):
             raise Unavailable('The SIM Bank slot is offline.')
         provider = bank(card)
     try:
-        yield CardChannel(provider)
+        yield CardChannel(provider, bank=card['kind'] == 'dbl_sim_bank')
     finally:
         provider.close()

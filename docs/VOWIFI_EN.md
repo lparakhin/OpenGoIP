@@ -113,6 +113,25 @@ The worker saves events with state and lease updates. An abrupt worker exit can 
 
 The log and TXT file exclude subscriber identities, authentication data, secret keys, APDUs, raw packets and SIP headers.
 
+### Check EAP-AKA timing and results
+
+Open **VoWiFi lines → IMS Log**. Find the attempt number and the first `Request · Challenge`. Use these entries to distinguish local processing time from the time to receive a reply.
+
+| Log entry | Meaning |
+|---|---|
+| Reset and Profile read | The worker measures the card reset and file reads separately. The counts include file commands and additional GET RESPONSE commands. |
+| USIM already selected | The worker can use the USIM on the same reserved bank slot. It still checks the lease and the current assignment before AUTHENTICATE. |
+| SELECT, Lease check, AUTHENTICATE and GET RESPONSE | The times show which step took the most time. GET RESPONSE includes all parts of the card reply. |
+| AT_RES, AT_MAC self-check and AOSP layout | The worker compares the encoded result with the SIM result, checks the outgoing MAC and verifies the EAP-AKA response format. A local failure stops transmission. These checks cannot confirm operator acceptance. |
+| AT_CHECKCODE and AT_RESULT_IND | The log shows whether the identity check value was absent, empty or verified and whether the peer requested a protected result. |
+| Challenge response ready | Elapsed time in milliseconds from receipt of the verified IKE reply to preparation of the EAP response. A value above 1000 ms produces a warning. This warning does not stop registration. |
+| Response number and verification time | The time from the outgoing IKE request to the integrity check of the complete ePDG reply includes any network delay. |
+| AT_NOTIFICATION | Check the numeric code and the MAC verification status. An unverified notification cannot confirm a subscription restriction. |
+
+With a SIM Bank, the worker selects the USIM before IKE if the last application was the ISIM. It uses the prepared selection for one EAP challenge. When a card rejects selection without file parameters, the worker can request the parameters on that channel. It does not repeat an authentication command after a timeout.
+
+`Notify 24 after the Challenge response` means that the ePDG rejected authentication after the local checks. The code alone cannot identify the cause. Check for additional notification codes. Auto stops at this point. No SIP request has started.
+
 ## Automatic selection of the initial IMS profile
 
 The native worker uses the step18 Auto order. It starts with the IMSI in the EPC realm without a prefix. It requests the IMS APN and includes CERTREQ. The first request uses `IDi, IDr, CERTREQ, SA, TSi, TSr, CP`. Other profiles can omit IDr to request the default APN or omit CERTREQ. Changing the profile preserves the [ePDG authentication mode](#epdg-authentication-mode).
