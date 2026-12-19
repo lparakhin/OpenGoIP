@@ -6,7 +6,7 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 
 ## Prepare the server
 
-1. Disconnect any active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. This update keeps schema 64 and existing assignments. The service ignores any previous `/opt/opengoip/vowifi/slots.json` file, including an empty list.
+1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 66 keeps existing assignments. The upgrade does not start registration for idle lines.
 2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. The worker verifies the ePDG certificate, host name and signature before it sends an AKA challenge to the SIM.
 3. Check the service and database.
 
@@ -27,11 +27,16 @@ Use a card that can perform USIM AKA and does not require PIN entry. A GSM-only 
 
 ## Register and disconnect
 
-1. Release any GoIP assignment and wait for the SIM session to end. In **Devices → VoWiFi lines**, select **Add line**. Use a unique name.
-2. Select **Assign SIM** and select a free card. This reserves it until you use **Release SIM**. A GoIP line or another virtual line cannot use it at the same time.
-3. Check that the worker for the selected source is online. Select **Register**, then confirm **Register with IMS**. The worker uses the card profile to check the home ePDG name, starts IKEv2, authenticates the IPsec tunnel and sends SIP REGISTER through the first available P-CSCF. Closing the browser does not stop the worker.
+1. Release any previous assignment for the SIM. Wait for the card session to end.
+2. Open **SIM bindings → Assign SIM**. In **Line**, select **VoWiFi line**. This option is available even if all GoIP lines are busy or no gateway exists. Select an identified SIM.
+3. Select **Assign and register**. OpenGoIP reserves the SIM, creates a numbered line and requests IMS registration in one transaction. The new assignment appears in **SIM bindings** and **VoWiFi lines**. Closing the browser does not stop registration.
 4. Check the **IMS status** column. **Reading the SIM**, **Connecting to the ePDG**, **Authenticating the tunnel** and **Registering with IMS** are intermediate states. The worker sets **Registered** after a protected SIP 200 response with a valid lifetime. The service readiness note is a separate observation. The worker checks tunnel liveness without a SIM operation. It refreshes registration before expiry.
-5. Select **Disconnect** to request deregistration and close the local tunnel. Wait for **Idle** before you release the SIM. Closing a tunnel does not confirm immediate removal of the operator registration. The registration can remain until its expiry.
+5. To stop a pending request, select **Cancel start** in **VoWiFi lines**. To stop an active session, select **Disconnect**. This requests deregistration and closes the local tunnel. The operator registration can remain until it expires. The SIM stays assigned. To start another session, select **Register**.
+6. To free the SIM, open **SIM bindings → VoWiFi assignments**. After the session stops, select **Release SIM**. This also removes the line that OpenGoIP created for this assignment. A named line from an earlier release stays in the inventory until you delete it.
+
+**Waiting** means that the worker or the SIM Bank slot is offline. The worker checks the source and card identity before it starts. A changed card or session can invalidate the request. You can release a waiting assignment directly. **Queued** means that the worker can take the request. The worker uses the card profile to check the home ePDG name, starts IKEv2, authenticates the IPsec tunnel and sends SIP REGISTER through the first available P-CSCF.
+
+For API clients, send `{"action":"bind","sim_id":"<SIM ID>"}` to `POST /api/v1/vowifi-lines` with an idempotency key and the CSRF token. Use the same key if you need to repeat the HTTP request. A successful response identifies the line. Check `GET /api/v1/vowifi-lines` for the IMS result. The legacy `assign` operation on a named line still requires a separate `register` request.
 
 If the worker reports **Failed**, check the specified stage. Check the slot connection, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. If the operator requires an equipment identity (IMEI or IMEISV), registration stops. A virtual line has no equipment identity.
 

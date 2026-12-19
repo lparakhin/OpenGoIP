@@ -18,6 +18,16 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_65_keeps_manual_lines_idle(self):
+        migrate(self.settings, target=65)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id) VALUES('old','VoWiFi line 1','reserved')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT state,binding_number,sim_id FROM vowifi_lines').fetchone(),
+                             {'state': 'idle', 'binding_number': None, 'sim_id': 'reserved'})
+
     def test_from_63(self):
         migrate(self.settings, target=63)
         migrate(self.settings)
@@ -103,14 +113,93 @@ class Lines(SimFixture):
             self.assertEqual(viewer.post('/api/v1/vowifi-lines', json={'action': 'create', 'name': 'x'},
                                          headers={**headers, 'Idempotency-Key': uuid4().hex}).status_code, 403)
 
+    def waiting_bank(self):
+        bank = self.post('devices', {'name': 'Bank 8', 'kind': 'simbank', 'capacity': 1, 'group_id': self.group})['id']
+        with Connection(self.settings) as db, db.write_transaction():
+            remote_sim_registration.configure(db, dict(id=bank, kind='simbank'), bytes(32),
+                                              dict(base_id=8, secret='fixture', source_ip='127.0.0.1'))
+            slot = db.execute('SELECT id FROM slots WHERE device_id=?', (bank,)).fetchone()['id']
+        sim = self.post('sims', dict(label='Known card', group_id=self.group, slot_id=slot, imsi='001010000000801'))['id']
+        self.post('vowifi-lines', dict(action='create', name='VoWiFi line 1'))
+        result = self.post('vowifi-lines', dict(action='bind', sim_id=sim))
+        line = next(r for r in self.page()['items'] if r['id'] == result['id'])
+        self.assertEqual((line['state'], line['name']), ('waiting', 'VoWiFi line 2'))
+        self.assertTrue(line['automatic'])
+        self.post('bindings', {'sim_id': sim, 'line_id': self.line}, status=409)
+        return slot, line
+
+    def test_bind_waits_for_the_same_bank_card_then_starts_once(self):
+        slot, line = self.waiting_bank()
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi,iccid) "
+                       "SELECT ?,generation,'127.0.0.1','connection','present','on','001010000000801','8901000000000000801' "
+                       "FROM remote_sim_credentials WHERE role=1 AND wire_id=801", (slot,))
+            simbank_observations.reconcile_card(db, slot)
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            job = worker.claim(db, ['dbl_sim_bank'])
+            self.assertIsNotNone(job)
+            self.assertEqual(job['id'], line['id'])
+            self.assertEqual(job['card']['iccid'], '8901000000000000801')
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+        worker.finish(self.settings, job, 'failed', 'Test complete.')
+
+    def test_waiting_slot_must_not_start_with_a_replacement(self):
+        slot, line = self.waiting_bank()
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi) "
+                       "SELECT ?,generation,'127.0.0.1','other','present','on','001010000000802' "
+                       "FROM remote_sim_credentials WHERE role=1 AND wire_id=801", (slot,))
+            simbank_observations.reconcile_card(db, slot)
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+        changed = next(item for item in self.page()['items'] if item['id'] == line['id'])
+        self.assertEqual(changed['state'], 'failed')
+        self.post('vowifi-lines', dict(action='release', id=line['id'], generation=line['generation']), status=409)
+
+    def test_restore_cancels_waiting_registration(self):
+        from goipcontrol.postgres_backup import pause_restored_access
+        _, line = self.waiting_bank()
+        with Connection(self.settings) as db, db.write_transaction():
+            pause_restored_access(db, 66)
+        self.csrf = self.login(self.http)
+        restored = next(item for item in self.page()['items'] if item['id'] == line['id'])
+        self.assertEqual((restored['state'], restored['sim_id']), ('unknown', line['sim_id']))
+
+    def test_inventory_change_cannot_redirect_a_waiting_assignment(self):
+        _, line = self.waiting_bank()
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET imsi='001010000000802' WHERE id=?", (line['sim_id'],))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+        changed = next(item for item in self.page()['items'] if item['id'] == line['id'])
+        self.assertEqual(changed['state'], 'failed')
+
+    def test_waiting_assignment_is_exclusive_cancellable_and_idempotent(self):
+        self.post('vowifi-lines', dict(action='bind', sim_id=self.sim_id), status=409)
+        self.assertEqual(len(self.page()['items']), 1)
+        sim = self.post('software-sims', soft.SoftSimTests.payload(self))['id']
+        soft.SoftSimTests.activate(self, sim)
+        headers = {**self.csrf, 'Idempotency-Key': 'one-binding'}
+        body = dict(action='bind', sim_id=sim)
+        response = self.http.post('/api/v1/vowifi-lines', json=body, headers=headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.http.post('/api/v1/vowifi-lines', json=body, headers=headers).json(), response.json())
+        self.post('vowifi-lines', body, status=409)
+        self.assertEqual(len(self.page()['items']), 2)
+        self.post('vowifi-lines', dict(action='release', id=response.json()['id'], generation=1))
+        self.assertEqual(len(self.page()['items']), 1)
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+        self.assertIn(sim, {c['id'] for c in self.page()['cards']})
+
     def start(self):
         self.payload = soft.SoftSimTests.payload(self)
         sim = self.post('software-sims', self.payload)['id']
         soft.SoftSimTests.activate(self, sim)
-        self.action('assign', sim_id=sim)
+        self.action('delete')
         with Connection(self.settings) as db:
             self.assertIsNone(worker.claim(db, ['software_sim']))
-            self.action('register')
+            self.ident = self.post('vowifi-lines', dict(action='bind', sim_id=sim))['id']
+            self.assertEqual(self.page()['items'][0]['state'], 'queued')
             line = worker.claim(db, ['software_sim'])
             self.assertIsNone(worker.claim(db, ['software_sim']))
         card = CardChannel(SoftwareCard(self.settings, line))
@@ -164,6 +253,7 @@ class Lines(SimFixture):
         self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
         self.assertEqual(self.page()['items'][0]['state'], 'idle')
         self.action('release')
+        self.assertFalse(self.page()['items'])
 
     def test_sip_rejection_does_not_repeat_authentication(self):
         session = self.start()

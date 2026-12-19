@@ -158,7 +158,7 @@ def pause_restored_access(db, version):
         db.execute('DELETE FROM vowifi_workers')
         db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,card_snapshot=NULL,state='unknown',"
                    "generation=generation+1,reason='Database restored. Check the operator session.',"
-                   "updated_at=clock_timestamp() WHERE owner IS NOT NULL OR state='queued'")
+                   "updated_at=clock_timestamp() WHERE owner IS NOT NULL OR state IN ('queued','waiting')")
 
 
 def restore(settings, directory):

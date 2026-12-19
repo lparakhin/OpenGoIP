@@ -13510,6 +13510,10 @@
                           },
                           "worker": {
                             "type": "boolean"
+                          },
+                          "automatic": {
+                            "type": "boolean",
+                            "description": "The line exists for the lifetime of the SIM binding."
                           }
                         },
                         "required": []
@@ -13541,6 +13545,9 @@
                               "null"
                             ],
                             "description": "Bank and slot or PC/SC agent and reader."
+                          },
+                          "identified": {
+                            "type": "boolean"
                           }
                         },
                         "required": []
@@ -13664,7 +13671,7 @@
       },
       "post": {
         "summary": "Manage a VoWiFi line or request IMS registration",
-        "description": "HTTPS administrators only. Assignment reserves a SIM. Only register queues an IMS session. Disconnect stops the local tunnel. Refresh the list to check the operator result.",
+        "description": "HTTPS administrators only. Use bind with sim_id to create a line, reserve the SIM and start IMS registration once the source and worker are ready. Release removes that line. Legacy assign only reserves a SIM on a named line. Use register to start it. Disconnect stops the local tunnel. Refresh the list to check the operator result.",
         "responses": {
           "200": {
             "description": "Success",
@@ -13816,6 +13823,25 @@
             "application/json": {
               "schema": {
                 "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "bind"
+                      },
+                      "sim_id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "sim_id"
+                    ],
+                    "additionalProperties": false
+                  },
                   {
                     "type": "object",
                     "properties": {

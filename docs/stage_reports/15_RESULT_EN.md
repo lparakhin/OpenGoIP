@@ -1979,3 +1979,20 @@ Verification used a temporary PostgreSQL 17 database and simulated modem replies
 * `npm ci --offline`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed.
 
 No commands went to a VPS, gateway or mobile network. The cause of the missing packets and the modem errors remains unknown. Check the first automatic result and the assigned address on each physical modem after upgrade.
+
+## SIM bindings and automatic IMS registration
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02.
+
+* The [portal](../../portal/app.js) uses **SIM bindings → Assign SIM** for GoIP and VoWiFi. The **VoWiFi line** option remains available to HTTPS administrators when all GoIP lines have assignments. The list includes eligible SIM Bank cards, enabled SoftSIM profiles and identified cards in connected PC/SC readers.
+* The [bind operation](../../goipcontrol/vowifi.py) reserves the SIM, creates a numbered line and requests registration in one transaction. [Migration 066](../../goipcontrol/migrations/066_vowifi_bindings.sql) preserves named lines and their state. The API keeps the previous named-line operations for existing clients. See the [API contract](../../portal/openapi.py) and [operating procedure](../VOWIFI_EN.md#register-and-disconnect).
+* The [worker](../../goipcontrol/vowifi_worker.py) checks the source before it takes a request. A known offline slot can supply a missing ICCID when it connects. The bank must still match the original SIM identifiers, slot and credential generation. The worker then checks the live connection throughout registration. A changed card stops the request. A [database restore](../../goipcontrol/postgres_backup.py) invalidates pending requests.
+* **VoWiFi lines** shows the IMS result. A reservation alone cannot produce **Registered**. A user can cancel a pending start or disconnect a session. Release in **SIM bindings** removes the generated line and frees its SIM. An active session must stop before release.
+
+Verification used PostgreSQL 17, simulated cards and a local IMS test network.
+
+* `PYTHONPATH=tests_postgres python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_inventory_jobs test_sim_control` passed 51 tests. The [binding tests](../../tests_postgres/test_vowifi.py) cover the upgrade from schema 65, idempotency, exclusive ownership, offline slots, changed identifiers, operator rejection, disconnect, release and restore. The [PC/SC tests](../../tests_postgres/test_pcsc_integration.py) also check reader replacement. In a separate concurrency check, two requests for the same SIM returned HTTP 200 and 409. Only one of two workers acquired the session.
+* `python3 tools/check_dev.py` passed 259 application tests and 60 reference tests. `python3 tools/build_openapi.py --check` verified 156 paths and 205 operations. `bash -n deploy/install-native.sh` passed. The wheel includes migration 066 and the portal script.
+* `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The DOM check ran on PostgreSQL and SQLite. `npm run test:browser` used [Chromium](../../tools/test_noc_browser.mjs) to check assignment, line creation, IMS status, release, the fully reserved GoIP list and an empty SIM list.
+
+Physical SIM Bank and reader tests with an operator remain open. No operator registration or VPS update was part of these checks.
