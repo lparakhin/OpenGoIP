@@ -24,6 +24,19 @@ from portal.api import dispatch
 
 
 class SettingsTests(unittest.TestCase):
+    def test_ims_mode_defaults_to_step18_and_accepts_explicit_strict(self):
+        with patch.dict(os.environ, {'GOIP_DATABASE_URL': 'postgresql://test@localhost/test'}, clear=True):
+            self.assertEqual(Settings().ims_responder_auth_mode, 'interop')
+            os.environ['VOWIFI_EPDG_RESPONDER_AUTH_MODE'] = 'STRICT_3GPP'
+            self.assertEqual(Settings().ims_responder_auth_mode, 'strict')
+            os.environ['GOIP_IMS_RESPONDER_AUTH_MODE'] = 'INTEROP_DEFERRED_EAP_MSK'
+            self.assertEqual(Settings().ims_responder_auth_mode, 'interop')
+            os.environ['GOIP_IMS_RESPONDER_AUTH_MODE'] = 'strict'
+            self.assertEqual(Settings().ims_responder_auth_mode, 'strict')
+            os.environ['GOIP_IMS_RESPONDER_AUTH_MODE'] = 'invalid'
+            with self.assertRaises(ValidationError):
+                Settings()
+
     def test_settings_require_an_explicit_database_and_hide_credentials(self):
         with patch.dict(os.environ, clear=True):
             with self.assertRaises(ValidationError):

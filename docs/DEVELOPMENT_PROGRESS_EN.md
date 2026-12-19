@@ -1,5 +1,9 @@
 # Development progress
 
+## Step18 responder authentication for all operators
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The [VoWiFi worker](../goipcontrol/vowifi_worker.py) uses the [step18 interoperability mode](VOWIFI_EN.md#epdg-authentication-mode) for all nine profiles. It requires the final responder proof before IPsec and SIP. The [stage report](stage_reports/15_RESULT_EN.md#step18-responder-authentication-for-all-operators) records the offline JAR comparison, the synthetic three-profile registration and the strict mode checks. `python3 tools/check_dev.py` and 58 PostgreSQL tests passed. Live operator acceptance remains open.
+
 ## IMS responder authentication diagnostics
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The [IMS log](VOWIFI_EN.md#ims-log) identifies a missing certificate and AUTH before EAP. The [stage report](stage_reports/15_RESULT_EN.md#ims-responder-authentication-diagnostics) records the third profile response and the step18 final authentication checks. `python3 tools/check_dev.py`, 56 PostgreSQL tests, the wheel build, OpenAPI and DOM checks passed. Live ePDG acceptance remains open.

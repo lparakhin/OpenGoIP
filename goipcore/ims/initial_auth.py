@@ -1,7 +1,19 @@
 """VoWiFi step18 Auto profiles. The cache contains no subscriber or session data."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 from threading import Lock
+
+
+class ResponderAuthMode(StrEnum):
+    STRICT_3GPP = 'strict'
+    INTEROP_DEFERRED_EAP_MSK = 'interop'
+
+    @classmethod
+    def _missing_(cls, value):
+        if isinstance(value, str):
+            name = value.strip().lower()
+            return next((mode for mode in cls if name in (mode.value, mode.name.lower())), None)
 
 
 @dataclass(frozen=True)

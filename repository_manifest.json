@@ -305,8 +305,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 69762,
-      "sha256": "d71c902b1df795ec32d57a71949ecf0c09079e514dc08e8cb04ef11a9d986126"
+      "bytes": 70373,
+      "sha256": "fa87199327504d865f15d082a80b1a6482a67d64bea89c6a6176b998a21dc421"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -385,8 +385,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 44508,
-      "sha256": "f2899c44b0fb748ee29ed7525af20e0207df5835b660b7c452b3e7c0c7a3a0b8"
+      "bytes": 44614,
+      "sha256": "99f086a337ddeec8a93ef9298434c9b014409689d7cb40e224ad5badcbeb29f3"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -580,8 +580,8 @@
     },
     {
       "path": "docs/VOWIFI_EN.md",
-      "bytes": 19350,
-      "sha256": "b14af68d7b83d6b975db2f22690ae0b200307122f04ad617b6e2ad4eca17448c"
+      "bytes": 20733,
+      "sha256": "871f6e4637b15d57eae883f679d08a9215115b369d525db261ba17db03b9fbe8"
     },
     {
       "path": "docs/compatibility_audit_probes.json",
@@ -750,8 +750,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 345760,
-      "sha256": "0f144766522d3fd16c6dafa6844f8f768404e1242e0db22d94486afe8d41301b"
+      "bytes": 348211,
+      "sha256": "03476af4ac8fd33bddff4757c6fe13611130c7935fe709e578bb9e434c0f13a0"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1405,8 +1405,8 @@
     },
     {
       "path": "goipcontrol/settings.py",
-      "bytes": 2729,
-      "sha256": "433c42e369c2f51c08c4476a6d76fd61855fb036097eadc3b892598c2ca320dd"
+      "bytes": 3101,
+      "sha256": "544bff9da9c130e7243ef920d10fdc559c375b0e06948649e830d96bd08c9dd0"
     },
     {
       "path": "goipcontrol/sim_lab.py",
@@ -1520,13 +1520,13 @@
     },
     {
       "path": "goipcontrol/vowifi_cards.py",
-      "bytes": 6308,
-      "sha256": "f18b76198cf9e2172b4825687f5f8b655970c0ba2cdd58af99d601af31d92725"
+      "bytes": 6432,
+      "sha256": "fd0bedff5ae9909f7850b5c1abc1df481fcfa4d28db4fcc3e063222c20b92c96"
     },
     {
       "path": "goipcontrol/vowifi_worker.py",
-      "bytes": 13110,
-      "sha256": "c1cb6538b94ebacbd27e6c36fe4cfc7a5a260c65b4e2016c439c71da30964481"
+      "bytes": 13191,
+      "sha256": "4a69cc6118234b327f9d90409b12d17b4057f9f163e270655abf9a80144efaec"
     },
     {
       "path": "goipcore/__init__.py",
@@ -1560,8 +1560,8 @@
     },
     {
       "path": "goipcore/ims/diagnostics.py",
-      "bytes": 9484,
-      "sha256": "8d4f91909f6d79606950e253a4e63454628941b4b7c44fb73b3cb3bfb3691c04"
+      "bytes": 9726,
+      "sha256": "56cd92dc2bcafe1ec4dbb4317f6bd234d2e6b71e9e6b495b021057bba9788c7a"
     },
     {
       "path": "goipcore/ims/eap.py",
@@ -1575,13 +1575,13 @@
     },
     {
       "path": "goipcore/ims/ike.py",
-      "bytes": 34054,
-      "sha256": "3d713935ce4c7c441d52de6e8927e88d504d447c1f19a52e0fe6e7d52450e39a"
+      "bytes": 35612,
+      "sha256": "d5ede54b57ffe58dfb4e59bfc31f5d77a504641bf43448403815308282feddbc"
     },
     {
       "path": "goipcore/ims/initial_auth.py",
-      "bytes": 1707,
-      "sha256": "fd7c702e4420bc2d9371f1fa6cf80fc2e7d78724083f2f11abdf361fe1f5f42f"
+      "bytes": 2058,
+      "sha256": "c4225e5323f9747d93802f3ebb4cf8980d3b747f074e42e49bbce95bb1b9d1b4"
     },
     {
       "path": "goipcore/ims/key_exchange.py",
@@ -1595,8 +1595,8 @@
     },
     {
       "path": "goipcore/ims/uicc.py",
-      "bytes": 6796,
-      "sha256": "c36387d8c31c7a88530798557524258cad7ab7ab438b22323cbc3352d748d501"
+      "bytes": 6835,
+      "sha256": "3452c2c6cc56bffe72eca47f0e0f8c7910c8215e9be98ad6aa161362adbf274c"
     },
     {
       "path": "goipcore/mcc_mnc.LICENSE",
@@ -131445,8 +131445,8 @@
     },
     {
       "path": "tests/test_ims.py",
-      "bytes": 39588,
-      "sha256": "42f495547629ff2d17b5e0ba2ba14a38662b78d89f480e5b158e140d2d70f24b"
+      "bytes": 44091,
+      "sha256": "0ada8d68090130667f72f9e7a7ff1bbed6fd223d56f398332ab9751b2bb99105"
     },
     {
       "path": "tests/test_ims_rekey.py",
@@ -131550,8 +131550,8 @@
     },
     {
       "path": "tests_postgres/test_foundation.py",
-      "bytes": 13337,
-      "sha256": "16a5154a86c36fba96d0b07e4e6dad5d1a5c5600ce4bad014e77ed7103f83805"
+      "bytes": 14195,
+      "sha256": "3a422e625a71a28830babf14e3376645c6f1abd5f33f433799fb7ccd2e4c7f5c"
     },
     {
       "path": "tests_postgres/test_gateway_registration.py",
@@ -131645,8 +131645,8 @@
     },
     {
       "path": "tests_postgres/test_vowifi.py",
-      "bytes": 44781,
-      "sha256": "4f2fab30d6308790592d679dd2fdf582ba0d63396d154d819838f1a8976c7ac3"
+      "bytes": 46527,
+      "sha256": "ef70290f94808a45ebb8ee142db4379acc1103f66a885a06be8163f5de785637"
     },
     {
       "path": "tests_postgres/test_vowifi_bank.py",

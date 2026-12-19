@@ -3,8 +3,11 @@ from pathlib import Path
 
 from psycopg import ProgrammingError
 from psycopg.conninfo import conninfo_to_dict
-from pydantic import SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from goipcore.ims.initial_auth import ResponderAuthMode
+
 from .device_networks import parse_ipv4
 
 
@@ -19,6 +22,11 @@ class Settings(BaseSettings):
     server_ipv4: str | None = None
     card_diagnostics_dir: Path = Path('/run/opengoip-card-diagnostics')
     ims_ca_dir: Path | None = None
+    ims_responder_auth_mode: ResponderAuthMode = Field(
+        default=ResponderAuthMode.INTEROP_DEFERRED_EAP_MSK,
+        validation_alias=AliasChoices('GOIP_IMS_RESPONDER_AUTH_MODE', 'VOWIFI_EPDG_RESPONDER_AUTH_MODE',
+                                      'ims_responder_auth_mode'),
+    )
     ims_use_retention: bool = False
 
     @field_validator('server_ipv4')

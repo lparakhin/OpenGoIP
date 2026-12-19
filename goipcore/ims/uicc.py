@@ -76,15 +76,17 @@ class Uicc:
         self.card, self.check = card, check
         self.usim = self.isim = None
 
-    def send(self, apdu, *, optional=False, auth=False):
-        self.check(auth)
-        result = self.card.transmit(apdu, authenticated_peer=auth)
+    def send(self, apdu, *, optional=False):
+        self.check(False)
+        return self._response(self.card.transmit(apdu), optional=optional)
+
+    def _response(self, result, *, optional=False, auth=False):
         data = result[:-2]
         for _ in range(4):
             if result[-2] != 0x61:
                 break
             self.check(False)
-            result = self.card.transmit(b'\0\xc0\0\0' + result[-1:], authenticated_peer=False)
+            result = self.card.transmit(b'\0\xc0\0\0' + result[-1:])
             data += result[:-2]
         if optional and result[-2:] in (b'\x6a\x82', b'\x6a\x83'):
             return None
@@ -162,7 +164,8 @@ class Uicc:
     def authenticate(self, rand, autn, *, ims=False):
         require(len(rand) == len(autn) == 16)
         self.select(self.isim if ims and self.isim else self.usim)
-        answer = self.send(bytes.fromhex('008800812210') + rand + b'\x10' + autn + b'\0', auth=True)
+        self.check(True)
+        answer = self._response(self.card.authenticate(rand, autn), auth=True)
         if answer.startswith(b'\xdc\x0e') and len(answer) == 16:
             raise Resync(answer[2:])
         require(answer.startswith(b'\xdb'), 'The SIM did not authenticate the network.')

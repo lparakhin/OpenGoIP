@@ -1,6 +1,6 @@
 # Development stage status
 
-The [IMS log](VOWIFI_EN.md#ims-log) identifies an EAP message received without responder authentication. The worker checks that a repeated final IDr matches the original value and requires final AUTH before IPsec setup.
+The [IMS worker](VOWIFI_EN.md#epdg-authentication-mode) uses step18 interoperability mode for all operators by default. It checks certificate signatures when supplied. It requires the final EAP-MSK proof for the original responder identity before IPsec setup. Administrators can require certificate authentication before EAP.
 
 The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) checks the first error Notify in a protected IKE_AUTH response. The IMS log shows the decision to change profiles. **VoWiFi lines** and **SIM bindings** number current assignments from 1. Registration and log access use the permanent line ID.
 
