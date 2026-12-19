@@ -239,12 +239,28 @@ try {
   await page.locator('#wifi-form button.primary').click();
   await page.getByText('No VoWiFi lines',{exact:true}).waitFor();
   await checkViewport(390,680);
+  const linesPattern=/\/api\/v1\/lines(\?.*)?$/;
+  await page.route(linesPattern,async route=>{
+    const response=await route.fetch();
+    const json=await response.json();
+    for (const row of json.items) {
+      if (row.serving_operator==='Fixture carrier') Object.assign(row,{
+        pdp_active:true,pdp_addresses:['192.0.2.12','2001:db8::1'],pdp_observed_at:row.last_seen,
+      });
+    }
+    await route.fulfill({response,json});
+  });
   await page.goto(new URL('#lines',fixture.url).href);
   const carrierRow=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
   // The fixture sends a single heartbeat. Keep using the same line after its carrier expires.
   const carrierLineId=await carrierRow.getByRole('button',{name:'Open',exact:true}).getAttribute('data-detail');
   const liveLine=page.locator('#records-table').getByRole('row').filter({has:page.locator(`[data-detail="${carrierLineId}"]`)});
   await liveLine.getByText('Registered',{exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'IP address',exact:true}).waitFor();
+  await liveLine.getByText('GPRS attached',{exact:true}).waitFor();
+  await liveLine.getByText('PDP active',{exact:true}).waitFor();
+  assert.deepEqual(await liveLine.locator('.line-addresses code').allTextContents(),['192.0.2.12','2001:db8::1']);
+  await page.unroute(linesPattern);
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
   const operatorBadge=page.locator('#records-table .network-r[aria-label="Roaming"]');
   await operatorBadge.waitFor();

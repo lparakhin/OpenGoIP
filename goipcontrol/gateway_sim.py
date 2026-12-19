@@ -57,6 +57,9 @@ def record(db, credential, event, peer):
     ).fetchone()
     if not saved:
         return
+    if packet_attached is False:
+        # A later reattach does not restore the old context or IP address.
+        db.execute('DELETE FROM line_pdp_status WHERE line_id=?', (saved['line_id'],))
     save_imei(db, credential['device_id'], credential['line'], 'sms', credential['generation'], fields.get('imei'))
     if not (iccid or imsi):
         return

@@ -485,6 +485,10 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertTrue(note['attached'])
                 self.assertIn('both returned ERROR', note['transport_note'])
                 self.assertEqual(note['supported'], {})
+                status = admin.get(f'/api/v1/lines/{line}').json()
+                self.assertTrue(status['packet_attached'])
+                self.assertIs(status['pdp_active'], None if persistent else True)
+                self.assertEqual(status['pdp_addresses'], [] if persistent else ['10.0.0.1'])
                 if persistent:
                     self.assertEqual(result['status'], 'failed')
                     self.assertFalse(note['contexts_complete'])
@@ -513,6 +517,9 @@ class GatewayRegistrationTests(PostgresCase):
                 item, = report['contexts']
                 self.assertTrue(item['active'])
                 self.assertEqual(item['addresses'], expected)
+                status = admin.get(f'/api/v1/lines/{line}').json()
+                self.assertTrue(status['pdp_active'])
+                self.assertEqual(status['pdp_addresses'], expected)
                 if expected:
                     self.assertNotIn('definition_addresses', item)
                 else:
@@ -600,6 +607,11 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertTrue(policy['enabled'])
             self.assertFalse(policy['roaming'] or policy['busy'])
             self.assertIn('confirmed active', policy['reason'])
+            status = next(item for item in admin.get('/api/v1/lines').json()['items'] if item['id'] == line)
+            self.assertTrue(status['pdp_active'])
+            self.assertTrue(status['packet_attached'])
+            self.assertTrue(status['pdp_observed_at'])
+            self.assertEqual(status['pdp_addresses'], ['10.1.2.3'])
             other = NativeSms(self.settings, worker.key)
             other.check_at = 0
             self.assertEqual(other.poll(), [])
@@ -607,13 +619,57 @@ class GatewayRegistrationTests(PostgresCase):
             view = exchange({'action': 'apply', 'snapshot': read['id'], 'mode': 'deactivate', 'cid': 1},
                             caps + on + [(b'AT+CGACT=0,1', b'OK')] + registration + off)
             self.assertFalse(view['pdp_defaults']['enabled'])
+            status = admin.get(f'/api/v1/lines/{line}').json()
+            self.assertIs(status['pdp_active'], False)
+            self.assertEqual(status['pdp_addresses'], [])
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp()")
+            self.assertIsNone(admin.get(f'/api/v1/lines/{line}').json()['pdp_active'])
             other.check_at = 0
             [(probe, _)] = other.poll()
             self.finish_check(other, peer, probe, b'+CREG: 0,1\r\nOK')
             other.check_at = 0
             self.assertEqual(other.poll(), [])
+
+    def test_pdp_already_active_is_read_only_and_an_old_ip_cannot_return(self):
+        with self.client() as admin:
+            line, peer, worker, _, exchange = self.m26_radio(admin, 'pdp')
+            url = f'/api/v1/lines/{line}'
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            service = [(b'AT+CGATT?', b'+CGATT: 1\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,1\r\nOK')]
+            active = [
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\n+CGDCONT: 2,"IPV6","v6"\r\nOK'),
+                (b'AT+CGACT?', b'+CGACT: 1,1\r\n+CGACT: 2,1\r\nOK'),
+                (b'AT+CGPADDR=1', b'+CGPADDR: 1,"192.0.2.1"\r\nOK'),
+                (b'AT+CGPADDR=2', b'+CGPADDR: 2,"2001:db8::1"\r\nOK'),
+            ]
+            self.automatic_exchange(worker, peer, service + active)
+            self.assertIn('left unchanged', admin.get(url + '/radio').json()['pdp_defaults']['reason'])
+            self.assertEqual(admin.get(url).json()['pdp_addresses'], ['192.0.2.1', '2001:db8::1'])
+            for sequence, attached in ((72, 'N'), (73, 'Y')):
+                heartbeat = (f'req:{sequence};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                             f'gsm_status:LOGIN;CGATT:{attached};').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, heartbeat, *peer))
+                worker.receive(heartbeat, peer)
+                status = admin.get(url).json()
+                self.assertIs(status['packet_attached'], attached == 'Y')
+                self.assertIsNone(status['pdp_active'])
+                self.assertEqual(status['pdp_addresses'], [])
+            exchange({'action': 'read'}, service[::-1] + active + [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')])
+            self.assertEqual(len(admin.get(url).json()['pdp_addresses']), 2)
+            with Connection(self.settings) as db:
+                db.execute('UPDATE bindings SET generation=generation+1 WHERE line_id=?', (line,))
+            status = admin.get(url).json()
+            self.assertIsNone(status['pdp_active'])
+            self.assertEqual(status['pdp_addresses'], [])
+
+            from goipcontrol.postgres_backup import pause_restored_access
+            with Connection(self.settings) as db:
+                self.assertIsNotNone(db.execute('SELECT line_id FROM line_pdp_status').fetchone())
+                pause_restored_access(db, 65)
+                self.assertIsNone(db.execute('SELECT line_id FROM line_pdp_status').fetchone())
 
     def test_pdp_fragmented_reply_and_lost_activation_result_do_not_replay(self):
         with self.client() as admin:
@@ -782,6 +838,15 @@ class GatewayRegistrationTests(PostgresCase):
                 return cmd
 
             session = start.split()[1]
+            # LINE26: a query gap precedes a separate interruption during CGACT.
+            cmd = answer(service + [definition])
+            self.assertEqual(cmd.split()[2], b'AT+CGACT?')
+            self.assertEqual(receive(9, b'OK'), ())
+            worker.radio.runs[int(session)].gap_deadline -= 5
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+            [start] = worker.receive(b'STOP ' + session + b' OK', peer)
+            self.assertNotEqual(start.split()[1], session)
+            session = start.split()[1]
             cmd = answer(service + [definition, (b'AT+CGACT?', b'+CGACT: 1,0')] + service)
             self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
             self.assertEqual(receive(7, b'write:AT+CGACT=1,1'), ())
@@ -799,6 +864,8 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertFalse(policy['busy'])
             self.assertRegex(policy['started_at'], r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d')
             self.assertIn('another gateway command', policy['reason'])
+            self.assertIn('expected 4, received 9', policy['reason'])
+            self.assertEqual(admin.get(f'/api/v1/lines/{line}').json()['pdp_addresses'], ['10.0.0.1'])
             self.assertIn('confirmed active', policy['reason'])
             self.assertNotIn('secret', policy['reason'])
             worker.check_at = 0
@@ -823,13 +890,28 @@ class GatewayRegistrationTests(PostgresCase):
             definitions = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\n'
                             b'+CGDCONT: 2,"IP","two"\r\n+CGDCONT: 3,"IP","three"\r\nOK')]
             states = b'\r\n+CGACT: 2,0\r\n+CGACT: 3,0\r\nOK'
-            self.automatic_exchange(worker, peer, [
-                (b'AT+CGATT?', b'+CGATT: 0\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,0\r\nOK'),
-                (b'AT+CGATT=1', b'OK'),
-            ] + attached + definitions +
-                [(b'AT+CGACT?', b'+CGACT: 1,0' + states)] + attached + [(b'AT+CGACT=1,1', b'OK')] +
-                definitions + [(b'AT+CGACT?', b'+CGACT: 1,1' + states),
-                               (b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.1"\r\nOK')])
+
+            def steps():
+                yield b'AT+CGATT?', b'+CGATT: 0\r\nOK'
+                yield b'AT+CGREG?', b'+CGREG: 0,0\r\nOK'
+                # The gateway still reports detached while the modem is attaching.
+                heartbeat = (b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                             b'gsm_status:LOGIN;CGATT:N;')
+                self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, heartbeat, *peer))
+                worker.receive(heartbeat, peer)
+                yield b'AT+CGATT=1', b'OK'
+                yield from attached + definitions
+                yield b'AT+CGACT?', b'+CGACT: 1,0' + states
+                yield from attached
+                yield b'AT+CGACT=1,1', b'OK'
+                yield from definitions
+                yield b'AT+CGACT?', b'+CGACT: 1,1' + states
+                yield b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.1"\r\nOK'
+
+            self.automatic_exchange(worker, peer, steps())
+            status = admin.get(f'/api/v1/lines/{line}').json()
+            self.assertTrue(status['packet_attached'])
+            self.assertEqual(status['pdp_addresses'], ['10.0.0.1'])
             policy = admin.get('/api/v1/' + path).json()['pdp_defaults']
             self.assertIn('confirmed active', policy['reason'])
             self.assertFalse(policy['busy'])
@@ -1055,7 +1137,9 @@ class GatewayRegistrationTests(PostgresCase):
                 (b'AT+CGDCONT=?', b'+CGDCONT: (1-2),"IP"\r\nOK'),
                 (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'),
                 (b'AT+CGACT?', b'+CGACT: 1,1\r\nOK'),
+                (b'AT+CGPADDR=1', b'+CGPADDR: 1,192.0.2.10\r\nOK'),
             ])
+            self.assertEqual(admin.get(url).json()['pdp_addresses'], ['192.0.2.10'])
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
 
@@ -2322,6 +2406,12 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_pdp_upgrade_64_starts_without_stale_addresses(self):
+        migrate(self.settings, target=64)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT * FROM line_pdp_status').fetchone())
+
     def test_pdp_upgrade_62_keeps_latest_manual_switch_off(self):
         migrate(self.settings, target=62)
         actor = self.seed_user()

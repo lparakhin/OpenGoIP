@@ -947,7 +947,11 @@ for path in ('/api/v1/sims', '/api/v1/sims/{id}', '/api/v1/slots', '/api/v1/slot
 for path in ('/api/v1/lines', '/api/v1/lines/{id}'):
     paths[path]['get']['description'] += (
         ' assignment_available is true only when no assignment reserves this line. '
-        'An offline device, a pending confirmation or a pending release keeps the line reserved.'
+        'An offline device, a pending confirmation or a pending release keeps the line reserved. '
+        'packet_attached reports GPRS attach. pdp_active is true for at least one active context, '
+        'false for a confirmed inactive list and null for unknown state. pdp_addresses contains only '
+        'assigned addresses from active contexts. pdp_observed_at is the time of the last available '
+        'PDP check for this assignment and registration. Reading the list sends no modem commands.'
     )
 for path in ('/api/v1/sims', '/api/v1/bindings', '/api/v1/lines'):
     for endpoint in (path, path + '/{id}'):

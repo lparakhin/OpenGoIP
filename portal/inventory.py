@@ -389,7 +389,7 @@ def inventory_status(db, user, collection, items):
             item['can_manage_assignment'] = item['id'] in controls
             item['can_restart_assignment'] = item['id'] in restarts
     elif collection == 'lines':
-        from goipcontrol import network_store
+        from goipcontrol import network_store, pdp_status
 
         permitted = db.execute(
             f"SELECT id FROM bindings WHERE ({scope}) AND desired_state='bound' AND line_id=ANY(?)",
@@ -399,6 +399,7 @@ def inventory_status(db, user, collection, items):
         timeouts = recent_bank_timeouts(db, user, allowed)
         reports = binding_reports(db, [item['id'] for item in items])
         roaming = network_store.line_roaming(db, reports, allowed)
+        packets = pdp_status.for_lines(db, reports, allowed)
         modems = {}
         if user['role'] != 'viewer':
             modems = {item['line_id']: item for item in db.execute(
@@ -417,6 +418,7 @@ def inventory_status(db, user, collection, items):
                 signal=report['line_rssi'],
                 cell_info=report['line_cell_info'],
                 packet_attached=report['line_packet_attached'],
+                pdp_active=None, pdp_addresses=[], pdp_observed_at=None,
                 last_seen=report['line_observed_at'],
                 serving_operator=report['line_operator'],
                 gateway_sim_wire_id=report['gateway_sim_wire_id'],
@@ -429,6 +431,7 @@ def inventory_status(db, user, collection, items):
             item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
             item['ussd_menu_supported'] = report['dial_admitted']
             item.update(roaming.get(item['id'], {}))
+            item.update(packets.get(item['id'], {}))
             if report['binding_id'] in allowed:
                 if report['binding_id'] in timeouts:
                     item['last_bank_timeout'] = timeouts[report['binding_id']]

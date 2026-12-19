@@ -1960,3 +1960,22 @@ Local verification
 * `python3 tools/build_openapi.py --check` verified 156 paths and 205 operations. `bash -n deploy/install-native.sh` and `uv build --wheel --offline` passed.
 
 No VPS, operator, physical SIM Bank or PC/SC reader was connected. Hardware and network acceptance remain open.
+
+## LINE26 packet service and assigned addresses
+
+ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02.
+
+The LINE26 reports show an active G610 IPv4 context and two interruptions on M26. The M26 check lost output during `AT+CGACT?`. Another gateway command then interrupted the activation result. Saved observations at 12:15:53 Moscow time showed three inactive contexts. At 12:16:42 the modem still reported packet registration 5 and attach 1, but both context queries returned `ERROR`. The later observation proves neither activation nor a network rejection.
+
+* The [exchange](../../goipcore/packet_data.py) and [AT worker](../../goipcontrol/native_radio.py) previously used one recovery allowance for both interruptions. A new initial check now leaves one read-only verification available after a change. The gateway must acknowledge `STOP`. The worker preserves the original deadline, authorization, lease, SIM and session checks. It never repeats an uncertain change. Both interruptions remain in the diagnostic text.
+* [Migration 065](../../goipcontrol/migrations/065_line_pdp_status.sql) stores one [observation](../../goipcontrol/pdp_status.py) per line. Automatic checks also read the address of an already active IP context by CID. The [line list](../../portal/react/records.tsx) shows GPRS and PDP separately. Only assigned addresses from active contexts appear. A new check supersedes the last observation. Loss of attachment clears the address. The server checks assignment visibility, binding generation, registration, card reset, device profile and SMS session before it returns the observation.
+* [Packet tests](../../tests/test_packet_data.py) cover two interruptions and a failed final read. [PostgreSQL tests](../../tests_postgres/test_gateway_registration.py) cover the upgrade, read-only recovery, a persistent error pair, an optional address failure, multiple addresses, detach, reattach and assignment changes. [Browser tests](../../tools/test_noc_browser.mjs) check both address families in the same row.
+
+Verification used a temporary PostgreSQL 17 database and simulated modem replies.
+
+* `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration test_foundation test_inventory_jobs` passed 72 tests.
+* `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration -k pdp` passed 14 tests. The restore check also passed with schema 65. An earlier test expected an immediate stop on an active G610. It now checks the address query and confirms that the worker leaves the context active.
+* `python3 tools/check_dev.py` passed 259 application tests and 60 reference tests. `python3 tools/build_openapi.py --check` verified 156 paths and 205 operations. `bash -n deploy/install-native.sh` and `uv build --wheel --offline` passed.
+* `npm ci --offline`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed.
+
+No commands went to a VPS, gateway or mobile network. The cause of the missing packets and the modem errors remains unknown. Check the first automatic result and the assigned address on each physical modem after upgrade.

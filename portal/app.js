@@ -52,12 +52,12 @@ Object.assign(statusNames,{denied:'Registration denied',submitted:'Submitted',re
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
 const m26BenchProfile='ghsfvt-68-9-m26-bench';
-const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','sim_alias','binding_state','gateway_sim_state','last_seen'];
+const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','pdp_addresses','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
   'sim_id','binding_state','remote_sim_path','last_bank_timeout','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
   'bank_sim_status','bank_sim_seen_at','bank_card_updated_at','bank_card_source',
   'reported_imei','imei_report_source','imei_reported_at','ussd_ready','wire_id','id'];
-const lineLabels={gsm_state:'Cellular registration',last_seen:'Last GSM report',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
+const lineLabels={gsm_state:'Cellular registration',pdp_addresses:'IP address',last_seen:'Last GSM report',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
 const fields={
  devices:[['name','text',true],['kind','kind',true],['model'],['firmware'],['host'],['serial'],['capacity','number',true,16],['group_id','groups'],['secret_ref']],
  sims:[['label','text',true],['iccid'],['imsi'],['phone'],['operator'],['group_id','groups'],['slot_id','slots']],
@@ -1358,7 +1358,10 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[name];
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
-    const renderRows=items=>items.map(record=>({id:record.id,name:record.name,forwardFailed:record.forward_failed===true,roaming:roamingIndicator(record),values:columns.map(col=>
+    const renderRows=items=>items.map(record=>({id:record.id,name:record.name,forwardFailed:record.forward_failed===true,roaming:roamingIndicator(record),
+      packet:s.table==='lines'?{attached:record.packet_attached,active:record.pdp_active,
+        checked:record.pdp_observed_at?date(record.pdp_observed_at,true):null}:undefined,
+      values:columns.map(col=>
       col.name==='gsm_state'?lineRegistration(record):
       col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
       selection&&col.name==='transport_state'?deviceConnection(record):
@@ -3204,7 +3207,7 @@ function pdpResults(report,editable){
     ${attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
     ${report.transport_note?`<p class="muted" role="status">${esc(report.transport_note)}</p>`:''}
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
-    ${!report.contexts_complete?'<p role="status">Incomplete PDP report. Select Refresh before you change a context.</p>':
+    ${!report.contexts_complete?`<p role="status">${attached===true?'GPRS is attached. The modem did not confirm the PDP state.':'Incomplete PDP report.'} Select Refresh before you change a context.</p>`:
       !Object.keys(supported).length?'<p class="muted">APN editing is unavailable. Select Refresh to read the supported PDP types.</p>':
       contexts.some(item=>item.active)?'<p class="muted">Deactivate a context before you edit its APN.</p>':''}
     ${contexts.map(item=>{

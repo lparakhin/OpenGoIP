@@ -3,6 +3,9 @@
 .network-filters label{display:grid;gap:4px;min-width:120px}
 .network-marks{display:flex;flex-wrap:wrap;gap:5px}
 .network-r{font-weight:700}
+.line-packet{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.line-addresses{display:grid;gap:4px;min-width:12ch;white-space:normal;overflow-wrap:anywhere}
+.line-addresses small{color:var(--muted);white-space:nowrap}
 .badge.network-r{box-sizing:border-box;min-width:1.55em;padding:.1em .3em;text-align:center;border:1px solid currentColor;line-height:1.2}
 .network-stale,.badge.network-stale{opacity:.7;border-style:dashed}
 .network-detail,.card-diagnostics{margin-top:18px}

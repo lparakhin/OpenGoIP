@@ -83,6 +83,7 @@ MIGRATIONS = (
     Migration(62, '062_sms_forward_failure.sql'),
     Migration(63, '063_pdp_defaults.sql'),
     Migration(64, '064_vowifi.sql'),
+    Migration(65, '065_line_pdp_status.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
