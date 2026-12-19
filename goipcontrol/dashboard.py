@@ -57,6 +57,8 @@ BANK_SLOT_EVENTS = ('bank_slot_response_timeout', 'bank_slot_disconnected', 'ban
 
 def scope_records(db, user, table):
     predicate, args = visibility(db, user, table)
+    if table == 'sims':
+        predicate = f'({predicate}) AND sims.id IN (SELECT id FROM current_sim_inventory)'
     return db.execute(f'SELECT * FROM {table} WHERE {predicate} ORDER BY _row_order', args).fetchall()
 
 

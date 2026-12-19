@@ -1441,6 +1441,8 @@ class GatewayRegistrationTests(PostgresCase):
     def test_g610_toolkit_checks_once_per_card_and_never_opens_a_prompt(self):
         with self.client() as admin, self.client() as viewer:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            # Only Toolkit jobs should emit ATSTART here, even on a slow database.
+            worker.check_at = float('inf')
             path = f'lines/{line}/toolkit'
             url = '/api/v1/' + path
             request = {'action': 'probe', 'epoch': 'a' * 64}

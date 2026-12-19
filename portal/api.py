@@ -39,7 +39,7 @@ def list_items(db,user,collection,query):
     if collection=='bindings' and query.get('active')=='1':
         conditions.append("desired_state<>'released'")
     if collection=='sims' and getattr(db,'group_scopes',False):
-        conditions.append('NOT EXISTS (SELECT 1 FROM softsim_profiles p WHERE p.sim_id=sims.id AND p.removed_at IS NOT NULL)')
+        conditions.append('sims.id IN (SELECT id FROM current_sim_inventory)')
     if conditions:sql+=' WHERE '+' AND '.join(conditions)
     order = {
         'slots': 'device_id,ordinal',
@@ -319,6 +319,8 @@ def action(db,user,kind,ident,body):
 
 def scoped_count(db,user,table,condition='TRUE'):
     scope, params = visibility(db,user,table)
+    if table=='sims' and getattr(db,'group_scopes',False):
+        condition=f'({condition}) AND sims.id IN (SELECT id FROM current_sim_inventory)'
     return db.execute(f'SELECT COUNT(*) AS total FROM {table} WHERE ({scope}) AND ({condition})',params).fetchone()['total']
 
 def authorize_replay(db,user,method,tail,body,value):

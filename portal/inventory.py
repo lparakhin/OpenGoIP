@@ -208,14 +208,15 @@ def bank_slot_observations(db, user, slot_ids):
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
         "COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,"
         "physical.id AS physical_id,"
-        "COALESCE(NULLIF(c.phone,''),o.msisdn) AS phone,o.observed_at,"
+        "COALESCE(o.msisdn,NULLIF(c.phone,'')) AS phone,o.observed_at,"
         f'{slot_report_source("o", "ns")} AS observation_source,'
         "ARRAY_REMOVE(ARRAY[CASE WHEN o.iccid IS NULL AND c.iccid<>'' THEN 'iccid' END,"
         "CASE WHEN o.imsi IS NULL AND c.imsi<>'' THEN 'imsi' END,"
-        "CASE WHEN c.phone<>'' AND c.phone IS DISTINCT FROM o.msisdn THEN 'phone' END],NULL) AS saved_identifiers,"
+        "CASE WHEN c.phone<>'' AND o.msisdn IS NULL THEN 'phone' END],NULL) AS saved_identifiers,"
         "r.last_seen AS remote_sim_seen_at,"
         f'{slot_connection_status("r", "ns")} AS remote_sim_status,'
-        "CASE WHEN a.slot_id IS NOT NULL OR o.presence='present' THEN COALESCE(a.assignment_available,FALSE) "
+        "CASE WHEN o.presence='absent' OR o.power='off' THEN FALSE "
+        "WHEN a.slot_id IS NOT NULL OR o.presence='present' THEN COALESCE(a.assignment_available,FALSE) "
         "AND NOT EXISTS (SELECT 1 FROM bindings b WHERE b.sim_id=a.id AND b.desired_state<>'released') "
         "AND NOT EXISTS (SELECT 1 FROM vowifi_lines v WHERE v.sim_id=a.id) "
         "END AS assignment_available "
@@ -343,6 +344,13 @@ def inventory_status(db, user, collection, items):
         profiles = {profile['sim_id'] for profile in db.execute(
             'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
         )}
+        # Display the bank value even if a reservation still pins a prior
+        # IMSI. Never change the values used to authorize the card exchange.
+        for item in items:
+            slot = bank_slots.get(item.get('slot_id'))
+            if slot and slot.get('iccid') and slot['iccid'] == item['iccid']:
+                item['imsi'] = slot.get('imsi') or item['imsi']
+                item['phone'] = slot.get('phone') or item['phone']
         sim_identity(db, items)
         # A hidden gateway still reserves the SIM. Return its line ID only within the operator's scope.
         assignments = db.execute(

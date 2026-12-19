@@ -120,7 +120,7 @@ def observe_usim(settings, line, iccid, imsi):
         current(db, line)
         bank = trace_bank_report(db, line) if card['kind'] == 'dbl_sim_bank' else None
         at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
-        physical_sim.remember(db, card['id'], iccid, imsi, at, 'usim', slot_id=card['slot_id'])
+        physical_sim.remember(db, card['id'], iccid, imsi, at, 'usim')
         length = (card.get('confirmed_length') if imsi == card['imsi']
                   else confirmed_mnc_length(db, card['id'], iccid, imsi))
         append_events(db, line)

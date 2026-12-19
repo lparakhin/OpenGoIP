@@ -1,5 +1,9 @@
 # Development progress
 
+## Synchronize the current SIM Bank inventory
+
+SIMOV-01, SIMOV-02, SIMOV-03, INV-03, SIM-04, SIM-07 and UI-02. [Migration 073](../goipcontrol/migrations/073_current_sim_inventory.sql) reconciles the latest slot reports and excludes removed cards from the SIM lists and totals. The [stage report](stage_reports/15_RESULT_EN.md#synchronize-the-current-sim-bank-inventory) covers replacement, removal, swaps, late reports and the browser refresh. The PostgreSQL upgrade test shows five current SIMs for four occupied slots and one software source, even with eleven detached records. Field confirmation after a physical swap remains open.
+
 ## Use the live IMSI for VoWiFi
 
 SIM-04, SIM-06, SIM-07, SSIM-07, IAM-01 and UI-02. With a matching physical ICCID, [VoWiFi](VOWIFI_EN.md#check-the-sim-identity-before-dns) automatically uses the IMSI from EF_IMSI. Schema 72 preserves the assignment and adds the USIM observation to card history. Administrators can compare the saved, bank and USIM values in **IMS Log**. The [stage report](stage_reports/15_RESULT_EN.md#use-the-live-imsi-for-vowifi) lists the PostgreSQL, Chromium and offline checks. The simulated bank card completed SIP registration. The physical card and operator still need verification.

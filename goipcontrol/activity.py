@@ -335,7 +335,8 @@ class Scheduler:
                            "WHERE id=? AND status='queued'",(run['job_id'],))
                 state(db, run, 'overdue', 'activity_grace_expired', now, final=True)
             cleanup_attachments(db, now)
-            choices = db.execute('SELECT * FROM sims ORDER BY _row_order').fetchall()
+            choices = db.execute('SELECT * FROM sims WHERE id IN (SELECT id FROM current_sim_inventory) '
+                                 'ORDER BY _row_order').fetchall()
             planned = []
             for sim in choices:
                 balance.scheduled_refresh(db, sim, now)

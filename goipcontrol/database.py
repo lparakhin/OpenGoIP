@@ -91,6 +91,7 @@ MIGRATIONS = (
     Migration(70, '070_slot_restart.sql'),
     Migration(71, '071_device_restart.sql'),
     Migration(72, '072_ims_usim_identity.sql'),
+    Migration(73, '073_current_sim_inventory.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
@@ -166,6 +167,10 @@ def migrate(settings: Settings, target: int = CURRENT_VERSION):
         for migration in MIGRATIONS[len(versions):len(expected)]:
             sql = files('goipcontrol').joinpath('migrations', migration.filename).read_text(encoding='utf-8')
             db.execute(sql)
+            if migration.version == 73:
+                # Older per-slot processing could miss a move to a lower ordinal.
+                from .simbank_observations import reconcile_slots
+                reconcile_slots(db, [r['slot_id'] for r in db.execute('SELECT slot_id FROM simbank_card_observations')])
             db.execute('INSERT INTO schema_version(version) VALUES(?)', (migration.version,))
         if target >= 32 and settings.softsim_wrapping_key is not None:
             from .softsim_secrets import backfill_identities

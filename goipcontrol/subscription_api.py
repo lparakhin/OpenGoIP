@@ -31,14 +31,18 @@ def handles(path):
 
 def visible_sims(db, user, params=None):
     condition, args = visibility(db, user, 'sims')
-    filters = ['NOT EXISTS (SELECT 1 FROM softsim_profiles p WHERE p.sim_id=sims.id AND p.removed_at IS NOT NULL)']
+    filters = []
     values = list(args)
     for name in ('group_id', 'source_id'):
         if params and name in params:
             filters.append(f'sims.{name}=?')
             values.append(params[name])
     extra = ''.join(' AND ' + clause for clause in filters)
-    return db.execute(f'SELECT sims.* FROM sims WHERE {condition}{extra} ORDER BY sims._row_order', values).fetchall()
+    return db.execute(
+        'SELECT card.*,inv.bank_iccid,inv.bank_imsi '
+        f'FROM (SELECT sims.* FROM sims WHERE ({condition}){extra}) card '
+        'JOIN current_sim_inventory inv ON inv.id=card.id ORDER BY card._row_order', values,
+    ).fetchall()
 
 
 def cursor(query, name, default, maximum=2**31 - 1):
@@ -151,6 +155,7 @@ def summary_value(db, user, sim, now):
     overall = 'critical' if critical else ('healthy' if network and network['registration_state'].startswith('registered')
                                            and balance_value['health']=='healthy' and operations['state']=='healthy' else 'mixed')
     return {'id':sim['id'],'label':sim['label'],'group_id':sim['group_id'],'enabled':bool(sim['enabled']),
+            'slot_id':sim['slot_id'],
             'imsi_suffix':sim['imsi'][-4:] if len(sim['imsi']) > 4 else None,
             'iccid_suffix':sim['iccid'][-4:] if len(sim['iccid']) > 4 else None,
             'source_id':sim['source_id'],'source':source['kind'] if source else None,
@@ -168,6 +173,9 @@ def summarize(db, user, query, now):
         if search and search not in sim['label'].casefold():
             continue
         entry = summary_value(db,user,sim,now)
+        for field in ('iccid', 'imsi'):
+            if value := sim['bank_' + field]:
+                entry[field + '_suffix'] = value[-4:]
         facts = {'source':entry['source'],'site_id':entry['network'].get('site_id'),'home':entry['network'].get('home'),
                  'serving':entry['network'].get('serving'),'line_id':(entry['binding'] or {}).get('line_id'),
                  'gateway_id':entry['network'].get('gateway_id'),'balance_health':entry['balance']['health'],
@@ -237,7 +245,7 @@ def read(db, user, path, query):
                     'searching':sum(i['network']['registration_state']=='searching' for i in items),
                     'denied':sum(i['network']['registration_state']=='denied' for i in items),
                     'unknown_or_stale':sum(i['network']['freshness'] in ('unknown','stale') for i in items),
-                    'unbound':sum(i['binding'] is None or i['binding']['observed_state'] != 'bound' for i in items),
+                    'unbound':sum(i['binding'] is None for i in items),
                     'low_balance':sum(i['balance']['health']=='low' for i in items),
                     'critical_balance':sum(i['balance']['health']=='critical' for i in items),
                     'missing_balance':sum(i['balance']['current'] is None for i in items),

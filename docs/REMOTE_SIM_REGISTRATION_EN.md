@@ -59,6 +59,8 @@ Open **Device connections** and select **Remote SIM** and **All devices** to ins
 
 After a slot registers, the bank's IMSI and ICCID reports add or update the card in **SIM cards**. The bank can report the identifiers separately. OpenGoIP removes trailing F filler from reported ICCIDs and keeps the decimal digits, including leading zeroes. The slot view shows the card's presence as soon as it registers.
 
+An empty or powered-off slot loses its previous card. A11 also clears the slot. A line reservation stays with the original SIM. A93 clears both reported identifiers until fresh data arrives. An A1 keepalive alone cannot restore the old identifiers. A newer report of the same ICCID on another slot in the same group can move the card before the first slot reports removal. See [Check the current SIM Bank inventory](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory).
+
 ## Bind a card through TCP
 
 Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to save an assignment. You can select an eligible card while its bank slot is offline. An empty-slot report or a conflicting card identifier prevents a new assignment, edit, or retry. The relay waits for both authenticated TCP sessions and a matching report from the slot session before it sends card commands.

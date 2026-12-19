@@ -2244,8 +2244,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertTrue(slot['last_seen'])
                     self.assertEqual(slot['last_command'], 1)
                     inventory = admin.get('/api/v1/sims').json()
-                    self.assertEqual(inventory['total'], 2)
-                    current, = [item for item in inventory['items'] if item['slot_id']]
+                    self.assertEqual(inventory['total'], 1)
+                    current, = inventory['items']
+                    self.assertTrue(current['slot_id'])
                     self.assertEqual(current['iccid'], '891234567890123468')
                     self.assertEqual(current['imsi'], '250020987654321')
                     self.assertTrue(current['auto_discovered'])
@@ -2797,7 +2798,8 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             send(11)
             send(76, 42, imsi)
-            self.assertIsNone(inventory()[0]['slot_id'])
+            self.assertEqual(inventory(), [])
+            self.assertIsNone(admin.get('/api/v1/sims/' + old['id']).json()['slot_id'])
             send(1)
             send(76, 43, imsi)
             self.assertEqual(inventory()[0]['id'], old['id'])
@@ -2811,8 +2813,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             send(76, 45, b'250020999999999')
             send(77, 46, b'8912345678999999999F')
             result = {item['id']: item for item in inventory()}
-            self.assertEqual(len(result), 2)
-            self.assertIsNone(result.pop(old['id'])['slot_id'])
+            self.assertEqual(len(result), 1)
+            self.assertNotIn(old['id'], result)
+            self.assertIsNone(admin.get('/api/v1/sims/' + old['id']).json()['slot_id'])
             self.assertEqual(next(iter(result.values()))['slot_id'], old['slot_id'])
 
     def test_scope_card_data_and_revocation(self):

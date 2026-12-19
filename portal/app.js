@@ -15,7 +15,7 @@ const specs={
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
  vowifi:{title:'VoWiFi lines',desc:'Check IMS registration and manage sessions. Use SIM bindings to assign or release a SIM.',icon:'lines'},
  slots:{title:'SIM Bank slots',desc:'Cards marked available for assignment appear in the Assign SIM list.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
- sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
+ sims:{title:'SIM cards',desc:'Current SIM Bank cards and other configured SIMs.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Each virtual card supports both SIM and USIM.',icon:'sim'},
  bindings:{title:'SIM bindings',desc:'Assign SIMs to lines and check their registration status.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','binding_state','remote_sim_path','registration_state','gateway_observed_at']},
@@ -1262,34 +1262,36 @@ async function showNetworkDetail(id){
     }
 }
 
-let currentRows=[],inboxTimer,lineTimer;
-function watchLines(ticket,params,previous,renderRows){
+let currentRows=[],inboxTimer,lineTimer,subscriptionTimer;
+function watchInventory(spec,ticket,params,previous,renderRows){
   clearTimeout(lineTimer);
-  const active=()=>ticket===requestSerial&&previous.items===currentRows&&me&&route()==='lines';
+  const active=()=>ticket===requestSerial&&previous.items===currentRows&&me&&route()===spec.table;
   const visible=()=>!document.hidden&&!$('#modal').open;
   lineTimer=setTimeout(async()=>{
     if(!active())return;
     if(visible()){
       try{
-        const fresh=await api('lines?'+params,{cache:'no-store'});
+        const fresh=await api(spec.table+'?'+params,{cache:'no-store'});
         if(!active())return;
         if(visible()){
-          if(fresh.total!==previous.total||!!fresh.items.length!==!!previous.items.length){
+          if(fresh.total!==previous.total||!!fresh.items.length!==!!previous.items.length||
+             (!renderRows&&JSON.stringify(fresh.items)!==JSON.stringify(previous.items))){
             if(!document.activeElement?.matches('input,textarea,select')){
-              await listPage(specs.lines,ticket,fresh);
+              await listPage(spec,ticket,fresh);
               return;
             }
-          }else if(fresh.items.length){
+          }else if(renderRows&&fresh.items.length){
             closeRecords.update(renderRows(fresh.items));
             currentRows=fresh.items;
             previous=fresh;
           }
-          await networkPanel(ticket,!!$('#network-filters'));
+          if(spec.table==='lines')await networkPanel(ticket,!!$('#network-filters'));
+          else $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
         }
       }catch{/* Keep the last snapshot on a transient connection error. */}
     }
-    if(active())watchLines(ticket,params,previous,renderRows);
-  },30000);
+    if(active())watchInventory(spec,ticket,params,previous,renderRows);
+  },spec.table==='lines'?30000:10000);
 }
 function watchInbox(spec,ticket,params,previous){
   clearTimeout(inboxTimer);
@@ -1326,6 +1328,11 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
     }
   }
   const data=refreshed||await api(s.table+'?'+params);
+  if(ticket!==requestSerial)return;
+  if(offset&&!data.items.length&&offset>=data.total&&['slots','sims'].includes(s.table)){
+    offset=Math.max(0,Math.floor((data.total-1)/50)*50);
+    return listPage(s,ticket);
+  }
   if(summaryEnabled)await loadSummaryAssets();
   if(ticket!==requestSerial)return;
   closeRecords?.();closeRecords=null;currentRows=data.items;
@@ -1380,11 +1387,12 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       selection&&record['reported_'+col.name]?record['reported_'+col.name]:
       col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:recordActions(s,record)}));
     closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows:renderRows(data.items),selection,format,statuses:statusNames});
-    if(s.table==='lines')watchLines(ticket,params,data,renderRows);
+    if(['lines','slots','sims'].includes(s.table))watchInventory(s,ticket,params,data,renderRows);
   }
+  if((!summaryEnabled||!data.items.length)&&['slots','sims'].includes(s.table))watchInventory(s,ticket,params,data,null);
+  if(summaryEnabled&&!data.items.length&&s.table==='lines')watchInventory(s,ticket,params,data,null);
   if(showWifi)void wifiPage(s,ticket,$('#wifi-bindings'));
   if(s.table==='lines'){
-    if(summaryEnabled&&!data.items.length)watchLines(ticket,params,data,null);
     await networkPanel(ticket);
   }
   if(traffic&&s.table==='messages'&&!offset&&params.get('direction')!=='outgoing')watchInbox(s,ticket,params,data);
@@ -2207,10 +2215,46 @@ function subscriptionBadge(value){
   return `<span class="badge ${kind}">${esc(subscriptionLabel(value))}</span>`;
 }
 function summarySearch(params){return new URLSearchParams(Object.entries(params).filter(([,value])=>value));}
-async function subscriptionPage(spec,ticket){
+function watchSubscriptions(spec,ticket,previous,query){
+  clearTimeout(subscriptionTimer);
+  const active=()=>ticket===requestSerial&&me&&route()==='sim-summary';
+  const ready=()=>{
+    const form=$('#subscription-filters');
+    return form&&!document.hidden&&!$('#modal').open&&!form.contains(document.activeElement)
+      &&summarySearch(Object.fromEntries(new FormData(form))).toString()===query;
+  };
+  subscriptionTimer=setTimeout(async()=>{
+    if(!active())return;
+    if(ready()){
+      try{
+        const [fresh,cards]=await Promise.all([
+          api(`sims/summary?${query}&offset=${offset}&limit=50`,{cache:'no-store'}),
+          api('sims?limit=500',{cache:'no-store'}),
+        ]);
+        if(!active())return;
+        if(ready()){
+          const inventory=Object.fromEntries(cards.items.map(card=>[card.id,card]));
+          $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+          if(JSON.stringify(previous)!==JSON.stringify(fresh)||JSON.stringify(inventory)!==JSON.stringify(cache.sims)){
+            cache.sims=inventory;
+            await subscriptionPage(spec,ticket,fresh);
+            return;
+          }
+        }
+      }catch{/* Keep the last complete page until the next successful read. */}
+    }
+    if(active())watchSubscriptions(spec,ticket,previous,query);
+  },10000);
+}
+async function subscriptionPage(spec,ticket,refreshed=null){
   const search=summarySearch(simSummaryFilters);
-  const data=await api(`sims/summary?${search}&offset=${offset}&limit=50`);
+  const data=refreshed||await api(`sims/summary?${search}&offset=${offset}&limit=50`);
   if(ticket!==requestSerial)return;
+  if(offset&&!data.items.length&&offset>=data.total){
+    offset=Math.max(0,Math.floor((data.total-1)/50)*50);
+    return subscriptionPage(spec,ticket);
+  }
+  watchSubscriptions(spec,ticket,data,search.toString());
   const choice=(name,values)=>`<select name="${name}"><option value="">All</option>${values.map(value=>`<option value="${value}" ${simSummaryFilters[name]===value?'selected':''}>${esc(subscriptionLabel(value))}</option>`).join('')}</select>`;
   const rows=data.items.map(sim=>{
     const main=sim.balance.current?.wallets.find(wallet=>wallet.kind==='main');
@@ -2218,7 +2262,7 @@ async function subscriptionPage(spec,ticket){
     const roaming=sim.network.roaming_badge==='current'?'<span class="network-r" title="Current roaming observation">R</span>':'';
     const identity=cache.sims[sim.id]?entityName('sims',sim.id):sim.label;
     return `<tr><td><button data-subscription="sim" data-id="${esc(sim.id)}">${esc(identity)}</button></td>
-      <td>${esc(subscriptionLabel(sim.source))}${sim.binding?`<small>${esc(entityName('lines',sim.binding.line_id))} · ${esc(statusNames[sim.binding.state]||sim.binding.state||'Unknown')}</small>`:''}</td>
+      <td>${esc(sim.slot_id?entityName('slots',sim.slot_id):subscriptionLabel(sim.source))}${sim.binding?`<br><small>${esc(entityName('lines',sim.binding.line_id))} · ${esc(statusNames[sim.binding.state]||sim.binding.state||'Unknown')}</small>`:''}</td>
       <td>${subscriptionBadge(sim.network.registration_state)} ${roaming}<small>${sim.network.registration_reject?
         esc(registrationDiagnostic(sim.network.registration_reject)):sim.network.observed_at?date(sim.network.observed_at):''}</small></td>
       <td>${subscriptionBadge(financial)} ${main?`<strong>${esc(main.amount)} ${esc(main.unit)}</strong>`:'—'}</td>

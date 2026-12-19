@@ -70,8 +70,7 @@ def record(db, credential, event, peer):
     matches = db.execute(
         'SELECT s.id,s.iccid,s.imsi FROM sims s JOIN devices d ON d.id=? '
         "WHERE s.group_id IS NOT DISTINCT FROM d.group_id AND "
-        "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AND "
-        'NOT EXISTS (SELECT 1 FROM softsim_profiles p WHERE p.sim_id=s.id AND p.removed_at IS NOT NULL) AND '
+        's.id IN (SELECT id FROM current_sim_inventory) AND '
         "((s.iccid<>'' AND s.iccid=?) OR (s.imsi<>'' AND s.imsi=?))",
         (credential['device_id'], iccid, imsi),
     ).fetchall()
@@ -120,15 +119,16 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         "EXISTS (SELECT 1 FROM remote_sim_credentials other "
         "JOIN simbank_native_slots live ON live.generation=other.generation AND live.connection_id IS NOT NULL "
         "WHERE other.device_id=bank_sim.device_id AND other.ordinal<>bank_sim.ordinal) AS other_bank_slot_connected, "
-        "(NOT s.auto_discovered OR s.slot_id IS NOT NULL) AS present, "
+        's.id IN (SELECT id FROM current_sim_inventory) AS present, '
         f'COALESCE({LIVE_REPORT},FALSE) AS fresh, '
         "COALESCE(g.iccid=NULLIF(s.iccid,''),FALSE) OR (COALESCE(g.imsi=NULLIF(s.imsi,''),FALSE) "
         "AND (route.softsim_fence IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>s.id AND other.imsi=s.imsi "
+        'AND other.id IN (SELECT id FROM current_sim_inventory) '
         "AND other.group_id IS NOT DISTINCT FROM s.group_id AND NOT EXISTS (SELECT 1 FROM softsim_profiles p "
         "WHERE p.sim_id=other.id)))) AS matches, "
         "COALESCE(g.iccid<>NULLIF(s.iccid,''),FALSE) OR COALESCE(g.imsi<>NULLIF(s.imsi,''),FALSE) AS mismatch, "
         "COALESCE(g.observed_at>=b.created_at::timestamptz,FALSE) AS after_assignment, "
-        "COALESCE(route.closed_at IS NULL AND g.observed_at>=route.card_at "
+        "COALESCE(route.closed_at IS NULL AND route.slot_id IS NOT DISTINCT FROM s.slot_id AND g.observed_at>=route.card_at "
         'AND module_sim.tcp_connection_id=route.line_session '
         'AND (route.bank_session IS NULL OR bank_native.connection_id=route.bank_session),FALSE) AS after_relay '
         'FROM lines l JOIN devices d ON d.id=l.device_id '
