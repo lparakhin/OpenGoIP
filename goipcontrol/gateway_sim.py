@@ -5,7 +5,7 @@ from .simbank_observations import matches_card
 from .native_sim_relay import INTERRUPTED_EXCHANGE, observe_gateway
 from .native_simbank import slot_connection_status, slot_report_source
 from .device_identity import save_imei
-from . import jobs, physical_sim, sms_profiles
+from . import jobs, line_restart, physical_sim, sms_profiles
 
 
 LIVE_REPORT = (
@@ -57,6 +57,8 @@ def record(db, credential, event, peer):
     ).fetchone()
     if not saved:
         return
+    if state != 'unknown':
+        line_restart.observe(db, credential['generation'], 'up' if state == 'registered' else 'down')
     if packet_attached is False:
         # A later reattach does not restore the old context or IP address.
         db.execute('DELETE FROM line_pdp_status WHERE line_id=?', (saved['line_id'],))

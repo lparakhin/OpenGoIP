@@ -23,7 +23,7 @@ from .database import CONNECTION_OPTIONS, Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
 from .tcp_admission import TcpAdmission
-from . import device_connections, device_identity, native_sim_relay, native_simbank, remote_sim_registration as records
+from . import device_connections, device_identity, line_restart, native_sim_relay, native_simbank, remote_sim_registration as records
 
 
 LOG = logging.getLogger(__name__)
@@ -179,11 +179,24 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             device_connections.write(db, 'sim', transport, 'observed', peer, entry['device_id'], entry['ordinal'],
                                      reason=bank_report, wire_id=frame.wire_id, role=frame.source_role,
                                      command=frame.command, payload_bytes=len(frame.payload))
+        if frame.source_role == wire.MODULE:
+            # Only the registered peer can report a transition. A signed startup can register a new port.
+            active_peer = established or (transport.startswith('udp') and
+                                           (str(current['module_peer_ip']), current['module_peer_port']) == peer)
+            if frame.command in (20, 21, 30) and active_peer:
+                db.execute('UPDATE remote_sim_credentials SET module_busy=? WHERE generation=?',
+                           (frame.command == 21, entry['generation']))
+            event = {3: 'startup', 30: 'down', 31: 'up'}.get(frame.command)
+            if event and (registration or active_peer):
+                line_restart.observe(db, entry['generation'], event)
         if registration:
+            module_peer = peer if frame.source_role == wire.MODULE else (None, None)
             seen = db.execute(
-                'UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=? '
-                'WHERE generation=? RETURNING last_seen', (frame.command, connection_id if tcp_line else None,
-                                                           entry['generation']),
+                'UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=?,'
+                'module_peer_ip=?,module_peer_port=?,module_busy=(module_busy AND ?<>3) '
+                'WHERE generation=? RETURNING last_seen',
+                (frame.command, connection_id if tcp_line else None, module_peer[0], module_peer[1] or None,
+                 frame.command, entry['generation']),
             ).fetchone()['last_seen']
             if connection_id is not None and not established:
                 registered_at = seen
@@ -812,5 +825,6 @@ async def listen(settings, host, network):
         stack.enter_context(vowifi_worker.embedded(settings, bank=bank))
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(connections.relay.maintenance())
+            tasks.create_task(line_restart.remote_worker(connections.relay, key, datagrams))
             for listener in datagrams:
                 tasks.create_task(listener.run())

@@ -306,6 +306,16 @@ operation('get', wifi_log + '.txt', 'Download the complete IMS log for the curre
 paths[wifi_log + '.txt']['get']['responses']['200'] = {
     'description': 'IMS log attachment', 'content': {'text/plain': {'schema': {'type': 'string'}}}}
 
+restart_path = '/api/v1/lines/{id}/restart'
+operation('post', restart_path, 'Restart one GoIP modem',
+          {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
+          description='HTTPS administrators only. Uses the active Remote SIM session or a unique SMS Server '
+                      'endpoint. Keeps the SIM assignment. Follow the returned job for startup or reconnection.')
+paths[restart_path]['post']['responses']['202'] = {
+    'description': 'The line restart is queued.',
+    'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
+}
+
 radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
           description='Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM '

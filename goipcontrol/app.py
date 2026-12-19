@@ -22,7 +22,7 @@ from portal.openapi import contract
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import card_diagnostics, channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
 from . import device_connections, device_setup, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
-from . import operations, pptp_api, radio_api, toolkit_api, vowifi
+from . import line_restart, operations, pptp_api, radio_api, toolkit_api, vowifi
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -256,6 +256,13 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 return integration_response(toolkit_api.write(db, settings, user, match[1], body,
                                                               request.headers.get('idempotency-key')), request_id)
             raise APIError(405, 'Use GET or POST for SIM Toolkit')
+        if match := line_restart.ROUTE.fullmatch(path):
+            if request.scope['scheme'] != 'https' or wallboard is not None:
+                raise APIError(403, 'Line restart requires an HTTPS administrator session')
+            if method != 'POST':
+                raise APIError(405, 'Use POST to restart a line')
+            return integration_response(line_restart.write(db, user, match[1], body,
+                                                            request.headers.get('idempotency-key')), request_id)
         if match := radio_api.ROUTE.fullmatch(path):
             if request.scope['scheme'] != 'https' or wallboard is not None:
                 raise APIError(403, 'Radio control requires an HTTPS administrator session')

@@ -11,7 +11,7 @@ from portal.db import uid
 from portal.resources import APIError
 
 from . import gateway_registration as registration
-from . import native_call, registration_poll, sms_profiles
+from . import line_restart, native_call, registration_poll, sms_profiles
 from .database import Connection
 from .jobs import JobQueue, QueueError, change_status, close_attempt, queue_in_transaction
 from .native_radio import NativeRadio
@@ -77,6 +77,10 @@ class NativeSms:
         return SmsLedger(self.settings, admission), key, peer
 
     def receive(self, payload, peer):
+        if match := line_restart.ACK.fullmatch(payload.rstrip(b'\r\n')):
+            with Connection(self.settings) as db, db.write_transaction():
+                if line_restart.acknowledge(db, match, peer) or match[1]:
+                    return ()
         if payload.startswith((b'AT:', b'ATSTART ', b'ATCMD ', b'ATALIVE ', b'STOP ', b'ERROR ')):
             if matched := self.radio.match(payload, peer):
                 with Connection(self.settings) as db, db.write_transaction():
@@ -198,6 +202,11 @@ class NativeSms:
                 'SELECT p.*,j.kind,j.target_id FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.job_id=?',
                 (lease.job_id,),
             ).fetchone()
+            if plan['kind'] == 'line.restart':
+                if prepared := line_restart.prepare(db, lease, self.key):
+                    entry, packet = prepared
+                    outgoing.append((packet, (entry['host'], entry['port'])))
+                return outgoing
             entry = db.execute(ADMISSIONS + ' AND l.id=?', (plan['line_id'],)).fetchone()
             endpoint = self.endpoint(db, entry)
             if endpoint:

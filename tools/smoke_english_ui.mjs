@@ -11,7 +11,7 @@ const state = await mkdtemp(join(tmpdir(), 'goip-en-ui-'));
 const backend = process.env.GOIP_TEST_BACKEND || 'sqlite';
 const server = spawn(process.env.GOIP_TEST_PYTHON || 'python3',
   ['tools/english_ui_fixture.py', '--state', state, '--backend', backend], { cwd: root, stdio: 'ignore' });
-let dom;
+let dom, restartRequest;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(test, label) {
   const deadline = Date.now() + 12000;
@@ -56,6 +56,16 @@ try {
       window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
       window.HTMLDialogElement.prototype.close = function () { this.open = false; };
       window.fetch = async (path, options = {}) => {
+        if (backend === 'postgres' && /^\/api\/v1\/lines\/[^/]+\/restart$/.test(path)) {
+          assert.equal(options.method, 'POST');
+          assert.ok(options.headers['Idempotency-Key']);
+          assert.deepEqual(JSON.parse(options.body), {confirm:true});
+          restartRequest = path;
+          return Response.json({job_id:'fixture-restart'}, {status:202});
+        }
+        if (path === '/api/v1/jobs/fixture-restart') {
+          return Response.json({status:'succeeded',reason:'The module reported startup.'});
+        }
         // The UI fixture uses HTTP and has no privileged socket service.
         if (backend === 'postgres' && window.location.hash === '#pptp' && path === '/api/v1/devices?limit=500') {
           return Response.json({items: [{id: pptpDevice, kind: 'gateway', enabled: 1, name: 'PPTP test gateway'}]});
@@ -353,9 +363,28 @@ try {
     }
     if (hash === '#lines' && backend === 'postgres') {
       await waitFor(() => document.querySelectorAll('#network-panel .network-r').length === 2, 'network badges');
-      const currentLine = [...document.querySelectorAll('#records-table tbody tr')]
+      let currentLine = [...document.querySelectorAll('#records-table tbody tr')]
         .find(row => row.textContent.includes('Fixture carrier'));
       assert.ok(currentLine);
+      const restart = currentLine.querySelector('[data-op="restart-line"]');
+      assert.equal(restart.textContent,'Restart');
+      assert.equal(document.querySelectorAll('#records-table [data-op="restart-line"]').length,
+                   document.querySelectorAll('#records-table tbody tr').length);
+      restart.click();
+      assert.match(document.querySelector('#restart-line-form').textContent,/SIM assignment/);
+      document.querySelector('#restart-line-form [data-close]').click();
+      assert.equal(restartRequest,undefined);
+      restart.click();
+      document.querySelector('#restart-line-form [type=submit]').click();
+      await waitFor(()=>document.querySelector('#restart-line-form [role=status]')?.textContent.includes('reported startup'),
+                    'restart job result');
+      assert.equal(restartRequest, '/api/v1/lines/'+restart.dataset.id+'/restart');
+      document.querySelector('#restart-line-form [data-close]').click();
+      document.querySelector('#modal').dispatchEvent(new dom.window.Event('close'));
+      const updatedButton = () => document.querySelector('#records-table [data-id="'+restart.dataset.id+'"]');
+      await waitFor(()=>updatedButton() && !currentLine.isConnected &&
+                    document.querySelectorAll('#network-panel .network-r').length===2,'refresh after restart');
+      currentLine = updatedButton().closest('tr');
       assert.equal(currentLine.querySelector('.badge.good')?.textContent, 'Registered');
       assert.deepEqual([...currentLine.cells[2].querySelectorAll('.badge')].map(el=>el.textContent),
                        ['Registered','GPRS attached','PDP unknown']);
