@@ -1,5 +1,7 @@
 # Development stage status
 
+The [IMS registration event subscription](VOWIFI_EN.md#check-the-registration-event-subscription) uses the network SIP identity when available. It requests 600000 seconds independently of the REGISTER lifetime. A field log confirmed protected UDP registration. Operator acceptance of the updated SUBSCRIBE remains open.
+
 The [IMS log](VOWIFI_EN.md#check-the-protected-register-response) now identifies the protected REGISTER transport, response matching and discarded packets. The client can initiate a TCP connection inside the ePDG tunnel for a large request. Synthetic UDP and TCP tests cover the Step18 port combinations. Operator acceptance remains open.
 
 The [current inventory](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) reflects the latest SIM Bank reports across the SIM list, summary, dashboard and CSV. A card can move between slots without taking another card's assignment. The portal checks for changes every 10 seconds on the visible SIM list, summary and slot pages.

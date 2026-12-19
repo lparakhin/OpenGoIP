@@ -77,6 +77,94 @@ class ProtectedRegister(unittest.TestCase):
     def log(self):
         return '\n'.join(e['detail'] for e in self.trace.events)
 
+    def test_subscribe_uses_first_network_sip_identity_and_independent_lifetime(self):
+        peer = Network(self)
+        registrar = self.registrar(peer)
+        respond = peer.protected_reply
+        identity = 'sip:+15550123@ims.example.test;user=phone'
+        route = '<sip:proxy.test;lr>'
+
+        def accepted(reply):
+            self.assertIn('to: <' + PROFILE.impu + '>', reply)
+            reply[-1] = reply[-1].replace(';expires=600', ';expires=13800')
+            respond([*reply, 'Service-Route: ' + route, 'P-Associated-URI: <tel:+15550000>',
+                     f'p-associated-uri: "Mobile, IMS" <{identity}>;x=1,\r\n <sip:other@ims.example.test>'])
+
+        peer.protected_reply = accepted
+        registrar.register()
+        start, headers = peer.subscription_request
+        self.assertEqual(start, f'SUBSCRIBE {identity} SIP/2.0')
+        self.assertEqual(headers['from'], [f'<{identity}>;tag={registrar.event_tag}'])
+        self.assertNotEqual(registrar.event_tag, registrar.tag)
+        self.assertEqual(headers['to'], [f'<{identity}>'])
+        self.assertEqual(headers['event'], ['reg'])
+        self.assertEqual(headers['expires'], ['600000'])
+        self.assertEqual(headers['contact'], [f'<sip:{LOCAL}:{peer.port}>'])
+        self.assertEqual(headers['route'], [route])
+        self.assertEqual(headers['security-verify'], [registrar.security.verify])
+        self.assertAlmostEqual(registrar.expires - sip.monotonic(), 13800, delta=2)
+        self.assertEqual(registrar.expires - registrar.refresh, 600)
+        self.assertIn('P-Associated-URI · differs from profile · Expires 600000 s · UDP', self.log())
+        self.assertNotIn('+15550', self.log())
+        self.assertNotIn(PROFILE.impu, self.log())
+
+        peer.protected_reply = respond
+        registrar.register(refresh=True)
+        self.assertEqual(peer.subscription_request[0], start)
+        self.assertEqual(peer.subscription_request[1]['route'], [route])
+        self.assertNotEqual(peer.subscription_request[1]['call-id'], headers['call-id'])
+        peer.protected_reply = lambda reply: respond([*reply, 'P-Associated-URI: <sip:new@ims.example.test>'])
+        registrar.register(refresh=True)
+        self.assertEqual(peer.subscription_request[0], 'SUBSCRIBE sip:new@ims.example.test SIP/2.0')
+        peer.protected_reply = lambda reply: respond([*reply, 'P-Associated-URI: <tel:+15550123>'])
+        registrar.register(refresh=True)
+        self.assertEqual(peer.subscription_request[0], f'SUBSCRIBE {PROFILE.impu} SIP/2.0')
+
+    def test_associated_identity_does_not_copy_header_syntax_into_request(self):
+        for invalid in ('<tel:+123>', '<sips:a@example.test>', '<sip:bad address@example.test>',
+                        '<sip:a@example.test?Subject=header>', '<sip:a:password@example.test>',
+                        '<sip:%0d%0a@example.test>', '<sip:missing@example.test', 'sip:user@example.test\r\nX: y'):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(sip.associated_identity([invalid]))
+                self.assertEqual(sip.associated_identity([invalid, 'SIP:valid@example.test']), 'SIP:valid@example.test')
+
+    def test_notify_matches_only_the_current_subscription_tag(self):
+        peer = Network(self)
+        registrar = self.registrar(peer)
+        request = registrar.request
+
+        def challenge_with_uri(auth, secure):
+            code, reply = request(auth, secure)
+            if code == 401:
+                reply['p-associated-uri'] = ['<sip:untrusted@example.test>']
+            return code, reply
+
+        with patch.object(registrar, 'request', side_effect=challenge_with_uri):
+            registrar.register()
+        start, headers = peer.subscription_request
+        self.assertEqual(start, f'SUBSCRIBE {PROFILE.impu} SIP/2.0')
+        self.assertIn('profile (no usable SIP identity in P-Associated-URI)', self.log())
+        response = sip.serialize(['SIP/2.0 200 OK', 'Via: ' + headers['via'][0],
+                                  'Call-ID: ' + registrar.events, 'CSeq: 1 SUBSCRIBE'])
+        registrar.dispatch(response, False, None)
+        self.assertIn('SUBSCRIBE returned SIP 200.', self.log())
+        self.assertFalse(registrar.ready)
+        body = (f'<reginfo><registration state="active"><contact state="active">'
+                f'<uri>sip:{LOCAL}:{peer.port}</uri></contact></registration></reginfo>').encode()
+        notify = {'via': headers['via'], 'call-id': headers['call-id'], 'from': ['<sip:proxy.test>;tag=network'],
+                  'cseq': ['1 NOTIFY'], 'event': ['reg'], 'subscription-state': ['active;expires=120']}
+        with patch.object(registrar, 'send') as send:
+            for tag in (registrar.tag, registrar.event_tag + '0'):
+                notify['to'] = [f'<{PROFILE.impu}>;tag={tag}']
+                registrar.incoming('NOTIFY sip:test SIP/2.0', notify, body)
+                self.assertTrue(send.call_args.args[0].startswith(b'SIP/2.0 481 '))
+                self.assertFalse(registrar.ready)
+            notify['to'] = headers['from']
+            registrar.incoming('NOTIFY sip:test SIP/2.0', notify, body)
+            self.assertTrue(send.call_args.args[0].startswith(b'SIP/2.0 200 '))
+        self.assertTrue(registrar.ready)
+        self.assertIn('NOTIFY confirmed the active contact.', self.log())
+
     def test_protected_register_at_and_above_1300_octets(self):
         sizes = []
         for size in (1300, 1301):
@@ -153,6 +241,8 @@ class ProtectedRegister(unittest.TestCase):
         registrar.register()
         self.assertEqual(peer.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE'])
         self.assertEqual(peer.syns, 1)
+        self.assertEqual(peer.subscription_request[1]['expires'], ['600000'])
+        self.assertIn('Expires 600000 s · TCP.', self.log())
         branch, tcp_used = registrar.subscription
         self.assertTrue(tcp_used)
         via = f'Via: SIP/2.0/TCP {LOCAL}:{peer.port};branch={branch}'
@@ -162,6 +252,7 @@ class ProtectedRegister(unittest.TestCase):
         self.assertTrue(registrar.registered)
         self.assertFalse(registrar.ready)
         self.assertIn('SUBSCRIBE returned SIP 403.', self.log())
+        self.assertIsNone(registrar.event_tag)
         self.assertNotIn('REGISTER returned SIP 403.', self.log())
 
     def test_tcp_stream_partial_keepalive_binary_body_and_ambiguous_length(self):

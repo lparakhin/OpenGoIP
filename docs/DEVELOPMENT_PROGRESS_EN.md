@@ -1,5 +1,11 @@
 # Development progress
 
+## Select the public identity for IMS registration events
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The [registrar](../goipcore/ims/sip.py) uses the network SIP identity for SUBSCRIBE and requests 600000 seconds. The [IMS log](VOWIFI_EN.md#check-the-registration-event-subscription) identifies the source without the address. The [stage report](stage_reports/15_RESULT_EN.md#select-the-public-identity-for-ims-registration-events) records the Step18 and TS 24.229 checks, commands and test evidence.
+
+The offline checks passed 313 application tests, 60 analysis tests and 59 PostgreSQL tests. The UI, OpenAPI and wheel checks passed. The previous field log confirms REGISTER. The new subscription still needs operator verification.
+
 ## Handle protected IMS registration responses
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The [protected SIP receiver](../goipcore/ims/sip.py) handles the Step18 UDP mappings and UE-initiated TCP. The [IMS log](VOWIFI_EN.md#check-the-protected-register-response) distinguishes an ignored packet, a provisional response, a final REGISTER result and registration event status. The [stage report](stage_reports/15_RESULT_EN.md#handle-protected-ims-registration-responses) records the JAR comparison, 3GPP and RFC checks, offline tests and remaining operator checks.
