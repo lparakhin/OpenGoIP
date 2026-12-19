@@ -73,17 +73,39 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 |---|---|
 | SIM | Check the profile type and status words. SW 9000 confirms that the card processed the command. The network can still reject registration. |
 | DNS | Check the home ePDG name and the selected IPv4 address. |
-| IKE_SA_INIT | Check the response, negotiated algorithms and completion of IKE key derivation. The peer identity is still unverified at this stage. |
+| IKE_SA_INIT | Check the response, negotiated algorithms and completion of IKE key derivation. Notify 17 can request another key exchange group. If key derivation succeeds, check the following IKE_AUTH exchange. The peer identity is still unverified at this stage. |
 | IKE_AUTH and EAP | Check reply integrity, certificate verification, the EAP challenge MAC, SIM resynchronization and final ePDG authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
 | CREATE_CHILD_SA | Check which SA the ePDG replaced. A rejected proposal leaves the current SA in service. |
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
+
+Look for `Auto profile 1/9 · repoReference` and the payload order. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
 
 An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last`, `total` and `skipped`. Cleanup preserves event numbers. The value of `skipped` counts removed events. The value of `total` counts retained events. Use `first` as `before` to get earlier events. Use `last` as `after` to get later events. If cleanup removed the cursor, refresh the log. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
 
 The worker saves events with state and lease updates. An abrupt worker exit can lose events since the previous update. Schema 68 preserves the events saved in schema 67. Events that the previous version discarded cannot be recovered.
 
 The log and TXT file exclude subscriber identities, authentication data, secret keys, APDUs, raw packets and SIP headers.
+
+## Automatic selection of the initial IMS profile
+
+The native worker uses the step18 Auto order. It starts with the IMSI in the EPC realm without a prefix. It requests the IMS APN and includes CERTREQ. The first request uses `IDi, IDr, CERTREQ, SA, TSi, TSr, CP`. Other profiles can omit IDr to request the default APN or omit CERTREQ. All profiles require certificate and signature verification before the worker sends an AKA challenge to the SIM.
+
+| Order | Profile | Identity prefix | Realm | APN | CERTREQ |
+|---|---|---|---|---|---|
+| 1 | `repoReference` | None | EPC | ims | Yes |
+| 2 | `repoReferenceNoCert` | None | EPC | ims | No |
+| 3 | `epcNoCert` | 0 | EPC | ims | No |
+| 4 | `epcDefaultApn` | 0 | EPC | Default | No |
+| 5 | `epcAkaPrime` | 6 | EPC | ims | No |
+| 6 | `epcAkaPrimeDefaultApn` | 6 | EPC | Default | No |
+| 7 | `epcCert` | 0 | EPC | ims | Yes |
+| 8 | `legacyNoCert` | 0 | WLAN | ims | No |
+| 9 | `legacy` | 0 | WLAN | ims | Yes |
+
+The worker can change the profile only after an explicit rejection in the first protected IKE_AUTH response. It accepts a single Notify 7 or 24, or a terminal EAP Failure before a challenge. If the response includes responder authentication, the worker verifies it first. An access restriction, a backoff request, an ambiguous response, a certificate error or a timeout stops selection. Selection also stops after the EAP dialogue starts.
+
+Each profile uses a new IKE SA and UDP socket. The worker can try each profile once within the same 120-second registration limit. It retains the SIM reservation. After successful IMS registration, the worker process remembers the profile name for the home ePDG until it restarts or that profile gets an explicit early rejection. It does not store subscriber data in this cache.
 
 ## Protocol scope and acceptance
 

@@ -20,6 +20,7 @@ from cryptography.x509.verification import Store, VerificationError
 from goipcore.ims import ProtocolError, eap, ike, sip
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.esp import Esp, Packets
+from goipcore.ims.initial_auth import AUTO, ProfileCache
 from goipcore.ims.uicc import Profile, Vector
 from goipcore.milenage import Milenage, xor
 from tests.test_softsim import AMF, AUTN, CK, IK, KEY, OPC, RAND, RES, WATERMARK
@@ -80,8 +81,9 @@ class Network:
     local = ('192.0.2.1', 50333)
     remote = ('192.0.2.2', 500)
 
-    def __init__(self, case, *, group=19, ca_file=None):
+    def __init__(self, case, *, group=19, ca_file=None, variant=AUTO[0]):
         self.case = case
+        self.variant = variant
         self.group = group
         self.offered = []
         self.roots, self.sign, self.cert = certificates(ca_file)
@@ -138,9 +140,16 @@ class Network:
         k = self.derived
         items = k.unprotect(0, raw)
         if mid == 1:
+            # Check the ordered payload chain decoded by the peer, including the CP position.
+            order = [35] + ([36] if self.variant.idr else []) + ([38] if self.variant.certreq else [])
+            self.case.assertEqual(list(items), order + [33, 44, 45, 47])
+            self.case.assertEqual(ike.one(items, ike.CP), bytes.fromhex('01000000 00010000 00030000 00140000 00150000'))
+            if self.variant.certreq:
+                self.case.assertEqual(ike.one(items, ike.CERTREQ), b'\x04')
             self.identity = ike.one(items, ike.IDI)
-            self.case.assertEqual(self.identity[4:], PROFILE.identity().encode())
-            self.case.assertEqual(ike.one(items, ike.IDR)[4:], b'ims')
+            self.case.assertEqual(self.identity[4:], self.variant.identity(PROFILE))
+            if self.variant.idr:
+                self.case.assertEqual(ike.one(items, ike.IDR)[4:], b'ims')
             self.incoming = int.from_bytes(ike.one(items, ike.SA)[8:12])
             gateway = b'\x02\0\0\0' + PROFILE.host.encode()
             self.signed = k.signed(1, self.resp, gateway)
@@ -206,6 +215,165 @@ class Network:
 
 
 class NativeTests(unittest.TestCase):
+    def test_step18_folded_sip_challenge_and_udp_boundary(self):
+        # SelfTest's folded 401 with synthetic values and excess bytes after Content-Length.
+        data = (b'SIP/2.0 401 Unauthorized\r\nv: SIP/2.0/UDP 192.0.2.1:5060\r\ni: call\r\n'
+                b'WWW-Authenticate: Digest realm="ims.example",\r\n   nonce="test",\r\n'
+                b'\talgorithm=AKAv1-MD5,\r\n   qop="auth"\r\n'
+                b'Security-Server: ipsec-3gpp; q=0.1; alg=hmac-sha-1-96; ealg=null; '
+                b'spi-c=3101; spi-s=3102; port-c=5066; port-s=5067\r\n'
+                b'Content-Length: 0\r\n\r\nv=0\r\na=bogus:must-not-be-header\r\n')
+        _, headers, body = sip.parse(data)
+        self.assertEqual(body, b'')
+        self.assertEqual(set(headers), {'via', 'call-id', 'www-authenticate', 'security-server', 'content-length'})
+        self.assertEqual(sip.challenge(headers), dict(realm='ims.example', nonce='test', algorithm='AKAv1-MD5', qop='auth'))
+        security = sip.Security()
+        security.choose(headers)
+        self.assertEqual((security.pc, security.ps, security.aes), (5066, 5067, False))
+
+    def test_compact_headers_and_message_length(self):
+        start = b'SIP/2.0 200 OK\r\nm: <sip:a@example.test>\r\n'
+        _, headers, body = sip.parse(start + b'L: 003\r\n\r\nabcde')
+        self.assertEqual(sip.get(headers, 'contact'), '<sip:a@example.test>')
+        self.assertEqual(body, b'abc')
+        self.assertEqual(sip.parse(start + b'\r\nabcde')[2], b'abcde')
+        for field in (b'l: 6', b'l: -1', b'l: +1', b'l: 1_0', b'l: 0\r\nContent-Length: 0'):
+            with self.subTest(field=field), self.assertRaises(ProtocolError):
+                sip.parse(start + field + b'\r\n\r\nabcde')
+
+    def test_step18_initial_auth_wire_vectors(self):
+        # IkeV2.buildMessage from the step18 JAR, without its 28-byte header.
+        # The input is the synthetic PROFILE above and a fixed inbound ESP SPI.
+        expected = (
+            ('repoReference', 337, '75553fe4286e5be88799495fdc8b8d490eae58ffd587f831d1af4dd5a7aab1eb'),
+            ('repoReferenceNoCert', 332, '1ee6f0223889813057fa82315d79192becd85cc95451a28bc04b2033f7af06cc'),
+            ('epcNoCert', 333, 'e6f44fc2a7602c66042da87e35e20e669aa434d0e4ebe1d58e244743fa3b52f9'),
+            ('epcDefaultApn', 322, 'b5a6cdf348ddaea3e142b6aa36f9bb80815b613422ebf6eb4902ed3aa16c0da6'),
+            ('epcAkaPrime', 333, '5e1dbe78c3b2f44b55508ef962fd90d60129c9d5e1fafb91e391002fac12f58f'),
+            ('epcAkaPrimeDefaultApn', 322, 'a852ddbf79aa6f292e923049cf1ce258621c87fc4f2c7977ffd569a625cf9665'),
+            ('epcCert', 338, '8330356b02e16d3ae4f016029d2118f7946ac39997c67f0c1a68d14e51c24395'),
+            ('legacyNoCert', 330, '2e559ebb527ec73e754a2be3486d0b1ccdd69c3ddca05dc37e688b0811000acc'),
+            ('legacy', 335, 'b86db327ca64fcee2f688cc44cc8fd641e37c275d15835345b7baa5180686ee4'),
+        )
+        for variant, (name, length, digest) in zip(AUTO, expected, strict=True):
+            with self.subTest(profile=name):
+                self.assertEqual(variant.name, name)
+                items = ike.initial_request(PROFILE, 0x10203040, variant)
+                self.assertEqual(items[0][0], ike.IDI)
+                data = ike.chain(items)
+                self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (length, digest))
+
+    def test_auto_cache_is_scoped_and_only_evicts_the_rejected_variant(self):
+        cache = ProfileCache()
+        cache.confirmed(PROFILE.host, AUTO[5])
+        cache.rejected(PROFILE.host, AUTO[1])
+        self.assertEqual(cache.order(PROFILE.host), (AUTO[5],) + AUTO[:5] + AUTO[6:])
+        self.assertEqual(cache.order('other'), AUTO)
+        cache.rejected(PROFILE.host, AUTO[5])
+        self.assertEqual(cache.order(PROFILE.host), AUTO)
+
+    def test_eap_identity_follows_initial_nai_until_permanent_request(self):
+        # step18 EapAka / EapAkaPrime.buildIdentityResponse for EAP identifier 2.
+        responses = {
+            (23, False): '340731d20833ce69d671eeda7480389fa775606f0eda04bde3eca1296b45ab0c',
+            (23, True): '4f12023039b5de625acdda11bb1a4b50b4a919af16db355afc500b032935ecff',
+            (50, False): '6d85bf5e9ba2f3bbb1da3dc3570e72fcac785f7c3350c25868947b47c0c832c6',
+        }
+        for variant in AUTO:
+            with self.subTest(profile=variant.name):
+                initial = variant.identity(PROFILE)
+                peer = eap.Peer(PROFILE, LabCard(), initial_identity=initial, wlan=variant.wlan)
+                self.assertEqual(peer.respond(eap.packet(1, 1, b'\1')), eap.packet(2, 1, b'\1'+initial))
+                method = 50 if variant.prime else 23
+                req = eap.packet(1, 2, bytes([method, 5, 0, 0]) + eap.attribute(10))
+                permanent = PROFILE.identity(variant.prime, wlan=variant.wlan).encode()
+                reply = peer.respond(req)
+                self.assertIn(permanent, reply)
+                self.assertEqual(hashlib.sha256(reply).hexdigest(), responses[method, variant.wlan])
+                self.assertEqual(peer.identity, permanent)
+
+    def test_no_certreq_still_requires_a_trusted_gateway(self):
+        network = Network(self, variant=AUTO[1])
+        with patch.object(ike, 'system_roots', return_value=certificates()[0]), self.assertRaises(VerificationError):
+            ike.Ike(network).connect(PROFILE, LabCard(), lambda _: self.fail('unexpected AKA'), AUTO[1])
+
+    def test_signed_first_eap_failure_checks_trust_before_changing_profile(self):
+        network = Network(self)
+        with patch(f'{__name__}.challenge', return_value=b'\4\1\0\4'):
+            for trusted in (True, False):
+                with self.subTest(trusted=trusted):
+                    roots = network.roots if trusted else certificates()[0]
+                    client = ike.Ike(network)
+                    with patch.object(ike, 'system_roots', return_value=roots), \
+                            self.assertRaises(ike.ProfileRejected if trusted else VerificationError):
+                        client.connect(PROFILE, LabCard(), lambda _: self.fail('unexpected AKA'))
+
+    def test_direct_aka_and_prime_challenges_use_the_initial_nai(self):
+        for variant in AUTO:
+            with self.subTest(profile=variant.name):
+                nai = variant.identity(PROFILE)
+                peer = eap.Peer(PROFILE, LabCard(), initial_identity=nai, wlan=variant.wlan)
+                mac, msk = eap.keys(nai, SIM, AUTN, b'WLAN' if variant.prime else None)
+                extra = eap.attribute(23, b'\0\4WLAN') + eap.attribute(24, b'\0\1') if variant.prime else b''
+                response = peer.respond(challenge(mac, 50 if variant.prime else 23, extra=extra))
+                self.assertIn(RES, response)
+                self.assertEqual(peer.msk, msk)
+
+    def test_only_explicit_protected_first_rejection_can_change_profile(self):
+        failure = (ike.EAP, b'\x04\x01\0\4')
+        network = Network(self)
+        client = ike.Ike(network)
+        client.initialize()
+        for mid, payloads, change in (
+                (1, [ike.notify(7)], True), (1, [ike.notify(24)], True), (1, [failure], True),
+                (1, [ike.notify(7), ike.notify(41041)], False), (1, [ike.notify(9001), failure], False),
+                (1, [ike.notify(7), (ike.EAP, challenge(bytes(16)))], False),
+                (1, [ike.notify(24, b'extra')], False), (1, [ike.notify(41101)], False),
+                (2, [ike.notify(7)], False), (2, [ike.notify(24)], False)):
+            with self.subTest(mid=mid, payloads=payloads):
+                client.keys, client.outgoing = network.derived, mid
+                answer = network.derived.protect(1, ike.IKE_AUTH, 32, mid, payloads)
+                with patch.object(network, 'request', return_value=answer), self.assertRaises(ProtocolError) as caught:
+                    client.exchange([])
+                self.assertEqual(isinstance(caught.exception, ike.ProfileRejected), change)
+        client.keys, client.outgoing = network.derived, 1
+        answer = network.derived.protect(1, ike.IKE_AUTH, 32, 1, [ike.notify(7)])
+        corrupt = answer[:-1] + bytes([answer[-1] ^ 1])
+        with patch.object(network, 'request', return_value=corrupt), self.assertRaises(ProtocolError) as caught:
+            client.exchange([])
+        self.assertNotIsInstance(caught.exception, ike.ProfileRejected)
+
+    def test_fatal_first_auth_reply_stops_before_eap_without_delete(self):
+        from unittest.mock import Mock
+
+        for code in (7, 1, 24):
+            with self.subTest(code=code):
+                trace, network, card = Trace(1), Network(self, group=14), Mock()
+                client = ike.Ike(network, trace)
+                initial = network.request
+                requests = []
+
+                def reject(raw):
+                    _, exchange, _, mid = ike.header(raw)
+                    if exchange == ike.INIT:
+                        return initial(raw)
+                    requests.append(mid)
+                    return network.derived.protect(1, ike.IKE_AUTH, 32, mid, [ike.notify(code)])
+
+                network.request = reject
+                network.send_ike = Mock()
+                with self.assertRaisesRegex(ProtocolError, f'IKE_AUTH Notify {code} '):
+                    client.connect(PROFILE, card, lambda _: self.fail('unexpected EAP'))
+                client.close()
+                self.assertEqual(network.offered, [19, 14])
+                self.assertEqual(requests, [1])
+                card.authenticate.assert_not_called()
+                network.send_ike.assert_not_called()
+                details = str(trace.events)
+                self.assertIn('IDi, IDr, CERTREQ, SA, TSi, TSr, CP', details)
+                self.assertNotIn(PROFILE.imsi, details)
+                self.assertNotIn('Sent DELETE', details)
+
     def test_operator_ca_is_private_to_one_plmn_and_cannot_bypass_hostname(self):
         with TemporaryDirectory() as folder:
             path = Path(folder) / (PROFILE.plmn + '.pem')

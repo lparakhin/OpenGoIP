@@ -1,5 +1,9 @@
 # Development progress
 
+## VoWiFi step18 Auto profiles
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The [native worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) follows the reference Auto profile order. Each explicit early rejection can start a fresh IKE SA. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-step18-auto-profiles) records the source comparison, the nine request vectors, EAP identity replies, SIP 401 handling and test commands. Offline checks, 47 PostgreSQL tests, the wheel build, OpenAPI and DOM checks passed. The working profile on the operator network is still unknown.
+
 ## VoWiFi rekey and operator trust
 
 R4-1, R4-2, R4-4, R4-5, R4-6 and R4-7. SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [VoWiFi worker](VOWIFI_EN.md) answers ePDG requests to rekey the IKE and ESP SAs. It supports ECP groups 19 and 20 and a CA bundle per home PLMN. The IMS log shows the NAT-T ports. Age-based cleanup is optional. The installer warns if the SoftSIM service is inactive. The schema version stays at 68.

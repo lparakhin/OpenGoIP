@@ -89,11 +89,13 @@ def parse_attrs(raw):
 
 
 class Peer:
-    def __init__(self, profile, uicc, trace=None):
+    def __init__(self, profile, uicc, trace=None, *, initial_identity=None, wlan=False):
         self.trace = trace or Trace()
         self.profile, self.card = profile, uicc
         self.method = self.mac_key = self.msk = self.last = None
-        self.identity = profile.identity().encode()
+        # A direct challenge uses the exact IDi NAI until a method identity exchange.
+        self.wlan = wlan
+        self.identity = initial_identity if initial_identity is not None else profile.identity(wlan=wlan).encode()
         self.transcript = b''
         self.resynced = self.protected = self.notified = False
         self.rank = 0
@@ -135,7 +137,7 @@ class Peer:
             ranks = [r for r, k in enumerate((13, 17, 10), 1) if k in attrs]
             require(len(ranks) == 1 and ranks[0] > self.rank)
             self.rank = ranks[0]
-            self.identity = self.profile.identity(self.method == 50).encode()
+            self.identity = self.profile.identity(self.method == 50, wlan=self.wlan).encode()
             reply = response(5, attribute(14, len(self.identity).to_bytes(2) + self.identity))
             self.transcript += raw + reply
             return reply

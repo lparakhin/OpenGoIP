@@ -12,7 +12,8 @@ from cryptography.x509.verification import VerificationError
 from goipcore.ims import ProtocolError
 from goipcore.ims.access import Access
 from goipcore.ims.diagnostics import Trace
-from goipcore.ims.ike import Ike
+from goipcore.ims.ike import Ike, ProfileRejected
+from goipcore.ims.initial_auth import ProfileCache
 from goipcore.ims.sip import Registrar
 from goipcore.ims.uicc import Uicc
 from portal.db import uid
@@ -24,6 +25,7 @@ from .vowifi import expire, matches_request, registration_card
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
+PROFILES = ProfileCache()
 FAILURES = {
     'card': 'Cannot read the USIM. Check the source, card identity and PIN state.',
     'ike': 'IKEv2 failed. Check operator ePDG access and certificate trust.',
@@ -143,18 +145,34 @@ class Registration:
         trace = self.line['trace']
         uicc = Uicc(self.card, self.heartbeat, trace)
         profile = uicc.profile(self.line['card'])
-        trace.dns(profile.host)
         self.stage('ike')
+        variants = PROFILES.order(profile.host)
+        for position, variant in enumerate(variants, 1):
+            if position > 1:
+                self.heartbeat(force=True)
+            trace.profile(variant, position)
+            try:
+                return self.connect(profile, uicc, variant)
+            except ProfileRejected:
+                PROFILES.rejected(profile.host, variant)
+                if position == len(variants) or self.state != 'ike':
+                    raise
+
+    def connect(self, profile, uicc, variant):
+        trace = self.line['trace']
+        trace.dns(profile.host)
         with Access(profile.host, self.heartbeat, trace) as link:
             trace.endpoint(link.remote[0])
             ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir)
             sip = None
             try:
-                packets = ike.connect(profile, uicc, self.stage)
+                packets = ike.connect(profile, uicc, self.stage, variant)
                 link.control = ike.control
                 self.stage('registering')
                 sip = Registrar(profile, uicc, packets, link, trace)
                 sip.register()
+                PROFILES.confirmed(profile.host, variant)
+                trace.profile(variant)
                 self.maintain(sip, ike)
             except Interrupted:
                 if sip and sip.registered and self.stopping():

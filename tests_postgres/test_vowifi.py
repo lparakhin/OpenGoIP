@@ -69,6 +69,7 @@ class Upgrade(PostgresCase):
 class Lines(SimFixture):
     def setUp(self):
         super().setUp()
+        self.enterContext(patch.object(worker, 'PROFILES', worker.ProfileCache()))
         self.settings = self.settings.model_copy(update={'softsim_wrapping_key': soft.WRAPPING})
         self.app = create_app(self.settings)
         self.http = self.client()
@@ -293,6 +294,7 @@ class Lines(SimFixture):
                 patch.object(ike, 'system_roots', return_value=network.roots):
             worker.run(self.settings, session.line, None, None)
         self.assertEqual(access.call_args.args[0], PROFILE.host)
+        self.assertEqual(access.call_count, 1)
 
     def test_registration(self):
         session = self.start()
@@ -347,7 +349,7 @@ class Lines(SimFixture):
     def test_notify_code_survives_retry_and_old_worker_cannot_overwrite_it(self):
         session = self.start()
         network = Network(self)
-        for code, label in ((36, 'INTERNAL_ADDRESS_FAILURE'), (8192, 'Unknown error')):
+        for code, label in ((36, 'INTERNAL_ADDRESS_FAILURE'), (8192, 'PDN_CONNECTION_REJECTION')):
             def reject(raw):
                 return ike.message(raw[:16], ike.INIT, 32, 0, [ike.notify(code, b'private-notify-payload')])
 
@@ -477,6 +479,74 @@ class Lines(SimFixture):
             self.assertIsNone(worker.claim(db, ['software_sim']))
         self.assertRaises(Interrupted, s.heartbeat, True)
         self.assertEqual(self.page()['items'][0]['state'], 'unknown')
+
+    def test_group_change_then_first_auth_invalid_syntax(self):
+        session = self.start()
+        network = Network(self, group=14)
+        second = Network(self, group=14, variant=ike.AUTO[1])
+        initial = network.request
+
+        def reject(raw):
+            _, exchange, _, mid = ike.header(raw)
+            if exchange == ike.INIT:
+                return initial(raw)
+            self.assertIn(ike.CERTREQ, network.derived.unprotect(0, raw))
+            return network.derived.protect(1, ike.IKE_AUTH, 32, mid, [ike.notify(7)])
+
+        network.request = reject
+        original = second.receive_esp
+
+        def receive(until):
+            if second.pending:
+                return original(until)
+            self.assertEqual(self.page()['items'][0]['state'], 'registered')
+            self.action('disconnect')
+            session.heartbeat(True)
+
+        second.receive_esp = receive
+        with patch.object(worker, 'Access', side_effect=[network, second]) as access, \
+                patch.object(ike, 'system_roots', return_value=second.roots):
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_count, 2)
+        self.assertNotEqual(network.req[:8], second.req[:8])
+        self.assertEqual(self.page()['items'][0]['state'], 'idle')
+        self.assertEqual(worker.PROFILES.order(PROFILE.host)[0], second.variant)
+        report = self.download()
+        self.assertLess(report.index('INVALID_KE_PAYLOAD'), report.index('DH group 14'))
+        self.assertLess(report.index('IDi, IDr, CERTREQ, SA, TSi, TSr, CP'), report.index('INVALID_SYNTAX'))
+        self.assertLess(report.index('INVALID_SYNTAX'), report.index('Auto profile 2/9 · repoReferenceNoCert'))
+        self.assertIn('IDi, IDr, SA, TSi, TSr, CP', report)
+        self.assertIn('failed before EAP authentication', report)
+        self.assertIn('Selected profile · repoReferenceNoCert', report)
+        self.assertEqual(report.count('AUTHENTICATE returned SW 9000.'), 2)
+        for value in (PROFILE.imsi, PROFILE.iccid):
+            self.assertNotIn(value, report)
+        self.assertFalse(network.closed)
+        self.assertEqual(network.offered, [19, 14])
+        self.assertEqual(network.requests, [])
+        self.assertTrue(second.closed)
+        self.assertEqual(second.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
+
+    def test_auto_stops_after_each_variant_once_before_card_authentication(self):
+        session = self.start()
+        worker.PROFILES.confirmed(PROFILE.host, ike.AUTO[-1])
+        order = worker.PROFILES.order(PROFILE.host)
+        with patch.object(worker, 'Access', return_value=Network(self)) as access, \
+                patch.object(ike.Ike, 'connect', side_effect=ike.ProfileRejected('Rejected.')) as connect:
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual([call.args[-1] for call in connect.call_args_list], list(order))
+        self.assertEqual(access.call_count, 9)
+        self.assertEqual(worker.PROFILES.order(PROFILE.host), ike.AUTO)
+        self.assertEqual(self.page()['items'][0]['state'], 'failed')
+        self.assertNotIn('AUTHENTICATE returned', self.download())
+
+    def test_auto_does_not_change_profile_on_timeout(self):
+        session = self.start()
+        with patch.object(worker, 'Access', return_value=Network(self)) as access, \
+                patch.object(ike.Ike, 'connect', side_effect=TimeoutError()):
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_count, 1)
+        self.assertEqual(self.page()['items'][0]['state'], 'failed')
 
     def test_device_identity_request_stops_the_worker(self):
         session = self.start()

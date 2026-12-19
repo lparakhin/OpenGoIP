@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 from ipaddress import IPv4Address
 import re
 
+from .initial_auth import AUTO
+
 # RFC 7296 sections 3.10.1 and 3.10.2, RFC 7383, RFC 7427 and 3GPP TS 24.302.
 NOTIFY = {
     1: 'UNSUPPORTED_CRITICAL_PAYLOAD', 4: 'INVALID_IKE_SPI', 5: 'INVALID_MAJOR_VERSION',
@@ -11,12 +13,17 @@ NOTIFY = {
     17: 'INVALID_KE_PAYLOAD', 24: 'AUTHENTICATION_FAILED', 34: 'SINGLE_PAIR_REQUIRED',
     35: 'NO_ADDITIONAL_SAS', 36: 'INTERNAL_ADDRESS_FAILURE', 37: 'FAILED_CP_REQUIRED',
     38: 'TS_UNACCEPTABLE', 39: 'INVALID_SELECTORS', 43: 'TEMPORARY_FAILURE', 44: 'CHILD_SA_NOT_FOUND',
+    8192: 'PDN_CONNECTION_REJECTION', 8193: 'MAX_CONNECTION_REACHED',
+    9000: 'NON_3GPP_ACCESS_TO_EPC_NOT_ALLOWED', 9001: 'USER_UNKNOWN', 9002: 'NO_APN_SUBSCRIPTION',
+    9003: 'AUTHORIZATION_REJECTED', 9006: 'ILLEGAL_ME', 10500: 'NETWORK_FAILURE',
+    11001: 'RAT_TYPE_NOT_ALLOWED', 11005: 'IMEI_NOT_ACCEPTED', 11011: 'PLMN_NOT_ALLOWED',
+    11055: 'UNAUTHENTICATED_EMERGENCY_NOT_SUPPORTED',
     16384: 'INITIAL_CONTACT', 16385: 'SET_WINDOW_SIZE', 16386: 'ADDITIONAL_TS_POSSIBLE',
     16387: 'IPCOMP_SUPPORTED', 16388: 'NAT_DETECTION_SOURCE_IP', 16389: 'NAT_DETECTION_DESTINATION_IP',
     16390: 'COOKIE', 16391: 'USE_TRANSPORT_MODE', 16392: 'HTTP_CERT_LOOKUP_SUPPORTED',
     16393: 'REKEY_SA', 16394: 'ESP_TFC_PADDING_NOT_SUPPORTED', 16395: 'NON_FIRST_FRAGMENTS_ALSO',
     16396: 'MOBIKE_SUPPORTED', 16430: 'IKEV2_FRAGMENTATION_SUPPORTED', 16431: 'SIGNATURE_HASH_ALGORITHMS',
-    41101: '3GPP device identity request',
+    41041: 'BACKOFF_TIMER', 41101: '3GPP device identity request',
 }
 
 EVENTS = {
@@ -30,6 +37,7 @@ EVENTS = {
     'init_reply': ('IKE_SA_INIT', 'Received response.'),
     'ike_keys': ('IKE_SA_INIT', 'Derived the IKE session keys.'),
     'ike_invalid': ('IKE_AUTH', 'The protected reply failed an integrity or format check.'),
+    'first_auth_rejected': ('IKE_AUTH', 'The first request failed before EAP authentication. The IKE SA ended.'),
     'operator_ca': ('IKE_AUTH', 'Use the CA bundle for the home PLMN.'),
     'ike_rekey': ('CREATE_CHILD_SA', 'Replaced the IKE SA. The ESP tunnel stays active.'),
     'child_rekey': ('CREATE_CHILD_SA', 'Replaced the ESP tunnel SAs.'),
@@ -103,8 +111,18 @@ class Trace:
         algorithms = 'SHA-256' if suite[2] == 12 else 'SHA-1'
         self._record('IKE_SA_INIT', f'AES-CBC-128, HMAC and PRF with {algorithms}, DH group {group:d}.')
 
-    def auth(self, mid, reply=False):
+    def auth(self, mid, reply=False, *, payloads=()):
         self._record('IKE_AUTH', f'{"Verified integrity of response" if reply else "Send request"} {mid}.')
+        if payloads:
+            names = {35: 'IDi', 38: 'CERTREQ', 36: 'IDr', 47: 'CP', 33: 'SA', 44: 'TSi', 45: 'TSr'}
+            self._record('IKE_AUTH', 'Payload order · ' + ', '.join(names.get(n, 'Other') for n in payloads))
+
+    def profile(self, variant, position=None):
+        if variant in AUTO:
+            if position is None:
+                self._record('IMS', f'Selected profile · {variant.name}.')
+            else:
+                self._record('IKE_AUTH', f'Auto profile {position:d}/{len(AUTO)} · {variant.name}. Start a new IKE SA.')
 
     def eap(self, code, method=None, subtype=None):
         stage = {23: 'EAP-AKA', 50: "EAP-AKA'"}.get(method, 'EAP')
