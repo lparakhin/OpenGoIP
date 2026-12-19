@@ -211,14 +211,12 @@ class PcscBrokerTests(SimFixture):
         self.attach()
         first = self.identify(1)
         path = 'vowifi-lines'
-        ident = self.post(path, {'action': 'create', 'name': 'Reader line'})['id']
-        self.post(path, {'action': 'assign', 'sim_id': self.pcsc_sim, 'id': ident, 'generation': 1})
         with Connection(self.settings) as db:
             db.execute("UPDATE sims SET imsi='001010123456789' WHERE id=?", (self.pcsc_sim,))
-            ims.claim(db, ['pcsc_reader'])
-            self.post(path, {'action': 'register', 'id': ident, 'generation': 2})
+            ident = self.post(path, {'action': 'bind', 'sim_id': self.pcsc_sim})['id']
             self.assertIsNone(ims.claim(db, ['pcsc_reader'], readers=set()))
             line = ims.claim(db, ['pcsc_reader'], readers=self.broker.connections())
+            self.assertEqual(line['id'], ident)
         reader = Reader(self.settings, line, self.broker)
         self.assertEqual(reader.reset(), self.driver.info_value.atr)
         reader.renew()

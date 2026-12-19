@@ -250,28 +250,32 @@ paths[toolkit_path]['post']['responses']['202'] = {
 
 wifi = '/api/v1/vowifi-lines'
 wifi_ops = []
-for action in ('create', 'assign', 'release', 'register', 'disconnect', 'delete'):
+for action in ('bind', 'create', 'assign', 'release', 'register', 'disconnect', 'delete'):
     args = {'action': {'const': action}}
     if action == 'create':
         args['name'] = string(limit=64)
-    else:
+    elif action != 'bind':
         args.update(id=string(), generation={'type': 'integer', 'minimum': 1})
-    if action == 'assign':
+    if action in ('bind', 'assign'):
         args['sim_id'] = string()
     wifi_ops.append({**request(args, tuple(args)), 'additionalProperties': False})
 operation('get', wifi, 'List virtual lines, free SIMs and IMS workers',
           description='HTTPS administrators only. Lists free SIMs from all banks, enabled SoftSIM profiles and '
                       'identified cards in connected PC/SC readers. Does not contact cards or networks.')
 operation('post', wifi, 'Manage a VoWiFi line or request IMS registration', {'oneOf': wifi_ops},
-          description='HTTPS administrators only. Assignment reserves a SIM. Only register queues an IMS session. '
+          description='HTTPS administrators only. Use bind with sim_id to create a line, reserve the SIM and '
+                      'start IMS registration once the source and worker are ready. Release removes that line. '
+                      'Legacy assign only reserves a SIM on a named line. Use register to start it. '
                       'Disconnect stops the local tunnel. Refresh the list to check the operator result.')
 wifi_source_label = {'type': ['string', 'null'], 'description': 'Bank and slot or PC/SC agent and reader.'}
-wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label': wifi_source_label}
+wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label': wifi_source_label,
+             'identified': {'type': 'boolean'}}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
              'sim_id': refid(), 'kind': refid(), 'label': refid(), 'state': string(),
              'source_label': wifi_source_label,
              'reason': {'type': ['string', 'null']}, 'updated_at': {'type': 'string', 'format': 'date-time'},
-             'available': {'type': 'boolean'}, 'worker': {'type': 'boolean'}}
+             'available': {'type': 'boolean'}, 'worker': {'type': 'boolean'},
+             'automatic': {'type': 'boolean', 'description': 'The line exists for the lifetime of the SIM binding.'}}
 paths[wifi]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'items': {'type': 'array', 'items': request(wifi_line)},
     'cards': {'type': 'array', 'items': request(wifi_card)},

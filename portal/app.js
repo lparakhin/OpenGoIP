@@ -13,12 +13,12 @@ const specs={
  banks:{title:'SIM Bank',desc:'Remote SIM banks and physical slots.',table:'devices',filter:'kind=simbank',create:'Add SIM Bank',icon:'device',cols:['name','serial','firmware','model','capacity','transport_state','peer_ip']},
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
- vowifi:{title:'VoWiFi lines',desc:'Reserve a SIM and register it with the operator from this server. Registration does not require a GoIP modem.',icon:'lines'},
+ vowifi:{title:'VoWiFi lines',desc:'Check IMS registration and manage sessions. Use SIM bindings to assign or release a SIM.',icon:'lines'},
  slots:{title:'SIM Bank slots',desc:'Cards marked available for assignment appear in the Assign SIM list.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Each virtual card supports both SIM and USIM.',icon:'sim'},
- bindings:{title:'SIM bindings',desc:'Requested assignment, observed binding, and binding version.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','binding_state','remote_sim_path','registration_state','gateway_observed_at']},
+ bindings:{title:'SIM bindings',desc:'Assign SIMs to lines and check their registration status.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','binding_state','remote_sim_path','registration_state','gateway_observed_at']},
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
@@ -1308,6 +1308,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
   const trafficQuery=new URLSearchParams(location.hash.split('?')[1]||'');
   if(s.table==='slots'&&trafficQuery.get('device_id'))params.set('device_id',trafficQuery.get('device_id'));
   const bindingHistory=s.table==='bindings'&&trafficQuery.get('history')==='1';
+  const showWifi=s.table==='bindings'&&!bindingHistory&&wifiManagement();
   if(s.table==='bindings'&&!bindingHistory)params.set('active','1');
   const history=s.table==='bindings'?
     `<a href="#bindings${bindingHistory?'':'?history=1'}">${bindingHistory?'Current assignments':'Show history'}</a>`:'';
@@ -1344,9 +1345,11 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
     ${canCreate?`<button class="primary" data-action="create">${s.create}</button>`:''}</div>`;
   $('#content').innerHTML=pageHead(s)+(['jobs','bindings','remotes'].includes(s.table)?notice():'')+
     (traffic?trafficToolbar(s,trafficQuery):'')+
-    `<section class="panel"><div class="toolbar"><input id="search" aria-label="Search this section" placeholder="Search by name, ID or value..." value="${esc(search)}">
+    (showWifi?'<div id="wifi-bindings"></div>':'')+
+    `<section class="panel">${showWifi?'<div class="panel-title"><h2>GoIP assignments</h2></div>':''}
+    <div class="toolbar"><input id="search" aria-label="Search this section" placeholder="Search by name, ID or value..." value="${esc(search)}">
     ${selection&&me.role!=='viewer'?'<button data-action="bulk">Restart selected devices</button>':''}${readCards}${history}<span class="count">Total: ${data.total}</span></div>
-    ${data.items.length?table:empty}<div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span>
+    ${data.items.length?table:showWifi&&!search?'<div class="empty">No GoIP assignments</div>':empty}<div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span>
     <button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=data.total?'disabled':''}>Next</button></div></section>`;
   if(summaryEnabled&&data.items.length){
     const format=(name,value)=>{
@@ -1370,6 +1373,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
     closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows:renderRows(data.items),selection,format,statuses:statusNames});
     if(s.table==='lines')watchLines(ticket,params,data,renderRows);
   }
+  if(showWifi)void wifiPage(s,ticket,$('#wifi-bindings'));
   if(s.table==='lines'){
     if(summaryEnabled&&!data.items.length)watchLines(ticket,params,data,null);
     await networkPanel(ticket);
@@ -1636,66 +1640,74 @@ const integrationEvents={
 };
 
 const wifiSources={software_sim:'SoftSIM',pcsc_reader:'PC/SC',dbl_sim_bank:'SIM Bank'};
+const wifiManagement=()=>summaryEnabled&&me?.role==='admin'&&location.protocol==='https:';
 const wifiSourceLabel=card=>[wifiSources[card.kind],card.source_label].filter(Boolean).join(' · ');
-const wifiStates={idle:'Idle',card:'Reading the SIM',ike:'Connecting to the ePDG',aka:'Authenticating the tunnel',
+const wifiStates={idle:'Idle',waiting:'Waiting',card:'Reading the SIM',ike:'Connecting to the ePDG',aka:'Authenticating the tunnel',
   registering:'Registering with IMS',registered:'Registered',queued:'Queued',stopping:'Disconnecting',
   failed:'Failed',unknown:'Unknown'};
-async function wifiPage(spec,ticket){
-  const head=pageHead(spec);
+async function wifiPage(spec,ticket,bindingPanel=null){
+  const head=bindingPanel?'':pageHead(spec), root=bindingPanel||$('#content');
   if(location.protocol!=='https:'){
     $('#content').innerHTML=head+'<div class="notice">Open the portal over HTTPS to manage VoWiFi.</div>';
     return;
   }
   let timer,stopped=false,pending=false;
-  closeRecords=()=>{stopped=true;clearTimeout(timer);};
+  const closeTable=closeRecords;
+  closeRecords=()=>{stopped=true;clearTimeout(timer);closeTable?.();};
   async function refresh(){
     if(stopped)return;
     if(document.hidden||pending||$('#modal').open){timer=setTimeout(poll,3000);return;}
-    const data=await api('vowifi-lines');
-    if(stopped||ticket!==requestSerial)return;
+    const data=await api('vowifi-lines',{cache:'no-store'});
+    if(stopped||ticket!==requestSerial||!root.isConnected)return;
     if($('#modal').open){timer=setTimeout(poll,3000);return;}
+    const lines=bindingPanel?data.items.filter(line=>line.sim_id):data.items;
+    if(bindingPanel&&!lines.length){root.replaceChildren();return;}
     const button=(action,label,primary=false,disabled=false)=>`<button data-wifi="${action}" class="${primary?'primary':''}" ${disabled?'disabled':''}>${label}</button>`;
-    const rows=data.items.map((line,index)=>{
-      const busy=!['idle','failed','unknown'].includes(line.state);
-      const controls=busy?button('disconnect','Disconnect',false,line.state==='stopping'):
-        line.sim_id?button('register','Register',true,!line.worker||!line.available)+button('release','Release SIM'):
-          button('assign','Assign SIM',true)+button('delete','Delete');
-      const info=!line.sim_id?'Assign a SIM to start.':!line.available?'Check the SIM source.':
+    const rows=lines.map((line,index)=>{
+      const idle=['idle','failed','unknown'].includes(line.state);
+      const queued=['waiting','queued'].includes(line.state);
+      let controls;
+      if(!line.sim_id)controls=button('delete','Delete');
+      else if(bindingPanel&&(idle||queued&&line.automatic))controls=button('release','Release SIM');
+      else if(queued)controls=button('disconnect','Cancel start');
+      else if(idle)controls=button('register','Register',true,!line.worker||!line.available);
+      else controls=button('disconnect','Disconnect',false,line.state==='stopping');
+      const info=!line.sim_id?'Unassigned legacy line.':
+        line.state==='waiting'&&line.kind==='dbl_sim_bank'&&!line.available?'Waiting for the SIM Bank slot to connect.':
+        !line.available?'Check the SIM source.':
         !line.worker?'Start the VoWiFi worker for this source.':'';
-      const stage=busy&&!['queued','stopping','registered'].includes(line.state)?'starting':line.state;
+      const stage=['card','ike','aka','registering'].includes(line.state)?'starting':line.state;
       return `<tr data-index="${index}"><td><strong>${esc(line.name)}</strong></td>
-        <td>${esc(line.label||'Unassigned')}<br><small class="muted">${esc(wifiSourceLabel(line))}</small></td>
+        <td>${esc(bindingPanel&&cache.sims?.[line.sim_id]?entityName('sims',line.sim_id):line.label||'Unassigned')}<br><small class="muted">${esc(wifiSourceLabel(line))}</small></td>
         <td>${badge(stage,wifiStates[line.state])}
           <br><small class="muted">${esc(line.reason||info)}</small></td><td>${date(line.updated_at,true)}</td>
         <td><div class="head-actions">${controls}</div></td></tr>`;
     }).join('');
-    $('#content').innerHTML=head+`<section class="panel"><div class="panel-title"><h2>IMS registration</h2>
-      ${button('create','＋ Add line',true)}</div>
+    root.innerHTML=head+`<section class="panel"><div class="panel-title">
+      ${bindingPanel?'<h2>VoWiFi assignments</h2><a href="#vowifi">VoWiFi lines</a>':'<h2>IMS registration</h2><a href="#bindings">SIM bindings</a>'}</div>
       <div class="module-row"><span class="muted">${data.workers.length?'Worker online · '+data.workers.map(k=>esc(wifiSources[k])).join(' · '):
-        'No VoWiFi worker is online. You can create lines and reserve SIMs.'}</span></div>
+        'No VoWiFi worker is online. New assignments wait for the worker.'}</span></div>
       ${rows?`<div class="table-wrap"><table><thead><tr><th>Line</th><th>SIM</th><th>IMS status</th>
         <th>Updated</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
-        '<div class="empty"><h3>No VoWiFi lines</h3><p>Add a virtual line to use a SoftSIM, a SIM Bank slot or a PC/SC reader.</p></div>'}
+        '<div class="empty"><h3>No VoWiFi lines</h3><p>In SIM bindings, select Assign SIM and then VoWiFi line. IMS registration starts automatically.</p></div>'}
       </section>`;
-    $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
-    for(const control of document.querySelectorAll('[data-wifi]'))control.onclick=()=>{
+    if(!bindingPanel)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+    for(const control of root.querySelectorAll('[data-wifi]'))control.onclick=()=>{
       const action=control.dataset.wifi;
-      const line=data.items[control.closest('tr')?.dataset.index];
-      const titles={create:'Add VoWiFi line',assign:'Assign SIM',release:'Release SIM',delete:'Delete line',
-        register:'Register with IMS',disconnect:'Disconnect'};
-      const hints={assign:'The selected SIM stays reserved until you release it. Registration starts separately.',
+      const line=lines[control.closest('tr').dataset.index];
+      const cancel=['queued','waiting'].includes(line.state);
+      const titles={release:'Release SIM',delete:'Delete line',
+        register:'Register with IMS',disconnect:cancel?'Cancel start':'Disconnect'};
+      const hints={
         register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. This page supports registration only.',
-        disconnect:'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
-        release:'This makes the SIM available to other lines.',delete:'This removes the empty virtual line.'};
+        disconnect:cancel?'Cancel the registration request and keep the SIM assigned.':'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
+        release:line.automatic?'This cancels any pending start, releases the SIM and removes this VoWiFi line.':'This makes the SIM available to other lines.',
+        delete:'This removes the empty virtual line.'};
       modal(titles[action],`<form id="wifi-form">
-        ${line?`<p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}<br>${esc(wifiSourceLabel(line))}</p>`:''}
-        ${action==='create'?'<label>Line name<input name="name" required maxlength="64" autofocus></label>':''}
-        ${action==='assign'?data.cards.length?`<label>Available SIM<select name="sim_id" required>
-          <option value="">Select a SIM</option>${data.cards.map(c=>`<option value="${esc(c.id)}">${esc(wifiSourceLabel(c))} · ${esc(c.label)}</option>`).join('')}</select></label>`:
-          '<p>No free SIMs. Check the bank slots, enable a SoftSIM or identify a card in a connected PC/SC reader. Release any previous assignment first.</p>':''}
-        ${hints[action]?`<p class="muted">${hints[action]}</p>`:''}
+        <p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}<br>${esc(wifiSourceLabel(line))}</p>
+        <p class="muted">${hints[action]}</p>
         <p class="error" role="alert"></p><div class="modal-actions"><button type="button" data-close>Cancel</button>
-        <button class="primary" ${action==='assign'&&!data.cards.length?'disabled':''}>${titles[action]}</button></div></form>`);
+        <button class="primary">${titles[action]}</button></div></form>`);
       const form=$('#wifi-form');
       form.onsubmit=async event=>{
         event.preventDefault();event.stopPropagation();
@@ -1703,8 +1715,7 @@ async function wifiPage(spec,ticket){
         pending=true;
         const submit=form.querySelector('button.primary');
         submit.disabled=true;
-        const body={action,...Object.fromEntries(new FormData(form))};
-        if(line)Object.assign(body,{id:line.id,generation:line.generation});
+        const body={action,id:line.id,generation:line.generation};
         try{
           await api('vowifi-lines',{method:'POST',body:JSON.stringify(body)});
           if(form.isConnected)$('#modal').close();
@@ -1719,11 +1730,11 @@ async function wifiPage(spec,ticket){
     try{await refresh();}
     catch(error){
       if(stopped)return;
-      $('#content').innerHTML=head+`<div class="notice">${esc(error.message)}</div>`;
+      root.innerHTML=head+`<div class="notice">${esc(error.message)}</div>`;
       timer=setTimeout(poll,10000);
     }
   }
-  await refresh();
+  await poll();
 }
 
 
@@ -2843,9 +2854,42 @@ function newNativeProfile(id){
       <button class="primary" type="submit">Create and assign profile</button></div>
   </form>`);
 }
+function setupAssignmentForm(form){
+  const line=form.elements.line_id,sim=form.elements.sim_id,submit=form.querySelector('button.primary');
+  const hint=form.querySelector('.field-hint'),goipHint=hint.textContent;
+  const goipOptions=sim.innerHTML,freeLines=line.options.length>1;
+  const wifi=new Option('VoWiFi line','vowifi');
+  line.add(wifi);
+  wifi.disabled=!wifiManagement();
+  const cards=cache.wifiChoices?.cards.filter(card=>card.identified&&cache.sims[card.id]?.assignment_available);
+  if(!freeLines&&!wifi.disabled)line.value='vowifi';
+  const update=()=>{
+    const previous=sim.value,useWifi=line.value==='vowifi';
+    if(useWifi){
+      sim.replaceChildren(new Option('Select...',''));
+      for(const card of cards||[])sim.add(new Option(wifiSourceLabel(card)+' · '+entityName('sims',card.id),card.id));
+    }else sim.innerHTML=goipOptions;
+    if([...sim.options].some(option=>option.value===previous))sim.value=previous;
+    submit.textContent=useWifi?'Assign and register':'Create job';
+    submit.disabled=sim.options.length<2||(!freeLines&&!useWifi);
+    const notes=[];
+    if(!freeLines)notes.push('No free GoIP lines.');
+    if(useWifi&&!cards)notes.push('Could not load the VoWiFi SIM list. Close this form and try again.');
+    else if(sim.options.length<2)notes.push('No SIM cards available for this line. Check the SIM inventory or release an assignment.');
+    else if(useWifi){
+      notes.push('OpenGoIP creates a VoWiFi line and starts IMS registration automatically. This can change where calls and messages arrive.');
+      if(!cache.wifiChoices.workers.length)notes.push('Registration waits for the VoWiFi worker.');
+    }else if(freeLines)notes.push(goipHint);
+    if(wifi.disabled)notes.push('VoWiFi requires an administrator session over HTTPS.');
+    hint.textContent=notes.join(' ');
+  };
+  line.addEventListener('change',update);
+  update();
+}
+
 function createForm(){
   const {create,table}=specs[route()];
-  if(table==='bindings'){
+  if(table==='bindings'&&!summaryEnabled){
     const available=kind=>Object.values(cache[kind]).some(item=>item.assignment_available===true);
     const hints=[];
     if(!available('lines'))hints.push('No free GoIP lines. Release an assignment or add a gateway.');
@@ -2869,7 +2913,9 @@ function createForm(){
       <label><input type="checkbox" data-enable-setup checked> Set up device connections</label>
       <label>Name<input name="name" maxlength="256"></label>
       <label>${bank?'Slots':'Physical lines'}<input name="capacity" type="number" min="1" max="256" required value="${bank?32:1}"></label>
-    </details>`:communications?communicationFields(table):fields[table].map(field).join('');
+    </details>`:communications?communicationFields(table):table==='bindings'&&summaryEnabled?
+      `<label>Line *<select name="line_id" required>${selectOptions('lines')}</select></label>${field(['sim_id','sims',true])}`:
+      fields[table].map(field).join('');
   const jobHint=table==='bindings'?'<p class="field-hint">You can assign a SIM from an offline slot. The job waits for the slot and the GoIP line to connect.</p>':
     createsJob&&!communications?'<p class="field-hint">A job will be created with the status "Waiting for adapter". No command will be sent to a device.</p>':'';
   const configHint=table==='configs'?'<p class="field-hint">Only a redacted preview is saved. It cannot be used to restore the configuration.</p>':'';
@@ -2878,6 +2924,7 @@ function createForm(){
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">${communications?'Queue request':createsJob?'Create job':'Save'}</button></div>
   </form>`);
+  if(table==='bindings'&&summaryEnabled)setupAssignmentForm($('#entity-form'));
   if(communications&&table==='ussd'){
     const form=$('#entity-form');
     form.setAttribute('data-ussd-request','');
@@ -3119,9 +3166,11 @@ async function refreshAssignmentChoices({includeLines=true}={}){
     }
     return Object.fromEntries(items.map(item=>[item.id,item]));
   }
-  const [sims,lines]=await Promise.all([readAll('sims'),includeLines&&readAll('lines')]);
+  const [sims,lines,wifiChoices]=await Promise.all([readAll('sims'),includeLines&&readAll('lines'),
+    includeLines&&wifiManagement()?api('vowifi-lines',{cache:'no-store'}).catch(()=>null):null]);
   if(!current())return false;
   cache.sims=sims;
+  cache.wifiChoices=wifiChoices;
   if(includeLines)cache.lines=lines;
   return true;
 }
@@ -3942,6 +3991,12 @@ if(form.id==='traffic-filters'){
 }if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.hasAttribute('data-dial-form')){
       await api('calls',{method:'POST',body:JSON.stringify({...data,duration_seconds:Number(data.duration_seconds)})});
       $('#modal').close();await load();toast('Dial request queued.');return;
+    }if(form.id==='entity-form'&&route()==='bindings'&&data.line_id==='vowifi'){
+      await api('vowifi-lines',{method:'POST',body:JSON.stringify({action:'bind',sim_id:data.sim_id})});
+      $('#modal').close();
+      if(location.hash!=='#bindings')location.hash='#bindings';
+      else await load();
+      toast('VoWiFi line created. Check IMS status in VoWiFi lines.');return;
     }if(form.hasAttribute('data-ussd-request')){
       const {id}=await api('ussd',{method:'POST',body:JSON.stringify(data)});
       await load();await showUssd(id);return;

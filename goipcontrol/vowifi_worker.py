@@ -19,7 +19,7 @@ from portal.db import uid
 from .database import Connection, SchemaError, require_current_schema
 from .network_store import fingerprint
 from .settings import Settings
-from .vowifi import expire, registration_card
+from .vowifi import expire, matches_request, registration_card
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
@@ -38,21 +38,24 @@ def claim(db, kinds, *, readers=None):
         for kind in kinds:
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
-        for row in db.execute("SELECT id,sim_id,generation,card_snapshot FROM vowifi_lines WHERE state='queued' "
+        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state FROM vowifi_lines "
+                              "WHERE state IN ('queued','waiting') "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
             card = registration_card(db, row['sim_id'])
-            if not card or fingerprint(card) != row['card_snapshot']:
+            if not matches_request(row, card):
                 db.execute("UPDATE vowifi_lines SET state='failed',reason='SIM changed before registration.',"
                            "updated_at=clock_timestamp(),generation=generation+1 WHERE id=?", (row['id'],))
                 continue
-            if card['kind'] not in kinds:
+            if card['kind'] not in kinds or (card['kind'] == 'dbl_sim_bank' and not card['connection_id']):
                 continue
             if readers is not None and (card['agent'], card['connection_epoch']) not in readers:
                 # Another broker owns this agent connection.
                 continue
             owner = uid()
+            # From this point the live card, connection and session epochs are fixed.
+            row['card_snapshot'] = fingerprint(card)
             db.execute(f"UPDATE vowifi_lines SET owner=?,lease_until={LEASE},state='card',"
-                       "updated_at=clock_timestamp() WHERE id=?", (owner, row['id']))
+                       "card_snapshot=?,updated_at=clock_timestamp() WHERE id=?", (owner, row['card_snapshot'], row['id']))
             return dict(row, card=card, owner=owner)
 
 

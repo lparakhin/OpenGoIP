@@ -60,7 +60,7 @@ def seed_network_fixture(settings, actor):
                         capacity=3, profile_id=profile, group_id=group, site_id=site)
         bank = create('devices', name='Fixture bank', kind='simbank', capacity=2, group_id=group)
         slot = db.execute('SELECT id FROM slots WHERE device_id=? AND ordinal=2', (bank,)).fetchone()
-        create('sims', label='Free card', group_id=group, slot_id=slot['id'])
+        create('sims', label='Free card', group_id=group, slot_id=slot['id'], imsi='001010000000999')
         write(db, 'radmin', 'tcp', 'accepted', ('198.51.100.74', 51234), device)
         rejected(settings, 'sim', 'tcp', ('198.51.100.75', 51235),
                  reason='signature_mismatch', wire_id=101, role=1, command=1)

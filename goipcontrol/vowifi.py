@@ -1,4 +1,4 @@
-"""Administrative virtual lines. An assignment never initiates IMS registration."""
+"""Administrative virtual lines and atomic SIM binding with one IMS start request."""
 
 import json
 
@@ -13,7 +13,7 @@ from .pcsc_store import RECENT
 
 ROOT = '/api/v1/vowifi-lines'
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
-ACTIONS = {'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
+ACTIONS = {'bind': {'sim_id'}, 'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
            'disconnect': set(), 'delete': set()}
 CARD = f"""
 SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discovered,
@@ -23,7 +23,7 @@ SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discov
             WHEN src.kind='pcsc_reader' THEN a.id IS NOT NULL
             ELSE sl.id IS NOT NULL AND COALESCE(bank.assignment_available,TRUE) END AS available,
        p.revision,p.credential_version,p.mnc_length,p.smsc,
-       c.wire_id,n.connection_id,n.generation AS slot_generation,
+       c.wire_id,n.connection_id,c.generation AS slot_generation,
        a.id AS agent,a.connection_epoch,r.id AS reader,r.card_epoch
 FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id
 LEFT JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id AND p.removed_at IS NULL
@@ -80,7 +80,7 @@ def read(db, user):
     busy = {r['sim_id'] for r in db.execute("SELECT sim_id FROM bindings WHERE desired_state<>'released' "
                                            "UNION ALL " + CARD_SESSIONS)}
     lines = []
-    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,'
+    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,binding_number IS NOT NULL AS automatic,'
                            "(lease_until<=clock_timestamp() OR (state='queued' AND updated_at<clock_timestamp()-"
                            "interval '60 seconds')) AS expired FROM vowifi_lines ORDER BY name,id"):
         card = cards.get(line['sim_id'], {})
@@ -93,7 +93,8 @@ def read(db, user):
         ready = card.get('available') and (kind != 'dbl_sim_bank' or card['connection_id'])
         lines.append(dict(line, updated_at=line['updated_at'].isoformat(), label=card.get('label'),
                           source_label=source_label(card), kind=kind, worker=kind in workers, available=bool(ready)))
-    choices = [{'id': c['id'], 'label': c['label'], 'kind': c['kind'], 'source_label': source_label(c)}
+    choices = [{'id': c['id'], 'label': c['label'], 'kind': c['kind'], 'source_label': source_label(c),
+                'identified': bool(c['imsi'] or c['iccid'])}
                for c in cards.values()
                if c['available'] and c['kind'] in KINDS and c['id'] not in busy]
     return {'items': lines, 'cards': choices, 'workers': sorted(workers)}
@@ -117,8 +118,62 @@ def expire(db):
                "WHERE lease_until<=clock_timestamp() OR (state='queued' AND updated_at<clock_timestamp()-interval '60 seconds')")
 
 
+def offline_slot_snapshot(card, fields):
+    # A bank report can complete a partial inventory record. Pin every known
+    # identifier, the physical slot and its credential generation until claim.
+    keys = ('id', 'kind', 'slot_id', 'slot_generation', 'wire_id', *fields)
+    return 'slot:' + ','.join(fields) + ':' + fingerprint({key: card[key] for key in keys})
+
+
+def matches_request(row, card):
+    if not card or not card['available'] or not row['card_snapshot']:
+        return False
+    snapshot = row['card_snapshot']
+    if row['state'] == 'waiting' and card['kind'] == 'dbl_sim_bank' and snapshot.startswith('slot:'):
+        fields = snapshot.split(':', 2)[1].split(',')
+        return (set(fields) <= {'imsi', 'iccid', 'source_id'} and
+                bool({'imsi', 'iccid'}.intersection(fields)) and snapshot == offline_slot_snapshot(card, fields))
+    return snapshot == fingerprint(card)
+
+
+def registration_request(db, sim, *, allow_wait=False):
+    card = registration_card(db, sim)
+    if not card or not card['available'] or card['kind'] not in KINDS:
+        raise APIError(409, 'Check the SIM source before registration.')
+    if not (card['imsi'] or card['iccid']):
+        raise APIError(409, 'Identify the SIM before registration.')
+    if card['kind'] == 'pcsc_reader' and not card['agent']:
+        raise APIError(409, 'Identify the current PC/SC card on the connected agent first.')
+    offline = card['kind'] == 'dbl_sim_bank' and not card['connection_id']
+    if offline or card['kind'] not in ready_workers(db):
+        if not allow_wait:
+            raise APIError(409, 'Connect the assigned bank slot first.' if offline else 'Check the SIM and the VoWiFi worker.')
+        if offline:
+            fields = [key for key in ('imsi', 'iccid', 'source_id') if card[key]]
+            return 'waiting', offline_slot_snapshot(card, fields)
+        return 'waiting', fingerprint(card)
+    return 'queued', fingerprint(card)
+
+
+def bind(db, sim):
+    select_card(db, sim)
+    state, snapshot = registration_request(db, sim, allow_wait=True)
+    ident = uid()
+    # A legacy, user-named line can already have the next generated name.
+    while True:
+        number = db.execute("SELECT nextval('vowifi_binding_number') AS n").fetchone()['n']
+        if db.execute(
+            'INSERT INTO vowifi_lines(id,name,binding_number,sim_id,state,card_snapshot) '
+            'VALUES(?,?,?,?,?,?) ON CONFLICT(name) DO NOTHING',
+            (ident, f'VoWiFi line {number}', number, sim, state, snapshot),
+        ).rowcount:
+            return ident
+
+
 def change(db, body):
     action = body['action']
+    if action == 'bind':
+        return bind(db, body['sim_id'])
     if action == 'create':
         name = body['name'].strip()
         if not name or len(name) > 64 or not name.isprintable():
@@ -138,12 +193,17 @@ def change(db, body):
     sim = line['sim_id']
     state = 'idle'
     snapshot = None
+    pending = line['state'] in ('waiting', 'queued')
+    if action == 'release' and line['binding_number'] is not None and not line['owner']:
+        # The worker takes this same lock before it claims a pending line.
+        db.execute('DELETE FROM vowifi_lines WHERE id=?', (ident,))
+        return ident
     if action == 'disconnect':
         if line['owner']:
             state = 'stopping'
-        elif line['state'] != 'queued':
+        elif not pending:
             raise APIError(409, 'No active session.')
-    elif line['owner'] or line['state'] == 'queued':
+    elif line['owner'] or pending:
         raise APIError(409, 'Stop the session first.')
     elif action == 'delete':
         if sim:
@@ -160,17 +220,7 @@ def change(db, body):
     elif action == 'release':
         sim = None
     elif action == 'register':
-        card = registration_card(db, sim)
-        if not card['available'] or card['kind'] not in ready_workers(db):
-            raise APIError(409, 'Check the SIM and the VoWiFi worker.')
-        if not (card['imsi'] or card['iccid']):
-            raise APIError(409, 'Identify the SIM before registration.')
-        if card['kind'] == 'pcsc_reader' and not card['agent']:
-            raise APIError(409, 'Identify the current PC/SC card on the connected agent first.')
-        if card['kind'] == 'dbl_sim_bank' and not card['connection_id']:
-            raise APIError(409, 'Connect the assigned bank slot first.')
-        snapshot = fingerprint(card)
-        state = 'queued'
+        state, snapshot = registration_request(db, sim)
     db.execute('UPDATE vowifi_lines SET sim_id=?,state=?,generation=generation+1,reason=NULL,'
                'card_snapshot=?,updated_at=clock_timestamp() WHERE id=?', (sim, state, snapshot, ident))
     return ident
@@ -183,7 +233,7 @@ def write(db, user, body, idem):
     action = body.get('action')
     if not isinstance(action, str) or action not in ACTIONS:
         raise APIError(422, 'Invalid VoWiFi operation.')
-    keys = ACTIONS[action] | ({'id', 'generation'} if action != 'create' else set())
+    keys = ACTIONS[action] | (set() if action in ('create', 'bind') else {'id', 'generation'})
     if set(body) != keys | {'action'} or any(not isinstance(body[k], str) for k in keys - {'generation'}) or (
             'generation' in keys and type(body['generation']) is not int):
         raise APIError(422, 'Invalid VoWiFi fields.')

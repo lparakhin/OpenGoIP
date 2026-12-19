@@ -1,5 +1,11 @@
 # Development progress
 
+## SIM bindings and automatic IMS registration
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. In schema 66, **SIM bindings** creates the [VoWiFi line](VOWIFI_EN.md) and requests IMS registration when the administrator assigns the SIM. The [worker](../goipcontrol/vowifi_worker.py) can wait for a known slot. The portal shows the IMS result on both tabs. Existing idle assignments stay idle.
+
+`python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, 51 PostgreSQL tests, `npm run check:portal` and `npm run test:ui` passed. Chromium checked the workflow with all GoIP lines reserved. See the [stage report](stage_reports/15_RESULT_EN.md#sim-bindings-and-automatic-ims-registration) for the commands and evidence. Live operator and physical device acceptance remain open.
+
 ## LINE26 packet data on GoIP lines
 
 ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02. Schema 65 stores the latest [PDP observation](../goipcontrol/pdp_status.py) for the current assignment. The portal shows GPRS attach, PDP state and verified IP addresses without periodic modem queries. The [AT worker](../goipcontrol/native_radio.py) can verify an interrupted change after a separate initial read failure. It sends the change only once.
@@ -8,7 +14,7 @@ ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02. Schema 65
 
 ## VoWiFi lines and IMS registration
 
-SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [VoWiFi selector](../goipcontrol/vowifi.py) includes cards from every enabled bank, enabled SoftSIM profiles and identified PC/SC cards on connected agents. The [listener](../goipcontrol/remote_sim_listener.py) and [broker](../goipcontrol/pcsc_service.py) start their workers without a slot list or a command option. Schema 64 keeps a single SIM owner across GoIP and VoWiFi. Registration requires a separate request. See [installation and limits](VOWIFI_EN.md) and the [stage report](stage_reports/15_RESULT_EN.md#automatic-sim-source-selection-for-vowifi).
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [VoWiFi selector](../goipcontrol/vowifi.py) includes cards from every enabled bank, enabled SoftSIM profiles and identified PC/SC cards on connected agents. The [listener](../goipcontrol/remote_sim_listener.py) and [broker](../goipcontrol/pcsc_service.py) start their workers without a slot list or a command option. Schema 64 introduced exclusive ownership across GoIP and VoWiFi. See [installation and limits](VOWIFI_EN.md) and the [stage report](stage_reports/15_RESULT_EN.md#automatic-sim-source-selection-for-vowifi).
 
 `PYTHONPATH=tests_postgres python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_inventory_jobs` and `PYTHONPATH=tests_postgres python -m unittest -v test_remote_sim_registration test_simbank test_sim_control` passed. Chromium checked the bank label, assignment and release. Tests used local fixtures. Physical devices and operator acceptance remain open.
 

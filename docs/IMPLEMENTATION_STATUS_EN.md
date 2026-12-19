@@ -1,8 +1,10 @@
 # Development stage status
 
+Schema 66 adds **VoWiFi line** to **SIM bindings → Assign SIM**. A new assignment creates a line and requests [IMS registration](VOWIFI_EN.md#register-and-disconnect). The server waits for the source and worker. The operator must confirm registration. A previously idle line stays idle after the upgrade.
+
 Schema 65 adds [GPRS, PDP and assigned addresses](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) to **GoIP lines**. The first check after upgrade supplies the PDP status. The server verifies interrupted changes in a separate read-only AT session. The [stage report](stage_reports/15_RESULT_EN.md#line26-packet-service-and-assigned-addresses) describes the LINE26 test. Live modem acceptance is open.
 
-Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) with an exclusive SIM assignment and a separate IMS registration request. OpenGoIP handles IKEv2, EAP-AKA, ESP and IMS registration in the native service. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-lines-and-ims-registration) records the offline tests. Live network and physical reader acceptance remain open.
+Schema 64 introduced the native IMS service. OpenGoIP handles IKEv2, EAP-AKA, ESP and IMS registration. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-lines-and-ims-registration) records the offline tests. Live network and physical reader acceptance remain open.
 
 The VoWiFi selector includes free cards from all SIM Banks, enabled SoftSIM profiles and identified cards in connected PC/SC readers. The Remote SIM listener and the PC/SC broker start their own workers. The server no longer uses a separate VoWiFi slot list.
 
