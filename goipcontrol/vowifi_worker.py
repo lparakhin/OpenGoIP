@@ -3,7 +3,7 @@
 from contextlib import contextmanager, suppress
 import logging
 from threading import Event, Thread
-from time import monotonic
+from time import monotonic, sleep
 
 import psycopg
 from cryptography.exceptions import InvalidSignature
@@ -12,7 +12,7 @@ from cryptography.x509.verification import VerificationError
 from goipcore.ims import ProtocolError
 from goipcore.ims.access import Access
 from goipcore.ims.diagnostics import Trace
-from goipcore.ims.ike import Ike, ProfileRejected
+from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
 from goipcore.ims.initial_auth import ProfileCache
 from goipcore.ims.sip import Registrar
 from goipcore.ims.uicc import Uicc
@@ -26,6 +26,9 @@ from .vowifi_cards import Interrupted, Unavailable, channel, current
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
 PROFILES = ProfileCache()
+REGISTRATION_TIMEOUT = 120
+RECONNECT_DELAY = 10
+RECONNECT_INTERVAL = 15 * 60
 FAILURES = {
     'card': 'Cannot read the USIM. Check the source, card identity and PIN state.',
     'ike': 'IKEv2 failed. Check operator ePDG access and certificate trust.',
@@ -87,10 +90,12 @@ def checkpoint(settings, line, state, reason=None):
 
 def finish(settings, line, outcome, reason):
     with Connection(settings) as db, db.raw.transaction():
+        # An expired worker must leave the line and its log to the expiry handler.
         updated = db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),"
                              "state=CASE WHEN state='stopping' THEN 'idle' ELSE ? END,"
                              "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1 "
-                             "WHERE id=? AND owner=?", (outcome, reason, line['id'], line['owner']))
+                             "WHERE id=? AND owner=? AND lease_until>clock_timestamp()",
+                             (outcome, reason, line['id'], line['owner']))
         if updated.rowcount:
             append_events(db, line)
     line['trace'].events.clear()
@@ -100,7 +105,8 @@ class Registration:
     def __init__(self, settings, line, card):
         self.settings, self.line, self.card = settings, line, card
         self.state, self.reason = 'card', None
-        self.until = monotonic() + 120
+        self.until = monotonic() + REGISTRATION_TIMEOUT
+        self.last_reconnect = None
         self.updated = 0
 
     def heartbeat(self, force=False):
@@ -123,6 +129,7 @@ class Registration:
                               "AND lease_until>clock_timestamp()", (self.line['id'], self.line['owner'])).fetchone()
 
     def maintain(self, sip, ike):
+        """Return True only for a confirmed peer teardown between SIP transactions."""
         self.until = sip.expires
         while sip.registered:
             self.heartbeat()
@@ -137,8 +144,31 @@ class Registration:
             note = 'IMS contact active.' if ready else 'Service readiness is not confirmed.'
             if self.reason != note:
                 self.stage('registered', note)
-            sip.receive(min(sip.refresh, now + 2))
+            try:
+                sip.receive(min(sip.refresh, now + 2))
+            except PeerDelete:
+                if not sip.registered or monotonic() >= self.until:
+                    raise
+                return True
         raise ProtocolError('The operator ended the registration.')
+
+    def wait_for_reconnect(self, variant):
+        trace = self.line['trace']
+        now = monotonic()
+        if self.last_reconnect is not None and now - self.last_reconnect < RECONNECT_INTERVAL:
+            trace.event('reconnect_limit')
+            raise RecoveryLimit('The ePDG closed the tunnel again within 15 minutes. Automatic recovery stopped.')
+        ready = now + RECONNECT_DELAY
+        self.until = ready + REGISTRATION_TIMEOUT
+        trace.event('reconnect_wait')
+        self.stage('ike', 'The ePDG closed the tunnel. Reconnecting in 10 seconds.')
+        while (remaining := ready - monotonic()) > 0:
+            sleep(min(remaining, 1))
+            self.heartbeat()
+        # Fence a user disconnect, lease expiry or a card change before opening a socket.
+        self.stage('ike', 'Reconnecting to the ePDG.')
+        trace.reconnect(variant)
+        self.last_reconnect = monotonic()
 
     def drive(self):
         self.heartbeat(force=True)
@@ -152,10 +182,12 @@ class Registration:
                 self.heartbeat(force=True)
             trace.profile(variant, position)
             try:
-                return self.connect(profile, uicc, variant)
+                while self.connect(profile, uicc, variant):
+                    self.wait_for_reconnect(variant)
+                return
             except ProfileRejected:
                 PROFILES.rejected(profile.host, variant)
-                if position == len(variants) or self.state != 'ike':
+                if self.last_reconnect is not None or position == len(variants) or self.state != 'ike':
                     raise
 
     def connect(self, profile, uicc, variant):
@@ -173,7 +205,7 @@ class Registration:
                 sip.register()
                 PROFILES.confirmed(profile.host, variant)
                 trace.profile(variant)
-                self.maintain(sip, ike)
+                return self.maintain(sip, ike)
             except Interrupted:
                 if sip and sip.registered and self.stopping():
                     with suppress(OSError, ProtocolError):
@@ -182,6 +214,10 @@ class Registration:
             finally:
                 with suppress(OSError):
                     ike.close()
+
+
+class RecoveryLimit(ProtocolError):
+    """The active tunnel closed again before the next permitted recovery."""
 
 
 def run(settings, line, broker, bank):
@@ -199,6 +235,8 @@ def run(settings, line, broker, bank):
     except (VerificationError, InvalidSignature):
         trace.event('trust_error')
         reason = 'The ePDG certificate or signature could not be verified.'
+    except RecoveryLimit as error:
+        reason = str(error)
     except (ProtocolError, Unavailable) as error:
         reason = str(error)
         if session and session.state in ('registering', 'registered') and not reason.startswith('IMS REGISTER returned SIP '):

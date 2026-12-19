@@ -1,5 +1,7 @@
 # Development stage status
 
+VoWiFi supports [automatic recovery](VOWIFI_EN.md#recovery-after-a-tunnel-closes) after the ePDG confirms deletion of an active tunnel between REGISTER transactions. The worker waits 10 seconds and permits one recovery attempt per 15 minutes. A peer rekey keeps the current registration. Live operator acceptance remains open.
+
 The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) uses nine step18 profiles for initial IKE_AUTH. The [IMS log](VOWIFI_EN.md#ims-log) identifies each profile and the selected profile after SIP registration. Tests cover the first request, early rejection and folded SIP responses. Live operator acceptance remains open.
 
 The [IMS worker](VOWIFI_EN.md#protocol-scope-and-acceptance) answers ePDG requests to rekey the IKE SA and the ESP Child SA. It supports ECP groups 19 and 20, MODP group 14 and optional CA certificates for each home PLMN. The installer warns if the SoftSIM worker is inactive. Live operator acceptance remains open.

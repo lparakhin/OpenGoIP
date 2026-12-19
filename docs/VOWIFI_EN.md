@@ -59,6 +59,16 @@ If the worker reports **Failed**, check the specified stage. Check the slot conn
 
 If the result is **Unknown**, check the operator session before another attempt. The service does not automatically retry an interrupted registration or an uncertain card command. Loss of the card, reader session or worker lease invalidates the session. A restore does not resume a live registration.
 
+## Recovery after a tunnel closes
+
+The worker answers an ePDG request to replace the IKE SA or ESP Child SA. A DELETE for the old SA leaves the new one active. The IMS log shows the replacement under **CREATE_CHILD_SA**. A key change does not start SIM authentication or a new SIP registration.
+
+If the ePDG sends a protected DELETE for the active IKE SA or ESP Child SA between REGISTER transactions, the worker sends the response and closes the old connection. For an active registration it waits 10 seconds, then makes one connection attempt with the last successful profile. The worker keeps the line reservation and checks the SIM and lease again. The IMS status changes to **Connecting to the ePDG**. Select **Disconnect** to cancel during the delay.
+
+Check **IMS Log** for the delay, the profile and a new REGISTER result. The worker permits one automatic recovery attempt per 15 minutes on the running line. If the ePDG closes the new tunnel within that interval, the line shows **Failed**. The worker stops and records the reason. It does not cycle through the Auto profiles during recovery.
+
+There is no automatic recovery after a timeout, an authentication error, a certificate error or a SIP rejection. If the ePDG closes the tunnel while a REGISTER request is pending, check the operator session before you select **Register** again.
+
 ## IMS log
 
 Open **VoWiFi lines** and select **IMS Log** on the assigned line. By default, the server keeps all saved events for that assignment until you release the SIM. The window shows the latest 100 events in receipt order. Use **Older** and **Newer** to change pages. **Latest** returns to the end of the log. Each run number is the line generation when the worker started. The number can skip values. Times are in UTC with milliseconds.
@@ -121,7 +131,7 @@ The integration uses the home ePDG naming format in 3GPP TS 23.003, UICC applica
 
 The first IKE_SA_INIT request uses group 19. The worker can switch groups on INVALID_KE_PAYLOAD. It tries each offered group at most once. The UDP socket keeps its local source port when the worker changes the destination from 500 to 4500. This permits simultaneous lines to the same ePDG. The IMS log shows the local port before any external NAT translation. Operators that require local port 4500 need a separate compatibility check.
 
-The worker answers ePDG requests to rekey the IKE SA and the ESP Child SA. It keeps the negotiated encryption and integrity suite and requires the same traffic selectors. It accepts a Child SA rekey with or without a separate key exchange. The old SA remains available for up to 60 seconds for the transition. A DELETE for the old SA leaves the new one active. The worker does not initiate rekey. A DELETE for the active tunnel ends the session. Check the operator session before you register again.
+The worker answers ePDG requests to rekey the IKE SA and the ESP Child SA. It keeps the negotiated encryption and integrity suite and requires the same traffic selectors. It ignores the reserved octets after the selector count. It accepts a Child SA rekey with or without a separate key exchange. The old SA remains available for up to 60 seconds for the transition. The worker does not initiate rekey. See [recovery after a tunnel closes](#recovery-after-a-tunnel-closes).
 
 The worker uses the first supplied IPv4 proxy. IPv6-only networks, SIP over TCP, EAP fast reauthentication and additional ESP tunnels are outside this profile.
 

@@ -50,6 +50,8 @@ EVENTS = {
     'auth_failed': ('IKE_AUTH', 'Final ePDG authentication failed.'),
     'auth_ok': ('IKE_AUTH', 'Verified final authentication.'),
     'peer_close': ('IPsec', 'The ePDG requested tunnel deletion.'),
+    'reconnect_wait': ('IMS', 'Confirmed active tunnel deletion. Wait 10 seconds before reconnecting.'),
+    'reconnect_limit': ('IMS', 'Automatic recovery stopped. One attempt per 15 minutes is allowed.'),
     'delete': ('IKEv2', 'Sent DELETE.'),
     'register': ('SIP', 'Send REGISTER.'),
     'protected': ('SIP', 'Send REGISTER with IMS IPsec protection.'),
@@ -123,6 +125,10 @@ class Trace:
                 self._record('IMS', f'Selected profile · {variant.name}.')
             else:
                 self._record('IKE_AUTH', f'Auto profile {position:d}/{len(AUTO)} · {variant.name}. Start a new IKE SA.')
+
+    def reconnect(self, variant):
+        if variant in AUTO:
+            self._record('IKE_AUTH', f'Reconnect with the last successful profile · {variant.name}. Start a new IKE SA.')
 
     def eap(self, code, method=None, subtype=None):
         stage = {23: 'EAP-AKA', 50: "EAP-AKA'"}.get(method, 'EAP')

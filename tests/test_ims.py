@@ -52,17 +52,17 @@ def certificates(ca_file=None):
     return Store([ca]), signing, leaf.public_bytes(serialization.Encoding.DER)
 
 
-def challenge(mac, method=23, ident=4, extra=b''):
-    attrs = eap.attribute(1, bytes(2)+RAND) + eap.attribute(2, bytes(2)+AUTN)
+def challenge(mac, method=23, ident=4, extra=b'', *, rand=RAND, autn=AUTN):
+    attrs = eap.attribute(1, bytes(2)+rand) + eap.attribute(2, bytes(2)+autn)
     raw = eap.packet(1, ident, bytes([method, 1, 0, 0]) + attrs + extra + eap.attribute(11, bytes(18)))
     return raw[:-16] + hmac.digest(mac, raw, 'sha1' if method == 23 else 'sha256')[:16]
 
 
-def vector2():
-    rand = bytes(range(16))
+def vector2(offset=1):
+    rand = bytes(range(offset-1, offset+15))
     crypto = Milenage(KEY, OPC, rand)
     res, ck, ik, ak, _ = crypto.response()
-    sqn = (WATERMARK+1).to_bytes(6)
+    sqn = (WATERMARK+offset).to_bytes(6)
     return rand, xor(sqn, ak) + AMF + crypto.mac(sqn, AMF)[0], Vector(res, ck, ik)
 
 
@@ -84,6 +84,8 @@ class Network:
     def __init__(self, case, *, group=19, ca_file=None, variant=AUTO[0]):
         self.case = case
         self.variant = variant
+        self.tunnel_vector = RAND, AUTN, SIM
+        self.registration_vector = vector2()
         self.group = group
         self.offered = []
         self.roots, self.sign, self.cert = certificates(ca_file)
@@ -155,14 +157,15 @@ class Network:
             self.signed = k.signed(1, self.resp, gateway)
             alg = bytes.fromhex('0f300d06092a864886f70d01010b0500')
             sig = self.sign.sign(self.signed, padding.PKCS1v15(), hashes.SHA256())
-            self.mac, self.msk = eap.keys(self.identity[4:], SIM, AUTN)
+            rand, autn, vector = self.tunnel_vector
+            self.mac, self.msk = eap.keys(self.identity[4:], vector, autn)
             result = [(36, gateway), (37, b'\4'+self.cert), (39, b'\x0e\0\0\0'+alg+sig),
-                      (48, challenge(self.mac))]
+                      (48, challenge(self.mac, rand=rand, autn=autn))]
             if self.denied_identity:
                 result.append(ike.notify(41101))
         elif mid == 2:
             packet = ike.one(items, 48)
-            self.case.assertEqual(packet[12:20], RES)
+            self.case.assertEqual(packet[12:20], self.tunnel_vector[2].res)
             self.case.assertEqual(packet[-16:], hmac.digest(self.mac, packet[:-16]+bytes(16), 'sha1')[:16])
             result = [(48, b'\3\4\0\4')]
         else:
@@ -185,7 +188,7 @@ class Network:
         if method != 'REGISTER':
             return
         common = [k+': '+sip.get(headers, k) for k in ('via', 'call-id', 'cseq', 'from', 'to')]
-        rand, autn, v = vector2()
+        rand, autn, v = self.registration_vector
         if not protected:
             self.case.assertEqual(dst, 5060)
             fields = dict(p.split('=') for p in sip.get(headers, 'security-client').split(',')[0].split(';')[1:])
