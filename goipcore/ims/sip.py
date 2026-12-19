@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 from cryptography.exceptions import InvalidTag
 
 from . import ProtocolError, require
+from .diagnostics import Trace
 from .esp import Esp
 from .uicc import Resync
 
@@ -139,7 +140,8 @@ def accepted_lifetime(headers, endpoint):
 
 
 class Registrar:
-    def __init__(self, profile, card, packets, link):
+    def __init__(self, profile, card, packets, link, trace=None):
+        self.trace = trace or Trace()
         self.profile, self.card = profile, card
         self.packets, self.link = packets, link
         self.security = Security()
@@ -171,6 +173,7 @@ class Registrar:
                    'Supported: path, gruu', 'Require: sec-agree', 'Proxy-Require: sec-agree']
         if secure:
             headers.append('Security-Verify: ' + s.verify)
+        self.trace.event('deregister' if not expires else 'protected' if secure else 'register')
         self.send(serialize(headers), secure)
 
     def receive(self, until, secure=True):
@@ -202,18 +205,22 @@ class Registrar:
             match = re.fullmatch(r'SIP/2\.0 ([1-6][0-9]{2})(?: .*)?', start)
             require(match)
             code = int(match[1])
+            self.trace.sip(code)
             if code >= 200:
                 return code, headers
         return None
 
     def result(self, secure):
         result = self.receive(monotonic()+15, secure)
+        if not result:
+            self.trace.event('timeout')
         require(result, 'No response to SIP REGISTER. Check the operator session.')
         return result
 
     def register(self, refresh=False):
         p = self.profile
         if refresh:
+            self.trace.event('refresh')
             self.nc += 1
             self.request(authorization(p, self.params, self.res, self.nc), True)
         else:
@@ -222,6 +229,7 @@ class Registrar:
         if code == 401:
             for attempt in range(2):
                 self.params = challenge(reply)
+                self.trace.event('ims_aka')
                 raw = base64.b64decode(self.params['nonce'], validate=True)
                 require(len(raw) >= 32)
                 security = self.security
@@ -229,6 +237,7 @@ class Registrar:
                 try:
                     v = self.card.authenticate(raw[:16], raw[16:32], ims=True)
                 except Resync as sync:
+                    self.trace.event('sync')
                     require(not attempt and not refresh, 'IMS AKA synchronization failed.')
                     self.security = Security()
                     self.request(authorization(p, self.params, auts=sync.auts), False)
@@ -237,6 +246,7 @@ class Registrar:
                     continue
                 self.nc, self.res = 1, v.res
                 security.bind(v)
+                self.trace.event('aes' if security.aes else 'null')
                 self.request(authorization(p, self.params, v.res), True)
                 code, reply = self.result(True)
                 break
@@ -247,6 +257,7 @@ class Registrar:
         self.expires = monotonic() + lifetime
         self.refresh = self.expires - min(600, lifetime * 0.3)
         self.registered = True
+        self.trace.lifetime(lifetime)
         self.route = reply.get('service-route', [])
         self.subscribe(lifetime)
 
@@ -261,6 +272,7 @@ class Registrar:
                    'CSeq: 1 SUBSCRIBE', 'Max-Forwards: 70', f'Contact: <sip:{endpoint}>',
                    'Event: reg', 'Accept: application/reginfo+xml', f'Expires: {lifetime}']
         self.send(serialize(headers + ['Route: ' + route for route in self.route]), True)
+        self.trace.event('subscribe')
 
     def incoming(self, start, headers, body):
         method = start.split(' ', 1)[0]
@@ -276,6 +288,7 @@ class Registrar:
                 if cseq > self.event_sequence:
                     self.event_sequence = cseq
                     self.update_event(headers, body)
+                    self.trace.event('ready' if self.ready else 'inactive')
         fields = ['Via: ' + v for v in headers['via']]
         for name in ('from', 'to', 'call-id', 'cseq'):
             value = get(headers, name)

@@ -16,6 +16,18 @@
 .profile-capabilities>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px}
 .profile-capabilities dd{margin:0}
 #modal:has(.apdu-diagnostics){width:min(920px,94vw)}
+#modal:has(.ims-log){width:min(880px,94vw)}
+.ims-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:18px;overflow-wrap:anywhere}
+.ims-tools .head-actions{margin-left:auto;flex-wrap:wrap}
+.ims-events{max-height:54vh;overflow:auto;border:1px solid var(--line);border-radius:8px;font-size:14px}
+.ims-events h3{margin:0;padding:10px 14px;position:sticky;top:0;background:var(--bg);font-size:14px}
+.ims-event{display:grid;grid-template-columns:112px 135px minmax(0,1fr);gap:8px;padding:10px 14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.ims-event time{color:var(--muted);font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+  .ims-tools .head-actions{margin-left:0;width:100%}
+  .ims-event{grid-template-columns:1fr 1fr}
+  .ims-event span{grid-column:1/-1}
+}
 .card-exchange{table-layout:fixed}
 .softsim-startup{margin-block:12px;border:1px solid var(--line);border-radius:8px;padding:10px}
 .softsim-startup summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}

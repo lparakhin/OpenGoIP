@@ -17,6 +17,7 @@ from cryptography.utils import CryptographyDeprecationWarning
 from cryptography.x509.verification import Criticality, ExtensionPolicy, PolicyBuilder, Store
 
 from . import ProtocolError, require
+from .diagnostics import Trace, notify_label
 from .eap import Peer, expand
 from .esp import Esp, Packets, cbc
 
@@ -135,15 +136,21 @@ def notify(kind, data=b''):
     return NOTIFY, pack('!HH', 0, kind) + data
 
 
-def notices(items):
+def notices(items, trace, stage):
+    # Preserve all Notify codes in a reply even if the first one ends the exchange.
+    decoded = []
     for body in items.get(NOTIFY, []):
-        require(len(body) >= 4 + body[1])
+        require(len(body) >= 4 and len(body) >= 4 + body[1])
         kind = int.from_bytes(body[2:4])
-        require(kind != 41101, 'The operator requires a device identity. Virtual lines cannot supply it.')
-        require(kind != 24, 'The ePDG rejected authentication.')
-        require(kind != 14, 'No common IKEv2 or IPsec proposal.')
-        require(kind >= 16384, 'The ePDG rejected the IMS tunnel request.')
-        yield kind, body[4+body[1]:]
+        trace.notify(stage, kind)
+        decoded.append((kind, body[4+body[1]:]))
+    for kind, _ in decoded:
+        if kind < 16384 or kind == 41101:
+            reason = {41101: 'The operator requires a device identity. Virtual lines cannot supply it.',
+                      24: 'The ePDG rejected authentication.',
+                      14: 'No common IKEv2 or IPsec proposal.'}.get(kind, 'The ePDG rejected the IMS tunnel request.')
+            raise ProtocolError(f'{reason} {stage} {notify_label(kind)}.')
+    return decoded
 
 
 def split(data, *lengths):
@@ -306,7 +313,8 @@ def allows(selector, ip):
 
 
 class Ike:
-    def __init__(self, link):
+    def __init__(self, link, trace=None):
+        self.trace = trace or Trace()
         self.link = link
         self.outgoing = 1
         self.incoming = 0
@@ -327,17 +335,20 @@ class Ike:
                  notify(16430), notify(16431, bytes.fromhex('000200030004'))]
         for attempt in range(2):
             self.init = message(spis, INIT, 8, 0, items)
+            self.trace.event('init')
             self.response = self.link.request(self.init)
             kind, exchange, flags, mid = header(self.response)
             require(self.response[:8] == spis[:8] and (exchange, flags, mid) == (INIT, 32, 0))
             parsed = parse(kind, self.response[28:])
-            cookie = dict(notices(parsed)).get(16390)
+            self.trace.event('init_reply')
+            cookie = dict(notices(parsed, self.trace, 'IKE_SA_INIT')).get(16390)
             if cookie is None:
                 break
             require(not attempt and 1 <= len(cookie) <= 64)
             items.insert(0, notify(16390, cookie))
         require(self.response[8:16] != bytes(8))
         _, suite = selected(one(parsed, SA))
+        self.trace.ike_suite(suite)
         ke, nr = one(parsed, KE), one(parsed, NONCE)
         require(len(ke) == 260 and ke[:2] == b'\0\x0e' and 16 <= len(nr) <= 256)
         params = GROUP.parameter_numbers()
@@ -346,18 +357,21 @@ class Ike:
         shared = private.exchange(dh.DHPublicNumbers(y, params).public_key())
         self.keys = Keys(self.response[:16], ni, nr, shared, suite)
         self.link.natt()
+        self.trace.event('natt')
 
     def exchange(self, items):
         mid = self.outgoing
         self.outgoing += 1
         request = self.keys.protect(0, IKE_AUTH, 8, mid, items)
+        self.trace.auth(mid)
         reply = self.link.request(request)
         fragments = {}
         while True:
             require(header(reply)[1:] == (IKE_AUTH, 32, mid))
             items = self.keys.unprotect(1, reply, fragments)
             if items is not None:
-                list(notices(items))
+                self.trace.auth(mid, reply=True)
+                notices(items, self.trace, 'IKE_AUTH')
                 return items
             reply = self.link.response(request)
 
@@ -370,12 +384,18 @@ class Ike:
                                (SA, offers(incoming.to_bytes(4))), (TSI, ANY), (TSR, ANY), (CP, cp)])
         signed = self.keys.signed(1, self.response, one(reply, IDR))
         verify_gateway(reply, signed, profile.host)
+        self.trace.event('verified')
         stage('aka')
         peer = Peer(profile, card)
         for _ in range(10):
-            answer = peer.respond(one(reply, EAP))
+            request = one(reply, EAP)
+            if request:
+                self.trace.eap(request[0], *request[4:6])
+            answer = peer.respond(request)
             if answer is None:
+                self.trace.event('eap_ok')
                 break
+            self.trace.eap(answer[0], *answer[4:6])
             reply = self.exchange([(EAP, answer)])
         else:
             raise ProtocolError('Too many EAP exchanges.')
@@ -383,13 +403,16 @@ class Ike:
         reply = self.exchange([(AUTH, auth)])
         require(hmac.compare_digest(one(reply, AUTH), self.keys.proof(peer.msk, signed)),
                 'The final ePDG authentication failed.')
+        self.trace.event('auth_ok')
         outgoing, suite = selected(one(reply, SA), child=True)
         config = one(reply, CP)
         local, proxy = address(config, 1), address(config, 20)
         allows(one(reply, TSI), local)
         allows(one(reply, TSR), proxy)
         self.probe_at = monotonic() + 60
-        return Packets(local, proxy, *self.keys.child(incoming, outgoing, suite))
+        packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite))
+        self.trace.tunnel(suite, local, proxy)
+        return packets
 
     def check_peer(self):
         if monotonic() < self.probe_at:
@@ -404,7 +427,7 @@ class Ike:
         _, exchange, flags, mid = header(data)
         if flags == 32 and exchange == INFO and mid == self.pending_probe and data[:16] == self.keys.spis:
             reply = self.keys.unprotect(1, data)
-            list(notices(reply))
+            notices(reply, self.trace, 'INFORMATIONAL')
             self.pending_probe = None
             self.probe_at = monotonic() + 60
             return
@@ -422,9 +445,12 @@ class Ike:
         self.pending_probe = None
         self.cached = self.keys.protect(0, INFO, 40, mid, [])
         self.link.send_ike(self.cached)
-        require(DELETE not in items, 'The ePDG closed the tunnel.')
-        list(notices(items))
+        notices(items, self.trace, 'INFORMATIONAL')
+        if DELETE in items:
+            self.trace.event('peer_close')
+            raise ProtocolError('The ePDG closed the tunnel.')
 
     def close(self):
         if hasattr(self, 'keys'):
             self.link.send_ike(self.keys.protect(0, INFO, 8, self.outgoing, [(DELETE, b'\1\0\0\0')]))
+            self.trace.event('delete')

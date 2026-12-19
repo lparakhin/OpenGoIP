@@ -243,6 +243,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 67 adds **VoWiFi lines → IMS Log**. [Check registration events](VOWIFI_EN.md#ims-log) after the next worker attempt. Earlier failures have no event history. Download any log you need before you release the SIM.
+
 Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. It does not start an operator registration. No external client is required. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again.
 
 In schema 66, use **SIM bindings → Assign SIM → VoWiFi line**. Select **Assign and register** to create the line and start IMS registration. Existing idle lines stay idle. The selector includes free cards from every enabled bank. Any previous slot list has no effect after the upgrade. If you use a separate PC/SC broker, update and restart it with its existing TLS settings. It starts the IMS worker automatically.
@@ -333,7 +335,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":66}` for the release with [automatic IMS registration after SIM binding](VOWIFI_EN.md#register-and-disconnect). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":67}` for the release with the [IMS log](VOWIFI_EN.md#ims-log). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

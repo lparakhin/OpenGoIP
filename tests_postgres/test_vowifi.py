@@ -1,4 +1,7 @@
 """Synthetic cards, a local ePDG and a local registrar."""
+from base64 import b64encode
+from datetime import datetime
+import socket
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -9,15 +12,27 @@ from goipcontrol.network_store import identity_stamp
 from goipcontrol.vowifi import registration_card
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcore.ims import ike
+from goipcore.ims.diagnostics import LIMIT
 from goipcore.ims.uicc import Uicc
 from tests.test_ims import Network, PROFILE
-from tests.test_softsim import AUTH_COMMAND, AUTN, RAND, RES
+from tests.test_softsim import AUTH_COMMAND, AUTN, CK, IK, KEY, OPC, RAND, RES
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
 import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_66_does_not_invent_history_or_start_a_session(self):
+        migrate(self.settings, target=66)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,reason) "
+                       "VALUES('old','Line','reserved','failed','The ePDG rejected the IMS tunnel request.')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT state,sim_id,ims_log FROM vowifi_lines').fetchone(),
+                             {'state': 'failed', 'sim_id': 'reserved', 'ims_log': []})
+
     def test_from_65_keeps_manual_lines_idle(self):
         migrate(self.settings, target=65)
         with Connection(self.settings) as db:
@@ -48,6 +63,12 @@ class Lines(SimFixture):
     def page(self):
         response = self.http.get('/api/v1/vowifi-lines')
         self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def log(self, status=200):
+        response = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/log')
+        self.assertEqual(response.status_code, status, response.text)
+        self.assertIn('no-store', response.headers['cache-control'])
         return response.json()
 
     def action(self, action, status=200, **extra):
@@ -98,10 +119,21 @@ class Lines(SimFixture):
     def test_bank_exclusivity_and_permissions(self):
         self.assertEqual(self.page()['cards'][0]['kind'], 'dbl_sim_bank')
         self.action('assign', sim_id=self.sim_id)
+        self.assertEqual(self.log(), {'state': 'idle', 'items': []})
+        path = f'/api/v1/vowifi-lines/{self.ident}/log'
+        self.assertEqual(self.http.get('http://portal.test'+path,
+                                      headers={'cookie': self.http.get('/api/v1/me').request.headers['cookie']}).status_code, 403)
+        self.assertEqual(self.http.post(path, json={}, headers=self.csrf).status_code, 405)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET ims_log='[{}]'::jsonb WHERE id=?", (self.ident,))
         inventory = self.http.get('/api/v1/sims').json()['items']
         self.assertFalse(next(r for r in inventory if r['id'] == self.sim_id)['assignment_available'])
         self.action('register', status=409)
         self.post('bindings', {'sim_id': self.sim_id, 'line_id': self.line}, status=409)
+        self.action('release')
+        self.log(404)
+        self.action('assign', sim_id=self.sim_id)
+        self.assertEqual(self.log()['items'], [])
         self.action('release')
         self.post('bindings', {'sim_id': self.sim_id, 'line_id': self.line}, status=202)
         self.action('assign', sim_id=self.sim_id, status=409)
@@ -110,6 +142,7 @@ class Lines(SimFixture):
         with self.client() as viewer:
             headers = self.login(viewer, 'viewer')
             self.assertEqual(viewer.get('/api/v1/vowifi-lines').status_code, 403)
+            self.assertEqual(viewer.get(path).status_code, 403)
             self.assertEqual(viewer.post('/api/v1/vowifi-lines', json={'action': 'create', 'name': 'x'},
                                          headers={**headers, 'Idempotency-Key': uuid4().hex}).status_code, 403)
 
@@ -242,6 +275,7 @@ class Lines(SimFixture):
             if network.pending:
                 return original(until)
             observed.append(self.page()['items'][0]['state'])
+            self.assertIn('REGISTER returned SIP 200.', [e['detail'] for e in self.log()['items']])
             self.action('release', status=409)
             self.action('disconnect')
             session.heartbeat(True)
@@ -252,8 +286,60 @@ class Lines(SimFixture):
         self.assertTrue(network.closed)
         self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
         self.assertEqual(self.page()['items'][0]['state'], 'idle')
+        log = self.log()
+        self.assertEqual(log['state'], 'idle')
+        events = log['items']
+        self.assertTrue(all(set(e) == {'at', 'stage', 'detail', 'attempt'} and
+                            datetime.fromisoformat(e['at']).tzinfo and e['attempt'] == 1 for e in events))
+        details = ' '.join(e['detail'] for e in events)
+        for stage in ('DNS', 'IKE_SA_INIT', 'IKE_AUTH', 'EAP-AKA', 'IPsec', 'P-CSCF', 'SIP', 'IMS AKA'):
+            self.assertIn(stage, {e['stage'] for e in events})
+        for text in (PROFILE.host, network.remote[0], '10.0.0.2', '10.0.0.3', 'Expires 0', 'Sent DELETE'):
+            self.assertIn(text, details)
+        self.assertLess(details.index('SIP 401'), details.index('SIP 200'))
+        self.assertEqual(details.count('AUTHENTICATE returned SW 9000.'), 2)
+        self.assertNotIn('ims_log', self.page()['items'][0])
+        for private in (PROFILE.imsi, PROFILE.iccid, network.nonce, 'Authorization', 'nonce=', 'WWW-Authenticate'):
+            self.assertNotIn(private, str(log))
+        for private in (RAND, AUTN, RES, CK, IK, KEY, OPC, network.mac, network.msk):
+            self.assertNotIn(private.hex(), str(log).lower())
+            self.assertNotIn(b64encode(private).decode(), str(log))
         self.action('release')
         self.assertFalse(self.page()['items'])
+        self.log(404)
+
+    def test_notify_code_survives_retry_and_old_worker_cannot_overwrite_it(self):
+        session = self.start()
+        network = Network(self)
+        for code, label in ((36, 'INTERNAL_ADDRESS_FAILURE'), (8192, 'Unknown error')):
+            def reject(raw):
+                return ike.message(raw[:16], ike.INIT, 32, 0, [ike.notify(code, b'private-notify-payload')])
+
+            network.request = reject
+            self.simulate(session, network)
+            line = self.page()['items'][0]
+            self.assertIn(f'IKE_SA_INIT Notify {code} ({label})', line['reason'])
+            self.assertNotIn('private-notify-payload', str(self.log()))
+            if code == 36:
+                old = session.line
+                self.action('register')
+                with Connection(self.settings) as db:
+                    session = worker.Registration(self.settings, worker.claim(db, ['software_sim']), None)
+        worker.finish(self.settings, old, 'failed', 'Stale worker.')
+        events = self.log()['items']
+        self.assertEqual([e['attempt'] for e in events if e['detail'].startswith('Notify ')], [1, 3])
+        self.assertEqual(network.requests, [])
+
+    def test_log_bound_and_dns_failure(self):
+        session = self.start()
+        for _ in range(LIMIT+10):
+            session.line['trace'].event('card')
+        with patch('goipcore.ims.access.socket.getaddrinfo', side_effect=socket.gaierror('private text')):
+            worker.run(self.settings, session.line, None, None)
+        log = self.log()
+        self.assertEqual(len(log['items']), LIMIT)
+        self.assertIn('The ePDG lookup failed.', str(log))
+        self.assertNotIn('private text', str(log))
 
     def test_sip_rejection_does_not_repeat_authentication(self):
         session = self.start()
@@ -262,6 +348,7 @@ class Lines(SimFixture):
         self.simulate(session, network)
         line = self.page()['items'][0]
         self.assertEqual((line['state'], line['reason']), ('failed', 'IMS REGISTER returned SIP 403.'))
+        self.assertIn('REGISTER returned SIP 403.', str(self.log()))
         self.assertEqual(network.requests, ['REGISTER', 'REGISTER'])
         self.assertTrue(network.closed)
 
@@ -282,6 +369,7 @@ class Lines(SimFixture):
         line = self.page()['items'][0]
         self.assertEqual(line['state'], 'failed')
         self.assertIn('device identity', line['reason'])
+        self.assertTrue(any(e['stage'] == 'IKE_AUTH' and '41101' in e['detail'] for e in self.log()['items']))
         self.action('release')
 
     def test_idempotency_stale_and_mutual_exclusion(self):

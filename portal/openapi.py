@@ -282,6 +282,15 @@ paths[wifi]['get']['responses']['200']['content']['application/json']['schema'] 
     'workers': {'type': 'array', 'items': string()}}, ('items', 'cards', 'workers'))
 paths[wifi]['post']['responses']['200']['content']['application/json']['schema'] = request(
     {'id': string(), 'action': string()}, ('id', 'action'))
+wifi_log = wifi + '/{id}/log'
+operation('get', wifi_log, 'Read the IMS log for the current VoWiFi assignment',
+          description='HTTPS administrators only. Returns up to 256 events in chronological order. '
+                      'The attempt identifies the line generation at registration start. '
+                      'Reading this log does not start a registration or contact the SIM.')
+wifi_event = request({'at': string(format='date-time'), 'attempt': {'type': 'integer', 'minimum': 1},
+                      'stage': string(), 'detail': string()}, ('at', 'attempt', 'stage', 'detail'))
+paths[wifi_log]['get']['responses']['200']['content']['application/json']['schema'] = request(
+    {'state': string(), 'items': {'type': 'array', 'maxItems': 256, 'items': wifi_event}}, ('state', 'items'))
 
 radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',

@@ -2012,3 +2012,18 @@ The [transition tests](../../tests_postgres/test_telegram_monitor.py) check the 
 * `npm ci`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the threshold text in the Telegram editor.
 
 The checks used local fixtures. Delivery timing on a live gateway and Telegram chat remains unverified.
+
+## IMS registration log
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02.
+
+The field report showed a tunnel rejection without the IKEv2 Notify number. The [protocol diagnostics](../../goipcore/ims/diagnostics.py) now record the exchange and numeric code. A known code also has a name. The [worker](../../goipcontrol/vowifi_worker.py) saves the trace with the session state under the existing owner check. [Migration 067](../../goipcontrol/migrations/067_ims_log.sql) limits history to 256 events per assignment. A release deletes that history. No earlier attempt gains a reconstructed reason.
+
+The [HTTPS administrator route](../../goipcontrol/vowifi.py) reads saved metadata only. The [portal](../../portal/app.js) groups events by run and UTC date. **Download TXT** uses the displayed event data. See the [operator instructions](../VOWIFI_EN.md#ims-log).
+
+* `python3 tools/check_dev.py` passed 261 application tests and 60 reference tests. The [IMS tests](../../tests/test_ims.py) cover multiple Notify codes, timeout and SIM status words.
+* `PYTHONPATH=tests_postgres:. python -m unittest -v tests.test_ims test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_inventory_jobs` passed 60 tests, including 13 IMS tests from the application suite. `PYTHONPATH=tests_postgres:. python -m unittest -v test_sim_control` passed 7 tests. The [PostgreSQL tests](../../tests_postgres/test_vowifi.py) cover the upgrade from schema 66, access control, retry history, owner checks, release, the event limit, SIP 401, 403 and 200 responses and exclusion of authentication data.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the empty log, an IKEv2 failure, TXT content and the mobile layout.
+* `python3 tools/build_openapi.py --check` verified 157 paths and 206 operations. `bash -n deploy/install-native.sh` and `uv build --wheel` passed. The wheel contains the diagnostics module, migration and portal assets.
+
+Verification used synthetic cards, an emulated ePDG and a local registrar. No VPS, operator network or physical SIM was used. The specific cause of the earlier field rejection remains unknown.
