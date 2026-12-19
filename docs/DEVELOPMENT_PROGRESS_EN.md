@@ -1,5 +1,9 @@
 # Development progress
 
+## Step18 first response and VoWiFi line numbers
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [first IKE_AUTH decision](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) matched the supplied step18 code on 24 synthetic responses. Both VoWiFi views number current assignments from 1. The [stage report](stage_reports/15_RESULT_EN.md#step18-first-response-and-vowifi-line-numbers) records the cases, evidence and checks. `python3 tools/check_dev.py`, 55 PostgreSQL tests, the wheel build, OpenAPI, `npm run test:ui` and `npm run test:browser` passed. Live operator acceptance remains open.
+
 ## VoWiFi recovery after a confirmed DELETE
 
 R4-1, SIM-04, SIM-06, SIM-07 and SSIM-07. The [worker](VOWIFI_EN.md#recovery-after-a-tunnel-closes) can restore an active IMS line after the ePDG deletes the active tunnel between REGISTER transactions. It waits 10 seconds and permits one recovery attempt per 15 minutes. Peer rekey preserves the existing tunnel even if the reserved selector octets change. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-recovery-after-a-confirmed-delete) records the protocol tests, lease checks and commands. Offline checks, 54 PostgreSQL tests, the wheel build, OpenAPI and DOM checks passed. Live network acceptance remains open.

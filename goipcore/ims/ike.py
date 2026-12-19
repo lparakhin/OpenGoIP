@@ -189,14 +189,38 @@ class PeerDelete(ProtocolError):
     """The authenticated peer deleted the active SA and we sent the reply."""
 
 
-def notices(items, trace, stage):
+def check_initial_reply(items, decoded, trace):
+    """Apply the step18 pre-AKA decisions to the first protected IKE_AUTH reply."""
+    first = next((code for code, _ in decoded if 0 < code < 16384), None)
+    if first in (7, 24):
+        raise ProfileRejected(f'The ePDG rejected the initial profile. IKE_AUTH {notify_label(first)}.')
+    if EAP in items:
+        raw = one(items, EAP)
+        require(len(raw) >= 4 and len(raw) == int.from_bytes(raw[2:4]), 'Invalid EAP length.')
+        code = raw[0]
+        if code in (1, 2):
+            require(len(raw) >= 5, 'Missing EAP type.')
+        if code in (3, 4):
+            require(len(raw) == 4, 'Invalid EAP result length.')
+        # A terminal Failure takes precedence over accompanying errors such as 9000/9001.
+        if code == 4:
+            trace.eap(4)
+            raise ProfileRejected('The ePDG returned EAP Failure before the first AKA challenge.')
+    if not items:
+        raise ProfileRejected('The first protected IKE_AUTH response contained no payloads.')
+
+
+def notices(items, trace, stage, *, initial=False):
     # Preserve all Notify codes in a reply even if the first one ends the exchange.
     decoded = []
     for body in items.get(NOTIFY, []):
         require(len(body) >= 4 and len(body) >= 4 + body[1])
         kind = int.from_bytes(body[2:4])
-        trace.notify(stage, kind)
-        decoded.append((kind, body[4+body[1]:]))
+        data = body[4+body[1]:]
+        trace.notify(stage, kind, protocol=body[0], spi_size=body[1], data_size=len(data))
+        decoded.append((kind, data))
+    if initial:
+        check_initial_reply(items, decoded, trace)
     fatal_auth = stage == 'IKE_AUTH' and any(code in (1, 7, 24) for code, _ in decoded)
     for kind, _ in decoded:
         if kind < 16384 or kind in (41041, 41101):
@@ -501,15 +525,13 @@ class Ike:
         self.link.natt()
         self.trace.natt(self.link.local[1])
 
-    def check_initial_eap(self, items):
-        response = one(items, EAP)
-        if len(response) == 4 and response[0] == 4 and response[2:] == b'\0\4':
-            self.keys = None
-            self.trace.eap(4)
-            self.trace.event('first_auth_rejected')
-            raise ProfileRejected('The ePDG returned EAP Failure before the first AKA challenge.')
+    def verify_responder(self, reply, profile):
+        signed = self.keys.signed(1, self.response, one(reply, IDR))
+        verify_gateway(reply, signed, profile.host, self.ca_dir, self.trace)
+        self.trace.event('verified')
+        return signed
 
-    def exchange(self, items):
+    def exchange(self, items, *, profile=None):
         mid = self.outgoing
         self.outgoing += 1
         request = self.keys.protect(0, IKE_AUTH, 8, mid, items)
@@ -524,19 +546,23 @@ class Ike:
                 self.trace.event('ike_invalid')
                 raise
             if items is not None:
-                self.trace.auth(mid, reply=True)
+                self.trace.auth(mid, reply=True, payloads=tuple(items) if mid == 1 else ())
                 try:
-                    notices(items, self.trace, 'IKE_AUTH')
+                    notices(items, self.trace, 'IKE_AUTH', initial=mid == 1)
                 except FatalIkeAuth as error:
-                    self.keys = None
+                    try:
+                        if isinstance(error, ProfileRejected) and AUTH in items:
+                            require(profile is not None)
+                            self.verify_responder(items, profile)
+                    finally:
+                        self.keys = None
                     if mid == 1:
-                        self.trace.event('first_auth_rejected')
-                        # Do not retry an ambiguous reply, a challenge, a backoff or an access denial.
-                        if set(items) == {NOTIFY} and items[NOTIFY] in ([notify(7)[1]], [notify(24)[1]]):
-                            raise ProfileRejected(str(error)) from None
+                        self.trace.event('first_auth_rejected' if isinstance(error, ProfileRejected) else 'auto_stop')
                     raise
-                if mid == 1 and set(items) == {EAP}:
-                    self.check_initial_eap(items)
+                except ProtocolError:
+                    if mid == 1:
+                        self.trace.event('auto_stop')
+                    raise
                 return items
             reply = self.link.response(request)
 
@@ -545,12 +571,8 @@ class Ike:
         incoming = randbelow(2**32-256)+256
         request = initial_request(profile, incoming, variant)
         identity = request[0][1]
-        reply = self.exchange(request)
-        signed = self.keys.signed(1, self.response, one(reply, IDR))
-        verify_gateway(reply, signed, profile.host, self.ca_dir, self.trace)
-        self.trace.event('verified')
-        if set(reply) == {IDR, CERT, AUTH, EAP}:
-            self.check_initial_eap(reply)
+        reply = self.exchange(request, profile=profile)
+        signed = self.verify_responder(reply, profile)
         stage('aka')
         peer = Peer(profile, card, self.trace, initial_identity=identity[4:], wlan=variant.wlan)
         for _ in range(10):

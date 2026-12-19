@@ -1,5 +1,7 @@
 # Development stage status
 
+The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) checks the first error Notify in a protected IKE_AUTH response. The IMS log shows the decision to change profiles. **VoWiFi lines** and **SIM bindings** number current assignments from 1. Registration and log access use the permanent line ID.
+
 VoWiFi supports [automatic recovery](VOWIFI_EN.md#recovery-after-a-tunnel-closes) after the ePDG confirms deletion of an active tunnel between REGISTER transactions. The worker waits 10 seconds and permits one recovery attempt per 15 minutes. A peer rekey keeps the current registration. Live operator acceptance remains open.
 
 The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) uses nine step18 profiles for initial IKE_AUTH. The [IMS log](VOWIFI_EN.md#ims-log) identifies each profile and the selected profile after SIP registration. Tests cover the first request, early rejection and folded SIP responses. Live operator acceptance remains open.

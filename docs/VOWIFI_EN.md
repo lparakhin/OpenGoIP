@@ -51,6 +51,8 @@ Use a card that can perform USIM AKA and does not require PIN entry. A GSM-only 
 5. To stop a pending request, select **Cancel start** in **VoWiFi lines**. To stop an active session, select **Disconnect**. This requests deregistration and closes the local tunnel. The operator registration can remain until it expires. The SIM stays assigned. To start another session, select **Register**.
 6. To free the SIM, open **SIM bindings → VoWiFi assignments**. After the session stops, select **Release SIM**. This also removes the line that OpenGoIP created for this assignment. A named line from an earlier release stays in the inventory until you delete it.
 
+Both pages number the current assignments from 1. After **Disconnect**, the idle line moves below the other assignments. After **Release SIM**, the portal updates the numbers of the remaining lines. A change to a display number has no effect on the SIM, registration or IMS log. Use the line ID for API operations.
+
 **Waiting** means that the worker or the SIM Bank slot is offline. The worker checks the source and card identity before it starts. A changed card or session can invalidate the request. You can release a waiting assignment directly. **Queued** means that the worker can take the request. The worker uses the card profile to check the home ePDG name, starts IKEv2, authenticates the IPsec tunnel and sends SIP REGISTER through the first available P-CSCF.
 
 For API clients, send `{"action":"bind","sim_id":"<SIM ID>"}` to `POST /api/v1/vowifi-lines` with an idempotency key and the CSRF token. Use the same key if you need to repeat the HTTP request. A successful response identifies the line. Check `GET /api/v1/vowifi-lines` for the IMS result. The legacy `assign` operation on a named line still requires a separate `register` request.
@@ -89,7 +91,7 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
 
-Look for `Auto profile 1/9 · repoReference` and the payload order. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
+Look for `Auto profile 1/9 · repoReference` and the payload order. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. Check the first response payload types, the Notify protocol ID and the lengths of the SPI and data. The log shows when Auto selects the next profile or stops. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
 
 An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last`, `total` and `skipped`. Cleanup preserves event numbers. The value of `skipped` counts removed events. The value of `total` counts retained events. Use `first` as `before` to get earlier events. Use `last` as `after` to get later events. If cleanup removed the cursor, refresh the log. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
 
@@ -113,7 +115,13 @@ The native worker uses the step18 Auto order. It starts with the IMSI in the EPC
 | 8 | `legacyNoCert` | 0 | WLAN | ims | No |
 | 9 | `legacy` | 0 | WLAN | ims | Yes |
 
-The worker can change the profile only after an explicit rejection in the first protected IKE_AUTH response. It accepts a single Notify 7 or 24, or a terminal EAP Failure before a challenge. If the response includes responder authentication, the worker verifies it first. An access restriction, a backoff request, an ambiguous response, a certificate error or a timeout stops selection. Selection also stops after the EAP dialogue starts.
+Auto examines only the first protected IKE_AUTH response on each new IKE SA. The worker checks integrity and assembles all fragments before it makes a decision.
+
+1. If the first error Notify is 7 or 24, Auto selects the next profile. The Notify can contain an SPI or other data. Status notifications do not change the order of errors.
+2. A valid EAP Failure before the first challenge also rejects the profile. This includes a Failure with Notify 9000 or 9001. Other error notifications without a terminal Failure stop selection.
+3. If the decrypted response contains no payloads, Auto selects the next profile. A timeout or an incomplete response stops selection.
+
+The worker verifies any supplied responder authentication before a profile change. A certificate error or a failed integrity check stops selection. The worker cannot change profiles after it starts the EAP dialogue.
 
 Each profile uses a new IKE SA and UDP socket. The worker can try each profile once within the same 120-second registration limit. It retains the SIM reservation. After successful IMS registration, the worker process remembers the profile name for the home ePDG until it restarts or that profile gets an explicit early rejection. It does not store subscriber data in this cache.
 

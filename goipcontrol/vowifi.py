@@ -134,8 +134,10 @@ def read(db, user):
     busy = {r['sim_id'] for r in db.execute("SELECT sim_id FROM bindings WHERE desired_state<>'released' "
                                            "UNION ALL " + CARD_SESSIONS)}
     lines = []
+    # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
     for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,binding_number IS NOT NULL AS automatic,'
-                           f"{EXPIRED} AS expired FROM vowifi_lines ORDER BY name,id"):
+                           f'{EXPIRED} AS expired FROM vowifi_lines '
+                           "ORDER BY sim_id IS NULL,state='idle',binding_number,name,id"):
         card = cards.get(line['sim_id'], {})
         busy.add(line['sim_id'])
         if line.pop('expired'):

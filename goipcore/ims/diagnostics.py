@@ -38,6 +38,11 @@ EVENTS = {
     'ike_keys': ('IKE_SA_INIT', 'Derived the IKE session keys.'),
     'ike_invalid': ('IKE_AUTH', 'The protected reply failed an integrity or format check.'),
     'first_auth_rejected': ('IKE_AUTH', 'The first request failed before EAP authentication. The IKE SA ended.'),
+    'auto_next': ('IKE_AUTH', 'Auto will try the next profile on a new IKE SA.'),
+    'auto_exhausted': ('IKE_AUTH', 'Auto stopped. The ePDG rejected all initial profiles.'),
+    'auto_recovery': ('IKE_AUTH', 'Auto stopped. Recovery uses only the last successful profile.'),
+    'auto_late': ('IKE_AUTH', 'Auto stopped. Authentication has already started.'),
+    'auto_stop': ('IKE_AUTH', 'Auto stopped. The first reply did not indicate a profile rejection.'),
     'operator_ca': ('IKE_AUTH', 'Use the CA bundle for the home PLMN.'),
     'ike_rekey': ('CREATE_CHILD_SA', 'Replaced the IKE SA. The ESP tunnel stays active.'),
     'child_rekey': ('CREATE_CHILD_SA', 'Replaced the ESP tunnel SAs.'),
@@ -103,8 +108,11 @@ class Trace:
     def endpoint(self, remote):
         self._record('DNS', f'Selected ePDG {IPv4Address(remote)} on UDP port 500.')
 
-    def notify(self, stage, code):
-        self._record(stage, notify_label(code))
+    def notify(self, stage, code, *, protocol=None, spi_size=0, data_size=0):
+        detail = notify_label(code)
+        if stage == 'IKE_AUTH' and protocol is not None:
+            detail += f' · Protocol ID {protocol:d}, SPI {spi_size:d} bytes, data {data_size:d} bytes.'
+        self._record(stage, detail)
 
     def natt(self, port):
         self._record('IKEv2', f'NAT-T uses local UDP port {port:d} and ePDG port 4500.')
@@ -115,9 +123,12 @@ class Trace:
 
     def auth(self, mid, reply=False, *, payloads=()):
         self._record('IKE_AUTH', f'{"Verified integrity of response" if reply else "Send request"} {mid}.')
-        if payloads:
-            names = {35: 'IDi', 38: 'CERTREQ', 36: 'IDr', 47: 'CP', 33: 'SA', 44: 'TSi', 45: 'TSr'}
-            self._record('IKE_AUTH', 'Payload order · ' + ', '.join(names.get(n, 'Other') for n in payloads))
+        if payloads or (reply and mid == 1):
+            names = {33: 'SA', 35: 'IDi', 36: 'IDr', 37: 'CERT', 38: 'CERTREQ', 39: 'AUTH',
+                     41: 'Notify', 43: 'Vendor ID', 44: 'TSi', 45: 'TSr', 47: 'CP', 48: 'EAP'}
+            label = 'Response payload types' if reply else 'Payload order'
+            kinds = ', '.join(names.get(n, f'Type {n:d}') for n in payloads)
+            self._record('IKE_AUTH', f'{label} · {kinds or "None"}')
 
     def profile(self, variant, position=None):
         if variant in AUTO:

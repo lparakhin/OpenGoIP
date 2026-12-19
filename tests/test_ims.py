@@ -31,6 +31,39 @@ SIM = Vector(RES, CK, IK)
 LOCAL, PROXY = IPv4Address('10.0.0.2'), IPv4Address('10.0.0.3')
 
 
+def initial_auth_replies():
+    # Decisions from step18 VowifiSession.establishEapAndChild, before the first AKA challenge.
+    failure = (ike.EAP, b'\x04\x01\0\4')
+    identity = (ike.EAP, b'\x01\x01\0\5\x01')
+    status = ike.notify(16396)
+    return (
+        ('syntax', [ike.notify(7)], 'NEXT'),
+        ('syntax_data', [ike.notify(7, b'extra')], 'NEXT'),
+        ('syntax_ike', [(ike.NOTIFY, b'\x01\0\0\7')], 'NEXT'),
+        ('syntax_spi', [(ike.NOTIFY, b'\x01\x08\0\7abcdefghdata')], 'NEXT'),
+        ('syntax_idr', [(ike.IDR, b'\x02\0\0\0test'), ike.notify(7)], 'NEXT'),
+        ('syntax_vendor', [ike.notify(7), (43, b'test')], 'NEXT'),
+        ('syntax_first', [ike.notify(7), ike.notify(36)], 'NEXT'),
+        ('syntax_second', [ike.notify(36), ike.notify(7)], 'STOP'),
+        ('syntax_status', [status, ike.notify(7), status], 'NEXT'),
+        ('syntax_timer', [ike.notify(7), ike.notify(41041)], 'NEXT'),
+        ('syntax_challenge', [ike.notify(7), (ike.EAP, challenge(bytes(16)))], 'NEXT'),
+        ('auth_failed', [ike.notify(24)], 'NEXT'),
+        ('auth_data', [ike.notify(24, b'extra')], 'NEXT'),
+        ('failure', [failure], 'NEXT'),
+        ('failure_9000', [failure, ike.notify(9000)], 'NEXT'),
+        ('failure_9001', [ike.notify(9001), failure], 'NEXT'),
+        ('failure_status', [status, failure], 'NEXT'),
+        ('empty', [], 'NEXT'),
+        ('error_only', [ike.notify(9001)], 'STOP'),
+        ('error_identity', [identity, ike.notify(9000)], 'STOP'),
+        ('bad_length', [(ike.EAP, b'\4\1\0\5')], 'STOP'),
+        ('bad_failure', [(ike.EAP, b'\4\1\0\5\0')], 'STOP'),
+        ('bad_request', [(ike.EAP, b'\1\1\0\4')], 'STOP'),
+        ('identity', [status, identity], 'KEEP'),
+    )
+
+
 def certificates(ca_file=None):
     key = rsa.generate_private_key(65537, 2048)
     now = datetime.now(timezone.utc)
@@ -322,23 +355,37 @@ class NativeTests(unittest.TestCase):
                 self.assertIn(RES, response)
                 self.assertEqual(peer.msk, msk)
 
-    def test_only_explicit_protected_first_rejection_can_change_profile(self):
-        failure = (ike.EAP, b'\x04\x01\0\4')
+    def test_step18_first_auth_decisions(self):
         network = Network(self)
         client = ike.Ike(network)
         client.initialize()
-        for mid, payloads, change in (
-                (1, [ike.notify(7)], True), (1, [ike.notify(24)], True), (1, [failure], True),
-                (1, [ike.notify(7), ike.notify(41041)], False), (1, [ike.notify(9001), failure], False),
-                (1, [ike.notify(7), (ike.EAP, challenge(bytes(16)))], False),
-                (1, [ike.notify(24, b'extra')], False), (1, [ike.notify(41101)], False),
-                (2, [ike.notify(7)], False), (2, [ike.notify(24)], False)):
+        for case, payloads, expected in initial_auth_replies():
+            with self.subTest(case=case):
+                client.keys, client.outgoing = network.derived, 1
+                answer = network.derived.protect(1, ike.IKE_AUTH, 32, 1, payloads)
+                with patch.object(network, 'request', return_value=answer):
+                    if expected == 'KEEP':
+                        self.assertEqual(ike.one(client.exchange([]), ike.EAP), payloads[-1][1])
+                    else:
+                        with self.assertRaises(ProtocolError) as caught:
+                            client.exchange([])
+                        self.assertEqual(isinstance(caught.exception, ike.ProfileRejected), expected == 'NEXT')
+
+    def test_only_protected_first_reply_can_change_profile(self):
+        network = Network(self)
+        client = ike.Ike(network)
+        client.initialize()
+        for mid, payloads in (
+                (1, [ike.notify(41101)]), (1, [ike.notify(41041)]),
+                (1, [(ike.NOTIFY, b'\x01\x08\0\7short')]),
+                (2, [ike.notify(7)]), (2, [ike.notify(24)]),
+                (2, [ike.notify(9001), (ike.EAP, b'\4\1\0\4')])):
             with self.subTest(mid=mid, payloads=payloads):
                 client.keys, client.outgoing = network.derived, mid
                 answer = network.derived.protect(1, ike.IKE_AUTH, 32, mid, payloads)
                 with patch.object(network, 'request', return_value=answer), self.assertRaises(ProtocolError) as caught:
                     client.exchange([])
-                self.assertEqual(isinstance(caught.exception, ike.ProfileRejected), change)
+                self.assertNotIsInstance(caught.exception, ike.ProfileRejected)
         client.keys, client.outgoing = network.derived, 1
         answer = network.derived.protect(1, ike.IKE_AUTH, 32, 1, [ike.notify(7)])
         corrupt = answer[:-1] + bytes([answer[-1] ^ 1])

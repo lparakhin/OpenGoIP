@@ -187,8 +187,16 @@ class Registration:
                 return
             except ProfileRejected:
                 PROFILES.rejected(profile.host, variant)
-                if self.last_reconnect is not None or position == len(variants) or self.state != 'ike':
+                if self.last_reconnect is not None:
+                    trace.event('auto_recovery')
                     raise
+                if self.state != 'ike':
+                    trace.event('auto_late')
+                    raise
+                if position == len(variants):
+                    trace.event('auto_exhausted')
+                    raise
+                trace.event('auto_next')
 
     def connect(self, profile, uicc, variant):
         trace = self.line['trace']
