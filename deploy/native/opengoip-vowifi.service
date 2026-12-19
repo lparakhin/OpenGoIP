@@ -3,7 +3,6 @@ Description=OpenGoIP VoWiFi registration for software SIMs
 After=network-online.target opengoip-migrate.service
 Requires=opengoip-migrate.service
 PartOf=opengoip.target
-ConditionPathExists=/opt/opengoip/vowifi/client.jar
 
 [Service]
 Type=exec

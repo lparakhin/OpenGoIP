@@ -1,0 +1,169 @@
+"""Read the USIM and optional ISIM on the reserved basic channel (TS 31.102/103)."""
+
+from dataclasses import dataclass
+import re
+
+from ..network import ef_ad_mnc_length
+from . import require
+
+USIM = bytes.fromhex('a0000000871002')
+ISIM = bytes.fromhex('a0000000871004')
+
+
+@dataclass(frozen=True, repr=False)
+class Profile:
+    imsi: str
+    iccid: str
+    digits: int
+    impi: str
+    impu: str
+    domain: str
+
+    @property
+    def plmn(self):
+        return plmn(self.imsi, self.digits)
+
+    @property
+    def host(self):
+        return f'epdg.epc.{self.plmn}.pub.3gppnetwork.org'
+
+    def identity(self, prime=False):
+        return ('6' if prime else '0') + self.imsi + '@nai.epc.' + self.plmn + '.3gppnetwork.org'
+
+
+@dataclass(frozen=True, repr=False)
+class Vector:
+    res: bytes
+    ck: bytes
+    ik: bytes
+
+
+class Resync(Exception):
+    def __init__(self, auts):
+        super().__init__('The SIM requests sequence synchronization.')
+        self.auts = auts
+
+
+def plmn(imsi, digits):
+    return f'mnc{imsi[3:3 + digits].zfill(3)}.mcc{imsi[:3]}'
+
+
+def tlvs(data):
+    while data and data[0] != 255:
+        require(len(data) >= 2, 'Incomplete SIM file header.')
+        tag, size = data[:2]
+        data = data[2:]
+        if size >= 128:
+            n = size & 127
+            require(1 <= n <= 2 and n <= len(data))
+            size = int.from_bytes(data[:n])
+            data = data[n:]
+        require(size <= len(data))
+        yield tag, data[:size]
+        data = data[size:]
+
+
+def digits(data):
+    return ''.join(f'{x & 15:x}{x >> 4:x}' for x in data).rstrip('f')
+
+
+class Uicc:
+    def __init__(self, card, check):
+        self.card, self.check = card, check
+        self.usim = self.isim = None
+
+    def send(self, apdu, *, optional=False, auth=False):
+        self.check(auth)
+        result = self.card.transmit(apdu, authenticated_peer=auth)
+        data = result[:-2]
+        for _ in range(4):
+            if result[-2] != 0x61:
+                break
+            self.check(False)
+            result = self.card.transmit(b'\0\xc0\0\0' + result[-1:], authenticated_peer=False)
+            data += result[:-2]
+        if optional and result[-2:] in (b'\x6a\x82', b'\x6a\x83'):
+            return None
+        require(result[-2:] == b'\x90\0', 'The SIM rejected an IMS operation. Check the card and PIN state.')
+        return data
+
+    def select(self, name, optional=False):
+        aid = isinstance(name, bytes)
+        value = name if aid else name.to_bytes(2)
+        fcp = self.send(bytes((0, 164, 4 if aid else 0, 4, len(value))) + value + b'\0', optional=optional)
+        if fcp is None:
+            return None
+        return dict(tlvs(dict(tlvs(fcp)).get(0x62, b'')))
+
+    def read(self, fid, optional=False):
+        info = self.select(fid, optional)
+        if info is None:
+            return b''
+        size = int.from_bytes(info.get(128, b''))
+        require(0 < size <= 256, 'Invalid UICC file size.')
+        return self.send(bytes((0, 176, 0, 0, size % 256)))
+
+    def records(self, fid):
+        info = self.select(fid)
+        desc = info.get(130, b'')
+        require(len(desc) >= 5 and 0 < (size := int.from_bytes(desc[2:4])) <= 256, 'Invalid UICC record size.')
+        for i in range(1, min(desc[4], 32) + 1):
+            record = self.send(bytes((0, 178, i, 4, size % 256)), optional=True)
+            if not record:
+                return
+            yield record
+
+    def profile(self, expected):
+        self.card.reset()
+        self.select(0x3f00)
+        iccid = digits(self.read(0x2fe2, optional=not expected['iccid']))
+        aids = [aid for rec in self.records(0x2f00) for tag, app in tlvs(rec) if tag == 97
+                for key, aid in tlvs(app) if key == 79]
+        self.usim = next((aid for aid in aids if aid.startswith(USIM)), None)
+        self.isim = next((aid for aid in aids if aid.startswith(ISIM)), None)
+        require(self.usim, 'The SIM has no USIM application.')
+        self.select(self.usim)
+        ef = self.read(0x6f07)
+        require(ef and 1 <= ef[0] < len(ef), 'Invalid IMSI file.')
+        imsi = digits(ef[1:1 + ef[0]])[1:]
+        require(re.fullmatch('[0-9]{6,15}', imsi) and (expected['imsi'] or expected['iccid'])
+                and (not expected['imsi'] or imsi == expected['imsi'])
+                and (not expected['iccid'] or iccid == expected['iccid']), 'The SIM identity changed.')
+        ust = self.read(0x6f38, optional=True)
+        service130 = (len(ust) >= 17 and bool(ust[16] & 2)) if ust else None
+        ad = self.read(0x6fad, optional=True)
+        width = ef_ad_mnc_length(ad, service130_available=service130) if len(ad) >= 4 else None
+        confirmed = expected['mnc_length'] or expected.get('confirmed_length')
+        length = width or confirmed
+        require(length in (2, 3) and confirmed in (None, length),
+                'Cannot confirm the home MNC length.')
+        domain = 'ims.' + plmn(imsi, length) + '.3gppnetwork.org'
+        impi = imsi + '@' + domain
+        impu = 'sip:' + impi
+        if self.isim:
+            self.select(self.isim)
+            def value(ef):
+                return dict(tlvs(ef)).get(128, b'').decode('ascii')
+            impi = value(self.read(0x6f02))
+            domain = value(self.read(0x6f03))
+            impu = next((value(row) for row in self.records(0x6f04) if row.startswith(b'\x80')), '')
+            require(re.fullmatch(r'[A-Za-z0-9.-]{1,253}', domain)
+                    and re.fullmatch(r'[\w.+~-]+@[\w.-]+', impi)
+                    and re.fullmatch(r'sip:[\w.+~-]+@[\w.-]+', impu), 'Invalid ISIM identity.')
+        return Profile(imsi, iccid, length, impi, impu, domain)
+
+    def authenticate(self, rand, autn, *, ims=False):
+        require(len(rand) == len(autn) == 16)
+        self.select(self.isim if ims and self.isim else self.usim)
+        answer = self.send(bytes.fromhex('008800812210') + rand + b'\x10' + autn + b'\0', auth=True)
+        if answer.startswith(b'\xdc\x0e') and len(answer) == 16:
+            raise Resync(answer[2:])
+        require(answer.startswith(b'\xdb'), 'The SIM did not authenticate the network.')
+        fields = []
+        data = answer[1:]
+        for _ in range(3):
+            require(data and data[0] < len(data))
+            fields.append(data[1:1 + data[0]])
+            data = data[1 + data[0]:]
+        require(4 <= len(fields[0]) <= 16 and len(fields[1]) == len(fields[2]) == 16)
+        return Vector(*fields)

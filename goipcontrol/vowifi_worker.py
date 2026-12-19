@@ -1,25 +1,25 @@
-"""One independently fenced UE process per authorized VoWiFi registration."""
+"""One native IKEv2 and IMS registration per reserved line."""
 
-from contextlib import contextmanager
-import hashlib
-import os
-from pathlib import Path
-import select
-import subprocess
+from contextlib import suppress
 from threading import Thread
 from time import monotonic, sleep
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.x509.verification import VerificationError
+
+from goipcore.ims import ProtocolError
+from goipcore.ims.access import Access
+from goipcore.ims.ike import Ike
+from goipcore.ims.sip import Registrar
+from goipcore.ims.uicc import Uicc
 from portal.db import uid
 
 from .database import Connection, require_current_schema
 from .network_store import fingerprint
 from .settings import Settings
-from .vowifi import CARD, expire
-from .vowifi_cards import Interrupted, Unavailable, channel, current, verify_profile
+from .vowifi import expire, registration_card
+from .vowifi_cards import Interrupted, Unavailable, channel, current
 
-JAR = Path('/opt/opengoip/vowifi/client.jar')
-DIGEST = '102d7cbe164656bb5b6da30fb962910d7133653629401496f2da7e7f82de3da2'
-BRIDGE = Path(__file__).with_name('OpenGoipIms.java')
 LEASE = "clock_timestamp()+interval '20 seconds'"
 FAILURES = {
     'card': 'Cannot read the USIM. Check the source, card identity and PIN state.',
@@ -38,7 +38,7 @@ def claim(db, kinds):
                        'SET available_until=EXCLUDED.available_until', (kind,))
         for row in db.execute("SELECT id,sim_id,generation,card_snapshot FROM vowifi_lines WHERE state='queued' "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
-            card = db.execute(CARD + ' WHERE s.id=?', (row['sim_id'],)).fetchone()
+            card = registration_card(db, row['sim_id'])
             if not card or fingerprint(card) != row['card_snapshot']:
                 db.execute("UPDATE vowifi_lines SET state='failed',reason='SIM changed before registration.',"
                            "updated_at=clock_timestamp(),generation=generation+1 WHERE id=?", (row['id'],))
@@ -67,28 +67,6 @@ def finish(settings, line, outcome, reason):
                    "WHERE id=? AND owner=?", (outcome, reason, line['id'], line['owner']))
 
 
-@contextmanager
-def client():
-    # The client does not inherit the database URL, the wrapping keys or JAVA_TOOL_OPTIONS.
-    if hashlib.sha256(JAR.read_bytes()).hexdigest() != DIGEST:
-        raise Unavailable('Check the installed IMS client version.')
-    with subprocess.Popen(['/usr/bin/java', '-Xmx128m', '-XX:-CreateCoredumpOnCrash', '-Djava.awt.headless=true',
-                           '--class-path', str(JAR), str(BRIDGE)], env={'LANG': 'C.UTF-8'}, bufsize=0,
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as child:
-        try:
-            yield child
-        finally:
-            child.stdin.close()
-            try:
-                child.wait(2.5)
-            except subprocess.TimeoutExpired:
-                child.terminate()
-                try:
-                    child.wait(1)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-
-
 class Registration:
     def __init__(self, settings, line, card):
         self.settings, self.line, self.card = settings, line, card
@@ -106,59 +84,56 @@ class Registration:
                 self.card.provider.renew()
             self.updated = now
 
-    def step(self, text):
-        fields = text.split(' ')
-        event = fields[0]
-        if text == 'ATR' and self.state == 'card':
-            return self.card.reset().hex()
-        if event == 'APDU' and len(fields) == 2:
-            raw = bytes.fromhex(fields[1])
-            self.heartbeat(force=raw[1:2] == b'\x88')
-            return self.card.transmit(raw, authenticated_peer=self.state in ('aka', 'registering', 'registered')).hex()
-        if event == 'PROFILE' and self.state == 'card':
-            if not self.card.started or not verify_profile(self.line['card'], fields[1:]):
-                raise Unavailable('The UICC identity or home network does not match the assignment.')
-            self.state = 'ike'
-        elif text == 'AKA' and self.state == 'ike':
-            self.state = 'aka'
-        elif text == 'DEVICE_ID_REQUIRED' and self.state in ('ike', 'aka'):
-            raise Unavailable('The operator requires a device identity. Virtual lines cannot supply it.')
-        elif text == 'IMS' and self.state == 'aka':
-            self.state = 'registering'
-        elif text == 'NO_PROXY' and self.state == 'registering':
-            raise Unavailable('The tunnel is up but no IMS proxy is available.')
-        elif text in ('REGISTERED', 'READY', 'REFRESH') and self.state in ('registering', 'registered'):
-            if text == 'REFRESH' and self.state != 'registered':
-                raise Interrupted()
-            note = {'READY': 'IMS services ready.', 'REGISTERED': 'Service readiness is not confirmed.',
-                    'REFRESH': 'Refreshing the IMS registration.'}[text]
-            changed = self.reason != note
-            self.state, self.reason = 'registered', note
-            self.until = monotonic() + 15
-            self.heartbeat(force=changed)
-            return 'OK'
-        else:
-            raise Interrupted()
+    def stage(self, state, reason=None):
+        self.state, self.reason = state, reason
         self.heartbeat(force=True)
-        return 'OK'
 
-    def drive(self, child):
-        self.heartbeat(force=True)
-        buffer = b''
-        while True:
+    def stopping(self):
+        with Connection(self.settings) as db:
+            return db.execute("SELECT 1 FROM vowifi_lines WHERE id=? AND owner=? AND state='stopping' "
+                              "AND lease_until>clock_timestamp()", (self.line['id'], self.line['owner'])).fetchone()
+
+    def maintain(self, sip, ike):
+        self.until = sip.expires
+        while sip.registered:
             self.heartbeat()
-            if not select.select([child.stdout], [], [], 1)[0]:
+            ike.check_peer()
+            now = monotonic()
+            if now >= sip.refresh:
+                self.stage('registered', 'Refreshing the IMS registration.')
+                sip.register(refresh=True)
+                self.until = sip.expires
                 continue
-            chunk = os.read(child.stdout.fileno(), 1024)
-            if not chunk or len(buffer) + len(chunk) > 1024:
-                raise Interrupted()
-            buffer += chunk
-            if b'\n' in buffer:
-                line, buffer = buffer.split(b'\n', 1)
-                if buffer:
-                    raise Interrupted()
-                answer = self.step(line.rstrip(b'\r').decode('ascii'))
-                child.stdin.write((answer + '\n').encode('ascii'))
+            ready = sip.ready and now < sip.event_until
+            note = 'IMS contact active.' if ready else 'Service readiness is not confirmed.'
+            if self.reason != note:
+                self.stage('registered', note)
+            sip.receive(min(sip.refresh, now + 2))
+        raise ProtocolError('The operator ended the registration.')
+
+    def drive(self):
+        self.heartbeat(force=True)
+        uicc = Uicc(self.card, self.heartbeat)
+        profile = uicc.profile(self.line['card'])
+        self.stage('ike')
+        with Access(profile.host, self.heartbeat) as link:
+            ike = Ike(link)
+            sip = None
+            try:
+                packets = ike.connect(profile, uicc, self.stage)
+                link.control = ike.control
+                self.stage('registering')
+                sip = Registrar(profile, uicc, packets, link)
+                sip.register()
+                self.maintain(sip, ike)
+            except Interrupted:
+                if sip and sip.registered and self.stopping():
+                    with suppress(OSError, ProtocolError):
+                        sip.disconnect()
+                raise
+            finally:
+                with suppress(OSError):
+                    ike.close()
 
 
 def run(settings, line, broker, bank):
@@ -168,10 +143,14 @@ def run(settings, line, broker, bank):
         checkpoint(settings, line, 'card')
         with channel(settings, line, broker, bank) as card:
             session = Registration(settings, line, card)
-            with client() as child:
-                session.drive(child)
-    except Unavailable as error:
+            session.drive()
+            raise Interrupted()
+    except (VerificationError, InvalidSignature):
+        reason = 'The ePDG certificate or signature could not be verified.'
+    except (ProtocolError, Unavailable) as error:
         reason = str(error)
+        if session and session.state in ('registering', 'registered') and not reason.startswith('IMS REGISTER returned SIP '):
+            outcome = 'unknown'
     except Exception:
         # Never log exception strings from PC/SC, the operator or the UICC.
         stage = session.state if session else 'card'
@@ -183,8 +162,6 @@ def run(settings, line, broker, bank):
 
 def serve(settings, broker=None, bank=None, allowed=None):
     kinds = ['dbl_sim_bank'] if bank else ['pcsc_reader'] if broker else ['software_sim']
-    if not BRIDGE.is_file() or hashlib.sha256(JAR.read_bytes()).hexdigest() != DIGEST:
-        raise RuntimeError('Install the approved VoWiFi bridge and client.')
     workers = []
     with Connection(settings) as db:
         require_current_schema(db)

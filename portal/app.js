@@ -13,7 +13,7 @@ const specs={
  banks:{title:'SIM Bank',desc:'Remote SIM banks and physical slots.',table:'devices',filter:'kind=simbank',create:'Add SIM Bank',icon:'device',cols:['name','serial','firmware','model','capacity','transport_state','peer_ip']},
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
- vowifi:{title:'VoWiFi lines',desc:'Reserve SIMs and manage IMS registration over Wi-Fi.',icon:'lines'},
+ vowifi:{title:'VoWiFi lines',desc:'Reserve a SIM and register it with the operator from this server. Registration does not require a GoIP modem.',icon:'lines'},
  slots:{title:'SIM Bank slots',desc:'Cards marked available for assignment appear in the Assign SIM list.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'SIM identifiers, operators, phone numbers, and history.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
@@ -1681,7 +1681,7 @@ async function wifiPage(spec,ticket){
         register:'Register with IMS',disconnect:'Disconnect'};
       const hints={assign:'The selected SIM stays reserved until you release it. Registration starts separately.',
         register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. This page supports registration only.',
-        disconnect:'This closes the local IPsec tunnel. The operator registration can remain until it expires.',
+        disconnect:'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
         release:'This makes the SIM available to other lines.',delete:'This removes the empty virtual line.'};
       modal(titles[action],`<form id="wifi-form">
         ${line?`<p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}</p>`:''}
