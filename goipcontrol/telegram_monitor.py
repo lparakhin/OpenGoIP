@@ -15,7 +15,8 @@ from .database import Connection
 
 
 CHECK_SECONDS = 10
-OFFLINE_SECONDS = 30
+GOIP_OFFLINE_SECONDS = 120
+BANK_OFFLINE_SECONDS = 30
 COMMAND = re.compile(r'/(status|monitor|slot|line|help|start)(?:@([A-Za-z0-9_]{5,32}))?(?: (all|[A-Za-z0-9_.:-]{1,80}))?')
 HELP = ('OpenGoIP · Read-only monitor\n/status — SIM banks and GoIP gateways\n'
         '/status all — all slots and lines\n/slot ID — one SIM slot\n/line ID — one GoIP channel')
@@ -37,27 +38,28 @@ def enqueue_report(db, settings, channel, kind, text, now, source):
 def observations(devices):
     for d in devices:
         kind = 'GoIP' if d['kind'] == 'gateway' else 'SIM Bank'
+        delay = GOIP_OFFLINE_SECONDS if d['kind'] == 'gateway' else BANK_OFFLINE_SECONDS
         parent = 'device:' + d['id']
         name = f"{kind} {d['wire']} · {fleet.field(d['name'])}"
-        yield parent, None, name, d['state']
+        yield parent, None, name, d['state'], delay
         for port in d['ports']:
             if 'card' in port:
-                yield 'slot:' + port['id'], parent, name + ' · SIM Slot ' + port['wire'], port['card']
+                yield 'slot:' + port['id'], parent, name + ' · SIM Slot ' + port['wire'], port['card'], delay
                 continue
             label = name + ' · Channel ' + fleet.field(port['wire'])
-            yield 'line:' + port['id'], parent, label, port['login']
+            yield 'line:' + port['id'], parent, label, port['login'], delay
             if port['sim_id']:
                 state = 'ONLINE' if port['confirmed'] and port['gsm'] == 'registered' else (
                     'OFFLINE' if port['confirmed'] and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
                 yield ('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
-                       label + ' · SIM ' + fleet.field(port['slot']) + ' · GSM', state)
+                       label + ' · SIM ' + fleet.field(port['slot']) + ' · GSM', state, delay)
 
 
 def transitions(previous, devices, now):
     """Baseline silently. Suppress dependent alarms while a parent is unreachable."""
     stamp = now.timestamp()
     states, blocked, alerts = {}, set(), []
-    for key, parent, label, current in observations(devices):
+    for key, parent, label, current, delay in observations(devices):
         before = previous.get(key)
         if current == 'DISABLED':
             blocked.add(key)
@@ -74,7 +76,7 @@ def transitions(previous, devices, now):
                 states[key]['incident'] = before['incident']
             continue
         since = before.get('since', stamp)
-        if current == 'OFFLINE' and stamp - since < OFFLINE_SECONDS:
+        if current == 'OFFLINE' and stamp - since < delay:
             states[key] = {**before, 'since': since}
             continue
         item = states[key] = {'state': current}

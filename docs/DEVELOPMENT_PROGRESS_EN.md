@@ -1,5 +1,11 @@
 # Development progress
 
+## Telegram alerts for short GoIP outages
+
+ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) waits for 2 minutes of continuous loss on GoIP gateways, channels and GSM registration. SIM Banks and slots keep the 30-second delay. Short outages produce no alerts. A confirmed recovery closes an open incident immediately.
+
+`python3 tools/check_dev.py`, 68 [integration and monitoring tests](stage_reports/15_RESULT_EN.md#telegram-alerts-for-short-goip-outages), `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. The tests used simulated Telegram messages. Live delivery remains unverified.
+
 ## SIM bindings and automatic IMS registration
 
 SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. In schema 66, **SIM bindings** creates the [VoWiFi line](VOWIFI_EN.md) and requests IMS registration when the administrator assigns the SIM. The [worker](../goipcontrol/vowifi_worker.py) can wait for a known slot. The portal shows the IMS result on both tabs. Existing idle assignments stay idle.
@@ -395,7 +401,7 @@ ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02. The [pack
 
 ATREF-002, ATREF-004, ATREF-006, ATREF-007, UI-02. The [packet exchange](../goipcore/packet_data.py) now requests the IP address by active context ID. The [line panel](../portal/app.js) labels an address from the context definition separately. `python3 tools/check_dev.py` and the [PostgreSQL PDP tests](../tests_postgres/test_gateway_registration.py) passed. The [stage report](stage_reports/15_RESULT_EN.md#read-the-ip-address-for-each-active-pdp-context) records both field symptoms and the pending live check.
 
-ALERT-01 to ALERT-03, FWD-01, TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) reports recovery on the first confirmed online observation. When an SMS arrives, the server checks for a confirmed recovery on that line before it queues the SMS. The 30-second delay applies only to outages. `python3 tools/check_dev.py` and the [PostgreSQL receipt tests](../tests_postgres/test_telegram_sms.py) verified the change offline. See the [stage report](stage_reports/15_RESULT_EN.md#telegram-recovery-before-incoming-sms) for scope and remaining live checks.
+ALERT-01 to ALERT-03, FWD-01, TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) reports recovery on the first confirmed online observation. When an SMS arrives, the server checks for a confirmed recovery on that line before it queues the SMS. The delay applies only to outages. `python3 tools/check_dev.py` and the [PostgreSQL receipt tests](../tests_postgres/test_telegram_sms.py) verified the change offline. See the [stage report](stage_reports/15_RESULT_EN.md#telegram-recovery-before-incoming-sms) for scope and remaining live checks.
 
 ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02. Schema 63 adds [automatic IPv4 activation](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) for confirmed home registrations. Each SIM assignment has its own roaming opt-in. The [PostgreSQL tests](../tests_postgres/test_gateway_registration.py) cover upgrades, lost replies and manual switch-off. The [stage report](stage_reports/15_RESULT_EN.md#automatic-ipv4-on-g610-and-m26) lists offline evidence and outstanding live checks.
 
