@@ -1,0 +1,245 @@
+"""Portal requests and durable IMS results for the current VoWiFi line owner."""
+
+import json
+import re
+
+from goipcore.ims import sms
+from goipcore.ims.services import uri
+from portal.db import uid
+from portal.inventory import require_admin
+from portal.resources import APIError, audit
+
+from . import integrations
+from .database import Connection
+from .network_store import fingerprint
+from .vowifi_cards import current
+
+ACTIVE = "('queued','dispatching','waiting','ringing','connected','interactive','stopping')"
+FIELDS = {
+    'sms': {'recipient', 'text', 'smsc', 'gateway'}, 'dial': {'destination', 'duration_seconds'},
+    'ussd': {'command'}, 'reply': {'id', 'step_id', 'command'}, 'close': {'id', 'step_id'}, 'hangup': {'id'},
+}
+
+
+def validate(body):
+    action = body.get('action')
+    if not isinstance(action, str) or action not in FIELDS or set(body) != FIELDS[action] | {'action', 'generation'}:
+        raise APIError(422, 'Invalid IMS service fields.')
+    for key, value in body.items():
+        if key in ('generation', 'step_id', 'duration_seconds'):
+            if type(value) is not int or not 1 <= value < 2**63:
+                raise APIError(422, 'Invalid IMS request number.')
+        elif not isinstance(value, str) or '\0' in value or len(value) > (3000 if key == 'text' else 1024):
+            raise APIError(422, 'Invalid IMS service field.')
+    if action == 'sms':
+        try:
+            sms.submit(body['recipient'], body['smsc'], sms.segments(body['text'])[0], 0)
+        except ValueError:
+            raise APIError(422, 'Use separate recipient and SMS centre numbers and at most 3000 UTF-8 bytes.') from None
+        if body['gateway'] and uri(body['gateway']) != body['gateway']:
+            raise APIError(422, 'Enter a SIP or tel URI for the SMS gateway.')
+        gateway_number = re.match(r'^(?:sip|tel):\+?([0-9]+)(?=[;@]|$)', body['gateway'], re.I)
+        if gateway_number and gateway_number[1] == body['recipient'].lstrip('+'):
+            raise APIError(422, 'The SMS gateway URI must differ from the recipient.')
+    if action == 'dial' and (not re.fullmatch(sms.NUMBER, body['destination']) or body['duration_seconds'] > 60):
+        raise APIError(422, 'Enter a phone number and a duration of 1 to 60 seconds.')
+    if action == 'ussd' and not re.fullmatch(r'[0-9*#+]{1,182}', body['command']):
+        raise APIError(422, 'Enter a USSD dial string.')
+    if action == 'reply' and not (body['command'].strip() and body['command'].isprintable()
+                                  and len(body['command']) <= 182):
+        raise APIError(422, 'Enter a USSD reply of 1 to 182 characters.')
+
+
+def queue(db, user, line_id, body, idem):
+    require_admin(user)
+    if not idem or len(idem) > 200:
+        raise APIError(400, 'Required: Idempotency-Key')
+    validate(body)
+    action = body['action']
+    key = user['id'], 'POST/vowifi-lines/' + line_id + '/services', idem
+    mark = fingerprint(body)
+    with db.write_transaction():
+        actor = db.execute("SELECT id,username FROM users WHERE id=? AND enabled=1 AND role='admin'",
+                           (user['id'],)).fetchone()
+        if not actor:
+            raise APIError(403, 'Administrator permissions are required.')
+        prior = db.execute('SELECT fingerprint,response FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+                           key).fetchone()
+        if prior:
+            if mark != prior['fingerprint']:
+                raise APIError(409, 'Idempotency-Key was used with different content.')
+            return json.loads(prior['response'])
+        line = db.execute("SELECT sim_id,generation FROM vowifi_lines WHERE id=? AND generation=? AND services "
+                          "AND state='registered' AND lease_until>clock_timestamp() FOR UPDATE",
+                          (line_id, body['generation'])).fetchone()
+        if not line:
+            raise APIError(409, 'The IMS line changed or is not registered for services. Refresh the list.')
+        active = db.execute("SELECT *,replied_at+interval '120 seconds'>clock_timestamp() AS open_window "
+                            f"FROM vowifi_operations WHERE line_id=? AND phase IN {ACTIVE} FOR UPDATE",
+                            (line_id,)).fetchone()
+        target = body.get('id') or uid()
+        if action in ('reply', 'close', 'hangup'):
+            if (not active or active['target_id'] != target or active['generation'] != line['generation']
+                    or (action == 'hangup' and (active['action'] != 'dial' or active['phase'] not in
+                                                ('waiting', 'ringing', 'connected')))
+                    or (action != 'hangup' and (active['phase'] != 'interactive' or not active['open_window']
+                                                or active['seq'] != body['step_id']))):
+                raise APIError(409, 'The IMS dialog changed. Refresh its status.')
+            db.execute("UPDATE vowifi_operations SET phase='answered' WHERE seq=?", (active['seq'],))
+        elif active:
+            raise APIError(409, 'This VoWiFi line already has an active request.')
+        if action == 'sms':
+            db.execute("INSERT INTO messages(id,direction,vowifi_id,sim_id,recipient,text,smsc,status,created_at) "
+                       "VALUES(?,'outgoing',?,?,?,?,?,'queued',clock_timestamp()::text)",
+                       (target, line_id, line['sim_id'], body['recipient'], body['text'], body['smsc']))
+            db.execute('UPDATE vowifi_lines SET smsc=?,sms_gateway=? WHERE id=?',
+                       (body['smsc'], body['gateway'], line_id))
+        elif action == 'dial':
+            db.execute("INSERT INTO calls(id,vowifi_id,destination,duration_seconds,status) VALUES(?,?,?,?,'queued')",
+                       (target, line_id, body['destination'], body['duration_seconds']))
+        elif action == 'ussd':
+            db.execute("INSERT INTO ussd(id,vowifi_id,command,status,created_at) VALUES(?,?,?,'waiting',now()::text)",
+                       (target, line_id, body['command']))
+        elif action in ('reply', 'close'):
+            db.execute("UPDATE ussd SET status='waiting',interactive=FALSE WHERE id=?", (target,))
+        db.execute('INSERT INTO vowifi_operations(line_id,generation,target_id,action,command,gateway) '
+                   'VALUES(?,?,?,?,?,?)', (line_id, line['generation'], target, action,
+                                           body.get('command'), body.get('gateway')))
+        audit(db, actor, 'vowifi.' + action, target)
+        result = {'id': target, 'action': action}
+        db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (*key, mark, json.dumps(result)))
+        return result
+
+
+def transcript(db, request):
+    rows = db.execute('SELECT seq AS native_id,phase,command,action AS operation,sent_at::text,replied_at::text,'
+                      "response,detail AS reply_detail,generation,ceil(extract(epoch FROM "
+                      "replied_at+interval '120 seconds'-clock_timestamp()))::int AS seconds FROM vowifi_operations "
+                      'WHERE target_id=? ORDER BY seq', (request['id'],)).fetchall()
+    remaining = [row.pop('seconds') for row in rows]
+    last = rows[-1] if rows else {}
+    request['generation'] = last.get('generation')
+    live = last.get('phase') == 'interactive' and request['status'] == 'interactive' and (remaining[-1] or 0) > 0
+    return dict(request=request, steps=rows, job=dict(status=request['status'], reason=last.get('reply_detail')),
+                can_act=live, reply_seconds=remaining[-1] if live else None)
+
+
+class Store:
+    def __init__(self, settings, line):
+        self.settings, self.line = settings, line
+
+    def sms_defaults(self, card):
+        profile = self.line['card']
+        if profile['kind'] == 'software_sim':
+            centre, gateway = profile.get('smsc') or None, None
+        else:
+            centre, gateway = card.sms_routes()
+            gateway = uri(gateway or '')
+            if gateway and not centre:
+                match = re.match(r'^(?:sip|tel):(\+?[0-9]{3,20})(?=[@;]|$)', gateway, re.I)
+                centre = match[1] if match else None
+        if centre or gateway:
+            with Connection(self.settings) as db, db.raw.transaction():
+                current(db, self.line)
+                db.execute('UPDATE vowifi_lines SET smsc=coalesce(smsc,?),sms_gateway=coalesce(sms_gateway,?) '
+                           'WHERE id=?', (centre, gateway, self.line['id']))
+
+    def claim(self, *, idle=False):
+        # Idle lines use the existing lease heartbeat. Only an active dialog needs fast controls.
+        if idle and not self.line.pop('service_pending', False):
+            return
+        with Connection(self.settings) as db, db.raw.transaction():
+            key = self.line['id'], self.line['generation']
+            if not db.execute("SELECT 1 FROM vowifi_operations WHERE line_id=? AND generation=? AND phase='queued'",
+                              key).fetchone():
+                return
+            current(db, self.line)
+            job = db.execute("UPDATE vowifi_operations SET phase='dispatching',sent_at=clock_timestamp() "
+                             "WHERE line_id=? AND generation=? AND phase='queued' RETURNING *,"
+                             "created_at < clock_timestamp()-interval '30 seconds' AS stale", key).fetchone()
+            if not job:
+                return
+            if job['action'] == 'sms':
+                row = db.execute("SELECT recipient,text,smsc FROM messages WHERE id=? AND status='queued' "
+                                 "AND vowifi_id=? AND sim_id=? FOR UPDATE",
+                                 (job['target_id'], key[0], self.line['sim_id'])).fetchone()
+                if not row:
+                    job['stale'] = True
+                else:
+                    job.update(row)
+            elif job['action'] == 'dial':
+                job.update(db.execute('SELECT destination,duration_seconds FROM calls WHERE id=?',
+                                      (job['target_id'],)).fetchone())
+            if not job['stale']:
+                return job
+            self._update(db, job, 'failed', 'The queued request expired.', None)
+
+    def reference(self, job, ref, part=1, total=1):
+        with Connection(self.settings) as db, db.raw.transaction():
+            current(db, self.line)
+            db.execute('INSERT INTO vowifi_sms_parts(operation,part,total,reference) VALUES(?,?,?,?)',
+                       (job['seq'], part, total, ref))
+
+    def update(self, job, state, detail, text=None):
+        with Connection(self.settings) as db, db.raw.transaction():
+            current(db, self.line)
+            self._update(db, job, state, detail, text)
+        self.line['trace'].service(job['action'], detail)
+
+    @staticmethod
+    def _update(db, job, state, detail, text):
+        changed = db.execute(f"UPDATE vowifi_operations SET phase=?,detail=?,response=coalesce(?,response),"
+                             f"replied_at=clock_timestamp() WHERE seq=? AND phase IN {ACTIVE}",
+                             (state, detail, text, job['seq']))
+        if not changed.rowcount:
+            return
+        target = job['target_id']
+        if job['action'] == 'sms':
+            db.execute('UPDATE messages SET status=? WHERE id=?', (state, target))
+        elif job['action'] in ('dial', 'hangup'):
+            status = {'ended': 'accepted', 'failed': 'rejected', 'unknown': 'unknown',
+                      'cancelled': 'cancelled'}.get(state, 'waiting')
+            db.execute('UPDATE calls SET status=?,reason=?,reported_at=clock_timestamp() WHERE id=?',
+                       (status, detail, target))
+        else:
+            status = {'ringing': 'waiting', 'stopping': 'waiting', 'ended': 'closed'}.get(state, state)
+            db.execute('UPDATE ussd SET status=?,response=coalesce(?,response),interactive=? WHERE id=?',
+                       (status, text, state == 'interactive', target))
+
+    def received(self, report, call_id, cseq):
+        """Commit MT receipt before SIP 200 and RP-ACK. Ignore only the same SIP transaction."""
+        ident, sim = self.line['id'], self.line['sim_id']
+        with Connection(self.settings) as db, db.raw.transaction():
+            current(db, self.line)
+            if report.kind == 'delivery':
+                rows = db.execute("SELECT m.id,p.operation,p.part FROM vowifi_sms_parts p "
+                                  "JOIN vowifi_operations v ON v.seq=p.operation JOIN messages m ON m.id=v.target_id "
+                                  "WHERE v.line_id=? AND m.sim_id=? AND p.reference=? AND v.action='sms' "
+                                  "AND ltrim(m.recipient,'+')=? "
+                                  "AND v.sent_at>clock_timestamp()-interval '1 day' LIMIT 2",
+                                  (ident, sim, report.message_ref, report.peer.lstrip('+'))).fetchall()
+                if len(rows) == 1:
+                    row = rows[0]
+                    status = 'delivered' if report.status == 0 else 'failed' if 64 <= report.status < 128 else 'unknown'
+                    db.execute("UPDATE vowifi_sms_parts SET delivery=? WHERE operation=? AND part=? AND delivery='unknown'",
+                               (status, row['operation'], row['part']))
+                    db.execute("UPDATE messages SET delivery_state=(SELECT CASE WHEN bool_or(delivery='failed') "
+                               "THEN 'failed' WHEN count(*)=max(total) AND bool_and(delivery='delivered') "
+                               "THEN 'delivered' ELSE 'unknown' END FROM vowifi_sms_parts WHERE operation=?) WHERE id=?",
+                               (row['operation'], row['id']))
+                return
+            row = db.execute(
+                'INSERT INTO messages(id,direction,vowifi_id,sim_id,sender,text,smsc,status,created_at,ims_receipt) '
+                "VALUES(?,'incoming',?,?,?,?,?,'received',clock_timestamp()::text,?) "
+                'ON CONFLICT DO NOTHING RETURNING id,created_at::timestamptz AS received',
+                (uid(), ident, sim, report.peer, report.text, report.centre, fingerprint([call_id, cseq])),
+            ).fetchone()
+            if not row:
+                return
+            try:
+                with db.raw.transaction():
+                    failed = integrations.queue_sms(db, self.settings, row['id'], None, sim, None, row['received'])
+            except Exception:
+                failed = True
+            if failed:
+                db.execute('UPDATE messages SET forward_failed=TRUE WHERE id=?', (row['id'],))

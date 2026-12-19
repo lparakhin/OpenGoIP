@@ -13462,6 +13462,23 @@
                           "generation": {
                             "type": "integer"
                           },
+                          "services": {
+                            "type": "boolean"
+                          },
+                          "smsc": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 21
+                          },
+                          "sms_gateway": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 1024
+                          },
                           "sim_id": {
                             "type": [
                               "string",
@@ -13834,6 +13851,10 @@
                         "maxLength": 256,
                         "description": "",
                         "minLength": 1
+                      },
+                      "services": {
+                        "type": "boolean",
+                        "description": "Advertise SMS over IMS and MMTEL for this registration."
                       }
                     },
                     "required": [
@@ -13931,6 +13952,10 @@
                       "generation": {
                         "type": "integer",
                         "minimum": 1
+                      },
+                      "services": {
+                        "type": "boolean",
+                        "description": "Advertise SMS over IMS and MMTEL for this registration."
                       }
                     },
                     "required": [
@@ -13985,6 +14010,364 @@
                       "action",
                       "id",
                       "generation"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vowifi-lines/{id}/services": {
+      "post": {
+        "summary": "Queue an IMS SMS, USSD request or outbound dial test",
+        "description": "HTTPS administrators only. Use the current registration generation. A successful response confirms queuing only. Read the result in messages, USSD or calls.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    },
+                    "action": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "action"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "sms"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "recipient": {
+                        "type": "string",
+                        "maxLength": 21,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 3000,
+                        "description": "At most 3000 UTF-8 bytes.",
+                        "minLength": 1
+                      },
+                      "smsc": {
+                        "type": "string",
+                        "maxLength": 21,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "gateway": {
+                        "type": "string",
+                        "maxLength": 1024,
+                        "description": "",
+                        "minLength": 0
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "generation",
+                      "recipient",
+                      "text",
+                      "smsc",
+                      "gateway"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "ussd"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "command": {
+                        "type": "string",
+                        "maxLength": 182,
+                        "description": "",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "generation",
+                      "command"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "reply"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "step_id": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "command": {
+                        "type": "string",
+                        "maxLength": 182,
+                        "description": "",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "generation",
+                      "id",
+                      "step_id",
+                      "command"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "close"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "step_id": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "generation",
+                      "id",
+                      "step_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "dial"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "destination": {
+                        "type": "string",
+                        "maxLength": 21,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "duration_seconds": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 60
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "generation",
+                      "destination",
+                      "duration_seconds"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "hangup"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "generation",
+                      "id"
                     ],
                     "additionalProperties": false
                   }

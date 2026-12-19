@@ -60,6 +60,13 @@ def radio(db, ids, now):
 
 
 def receipt(db, line, sim, report, now):
+    if line is None:
+        return db.execute(
+            "SELECT 'VoWiFi' AS gateway, 'IMS' AS channel, coalesce(b.wire_id::text,src.kind,'—') AS slot,"
+            's.label,s.phone,s.imsi,s.iccid FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
+            'LEFT JOIN slots sl ON sl.id=s.slot_id LEFT JOIN remote_sim_credentials b ON b.device_id=sl.device_id '
+            'AND b.ordinal=sl.ordinal AND b.role=1 WHERE s.id=?', (sim,),
+        ).fetchone()
     row = db.execute(
         "SELECT COALESCE(NULLIF(di.serial,''),NULLIF(d.serial,''),d.name) AS gateway,"
         'COALESCE(g.wire_id::text,c.wire_id,l.wire_id) AS channel,'
@@ -89,8 +96,9 @@ def sms_header(db, row, message, at):
         f"SMSC Number: {field(message['smsc'], 32)}",
         f"Registered network (MCC/MNC): {field(row.get('network'))}",
         f"Source Number: {field(message['sender'], 64)}",
-        f"Receive GoIP: {field(row['gateway'], 64)}",
-        f"GoIP Channel: {field(row['channel'], 40)} · Line {message['ordinal']}",
+        *(['Receive VoWiFi: IMS'] if message.get('vowifi_id') else [
+            f"Receive GoIP: {field(row['gateway'], 64)}",
+            f"GoIP Channel: {field(row['channel'], 40)} · Line {message['ordinal']}"]),
         f"SIM Slot: {field(row['slot'], 50)} · {field(row['label'], 40)}",
         f"MSISDN: {field(row['phone'], 24)}",
         f"IMSI: {field(row['imsi'])} · ICCID: {field(row['iccid'])}",

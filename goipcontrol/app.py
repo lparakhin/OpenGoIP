@@ -188,6 +188,12 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 raise APIError(403, 'PPTP management requires an HTTPS administrator session')
             return response(pptp_api.dispatch(db, settings, user, method, path, body,
                                               request.headers.get('idempotency-key')))
+        if match := re.fullmatch(vowifi.ROOT + r'/([^/]+)/services', path):
+            tls(request)
+            if method != 'POST':
+                raise APIError(405, 'Use POST for IMS service requests.')
+            from .vowifi_services import queue
+            return response(queue(db, user, match[1], body, request.headers.get('idempotency-key')))
         if match := re.fullmatch(vowifi.ROOT + r'/([^/]+)/log(\.txt)?', path):
             tls(request)
             if method != 'GET':

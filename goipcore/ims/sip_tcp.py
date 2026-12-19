@@ -1,4 +1,4 @@
-"""One UE-initiated TCP stream inside IMS ESP. The registrar owns the receive loop."""
+"""Bounded TCP streams inside IMS ESP. The registrar owns the receive loop."""
 
 from secrets import randbits
 from struct import pack, unpack_from
@@ -174,3 +174,38 @@ class ActiveFlow:
             require(len(self.stream) + len(chunk) <= 2 * WINDOW, 'IMS TCP receive buffer full.')
             self.stream.extend(chunk)
             self.expected = (self.expected + len(chunk)) & MASK
+
+
+class PassiveFlow(ActiveFlow):
+    """Only for the negotiated P-CSCF client port on the UE server SA."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.opening = True
+
+    def feed(self, packet, now):
+        if not self.opening:
+            return super().feed(packet, now)
+        sport, dport, seq, ack, flags, window, mss, payload = decode(self.proxy, self.local, packet)
+        check((sport, dport) == (self.server, self.client), 'Wrong IMS server flow ports.')
+        if flags == SYN and not payload:
+            check(self.expected in (None, (seq + 1) & MASK), 'Different IMS TCP connection.')
+            self.expected, self.mss, self.window = (seq + 1) & MASK, mss, window
+            self._emit(SYN | ACK)
+            self.due = now + self.rto
+            return
+        check(seq == self.expected and ack == (self.base + 1) & MASK and flags & ACK and not flags & SYN,
+              'Unexpected IMS TCP server handshake.')
+        self.base, self.cwnd, self.due, self.opening = ack, 4*self.mss, float('inf'), False
+        super().feed(packet, now)
+
+    def tick(self, now):
+        if not self.opening:
+            return super().tick(now)
+        if now >= self.due:
+            if self.rto > 8:
+                self.closed = True
+                return
+            self._emit(SYN | ACK)
+            self.rto *= 2
+            self.due = now + self.rto

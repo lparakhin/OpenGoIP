@@ -40,6 +40,9 @@ def transcript(db, user, request_id):
     if user['role'] == 'viewer':
         raise APIError(403, 'An operator or administrator is required')
     request = row(db, 'ussd', request_id, user)
+    if request.get('vowifi_id'):
+        from . import vowifi_services
+        return vowifi_services.transcript(db, request)
     job = db.execute(
         "SELECT id,status,reason,actor_id FROM jobs WHERE kind='ussd.start' AND target_id=? "
         'ORDER BY _row_order DESC LIMIT 1', (request_id,),

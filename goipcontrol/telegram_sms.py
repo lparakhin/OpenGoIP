@@ -273,9 +273,10 @@ def prepare(db, settings, channel, event, index):
         prefix = f"OpenGoIP · {event['id'][:8]} · {index + 1}/{len(chunks)}\n" if len(chunks) > 1 else ''
         return Post(token, prefix + chunks[index], index + 1 < len(chunks))
     message = db.execute(
-        'SELECT m.sender,m.text,m.smsc,d.name,l.ordinal,s.label AS sim FROM messages m '
-        'JOIN lines l ON l.id=m.line_id JOIN devices d ON d.id=l.device_id LEFT JOIN sims s ON s.id=m.sim_id '
-        "WHERE m.id=? AND m.direction='incoming' AND m.line_id=? AND m.sim_id IS NOT DISTINCT FROM ?",
+        'SELECT m.sender,m.text,m.smsc,m.vowifi_id,d.name,l.ordinal,s.label AS sim FROM messages m '
+        'LEFT JOIN lines l ON l.id=m.line_id LEFT JOIN devices d ON d.id=l.device_id LEFT JOIN sims s ON s.id=m.sim_id '
+        "WHERE m.id=? AND m.direction='incoming' AND m.line_id IS NOT DISTINCT FROM ? "
+        "AND (l.id IS NOT NULL OR m.vowifi_id IS NOT NULL) AND m.sim_id IS NOT DISTINCT FROM ?",
         (event['resource_id'], event['line_id'], event['sim_id']),
     ).fetchone()
     if not message:
@@ -294,7 +295,8 @@ def prepare(db, settings, channel, event, index):
         header = '\n'.join([title.replace('Incoming SMS', 'MT SMS'), *lines])
         return Post(token, header + '\n\n' + chunks[index], index + 1 < len(chunks))
     received = telegram_inventory.stamp(db, event['occurred_at'])
-    header = [title, f"From {label(message['sender'])}", f"{label(message['name'])} · Line {message['ordinal']}"]
+    source = 'VoWiFi' if message['vowifi_id'] else f"{label(message['name'])} · Line {message['ordinal']}"
+    header = [title, f"From {label(message['sender'])}", source]
     if message['sim']:
         header.append('SIM · ' + label(message['sim']))
     header.append(received)

@@ -152,7 +152,8 @@ def read(db, user):
                                            "UNION ALL " + CARD_SESSIONS)}
     lines = []
     # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
-    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,binding_number IS NOT NULL AS automatic,'
+    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,'
+                           'binding_number IS NOT NULL AS automatic,'
                            f'{EXPIRED} AS expired FROM vowifi_lines '
                            "ORDER BY sim_id IS NULL,state='idle',binding_number,name,id"):
         card = cards.get(line['sim_id'], {})
@@ -307,7 +308,8 @@ def write(db, user, body, idem):
     if not isinstance(action, str) or action not in ACTIONS:
         raise APIError(422, 'Invalid VoWiFi operation.')
     keys = ACTIONS[action] | (set() if action in ('create', 'bind') else {'id', 'generation'})
-    if set(body) != keys | {'action'} or any(not isinstance(body[k], str) for k in keys - {'generation'}) or (
+    optional = {'services'} if action in ('bind','register') and type(body.get('services')) is bool else set()
+    if set(body) != keys | {'action'} | optional or any(not isinstance(body[k], str) for k in keys - {'generation'}) or (
             'generation' in keys and type(body['generation']) is not int):
         raise APIError(422, 'Invalid VoWiFi fields.')
     key = (user['id'], 'POST' + ROOT, idem)
@@ -325,6 +327,8 @@ def write(db, user, body, idem):
             return json.loads(saved['response'])
         expire(db)
         ident = change(db, body)
+        if optional:
+            db.execute('UPDATE vowifi_lines SET services=? WHERE id=?', (body['services'], ident))
         audit(db, actor, 'vowifi.' + action, ident)
         result = {'id': ident, 'action': action}
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (*key, mark, json.dumps(result)))

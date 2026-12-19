@@ -10,8 +10,9 @@ from xml.etree import ElementTree
 
 from . import ProtocolError, require
 from .diagnostics import RegisterTrace, Trace
+from .dialog import MMTEL
 from .esp import Discard, Esp, check, parse_udp
-from .sip_tcp import ActiveFlow
+from .sip_tcp import ActiveFlow, PassiveFlow
 from .uicc import Resync
 
 COMPACT = {'v': 'via', 'f': 'from', 't': 'to', 'i': 'call-id', 'm': 'contact',
@@ -97,8 +98,8 @@ def get(headers, name, default=None):
     return headers[name][0]
 
 
-def serialize(lines):
-    return ('\r\n'.join([*lines, 'Content-Length: 0', '', ''])).encode()
+def serialize(lines, body=b''):
+    return ('\r\n'.join([*lines, f'Content-Length: {len(body)}', '', ''])).encode() + body
 
 
 def challenge(headers):
@@ -187,6 +188,7 @@ class Security:
         key = vector.ck if self.aes else b''
         integrity = vector.ik + bytes(4)
         self.outbound = Esp(self.spi_ps, key, integrity, 'sha1')
+        self.reply_sa = Esp(self.spi_pc, key, integrity, 'sha1')
         # Two independent inbound replay windows. The SA does not determine the SIP method.
         self.inbound = {spi: Esp(spi, key, integrity, 'sha1') for spi in (self.spi_s, self.spi_c)}
 
@@ -286,6 +288,8 @@ class Registrar:
         self.event_sequence = 0
         self.subscription = None
         self.flow = None
+        self.server_flow = None
+        self.services = None
 
     def send(self, data, secure):
         s = self.security
@@ -296,6 +300,24 @@ class Registrar:
     def send_segment(self, segment):
         for fragment in self.packets.send_transport(6, segment, self.security.outbound):
             self.link.send_esp(fragment)
+
+    def send_server_segment(self, segment):
+        for fragment in self.packets.send_transport(6, segment, self.security.reply_sa):
+            self.link.send_esp(fragment)
+
+    def reply(self, data, tcp, server):
+        """Answer on the protected port pair or TCP stream that received the SIP request."""
+        if tcp:
+            if server:
+                self.server_flow.write(data, monotonic())
+            else:
+                self.send_tcp(data)
+        elif server:
+            s = self.security
+            for fragment in self.packets.send(data, s.server, s.pc, s.reply_sa):
+                self.link.send_esp(fragment)
+        else:
+            self.send(data, True)
 
     def send_tcp(self, data):
         if self.flow is None or self.flow.closed:
@@ -308,10 +330,11 @@ class Registrar:
         self.branch = 'z9hG4bK' + token_hex(10)
         s, p = self.security, self.profile
         endpoint = f'{self.packets.local}:{s.server if secure else self.plain}'
+        capabilities = ';+g.3gpp.smsip;' + MMTEL + ';audio' if self.services else ''
         headers = [f'REGISTER sip:{p.domain} SIP/2.0',
                    f'Via: SIP/2.0/UDP {endpoint};branch={self.branch};rport',
                    f'From: <{p.impu}>;tag={self.tag}', f'To: <{p.impu}>', f'Call-ID: {self.call}',
-                   f'CSeq: {self.sequence} REGISTER', f'Contact: <sip:{endpoint}>', f'Expires: {expires}',
+                   f'CSeq: {self.sequence} REGISTER', f'Contact: <sip:{endpoint}>{capabilities}', f'Expires: {expires}',
                    'Max-Forwards: 70', 'User-Agent: OpenGoIP', 'P-Access-Network-Info: IEEE-802.11',
                    'Authorization: ' + auth, 'Security-Client: ' + s.offer,
                    'Supported: path, gruu', 'Require: sec-agree', 'Proxy-Require: sec-agree']
@@ -352,6 +375,14 @@ class Registrar:
         spi, protocol, payload = result
         sa = 'spi-s' if spi == s.spi_s else 'spi-c' if secure else 'tunnel'
         if protocol == 6:
+            if secure and spi == s.spi_s and self.services:
+                flow = self.server_flow
+                if not flow or flow.closed:
+                    flow = PassiveFlow(self.packets.local, self.packets.proxy, s.server, s.pc,
+                                       self.send_server_segment, self.trace)
+                flow.feed(payload, monotonic())
+                self.server_flow = flow
+                return
             check(self.flow is not None, 'No active IMS TCP connection.')
             check(spi == s.spi_c, 'TCP SPI does not match the UE client port.')
             self.flow.feed(payload, monotonic())
@@ -369,14 +400,14 @@ class Registrar:
         if secure and spi == s.spi_c and log:
             log.sample('Step18 compatibility · received UDP on the UE client port.')
         check(not is_stun(data), 'STUN keepalive.')
-        return data
+        return data, secure and spi == s.spi_s
 
-    def dispatch(self, data, tcp, tx):
+    def dispatch(self, data, tcp, tx, *, server=False):
         secure = not tx or tx.secure
         if data in (b'\r\n', b'\r\n\r\n'):
             if data == b'\r\n\r\n':
-                if tcp:
-                    self.send_tcp(b'\r\n')
+                if secure:
+                    self.reply(b'\r\n', tcp, server)
                 else:
                     self.send(b'\r\n', secure)
             if tx:
@@ -395,10 +426,12 @@ class Registrar:
                   'Invalid SIP start line.')
             if tx:
                 tx.log.sample('Inbound SIP request during REGISTER.')
-            self.incoming(start, headers, body, tcp)
+            self.incoming(start, headers, body, tcp, server)
             return
         code = int(match[1])
         endpoint = f'{self.packets.local}:{self.security.server if secure else self.plain}'
+        if secure and self.services and self.services.response(code, headers, body, tcp):
+            return
         if secure and self.subscription and headers.get('call-id') == [self.events]:
             branch, use_tcp = self.subscription
             check(tcp == use_tcp, 'SUBSCRIBE response on a different transport.')
@@ -429,6 +462,18 @@ class Registrar:
         log = tx.log if tx else None
         while (now := monotonic()) < until:
             deadline = until
+            if self.server_flow:
+                flow = self.server_flow
+                for message in stream_messages(flow.stream):
+                    try:
+                        self.dispatch(message, True, None, server=True)
+                    except Discard:
+                        continue
+                if flow.closed:
+                    self.server_flow = None
+                else:
+                    flow.tick(now)
+                    deadline = min(deadline, flow.due)
             if self.flow:
                 for message in stream_messages(self.flow.stream):
                     try:
@@ -448,6 +493,8 @@ class Registrar:
             if tx:
                 tx.tick(now, self.send)
                 deadline = min(deadline, tx.due)
+            if self.services and self.registered:
+                deadline = min(deadline, self.services.tick(now, not tx))
             try:
                 raw = self.link.receive_esp(deadline)
             except ProtocolError:
@@ -459,9 +506,10 @@ class Registrar:
                     return
                 continue
             try:
-                data = self.transport(raw, not tx or tx.secure, log)
-                if data is not None:
-                    result = self.dispatch(data, False, tx)
+                datagram = self.transport(raw, not tx or tx.secure, log)
+                if datagram is not None:
+                    data, server = datagram
+                    result = self.dispatch(data, False, tx, server=server)
                     if result:
                         return result
             except Discard as error:
@@ -539,7 +587,7 @@ class Registrar:
         self.trace.subscription_request(self.associated is not None, identity == self.profile.impu,
                                         REG_EVENT_EXPIRES, tcp)
 
-    def incoming(self, start, headers, body, tcp=False):
+    def incoming(self, start, headers, body, tcp=False, server=False):
         method = start.split()[0].upper()
         if method == 'ACK':
             return
@@ -549,6 +597,9 @@ class Registrar:
               'Duplicate event headers.')
         sequence = re.fullmatch(r'([0-9]{1,10})[ \t]+' + re.escape(method), get(headers, 'cseq'), re.I)
         check(sequence, 'Invalid SIP request CSeq.')
+        if self.services and self.registered and method in ('MESSAGE', 'INFO', 'BYE'):
+            self.services.incoming(method, headers, body, tcp, server)
+            return
         response = '200 OK' if method == 'OPTIONS' else '480 Temporarily Unavailable'
         if method == 'NOTIFY':
             response = '481 Call/Transaction Does Not Exist'
@@ -569,10 +620,7 @@ class Registrar:
                 value += ';tag=' + self.tag
             fields.append(name + ': ' + value)
         data = serialize(['SIP/2.0 ' + response, *fields])
-        if tcp:
-            self.send_tcp(data)
-        else:
-            self.send(data, True)
+        self.reply(data, tcp, server)
 
     def update_event(self, headers, body):
         sub = get(headers, 'subscription-state', '')
@@ -596,5 +644,7 @@ class Registrar:
 
     def disconnect(self):
         if self.registered and monotonic() < self.expires:
+            if self.services and self.services.dialog and self.services.dialog.invite:
+                self.services.stop(self.services.dialog, monotonic(), disconnect=True)
             self.request(authorization(self.profile, self.params, self.res, self.nc+1), True, expires=0)
             self.registered = False

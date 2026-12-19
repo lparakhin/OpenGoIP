@@ -904,6 +904,56 @@ try {
   await lineDetails.getByText('3B 00',{exact:true}).waitFor();
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
 
+  // The same selectors must dispatch only to the current IMS generation.
+  const imsList='**/api/v1/vowifi-lines', imsService=imsList+'/ims-test/services';
+  const imsTranscript='**/api/v1/ussd/ims-ussd/transcript';
+  const requests=[];
+  await page.route(imsList,route=>route.fulfill({json:{items:[
+    {id:'ims-test',sim_id:'test',label:'Fixture SIM',generation:8,state:'registered',
+      worker:true,available:true,services:true,smsc:'+12345'},
+    {id:'ims-idle',sim_id:'other',label:'Offline SIM',generation:1,state:'failed',services:true}
+  ]}}));
+  await page.route(imsService,route=>{
+    const body=route.request().postDataJSON();
+    requests.push(body);
+    return route.fulfill({json:{id:'ims-'+body.action,action:body.action}});
+  });
+  await page.route(imsTranscript,route=>route.fulfill({json:{
+    request:{id:'ims-ussd',vowifi_id:'ims-test',generation:8,command:'*111#',status:'interactive',created_at:new Date().toISOString()},
+    steps:[{operation:'ussd',phase:'interactive',native_id:12,response:'1>Balance'}],can_act:true,reply_seconds:120
+  }}));
+  for(const [section,button] of [['messages',/Compose SMS$/],['calls',/^New call$/],['ussd',/New request/]]){
+    await page.goto(new URL('#'+section,fixture.url).href);
+    await page.getByRole('button',{name:button}).first().click();
+    const selector=form.locator('select[name="line_id"]');
+    await selector.selectOption('wifi:ims-test');
+    assert.ok(await selector.locator('option[value="wifi:ims-idle"]').isDisabled());
+    assert.ok(await selector.locator('option').count()>3);
+    if(section==='messages'){
+      await form.locator('[name="recipient"]').fill('+55555');
+      await form.locator('[name="text"]').fill('A'.repeat(71));
+      await form.getByText(/2 SMS parts/).waitFor();
+    }else if(section==='calls'){
+      await form.locator('[name="destination"]').fill('+55555');
+    }else{
+      await form.locator('[name="command"]').fill('*111#');
+    }
+    await form.locator('button[type="submit"]').click();
+    await form.waitFor({state:'hidden'});
+  }
+  await page.locator('#ussd-menu-form input').fill('1');
+  const onReply=page.waitForRequest(request=>request.url().endsWith('/ims-test/services'));
+  await page.locator('#ussd-menu-form button[value="reply"]').click();
+  await onReply;
+  await page.waitForFunction(()=>document.querySelector('#ussd-menu-form input')?.value==='');
+  await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
+  assert.deepEqual(requests,[
+    {action:'sms',recipient:'+55555',text:'A'.repeat(71),smsc:'+12345',gateway:'',generation:8},
+    {action:'dial',destination:'+55555',duration_seconds:5,generation:8},
+    {action:'ussd',command:'*111#',generation:8},
+    {action:'reply',id:'ims-ussd',step_id:12,command:'1',generation:8}
+  ]);
+  for(const pattern of [imsList,imsService,imsTranscript])await page.unroute(pattern);
   await page.goto(new URL('#messages',fixture.url).href);
   await page.getByRole('link',{name:'Inbox',exact:true}).click();
   await page.waitForURL(/direction=incoming/);
