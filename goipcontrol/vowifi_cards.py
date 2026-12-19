@@ -2,7 +2,6 @@
 
 from contextlib import contextmanager
 from types import SimpleNamespace
-import re
 
 from goipcore.card_transport import response_apdu, short_apdu
 from goipcore.pcsc_session import Fence
@@ -13,7 +12,7 @@ from .pcsc_service import card_info
 from .pcsc_store import Grant
 from .softsim_lab import CardState, engine_for
 from .softsim_secrets import SoftSimVault
-from .vowifi import CARD
+from .vowifi import registration_card
 
 PROFILE_FILES = {0x3F00, 0x2F00, 0x2FE2, 0x6F02, 0x6F03, 0x6F04, 0x6F07, 0x6F09, 0x6F38, 0x6FAD}
 APPLICATIONS = (bytes.fromhex('a0000000871002'), bytes.fromhex('a0000000871004'))
@@ -33,25 +32,9 @@ def current(db, line):
                         (line['id'], line['owner'], line['generation'])).fetchone()
     if not record or record['sim_id'] != line['sim_id']:
         raise Interrupted()
-    card = db.execute(CARD + ' WHERE s.id=?', (line['sim_id'],)).fetchone()
+    card = registration_card(db, line['sim_id'])
     if not card or not card['available'] or card != line['card']:
         raise Interrupted()
-
-
-def verify_profile(card, fields):
-    if len(fields) != 4:
-        return False
-    imsi, iccid, length, host = fields
-    if not re.fullmatch('[0-9]{6,15}', imsi) or length not in ('2', '3'):
-        return False
-    if card['mnc_length'] and int(length) != card['mnc_length']:
-        return False
-    if not (card['imsi'] or card['iccid']):
-        return False
-    if card['imsi'] and imsi != card['imsi'] or card['iccid'] and iccid != card['iccid']:
-        return False
-    mnc = imsi[3:3 + int(length)].zfill(3)
-    return host == f'epdg.epc.mnc{mnc}.mcc{imsi[:3]}.pub.3gppnetwork.org'
 
 
 class CardChannel:

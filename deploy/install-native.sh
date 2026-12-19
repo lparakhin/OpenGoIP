@@ -201,7 +201,7 @@ PY
 install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
 install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
 install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
-    "$native/opengoip.target" "$native/opengoip-prune.timer" /etc/systemd/system/
+    "$native/opengoip.target" "$native/opengoip-prune.timer" "$native/opengoip-vowifi.service" /etc/systemd/system/
 install -D -m 0644 "$native/opengoip-remote-sim-diagnostics.conf" \
     /etc/systemd/system/opengoip@remote-sim-listen.service.d/card-diagnostics.conf
 if [[ $with_pptp == true ]]; then
@@ -403,7 +403,9 @@ PY
     /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp initialize-startup "$pptp_preference"
     systemctl enable opengoip-pptp.service opengoip-pptp-control.socket opengoip-pptp-sync.timer
 fi
+systemctl enable opengoip-vowifi.service
 systemctl enable --now opengoip.target
+systemctl is-active --quiet opengoip-vowifi.service || fail 'Check journalctl -u opengoip-vowifi.service.'
 
 if [[ $with_pptp == true ]]; then
     GOIP_SERVER_IPV4="$server_ip" /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp report listener ||

@@ -1,15 +1,17 @@
-"""Only synthetic cards and local pipes. No contact with a carrier."""
-from contextlib import contextmanager
-import subprocess
-import sys
+"""Synthetic cards, a local ePDG and a local registrar."""
 from unittest.mock import patch
 from uuid import uuid4
 
 from goipcontrol import vowifi_worker as worker
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
-from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard, verify_profile
-from tests.test_softsim import AUTH_COMMAND, AKA_WITH_KC
+from goipcontrol.network_store import identity_stamp
+from goipcontrol.vowifi import registration_card
+from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
+from goipcore.ims import ike
+from goipcore.ims.uicc import Uicc
+from tests.test_ims import Network, PROFILE
+from tests.test_softsim import AUTH_COMMAND, AUTN, RAND, RES
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
 import test_softsim_integration as soft
@@ -74,34 +76,64 @@ class Lines(SimFixture):
         card = CardChannel(SoftwareCard(self.settings, line))
         return worker.Registration(self.settings, line, card)
 
-    def test_registration(self):
-        s = self.start()
+    def test_profile_and_aka(self):
+        session = self.start()
         self.assertNotIn(self.payload['imsi'], str(self.page()))
-        s.step('ATR')
-        self.assertRaises(Interrupted, s.step, 'APDU 00d600000100')
-        self.assertEqual(s.step('APDU 00a4040407a000000087100200'), '6126')
-        self.assertTrue(s.step('APDU 00c0000026').endswith('9000'))
-        auth = 'APDU ' + AUTH_COMMAND.hex() + '00'
-        self.assertRaises(Interrupted, s.step, auth)
-        fields = [self.payload['imsi'], self.payload['iccid'], '2', 'epdg.epc.mnc001.mcc001.pub.3gppnetwork.org']
-        self.assertFalse(verify_profile(s.line['card'], fields[:-1] + ['other.example']))
-        s.step('PROFILE ' + ' '.join(fields))
-        s.step('AKA')
-        reply = s.step(auth)
-        if reply == '6135':
-            reply = s.step('APDU 00c0000035')
-        self.assertEqual(reply, AKA_WITH_KC.hex() + '9000')
-        self.assertRaises(Interrupted, s.step, auth)
-        s.step('IMS')
-        self.assertEqual(self.page()['items'][0]['state'], 'registering')
-        s.step('REGISTERED')
-        self.assertEqual(self.page()['items'][0]['state'], 'registered')
-        self.action('release', status=409)
-        self.action('disconnect')
-        self.assertRaises(Interrupted, s.heartbeat, True)
-        worker.finish(self.settings, s.line, 'unknown', 'test')
+        card = Uicc(session.card, session.heartbeat)
+        self.assertEqual(card.profile(session.line['card']), PROFILE)
+        self.assertRaises(Interrupted, session.card.transmit, bytes.fromhex('00d600000100'), authenticated_peer=True)
+        self.assertRaises(Interrupted, session.card.transmit, AUTH_COMMAND + bytes(1), authenticated_peer=False)
+        self.assertEqual(card.authenticate(RAND, AUTN).res, RES)
+        self.assertRaises(Interrupted, card.authenticate, RAND, AUTN)
+
+    def test_confirmed_length_expires_when_the_card_changes_identity(self):
+        with Connection(self.settings) as db:
+            card = registration_card(db, self.sim_id)
+            stamp = identity_stamp(dict(card, sim_id=self.sim_id))
+            db.execute("INSERT INTO network_sim_evidence (sim_id,identity_stamp,evidence,changed_by) "
+                       "SELECT ?,?,jsonb_build_object('mnc_length',3),id FROM users WHERE username='admin'",
+                       (self.sim_id, stamp))
+            self.assertEqual(registration_card(db, self.sim_id)['confirmed_length'], 3)
+            db.execute("UPDATE sims SET imsi='001020987654321' WHERE id=?", (self.sim_id,))
+            self.assertNotIn('confirmed_length', registration_card(db, self.sim_id))
+
+    def simulate(self, session, network):
+        with patch.object(worker, 'Access', return_value=network) as access, \
+                patch.object(ike, 'system_roots', return_value=network.roots):
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_args.args[0], PROFILE.host)
+
+    def test_registration(self):
+        session = self.start()
+        network = Network(self)
+        original = network.receive_esp
+        observed = []
+
+        def receive(until):
+            if network.pending:
+                return original(until)
+            observed.append(self.page()['items'][0]['state'])
+            self.action('release', status=409)
+            self.action('disconnect')
+            session.heartbeat(True)
+
+        network.receive_esp = receive
+        self.simulate(session, network)
+        self.assertEqual(observed, ['registered'])
+        self.assertTrue(network.closed)
+        self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
         self.assertEqual(self.page()['items'][0]['state'], 'idle')
         self.action('release')
+
+    def test_sip_rejection_does_not_repeat_authentication(self):
+        session = self.start()
+        network = Network(self)
+        network.reject = True
+        self.simulate(session, network)
+        line = self.page()['items'][0]
+        self.assertEqual((line['state'], line['reason']), ('failed', 'IMS REGISTER returned SIP 403.'))
+        self.assertEqual(network.requests, ['REGISTER', 'REGISTER'])
+        self.assertTrue(network.closed)
 
     def test_expired_session_is_never_replayed(self):
         s = self.start()
@@ -113,27 +145,10 @@ class Lines(SimFixture):
         self.assertEqual(self.page()['items'][0]['state'], 'unknown')
 
     def test_device_identity_request_stops_the_worker(self):
-        registration = self.start()
-
-        @contextmanager
-        def fake_client():
-            # Use two real pipes and wait for each worker response before the next event.
-            program = """
-import sys
-for event in ('ATR', 'PROFILE ' + sys.stdin.readline().strip(), 'AKA'):
-    print(event, flush=True)
-    if not input():
-        sys.exit(1)
-print('DEVICE_ID_REQUIRED', flush=True)
-"""
-            with subprocess.Popen([sys.executable, '-I', '-c', program], stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, bufsize=0) as child:
-                child.stdin.write((self.payload['imsi'] + ' ' + self.payload['iccid'] +
-                                   ' 2 epdg.epc.mnc001.mcc001.pub.3gppnetwork.org\n').encode())
-                yield child
-
-        with patch.object(worker, 'client', fake_client):
-            worker.run(self.settings, registration.line, None, None)
+        session = self.start()
+        network = Network(self)
+        network.denied_identity = True
+        self.simulate(session, network)
         line = self.page()['items'][0]
         self.assertEqual(line['state'], 'failed')
         self.assertIn('device identity', line['reason'])

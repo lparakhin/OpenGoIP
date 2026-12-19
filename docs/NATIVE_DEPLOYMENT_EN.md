@@ -243,7 +243,7 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
-Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The upgrade does not install the external IMS client or start an operator registration. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again.
+Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. It does not start an operator registration. No external client is required. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again.
 
 Schema 63 enables [automatic IPv4 activation](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) on eligible G610 and M26 lines in the home network. Activation can incur operator charges. The upgrade preserves a previous manual switch-off of context 1 for the same SIM assignment. Roaming requires a separate opt-in under **GoIP lines → Packet data / GPRS**. The service can activate a context while the browser is closed. It does not route Internet traffic.
 

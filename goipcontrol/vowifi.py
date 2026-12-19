@@ -7,7 +7,7 @@ from portal.inventory import require_admin
 from portal.resources import APIError, audit
 
 from .binding_management import require_available_sim
-from .network_store import fingerprint
+from .network_store import fingerprint, identity_stamp
 
 ROOT = '/api/v1/vowifi-lines'
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
@@ -31,6 +31,18 @@ LEFT JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='pr
 LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
   AND a.last_seen>clock_timestamp()-interval '12 seconds'
 """
+
+
+def registration_card(db, sim):
+    card = db.execute(CARD + ' WHERE s.id=?', (sim,)).fetchone()
+    if card and card['mnc_length'] is None:
+        # A manually confirmed length belongs to one identity of a multi-IMSI card.
+        stamp = identity_stamp(dict(card, sim_id=sim))
+        evidence = db.execute("SELECT evidence->'mnc_length' AS length FROM network_sim_evidence "
+                              "WHERE sim_id=? AND identity_stamp=?", (sim, stamp)).fetchone()
+        if evidence and evidence['length'] in (2, 3):
+            card['confirmed_length'] = evidence['length']
+    return card
 
 
 def ready_workers(db):
@@ -123,7 +135,7 @@ def change(db, body):
     elif action == 'release':
         sim = None
     elif action == 'register':
-        card = db.execute(CARD + ' WHERE s.id=?', (sim,)).fetchone()
+        card = registration_card(db, sim)
         if not card['available'] or card['kind'] not in ready_workers(db):
             raise APIError(409, 'Check the SIM and the VoWiFi worker.')
         if not (card['imsi'] or card['iccid']):
