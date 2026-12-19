@@ -1,6 +1,6 @@
 # Development stage status
 
-Schema 67 adds the [IMS log](VOWIFI_EN.md#ims-log) to **VoWiFi lines**. HTTPS administrators can inspect the registration stages, IKEv2 Notify codes and SIP responses. They can download the latest 256 events for the SIM assignment as a text file. The log starts with a new worker attempt.
+Schema 68 keeps all [IMS log](VOWIFI_EN.md#ims-log) events until SIM release. HTTPS administrators can inspect registration stages, verification results, IKEv2 Notify codes and SIP responses. **VoWiFi lines** shows 100 events per page and provides a complete TXT download. The upgrade keeps all events that schema 67 retained.
 
 Schema 66 adds **VoWiFi line** to **SIM bindings → Assign SIM**. A new assignment creates a line and requests [IMS registration](VOWIFI_EN.md#register-and-disconnect). The server waits for the source and worker. The operator must confirm registration. A previously idle line stays idle after the upgrade.
 

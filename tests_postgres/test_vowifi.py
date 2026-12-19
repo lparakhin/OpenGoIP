@@ -9,10 +9,9 @@ from goipcontrol import remote_sim_registration, simbank_observations, vowifi_wo
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.network_store import identity_stamp
-from goipcontrol.vowifi import registration_card
+from goipcontrol.vowifi import log_snapshot, log_text, registration_card
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcore.ims import ike
-from goipcore.ims.diagnostics import LIMIT
 from goipcore.ims.uicc import Uicc
 from tests.test_ims import Network, PROFILE
 from tests.test_softsim import AUTH_COMMAND, AUTN, CK, IK, KEY, OPC, RAND, RES
@@ -22,6 +21,21 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_67_preserves_the_whole_saved_log_in_order(self):
+        migrate(self.settings, target=67)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("""INSERT INTO vowifi_lines(id,name,sim_id,generation,ims_log)
+                          SELECT 'old','Line','reserved',3,jsonb_agg(jsonb_build_object(
+                              'at','2026-12-19T13:00:00.001+03:00','attempt',CASE WHEN n<100 THEN 1 ELSE 3 END,
+                              'stage','SIP','detail',n::text) ORDER BY n) FROM generate_series(1,256) n""")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            rows = list(db.execute("SELECT seq,attempt,detail FROM vowifi_ims_events WHERE line_id='old' ORDER BY seq"))
+            self.assertEqual([(r['seq'], r['attempt'], r['detail']) for r in rows],
+                             [(i, 1 if i < 100 else 3, str(i)) for i in range(1, 257)])
+            self.assertEqual(db.execute("SELECT state FROM vowifi_lines").fetchone()['state'], 'idle')
+
     def test_from_66_does_not_invent_history_or_start_a_session(self):
         migrate(self.settings, target=66)
         with Connection(self.settings) as db:
@@ -30,8 +44,9 @@ class Upgrade(PostgresCase):
                        "VALUES('old','Line','reserved','failed','The ePDG rejected the IMS tunnel request.')")
         migrate(self.settings)
         with Connection(self.settings) as db:
-            self.assertEqual(db.execute('SELECT state,sim_id,ims_log FROM vowifi_lines').fetchone(),
-                             {'state': 'failed', 'sim_id': 'reserved', 'ims_log': []})
+            self.assertEqual(db.execute('SELECT state,sim_id FROM vowifi_lines').fetchone(),
+                             {'state': 'failed', 'sim_id': 'reserved'})
+            self.assertFalse(list(db.execute('SELECT * FROM vowifi_ims_events')))
 
     def test_from_65_keeps_manual_lines_idle(self):
         migrate(self.settings, target=65)
@@ -65,11 +80,19 @@ class Lines(SimFixture):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
-    def log(self, status=200):
-        response = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/log')
+    def log(self, status=200, **query):
+        response = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/log', params=query)
         self.assertEqual(response.status_code, status, response.text)
         self.assertIn('no-store', response.headers['cache-control'])
         return response.json()
+
+    def download(self):
+        response = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/log.txt')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('no-store', response.headers['cache-control'])
+        self.assertIn('text/plain', response.headers['content-type'])
+        self.assertIn('attachment', response.headers['content-disposition'])
+        return response.text
 
     def action(self, action, status=200, **extra):
         generation = self.page()['items'][0]['generation']
@@ -119,21 +142,25 @@ class Lines(SimFixture):
     def test_bank_exclusivity_and_permissions(self):
         self.assertEqual(self.page()['cards'][0]['kind'], 'dbl_sim_bank')
         self.action('assign', sim_id=self.sim_id)
-        self.assertEqual(self.log(), {'state': 'idle', 'items': []})
+        self.assertEqual(self.log(), {'state': 'idle', 'items': [], 'first': 0, 'last': 0, 'total': 0})
         path = f'/api/v1/vowifi-lines/{self.ident}/log'
-        self.assertEqual(self.http.get('http://portal.test'+path,
-                                      headers={'cookie': self.http.get('/api/v1/me').request.headers['cookie']}).status_code, 403)
-        self.assertEqual(self.http.post(path, json={}, headers=self.csrf).status_code, 405)
+        for endpoint in (path, path + '.txt'):
+            self.assertEqual(self.http.get('http://portal.test'+endpoint,
+                                          headers={'cookie': self.http.get('/api/v1/me').request.headers['cookie']}).status_code, 403)
+            self.assertEqual(self.http.post(endpoint, json={}, headers=self.csrf).status_code, 405)
         with Connection(self.settings) as db:
-            db.execute("UPDATE vowifi_lines SET ims_log='[{}]'::jsonb WHERE id=?", (self.ident,))
+            db.execute("INSERT INTO vowifi_ims_events VALUES(?,1,now(),1,'SIM','Previous assignment')", (self.ident,))
+        self.assertIn('Previous assignment', self.download())
         inventory = self.http.get('/api/v1/sims').json()['items']
         self.assertFalse(next(r for r in inventory if r['id'] == self.sim_id)['assignment_available'])
         self.action('register', status=409)
         self.post('bindings', {'sim_id': self.sim_id, 'line_id': self.line}, status=409)
         self.action('release')
         self.log(404)
+        self.assertEqual(self.http.get(path + '.txt').status_code, 404)
         self.action('assign', sim_id=self.sim_id)
         self.assertEqual(self.log()['items'], [])
+        self.assertNotIn('Previous assignment', self.download())
         self.action('release')
         self.post('bindings', {'sim_id': self.sim_id, 'line_id': self.line}, status=202)
         self.action('assign', sim_id=self.sim_id, status=409)
@@ -143,6 +170,7 @@ class Lines(SimFixture):
             headers = self.login(viewer, 'viewer')
             self.assertEqual(viewer.get('/api/v1/vowifi-lines').status_code, 403)
             self.assertEqual(viewer.get(path).status_code, 403)
+            self.assertEqual(viewer.get(path + '.txt').status_code, 403)
             self.assertEqual(viewer.post('/api/v1/vowifi-lines', json={'action': 'create', 'name': 'x'},
                                          headers={**headers, 'Idempotency-Key': uuid4().hex}).status_code, 403)
 
@@ -298,15 +326,22 @@ class Lines(SimFixture):
             self.assertIn(text, details)
         self.assertLess(details.index('SIP 401'), details.index('SIP 200'))
         self.assertEqual(details.count('AUTHENTICATE returned SW 9000.'), 2)
+        self.assertIn('Verified the challenge MAC.', details)
+        self.assertIn('Derived the IKE session keys.', details)
+        self.assertIn('Verified final authentication.', details)
+        self.assertIn('Installed the inbound and outbound transport keys.', details)
         self.assertNotIn('ims_log', self.page()['items'][0])
+        output = str(log) + self.download()
         for private in (PROFILE.imsi, PROFILE.iccid, network.nonce, 'Authorization', 'nonce=', 'WWW-Authenticate'):
-            self.assertNotIn(private, str(log))
+            self.assertNotIn(private, output)
         for private in (RAND, AUTN, RES, CK, IK, KEY, OPC, network.mac, network.msk):
-            self.assertNotIn(private.hex(), str(log).lower())
-            self.assertNotIn(b64encode(private).decode(), str(log))
+            self.assertNotIn(private.hex(), output.lower())
+            self.assertNotIn(b64encode(private).decode(), output)
         self.action('release')
         self.assertFalse(self.page()['items'])
         self.log(404)
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM vowifi_ims_events WHERE line_id=?', (self.ident,)).fetchone())
 
     def test_notify_code_survives_retry_and_old_worker_cannot_overwrite_it(self):
         session = self.start()
@@ -325,21 +360,76 @@ class Lines(SimFixture):
                 self.action('register')
                 with Connection(self.settings) as db:
                     session = worker.Registration(self.settings, worker.claim(db, ['software_sim']), None)
+        old['trace'].event('transport_ready')
         worker.finish(self.settings, old, 'failed', 'Stale worker.')
         events = self.log()['items']
+        self.assertNotIn('transport keys', str(events))
         self.assertEqual([e['attempt'] for e in events if e['detail'].startswith('Notify ')], [1, 3])
         self.assertEqual(network.requests, [])
 
-    def test_log_bound_and_dns_failure(self):
+    def test_whole_log_across_checkpoints_pages_and_dns_failure(self):
         session = self.start()
-        for _ in range(LIMIT+10):
-            session.line['trace'].event('card')
+        trace = session.line['trace']
+        for i in range(1203):
+            trace.auth(i)
+            if i == 600:
+                session.heartbeat(True)
+                self.assertEqual(trace.events, [])
+                session.heartbeat(True)
+                self.assertEqual(self.log()['total'], 601)
         with patch('goipcore.ims.access.socket.getaddrinfo', side_effect=socket.gaierror('private text')):
             worker.run(self.settings, session.line, None, None)
         log = self.log()
-        self.assertEqual(len(log['items']), LIMIT)
+        self.assertEqual(len(log['items']), 100)
+        self.assertEqual(log['last'], log['total'])
+        self.assertGreater(log['total'], 1203)
         self.assertIn('The ePDG lookup failed.', str(log))
         self.assertNotIn('private text', str(log))
+        page = log
+        history = page['items']
+        while page['first'] > 1:
+            page = self.log(before=page['first'])
+            history = page['items'] + history
+        self.assertEqual(len(history), log['total'])
+        self.assertEqual([e['detail'] for e in history[:1203]], [f'Send request {i}.' for i in range(1203)])
+        self.assertEqual(self.log(after=page['last'])['items'], history[page['last']:page['last']+100])
+        for query in ({'before': -1}, {'after': 'x'}, {'before': 2, 'after': 1}, {'after': 2**64}):
+            self.log(422, **query)
+        report = self.download().splitlines()
+        self.assertEqual(report[3:], [f"{e['at']} | {e['attempt']} | {e['stage']} | {e['detail']}" for e in history])
+
+    def test_export_cutoff_and_new_assignment_on_a_named_line(self):
+        self.action('assign', sim_id=self.sim_id)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO vowifi_ims_events VALUES(?,1,now(),2,'SIM','First')", (self.ident,))
+            snapshot = log_snapshot(db, {'role': 'admin'}, self.ident)
+            db.execute("INSERT INTO vowifi_ims_events VALUES(?,2,now(),2,'SIM','Later')", (self.ident,))
+            saved = ''.join(log_text(self.settings, self.ident, snapshot))
+            self.assertIn('First', saved)
+            self.assertNotIn('Later', saved)
+            self.action('release')
+            self.action('assign', sim_id=self.sim_id)
+            db.execute("INSERT INTO vowifi_ims_events VALUES(?,1,now(),4,'SIM','Replacement')", (self.ident,))
+            self.assertNotIn('Replacement', ''.join(log_text(self.settings, self.ident, snapshot)))
+            self.assertIn('Replacement', self.download())
+
+    def test_rollback_keeps_pending_events_without_duplicates(self):
+        session = self.start()
+        trace = session.line['trace']
+        trace.event('card')
+        append = worker.append_events
+
+        def fail(db, line):
+            append(db, line)
+            raise RuntimeError('Test rollback')
+
+        with patch.object(worker, 'append_events', side_effect=fail), self.assertRaises(RuntimeError):
+            session.heartbeat(True)
+        self.assertEqual(len(trace.events), 1)
+        self.assertEqual(self.log()['total'], 0)
+        session.heartbeat(True)
+        self.assertEqual(self.log()['total'], 1)
+        self.assertEqual(trace.events, [])
 
     def test_sip_rejection_does_not_repeat_authentication(self):
         session = self.start()

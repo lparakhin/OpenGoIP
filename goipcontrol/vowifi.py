@@ -1,5 +1,6 @@
 """Administrative virtual lines and atomic SIM binding with one IMS start request."""
 
+from datetime import UTC
 import json
 
 from portal.db import uid
@@ -7,11 +8,13 @@ from portal.inventory import require_admin
 from portal.resources import APIError, audit
 
 from .binding_management import require_available_sim
+from .database import Connection
 from .native_simbank import ASSIGNMENT_AVAILABILITY
 from .network_store import fingerprint, identity_stamp
 from .pcsc_store import RECENT
 
 ROOT = '/api/v1/vowifi-lines'
+LOG_PAGE_SIZE = 100
 EXPIRED = """(lease_until<=clock_timestamp() OR
               (state='queued' AND updated_at<clock_timestamp()-interval '60 seconds'))"""
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
@@ -75,13 +78,52 @@ def ready_workers(db):
     return {r['kind'] for r in db.execute('SELECT kind FROM vowifi_workers WHERE available_until>clock_timestamp()')}
 
 
-def read_log(db, user, ident):
+def log_snapshot(db, user, ident):
     require_admin(user)
-    row = db.execute(f"SELECT CASE WHEN {EXPIRED} THEN 'unknown' ELSE state END AS state,ims_log AS items "
-                     "FROM vowifi_lines WHERE id=? AND sim_id IS NOT NULL", (ident,)).fetchone()
+    row = db.execute(f"SELECT CASE WHEN {EXPIRED} THEN 'unknown' ELSE state END AS state,generation,"
+                     "COALESCE((SELECT max(seq) FROM vowifi_ims_events WHERE line_id=l.id),0) AS total "
+                     "FROM vowifi_lines l WHERE id=? AND sim_id IS NOT NULL", (ident,)).fetchone()
     if not row:
         raise APIError(404, 'VoWiFi assignment not found.')
     return row
+
+
+def log_time(at):
+    return at.astimezone(UTC).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+
+
+def read_log(db, user, ident, query):
+    with db.raw.transaction():
+        db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+        snapshot = log_snapshot(db, user, ident)
+        total = snapshot['total']
+        if query:
+            value = next(iter(query.values()))
+            if (set(query) not in ({'before'}, {'after'}) or len(value) > 19 or not value.isascii()
+                    or not value.isdecimal() or not 1 <= int(value) <= total):
+                raise APIError(422, 'Use one event number from this log with before or after.')
+        if 'after' in query:
+            first = int(query['after']) + 1
+            last = min(total, first + LOG_PAGE_SIZE - 1)
+        else:
+            last = int(query['before']) - 1 if query else total
+            first = max(1, last - LOG_PAGE_SIZE + 1)
+        items = [dict(row, at=log_time(row['at'])) for row in db.execute(
+            'SELECT at,attempt,stage,detail FROM vowifi_ims_events '
+            'WHERE line_id=? AND seq BETWEEN ? AND ? ORDER BY seq', (ident, first, last))]
+        return dict(state=snapshot['state'], total=total, first=first if items else 0,
+                    last=last if items else 0, items=items)
+
+
+def log_text(settings, ident, snapshot):
+    """Stream a fixed range. A later assignment on a named line has a higher generation."""
+    with Connection(settings) as db, db.raw.transaction(), db.raw.cursor(name='ims_export') as rows:
+        rows.execute('SELECT at,attempt,stage,detail FROM vowifi_ims_events '
+                     'WHERE line_id=%s AND seq<=%s AND attempt<=%s ORDER BY seq',
+                     (ident, snapshot['total'], snapshot['generation']))
+        yield f"OpenGoIP · IMS Log\nStatus: {snapshot['state'].capitalize()}\nUTC | Run | Stage | Event\n"
+        while batch := rows.fetchmany(500):
+            yield ''.join(f"{log_time(e['at'])} | {e['attempt']} | {e['stage']} | {e['detail']}\n" for e in batch)
 
 
 def read(db, user):
@@ -232,9 +274,8 @@ def change(db, body):
     elif action == 'register':
         state, snapshot = registration_request(db, sim)
     db.execute('UPDATE vowifi_lines SET sim_id=?,state=?,generation=generation+1,reason=NULL,'
-               "ims_log=CASE WHEN ? THEN '[]'::jsonb ELSE ims_log END,"
                'card_snapshot=?,updated_at=clock_timestamp() WHERE id=?',
-               (sim, state, sim != line['sim_id'], snapshot, ident))
+               (sim, state, snapshot, ident))
     return ident
 
 

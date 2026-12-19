@@ -1,4 +1,5 @@
 from asyncio import sleep
+from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
 import json
@@ -187,11 +188,17 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 raise APIError(403, 'PPTP management requires an HTTPS administrator session')
             return response(pptp_api.dispatch(db, settings, user, method, path, body,
                                               request.headers.get('idempotency-key')))
-        if match := re.fullmatch(vowifi.ROOT + r'/([^/]+)/log', path):
+        if match := re.fullmatch(vowifi.ROOT + r'/([^/]+)/log(\.txt)?', path):
             tls(request)
             if method != 'GET':
                 raise APIError(405, 'Use GET to read the IMS log.')
-            return response(vowifi.read_log(db, user, match[1]))
+            if match[2]:
+                snapshot = vowifi.log_snapshot(db, user, match[1])
+                stamp = datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')
+                return StreamingResponse(vowifi.log_text(settings, match[1], snapshot), media_type='text/plain',
+                                         headers={**JSON_HEADERS, 'X-Accel-Buffering': 'no',
+                                                  'Content-Disposition': f'attachment; filename="ims-log-{stamp}.txt"'})
+            return response(vowifi.read_log(db, user, match[1], query))
         if path == vowifi.ROOT:
             tls(request)
             if method == 'GET':

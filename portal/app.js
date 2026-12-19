@@ -1652,37 +1652,44 @@ function imsLog(line){
       <div class="head-actions"><button type="button" data-refresh>Refresh</button>
         <button type="button" data-download class="primary" disabled>Download TXT</button></div>
     </div>
-    <p class="muted" role="status">Loading events…</p>
+    <div class="ims-pages">
+      <span class="muted" role="status">Loading events…</span>
+      <div class="head-actions" hidden>
+        <button type="button" data-older>Older</button>
+        <button type="button" data-newer>Newer</button>
+      </div>
+    </div>
     <div class="ims-events" tabindex="0" role="region" aria-label="IMS events" hidden></div>
   </section>`);
   const root=$('.ims-log'),dialog=$('#modal'),events=root.querySelector('.ims-events');
   const refresh=root.querySelector('[data-refresh]'),download=root.querySelector('[data-download]');
   const note=root.querySelector('[role="status"]');
-  let timer,report='';
+  const older=root.querySelector('[data-older]'),newer=root.querySelector('[data-newer]');
+  const path=`vowifi-lines/${encodeURIComponent(line.id)}/log`;
+  let timer,first=0,last=0;
   dialog.addEventListener('close',()=>clearTimeout(timer),{once:true});
   download.onclick=()=>{
     const link=document.createElement('a');
-    link.href=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));
-    link.download=`ims-log-${new Date().toISOString().replaceAll(':','-')}.txt`;
+    link.href=`/api/v1/${path}.txt`;
+    link.download='';
     link.click();
-    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
-  async function loadLog(){
+  older.onclick=()=>loadLog(`?before=${first}`);
+  newer.onclick=()=>loadLog(`?after=${last}`);
+  async function loadLog(cursor='',auto=false){
     clearTimeout(timer);
     if(!root.isConnected||!dialog.open)return;
-    refresh.disabled=true;
+    refresh.disabled=older.disabled=newer.disabled=true;
     try{
-      const {items,state}=await api(`vowifi-lines/${encodeURIComponent(line.id)}/log`,{cache:'no-store'});
+      const page=await api(path+cursor,{cache:'no-store'});
       if(!root.isConnected||!dialog.open)return;
+      const {items,state,total}=page;
       const status=wifiStates[state]||'Unknown';
       root.querySelector('[data-state]').innerHTML=badge(state,status);
-      note.textContent=items.length?'The latest 256 events are available until you release the SIM.':
+      note.textContent=items.length?`Events ${page.first}–${page.last} of ${total} · TXT includes all events.`:
         'No IMS events yet. Events appear when the worker starts a new registration.';
-      const rows=items.map(e=>({...e,time:new Date(e.at).toISOString()}));
-      const text=['OpenGoIP · IMS Log',`Status: ${status}`,'UTC | Run | Stage | Event',
-        ...rows.map(e=>`${e.time} | ${e.attempt} | ${e.stage} | ${e.detail}`),''].join('\n');
-      if(text!==report){
-        const follow=events.hidden||events.scrollHeight-events.clientHeight-events.scrollTop<20;
+      if(!auto||page.first!==first||page.last!==last){
+        const rows=items.map(e=>({...e,time:new Date(e.at).toISOString()}));
         events.hidden=!rows.length;
         events.innerHTML=rows.map((e,i)=>{
           const first=!i||rows[i-1].attempt!==e.attempt||rows[i-1].time.slice(0,10)!==e.time.slice(0,10);
@@ -1690,19 +1697,27 @@ function imsLog(line){
             <div class="ims-event"><time>${esc(e.time.slice(11,-1))}</time>
             <strong>${esc(e.stage)}</strong><span>${esc(e.detail)}</span></div>`;
         }).join('');
-        if(follow)events.scrollTop=events.scrollHeight;
-        report=text;
+        events.scrollTop=cursor?0:events.scrollHeight;
       }
-      download.disabled=!rows.length;
-      if(['queued','card','ike','aka','registering','stopping','waiting'].includes(state))timer=setTimeout(loadLog,4000);
+      first=page.first;last=page.last;
+      older.disabled=first<=1;
+      newer.disabled=last>=total;
+      older.parentElement.hidden=older.disabled&&newer.disabled;
+      refresh.textContent=cursor?'Latest':'Refresh';
+      download.disabled=!total;
+      if(!cursor&&['queued','card','ike','aka','registering','stopping','waiting'].includes(state)){
+        timer=setTimeout(()=>{
+          if(events.scrollHeight-events.clientHeight-events.scrollTop<20)loadLog('',true);
+        },4000);
+      }
     }catch(error){
       note.textContent=error.message;
       root.querySelector('[data-state]').replaceChildren();
       events.replaceChildren();events.hidden=true;
-      report='';download.disabled=true;
+      download.disabled=true;older.parentElement.hidden=true;
     }finally{refresh.disabled=false;}
   }
-  refresh.onclick=loadLog;
+  refresh.onclick=()=>loadLog();
   loadLog();
 }
 

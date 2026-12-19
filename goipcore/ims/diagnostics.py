@@ -1,11 +1,8 @@
-"""Bounded per-registration diagnostics. Accept protocol metadata only."""
+"""Pending registration events since the last checkpoint. Accept protocol metadata only."""
 
-from collections import deque
 from datetime import UTC, datetime
 from ipaddress import IPv4Address
 import re
-
-LIMIT = 256
 
 # RFC 7296 sections 3.10.1 and 3.10.2, RFC 7383, RFC 7427 and 3GPP TS 24.302.
 NOTIFY = {
@@ -31,10 +28,16 @@ EVENTS = {
     'ike_timeout': ('IKEv2', 'No matching ePDG response within 12 seconds.'),
     'init': ('IKE_SA_INIT', 'Send request. The peer identity is not yet verified.'),
     'init_reply': ('IKE_SA_INIT', 'Received response.'),
+    'ike_keys': ('IKE_SA_INIT', 'Derived the IKE session keys.'),
+    'ike_invalid': ('IKE_AUTH', 'The protected reply failed an integrity or format check.'),
     'natt': ('IKEv2', 'Use UDP port 4500.'),
     'verified': ('IKE_AUTH', 'Verified the ePDG certificate and signature.'),
     'trust_error': ('IKE_AUTH', 'Cannot verify the ePDG certificate or signature.'),
     'eap_ok': ('EAP', 'Accepted EAP Success.'),
+    'eap_mac_ok': ('EAP', 'Verified the challenge MAC.'),
+    'eap_mac_failed': ('EAP', 'Challenge MAC verification failed.'),
+    'eap_sync': ('EAP', 'The SIM requested resynchronization.'),
+    'auth_failed': ('IKE_AUTH', 'Final ePDG authentication failed.'),
     'auth_ok': ('IKE_AUTH', 'Verified final authentication.'),
     'peer_close': ('IPsec', 'The ePDG requested tunnel deletion.'),
     'delete': ('IKEv2', 'Sent DELETE.'),
@@ -43,6 +46,7 @@ EVENTS = {
     'refresh': ('SIP', 'Refresh the registration.'),
     'deregister': ('SIP', 'Send REGISTER with Expires 0.'),
     'ims_aka': ('IMS AKA', 'Process the AKAv1-MD5 challenge.'),
+    'transport_ready': ('IMS IPsec', 'Installed the inbound and outbound transport keys.'),
     'sync': ('IMS AKA', 'The SIM requested resynchronization.'),
     'aes': ('IMS IPsec', 'ESP transport with AES-CBC and HMAC-SHA-1-96.'),
     'null': ('IMS IPsec', 'ESP transport with null encryption and HMAC-SHA-1-96.'),
@@ -64,16 +68,14 @@ def notify_label(code):
 class Trace:
     """One worker owns the buffer. Do not pass packets, headers or exception text."""
 
-    def __init__(self, generation=0, events=()):
-        self.events = deque(events, maxlen=LIMIT)
+    def __init__(self, generation=0):
+        self.events = []
         self.generation = generation
-        self.dirty = False
 
     def _record(self, stage, detail):
         if self.generation:
             self.events.append(dict(at=datetime.now(UTC).isoformat(timespec='milliseconds'),
                                     attempt=self.generation, stage=stage, detail=detail))
-            self.dirty = True
 
     def event(self, name):
         self._record(*EVENTS[name])
@@ -97,7 +99,7 @@ class Trace:
         self._record('IKE_SA_INIT', f'AES-CBC-128, HMAC and PRF with {algorithms}, DH group 14.')
 
     def auth(self, mid, reply=False):
-        self._record('IKE_AUTH', f'{"Received response" if reply else "Send request"} {mid}.')
+        self._record('IKE_AUTH', f'{"Verified integrity of response" if reply else "Send request"} {mid}.')
 
     def eap(self, code, method=None, subtype=None):
         stage = {23: 'EAP-AKA', 50: "EAP-AKA'"}.get(method, 'EAP')

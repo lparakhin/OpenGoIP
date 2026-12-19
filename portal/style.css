@@ -19,6 +19,9 @@
 #modal:has(.ims-log){width:min(880px,94vw)}
 .ims-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:18px;overflow-wrap:anywhere}
 .ims-tools .head-actions{margin-left:auto;flex-wrap:wrap}
+.ims-pages{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0}
+.ims-pages .head-actions[hidden]{display:none}
+.ims-pages button{padding:5px 12px}
 .ims-events{max-height:54vh;overflow:auto;border:1px solid var(--line);border-radius:8px;font-size:14px}
 .ims-events h3{margin:0;padding:10px 14px;position:sticky;top:0;background:var(--bg);font-size:14px}
 .ims-event{display:grid;grid-template-columns:112px 135px minmax(0,1fr);gap:8px;padding:10px 14px;border-top:1px solid var(--line);overflow-wrap:anywhere}

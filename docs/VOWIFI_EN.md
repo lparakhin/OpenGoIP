@@ -6,7 +6,7 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 
 ## Prepare the server
 
-1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 67 keeps existing assignments. The upgrade does not start registration for idle lines.
+1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 68 keeps existing assignments and saved IMS events. The upgrade does not start registration for idle lines.
 2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. The worker verifies the ePDG certificate, host name and signature before it sends an AKA challenge to the SIM.
 3. Check the service and database.
 
@@ -44,20 +44,24 @@ If the result is **Unknown**, check the operator session before another attempt.
 
 ## IMS log
 
-Open **VoWiFi lines** and select **IMS Log** on the assigned line. The log shows up to 256 events in chronological order across attempts on the same assignment. Each run number is the line generation when the worker started. The number can skip values. Times are in UTC with milliseconds.
+Open **VoWiFi lines** and select **IMS Log** on the assigned line. The server keeps all saved events for that assignment until you release the SIM. The window shows the latest 100 events in receipt order. Use **Older** and **Newer** to change pages. **Latest** returns to the end of the log. Each run number is the line generation when the worker started. The number can skip values. Times are in UTC with milliseconds.
 
-The window reads saved events every four seconds while a request waits, starts or stops. Select **Refresh** to check a session later. Neither action contacts the SIM or the operator. Select **Download TXT** before you release the SIM. Release clears the history for this assignment. Keep the file private because it contains network addresses.
+The window checks for new events every four seconds while a request waits, starts or stops. Scrolling up or opening an earlier page pauses automatic updates. Select **Refresh** or **Latest** to resume. These controls read saved data without contacting the SIM or the operator.
+
+Select **Download TXT** on any page to download the complete history available when the download starts. Save the file before you release the SIM. Keep it private because it contains network addresses. Monitor PostgreSQL disk space for long assignments. The server applies no event count limit.
 
 | Stage | What to check |
 |---|---|
 | SIM | Check the profile type and status words. SW 9000 confirms that the card processed the command. The network can still reject registration. |
 | DNS | Check the home ePDG name and the selected IPv4 address. |
-| IKE_SA_INIT | Check the response and negotiated algorithms. The peer identity is still unverified at this stage. |
-| IKE_AUTH and EAP | Check the certificate result, EAP method, exchange sequence and final authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
-| IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address and selected proxy. |
+| IKE_SA_INIT | Check the response, negotiated algorithms and completion of IKE key derivation. The peer identity is still unverified at this stage. |
+| IKE_AUTH and EAP | Check reply integrity, certificate verification, the EAP challenge MAC, SIM resynchronization and final ePDG authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
+| IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
 
-An HTTPS administrator can read the same events with `GET /api/v1/vowifi-lines/{id}/log`. The log starts with the next worker attempt after the upgrade. Earlier failures keep their original status. OpenGoIP cannot recover earlier Notify codes. The worker saves events with state and lease updates. An abrupt worker exit can lose the last events since the previous update.
+An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last` and `total`. Use the value of `first` as `before` to get earlier events. Use the value of `last` as `after` to get later events. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
+
+The worker saves events with state and lease updates. An abrupt worker exit can lose events since the previous update. Schema 68 preserves the events saved in schema 67. Events that the previous version discarded cannot be recovered.
 
 The log and TXT file exclude subscriber identities, authentication data, secret keys, APDUs, raw packets and SIP headers.
 

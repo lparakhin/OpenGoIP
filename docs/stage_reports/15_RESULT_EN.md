@@ -2027,3 +2027,18 @@ The [HTTPS administrator route](../../goipcontrol/vowifi.py) reads saved metadat
 * `python3 tools/build_openapi.py --check` verified 157 paths and 206 operations. `bash -n deploy/install-native.sh` and `uv build --wheel` passed. The wheel contains the diagnostics module, migration and portal assets.
 
 Verification used synthetic cards, an emulated ePDG and a local registrar. No VPS, operator network or physical SIM was used. The specific cause of the earlier field rejection remains unknown.
+
+## Complete IMS history
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02.
+
+[Migration 068](../../goipcontrol/migrations/068_ims_history.sql) copies the saved event array into ordered rows. Each [worker](../../goipcontrol/vowifi_worker.py) appends pending events in the transaction that updates the line under its owner check. Release clears the history for both generated and named lines. Events discarded by earlier versions cannot be recovered.
+
+The [API](../../goipcontrol/vowifi.py) reads 100 events per page. A separate TXT download uses a server cursor and the event range at the start of the export. [Diagnostics](../../goipcore/ims/diagnostics.py) show IKE key setup, protected reply integrity, EAP challenge MAC verification, SIM resynchronization, final ePDG authentication and IMS transport key setup. Key values and authentication payloads stay out of both outputs.
+
+* `PYTHONPATH=tests_postgres:. python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_inventory_jobs test_sim_control` passed 57 tests with PostgreSQL 17. The [VoWiFi tests](../../tests_postgres/test_vowifi.py) check migration order, rollback, access, release, ownership, paging, export and exclusion of authentication data.
+* A separate synthetic check wrote 50 batches of 1,000 events. The TXT stream returned all 50,000 events in order in 100 batches. Another event committed during the export appeared only in the next read.
+* `python3 tools/check_dev.py` passed 261 application tests and 60 reference tests. `python3 tools/build_openapi.py --check` verified 158 paths and 207 operations. `bash -n deploy/install-native.sh` and `uv build --wheel` passed. The wheel includes migration 068.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the empty state, earlier and later pages, mobile layout and a 307-event download from an intermediate page.
+
+The tests used local fixtures. There was no VPS update or live operator registration. Monitor database disk space during long assignments.

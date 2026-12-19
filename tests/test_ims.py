@@ -221,9 +221,11 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(prime.hex(), '0324f2159820fd7a9392a7e11f3f01c758f066b53e928d4735a22d4587289cef')
 
     def test_bad_eap_mac_and_premature_success(self):
-        peer = eap.Peer(PROFILE, LabCard())
+        trace = Trace(1)
+        peer = eap.Peer(PROFILE, LabCard(), trace)
         with self.assertRaises(ProtocolError):
             peer.respond(challenge(bytes(16)))
+        self.assertEqual([e['detail'] for e in trace.events], ['Challenge MAC verification failed.'])
         with self.assertRaises(ProtocolError):
             peer.respond(b'\3\4\0\4')
 

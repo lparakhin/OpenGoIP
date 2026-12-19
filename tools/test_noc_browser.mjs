@@ -244,36 +244,36 @@ try {
   await page.locator('tr').filter({hasText:'VoWiFi line 1'}).getByText('Waiting',{exact:true}).waitFor();
   assert.equal(await page.locator('[data-wifi="create"],[data-wifi="assign"],[data-wifi="register"],[data-wifi="release"]').count(),0);
   await capture('vowifi');
+  await page.route('**/api/v1/vowifi-lines/*/log',route=>route.fulfill({
+    json:{state:'waiting',first:0,last:0,total:0,items:[]}}),{times:1});
   await page.getByRole('button',{name:'IMS Log'}).click();
   const imsLog=page.locator('.ims-log');
   await imsLog.getByText(/No IMS events yet/).waitFor();
   const imsDownload=imsLog.getByRole('button',{name:'Download TXT'});
   assert.ok(await imsDownload.isDisabled());
-  const imsPattern='**/api/v1/vowifi-lines/*/log';
-  const imsEvents=[
-    ['SIM','Worker started. Read the SIM profile.'],
-    ['DNS','Resolve epdg.epc.mnc001.mcc001.pub.3gppnetwork.org.'],
-    ['DNS','Selected ePDG 192.0.2.2 on UDP port 500.'],
-    ['IKE_SA_INIT','Send request. The peer identity is not yet verified.'],
-    ['IKE_SA_INIT','Received response.'],
-    ['IKE_SA_INIT','Notify 14 (NO_PROPOSAL_CHOSEN)'],
-    ['IMS','Registration failed.'],
-  ].map(([stage,detail],i)=>({attempt:1,at:`2026-12-19T09:57:40.${i}00+00:00`,stage,detail}));
-  await page.route(imsPattern,route=>route.fulfill({json:{state:'failed',items:imsEvents}}));
   await imsLog.getByRole('button',{name:'Refresh'}).click();
   await imsLog.getByText('Notify 14 (NO_PROPOSAL_CHOSEN)').waitFor();
+  await imsLog.getByText(/Events 208–307 of 307/).waitFor();
   await capture('ims-log');
+  await imsLog.getByRole('button',{name:'Older'}).click();
+  await imsLog.getByText(/Events 108–207 of 307/).waitFor();
+  await imsLog.getByRole('button',{name:'Newer'}).click();
+  await imsLog.getByText(/Events 208–307 of 307/).waitFor();
+  await imsLog.getByRole('button',{name:'Latest'}).click();
+  await imsLog.getByRole('button',{name:'Refresh'}).waitFor();
+  await imsLog.getByRole('button',{name:'Older'}).click();
+  await imsLog.getByText(/Events 108–207 of 307/).waitFor();
   const [imsFile]=await Promise.all([page.waitForEvent('download'),imsDownload.click()]);
   assert.match(imsFile.suggestedFilename(),/^ims-log-.*\.txt$/);
   const imsText=await readFile(await imsFile.path(),'utf8');
+  assert.ok(imsText.includes('IKE_AUTH | Send request 1.'));
   assert.ok(imsText.includes('2026-12-19T09:57:40.500Z | 1 | IKE_SA_INIT | Notify 14 (NO_PROPOSAL_CHOSEN)'));
-  assert.equal(imsText.trim().split('\n').length,imsEvents.length+3);
+  assert.equal(imsText.trim().split('\n').length,307+3);
   await checkViewport(390,740);
   assert.ok(await imsLog.locator('.ims-events').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await capture('ims-log-mobile');
   await checkViewport(1920,1080);
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
-  await page.unroute(imsPattern);
   await page.locator('#content a[href="#bindings"]').click();
   await page.locator('#wifi-bindings [data-wifi="release"]').click();
   await page.locator('#wifi-form button.primary').click();
