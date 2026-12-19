@@ -103,7 +103,7 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
 
-Look for `Auto profile 1/9 · repoReference` and the payload order. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. Check the first response payload types, the Notify protocol ID and the lengths of the SPI and data. The log shows when Auto selects the next profile or stops. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
+Look for `Auto profile 1/9` and the payload order. The first profile is the saved profile for the ePDG or `repoReference` if no preference applies. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. Check the first response payload types, the Notify protocol ID and the lengths of the SPI and data. The log shows when Auto selects the next profile or stops. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
 
 For a first reply with `IDr, EAP` and an EAP Request, look for `INTEROP_DEFERRED_EAP_MSK`. This entry means that the worker still needs the final proof. In strict mode the worker stops before the SIM challenge. `Sent DELETE` means the local worker closed the IKE SA. The request name `epcNoCert` only means that the request omits CERTREQ.
 
@@ -176,7 +176,7 @@ With a SIM Bank, the worker selects the USIM before IKE if the last application 
 
 ## Automatic selection of the initial IMS profile
 
-The native worker uses the step18 Auto order. It starts with the IMSI in the EPC realm without a prefix. It requests the IMS APN and includes CERTREQ. The first request uses `IDi, IDr, CERTREQ, SA, TSi, TSr, CP`. Other profiles can omit IDr to request the default APN or omit CERTREQ. Changing the profile preserves the [ePDG authentication mode](#epdg-authentication-mode).
+Without a saved preference, the native worker uses the Step18 Auto order. The first profile uses the IMSI in the EPC realm without a prefix. It requests the IMS APN and includes CERTREQ. Its request uses `IDi, IDr, CERTREQ, SA, TSi, TSr, CP`. Other profiles can omit IDr to request the default APN or omit CERTREQ. Changing the profile preserves the [ePDG authentication mode](#epdg-authentication-mode).
 
 | Order | Profile | Identity prefix | Realm | APN | CERTREQ |
 |---|---|---|---|---|---|
@@ -198,7 +198,13 @@ Auto examines only the first protected IKE_AUTH response on each new IKE SA. The
 
 The worker verifies any supplied responder authentication before a profile change. A certificate error or a failed integrity check stops selection. The worker cannot change profiles after it starts the EAP dialogue.
 
-Each profile uses a new IKE SA and UDP socket. The worker can try each profile once within the same 120-second registration limit. It retains the SIM reservation. After successful IMS registration, the worker process remembers the profile name for the home ePDG until it restarts or that profile gets an explicit early rejection. It does not store subscriber data in this cache.
+Each profile uses a new IKE SA and UDP socket. The worker can try each profile once within the same 120-second registration limit. It retains the SIM reservation.
+
+After a successful IMS registration, PostgreSQL stores the home ePDG name, profile name and confirmation time. All VoWiFi workers share the selection across restarts. A SUBSCRIBE rejection does not remove it. No SIM identifiers, keys or sessions are in this table.
+
+The worker tries the saved profile first. An explicit early rejection removes that preference unless another line has confirmed a newer result. The remaining profiles keep the order in the table. A timeout or authentication failure stops the attempt and keeps the preference.
+
+On upgrade, migration 074 looks for a single ePDG name, REGISTER 200 and a subsequent profile selection in the same run. It uses the latest confirmed selection for each ePDG. If no such log remains, the next successful registration supplies the preference.
 
 ## Protocol scope and acceptance
 

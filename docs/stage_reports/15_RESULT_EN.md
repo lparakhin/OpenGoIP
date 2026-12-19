@@ -2,6 +2,16 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Keep the confirmed IKE profile for each home ePDG
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. In `ims-log-20261219T214918Z.txt`, Auto tried two profiles before `epcNoCert`. The [worker](../../goipcontrol/vowifi_worker.py) now saves the confirmed profile in PostgreSQL. All sources use the same [Auto order](../../goipcore/ims/initial_auth.py) for the other profiles. The [operator procedure](../VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) explains the selection and rejection rules.
+
+[Migration 074](../../goipcontrol/migrations/074_vowifi_epdg_profiles.sql) checks the sequence of DNS, REGISTER 200 and profile selection within one attempt. It keeps only the last confirmed profile name and confirmation time for each ePDG name. A later successful registration replaces the preference. An early rejection can delete only the matching version.
+
+* `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_vowifi test_vowifi_bank test_foundation` passed 70 tests on PostgreSQL 17. The [upgrade and worker tests](../../tests_postgres/test_vowifi.py) cover incomplete attempts, a new worker, simultaneous sessions, rejection, timeout and selection after SIP 200.
+* `python3 tools/check_dev.py` passed 313 application tests and 60 analysis tests. `python3 tools/build_openapi.py --check` passed. `uv build --wheel` included migration 074 and the worker.
+* No live operator connection was made. Check the first profile in IMS Log after a worker restart.
+
 ## Select the public identity for IMS registration events
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. In `ims-log-20261219T214918Z.txt`, the protected UDP REGISTER received SIP 200 after 2285 ms. The registrar granted 13800 seconds. The next SUBSCRIBE received SIP 403. The log did not contain the associated identity or a reason for rejection.

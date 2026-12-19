@@ -1,8 +1,7 @@
-"""VoWiFi step18 Auto profiles. The cache contains no subscriber or session data."""
+"""VoWiFi step18 Auto profiles."""
 
 from dataclasses import dataclass
 from enum import StrEnum
-from threading import Lock
 
 
 class ResponderAuthMode(StrEnum):
@@ -43,25 +42,7 @@ AUTO = (
 )
 
 
-class ProfileCache:
-    """Prefer the last confirmed IMS profile per ePDG for this worker process."""
-
-    def __init__(self):
-        self._lock = Lock()
-        self._profiles = {}
-
-    def order(self, host):
-        with self._lock:
-            first = self._profiles.get(host)
-        if first is None:
-            return AUTO
-        return (first,) + tuple(item for item in AUTO if item != first)
-
-    def confirmed(self, host, variant):
-        with self._lock:
-            self._profiles[host] = variant
-
-    def rejected(self, host, variant):
-        with self._lock:
-            if self._profiles.get(host) == variant:
-                del self._profiles[host]
+def profile_order(preferred):
+    """Move a known name to the front. Keep every other Step18 profile in order."""
+    first = next((item for item in AUTO if item.name == preferred), None)
+    return (first,) + tuple(item for item in AUTO if item != first) if first else AUTO

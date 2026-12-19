@@ -21,7 +21,7 @@ from cryptography.x509.verification import Store, VerificationError
 from goipcore.ims import ProtocolError, eap, ike, sip
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.esp import Esp, Packets
-from goipcore.ims.initial_auth import AUTO, ProfileCache
+from goipcore.ims.initial_auth import AUTO, profile_order
 from goipcore.ims.uicc import Profile, Vector
 from goipcore.milenage import Milenage, xor
 from tests.test_softsim import AMF, AUTN, CK, IK, KEY, OPC, RAND, RES, WATERMARK
@@ -322,14 +322,10 @@ class NativeTests(unittest.TestCase):
                 data = ike.chain(items)
                 self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (length, digest))
 
-    def test_auto_cache_is_scoped_and_only_evicts_the_rejected_variant(self):
-        cache = ProfileCache()
-        cache.confirmed(PROFILE.host, AUTO[5])
-        cache.rejected(PROFILE.host, AUTO[1])
-        self.assertEqual(cache.order(PROFILE.host), (AUTO[5],) + AUTO[:5] + AUTO[6:])
-        self.assertEqual(cache.order('other'), AUTO)
-        cache.rejected(PROFILE.host, AUTO[5])
-        self.assertEqual(cache.order(PROFILE.host), AUTO)
+    def test_auto_prefers_only_a_recognized_profile_and_keeps_each_variant_once(self):
+        self.assertEqual(profile_order(AUTO[5].name), (AUTO[5],) + AUTO[:5] + AUTO[6:])
+        self.assertEqual(profile_order('unknown'), AUTO)
+        self.assertEqual(profile_order(None), AUTO)
 
     def test_eap_identity_follows_initial_nai_until_permanent_request(self):
         # step18 EapAka / EapAkaPrime.buildIdentityResponse for EAP identifier 2.

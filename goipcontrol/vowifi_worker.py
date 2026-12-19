@@ -14,7 +14,7 @@ from goipcore.ims import ProtocolError
 from goipcore.ims.access import Access
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
-from goipcore.ims.initial_auth import ProfileCache
+from goipcore.ims.initial_auth import profile_order
 from goipcore.ims.sip import Registrar
 from goipcore.ims.uicc import Uicc
 from portal.db import uid
@@ -27,7 +27,6 @@ from .vowifi import confirmed_mnc_length, expire, matches_request, registration_
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
-PROFILES = ProfileCache()
 REGISTRATION_TIMEOUT = 120
 RECONNECT_DELAY = 10
 RECONNECT_INTERVAL = 15 * 60
@@ -155,12 +154,31 @@ def finish(settings, line, outcome, reason, *, stage=None, elapsed=0):
     line['trace'].events.clear()
 
 
+def saved_profile(db, host):
+    return db.execute('SELECT profile,confirmed_at FROM vowifi_epdg_profiles WHERE host=?', (host,)).fetchone()
+
+
+def save_profile(db, host, variant):
+    return db.execute("""
+        INSERT INTO vowifi_epdg_profiles(host,profile) VALUES(?,?)
+        ON CONFLICT(host) DO UPDATE SET profile=EXCLUDED.profile,confirmed_at=clock_timestamp()
+        RETURNING profile,confirmed_at
+    """, (host, variant.name)).fetchone()
+
+
+def forget_profile(db, host, previous):
+    # Another line can confirm the same profile while this worker waits for the ePDG.
+    db.execute('DELETE FROM vowifi_epdg_profiles WHERE host=? AND profile=? AND confirmed_at=?',
+               (host, previous['profile'], previous['confirmed_at']))
+
+
 class Registration:
     def __init__(self, settings, line, card):
         self.settings, self.line, self.card = settings, line, card
         self.state, self.reason = 'card', None
         self.until = monotonic() + REGISTRATION_TIMEOUT
         self.last_reconnect = None
+        self.preference = None
         self.updated = 0
 
     def heartbeat(self, force=False):
@@ -230,7 +248,11 @@ class Registration:
         uicc = Uicc(self.card, self.heartbeat, trace)
         profile = uicc.profile(self.line['card'], observe_usim=partial(observe_usim, self.settings, self.line))
         self.stage('ike')
-        variants = PROFILES.order(profile.host)
+        with Connection(self.settings) as db:
+            self.preference = saved_profile(db, profile.host)
+        variants = profile_order(self.preference and self.preference['profile'])
+        if self.preference and self.preference['profile'] == variants[0].name:
+            trace.event('profile_saved')
         for position, variant in enumerate(variants, 1):
             if position > 1:
                 self.heartbeat(force=True)
@@ -240,7 +262,12 @@ class Registration:
                     self.wait_for_reconnect(variant)
                 return
             except ProfileRejected:
-                PROFILES.rejected(profile.host, variant)
+                if self.preference and self.preference['profile'] == variant.name:
+                    with Connection(self.settings) as db, db.raw.transaction():
+                        current(db, self.line)
+                        forget_profile(db, profile.host, self.preference)
+                    self.preference = None
+                    trace.event('profile_rejected')
                 if self.last_reconnect is not None:
                     trace.event('auto_recovery')
                     raise
@@ -267,7 +294,9 @@ class Registration:
                 self.stage('registering')
                 sip = Registrar(profile, uicc, packets, link, trace)
                 sip.register()
-                PROFILES.confirmed(profile.host, variant)
+                with Connection(self.settings) as db, db.raw.transaction():
+                    current(db, self.line)
+                    self.preference = save_profile(db, profile.host, variant)
                 trace.profile(variant)
                 return self.maintain(sip, ike)
             except Interrupted:

@@ -27,6 +27,8 @@ NOTIFY = {
 }
 
 EVENTS = {
+    'profile_saved': ('IKE_AUTH', 'Try the saved profile for this ePDG first.'),
+    'profile_rejected': ('IKE_AUTH', 'The ePDG rejected the saved profile.'),
     'card': ('SIM', 'Worker started. Read the SIM profile.'),
     'no_bank_report': ('SIM Bank', 'No report for the assigned slot connection.'),
     'usim': ('SIM', 'Verified the card identity. Use the USIM profile.'),

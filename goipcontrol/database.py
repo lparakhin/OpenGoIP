@@ -92,6 +92,7 @@ MIGRATIONS = (
     Migration(71, '071_device_restart.sql'),
     Migration(72, '072_ims_usim_identity.sql'),
     Migration(73, '073_current_sim_inventory.sql'),
+    Migration(74, '074_vowifi_epdg_profiles.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
