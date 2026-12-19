@@ -24,7 +24,7 @@ from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
 from .tcp_admission import TcpAdmission
 from . import device_connections, device_identity, line_restart, native_sim_relay, native_simbank, remote_sim_registration as records
-from . import slot_restart
+from . import device_restart, slot_restart
 
 
 LOG = logging.getLogger(__name__)
@@ -201,8 +201,11 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             ).fetchone()['last_seen']
             if connection_id is not None and not established:
                 registered_at = seen
+                device_restart.observe(db, current, tcp=True)
                 if frame.source_role == wire.BANK:
                     smbt32 = db.execute(native_simbank.SMBT32, (entry['device_id'],)).fetchone() is not None
+            elif connection_id is None and current['last_seen'] and (seen - current['last_seen']).total_seconds() >= 60:
+                device_restart.observe(db, current)
             device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'],
                                      wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
                                      payload_bytes=len(frame.payload))

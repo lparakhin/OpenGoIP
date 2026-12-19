@@ -14,6 +14,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
     document = contract(postgres=True)
     paths = document['paths']
+    for collection in ('devices', 'lines', 'slots'):
+        path = f'/api/v1/{collection}/{{id}}/restart'
+        if '202' not in paths[path]['post']['responses']:
+            parser.exit(1, f'{path} must document the queued job response.\n')
     target = ROOT / 'docs/openapi.json'
     output = json.dumps(document, ensure_ascii=False, indent=2)
     if args.check:

@@ -48,7 +48,7 @@ def list_items(db,user,collection,query):
     }
     sql+=' ORDER BY '+order.get(collection, db.list_order+' DESC')
     values=[public_row(x) for x in db.execute(sql,args)]
-    if collection in ('slots','sims','bindings','lines'):
+    if collection in ('slots','sims','bindings','lines','devices'):
         inventory.inventory_status(db,user,collection,values)
     for item in values:
         redact(db,user,collection,item)
@@ -305,7 +305,7 @@ def action(db,user,kind,ident,body):
         result={'job_id':job(db,user,'device.'+operation,ident,{})}
     elif kind=='devices' and operation=='delete' and getattr(db,'group_scopes',False):
         if db.execute(
-            "SELECT 1 FROM jobs WHERE target_id=? AND kind IN ('device.reboot','device.config_backup') "
+            "SELECT 1 FROM jobs WHERE target_id=? AND kind IN ('device.reboot','device.restart','device.config_backup') "
             "AND status IN ('waiting_adapter','queued','claimed','dispatching') LIMIT 1",(ident,)
         ).fetchone():
             raise APIError(409,'Cancel or finish the pending device jobs before deleting this device')
@@ -376,7 +376,7 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
             collection=tail[0]
             if collection=='users' and user['role']!='admin':raise APIError(403,'Access denied')
             item=row(db,collection,tail[1],user)
-            if collection in ('slots','sims','bindings','lines'):
+            if collection in ('slots','sims','bindings','lines','devices'):
                 inventory.inventory_status(db,user,collection,[item])
             if collection=='devices' and scoped:
                 item.update(inventory.device_identity_reports(db,[item['id']]).get(item['id'],{}))

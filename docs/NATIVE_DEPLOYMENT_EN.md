@@ -204,6 +204,19 @@ The gateway sends only the reply text. An unusual menu can go undetected, and a 
 
 For balance queries, configure a versioned operator profile with the verified one-step USSD code and the response labels and currency. Set the refresh interval only when the profile is ready for scheduled requests. The gateway must report a registered SIM, and OpenGoIP needs current evidence of the serving network and its roaming state before a query can run. [Balance profiles](SIM_OVERVIEW_BALANCE_ACTIVITY_REQUIREMENTS_EN.md)
 
+## Restart a gateway or SIM Bank
+
+1. Sign in as an administrator over HTTPS. In **GoIP gateways** or **SIM Bank**, select **Restart** in the device row.
+2. Check the name and number of lines or slots. A gateway restart interrupts all its lines. A bank restart interrupts access to all its cards, including cards on other gateways. Wait for calls, card reads and other operations to finish. Stop active VoWiFi sessions on the bank.
+3. Select **Restart** to confirm. OpenGoIP keeps the SIM assignments. Select **Restarting…** to reopen a pending request, or follow `device.restart` in **Jobs**.
+4. After reconnection, check **GoIP lines**, **SIM Bank slots** and **SIM bindings**. Reconnection alone does not confirm cellular registration or the state of each SIM.
+
+The gateway must use GHSFVT-1.1-68-2, -9, -10 or -11, GS-4.01-102 or GST1610-1.01-70-18. Use **Read device details** if the firmware is missing. OpenGoIP selects one active Remote SIM connection. A gateway can also use a unique SMS Server endpoint if Remote SIM is unavailable. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
+
+OpenGoIP sends one command. With Remote SIM TCP, it waits up to three minutes for the previous connections to close and the selected endpoint to reconnect. With UDP, it requires a new authenticated report after at least 60 seconds of silence. SMS Server also requires the command acknowledgment. A quick return over UDP can leave the result **Unknown**. Check the device before another attempt. The server does not repeat the command. **Create pending restart jobs** only creates legacy jobs and does not send a restart.
+
+For a smaller interruption, [restart one modem](#restart-one-goip-modem) or [reset one idle SIM](#restart-one-sim-bank-slot).
+
 ## Restart one GoIP modem
 
 1. Sign in as an administrator over HTTPS. In **GoIP lines**, select **Restart** in the row for the modem.
@@ -353,7 +366,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":70}` for the release with [individual SIM Bank slot restart](#restart-one-sim-bank-slot). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":71}` for the release with [device restart](#restart-a-gateway-or-sim-bank). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

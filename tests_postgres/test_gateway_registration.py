@@ -2473,6 +2473,8 @@ class M26ProfileUpgradeTests(PostgresCase):
             expected[profile].append('toolkit.probe')
         expected['native-line-restart'] = ['line.restart']
         expected['native-slot-restart'] = ['slot.restart']
+        expected['native-gateway-restart'] = ['device.restart']
+        expected['native-bank-restart'] = ['device.restart']
         migrate(self.settings)
         self.assertEqual(capabilities(), expected)
 

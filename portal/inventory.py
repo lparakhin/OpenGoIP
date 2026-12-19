@@ -313,8 +313,8 @@ def inventory_status(db, user, collection, items):
     from goipcontrol.gateway_sim import binding_reports
     from .permissions import visibility
 
-    if collection in ('lines', 'slots') and user['role'] == 'admin':
-        restart = 'slot.restart' if collection == 'slots' else 'line.restart'
+    if collection in ('lines', 'slots', 'devices') and user['role'] == 'admin':
+        restart = {'lines': 'line.restart', 'slots': 'slot.restart', 'devices': 'device.restart'}[collection]
         pending = {r['target_id']: r['id'] for r in db.execute(
             "SELECT id,target_id FROM jobs WHERE kind=? AND target_id=ANY(?) "
             "AND status IN ('queued','claimed','dispatching')", (restart, [item['id'] for item in items]),
@@ -322,6 +322,8 @@ def inventory_status(db, user, collection, items):
         for item in items:
             if item['id'] in pending:
                 item['restart_job_id'] = pending[item['id']]
+    if collection == 'devices':
+        return
     if collection == 'slots':
         observations = bank_slot_observations(db, user, [item['id'] for item in items])
         for item in items:

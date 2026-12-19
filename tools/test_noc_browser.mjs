@@ -1123,6 +1123,13 @@ try {
   await page.goto(new URL('#gateways',fixture.url).href);
   const gatewayRow=page.getByRole('row').filter({hasText:'BrowserGST0123'});
   await gatewayRow.getByText('Waiting for registration',{exact:true}).waitFor();
+  await gatewayRow.getByRole('button',{name:'Restart',exact:true}).click();
+  await restartDialog.getByText('Restart GoIP gateway',{exact:true}).waitFor();
+  await restartDialog.getByText(/BrowserGST0123/).waitFor();
+  await restartDialog.getByText(/entire gateway \(4 lines\)/).waitFor();
+  await capture('gateway-restart');
+  await restartDialog.getByRole('button',{name:'Cancel'}).click();
+  await restartDialog.waitFor({state:'hidden'});
   await gatewayRow.getByRole('button',{name:'Delete',exact:true}).click();
   await page.locator('#action-form').getByRole('button',{name:'Delete',exact:true}).click();
   await gatewayRow.waitFor({state:'detached'});
@@ -1145,6 +1152,27 @@ try {
   await currentSettings.getByRole('button',{name:'Close',exact:true}).click();
   const bankRow=page.getByRole('row').filter({hasText:'14501'});
   await bankRow.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
+  const restartBank=bankRow.getByRole('button',{name:'Restart',exact:true});
+  const restartBankId=await restartBank.getAttribute('data-id');
+  await restartBank.click();
+  await restartDialog.getByText('Restart SIM Bank',{exact:true}).waitFor();
+  await restartDialog.getByText(/entire SIM Bank \(32 slots\)/).waitFor();
+  await capture('bank-restart');
+  await page.route('**/api/v1/devices/*/restart',async route=>{
+    const request=route.request();
+    assert.equal(new URL(request.url()).pathname,'/api/v1/devices/'+restartBankId+'/restart');
+    assert.equal(request.method(),'POST');
+    assert.deepEqual(request.postDataJSON(),{confirm:true});
+    assert.ok(request.headers()['idempotency-key']);
+    await route.fulfill({status:202,json:{job_id:'fixture-bank-restart'}});
+  },{times:1});
+  await page.route('**/api/v1/jobs/fixture-bank-restart',route=>route.fulfill({
+    json:{status:'succeeded',reason:'The device reconnected after the restart request.'},
+  }),{times:1});
+  await restartDialog.getByRole('button',{name:'Restart',exact:true}).click();
+  await restartDialog.getByText(/device reconnected/).waitFor();
+  await restartDialog.getByRole('button',{name:'Close',exact:true}).last().click();
+  await restartDialog.waitFor({state:'hidden'});
   await bankRow.getByRole('button',{name:'Open',exact:true}).click();
   await page.route('**/api/v1/slots?*device_id=*',async route=>{
     const response=await route.fetch(),json=await response.json();

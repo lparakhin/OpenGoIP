@@ -64,7 +64,8 @@ class LineRestartTests(PostgresCase):
     def check(self, ident, status):
         result = self.admin.get('/api/v1/jobs/' + ident).json()
         self.assertEqual(result['status'], status, result)
-        self.assertEqual((result['kind'], result['target_id']), ('line.restart', self.line))
+        target = ('device.restart', self.device) if '/devices/' in self.path else ('line.restart', self.line)
+        self.assertEqual((result['kind'], result['target_id']), target)
         self.assertNotIn(PASSWORD, str(result))
         return result['reason']
 
@@ -90,7 +91,90 @@ class LineRestartTests(PostgresCase):
                 self.sms.queue.recover()
                 self.check(ident, 'failed')
                 self.assertEqual(self.sms.poll(), [])
+                self.path = '/api/v1/devices/' + self.device + '/restart'
+                whole = self.restart()
+                [(request, peer)] = self.sms.poll()
+                self.assertEqual(request.split()[0], b'svr_reboot_dev')
+                self.sms.receive(b'ERROR ' + request.split()[1] + b' PasswordError', peer)
+                self.check(whole, 'failed')
+                self.assertEqual(db.execute('SELECT profile_id FROM devices WHERE id=?',
+                                            (self.device,)).fetchone()['profile_id'], profile)
                 db.execute('DELETE FROM gateway_credentials WHERE device_id=?', (self.device,))
+
+    def test_whole_gateway_sms_requires_reconnection_after_ack(self):
+        self.path = '/api/v1/devices/' + self.device + '/restart'
+        self.enroll('sms')
+        self.report(1, 'LOGIN')
+        ident = self.restart(idem='once')
+        self.assertEqual(self.restart(idem='once'), ident)
+        self.restart(409)
+        device = self.admin.get('/api/v1/devices/' + self.device).json()
+        self.assertEqual(device['restart_job_id'], ident)
+        [(request, peer)] = self.sms.poll()
+        verb, number, secret = request.split()
+        self.assertEqual((verb, secret, peer), (b'svr_reboot_dev', PASSWORD.encode(), PEER))
+        ack = b' '.join((verb, number, b'ok'))
+        self.sms.receive(ack, (peer[0], peer[1]+1))
+        self.sms.receive(b'svr_reboot_module ' + number + b' ok', peer)
+        self.assertNotIn('accepted', self.check(ident, 'dispatching'))
+        self.sms.receive(ack, peer)
+        self.report(2, 'LOGOUT')
+        self.report(3, 'LOGIN')
+        self.assertIn('accepted', self.check(ident, 'dispatching'))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE job_attempts SET dispatch_started_at=now()-interval '65 seconds' WHERE job_id=?", (ident,))
+            db.execute("UPDATE gateway_credentials SET last_seen=now()-interval '62 seconds'")
+        self.report(4, 'LOGIN')
+        self.check(ident, 'succeeded')
+        self.assertEqual(self.sms.poll(), [])
+        self.assertNotIn('restart_job_id', self.admin.get('/api/v1/devices/' + self.device).json())
+
+    def test_whole_gateway_rechecks_other_lines_and_credentials(self):
+        self.path = '/api/v1/devices/' + self.device + '/restart'
+        self.restart(409)
+        self.enroll('sms')
+        self.report(1, 'LOGOUT')
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO calls(id,line_id,destination,duration_seconds,status) "
+                       "SELECT 'busy',id,'123',5,'waiting' FROM lines WHERE ordinal=4")
+            self.restart(409)
+            db.execute("UPDATE calls SET status='cancelled' WHERE id='busy'")
+            db.execute("UPDATE devices SET firmware='unknown' WHERE id=?", (self.device,))
+            self.restart(409)
+            db.execute("UPDATE devices SET firmware='GS-4.01-102' WHERE id=?", (self.device,))
+            ident = self.restart()
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('sim','sample',now()::text)")
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('b','sim',?,now()::text)", (self.line,))
+            self.assertEqual(self.sms.poll(), [])
+            self.check(ident, 'failed')
+            stale = self.restart()
+            self.report(2, 'LOGIN', (PEER[0], PEER[1]+1))
+            self.assertEqual(self.sms.poll(), [])
+            self.check(stale, 'failed')
+
+    def test_whole_gateway_one_remote_command_no_sms_fallback_or_replay(self):
+        self.path = '/api/v1/devices/' + self.device + '/restart'
+        self.enroll('sms')
+        self.report(1, 'LOGIN')
+        self.enroll('udp_rc4')
+        relay = NativeRelay(self.settings)
+        for wire_id in (72804, 72803):
+            admitted = remote_sim_listener.register(self.settings, KEY, self.packet(1, 'udp_rc4', wire_id),
+                                                     PEER[0], 'udp_rc4', port=PEER[1])
+            self.assertIsInstance(admitted, remote_sim_listener.Admitted)
+        ident = self.restart()
+        lease, entry, packet = line_restart.next_remote(relay, KEY)
+        self.assertEqual((lease.job_id, entry['wire_id']), (ident, 72803))
+        self.assertEqual(wire.udp_frame(packet, 'udp_rc4', CIPHER.encode()),
+                         bytes.fromhex('78562143') + (72803).to_bytes(4, 'little') + bytes.fromhex('3c000000'))
+        self.assertIsNone(line_restart.next_remote(relay, KEY))
+        self.assertEqual(self.sms.poll(), [])
+        with Connection(self.settings) as db:
+            db.execute('UPDATE job_attempts SET lease_until=now() WHERE job_id=?', (ident,))
+        self.sms.queue.recover()
+        self.check(ident, 'unknown')
+        self.assertIsNone(line_restart.next_remote(relay, KEY))
+        self.assertEqual(self.sms.poll(), [])
 
     def test_sms_unregistered_no_sim_ack_is_not_completion(self):
         self.enroll('sms')
@@ -166,7 +250,12 @@ class LineRestartTests(PostgresCase):
             self.enroll(mode)
             asyncio.run(self.tcp(mode))
 
-    async def tcp(self, mode):
+    def test_gateway_restart_needs_new_tcp_connection(self):
+        self.path = '/api/v1/devices/' + self.device + '/restart'
+        self.enroll('tcp')
+        asyncio.run(self.tcp('tcp', whole=True))
+
+    async def tcp(self, mode, *, whole=False):
         connections = remote_sim_listener.SimConnections(self.settings, KEY, DeviceNetworks('127.0.0.1/32'))
         async with await asyncio.start_server(lambda r, w: connections.handle(r, w, mode), PEER[0], 0) as server:
             reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
@@ -186,7 +275,8 @@ class LineRestartTests(PostgresCase):
                 writer.write(self.packet(20, mode))
                 await report(1)
                 ident = self.restart()
-                expected = bytes.fromhex('78562143') + (72803).to_bytes(4, 'little') + bytes.fromhex('3d000000')
+                command = bytes.fromhex('3c000000' if whole else '3d000000')
+                expected = bytes.fromhex('78562143') + (72803).to_bytes(4, 'little') + command
                 if mode == 'tcp_rc4':
                     expected = wire.encode_transport(expected, mode, CIPHER.encode())
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(expected)), 6), expected)
@@ -194,6 +284,13 @@ class LineRestartTests(PostgresCase):
                 self.check(ident, 'dispatching')
                 self.assertEqual(self.sms.poll(), [])
                 await report(3)
+                if whole:
+                    self.check(ident, 'dispatching')
+                    writer.close()
+                    await writer.wait_closed()
+                    await asyncio.wait_for(reader.read(), 4)
+                    reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                    await report(1)
                 self.check(ident, 'succeeded')
             finally:
                 task.cancel()

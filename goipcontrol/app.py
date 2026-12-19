@@ -260,7 +260,7 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             if request.scope['scheme'] != 'https' or wallboard is not None:
                 raise APIError(403, 'Restart requires an HTTPS administrator session')
             if method != 'POST':
-                raise APIError(405, 'Use POST to restart a line or slot')
+                raise APIError(405, 'Use POST to restart a device, line or slot')
             return integration_response(line_restart.write(db, user, match[1], match[2], body,
                                                             request.headers.get('idempotency-key')), request_id)
         if match := radio_api.ROUTE.fullmatch(path):
