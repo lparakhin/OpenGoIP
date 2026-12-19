@@ -8,6 +8,7 @@ from uuid import uuid4
 from goipcontrol import remote_sim_registration, simbank_observations, vowifi_worker as worker
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
+from goipcontrol.device_connections import prune, prune_ims_history
 from goipcontrol.network_store import identity_stamp
 from goipcontrol.vowifi import log_snapshot, log_text, registration_card
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
@@ -142,7 +143,7 @@ class Lines(SimFixture):
     def test_bank_exclusivity_and_permissions(self):
         self.assertEqual(self.page()['cards'][0]['kind'], 'dbl_sim_bank')
         self.action('assign', sim_id=self.sim_id)
-        self.assertEqual(self.log(), {'state': 'idle', 'items': [], 'first': 0, 'last': 0, 'total': 0})
+        self.assertEqual(self.log(), {'state': 'idle', 'items': [], 'first': 0, 'last': 0, 'total': 0, 'skipped': 0})
         path = f'/api/v1/vowifi-lines/{self.ident}/log'
         for endpoint in (path, path + '.txt'):
             self.assertEqual(self.http.get('http://portal.test'+endpoint,
@@ -366,6 +367,32 @@ class Lines(SimFixture):
         self.assertNotIn('transport keys', str(events))
         self.assertEqual([e['attempt'] for e in events if e['detail'].startswith('Notify ')], [1, 3])
         self.assertEqual(network.requests, [])
+
+    def test_opt_in_retention_preserves_cursors_and_export(self):
+        session = self.start()
+        with Connection(self.settings) as db:
+            db.execute("UPDATE settings SET value='7' WHERE key='retention_days'")
+            db.execute("""INSERT INTO vowifi_ims_events
+                          SELECT ?,i,now()-CASE WHEN i<=600 THEN interval '8 days' ELSE interval '1 day' END,
+                          1,'SIM','Entry '||i FROM generate_series(1,707) i""", (self.ident,))
+            prune(self.settings)
+            self.assertEqual(self.log()['total'], 707)
+            prune(self.settings.model_copy(update={'ims_use_retention': True}))
+            page = self.log()
+            self.assertEqual((page['skipped'], page['first'], page['last'], page['total']), (600, 608, 707, 107))
+            older = self.log(before=page['first'])
+            self.assertEqual((older['first'], older['last']), (601, 607))
+            self.assertEqual(self.log(after=607), page)
+            report = self.download()
+            self.assertNotIn('Entry 600', report)
+            self.assertIn('Entry 601', report)
+            self.assertIn('Entry 707', report)
+            db.execute("UPDATE vowifi_ims_events SET at=now()-interval '10 days' WHERE line_id=?", (self.ident,))
+            prune_ims_history(db, batch_size=25)
+            self.assertEqual(self.log()['total'], 1)
+            session.line['trace'].event('card')
+            session.heartbeat(True)
+            self.assertEqual(self.log()['last'], 708)
 
     def test_whole_log_across_checkpoints_pages_and_dns_failure(self):
         session = self.start()

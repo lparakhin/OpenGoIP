@@ -1,5 +1,11 @@
 # Development progress
 
+## VoWiFi rekey and operator trust
+
+R4-1, R4-2, R4-4, R4-5, R4-6 and R4-7. SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [VoWiFi worker](VOWIFI_EN.md) answers ePDG requests to rekey the IKE and ESP SAs. It supports ECP groups 19 and 20 and a CA bundle per home PLMN. The IMS log shows the NAT-T ports. Age-based cleanup is optional. The installer warns if the SoftSIM service is inactive. The schema version stays at 68.
+
+`python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-rekey-and-operator-trust) gives the PostgreSQL results, the 12-rekey check and the retention test with 50,101 events. Live operator and hardware acceptance remain open.
+
 ## Complete IMS history
 
 SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 68 preserves the [IMS events](VOWIFI_EN.md#ims-log) saved by schema 67. It keeps all subsequent events until SIM release. The portal shows 100 events per page. The TXT file includes all saved pages. The log shows key setup and verification results without secret values.

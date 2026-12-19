@@ -288,15 +288,16 @@ operation('get', wifi_log, 'Read the IMS log for the current VoWiFi assignment',
                    'description': 'Exclusive event number, starting at 1.'} for direction in ('before', 'after')],
           description='HTTPS administrators only. Returns the latest 100 events in chronological order. '
                       'Use before=first for older events or after=last for newer events. Use one cursor per request. '
-                      'The first and last numbers are zero for an empty page. '
+                      'The first and last numbers are zero for an empty page. Cleanup preserves event numbers. '
+                      'Skipped counts removed events. Total counts retained events. '
                       'The attempt identifies the line generation at registration start. '
                       'Reading this log does not start a registration or contact the SIM.')
 wifi_event = request({'at': string(format='date-time'), 'attempt': {'type': 'integer', 'minimum': 1},
                       'stage': string(), 'detail': string()}, ('at', 'attempt', 'stage', 'detail'))
 paths[wifi_log]['get']['responses']['200']['content']['application/json']['schema'] = request(
     {'state': string(), 'items': {'type': 'array', 'maxItems': 100, 'items': wifi_event},
-     **{k: {'type': 'integer', 'minimum': 0} for k in ('total', 'first', 'last')}},
-    ('state', 'items', 'total', 'first', 'last'))
+     **{k: {'type': 'integer', 'minimum': 0} for k in ('total', 'first', 'last', 'skipped')}},
+    ('state', 'items', 'total', 'first', 'last', 'skipped'))
 operation('get', wifi_log + '.txt', 'Download the complete IMS log for the current VoWiFi assignment',
           description='HTTPS administrators only. Streams all saved events as UTF-8 text in receipt order.')
 paths[wifi_log + '.txt']['get']['responses']['200'] = {

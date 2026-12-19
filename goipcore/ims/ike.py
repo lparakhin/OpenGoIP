@@ -1,9 +1,11 @@
 """IKEv2 initiator for the IMS APN. RFC 7296, RFC 7427 and 3GPP TS 24.302."""
 
+from dataclasses import dataclass
 from functools import lru_cache
 import hashlib
 import hmac
 from ipaddress import IPv4Address
+import re
 from secrets import randbelow, token_bytes
 import ssl
 from struct import pack, unpack_from
@@ -11,8 +13,8 @@ from time import monotonic
 import warnings
 
 from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import dh, ec, padding, rsa, utils
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
 from cryptography.utils import CryptographyDeprecationWarning
 from cryptography.x509.verification import Criticality, ExtensionPolicy, PolicyBuilder, Store
 
@@ -20,21 +22,12 @@ from . import ProtocolError, require
 from .diagnostics import Trace, notify_label
 from .eap import Peer, expand
 from .esp import Esp, Packets, cbc
-
-# RFC 3526 group 14. The backend generates a fresh private key for each SA.
-GROUP = serialization.load_pem_parameters(b"""-----BEGIN DH PARAMETERS-----
-MIIBCAKCAQEA///////////JD9qiIWjCNMTGYouA3BzRKQJOCIpnzHQCC76mOxOb
-IlFKCHmONATd75UZs806QxswKwpt8l8UN0/hNW1tUcJF5IW1dmJefsb0TELppjft
-awv/XLb0Brft7jhr+1qJn6WunyQRfEsf5kkoZlHs5Fs9wgB8uKFjvwWY2kg2HFXT
-mmkWP6j9JM9fg2VdI9yjrZYcYvNWIIVSu57VKQdwlpZtZww1Tkq8mATxdGwIyhgh
-fDKQXkYuNs474553LBgOhgObJ4Oi7Aeij7XFXfBvTFLJ3ivL9pVYFxg5lUl86pVq
-5RXSJhiY+gUQFXKOWoqsqmj//////////wIBAg==
------END DH PARAMETERS-----""")
+from .key_exchange import GROUPS, KeyExchange
 
 SA, KE, IDI, IDR, CERT, CERTREQ, AUTH, NONCE, NOTIFY, DELETE = range(33, 43)
 TSI, TSR, SK, CP, EAP = range(44, 49)
 SKF = 53
-INIT, IKE_AUTH, INFO = 34, 35, 37
+INIT, IKE_AUTH, CREATE_CHILD_SA, INFO = 34, 35, 36, 37
 IKE = ((12, 128, 12, 5), (12, 128, 2, 2))
 CHILD = ((20, 128, 0), (20, 256, 0), (12, 128, 12), (12, 256, 12), (12, 128, 2))
 ANY = bytes.fromhex('01000000070000100000ffff00000000ffffffff')
@@ -79,57 +72,91 @@ def header(raw):
     return kind, exchange, flags, mid
 
 
-def proposal(num, spi, suite, more=False):
+def transforms(suite, groups, esn=True):
     mode, bits, integrity = suite[:3]
-    fields = [(1, mode)]
-    if not spi:
-        fields.append((2, suite[3]))
+    fields = [(1, mode, bits)]
+    if len(suite) == 4:
+        fields.append((2, suite[3], 0))
     if integrity:
-        fields.append((3, integrity))
-    fields.append((5, 0) if spi else (4, 14))
+        fields.append((3, integrity, 0))
+    fields.extend((4, group, 0) for group in groups)
+    if len(suite) == 3 and esn:
+        fields.append((5, 0, 0))
+    return fields
+
+
+def proposal(num, spi, suite, more=False, *, groups=None, esn=True):
+    child = len(suite) == 3
+    if groups is None:
+        groups = () if child else (GROUPS[0],)
+    fields = transforms(suite, groups, esn)
     body = bytearray(spi)
-    for i, (kind, algorithm) in enumerate(fields):
+    for i, (kind, algorithm, bits) in enumerate(fields):
         attr = pack('!HH', 0x800e, bits) if kind == 1 else b''
         body.extend(pack('!BBHBBH', 3 if i+1 < len(fields) else 0, 0, len(attr)+8, kind, 0, algorithm) + attr)
-    return pack('!BBH4B', 2 if more else 0, 0, len(body)+8, num, 3 if spi else 1, len(spi), len(fields)) + body
+    return pack('!BBH4B', 2 if more else 0, 0, len(body)+8, num, 3 if child else 1, len(spi), len(fields)) + body
 
 
 def offers(spi=b''):
     suites = CHILD if spi else IKE
-    return b''.join(proposal(i, spi, suite, i < len(suites)) for i, suite in enumerate(suites, 1))
+    return b''.join(proposal(i, spi, suite, i < len(suites), groups=() if spi else GROUPS)
+                    for i, suite in enumerate(suites, 1))
 
 
-def selected(body, child=False):
-    require(len(body) >= 8)
-    more, _, size, num, proto, width, count = unpack_from('!BBH4B', body)
+def proposals(body):
+    """Parse proposal boundaries before considering any transform alternatives."""
+    while body:
+        require(len(body) >= 8)
+        more, _, size, num, proto, width, count = unpack_from('!BBH4B', body)
+        require(8 + width <= size <= len(body) and more == (2 if size < len(body) else 0))
+        spi = body[8:8+width]
+        remain, body = body[8+width:size], body[size:]
+        fields = []
+        for i in range(count):
+            require(len(remain) >= 8)
+            nxt, _, size, kind, _, alg = unpack_from('!BBHBBH', remain)
+            require(8 <= size <= len(remain) and nxt == (3 if i+1 < count else 0))
+            attrs, remain = remain[8:size], remain[size:]
+            if not attrs:
+                bits = 0
+            elif kind == 1 and len(attrs) == 4 and attrs[:2] == b'\x80\x0e':
+                bits = int.from_bytes(attrs[2:])
+            else:
+                bits = -1  # Unsupported attributes can never match a local transform.
+            fields.append((kind, alg, bits))
+        require(not remain and fields)
+        yield num, proto, spi, fields
+
+
+def selected(body, child=False, group=GROUPS[0]):
+    choices = list(proposals(body))
+    require(len(choices) == 1)
+    num, proto, raw, fields = choices[0]
     suites = CHILD if child else IKE
-    require(not more and size == len(body) and 1 <= num <= len(suites) and
-            (proto, width) == ((3, 4) if child else (1, 0)))
-    spi = int.from_bytes(body[8:8+width])
-    remain = body[8+width:]
-    params = {}
-    for i in range(count):
-        require(len(remain) >= 8)
-        nxt, _, size, kind, _, alg = unpack_from('!BBHBBH', remain)
-        require(size == (12 if kind == 1 else 8) and size <= len(remain) and kind not in params
-                and nxt == (3 if i+1 < count else 0))
-        if kind == 1:
-            require(remain[8:10] == b'\x80\x0e')
-            params[0] = int.from_bytes(remain[10:12])
-        params[kind] = alg
-        remain = remain[size:]
+    require(1 <= num <= len(suites) and (proto, len(raw)) == ((3, 4) if child else (1, 0)))
+    spi = int.from_bytes(raw)
+    require(not child or spi > 255)
     suite = suites[num-1]
-    expected = {1: suite[0], 0: suite[1]}
-    if suite[2]:
-        expected[3] = suite[2]
-    if child:
-        require(spi > 255)
-        if 5 in params:
-            expected[5] = 0
-    else:
-        expected.update({2: suite[3], 4: 14})
-    require(not remain and params == expected, 'The ePDG selected an unoffered transform.')
+    expected = transforms(suite, () if child else (group,), any(t[0] == 5 for t in fields))
+    require(sorted(fields) == sorted(expected), 'The ePDG selected an unoffered transform.')
     return spi, suite
+
+
+def rekey_proposal(body, suite, group):
+    """Select the established suite only. Never combine transforms from different proposals."""
+    child = len(suite) == 3
+    chosen = None
+    for number, (num, proto, spi, fields) in enumerate(proposals(body), 1):
+        require(num == number)
+        if (proto, len(spi)) != ((3, 4) if child else (1, 8)):
+            continue
+        kinds = {t[0] for t in fields}
+        groups = (group,) if group or 4 in kinds else ()
+        expected = transforms(suite, groups, 5 in kinds)
+        if not chosen and kinds == {t[0] for t in expected} and set(expected) <= set(fields):
+            chosen = num, spi, groups, 5 in kinds
+    require(chosen)
+    return chosen
 
 
 def notify(kind, data=b''):
@@ -161,13 +188,14 @@ def split(data, *lengths):
 
 
 class Keys:
-    def __init__(self, spis, ni, nr, shared, suite):
+    def __init__(self, spis, ni, nr, shared, suite, *, previous=None):
+        self.suite = suite
         self.spis, self.ni, self.nr = spis, ni, nr
         self.digest = 'sha256' if suite[3] == 5 else 'sha1'
         n = hashlib.new(self.digest).digest_size
         self.tag = 16 if n == 32 else 12
         sizes = (n, n, n, 16, 16, n, n)
-        seed = self.prf(ni+nr, shared)
+        seed = previous.prf(previous.sk_d, shared+ni+nr) if previous else self.prf(ni+nr, shared)
         material = expand(seed, ni+nr+spis, sum(sizes), self.digest)
         self.sk_d, ai, ar, ei, er, pi, pr = split(material, *sizes)
         self.integrity, self.cipher, self.auth = (ai, ar), (ei, er), (pi, pr)
@@ -214,12 +242,16 @@ class Keys:
             return None
         return parse(fragments[1][0], b''.join(fragments[i][1] for i in range(1, count+1)))
 
-    def child(self, incoming, outgoing, suite):
+    def child(self, incoming, outgoing, suite, *, peer_seed=None):
         mode, bits, integrity = suite
         n = bits // 8 + (4 if mode == 20 else 0)
         m = {0: 0, 12: 32, 2: 20}[integrity]
-        material = expand(self.sk_d, self.ni+self.nr, (n+m)*2, self.digest)
+        seed = self.ni+self.nr if peer_seed is None else peer_seed
+        material = expand(self.sk_d, seed, (n+m)*2, self.digest)
         ei, ai, er, ar = split(material, n, m, n, m)
+        if peer_seed is not None:
+            # The ePDG initiated CREATE_CHILD_SA, so its outbound material comes first.
+            ei, ai, er, ar = er, ar, ei, ai
         name = 'sha1' if integrity == 2 else 'sha256'
         return Esp(outgoing, ei, ai, name), Esp(incoming, er, ar, name)
 
@@ -245,7 +277,35 @@ def gateway_usage(policy, certificate, usage):
         raise ValueError('Certificate not valid for an ePDG.')
 
 
-def verify_gateway(items, signed, host):
+def gateway_roots(host, ca_dir, trace):
+    """A provisioned PLMN bundle replaces system trust only for that home ePDG."""
+    if ca_dir is None:
+        return system_roots()
+    match = re.fullmatch(r'epdg\.epc\.(mnc[0-9]{3}\.mcc[0-9]{3})\.pub\.3gppnetwork\.org', host)
+    require(match and ca_dir.is_absolute() and ca_dir.is_dir(), 'Invalid IMS CA directory or home ePDG name.')
+    path = ca_dir / (match[1] + '.pem')
+    try:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            return system_roots()
+        require(not path.is_symlink() and path.is_file(), 'Invalid operator CA file.')
+        with path.open('rb') as pem:
+            data = pem.read(262145)
+        if len(data) > 262144 or b'PRIVATE KEY' in data:
+            raise ValueError
+        certs = x509.load_pem_x509_certificates(data)
+        if not certs or not all(c.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+                                for c in certs):
+            raise ValueError
+        store = Store(certs)
+    except (OSError, ValueError, x509.ExtensionNotFound):
+        raise ProtocolError('Cannot load the operator CA certificates for this PLMN.') from None
+    trace.event('operator_ca')
+    return store
+
+
+def verify_gateway(items, signed, host, ca_dir=None, trace=None):
     """Authenticate the home ePDG *before* any EAP request reaches a card."""
     certs = items.get(CERT, [])
     require(1 <= len(certs) <= 8 and all(c[:1] == b'\x04' for c in certs),
@@ -253,7 +313,7 @@ def verify_gateway(items, signed, host):
     leaf, *rest = [x509.load_der_x509_certificate(c[1:]) for c in certs]
     ee = ExtensionPolicy.webpki_defaults_ee().may_be_present(
         x509.ExtendedKeyUsage, Criticality.AGNOSTIC, gateway_usage)
-    builder = PolicyBuilder().store(system_roots()).extension_policies(
+    builder = PolicyBuilder().store(gateway_roots(host, ca_dir, trace or Trace())).extension_policies(
         ca_policy=ExtensionPolicy.webpki_defaults_ca(), ee_policy=ee)
     verifier = builder.build_server_verifier(x509.DNSName(host))
     verifier.verify(leaf, rest)
@@ -312,10 +372,46 @@ def allows(selector, ip):
     require(ok and not left, 'The ePDG traffic selectors exclude the IMS endpoint.')
 
 
+IKE_DELETE = b'\1\0\0\0'
+INITIATOR, RESPONSE = 0x08, 0x20
+
+
+def sender_flags(side):
+    return INITIATOR if side == 0 else 0
+
+
+@dataclass(repr=False)
+class RetiringIke:
+    """One old SA for retransmission of the response and for protected teardown."""
+    keys: Keys | None
+    side: int
+    mid: int
+    cached: tuple[bytes, bytes]
+    until: float
+
+    def reply(self, raw):
+        if raw == self.cached[0]:
+            return self.cached[1]
+        if self.keys is None or raw[:16] != self.keys.spis:
+            return None
+        if header(raw)[1:] != (INFO, sender_flags(1-self.side), self.mid):
+            return None
+        if self.keys.unprotect(1-self.side, raw) != {DELETE: [IKE_DELETE]}:
+            return None
+        answer = self.keys.protect(self.side, INFO, RESPONSE | sender_flags(self.side), self.mid, [])
+        self.cached = raw, answer
+        self.keys = None
+        return answer
+
+
 class Ike:
-    def __init__(self, link, trace=None):
+    def __init__(self, link, trace=None, *, ca_dir=None):
         self.trace = trace or Trace()
+        self.ca_dir = ca_dir
         self.link = link
+        self.side = 0  # Index in Keys. The initiator of an IKE rekey becomes side 0.
+        self.packets = None
+        self.retired = None
         self.outgoing = 1
         self.incoming = 0
         self.cached = None
@@ -323,17 +419,20 @@ class Ike:
 
     def initialize(self):
         spis = token_bytes(8) + bytes(8)
-        private = GROUP.generate_private_key()
-        public = private.public_key().public_numbers().y.to_bytes(256)
+        ke = KeyExchange(GROUPS[0])
+        tried = {ke.group}
         ni = token_bytes(32)
 
         def nat(address):
             return hashlib.sha1(spis + IPv4Address(address[0]).packed + address[1].to_bytes(2)).digest()
 
-        items = [(SA, offers()), (KE, pack('!HH', 14, 0) + public), (NONCE, ni),
-                 notify(16388, nat(self.link.local)), notify(16389, nat(self.link.remote)),
-                 notify(16430), notify(16431, bytes.fromhex('000200030004'))]
-        for attempt in range(2):
+        cookie = None
+        while True:
+            items = [(SA, offers()), (KE, ke.payload), (NONCE, ni),
+                     notify(16388, nat(self.link.local)), notify(16389, nat(self.link.remote)),
+                     notify(16430), notify(16431, bytes.fromhex('000200030004'))]
+            if cookie is not None:
+                items.insert(0, notify(16390, cookie))
             self.init = message(spis, INIT, 8, 0, items)
             self.trace.event('init')
             self.response = self.link.request(self.init)
@@ -341,24 +440,31 @@ class Ike:
             require(self.response[:8] == spis[:8] and (exchange, flags, mid) == (INIT, 32, 0))
             parsed = parse(kind, self.response[28:])
             self.trace.event('init_reply')
-            cookie = dict(notices(parsed, self.trace, 'IKE_SA_INIT')).get(16390)
-            if cookie is None:
+            # RFC 7296 section 2.7. Keep the complete offer and try each supported KE at most once.
+            if set(parsed) == {NOTIFY} and len(parsed[NOTIFY]) == 1:
+                hint = one(parsed, NOTIFY)
+                if hint[:4] == pack('!HH', 0, 17) and len(hint) == 6:
+                    self.trace.notify('IKE_SA_INIT', 17)
+                    group = int.from_bytes(hint[4:])
+                    require(group in GROUPS and group not in tried, 'Invalid or repeated ePDG key exchange group.')
+                    tried.add(group)
+                    ke = KeyExchange(group)
+                    continue
+            challenge = dict(notices(parsed, self.trace, 'IKE_SA_INIT')).get(16390)
+            if challenge is None:
                 break
-            require(not attempt and 1 <= len(cookie) <= 64)
-            items.insert(0, notify(16390, cookie))
+            require(cookie is None and 1 <= len(challenge) <= 64)
+            cookie = challenge
         require(self.response[8:16] != bytes(8))
-        _, suite = selected(one(parsed, SA))
-        self.trace.ike_suite(suite)
-        ke, nr = one(parsed, KE), one(parsed, NONCE)
-        require(len(ke) == 260 and ke[:2] == b'\0\x0e' and 16 <= len(nr) <= 256)
-        params = GROUP.parameter_numbers()
-        y = int.from_bytes(ke[4:])
-        require(1 < y < params.p - 1)
-        shared = private.exchange(dh.DHPublicNumbers(y, params).public_key())
+        _, suite = selected(one(parsed, SA), group=ke.group)
+        self.trace.ike_suite(suite, ke.group)
+        nr = one(parsed, NONCE)
+        require(16 <= len(nr) <= 256)
+        shared = ke.shared(one(parsed, KE))
         self.keys = Keys(self.response[:16], ni, nr, shared, suite)
         self.trace.event('ike_keys')
         self.link.natt()
-        self.trace.event('natt')
+        self.trace.natt(self.link.local[1])
 
     def exchange(self, items):
         mid = self.outgoing
@@ -388,7 +494,7 @@ class Ike:
         reply = self.exchange([(IDI, identity), (IDR, b'\x02\0\0\0ims'), (CERTREQ, b'\x04'),
                                (SA, offers(incoming.to_bytes(4))), (TSI, ANY), (TSR, ANY), (CP, cp)])
         signed = self.keys.signed(1, self.response, one(reply, IDR))
-        verify_gateway(reply, signed, profile.host)
+        verify_gateway(reply, signed, profile.host, self.ca_dir, self.trace)
         self.trace.event('verified')
         stage('aka')
         peer = Peer(profile, card, self.trace)
@@ -415,47 +521,161 @@ class Ike:
         allows(one(reply, TSI), local)
         allows(one(reply, TSR), proxy)
         self.probe_at = monotonic() + 60
-        packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite))
+        self.esp_suite = suite
+        self.selectors = one(reply, TSR), one(reply, TSI)  # Order for an ePDG-initiated exchange.
+        self.packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite))
         self.trace.tunnel(suite, local, proxy)
-        return packets
+        return self.packets
+
+    def expire_old(self):
+        if self.retired and monotonic() >= self.retired.until:
+            self.retired = None
+        if self.packets:
+            self.packets.expire()
 
     def check_peer(self):
+        self.expire_old()
         if monotonic() < self.probe_at:
             return
         require(self.pending_probe is None, 'The ePDG stopped answering protected liveness checks.')
         self.pending_probe = self.outgoing
         self.outgoing += 1
-        self.link.send_ike(self.keys.protect(0, INFO, 8, self.pending_probe, []))
+        self.link.send_ike(self.keys.protect(self.side, INFO, sender_flags(self.side), self.pending_probe, []))
         self.probe_at = monotonic() + 15
 
+    def rekey(self, items):
+        """Prepare new SAs without changing state until the old SA has protected the response."""
+        require(self.packets is not None)
+        rekeys = []
+        for body in items.get(NOTIFY, []):
+            require(len(body) >= 4 and len(body) >= 4 + body[1])
+            kind = int.from_bytes(body[2:4])
+            require(kind >= 16384 and kind != 16391)  # No transport mode for the outer ESP tunnel.
+            if kind == 16393:
+                rekeys.append(body)
+        child = bool(rekeys)
+        if child:
+            require(len(rekeys) == 1 and len(rekeys[0]) == 8 and rekeys[0][:2] == b'\3\4')
+            if int.from_bytes(rekeys[0][4:]) != self.packets.outbound.spi:
+                return [(NOTIFY, pack('!BBH', 3, 4, 44) + rekeys[0][4:])], None
+            if self.packets.previous:
+                return [notify(43)], None
+            if (one(items, TSI), one(items, TSR)) != self.selectors:
+                return [notify(38)], None
+            suite = self.esp_suite
+        else:
+            if TSI in items or TSR in items:
+                return [notify(35)], None  # Additional tunnels are outside this profile.
+            if self.retired and self.retired.keys:
+                return [notify(43)], None
+            require(KE in items)
+            suite = self.keys.suite
+        require(set(items) <= {SA, NONCE, KE, NOTIFY, TSI, TSR})
+        ni, nr = one(items, NONCE), token_bytes(32)
+        require(16 <= len(ni) <= 256)
+        payload = one(items, KE) if KE in items else None
+        group = int.from_bytes(payload[:2]) if payload is not None else 0
+        require(payload is None or group in GROUPS)
+        num, remote, groups, esn = rekey_proposal(one(items, SA), suite, group)
+        if child:
+            outgoing = int.from_bytes(remote)
+            require(outgoing > 255 and outgoing != self.packets.outbound.spi)
+            incoming = randbelow(2**32-256)+256
+            require(incoming != self.packets.inbound.spi)
+            local = incoming.to_bytes(4)
+        else:
+            local = token_bytes(8)
+            require(remote != bytes(8) and local != bytes(8) and remote+local != self.keys.spis)
+        reply = [(SA, proposal(num, local, suite, groups=groups, esn=esn)), (NONCE, nr)]
+        shared = b''
+        if payload is not None:
+            ke = KeyExchange(group)
+            shared = ke.shared(payload)
+            reply.append((KE, ke.payload))
+        if child:
+            reply.extend(zip((TSI, TSR), self.selectors))
+            return reply, self.keys.child(incoming, outgoing, suite, peer_seed=shared+ni+nr)
+        return reply, Keys(remote+local, ni, nr, shared, suite, previous=self.keys)
+
+    def deletion(self, body):
+        if body == IKE_DELETE:
+            return [], True
+        if not self.packets or len(body) < 8 or body[:2] != b'\3\4' or len(body) != 4+4*int.from_bytes(body[2:4]):
+            return [notify(7)], False
+        # The sender names its inbound SPI. Return ours for each matching pair.
+        removed = []
+        close = False
+        for start in range(4, len(body), 4):
+            spi = int.from_bytes(body[start:start+4])
+            if spi == self.packets.outbound.spi:
+                if not close:
+                    removed.append(self.packets.inbound.spi)
+                close = True
+            elif old := self.packets.delete_old(spi):
+                removed.append(old)
+        if not removed:
+            return [], False
+        return [(DELETE, pack('!BBH', 3, 4, len(removed)) + b''.join(n.to_bytes(4) for n in removed))], close
+
     def control(self, data):
-        _, exchange, flags, mid = header(data)
-        if flags == 32 and exchange == INFO and mid == self.pending_probe and data[:16] == self.keys.spis:
-            reply = self.keys.unprotect(1, data)
-            notices(reply, self.trace, 'INFORMATIONAL')
-            self.pending_probe = None
-            self.probe_at = monotonic() + 60
+        self.expire_old()
+        try:
+            _, exchange, flags, mid = header(data)
+            if data[:16] != self.keys.spis:
+                if self.retired and (answer := self.retired.reply(data)):
+                    self.link.send_ike(answer)
+                return
+            peer_flags = sender_flags(1-self.side)
+            probe = flags == (RESPONSE | peer_flags) and exchange == INFO and mid == self.pending_probe
+            if not probe:
+                if self.cached and data == self.cached[0]:
+                    self.link.send_ike(self.cached[1])
+                    return
+                if flags != peer_flags or mid != self.incoming or exchange not in (INFO, CREATE_CHILD_SA):
+                    return
+            items = self.keys.unprotect(1-self.side, data)
+        except (ProtocolError, ValueError):
+            # Invalid traffic must not cancel a probe, advance a window or change either SA.
             return
-        if flags != 0 or data[:16] != self.keys.spis:
-            return
-        if mid == self.incoming-1 and self.cached:
-            self.link.send_ike(self.cached)
-            return
-        if mid != self.incoming:
-            return
-        items = self.keys.unprotect(1, data)
-        require(exchange == INFO, 'The ePDG requested an unsupported SA update.')
-        self.incoming += 1
         self.probe_at = monotonic() + 60
         self.pending_probe = None
-        self.cached = self.keys.protect(0, INFO, 40, mid, [])
-        self.link.send_ike(self.cached)
-        notices(items, self.trace, 'INFORMATIONAL')
-        if DELETE in items:
+        if probe:
+            notices(items, self.trace, 'INFORMATIONAL')
+            return
+        reply, replacement, close = [], None, False
+        if exchange == CREATE_CHILD_SA:
+            try:
+                reply, replacement = self.rekey(items)
+            except (ProtocolError, ValueError):
+                reply = [notify(14)]
+            if replacement is None:
+                self.trace.notify('CREATE_CHILD_SA', int.from_bytes(reply[0][1][2:4]))
+        else:
+            notices(items, self.trace, 'INFORMATIONAL')
+            if DELETE in items:
+                reply, close = self.deletion(one(items, DELETE))
+
+        answer = self.keys.protect(self.side, exchange, RESPONSE | sender_flags(self.side), mid, reply)
+        self.link.send_ike(answer)
+        self.incoming += 1
+        self.cached = data, answer
+        if isinstance(replacement, Keys):
+            self.retired = RetiringIke(self.keys, self.side, self.incoming, self.cached, monotonic()+60)
+            self.keys, self.side = replacement, 1
+            self.incoming = self.outgoing = 0
+            self.cached = None
+            self.trace.event('ike_rekey')
+        elif replacement:
+            self.packets.replace(*replacement)
+            self.trace.event('child_rekey')
+        elif close:
             self.trace.event('peer_close')
+            if items[DELETE] == [IKE_DELETE]:
+                self.keys = None
             raise ProtocolError('The ePDG closed the tunnel.')
 
     def close(self):
-        if hasattr(self, 'keys'):
-            self.link.send_ike(self.keys.protect(0, INFO, 8, self.outgoing, [(DELETE, b'\1\0\0\0')]))
+        if getattr(self, 'keys', None):
+            self.link.send_ike(self.keys.protect(self.side, INFO, sender_flags(self.side), self.outgoing,
+                                                [(DELETE, IKE_DELETE)]))
             self.trace.event('delete')

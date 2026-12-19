@@ -1,6 +1,8 @@
 # Development stage status
 
-Schema 68 keeps all [IMS log](VOWIFI_EN.md#ims-log) events until SIM release. HTTPS administrators can inspect registration stages, verification results, IKEv2 Notify codes and SIP responses. **VoWiFi lines** shows 100 events per page and provides a complete TXT download. The upgrade keeps all events that schema 67 retained.
+The [IMS worker](VOWIFI_EN.md#protocol-scope-and-acceptance) answers ePDG requests to rekey the IKE SA and the ESP Child SA. It supports ECP groups 19 and 20, MODP group 14 and optional CA certificates for each home PLMN. The installer warns if the SoftSIM worker is inactive. Live operator acceptance remains open.
+
+Schema 68 keeps all [IMS log](VOWIFI_EN.md#ims-log) events until SIM release by default. Administrators can enable daily cleanup by age. HTTPS administrators can inspect registration stages, verification results, IKEv2 Notify codes and SIP responses. **VoWiFi lines** shows 100 events per page and provides a complete TXT download. The upgrade keeps all events that schema 67 retained.
 
 Schema 66 adds **VoWiFi line** to **SIM bindings → Assign SIM**. A new assignment creates a line and requests [IMS registration](VOWIFI_EN.md#register-and-disconnect). The server waits for the source and worker. The operator must confirm registration. A previously idle line stays idle after the upgrade.
 

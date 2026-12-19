@@ -2042,3 +2042,20 @@ The [API](../../goipcontrol/vowifi.py) reads 100 events per page. A separate TXT
 * `npm ci`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the empty state, earlier and later pages, mobile layout and a 307-event download from an intermediate page.
 
 The tests used local fixtures. There was no VPS update or live operator registration. Monitor database disk space during long assignments.
+
+## VoWiFi rekey and operator trust
+
+R4-1, R4-2, R4-4, R4-5, R4-6 and R4-7. SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 68 stays in use.
+
+* [IKEv2](../../goipcore/ims/ike.py) answers authenticated CREATE_CHILD_SA requests. It uses the old IKE SA to protect the reply. The new IKE SA starts with empty message windows and the correct sender roles. [ESP](../../goipcore/ims/esp.py) keeps separate replay windows for the new and retiring SAs. [Peer tests](../../tests/test_ims_rekey.py) cover duplicate requests, protected deletion, key exchange errors, changed selectors and a SIP refresh through the replacement Child SA. A separate synthetic run completed 12 successive IKE rekeys and SIP refreshes with one initial IKE_SA_INIT.
+* The [key exchange implementation](../../goipcore/ims/key_exchange.py) prefers group 19. [Protocol tests](../../tests/test_ims.py) cover groups 19, 20 and 14, bounds on INVALID_KE_PAYLOAD, trust isolation by home PLMN, hostname checks and NAT-T ports. The [operator guide](../VOWIFI_EN.md#operator-ca-certificates) specifies the file names and trust policy.
+* The [daily cleanup job](../../goipcontrol/device_connections.py) applies the platform retention period to IMS only when enabled. The [API](../../goipcontrol/vowifi.py) preserves sequence numbers. [PostgreSQL tests](../../tests_postgres/test_vowifi.py) cover paging, export and later appends. A separate local check held the line lock and verified that cleanup skipped the line. After release of the lock, cleanup removed 50,000 expired events. The log retained 101 events. The page cursors and TXT matched.
+* The [installer test](../../tests/test_device_networks.py) simulates an unavailable SoftSIM service and a failed platform target. Only the target failure stops startup. The existing checks for core services and readiness still apply.
+
+The tests use synthetic peers. They provide no evidence of operator acceptance. Check rekey timing, CA provisioning, selectors and UDP port requirements on an authorized network. The worker does not initiate rekey or restart registration after an active tunnel closes. It does not retry AKA, certificate failures or uncertain operations.
+
+Verification on Python 3.12 and PostgreSQL 17
+
+* `python3 tools/check_dev.py` passed 271 application tests and 60 reference tests. `python3 tools/build_openapi.py --check` verified 158 paths and 207 operations. `bash -n deploy/install-native.sh` and `uv build --wheel --offline` passed. The wheel contains the IMS key exchange module.
+* `PYTHONPATH=tests_postgres:. python -m unittest -v tests.test_ims tests.test_ims_rekey tests.test_device_networks test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_inventory_jobs test_sim_control test_telegram_sms` passed 124 tests in a dedicated database. The first run shared a database with UI tests. The Telegram inventory test could not acquire the database advisory lock in that run. It passed in isolation without changes to the lock or the test.
+* `npm ci --offline`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` in Chromium passed. The [browser fixture](../../tools/english_ui_fixture.py) starts at event 501. The [browser test](../../tools/test_noc_browser.mjs) checked the page controls and all 307 retained events in the TXT file.

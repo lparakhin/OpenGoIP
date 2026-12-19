@@ -1,9 +1,11 @@
-"""Synthetic ePDG and registrar. No sockets, files, real subscribers or external clients."""
+"""Synthetic ePDG and registrar. No real subscribers or external clients."""
 
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from ipaddress import IPv4Address
+from pathlib import Path
 from secrets import token_bytes
+from tempfile import TemporaryDirectory
 import hashlib
 import hmac
 import unittest
@@ -12,7 +14,7 @@ from unittest.mock import patch
 from cryptography import x509
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import dh, padding, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.x509.verification import Store, VerificationError
 
 from goipcore.ims import ProtocolError, eap, ike, sip
@@ -28,7 +30,7 @@ SIM = Vector(RES, CK, IK)
 LOCAL, PROXY = IPv4Address('10.0.0.2'), IPv4Address('10.0.0.3')
 
 
-def certificates():
+def certificates(ca_file=None):
     key = rsa.generate_private_key(65537, 2048)
     now = datetime.now(timezone.utc)
     name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, 'Test root')])
@@ -44,6 +46,8 @@ def certificates():
             .add_extension(x509.SubjectAlternativeName([x509.DNSName(PROFILE.host)]), True)
             .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(key.public_key()), False)
             .add_extension(x509.BasicConstraints(False, None), True).sign(key, hashes.SHA256()))
+    if ca_file:
+        ca_file.write_bytes(ca.public_bytes(serialization.Encoding.PEM))
     return Store([ca]), signing, leaf.public_bytes(serialization.Encoding.DER)
 
 
@@ -76,9 +80,11 @@ class Network:
     local = ('192.0.2.1', 50333)
     remote = ('192.0.2.2', 500)
 
-    def __init__(self, case):
+    def __init__(self, case, *, group=19, ca_file=None):
         self.case = case
-        self.roots, self.sign, self.cert = certificates()
+        self.group = group
+        self.offered = []
+        self.roots, self.sign, self.cert = certificates(ca_file)
         self.pending = []
         self.requests = []
         self.mode = 'init'
@@ -107,14 +113,26 @@ class Network:
             parsed = ike.parse(kind, raw[28:])
             self.req = raw
             ni, nr = ike.one(parsed, ike.NONCE), token_bytes(32)
-            sk = ike.GROUP.generate_private_key()
-            y = int.from_bytes(ike.one(parsed, ike.KE)[4:])
-            peer = dh.DHPublicNumbers(y, ike.GROUP.parameter_numbers()).public_key()
+            payload = ike.one(parsed, ike.KE)
+            self.offered.append(int.from_bytes(payload[:2]))
+            self.case.assertEqual(ike.one(parsed, ike.SA), ike.offers())
+            if self.group != self.offered[-1]:
+                return ike.message(raw[:8]+bytes(8), 34, 32, 0, [ike.notify(17, self.group.to_bytes(2))])
+            if self.group == 14:
+                ke = ike.KeyExchange(14)
+                shared, response = ke.shared(payload), ke.payload
+            else:
+                curve = ec.SECP256R1() if self.group == 19 else ec.SECP384R1()
+                sk = ec.generate_private_key(curve)
+                peer = ec.EllipticCurvePublicKey.from_encoded_point(curve, b'\x04'+payload[4:])
+                shared = sk.exchange(ec.ECDH(), peer)
+                response = payload[:4] + sk.public_key().public_bytes(
+                    serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)[1:]
             spis = raw[:8] + token_bytes(8)
-            self.derived = ike.Keys(spis, ni, nr, sk.exchange(peer), ike.IKE[0])
+            self.derived = ike.Keys(spis, ni, nr, shared, ike.IKE[0])
             self.resp = ike.message(spis, 34, 32, 0, [
-                (33, ike.proposal(1, b'', ike.IKE[0])),
-                (34, b'\0\x0e\0\0' + sk.public_key().public_numbers().y.to_bytes(256)), (40, nr)])
+                (33, ike.proposal(1, b'', ike.IKE[0], groups=(self.group,))),
+                (34, response), (40, nr)])
             return self.resp
         self.case.assertEqual(self.mode, 'natt')
         k = self.derived
@@ -188,6 +206,53 @@ class Network:
 
 
 class NativeTests(unittest.TestCase):
+    def test_operator_ca_is_private_to_one_plmn_and_cannot_bypass_hostname(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / (PROFILE.plmn + '.pem')
+            network = Network(self, ca_file=path)
+            trace = Trace(1)
+            with patch.object(ike, 'system_roots', side_effect=AssertionError):
+                ike.Ike(network, trace, ca_dir=path.parent).connect(PROFILE, LabCard(), lambda _: None)
+            self.assertIn('CA bundle', str(trace.events))
+            other = PROFILE.host.replace('mnc001', 'mnc123')
+            with patch.object(ike, 'system_roots', return_value=network.roots) as roots:
+                ike.gateway_roots(other, path.parent, trace)
+                roots.assert_called_once()
+                path.rename(path.parent / 'mnc123.mcc001.pem')
+                with self.assertRaises(VerificationError):
+                    ike.verify_gateway({ike.CERT: [b'\x04'+network.cert]}, network.signed, other, path.parent)
+                for bad in [b'', b'not a CA', x509.load_der_x509_certificate(network.cert).public_bytes(
+                        serialization.Encoding.PEM)]:
+                    path.write_bytes(bad)
+                    with self.assertRaisesRegex(ProtocolError, 'operator CA'):
+                        ike.gateway_roots(PROFILE.host, path.parent, trace)
+                roots.assert_called_once()
+
+    def test_supported_groups_and_bounded_invalid_ke(self):
+        for group in (19, 20, 14):
+            with self.subTest(group=group):
+                network = Network(self, group=group)
+                trace = Trace(1)
+                client = ike.Ike(network, trace)
+                client.initialize()
+                self.assertEqual(network.offered, [19] if group == 19 else [19, group])
+                self.assertEqual(client.keys.integrity, network.derived.integrity)
+                self.assertIn(f'DH group {group}.', str(trace.events))
+                self.assertIn('50333 and ePDG port 4500', str(trace.events))
+        network = Network(self, group=1)
+        with self.assertRaisesRegex(ProtocolError, 'group'):
+            ike.Ike(network).initialize()
+        self.assertEqual(network.offered, [19])
+        def invalid(raw):
+            new = 20 if len(calls) == 0 else 19
+            calls.append(new)
+            return ike.message(raw[:16], 34, 32, 0, [ike.notify(17, new.to_bytes(2))])
+        calls = []
+        network.request = invalid
+        with self.assertRaisesRegex(ProtocolError, 'repeated'):
+            ike.Ike(network).initialize()
+        self.assertEqual(calls, [20, 19])
+
     def test_tunnel_registration_refresh_and_disconnect(self):
         network = Network(self)
         client = ike.Ike(network)

@@ -81,7 +81,8 @@ def ready_workers(db):
 def log_snapshot(db, user, ident):
     require_admin(user)
     row = db.execute(f"SELECT CASE WHEN {EXPIRED} THEN 'unknown' ELSE state END AS state,generation,"
-                     "COALESCE((SELECT max(seq) FROM vowifi_ims_events WHERE line_id=l.id),0) AS total "
+                     "COALESCE((SELECT min(seq)-1 FROM vowifi_ims_events WHERE line_id=l.id),0) AS skipped,"
+                     "COALESCE((SELECT max(seq) FROM vowifi_ims_events WHERE line_id=l.id),0) AS last_seq "
                      "FROM vowifi_lines l WHERE id=? AND sim_id IS NOT NULL", (ident,)).fetchone()
     if not row:
         raise APIError(404, 'VoWiFi assignment not found.')
@@ -96,23 +97,23 @@ def read_log(db, user, ident, query):
     with db.raw.transaction():
         db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
         snapshot = log_snapshot(db, user, ident)
-        total = snapshot['total']
+        skipped, end = snapshot['skipped'], snapshot['last_seq']
         if query:
             value = next(iter(query.values()))
             if (set(query) not in ({'before'}, {'after'}) or len(value) > 19 or not value.isascii()
-                    or not value.isdecimal() or not 1 <= int(value) <= total):
-                raise APIError(422, 'Use one event number from this log with before or after.')
+                    or not value.isdecimal() or not skipped < int(value) <= end):
+                raise APIError(422, 'Use an event number from the current log. Refresh to see the latest events.')
         if 'after' in query:
             first = int(query['after']) + 1
-            last = min(total, first + LOG_PAGE_SIZE - 1)
+            last = min(end, first + LOG_PAGE_SIZE - 1)
         else:
-            last = int(query['before']) - 1 if query else total
-            first = max(1, last - LOG_PAGE_SIZE + 1)
+            last = int(query['before']) - 1 if query else end
+            first = max(skipped + 1, last - LOG_PAGE_SIZE + 1)
         items = [dict(row, at=log_time(row['at'])) for row in db.execute(
             'SELECT at,attempt,stage,detail FROM vowifi_ims_events '
             'WHERE line_id=? AND seq BETWEEN ? AND ? ORDER BY seq', (ident, first, last))]
-        return dict(state=snapshot['state'], total=total, first=first if items else 0,
-                    last=last if items else 0, items=items)
+        return dict(state=snapshot['state'], total=end-skipped, skipped=skipped,
+                    first=first if items else 0, last=last if items else 0, items=items)
 
 
 def log_text(settings, ident, snapshot):
@@ -120,7 +121,7 @@ def log_text(settings, ident, snapshot):
     with Connection(settings) as db, db.raw.transaction(), db.raw.cursor(name='ims_export') as rows:
         rows.execute('SELECT at,attempt,stage,detail FROM vowifi_ims_events '
                      'WHERE line_id=%s AND seq<=%s AND attempt<=%s ORDER BY seq',
-                     (ident, snapshot['total'], snapshot['generation']))
+                     (ident, snapshot['last_seq'], snapshot['generation']))
         yield f"OpenGoIP · IMS Log\nStatus: {snapshot['state'].capitalize()}\nUTC | Run | Stage | Event\n"
         while batch := rows.fetchmany(500):
             yield ''.join(f"{log_time(e['at'])} | {e['attempt']} | {e['stage']} | {e['detail']}\n" for e in batch)

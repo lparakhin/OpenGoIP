@@ -44,6 +44,7 @@ class Access:
 
     def natt(self):
         self.sock.connect((self.remote[0], 4500))
+        self.local = self.sock.getsockname()
         self.marker = EMPTY
         self.keepalive = monotonic() + 18
 

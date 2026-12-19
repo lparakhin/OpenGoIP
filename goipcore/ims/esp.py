@@ -4,6 +4,7 @@ import hmac
 from ipaddress import IPv4Address
 from secrets import token_bytes
 from struct import pack, unpack, unpack_from
+from time import monotonic
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -106,8 +107,28 @@ class Packets:
         self.local, self.proxy = local, proxy
         self.outbound, self.inbound = outbound, inbound
         self.fragments = {}
+        self.previous = None
+
+    def replace(self, outbound, inbound):
+        # RFC 7296 section 2.8. The initiator can still be waiting for our reply.
+        self.previous = (self.outbound, self.inbound)
+        self.prefer_old = True
+        self.retire_at = monotonic() + 60
+        self.outbound, self.inbound = outbound, inbound
+
+    def expire(self):
+        if self.previous and monotonic() >= self.retire_at:
+            self.previous = None
+
+    def delete_old(self, spi):
+        if self.previous and self.previous[0].spi == spi:
+            incoming = self.previous[1].spi
+            self.previous = None
+            return incoming
 
     def send(self, data, sport, dport, security=None):
+        self.expire()
+        outbound = self.previous[0] if self.previous and self.prefer_old else self.outbound
         body = udp(self.local, self.proxy, sport, dport, data)
         if security:
             body = security.seal(17, body)
@@ -116,10 +137,16 @@ class Packets:
         for start in range(0, len(body), 1120):
             flags = start // 8 | (8192 if start+1120 < len(body) else 0)
             packet = ipv4(self.local, self.proxy, 50 if security else 17, body[start:start+1120], ident, flags)
-            yield self.outbound.seal(4, packet)
+            yield outbound.seal(4, packet)
 
     def receive(self, data, security=None):
-        protocol, ip = self.inbound.open(data)
+        self.expire()
+        inbound = self.inbound
+        if self.previous and int.from_bytes(data[:4]) == self.previous[1].spi:
+            inbound = self.previous[1]
+        protocol, ip = inbound.open(data)
+        if inbound is self.inbound:
+            self.prefer_old = False
         require(protocol == 4 and len(ip) >= 20 and ip[0] == 0x45 and checksum(ip[:20]) == 0)
         require(int.from_bytes(ip[2:4]) == len(ip) and IPv4Address(ip[12:16]) == self.proxy
                 and IPv4Address(ip[16:20]) == self.local and ip[9] == (50 if security else 17))
@@ -127,7 +154,7 @@ class Packets:
         data = ip[20:]
         if flags & 0x3fff:
             require(len(data) > 0 and (not flags & 8192 or len(data) % 8 == 0))
-            ident = ip[4:6] + ip[9:10]
+            ident = (inbound.spi, ip[4:6], ip[9])
             if len(self.fragments) >= 8 and ident not in self.fragments:
                 del self.fragments[next(iter(self.fragments))]
             chunks = self.fragments.setdefault(ident, {})

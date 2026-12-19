@@ -147,7 +147,7 @@ class Registration:
         self.stage('ike')
         with Access(profile.host, self.heartbeat, trace) as link:
             trace.endpoint(link.remote[0])
-            ike = Ike(link, trace)
+            ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir)
             sip = None
             try:
                 packets = ike.connect(profile, uicc, self.stage)

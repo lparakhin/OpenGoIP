@@ -30,7 +30,9 @@ EVENTS = {
     'init_reply': ('IKE_SA_INIT', 'Received response.'),
     'ike_keys': ('IKE_SA_INIT', 'Derived the IKE session keys.'),
     'ike_invalid': ('IKE_AUTH', 'The protected reply failed an integrity or format check.'),
-    'natt': ('IKEv2', 'Use UDP port 4500.'),
+    'operator_ca': ('IKE_AUTH', 'Use the CA bundle for the home PLMN.'),
+    'ike_rekey': ('CREATE_CHILD_SA', 'Replaced the IKE SA. The ESP tunnel stays active.'),
+    'child_rekey': ('CREATE_CHILD_SA', 'Replaced the ESP tunnel SAs.'),
     'verified': ('IKE_AUTH', 'Verified the ePDG certificate and signature.'),
     'trust_error': ('IKE_AUTH', 'Cannot verify the ePDG certificate or signature.'),
     'eap_ok': ('EAP', 'Accepted EAP Success.'),
@@ -94,9 +96,12 @@ class Trace:
     def notify(self, stage, code):
         self._record(stage, notify_label(code))
 
-    def ike_suite(self, suite):
+    def natt(self, port):
+        self._record('IKEv2', f'NAT-T uses local UDP port {port:d} and ePDG port 4500.')
+
+    def ike_suite(self, suite, group):
         algorithms = 'SHA-256' if suite[2] == 12 else 'SHA-1'
-        self._record('IKE_SA_INIT', f'AES-CBC-128, HMAC and PRF with {algorithms}, DH group 14.')
+        self._record('IKE_SA_INIT', f'AES-CBC-128, HMAC and PRF with {algorithms}, DH group {group:d}.')
 
     def auth(self, mid, reply=False):
         self._record('IKE_AUTH', f'{"Verified integrity of response" if reply else "Send request"} {mid}.')

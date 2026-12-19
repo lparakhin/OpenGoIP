@@ -403,9 +403,11 @@ PY
     /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp initialize-startup "$pptp_preference"
     systemctl enable opengoip-pptp.service opengoip-pptp-control.socket opengoip-pptp-sync.timer
 fi
-systemctl enable opengoip-vowifi.service
+systemctl enable opengoip-vowifi.service ||
+    printf '%s\n' 'Warning: could not enable opengoip-vowifi.service.' >&2
 systemctl enable --now opengoip.target
-systemctl is-active --quiet opengoip-vowifi.service || fail 'Check journalctl -u opengoip-vowifi.service.'
+systemctl is-active --quiet opengoip-vowifi.service ||
+    printf '%s\n' 'Warning: the VoWiFi worker is inactive. Check journalctl -u opengoip-vowifi.service.' >&2
 
 if [[ $with_pptp == true ]]; then
     GOIP_SERVER_IPV4="$server_ip" /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp report listener ||

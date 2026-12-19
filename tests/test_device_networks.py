@@ -9,6 +9,19 @@ from goipcontrol.device_networks import DeviceNetworks, install_networks, listen
 
 
 class ListenerNetworkTests(unittest.TestCase):
+    def test_only_the_vowifi_worker_is_optional_at_startup(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / 'deploy/install-native.sh').read_text()
+        start = script.index('systemctl enable opengoip-vowifi.service')
+        block = script[start:script.index('\n\n', start)]
+        for unit, expected in [('opengoip-vowifi.service', 0), ('opengoip.target', 1)]:
+            mock = 'systemctl() { [[ "$*" != *"' + unit + '"* ]]; }\n'
+            result = subprocess.run(['bash', '-ec', mock + block], text=True, capture_output=True)
+            self.assertEqual(result.returncode, expected)
+            if not expected:
+                self.assertIn('could not enable', result.stderr)
+                self.assertIn('worker is inactive', result.stderr)
+
     def test_configured_networks_are_kept(self):
         self.assertEqual(listener_networks('198.51.100.7', '192.0.2.0/24,203.0.113.9'), '192.0.2.0/24,203.0.113.9')
         self.assertEqual(listener_networks('198.51.100.7', '0.0.0.0/0'), '0.0.0.0/0')
