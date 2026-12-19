@@ -258,10 +258,10 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             raise APIError(405, 'Use GET or POST for SIM Toolkit')
         if match := line_restart.ROUTE.fullmatch(path):
             if request.scope['scheme'] != 'https' or wallboard is not None:
-                raise APIError(403, 'Line restart requires an HTTPS administrator session')
+                raise APIError(403, 'Restart requires an HTTPS administrator session')
             if method != 'POST':
-                raise APIError(405, 'Use POST to restart a line')
-            return integration_response(line_restart.write(db, user, match[1], body,
+                raise APIError(405, 'Use POST to restart a line or slot')
+            return integration_response(line_restart.write(db, user, match[1], match[2], body,
                                                             request.headers.get('idempotency-key')), request_id)
         if match := radio_api.ROUTE.fullmatch(path):
             if request.scope['scheme'] != 'https' or wallboard is not None:

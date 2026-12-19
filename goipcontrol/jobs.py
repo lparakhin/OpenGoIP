@@ -32,6 +32,7 @@ PLAN_FIELDS = (
 
 NATIVE_MODES = ('sms_native', 'sim_native')
 RESTART_PROFILE = 'native-line-restart'
+SLOT_RESTART_PROFILE = 'native-slot-restart'
 RESTART_FIRMWARE = {'GHSFVT-1.1-68-2', 'GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-10',
                     'GHSFVT-1.1-68-11', 'GS-4.01-102', 'GST1610-1.01-70-18'}
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
@@ -108,6 +109,15 @@ def plan_snapshot(db, job, *, mode='simulation'):
             device_id = row(db, 'lines', line_id, actor)['device_id']
         device = row(db, 'devices', device_id, actor)
         profile_id = device['profile_id']
+        if job['kind'] == 'slot.restart':
+            from . import slot_restart
+            if mode != 'sim_native' or actor['role'] != 'admin' or device['kind'] != 'simbank':
+                raise QueueError('Slot restart requires an administrator and a native SIM Bank connection.')
+            card = slot_restart.endpoint(db, subject['id'], exclude=job['id'])
+            if json.loads(job['payload']).get('snapshot') != slot_restart.snapshot(card):
+                raise QueueError('The card or slot connection changed.')
+            return (device_id, SLOT_RESTART_PROFILE, device['site_id'], None, card['sim_id'], card['source_id'],
+                    subject['id'], None, None)
         if job['kind'] == 'line.restart':
             if (mode not in NATIVE_MODES or actor['role'] != 'admin' or device['kind'] != 'gateway'
                     or not device['enabled'] or not 1 <= subject['ordinal'] <= device['capacity']):
@@ -316,7 +326,7 @@ def queue_in_transaction(db, job_id, mode):
         'sms_lab': ('sms.send', 'ussd.start'),
         'sms_native': ('sms.send', 'ussd.start', 'call.dial', 'line.restart', *sms_profiles.AT_JOBS),
         'activity_call_lab': ('activity.call',),
-        'sim_native': (*SIM_NATIVE_OPERATIONS, 'line.restart'),
+        'sim_native': (*SIM_NATIVE_OPERATIONS, 'line.restart', 'slot.restart'),
         **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab'), SIM_NATIVE_OPERATIONS),
     }
     if mode in allowed and job['kind'] not in allowed[mode]:
@@ -431,7 +441,7 @@ class JobQueue:
     def recover(self) -> int:
         with self.connect(self.settings) as db, db.write_transaction():
             for item in db.execute(
-                "SELECT id FROM jobs WHERE kind='line.restart' AND status='queued' "
+                "SELECT id FROM jobs WHERE kind IN ('line.restart','slot.restart') AND status='queued' "
                 "AND created_at::timestamptz < clock_timestamp()-interval '20 seconds'"
             ).fetchall():
                 change_status(db, item['id'], 'failed', 'The restart expired before transmission.')
@@ -441,12 +451,14 @@ class JobQueue:
                 'AND lease_until <= clock_timestamp() ORDER BY lease_until LIMIT 100',
             ).fetchall()
             for attempt in attempts:
-                if attempt['kind'] == 'line.restart':
+                if attempt['kind'] in ('line.restart','slot.restart'):
                     sent = attempt['phase'] == 'dispatching'
                     result = 'unknown' if sent else 'failed'
                     close_attempt(db, attempt['id'], result)
-                    change_status(db, attempt['job_id'], result, 'No startup or reconnection report. Check the line '
-                                  'before you try again.' if sent else 'The restart expired before transmission.')
+                    missing = ('No confirmed answer to reset. Check the slot before you try again.'
+                               if attempt['kind'] == 'slot.restart' else
+                               'No startup or reconnection report. Check the line before you try again.')
+                    change_status(db, attempt['job_id'], result, missing if sent else 'The restart expired before transmission.')
                 elif attempt['phase'] == 'claimed':
                     close_attempt(db, attempt['id'], 'abandoned')
                     change_status(db, attempt['job_id'], 'queued', 'The lease expired before execution')

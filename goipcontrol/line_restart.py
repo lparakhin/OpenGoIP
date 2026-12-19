@@ -16,7 +16,7 @@ from .network_store import fingerprint
 
 
 LOG = logging.getLogger(__name__)
-ROUTE = re.compile(r'/api/v1/lines/([^/]+)/restart')
+ROUTE = re.compile(r'/api/v1/(lines|slots)/([^/]+)/restart')
 ACK = re.compile(rb'(svr_reboot_module) ([1-9][0-9]{0,9}) ok|ERROR ([1-9][0-9]{0,9}) PasswordError')
 ACTIVE = (
     " FROM line_restarts r JOIN jobs j ON j.id=r.job_id JOIN job_attempts a ON a.job_id=j.id "
@@ -78,36 +78,44 @@ def busy(db, line_id, exclude=''):
     ).fetchone()
 
 
-def write(db, user, line_id, body, idem):
+def queue_line(db, actor, line_id):
+    if busy(db, line_id):
+        raise APIError(409, 'A call or another operation is in progress. Try again when the line is idle.')
+    mode, entry = endpoint(db, line_id)
+    if not entry:
+        raise APIError(409, 'No active Remote SIM connection or unique SMS Server endpoint for this line.')
+    ident = job(db, actor, 'line.restart', line_id, {})
+    jobs.queue_in_transaction(db, ident, mode)
+    db.execute('INSERT INTO line_restarts(job_id,generation,destination,native_id) '
+               "VALUES(?,?,?,CASE WHEN ? THEN nextval('sms_lab_native_id') END)",
+               (ident, entry['generation'], destination(entry), mode == 'sms_native'))
+    audit(db, actor, 'line.restart', line_id, mode)
+    return ident
+
+
+def write(db, user, resource, target_id, body, idem):
+    from . import slot_restart
+
     require_admin(user)
     if set(body) != {'confirm'} or body['confirm'] is not True:
-        raise APIError(422, 'Confirm the restart of this line.')
+        raise APIError(422, 'Confirm the restart.')
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
-    scope = f'POST/api/v1/lines/{line_id}/restart'
+    scope = f'POST/api/v1/{resource}/{target_id}/restart'
     with db.write_transaction():
         actor = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (user['id'],)).fetchone()
         if not actor or actor['role'] != 'admin':
             raise APIError(403, 'Administrator permissions are required')
-        row(db, 'lines', line_id, actor)
+        row(db, resource, target_id, actor)
         saved = db.execute('SELECT response FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
                            (actor['id'], scope, idem)).fetchone()
         if saved:
             return json.loads(saved['response'])
-        if busy(db, line_id):
-            raise APIError(409, 'A call or another operation is in progress. Try again when the line is idle.')
-        mode, entry = endpoint(db, line_id)
-        if not entry:
-            raise APIError(409, 'No active Remote SIM connection or unique SMS Server endpoint for this line.')
-        ident = job(db, actor, 'line.restart', line_id, {})
         try:
-            jobs.queue_in_transaction(db, ident, mode)
+            enqueue = slot_restart.enqueue if resource == 'slots' else queue_line
+            ident = enqueue(db, actor, target_id)
         except jobs.QueueError as error:
             raise APIError(409, str(error)) from error
-        db.execute('INSERT INTO line_restarts(job_id,generation,destination,native_id) '
-                   "VALUES(?,?,?,CASE WHEN ? THEN nextval('sms_lab_native_id') END)",
-                   (ident, entry['generation'], destination(entry), mode == 'sms_native'))
-        audit(db, actor, 'line.restart', line_id, mode)
         result = {'job_id': ident}
         db.execute('INSERT INTO idempotency(actor_id,scope,idem,fingerprint,response) VALUES(?,?,?,?,?)',
                    (actor['id'], scope, idem, fingerprint(body), json.dumps(result)))

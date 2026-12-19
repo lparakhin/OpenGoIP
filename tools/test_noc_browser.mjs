@@ -324,7 +324,7 @@ try {
   await checkViewport(1920,1080);
   await capture('line-roaming');
   await liveLine.getByRole('button',{name:'Restart',exact:true}).click();
-  const restartDialog=page.getByRole('dialog').filter({has:page.locator('#restart-line-form')});
+  const restartDialog=page.getByRole('dialog').filter({has:page.locator('#restart-form')});
   await restartDialog.getByText('Restart modem',{exact:true}).waitFor();
   await restartDialog.getByText(/SIM assignment/).waitFor();
   await capture('line-restart');
@@ -1162,6 +1162,16 @@ try {
   await page.getByText('Waiting for registration',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
   const savedSlot=page.getByRole('row').filter({hasText:'8901000000000000801 · Saved in inventory'});
+  assert.equal(await page.locator('#records-table [data-op="restart-slot"]').count(),
+    await page.locator('#records-table tbody tr').count());
+  const slotRestart=savedSlot.getByRole('button',{name:'Restart',exact:true});
+  const restartSlotId=await slotRestart.getAttribute('data-id');
+  await slotRestart.click();
+  await restartDialog.getByText('Restart SIM Bank slot',{exact:true}).waitFor();
+  await restartDialog.getByText(/ · Slot 1$/).waitFor();
+  await capture('slot-restart');
+  await restartDialog.getByRole('button',{name:'Cancel'}).click();
+  await restartDialog.waitFor({state:'hidden'});
   await savedSlot.getByRole('button',{name:'Open',exact:true}).click();
   await page.locator('#modal').getByText('Saved in inventory',{exact:true}).waitFor();
   assert.equal(await page.locator('#modal').getByText('Saved in inventory',{exact:true}).count(),1);
@@ -1169,6 +1179,22 @@ try {
   await page.locator('#modal').getByText('IMSI only',{exact:true}).waitFor();
   await capture('slot-saved-iccid');
   await page.locator('#modal [data-close]').first().click();
+  await page.route('**/api/v1/slots/*/restart',async route=>{
+    const request=route.request();
+    assert.equal(new URL(request.url()).pathname,'/api/v1/slots/'+restartSlotId+'/restart');
+    assert.equal(request.method(),'POST');
+    assert.deepEqual(request.postDataJSON(),{confirm:true});
+    assert.ok(request.headers()['idempotency-key']);
+    await route.fulfill({status:202,json:{job_id:'fixture-slot-restart'}});
+  },{times:1});
+  await page.route('**/api/v1/jobs/fixture-slot-restart',route=>route.fulfill({
+    json:{status:'succeeded',reason:'The SIM returned a valid answer to reset (ATR).'},
+  }),{times:1});
+  await slotRestart.click();
+  await restartDialog.getByRole('button',{name:'Restart',exact:true}).click();
+  await restartDialog.getByText(/valid answer to reset/).waitFor();
+  await restartDialog.getByRole('button',{name:'Close',exact:true}).last().click();
+  await restartDialog.waitFor({state:'hidden'});
 
   await page.goto(new URL('#softsim',fixture.url).href);
   await page.getByRole('button',{name:'Add SoftSIM',exact:true}).click();

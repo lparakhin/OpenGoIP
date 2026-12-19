@@ -315,6 +315,15 @@ paths[restart_path]['post']['responses']['202'] = {
     'description': 'The line restart is queued.',
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
 }
+slot_restart = '/api/v1/slots/{id}/restart'
+operation('post', slot_restart, 'Restart the card in one SIM Bank slot',
+          {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
+          description='HTTPS administrators only. Requires an idle SMBT32 slot and an authenticated Remote SIM TCP '
+                      'connection. Sends a single card reset. Follow the job for an answer to reset (ATR).')
+paths[slot_restart]['post']['responses']['202'] = {
+    'description': 'The SIM Bank slot restart is queued.',
+    'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
+}
 
 radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect GoIP-1 line radio controls',

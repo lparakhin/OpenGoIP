@@ -162,6 +162,14 @@ The action requests `/default/en_US/sim_status.xml` through RADMIN. **Refresh** 
 
 On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send these reports before A1 or after the server replies to A1. An A1 keepalive does not contain card identifiers. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
+## Restart one SIM Bank slot
+
+1. Sign in as an administrator over HTTPS. In **SIM Bank slots**, select **Restart** in the row for the card.
+2. Check the bank name and physical slot number. The SMBT32 must have a powered card and an authenticated Remote SIM TCP connection. Both plain TCP and TCP with RC4 are supported.
+3. If a GoIP assignment uses the slot, release the assignment first. Stop a running or pending VoWiFi session before a reset. A VoWiFi assignment in **Idle** or **Failed** can stay in place.
+4. Confirm **Restart**. The bank resets the selected SIM. The portal keeps the other slots in service. No IMS registration starts as a result of the reset.
+5. Check the dialog or the `slot.restart` entry in **Jobs**. A valid answer to reset (ATR) confirms that the card answered. If the result is **Unknown**, check the slot connection before another request. The server does not repeat the reset.
+
 ## Assign a card from an SMBT32
 
 Keep the settings of devices already registered over TCP. You can save the assignment while the SIM Bank slot is offline. Card exchange starts when the server has both authenticated sessions and the selected slot reports the matching card.
@@ -345,7 +353,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":69}` for the release with [individual modem restart](#restart-one-goip-modem). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":70}` for the release with [individual SIM Bank slot restart](#restart-one-sim-bank-slot). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

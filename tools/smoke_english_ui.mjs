@@ -371,15 +371,15 @@ try {
       assert.equal(document.querySelectorAll('#records-table [data-op="restart-line"]').length,
                    document.querySelectorAll('#records-table tbody tr').length);
       restart.click();
-      assert.match(document.querySelector('#restart-line-form').textContent,/SIM assignment/);
-      document.querySelector('#restart-line-form [data-close]').click();
+      assert.match(document.querySelector('#restart-form').textContent,/SIM assignment/);
+      document.querySelector('#restart-form [data-close]').click();
       assert.equal(restartRequest,undefined);
       restart.click();
-      document.querySelector('#restart-line-form [type=submit]').click();
-      await waitFor(()=>document.querySelector('#restart-line-form [role=status]')?.textContent.includes('reported startup'),
+      document.querySelector('#restart-form [type=submit]').click();
+      await waitFor(()=>document.querySelector('#restart-form [role=status]')?.textContent.includes('reported startup'),
                     'restart job result');
       assert.equal(restartRequest, '/api/v1/lines/'+restart.dataset.id+'/restart');
-      document.querySelector('#restart-line-form [data-close]').click();
+      document.querySelector('#restart-form [data-close]').click();
       document.querySelector('#modal').dispatchEvent(new dom.window.Event('close'));
       const updatedButton = () => document.querySelector('#records-table [data-id="'+restart.dataset.id+'"]');
       await waitFor(()=>updatedButton() && !currentLine.isConnected &&

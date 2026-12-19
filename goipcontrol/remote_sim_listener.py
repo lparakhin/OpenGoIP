@@ -24,6 +24,7 @@ from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
 from .tcp_admission import TcpAdmission
 from . import device_connections, device_identity, line_restart, native_sim_relay, native_simbank, remote_sim_registration as records
+from . import slot_restart
 
 
 LOG = logging.getLogger(__name__)
@@ -201,12 +202,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             if connection_id is not None and not established:
                 registered_at = seen
                 if frame.source_role == wire.BANK:
-                    smbt32 = db.execute(
-                        'SELECT 1 FROM devices d LEFT JOIN device_setup s ON s.device_id=d.id WHERE d.id=? AND ('
-                        "s.profile='smbt32' OR upper(d.model) IN ('SMBT32','SMB32TVS') "
-                        "OR starts_with(upper(d.firmware),'SMBT32-') "
-                        "OR upper(COALESCE(NULLIF(d.serial,''),d.name)) ~ '^SMB32TVS[0-9]+$')", (entry['device_id'],),
-                    ).fetchone() is not None
+                    smbt32 = db.execute(native_simbank.SMBT32, (entry['device_id'],)).fetchone() is not None
             device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'],
                                      wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
                                      payload_bytes=len(frame.payload))
@@ -826,5 +822,6 @@ async def listen(settings, host, network):
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(connections.relay.maintenance())
             tasks.create_task(line_restart.remote_worker(connections.relay, key, datagrams))
+            tasks.create_task(slot_restart.worker(connections.relay))
             for listener in datagrams:
                 tasks.create_task(listener.run())

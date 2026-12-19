@@ -12,6 +12,7 @@ JOB_TARGETS = {
     'call.dial': 'calls',
     'radio.control': 'lines',
     'line.restart': 'lines',
+    'slot.restart': 'slots',
     'toolkit.session': 'lines',
     'toolkit.probe': 'lines',
 }
