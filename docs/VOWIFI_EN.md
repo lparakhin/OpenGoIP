@@ -93,6 +93,10 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 
 Look for `Auto profile 1/9 · repoReference` and the payload order. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. Check the first response payload types, the Notify protocol ID and the lengths of the SPI and data. The log shows when Auto selects the next profile or stops. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
 
+If the first response contains only `IDr, EAP`, the ePDG supplied its identity and an EAP message. The certificate and signature are missing. Certificate authentication stops before the worker sends the challenge to the SIM. `Sent DELETE` means the local worker closed the IKE SA. A CA file cannot supply a missing responder certificate. The request name `epcNoCert` only means that the request omits CERTREQ.
+
+After EAP Success, the worker requires the final responder AUTH. If the ePDG repeats IDr, its value must match the initial IDr. An identity change or a missing or invalid AUTH stops tunnel setup before SIP registration.
+
 An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last`, `total` and `skipped`. Cleanup preserves event numbers. The value of `skipped` counts removed events. The value of `total` counts retained events. Use `first` as `before` to get earlier events. Use `last` as `after` to get later events. If cleanup removed the cursor, refresh the log. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
 
 The worker saves events with state and lease updates. An abrupt worker exit can lose events since the previous update. Schema 68 preserves the events saved in schema 67. Events that the previous version discarded cannot be recovered.

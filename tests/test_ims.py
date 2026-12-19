@@ -114,9 +114,10 @@ class Network:
     local = ('192.0.2.1', 50333)
     remote = ('192.0.2.2', 500)
 
-    def __init__(self, case, *, group=19, ca_file=None, variant=AUTO[0]):
+    def __init__(self, case, *, group=19, ca_file=None, variant=AUTO[0], early_auth=True):
         self.case = case
         self.variant = variant
+        self.early_auth = early_auth
         self.tunnel_vector = RAND, AUTN, SIM
         self.registration_vector = vector2()
         self.group = group
@@ -192,8 +193,10 @@ class Network:
             sig = self.sign.sign(self.signed, padding.PKCS1v15(), hashes.SHA256())
             rand, autn, vector = self.tunnel_vector
             self.mac, self.msk = eap.keys(self.identity[4:], vector, autn)
-            result = [(36, gateway), (37, b'\4'+self.cert), (39, b'\x0e\0\0\0'+alg+sig),
-                      (48, challenge(self.mac, rand=rand, autn=autn))]
+            result = [(ike.IDR, gateway)]
+            if self.early_auth:
+                result.extend([(ike.CERT, b'\4'+self.cert), (ike.AUTH, b'\x0e\0\0\0'+alg+sig)])
+            result.append((ike.EAP, challenge(self.mac, rand=rand, autn=autn)))
             if self.denied_identity:
                 result.append(ike.notify(41101))
         elif mid == 2:
@@ -332,6 +335,54 @@ class NativeTests(unittest.TestCase):
         network = Network(self, variant=AUTO[1])
         with patch.object(ike, 'system_roots', return_value=certificates()[0]), self.assertRaises(VerificationError):
             ike.Ike(network).connect(PROFILE, LabCard(), lambda _: self.fail('unexpected AKA'), AUTO[1])
+
+    def test_strict_profile_explains_idr_and_eap_without_responder_auth(self):
+        from unittest.mock import Mock
+
+        trace, card = Trace(1), Mock()
+        network = Network(self, group=14, variant=AUTO[2], early_auth=False)
+        client = ike.Ike(network, trace)
+        with self.assertRaisesRegex(ProtocolError, 'IDr and EAP without CERT or AUTH'):
+            client.connect(PROFILE, card, lambda _: self.fail('unexpected AKA'), AUTO[2])
+        client.close()
+        card.authenticate.assert_not_called()
+        self.assertTrue(network.closed)
+        details = str(trace.events)
+        self.assertIn('Response payload types · IDr, EAP', details)
+        self.assertIn('Request · Challenge', details)
+        self.assertIn('Certificate authentication requires', details)
+        self.assertNotIn(PROFILE.imsi, details)
+
+    def test_final_auth_requires_proof_for_the_original_responder(self):
+        for case in ('missing', 'changed_idr', 'wrong_method', 'wrong_proof'):
+            with self.subTest(case=case):
+                trace, network = Trace(1), Network(self)
+                client = ike.Ike(network, trace)
+
+                def request(raw):
+                    answer = Network.request(network, raw)
+                    if ike.header(raw)[-1] != 3:
+                        return answer
+                    keys = network.derived
+                    payloads = keys.unprotect(1, answer)
+                    auth = ike.one(payloads, ike.AUTH)
+                    if case == 'missing':
+                        del payloads[ike.AUTH]
+                    elif case == 'changed_idr':
+                        payloads[ike.IDR] = [b'\x02\0\0\0another.example']
+                    elif case == 'wrong_method':
+                        payloads[ike.AUTH] = [b'\x01' + auth[1:]]
+                    else:
+                        payloads[ike.AUTH] = [auth[:-1] + bytes([auth[-1] ^ 1])]
+                    return keys.protect(1, ike.IKE_AUTH, 32, 3, [(k, v[0]) for k, v in payloads.items()])
+
+                network.request = request
+                with patch.object(ike, 'system_roots', return_value=network.roots), self.assertRaises(ProtocolError):
+                    client.connect(PROFILE, LabCard(), lambda _: None)
+                self.assertIn('Accepted EAP Success.', str(trace.events))
+                self.assertNotIn('Verified final authentication.', str(trace.events))
+                self.assertIsNone(client.packets)
+                self.assertFalse(network.requests)
 
     def test_signed_first_eap_failure_checks_trust_before_changing_profile(self):
         network = Network(self)
