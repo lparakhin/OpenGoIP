@@ -79,7 +79,7 @@ class PacketDataTests(unittest.TestCase):
 
     def test_m26_transitional_packet_service_is_checked_once_and_diagnosed(self):
         transition = [self.home[0], (pdp.REGISTRATION, ['+CGREG: 2,2'])]
-        _, result = self.exchange(transition + self.home + self.on, automatic=True, m26=True)
+        _, result = self.exchange(transition + self.home + self.on + self.address, automatic=True, m26=True)
         self.assertEqual(result[0], 'succeeded')
         _, result = self.exchange(transition * 2, automatic=True, m26=True)
         self.assertIn('CGREG 2, CGATT 1', result[1])
@@ -113,6 +113,22 @@ class PacketDataTests(unittest.TestCase):
         verify = change.recovery('Two errors.')
         self.assertEqual(self.feed(verify, self.home[::-1] + self.off * 2)[0], 'unknown')
         self.assertFalse(verify.commands)
+
+    def test_m26_two_interruptions_allow_only_one_readback(self):
+        first = pdp.Exchange({'target': 'pdp', 'action': 'read'}, automatic=True, m26=True)
+        change = first.recovery('Preflight gap.')
+        self.assertFalse(change.can_recover())
+        self.feed(change, self.home + self.off + self.home)
+        self.assertEqual(change.commands.popleft(), 'AT+CGACT=1,1')
+        self.assertTrue(change.can_recover())
+        verify = change.recovery('Lost activation result.')
+        self.assertFalse(verify.can_recover())
+        errors = [(pdp.DEFINITIONS, [], 'ERROR'), (pdp.STATES, [], 'ERROR')]
+        status, _ = self.feed(verify, self.home[::-1] + errors)
+        self.assertEqual(status, 'unknown')
+        self.assertFalse(verify.retry_context_read())
+        self.assertFalse(verify.commands)
+        self.assertFalse(verify.report['contexts_complete'])
 
     def test_m26_optional_type_error_preserves_address_and_blocks_apn_edit(self):
         report, result = self.exchange(self.visited[::-1] + self.on + self.address +
@@ -210,7 +226,10 @@ class PacketDataTests(unittest.TestCase):
         self.assertEqual(result[0], 'unknown')
 
     def test_default_does_not_override_active_or_other_contexts_or_guess_registration(self):
-        for rows in (self.on, [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IPV6","v6"']), self.off[1]],
+        report, result = self.exchange(self.caps + self.on + self.address, automatic=True)
+        self.assertIn('left unchanged', result[1])
+        self.assertTrue(report['contexts'][0]['addresses'])
+        for rows in ([(pdp.DEFINITIONS, ['+CGDCONT: 1,"IPV6","v6"']), self.off[1]],
                      [(pdp.DEFINITIONS, ['+CGDCONT: 2,"IP","other"']), (pdp.STATES, ['+CGACT: 2,0'])],
                      [(pdp.DEFINITIONS, [], ''), self.empty[1]]):
             self.exchange(self.caps + rows, automatic=True)
@@ -229,11 +248,11 @@ class PacketDataTests(unittest.TestCase):
         self.assertEqual(result[0], 'succeeded')
         self.assertTrue(report['attached'])
         # A stale gateway report never overrides a direct modem reply.
-        self.exchange(self.home + self.caps + self.on, automatic=True, detached=True)
-        self.exchange(self.caps + self.off + self.detached + self.attach + self.home + self.caps + self.on,
+        self.exchange(self.home + self.caps + self.on + self.address, automatic=True, detached=True)
+        self.exchange(self.caps + self.off + self.detached + self.attach + self.home + self.caps + self.on + self.address,
                       automatic=True)
         transition = [self.home[0], (pdp.REGISTRATION, ['+CGREG: 0,2'])]
-        self.exchange(self.detached + self.attach + transition + self.home + self.caps + self.on,
+        self.exchange(self.detached + self.attach + transition + self.home + self.caps + self.on + self.address,
                       automatic=True, detached=True)
         for state in (self.detached * 2, self.visited, [self.home[0], (pdp.REGISTRATION, [], '')]):
             _, result = self.exchange(self.detached + self.attach + state, automatic=True, detached=True)

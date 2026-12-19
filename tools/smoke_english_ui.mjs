@@ -357,7 +357,10 @@ try {
         .find(row => row.textContent.includes('Fixture carrier'));
       assert.ok(currentLine);
       assert.equal(currentLine.querySelector('.badge.good')?.textContent, 'Registered');
-      assert.match(currentLine.textContent, /Registered17Fixture carrier/);
+      assert.deepEqual([...currentLine.cells[2].querySelectorAll('.badge')].map(el=>el.textContent),
+                       ['Registered','GPRS attached','PDP unknown']);
+      assert.equal(currentLine.cells[3].textContent,'17');
+      assert.equal(currentLine.cells[5].textContent,'—');
       assert.equal(currentLine.querySelector('.network-r'), null);
       const lineBadge = document.querySelector('#records-table .network-r[aria-label="Roaming"]');
       assert.equal(lineBadge.textContent, 'R');

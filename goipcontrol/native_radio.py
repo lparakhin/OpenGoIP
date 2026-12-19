@@ -9,7 +9,7 @@ from time import monotonic
 
 from goipcore import g610_toolkit, packet_data, radio_wire
 
-from . import g610_probe, native_toolkit, pdp_defaults, registration_poll, sms_profiles
+from . import g610_probe, native_toolkit, pdp_defaults, pdp_status, registration_poll, sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -296,7 +296,7 @@ class NativeRadio:
         run.deadline = monotonic() + 4
         return (run.packet(b'ATSTOP'),)
 
-    def interrupt_pdp(self, run, received=None, *, problem=None):
+    def interrupt_pdp(self, db, run, received=None, *, problem=None):
         """Do not interpret incomplete or ambiguous output, even if it ends in OK."""
         pdp = run.pdp
         detail = pdp.interruption(run.command, run.next_count, received, problem=problem)
@@ -304,10 +304,11 @@ class NativeRadio:
             # Stop on a gap. It cannot invalidate earlier, complete replies.
             outcome = pdp.incomplete_optional(run.command, detail, timeout=received is None and problem is None)
             run.observation = {**pdp.report, '_sms_epoch': run.epoch}
+            pdp_status.record(db, run)
             return self.close(run, *outcome)
         # A new AT session needs a positive STOP acknowledgement. Never
-        # extend the original attempt deadline or reopen a second time.
-        if not pdp.recovered:
+        # extend the original deadline. After a write, only read back.
+        if pdp.can_recover():
             run.pdp_interruption = detail
         if pdp.rejection:
             return self.close(run, 'failed', f'{pdp.rejection} {detail}')
@@ -393,6 +394,8 @@ class NativeRadio:
                 run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0'))):
             if issue := radio_issue(db, run.admission.line_id, run.request):
                 return self.close(run, 'unknown' if run.change_accepted else 'failed', issue)
+        if run.phase == 'starting' and run.pdp:
+            pdp_status.start(db, run)
         run.phase = 'command'
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
@@ -501,7 +504,7 @@ class NativeRadio:
             return ()
         if count - run.next_count >= OUTPUT_WINDOW:
             if run.pdp and run.phase == 'command':
-                return self.interrupt_pdp(run, count)
+                return self.interrupt_pdp(db, run, count)
             return self.fail(db, run, 'unknown', 'The modem output has missing packets.')
         run.pending.setdefault(count, payload)
         if run.pdp and count > run.next_count and run.gap_deadline is None:
@@ -523,7 +526,7 @@ class NativeRadio:
                 try:
                     fragment, run.pdp_tail = radio_wire.pdp_fragment(run.command, run.pdp_tail, fragment)
                 except ValueError:
-                    return self.interrupt_pdp(run, problem='line length limit exceeded')
+                    return self.interrupt_pdp(db, run, problem='line length limit exceeded')
             for kind, line in radio_wire.read_lines(run.command, fragment, pdp=run.pdp is not None):
                 if kind == 'echo':
                     run.echo = True
@@ -532,19 +535,23 @@ class NativeRadio:
                 elif kind == 'other_command':
                     # The gateway also emits write: records for its own
                     # commands. Their final results cannot confirm ours.
-                    return self.interrupt_pdp(run, problem='another gateway command preceded the final result')
+                    return self.interrupt_pdp(db, run, problem='another gateway command preceded the final result')
                 elif kind == 'data':
                     if len(run.lines) >= MAX_LINES:
                         if run.pdp:
-                            return self.interrupt_pdp(run, problem='response line count limit exceeded')
+                            return self.interrupt_pdp(db, run, problem='response line count limit exceeded')
                         return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                     run.lines.append(line)
                 elif run.pdp:
                     outcome = run.pdp.reply(run.command, run.lines, line if kind == 'error' else None)
+                    if (run.command == packet_data.ATTACH and run.pdp.write == packet_data.ATTACH_GPRS
+                            and run.pdp.report.get('attached') is True):
+                        pdp_status.start(db, run, after_attach=True)
                     if outcome:
                         if run.pdp.retry_context_read():
                             run.pdp_interruption = 'AT+CGDCONT? and AT+CGACT? both returned ERROR.'
                         run.observation = {**run.pdp.report, '_sms_epoch': run.epoch}
+                        pdp_status.record(db, run)
                         return self.close(run, *outcome)
                     return self.step(db, run)
                 elif kind == 'error':
@@ -610,7 +617,7 @@ class NativeRadio:
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
             elif (gap or now >= run.deadline) and run.phase == 'command' and run.pdp:
-                packets = self.interrupt_pdp(run, min(run.pending, default=None))
+                packets = self.interrupt_pdp(db, run, min(run.pending, default=None))
                 outgoing.extend((packet, run.peer) for packet in packets)
             elif now >= run.deadline:
                 packets = (run.toolkit.close(self, db, run, 'unknown', self.timeout_reason(run))

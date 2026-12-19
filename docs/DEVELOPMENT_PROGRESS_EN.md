@@ -1,5 +1,11 @@
 # Development progress
 
+## LINE26 packet data on GoIP lines
+
+ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, UI-02. Schema 65 stores the latest [PDP observation](../goipcontrol/pdp_status.py) for the current assignment. The portal shows GPRS attach, PDP state and verified IP addresses without periodic modem queries. The [AT worker](../goipcontrol/native_radio.py) can verify an interrupted change after a separate initial read failure. It sends the change only once.
+
+`python3 tools/check_dev.py`, `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_registration -k pdp`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. See the [stage report](stage_reports/15_RESULT_EN.md#line26-packet-service-and-assigned-addresses) for the evidence and checks. The M26 hardware result remains unconfirmed.
+
 ## VoWiFi lines and IMS registration
 
 SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [VoWiFi selector](../goipcontrol/vowifi.py) includes cards from every enabled bank, enabled SoftSIM profiles and identified PC/SC cards on connected agents. The [listener](../goipcontrol/remote_sim_listener.py) and [broker](../goipcontrol/pcsc_service.py) start their workers without a slot list or a command option. Schema 64 keeps a single SIM owner across GoIP and VoWiFi. Registration requires a separate request. See [installation and limits](VOWIFI_EN.md) and the [stage report](stage_reports/15_RESULT_EN.md#automatic-sim-source-selection-for-vowifi).

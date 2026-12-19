@@ -152,6 +152,8 @@ def pause_restored_access(db, version):
     if version >= 55:
         db.execute('DELETE FROM telegram_monitors')
         db.execute('DELETE FROM telegram_snapshots')
+    if version >= 65:
+        db.execute('DELETE FROM line_pdp_status')
     if version >= 64:
         db.execute('DELETE FROM vowifi_workers')
         db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,card_snapshot=NULL,state='unknown',"

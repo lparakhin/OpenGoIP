@@ -220,10 +220,15 @@ class Exchange:
         return (command == CAPABILITIES and self.m26 and not self.preflight
                 and not self.automatic and self.report.get('contexts_complete', False))
 
+    def can_recover(self):
+        # A fresh preflight and a read-only check after a write have separate
+        # budgets. A verification session can never start another session.
+        return self.verify is None and (not self.recovered or self.write is not None)
+
     def retry_context_read(self):
         # Never turn invalid data, a specific rejection, or a partial list
         # into permission to define a new context.
-        return (self.m26 and not self.recovered and not self.rejection
+        return (self.m26 and self.can_recover() and not self.rejection
                 and self.context_errors == {DEFINITIONS, STATES}
                 and self.report.get('attached') is True
                 and self.report.get('packet_registration') in (1, 5))
@@ -240,7 +245,8 @@ class Exchange:
             fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming,
                              detached=self.check_attach_first, m26=self.m26)
         fresh.recovered = True
-        fresh.report['transport_note'] = reason + ' Requested a new session to check the settings.'
+        fresh.report['transport_note'] = ' '.join(filter(None, (
+            self.report.get('transport_note'), reason, 'Requested a new session to check the settings.')))
         return fresh
 
     def interruption(self, command, expected, received, *, problem=None):
@@ -382,7 +388,9 @@ class Exchange:
         if self.created and identity(item) != ('IP', ''):
             return 'unknown', 'The modem did not confirm the new IPv4 context.'
         if any(c['active'] for c in self.report['contexts']):
-            return 'succeeded', 'An active PDP context was left unchanged.'
+            self.commands.extend(f"{ADDRESS_QUERY}{c['cid']}" for c in self.report['contexts']
+                                 if c['active'] and c['pdp_type'] in TYPES)
+            return None if self.commands else self.finish()
         if item and item['pdp_type'] != 'IP':
             return 'failed', 'Context 1 has a different PDP type.'
         if not item and self.report['contexts']:
@@ -451,6 +459,8 @@ class Exchange:
         if self.verify:
             return self.verify.confirm_change(self.report)
         if self.automatic:
+            if not self.activating:
+                return 'succeeded', 'An active PDP context was left unchanged.'
             return 'succeeded', 'The modem confirmed active IPv4 on context 1.'
         if not self.write:
             if not self.report['contexts_complete']:

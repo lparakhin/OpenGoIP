@@ -156,6 +156,10 @@ The native list functions on [GoIP-1](../research/firmware_analysis/results/g1_a
 
 ### Packet data and GPRS
 
+In **GoIP lines**, **Cellular registration** shows voice registration, GPRS attachment and PDP state separately. **GPRS attached** confirms access to packet service. **PDP active** requires a complete list with at least one active context. **PDP inactive** requires a complete list with no active contexts. **PDP unknown** means the server has no current confirmation.
+
+**IP address** shows the last assigned addresses from active contexts and the check time. A dash means that no address is confirmed. An active context can have no reported address. The list reads stored observations. It sends no AT commands. After an assignment change, loss of registration, GPRS detach or a new modem session, use **Refresh** in **Packet data / GPRS** if you need an immediate check.
+
 Open **GoIP lines**, select the line, and expand **Packet data / GPRS**. The same administrator, gateway profile and SIM checks apply. The gateway must confirm the assigned SIM. You can read packet settings before voice registration.
 
 The portal requests one report when you expand the section. **Refresh** requests another report. The time next to **Modem** identifies the last report. Checks of job progress on the server do not start periodic PDP queries.
@@ -190,7 +194,7 @@ If context 1 is active, the worker sends `AT+CGPADDR=1`. A response must include
 
 On M26 the worker reads the current definitions, states and addresses before it requests the list of supported types. If `AT+CGDCONT=?` loses a packet, you can still see the confirmed contexts and switch an existing IP context. Select **Refresh** to get the types for an APN edit. The worker must confirm support before it creates or edits a definition.
 
-If `AT+CGDCONT?` and `AT+CGACT?` both return only `ERROR` on an attached, registered M26, the worker can request one new session. It shares the same recovery limit as an incomplete response. After a change it can only read the settings. An **Incomplete PDP report** does not establish that the list is empty. The portal disables changes until the modem returns a complete report.
+If `AT+CGDCONT?` and `AT+CGACT?` both return only `ERROR` on an attached, registered M26, the worker uses the same recovery procedure as for an incomplete response. Two errors do not establish an empty list or a network rejection. The portal disables changes until the modem returns a complete report.
 
 Use **Refresh** to check an active context without changing it. The [Fibocom G600 manual](../research/modems/documents/Fibocom_G600_AT_manual.pdf), section 14.2.8, shows an unquoted address. The [Quectel M35 manual](../research/modems/documents/Quectel_M35_AT_V1_0.pdf), section 10.7, shows a quoted address. Both examples specify a context ID.
 
@@ -203,7 +207,7 @@ The worker checks the definition and state before a change. It sends `AT+CGACT=1
 
 If packets arrive out of order during a query, the worker waits up to three seconds for the missing packet within the command deadline. A gap during activation does not shorten the activation timeout. The portal identifies the affected step and command. When a later packet reveals a gap, it also shows the expected and received sequence numbers.
 
-After an incomplete response, the gateway must confirm the end of the AT session before the worker can open one replacement session. The same SIM assignment, authorization and time limits apply. If the interruption occurred before a change, the worker checks all prerequisites again. If the worker already sent a change, it can only read the settings. A second interruption ends the attempt. If the result stays unknown, use **Refresh** to check the selected context. An error during the optional address query does not invalidate a confirmed context state.
+The gateway must confirm the end of each interrupted AT session. The worker can restart the checks once before a change. It checks all prerequisites again. After it sends a change, it can open one separate read-only session to verify the result, even if it had to restart the initial checks. The same SIM assignment, authorization and time limits apply. A failed verification ends the attempt. If the result stays unknown, use **Refresh** to check the selected context. An error during the optional address query does not invalidate a confirmed context state.
 
 The command reference is [3GPP TS 27.007 V16.10.0](https://www.etsi.org/deliver/etsi_ts/127000_127099/127007/16.10.00_60/ts_127007v161000p.pdf), sections 9.2, 10.1.1, 10.1.9, 10.1.10, 10.1.14 and 10.1.20. The [Fibocom G600 manual V1.2.6](../research/modems/documents/Fibocom_G600_AT_manual.pdf), sections 9.1.4 and 14.2.2 through 14.2.8, gives example replies and time limits. Verify the supported operations on each G610 and M26 RSIM build.
 
