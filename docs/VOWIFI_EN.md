@@ -7,7 +7,7 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 ## Prepare the server
 
 1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 68 keeps existing assignments and saved IMS events. The upgrade does not start registration for idle lines.
-2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. The worker verifies the ePDG certificate, host name and signature before it sends an AKA challenge to the SIM.
+2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. Review the [ePDG authentication mode](#epdg-authentication-mode) before you start registration.
 3. Check the service and database.
 
    ```bash
@@ -18,6 +18,16 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 The native installation includes the IMS stack and the SoftSIM worker. There is no separate client to upload. OpenGoIP does not start Java or load the earlier JAR. An upgrade leaves any previously supplied files on disk. Check the service before you retire old files. Installation does not start registration. Each registration uses a connected UDP socket. The worker does not change host routes or require IPsec administration privileges.
 
 If the installer cannot enable or start the SoftSIM worker, it shows a warning. Check `journalctl -u opengoip-vowifi.service -b`. The SIM Bank and PC/SC workers run in their respective services. The installer still requires the platform target, core services and portal readiness check.
+
+## ePDG authentication mode
+
+The worker uses the step18 `interop` mode by default for all operators and all nine profiles. This applies to existing assignments on the next registration. SoftSIM, SIM Bank and PC/SC use the same checks.
+
+* If the ePDG sends a certificate and a signature, the worker verifies the chain, DNS name, certificate usage and IKE signature before EAP. A verification error stops registration.
+* If the ePDG sends IDr and an EAP Request without a certificate or signature, the worker can start EAP before it verifies the ePDG. An early AUTH with method 2 cannot authenticate the ePDG. The worker keeps authentication pending.
+* The SIM must authenticate the network challenge. The worker checks the EAP challenge MAC and EAP Success. It then verifies the final responder AUTH with the EAP master session key (MSK) and the original responder identity. Only then can it set up the IPsec tunnel and start SIP registration.
+
+The default mode can send an EAP identity and use the SIM before the worker confirms the gateway identity. To require a trusted certificate and signature before EAP, set `GOIP_IMS_RESPONDER_AUTH_MODE=strict` in `/etc/opengoip/platform.env`. Apply the same setting to a separate PC/SC broker. Disconnect active lines before you restart the services. The worker also accepts the step18 variable `VOWIFI_EPDG_RESPONDER_AUTH_MODE`. The OpenGoIP setting takes priority. The full mode names are `STRICT_3GPP` and `INTEROP_DEFERRED_EAP_MSK`.
 
 ## Operator CA certificates
 
@@ -32,7 +42,7 @@ The worker loads the system CA store on demand. If an operator uses a private CA
 2. Install a PEM file for the home PLMN. Use the MNC and MCC from the home ePDG name with three digits each. For MCC 250 and MNC 01, the file name is `mnc001.mcc250.pem`. Use a regular file owned by root, mode `0644`. Include only CA certificates. The maximum file size is 256 KiB.
 3. Set `GOIP_IMS_CA_DIR=/etc/opengoip-ims-ca` in `/etc/opengoip/platform.env`. For a separate PC/SC broker, configure the same variable and certificates on its host. Load the new environment during a planned service restart. Disconnect active lines before maintenance.
 
-The worker uses the file as the **only** trust store for the matching home PLMN. A missing file selects system trust. An invalid configured directory or an unreadable or invalid matching file stops registration. The worker checks the certificate chain, ePDG DNS name, certificate usage and IKE signature before EAP authentication.
+For certificate verification, the worker uses the file as the **only** trust store for the matching home PLMN. A missing file selects system trust. An invalid configured directory or an unreadable or invalid matching file stops certificate verification. Set `strict` if all connections must use this verification.
 
 ## Select the SIM source
 
@@ -86,16 +96,16 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 | SIM | Check the profile type and status words. SW 9000 confirms that the card processed the command. The network can still reject registration. |
 | DNS | Check the home ePDG name and the selected IPv4 address. |
 | IKE_SA_INIT | Check the response, negotiated algorithms and completion of IKE key derivation. Notify 17 can request another key exchange group. If key derivation succeeds, check the following IKE_AUTH exchange. The peer identity is still unverified at this stage. |
-| IKE_AUTH and EAP | Check reply integrity, certificate verification, the EAP challenge MAC, SIM resynchronization and final ePDG authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
+| IKE_AUTH and EAP | Check reply integrity, the authentication mode, the EAP challenge MAC, SIM resynchronization and final ePDG authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
 | CREATE_CHILD_SA | Check which SA the ePDG replaced. A rejected proposal leaves the current SA in service. |
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
 
 Look for `Auto profile 1/9 · repoReference` and the payload order. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. Check the first response payload types, the Notify protocol ID and the lengths of the SPI and data. The log shows when Auto selects the next profile or stops. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
 
-If the first response contains only `IDr, EAP`, the ePDG supplied its identity and an EAP message. The certificate and signature are missing. Certificate authentication stops before the worker sends the challenge to the SIM. `Sent DELETE` means the local worker closed the IKE SA. A CA file cannot supply a missing responder certificate. The request name `epcNoCert` only means that the request omits CERTREQ.
+For a first reply with `IDr, EAP` and an EAP Request, look for `INTEROP_DEFERRED_EAP_MSK`. This entry means that the worker still needs the final proof. In strict mode the worker stops before the SIM challenge. `Sent DELETE` means the local worker closed the IKE SA. The request name `epcNoCert` only means that the request omits CERTREQ.
 
-After EAP Success, the worker requires the final responder AUTH. If the ePDG repeats IDr, its value must match the initial IDr. An identity change or a missing or invalid AUTH stops tunnel setup before SIP registration.
+After `Accepted EAP Success.`, look for `Verified final authentication.` If the ePDG repeats IDr, its value must match the initial IDr. An identity change or a missing or invalid final AUTH stops tunnel setup before SIP registration.
 
 An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last`, `total` and `skipped`. Cleanup preserves event numbers. The value of `skipped` counts removed events. The value of `total` counts retained events. Use `first` as `before` to get earlier events. Use `last` as `after` to get later events. If cleanup removed the cursor, refresh the log. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
 
@@ -105,7 +115,7 @@ The log and TXT file exclude subscriber identities, authentication data, secret 
 
 ## Automatic selection of the initial IMS profile
 
-The native worker uses the step18 Auto order. It starts with the IMSI in the EPC realm without a prefix. It requests the IMS APN and includes CERTREQ. The first request uses `IDi, IDr, CERTREQ, SA, TSi, TSr, CP`. Other profiles can omit IDr to request the default APN or omit CERTREQ. All profiles require certificate and signature verification before the worker sends an AKA challenge to the SIM.
+The native worker uses the step18 Auto order. It starts with the IMSI in the EPC realm without a prefix. It requests the IMS APN and includes CERTREQ. The first request uses `IDi, IDr, CERTREQ, SA, TSi, TSr, CP`. Other profiles can omit IDr to request the default APN or omit CERTREQ. Changing the profile preserves the [ePDG authentication mode](#epdg-authentication-mode).
 
 | Order | Profile | Identity prefix | Realm | APN | CERTREQ |
 |---|---|---|---|---|---|
@@ -136,7 +146,7 @@ The integration uses the home ePDG naming format in 3GPP TS 23.003, UICC applica
 | Layer | Supported profile |
 |---|---|
 | UICC | USIM with EF_AD and optional ISIM identities. The SIM provides separate authentication results for EAP and IMS. |
-| IKEv2 | RFC 7296, ECP groups 19 and 20 (RFC 5903), MODP group 14, AES-CBC, SHA-256 or SHA-1, certificate authentication and inbound IKE_AUTH fragments (RFC 7383). |
+| IKEv2 | RFC 7296, ECP groups 19 and 20 (RFC 5903), MODP group 14, AES-CBC, SHA-256 or SHA-1, certificate signatures, final EAP-MSK AUTH and inbound IKE_AUTH fragments (RFC 7383). |
 | EAP | Full EAP-AKA and EAP-AKA prime (RFC 4187 and RFC 9048), identity, synchronization and protected success. |
 | IPsec | ESP tunnel with AES-GCM or AES-CBC. IPv4 inside the tunnel. The ePDG must supply an IPv4 P-CSCF. |
 | SIP | UDP REGISTER with AKAv1-MD5 and IPsec transport. AES-CBC or null encryption with HMAC-SHA-1-96 inside the encrypted tunnel. Contact refresh and registration event subscription. |

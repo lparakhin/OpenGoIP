@@ -296,8 +296,10 @@ class Lines(SimFixture):
         self.assertNotIn(self.payload['imsi'], str(self.page()))
         card = Uicc(session.card, session.heartbeat)
         self.assertEqual(card.profile(session.line['card']), PROFILE)
-        self.assertRaises(Interrupted, session.card.transmit, bytes.fromhex('00d600000100'), authenticated_peer=True)
-        self.assertRaises(Interrupted, session.card.transmit, AUTH_COMMAND + bytes(1), authenticated_peer=False)
+        self.assertRaises(Interrupted, session.card.transmit, bytes.fromhex('00d600000100'))
+        self.assertRaises(Interrupted, session.card.transmit, AUTH_COMMAND + bytes(1))
+        self.assertRaises(Interrupted, session.card.authenticate, RAND[:-1], AUTN)
+        self.assertRaises(Interrupted, session.card.authenticate, RAND, AUTN[:-1])
         self.assertEqual(card.authenticate(RAND, AUTN).res, RES)
         self.assertRaises(Interrupted, card.authenticate, RAND, AUTN)
 
@@ -710,8 +712,7 @@ class Lines(SimFixture):
         self.assertTrue(second.closed)
         self.assertEqual(second.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
 
-    def test_strict_registration_explains_the_third_profile_stop(self):
-        session = self.start()
+    def third_profile_peers(self):
         networks = [Network(self, group=14, variant=v, early_auth=False) for v in ike.AUTO[:3]]
 
         def first_reply(network, items):
@@ -726,6 +727,40 @@ class Lines(SimFixture):
         # Protocol ID 1, no SPI or data. The second response had an empty protected chain.
         networks[0].request = first_reply(networks[0], [(ike.NOTIFY, b'\x01\0\0\7')])
         networks[1].request = first_reply(networks[1], [])
+        return networks
+
+    def test_step18_third_profile_completes_mutual_auth_before_sip(self):
+        session = self.start()
+        networks = self.third_profile_peers()
+        third = networks[2]
+        original = third.receive_esp
+
+        def receive(until):
+            if third.pending:
+                return original(until)
+            self.assertEqual(self.page()['items'][0]['state'], 'registered')
+            self.action('disconnect')
+            session.heartbeat(True)
+
+        third.receive_esp = receive
+        with patch.object(worker, 'Access', side_effect=networks) as access:
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_count, 3)
+        self.assertEqual(worker.PROFILES.order(PROFILE.host)[0], third.variant)
+        self.assertEqual(third.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
+        self.assertEqual(self.page()['items'][0]['state'], 'idle')
+        log = self.download()
+        markers = ('INVALID_SYNTAX', 'Response payload types · None', 'Auto profile 3/9 · epcNoCert',
+                   'Response payload types · IDr, EAP', 'INTEROP_DEFERRED_EAP_MSK', 'AUTHENTICATE returned',
+                   'Accepted EAP Success.', 'Verified final authentication.', 'REGISTER')
+        offsets = [log.index(marker) for marker in markers]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertNotIn(third.msk.hex(), log.lower())
+
+    def test_strict_registration_explains_the_third_profile_stop(self):
+        self.settings = self.settings.model_copy(update={'ims_responder_auth_mode': 'strict'})
+        session = self.start()
+        networks = self.third_profile_peers()
         with patch.object(worker, 'Access', side_effect=networks) as access:
             worker.run(self.settings, session.line, None, None)
         self.assertEqual(access.call_count, 3)

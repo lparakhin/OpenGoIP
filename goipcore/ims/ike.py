@@ -22,7 +22,7 @@ from . import ProtocolError, require
 from .diagnostics import Trace, notify_label
 from .eap import Peer, expand
 from .esp import Esp, Packets, cbc
-from .initial_auth import AUTO
+from .initial_auth import AUTO, ResponderAuthMode
 from .key_exchange import GROUPS, KeyExchange
 
 SA, KE, IDI, IDR, CERT, CERTREQ, AUTH, NONCE, NOTIFY, DELETE = range(33, 43)
@@ -464,9 +464,11 @@ class RetiringIke:
 
 
 class Ike:
-    def __init__(self, link, trace=None, *, ca_dir=None):
+    def __init__(self, link, trace=None, *, ca_dir=None,
+                 responder_auth_mode=ResponderAuthMode.INTEROP_DEFERRED_EAP_MSK):
         self.trace = trace or Trace()
         self.ca_dir = ca_dir
+        self.responder_auth_mode = ResponderAuthMode(responder_auth_mode)
         self.link = link
         self.side = 0  # Index in Keys. The initiator of an IKE rekey becomes side 0.
         self.packets = None
@@ -527,12 +529,31 @@ class Ike:
 
     def verify_responder(self, reply, profile):
         signed = self.keys.signed(1, self.response, one(reply, IDR))
-        if EAP in reply and AUTH not in reply and CERT not in reply:
-            self.trace.event('missing_pre_auth')
-            raise ProtocolError('The ePDG sent IDr and EAP without CERT or AUTH. Certificate authentication requires both.')
         verify_gateway(reply, signed, profile.host, self.ca_dir, self.trace)
         self.trace.event('verified')
         return signed
+
+    def initial_responder(self, reply, profile, responder):
+        """Bind the final proof to the first IDr, including in the step18 deferred flow."""
+        require(len(responder) > 4, 'Missing ePDG responder identity.')
+        auth = one(reply, AUTH) if AUTH in reply else None
+        require(auth is None or len(auth) > 4, 'Incomplete ePDG AUTH.')
+        if CERT in reply or (auth is not None and auth[0] != 2):
+            # A failed certificate or signature check must never select the deferred flow.
+            return self.verify_responder(reply, profile)
+        require(one(reply, EAP)[:1] == b'\x01', 'Expected an initial EAP Request.')
+        if self.responder_auth_mode == ResponderAuthMode.STRICT_3GPP:
+            if auth is not None:
+                raise ProtocolError('STRICT_3GPP requires a certificate signature before EAP. Received AUTH method 2.')
+            self.trace.event('missing_pre_auth')
+            raise ProtocolError('The ePDG sent IDr and EAP without CERT or AUTH. Certificate authentication requires both.')
+        self.trace.event('deferred_method2' if auth is not None else 'deferred_auth')
+        return self.keys.signed(1, self.response, responder)
+
+    def check_responder_id(self, reply, responder):
+        if IDR in reply and one(reply, IDR) != responder:
+            self.trace.event('changed_idr')
+            raise ProtocolError('The ePDG changed its responder identity during IKE_AUTH.')
 
     def exchange(self, items, *, profile=None):
         mid = self.outgoing
@@ -577,29 +598,32 @@ class Ike:
         request = initial_request(profile, incoming, variant)
         identity = request[0][1]
         reply = self.exchange(request, profile=profile)
-        signed = self.verify_responder(reply, profile)
         responder = one(reply, IDR)
+        signed = self.initial_responder(reply, profile, responder)
         stage('aka')
         peer = Peer(profile, card, self.trace, initial_identity=identity[4:], wlan=variant.wlan)
-        for _ in range(10):
+        for _ in range(12):
             request = one(reply, EAP)
             answer = peer.respond(request)
             if answer is None:
+                require(peer.msk, 'Missing EAP key after EAP Success.')
                 self.trace.event('eap_ok')
                 break
             self.trace.eap(answer[0], *answer[4:6])
             reply = self.exchange([(EAP, answer)])
+            self.check_responder_id(reply, responder)
         else:
             raise ProtocolError('Too many EAP exchanges.')
         auth = self.keys.proof(peer.msk, self.keys.signed(0, self.init, identity))
         reply = self.exchange([(AUTH, auth)])
-        if IDR in reply and one(reply, IDR) != responder:
-            self.trace.event('changed_idr')
-            raise ProtocolError('The ePDG changed its responder identity during IKE_AUTH.')
+        self.check_responder_id(reply, responder)
         if AUTH not in reply:
             self.trace.event('missing_final_auth')
             raise ProtocolError('Missing final ePDG AUTH after EAP Success.')
-        verified = hmac.compare_digest(one(reply, AUTH), self.keys.proof(peer.msk, signed))
+        # RFC 7296 section 3.8 reserves octets 1..3. Compare the method and authentication data.
+        received = one(reply, AUTH)
+        expected = self.keys.proof(peer.msk, signed)
+        verified = received[:1] == b'\x02' and hmac.compare_digest(received[4:], expected[4:])
         self.trace.event('auth_ok' if verified else 'auth_failed')
         require(verified, 'The final ePDG authentication failed.')
         outgoing, suite = selected(one(reply, SA), child=True)

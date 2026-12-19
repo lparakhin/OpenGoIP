@@ -48,6 +48,8 @@ EVENTS = {
     'child_rekey': ('CREATE_CHILD_SA', 'Replaced the ESP tunnel SAs.'),
     'verified': ('IKE_AUTH', 'Verified the ePDG certificate and signature.'),
     'missing_pre_auth': ('IKE_AUTH', 'Received IDr and EAP without CERT or AUTH. Certificate authentication requires both before EAP.'),
+    'deferred_auth': ('IKE_AUTH', 'INTEROP_DEFERRED_EAP_MSK · Received IDr and EAP. Final ePDG AUTH pending.'),
+    'deferred_method2': ('IKE_AUTH', 'INTEROP_DEFERRED_EAP_MSK · Early AUTH method 2 is unverified. Final ePDG AUTH pending.'),
     'missing_final_auth': ('IKE_AUTH', 'The ePDG did not send the mandatory final AUTH after EAP Success.'),
     'changed_idr': ('IKE_AUTH', 'The ePDG changed its responder identity during IKE_AUTH.'),
     'trust_error': ('IKE_AUTH', 'Cannot verify the ePDG certificate or signature.'),

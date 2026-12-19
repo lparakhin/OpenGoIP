@@ -49,16 +49,20 @@ class CardChannel:
         self.started = True
         return self.provider.reset()
 
-    def transmit(self, raw, *, authenticated_peer):
+    def authenticate(self, rand, autn):
+        """Only the card can validate AUTN. Allow one fixed AKA command per challenge."""
+        if (not self.started or len(rand) != 16 or len(autn) != 16
+                or rand in self.challenges or len(self.challenges) >= 64):
+            raise Interrupted()
+        self.challenges.add(rand)
+        apdu = bytes.fromhex('008800812210') + rand + b'\x10' + autn + b'\0'
+        return response_apdu(self.provider.transmit(apdu))
+
+    def transmit(self, raw):
         apdu = short_apdu(raw)
         if not self.started or apdu[0] != 0:
             raise Interrupted()
-        if apdu[1] == 0x88:
-            if (not authenticated_peer or len(apdu) != 40 or apdu[:6] != bytes.fromhex('008800812210')
-                    or apdu[22] != 16 or apdu[-1] or apdu[6:22] in self.challenges or len(self.challenges) >= 64):
-                raise Interrupted()
-            self.challenges.add(apdu[6:22])
-        elif apdu[1] == 0xA4:
+        if apdu[1] == 0xA4:
             if apdu[2] not in (0, 4) or apdu[3] != 4 or len(apdu) < 7:
                 raise Interrupted()
             name = apdu[5:5 + apdu[4]]

@@ -3,6 +3,7 @@
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from ipaddress import IPv4Address
+from itertools import product
 from pathlib import Path
 from secrets import token_bytes
 from tempfile import TemporaryDirectory
@@ -192,17 +193,22 @@ class Network:
             alg = bytes.fromhex('0f300d06092a864886f70d01010b0500')
             sig = self.sign.sign(self.signed, padding.PKCS1v15(), hashes.SHA256())
             rand, autn, vector = self.tunnel_vector
-            self.mac, self.msk = eap.keys(self.identity[4:], vector, autn)
+            prime = self.variant.prime
+            self.mac, self.msk = eap.keys(self.identity[4:], vector, autn, b'WLAN' if prime else None)
             result = [(ike.IDR, gateway)]
-            if self.early_auth:
+            if self.early_auth == 'method2':
+                result.append((ike.AUTH, b'\x02\0\0\0' + bytes(32)))
+            elif self.early_auth:
                 result.extend([(ike.CERT, b'\4'+self.cert), (ike.AUTH, b'\x0e\0\0\0'+alg+sig)])
-            result.append((ike.EAP, challenge(self.mac, rand=rand, autn=autn)))
+            extra = eap.attribute(23, b'\0\4WLAN') + eap.attribute(24, b'\0\1') if prime else b''
+            result.append((ike.EAP, challenge(self.mac, 50 if prime else 23, extra=extra, rand=rand, autn=autn)))
             if self.denied_identity:
                 result.append(ike.notify(41101))
         elif mid == 2:
             packet = ike.one(items, 48)
             self.case.assertEqual(packet[12:20], self.tunnel_vector[2].res)
-            self.case.assertEqual(packet[-16:], hmac.digest(self.mac, packet[:-16]+bytes(16), 'sha1')[:16])
+            digest = 'sha256' if self.variant.prime else 'sha1'
+            self.case.assertEqual(packet[-16:], hmac.digest(self.mac, packet[:-16]+bytes(16), digest)[:16])
             result = [(48, b'\3\4\0\4')]
         else:
             self.case.assertEqual(ike.one(items, 39), k.proof(self.msk, k.signed(0, self.req, self.identity)))
@@ -341,7 +347,7 @@ class NativeTests(unittest.TestCase):
 
         trace, card = Trace(1), Mock()
         network = Network(self, group=14, variant=AUTO[2], early_auth=False)
-        client = ike.Ike(network, trace)
+        client = ike.Ike(network, trace, responder_auth_mode='STRICT_3GPP')
         with self.assertRaisesRegex(ProtocolError, 'IDr and EAP without CERT or AUTH'):
             client.connect(PROFILE, card, lambda _: self.fail('unexpected AKA'), AUTO[2])
         client.close()
@@ -353,10 +359,83 @@ class NativeTests(unittest.TestCase):
         self.assertIn('Certificate authentication requires', details)
         self.assertNotIn(PROFILE.imsi, details)
 
+    def test_step18_deferred_authentication_across_all_profiles(self):
+        for variant, early in product(AUTO, (False, 'method2')):
+            with self.subTest(profile=variant.name, early=early):
+                trace = Trace(1)
+                network = Network(self, variant=variant, early_auth=early)
+                client = ike.Ike(network, trace)
+                client.connect(PROFILE, LabCard(), lambda _: None, variant)
+                self.assertIsNotNone(client.packets)
+                log = str(trace.events)
+                self.assertIn('INTEROP_DEFERRED_EAP_MSK', log)
+                self.assertNotIn('Verified the ePDG certificate', log)
+                self.assertLess(log.index('Final ePDG AUTH pending.'), log.index('Accepted EAP Success.'))
+                self.assertLess(log.index('Accepted EAP Success.'), log.index('Verified final authentication.'))
+                self.assertNotIn(network.msk.hex(), log.lower())
+
+    def test_strict_requires_a_certificate_signature_before_eap(self):
+        network = Network(self, early_auth='method2')
+        with self.assertRaisesRegex(ProtocolError, 'AUTH method 2'):
+            ike.Ike(network, responder_auth_mode='strict').connect(PROFILE, LabCard(), lambda _: self.fail())
+        network = Network(self)
+        with patch.object(ike, 'system_roots', return_value=network.roots):
+            client = ike.Ike(network, responder_auth_mode='strict')
+            self.assertIsNotNone(client.connect(PROFILE, LabCard(), lambda _: None))
+
+    def test_deferred_requires_a_real_aka_exchange(self):
+        for invalid in (b'\x03\1\0\4', challenge(bytes(16))):
+            with self.subTest(code=invalid[0]), patch(f'{__name__}.challenge', return_value=invalid):
+                network = Network(self, early_auth=False)
+                client = ike.Ike(network)
+                with self.assertRaises(ProtocolError):
+                    client.connect(PROFILE, LabCard(), lambda _: None)
+                self.assertIsNone(client.packets)
+                self.assertFalse(network.requests)
+
+    def test_incomplete_early_responder_cannot_use_deferred_auth(self):
+        identity = (ike.IDR, b'\x02\0\0\0gateway.example')
+        request = (ike.EAP, b'\1\1\0\5\1')
+        network = Network(self)
+        for payloads in ([request], [identity], [identity, identity, request],
+                         [identity, (ike.AUTH, b'\x02'), request],
+                         [identity, (ike.AUTH, b'\x0e\0\0\0signature'), request]):
+            with self.subTest(kinds=[p[0] for p in payloads]):
+                client = ike.Ike(network)
+
+                def answer(raw):
+                    if ike.header(raw)[1] == ike.INIT:
+                        return Network.request(network, raw)
+                    return network.derived.protect(1, ike.IKE_AUTH, 32, 1, payloads)
+
+                network.request = answer
+                with self.assertRaises(ProtocolError):
+                    client.connect(PROFILE, LabCard(), lambda _: self.fail('unexpected AKA'))
+                self.assertIsNone(client.packets)
+
+    def test_repeated_idr_and_reserved_auth_octets_match_step18(self):
+        network = Network(self, early_auth=False)
+        client = ike.Ike(network)
+
+        def answer(raw):
+            output = Network.request(network, raw)
+            if ike.header(raw)[-1] != 3:
+                return output
+            keys = network.derived
+            items = keys.unprotect(1, output)
+            auth = ike.one(items, ike.AUTH)
+            items[ike.AUTH] = [auth[:1] + b'\1\2\3' + auth[4:]]
+            items[ike.IDR] = [b'\x02\0\0\0' + PROFILE.host.encode()]
+            return keys.protect(1, ike.IKE_AUTH, 32, 3, [(k, v[0]) for k, v in items.items()])
+
+        network.request = answer
+        self.assertIsNotNone(client.connect(PROFILE, LabCard(), lambda _: None))
+
     def test_final_auth_requires_proof_for_the_original_responder(self):
-        for case in ('missing', 'changed_idr', 'wrong_method', 'wrong_proof'):
-            with self.subTest(case=case):
-                trace, network = Trace(1), Network(self)
+        cases = ('missing', 'changed_idr', 'wrong_method', 'wrong_proof')
+        for case, early in product(cases, (True, False, 'method2')):
+            with self.subTest(case=case, early=early):
+                trace, network = Trace(1), Network(self, early_auth=early)
                 client = ike.Ike(network, trace)
 
                 def request(raw):
@@ -676,9 +755,12 @@ class NativeTests(unittest.TestCase):
 
         trace = Trace(3)
         card = Mock()
-        card.transmit.return_value = b'private data\x69\x82'
+        card.transmit.return_value = b'\x90\0'
+        card.authenticate.return_value = b'private data\x69\x82'
         with self.assertRaises(ProtocolError):
-            Uicc(card, lambda _: None, trace).send(b'', auth=True)
+            uicc = Uicc(card, lambda _: None, trace)
+            uicc.usim = b'test'
+            uicc.authenticate(RAND, AUTN)
         self.assertEqual(trace.events[-1]['detail'], 'AUTHENTICATE returned SW 6982.')
         link = Access(PROFILE.host, lambda _: None, trace)
         link.deadline = 0

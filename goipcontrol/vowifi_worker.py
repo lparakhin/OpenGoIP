@@ -203,7 +203,8 @@ class Registration:
         trace.dns(profile.host)
         with Access(profile.host, self.heartbeat, trace) as link:
             trace.endpoint(link.remote[0])
-            ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir)
+            ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir,
+                      responder_auth_mode=self.settings.ims_responder_auth_mode)
             sip = None
             try:
                 packets = ike.connect(profile, uicc, self.stage, variant)
