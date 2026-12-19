@@ -578,16 +578,36 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
                                                          packet, '127.0.0.1', 1234))
 
-    def open_gsm_incident(self):
+    def pending_gsm_outage(self, seconds):
         self.create(offline_alerts=True, detailed_sms=True, confirm_monitor=True)
         self.register_sim()
         with Connection(self.settings) as db:
             now = network_store.clock(db)
-            db.execute('UPDATE telegram_monitors SET next_check=?', (now - timedelta(seconds=48),))
-        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=48))
+            offline_at = now - timedelta(seconds=seconds)
+            baseline = offline_at - timedelta(seconds=12)
+            db.execute('UPDATE telegram_monitors SET next_check=?', (baseline,))
+        telegram_monitor.check_availability(self.settings, baseline)
         self.report_gsm(13, 'LOGOUT')
-        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=36))
+        telegram_monitor.check_availability(self.settings, offline_at)
+        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=14))
         self.assertFalse(self.worker.tick())
+        return now
+
+    def test_short_gsm_outage_forwards_only_the_sms(self):
+        now = self.pending_gsm_outage(72)
+        self.report_gsm(14, 'LOGIN')
+        self.receive(body='Welcome')
+        self.assertTrue(self.worker.tick())
+        self.assertTrue(json.loads(self.bot.call_args.args[2])['text'].endswith('Welcome'))
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=10))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=10)))
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM integration_events WHERE event_type='telegram.availability'").fetchone())
+            states = db.execute('SELECT states FROM telegram_monitors').fetchone()['states']
+            self.assertEqual([v for k, v in states.items() if k.startswith('sim:')], [{'state': 'ONLINE'}])
+
+    def open_gsm_incident(self):
+        now = self.pending_gsm_outage(124)
         telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
         self.assertTrue(self.worker.tick())
         offline = json.loads(self.bot.call_args.args[2])['text'].splitlines()[1]
@@ -696,22 +716,24 @@ class ForwardingTests(PostgresCase):
             now = network_store.clock(db)
             db.execute("UPDATE gateway_credentials SET last_seen=? WHERE protocol='sms'", (now,))
         telegram_monitor.check_availability(self.settings, now)
+        # The first line expires at 60 seconds. Keep the second line online.
+        for seconds in (60, 90, 130, 170, 180, 190):
+            sample = now + timedelta(seconds=seconds)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_credentials SET last_seen=? WHERE line=2", (sample,))
+            telegram_monitor.check_availability(self.settings, sample)
+            if seconds < 180:
+                self.assertFalse(self.worker.tick(sample))
         with Connection(self.settings) as db:
-            db.execute("UPDATE gateway_credentials SET last_seen=? WHERE line=2", (now + timedelta(seconds=90),))
-        for seconds in (61, 80, 95, 106):
+            db.execute("UPDATE gateway_credentials SET last_seen=?", (now + timedelta(seconds=200),))
+        for seconds in (200, 210):
             telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
-        with Connection(self.settings) as db:
-            db.execute("UPDATE gateway_credentials SET last_seen=?", (now + timedelta(seconds=115),))
-        for seconds in (117, 149):
-            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
-        with Connection(self.settings) as db:
-            db.execute("UPDATE integration_deliveries SET next_at=clock_timestamp()")
         for state in ('OFFLINE', 'RECOVERED'):
-            self.assertTrue(self.worker.tick())
+            self.assertTrue(self.worker.tick(now + timedelta(seconds=210)))
             text = json.loads(self.bot.call_args.args[2])['text']
             self.assertIn(state, text)
             self.assertIn('Channel line1', text)
-        self.assertFalse(self.worker.tick())
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=210)))
         self.assertFalse(telegram_monitor.poll(self.settings))
 
     def create_bank_slot(self):

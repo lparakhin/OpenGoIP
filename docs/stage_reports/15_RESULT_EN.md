@@ -1996,3 +1996,19 @@ Verification used PostgreSQL 17, simulated cards and a local IMS test network.
 * `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The DOM check ran on PostgreSQL and SQLite. `npm run test:browser` used [Chromium](../../tools/test_noc_browser.mjs) to check assignment, line creation, IMS status, release, the fully reserved GoIP list and an empty SIM list.
 
 Physical SIM Bank and reader tests with an operator remain open. No operator registration or VPS update was part of these checks.
+
+## Telegram alerts for short GoIP outages
+
+ALERT-01 to ALERT-03, FWD-01 and TG-01.
+
+The field screenshot from 19 December shows two complete incident pairs. The GSM alert at 09:14:07 closed at 09:14:49. The line alert at 09:26:59 closed at 09:27:26. These intervals are 42 and 27 seconds. The previous monitor waited at least 30 seconds before it sent each alert. The corresponding observations therefore cover approximately 72 and 57 seconds, subject to the check schedule. They do not measure the exact duration of a physical outage.
+
+The [monitor](../../goipcontrol/telegram_monitor.py) now waits for 120 seconds of continuous loss on a GoIP gateway, channel or GSM registration. The timer starts on the first offline sample. A SIM Bank or slot still uses 30 seconds. The 10-second check interval, connection timeouts and live status reports stay the same. A short loss creates no incident and no recovery message. For an open incident, the first confirmed online sample triggers recovery with the original ID. No database migration or connection edit is necessary.
+
+The [transition tests](../../tests_postgres/test_telegram_monitor.py) check the thresholds, independent interruptions, unknown observations and suppression of dependent alerts. The [receipt tests](../../tests_postgres/test_telegram_sms.py) check the delivery queue and recovery order. The [portal](../../portal/app.js) and [operating guide](../INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show both delays.
+
+* `PYTHONPATH=tests_postgres python -m unittest -v test_telegram_monitor test_telegram_sms test_external_integrations test_foundation` passed 68 tests with PostgreSQL 17 and a simulated Bot API. A replay of both estimated loss intervals produced zero alerts. A confirmed GSM recovery during a short outage forwarded only the SMS.
+* `python3 tools/check_dev.py` passed 259 application tests and 60 reference tests. `python3 tools/build_openapi.py --check` verified 156 paths and 205 operations. The wheel build and `bash -n deploy/install-native.sh` passed.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` on PostgreSQL and SQLite, and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the threshold text in the Telegram editor.
+
+The checks used local fixtures. Delivery timing on a live gateway and Telegram chat remains unverified.

@@ -82,7 +82,16 @@ Schema 55 keeps existing chats on their original format. To extend a connection,
 
 * **Include SIM and network details in MT SMS** adds the server receipt time with the configured GMT offset, SMSC, registered operator and MCC/MNC when known, sender, GoIP, channel, slot, MSISDN, IMSI, ICCID and SMS text. This option starts selected for new portal connections. A dash means no reliable value was available. SoftSIM has no physical slot. The encrypted metadata captures the assignment at receipt for up to 24 hours. Deleting the inbox row deletes the snapshot. The visible first page of Inbox and All messages checks for new messages every three seconds while idle.
 * **Allow read-only status commands** uses [getUpdates](https://core.telegram.org/bots/api#getupdates) on a dedicated bot. Only one connection can read updates for that bot. An existing webhook or competing reader may trigger a conflict. The worker leaves external webhooks intact. Use a separate bot for the paired reply drafts below.
-* **Send offline and recovery alerts** watches authenticated connections, individual lines, slot availability and confirmed SIM registration. It works without command polling. The first observation establishes the baseline. The monitor sends **OFFLINE** after 30 seconds of continuous loss. The first confirmed online observation closes the incident and triggers **RECOVERED** with the same ID. The monitor suppresses dependent alerts while a parent is down. Unknown, stale and administratively disabled states do not start incidents.
+* **Send offline and recovery alerts** monitors authenticated connections, individual lines, slot availability and confirmed SIM registration. It works without command polling. The first observation establishes the baseline.
+
+The monitor checks the inventory every 10 seconds. It starts a timer when it first observes a loss of service. The timer starts after the applicable connection or registration check reports the loss. It can therefore start later than the actual interruption.
+
+| Monitored service | Continuous loss before **OFFLINE** |
+|---|---|
+| GoIP gateway, GoIP channel or GSM registration on the channel | 2 minutes |
+| SIM Bank or SIM Bank slot | 30 seconds |
+
+If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. For an open incident, the first confirmed online observation triggers **RECOVERED** with the same ID. The monitor suppresses dependent alerts while a parent is down. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status` or SMS forwarding.
 
 When an SMS arrives, the server checks the latest authenticated report for the receiving line. If the gateway has already confirmed registration for the assigned SIM, the server queues any pending GSM recovery before the SMS. The SMS itself does not establish registration. If the report is missing or stale, the server forwards the SMS without waiting for the next check. A failure to queue the alert also leaves SMS forwarding available.
 
