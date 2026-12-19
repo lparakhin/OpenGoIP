@@ -710,6 +710,37 @@ class Lines(SimFixture):
         self.assertTrue(second.closed)
         self.assertEqual(second.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
 
+    def test_strict_registration_explains_the_third_profile_stop(self):
+        session = self.start()
+        networks = [Network(self, group=14, variant=v, early_auth=False) for v in ike.AUTO[:3]]
+
+        def first_reply(network, items):
+            def request(raw):
+                _, exchange, _, mid = ike.header(raw)
+                if exchange == ike.INIT:
+                    return Network.request(network, raw)
+                self.assertEqual(mid, 1)
+                return network.derived.protect(1, ike.IKE_AUTH, 32, mid, items)
+            return request
+
+        # Protocol ID 1, no SPI or data. The second response had an empty protected chain.
+        networks[0].request = first_reply(networks[0], [(ike.NOTIFY, b'\x01\0\0\7')])
+        networks[1].request = first_reply(networks[1], [])
+        with patch.object(worker, 'Access', side_effect=networks) as access:
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_count, 3)
+        self.assertTrue(networks[2].closed)
+        line, = self.page()['items']
+        self.assertEqual(line['state'], 'failed')
+        self.assertIn('IDr and EAP without CERT or AUTH', line['reason'])
+        log = self.download()
+        self.assertIn('Notify 7 (INVALID_SYNTAX) · Protocol ID 1, SPI 0 bytes, data 0 bytes.', log)
+        self.assertIn('Response payload types · None', log)
+        self.assertIn('Auto profile 3/9 · epcNoCert', log)
+        self.assertIn('Response payload types · IDr, EAP', log)
+        self.assertIn('Certificate authentication requires', log)
+        self.assertNotIn('AUTHENTICATE returned', log)
+
     def test_auto_stops_after_each_variant_once_before_card_authentication(self):
         session = self.start()
         worker.PROFILES.confirmed(PROFILE.host, ike.AUTO[-1])

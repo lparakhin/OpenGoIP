@@ -1,5 +1,9 @@
 # Development progress
 
+## IMS responder authentication diagnostics
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The [IMS log](VOWIFI_EN.md#ims-log) identifies a missing certificate and AUTH before EAP. The [stage report](stage_reports/15_RESULT_EN.md#ims-responder-authentication-diagnostics) records the third profile response and the step18 final authentication checks. `python3 tools/check_dev.py`, 56 PostgreSQL tests, the wheel build, OpenAPI and DOM checks passed. Live ePDG acceptance remains open.
+
 ## Step18 first response and VoWiFi line numbers
 
 SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [first IKE_AUTH decision](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) matched the supplied step18 code on 24 synthetic responses. Both VoWiFi views number current assignments from 1. The [stage report](stage_reports/15_RESULT_EN.md#step18-first-response-and-vowifi-line-numbers) records the cases, evidence and checks. `python3 tools/check_dev.py`, 55 PostgreSQL tests, the wheel build, OpenAPI, `npm run test:ui` and `npm run test:browser` passed. Live operator acceptance remains open.

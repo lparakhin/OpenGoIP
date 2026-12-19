@@ -527,6 +527,9 @@ class Ike:
 
     def verify_responder(self, reply, profile):
         signed = self.keys.signed(1, self.response, one(reply, IDR))
+        if EAP in reply and AUTH not in reply and CERT not in reply:
+            self.trace.event('missing_pre_auth')
+            raise ProtocolError('The ePDG sent IDr and EAP without CERT or AUTH. Certificate authentication requires both.')
         verify_gateway(reply, signed, profile.host, self.ca_dir, self.trace)
         self.trace.event('verified')
         return signed
@@ -563,6 +566,8 @@ class Ike:
                     if mid == 1:
                         self.trace.event('auto_stop')
                     raise
+                if EAP in items and (raw := one(items, EAP)):
+                    self.trace.eap(raw[0], *raw[4:6])
                 return items
             reply = self.link.response(request)
 
@@ -573,12 +578,11 @@ class Ike:
         identity = request[0][1]
         reply = self.exchange(request, profile=profile)
         signed = self.verify_responder(reply, profile)
+        responder = one(reply, IDR)
         stage('aka')
         peer = Peer(profile, card, self.trace, initial_identity=identity[4:], wlan=variant.wlan)
         for _ in range(10):
             request = one(reply, EAP)
-            if request:
-                self.trace.eap(request[0], *request[4:6])
             answer = peer.respond(request)
             if answer is None:
                 self.trace.event('eap_ok')
@@ -589,6 +593,12 @@ class Ike:
             raise ProtocolError('Too many EAP exchanges.')
         auth = self.keys.proof(peer.msk, self.keys.signed(0, self.init, identity))
         reply = self.exchange([(AUTH, auth)])
+        if IDR in reply and one(reply, IDR) != responder:
+            self.trace.event('changed_idr')
+            raise ProtocolError('The ePDG changed its responder identity during IKE_AUTH.')
+        if AUTH not in reply:
+            self.trace.event('missing_final_auth')
+            raise ProtocolError('Missing final ePDG AUTH after EAP Success.')
         verified = hmac.compare_digest(one(reply, AUTH), self.keys.proof(peer.msk, signed))
         self.trace.event('auth_ok' if verified else 'auth_failed')
         require(verified, 'The final ePDG authentication failed.')

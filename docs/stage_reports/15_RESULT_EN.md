@@ -2105,3 +2105,13 @@ SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. A field log stopped at profile 1 of 9
 No schema change is necessary. Operator acceptance with a real SIM remains open.
 
 `python3 tools/check_dev.py` passed 286 application tests and 60 reference tests. `PYTHONPATH=tests_postgres:. python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 55 tests on PostgreSQL 17. `python3 tools/build_openapi.py --check`, `uv build --wheel --offline`, `npm ci --offline`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` in Chromium passed. The isolated step18 SelfTest output matched all 96 lines in the supplied report. The nine IKE_AUTH request vectors and four EAP identity response vectors matched the prior JAR output.
+
+## IMS responder authentication diagnostics
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The field trace reached `epcNoCert` after a Notify 7 with protocol ID 1 and an empty protected reply on two separate IKE SAs. The third reply contained IDr and EAP. It had no CERT or AUTH. The client sent DELETE. The trace did not include the EAP type and does not establish a SIM or SIP rejection.
+
+* The [PostgreSQL test](../../tests_postgres/test_vowifi.py) reproduces the three payload lists with a synthetic EAP challenge. The [IKE worker](../../goipcore/ims/ike.py) records the EAP message type and the reason for a local stop. The [trace](../../goipcore/ims/diagnostics.py) excludes identities, payload bytes and keys.
+* The supplied step18 `ike/VowifiSession.java` uses `INTEROP_DEFERRED_EAP_MSK` by default. Its `STRICT_3GPP` mode requires early public-key authentication. The deployed certificate policy still applies. No test used a real SIM or contacted an operator.
+* The [native tests](../../tests/test_ims.py) reject a changed final IDr, missing AUTH, wrong method and invalid proof before ESP or SIP. The original JAR verified synthetic OpenGoIP proofs offline with `verifyFinalResponderAuth` for both negotiated PRFs. Each test included an omitted or identical final IDr and the four error cases. All 12 decisions matched. The output of `java -Xverify:all -cp <jar> com.openai.vowifi.ui.SelfTest` matched the supplied 96-line report.
+
+`python3 tools/check_dev.py` passed 288 application tests and 60 reference tests. `PYTHONPATH=tests_postgres:. python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 56 tests on PostgreSQL 17. `python3 tools/build_openapi.py --check`, `uv build --wheel --offline`, `npm ci --offline`, `npm run check:portal` and `npm run test:ui` on both backends passed. The changes require no schema migration.
