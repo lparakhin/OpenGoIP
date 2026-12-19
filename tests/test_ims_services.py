@@ -1,0 +1,227 @@
+"""Protected service transactions on a synthetic P-CSCF."""
+
+from time import monotonic
+import unittest
+from unittest.mock import Mock
+
+from goipcore.ims import sip, sip_tcp as tcp, sms
+from goipcore.ims.dialog import MMTEL, USSI, ussi_text, xml
+from goipcore.ims.esp import Discard, Packets, udp
+from goipcore.ims.services import Services
+from goipcore.ims.uicc import Uicc
+from tests.test_ims import LOCAL, PROFILE, PROXY
+
+
+def deliver(text):
+    data = text.encode('utf-16-be')
+    tp = b'\x00\x05\x91\x21\x43\xf5\x00\x08' + bytes(7) + bytes([len(data)]) + data
+    return b'\x01\x05\x03\x91\x21\x43\x00' + bytes([len(tp)]) + tp
+
+
+class ServicesTest(unittest.TestCase):
+    def setUp(self):
+        self.store = Mock()
+        self.store.claim.return_value = None
+        self.reg = sip.Registrar(PROFILE, None, Packets(LOCAL, PROXY, Mock(), Mock()), Mock())
+        self.reg.registered = True
+        self.reg.security.verify = 'ipsec-3gpp'
+        self.reg.associated = 'sip:+1234@ims.example.test'
+        self.reg.route = ['<sip:pcscf.example.test;lr>']
+        self.service = self.reg.services = Services(self.reg, self.store)
+        self.sent = []
+        self.reg.send_tcp = lambda data: self.sent.append((data, True))
+        self.reg.send = lambda data, protected: self.sent.append((data, False))
+
+    def last(self):
+        return sip.parse(self.sent[-1][0])
+
+    def respond(self, code, index=-1, extra=(), body=b''):
+        raw, tcp = self.sent[index]
+        _, headers, _ = sip.parse(raw)
+        fields = [k+': '+headers[k][0] for k in ('call-id','from','via','cseq')]
+        to = headers['to'][0]
+        if ';tag=' not in to:
+            to += ';tag=network'
+        self.reg.dispatch(sip.serialize([f'SIP/2.0 {code} Test', 'To: '+to, *fields, *extra], body), tcp, None)
+
+    def incoming(self, method, content, body, seq=1, cid='sms', local='local', peer='network'):
+        data = sip.serialize([f'{method} sip:{LOCAL} SIP/2.0', 'Via: SIP/2.0/UDP proxy;branch=z9hG4bKfoo',
+                              'Call-ID: '+cid, f'From: <sip:gateway@ims.test>;tag={peer}',
+                              f'To: <sip:ue@ims.test>;tag={local}', f'CSeq: {seq} {method}',
+                              'Info-Package: g.3gpp.ussd', 'Content-Type: '+content], body)
+        self.reg.dispatch(data, False, None)
+
+    def test_submit_rp_ack_and_error_are_separate_from_sip(self):
+        for kind, expected in ((3,'submitted'),(5,'failed')):
+            job = dict(action='sms', recipient='+12345', smsc='+9876', text='Привет', gateway='sip:sc@ims.test')
+            self.service.start(job, monotonic())
+            start, headers, body = self.last()
+            self.assertEqual(start, 'MESSAGE sip:sc@ims.test SIP/2.0')
+            self.assertEqual(headers['p-preferred-identity'], ['<sip:+1234@ims.example.test>'])
+            ref = body[1]
+            self.assertEqual(body[:8], bytes([0,ref,0,3,0x91,0x89,0x67,len(body)-8]))
+            self.assertIn(b'\x05\x91\x21\x43\xf5\0\x08\x0c', body)
+            self.respond(202)
+            self.assertEqual(self.store.update.call_args.args[1], 'waiting')
+            self.incoming('MESSAGE', 'application/vnd.3gpp.sms', bytes([kind,ref,1,42]), cid=str(kind))
+            self.assertEqual(self.store.update.call_args.args[1], expected)
+            self.assertIsNone(self.service.dialog)
+        for text in ('', 'a'*71, '😀'*36):
+            self.assertRaises(ValueError, sms.submit, '123', '456', text, 1)
+
+    def test_incoming_server_port_uses_reverse_pair_for_udp_and_tcp(self):
+        s = self.reg.security
+        s.pc, s.ps, s.spi_pc, s.spi_ps, s.aes = 6101, 6102, 1000, 1001, False
+        s.bind(Mock(ik=bytes(16)))
+        request = sip.serialize(['OPTIONS sip:local SIP/2.0', 'Via: SIP/2.0/UDP proxy;branch=z9hG4bKfoo',
+                                 'Call-ID: options','CSeq: 1 OPTIONS','To: <sip:ue@ims.test>',
+                                 'From: <sip:proxy@ims.test>;tag=peer'])
+        packets = self.reg.packets
+        packets.receive_transport = Mock(return_value=(s.spi_s,17,udp(PROXY,LOCAL,s.pc,s.server,request)))
+        packets.send = Mock(return_value=[])
+        data, server = self.reg.transport(b'', True, None)
+        self.reg.dispatch(data, False, None, server=server)
+        self.assertEqual(packets.send.call_args.args[1:],(s.server,s.pc,s.reply_sa))
+        self.assertEqual(s.reply_sa.spi,s.spi_pc)
+        self.assertEqual(s.outbound.spi,s.spi_ps)
+        packets.send_transport = Mock(return_value=[])
+        def feed(port,seq,ack,flags,data=b''):
+            segment = tcp.segment(PROXY,LOCAL,port,s.server,seq,ack,flags,data)
+            packets.receive_transport.return_value = (s.spi_s,6,segment)
+            self.reg.transport(b'',True,None)
+        self.assertRaises(Discard,feed,s.ps,1,0,tcp.SYN)
+        self.assertIsNone(self.reg.server_flow)
+        feed(s.pc,1,0,tcp.SYN)
+        seg = packets.send_transport.call_args.args[1]
+        sport,dport,seq,ack,flags,*_ = tcp.decode(LOCAL,PROXY,seg)
+        self.assertEqual((sport,dport,ack,flags),(s.server,s.pc,2,tcp.SYN|tcp.ACK))
+        feed(s.pc,2,(seq+1)&tcp.MASK,tcp.ACK,request.replace(b'/UDP ',b'/TCP '))
+        self.reg.link.receive_esp.return_value = None
+        self.reg.receive(monotonic()+1)
+        _,seg,sa = packets.send_transport.call_args.args
+        self.assertIs(sa,s.reply_sa)
+        self.assertTrue(tcp.decode(LOCAL,PROXY,seg)[-1].startswith(b'SIP/2.0 200 OK'))
+        self.assertIsNone(self.reg.flow)
+
+    def test_sms_routes_read_optional_telecom_files_and_leave_usim_deselected(self):
+        card = Mock(bank=True)
+        uri = b'sip:+98765@ims.example.test'
+        smsp = bytes(13) + b'\x04\x91\x89\x67\xf5' + bytes(10)
+        fcp = bytes.fromhex('62078205020000')
+        card.transmit.side_effect = [
+            b'\x90\0', b'\x62\0\x90\0',
+            fcp + bytes([len(uri)+2, 1, 0x90, 0]), bytes([128,len(uri)]) + uri + b'\x90\0',
+            fcp + bytes([28, 1, 0x90, 0]), smsp + b'\x90\0']
+        uicc = Uicc(card, Mock())
+        uicc.usim_ready = True
+        self.assertEqual(uicc.sms_routes(), ('+98765',uri.decode()))
+        self.assertFalse(uicc.usim_ready)
+        card.transmit.side_effect = [b'\x90\0', b'\x6a\x82']
+        self.assertEqual(uicc.sms_routes(), (None,None))
+        card.transmit.side_effect = [TimeoutError()]
+        self.assertRaises(TimeoutError,uicc.sms_routes)
+
+    def test_long_text_sends_one_part_per_rp_ack_and_stops_on_error(self):
+        text = 'A'*66 + '😀' + 'Б'*95
+        parts = sms.segments(text)
+        self.assertEqual((''.join(parts),len(parts[0]),len(parts)), (text,66,3))
+        self.assertRaises(ValueError,sms.segments,'Б'*1501)
+        self.service.start(dict(action='sms', recipient='+12345', smsc='+9876', text=text, gateway=''), monotonic())
+        _, headers, first = self.last()
+        self.assertIn(b'\x05\x00\x03',first)
+        self.assertIn(b'\x03\x01'+parts[0].encode('utf-16-be'),first)
+        self.respond(202)
+        self.assertEqual(len(self.sent),1)
+        self.incoming('MESSAGE','application/vnd.3gpp.sms',bytes([3,first[1]]))
+        _, next_headers, second = self.last()
+        self.assertNotEqual(headers['call-id'],next_headers['call-id'])
+        self.assertIn(b'\x03\x02'+parts[1].encode('utf-16-be'),second)
+        self.incoming('MESSAGE','application/vnd.3gpp.sms',bytes([5,second[1],1,42]),cid='error')
+        self.assertEqual(self.store.update.call_args.args[1],'failed')
+        self.assertEqual(self.store.reference.call_count,2)
+        self.assertIsNone(self.service.dialog)
+
+    def test_incoming_text_status_report_and_duplicate_sip(self):
+        body = deliver('Тест')
+        report = sms.parse(body)
+        self.assertEqual((report.peer, report.centre, report.text), ('+12345', '+1234', 'Тест'))
+        self.incoming('MESSAGE','application/vnd.3gpp.sms',body)
+        self.store.received.assert_called_once()
+        self.assertTrue(self.sent[0][0].startswith(b'SIP/2.0 200'))
+        self.assertEqual(self.last()[2], bytes.fromhex('020541020000'))
+        self.incoming('MESSAGE','application/vnd.3gpp.sms',body)
+        self.store.received.assert_called_once()
+        self.assertEqual(self.sent[0], self.sent[-1])
+        self.incoming('MESSAGE','application/vnd.3gpp.sms',body[:-1], cid='invalid')
+        self.assertTrue(self.last()[0].startswith('SIP/2.0 400'))
+        tp = b'\x02\x55\x05\x91\x21\x43\xf5' + bytes(15)
+        status = sms.parse(body[:7] + bytes([len(tp)]) + tp)
+        self.assertEqual((status.kind,status.message_ref,status.status), ('delivery',85,0))
+        self.assertEqual(sms.gsm7(bytes.fromhex('e8329bfd06'),0,5), 'hello')
+
+    def test_ussi_menu_info_reply_and_final_bye(self):
+        self.service.start(dict(action='ussd',command='*111#',target_id='u'),monotonic())
+        start, headers, offer = self.last()
+        self.assertIn('*111%23;phone-context=',start)
+        self.assertEqual(ussi_text(headers['content-type'][0],offer),'*111#')
+        self.assertTrue(self.sent[-1][1])
+        self.respond(200,extra=['Contact: <sip:ussd@ims.test>'])
+        self.assertTrue(self.last()[0].startswith('ACK sip:ussd@ims.test'))
+        d = self.service.dialog
+        self.incoming('INFO',USSI,xml('1>Баланс'),cid=d.cid,local='bad')
+        self.assertTrue(self.last()[0].startswith('SIP/2.0 481'))
+        self.incoming('INFO',USSI,xml('1>Баланс'),cid=d.cid,local=d.local,seq=2)
+        self.assertEqual(self.store.update.call_args.args[1::2],('interactive','1>Баланс'))
+        self.service.start(dict(action='reply',command='1',target_id='u'),monotonic())
+        start, headers, body = self.last()
+        self.assertEqual(start,'INFO sip:ussd@ims.test SIP/2.0')
+        self.assertEqual(ussi_text(USSI,body),'1')
+        self.respond(200)
+        self.incoming('BYE',USSI,xml('10 ₽'),seq=3,cid=d.cid,local=d.local)
+        self.assertEqual(self.store.update.call_args.args[1::2],('answered','10 ₽'))
+        self.assertIsNone(self.service.dialog)
+        self.assertIsNone(ussi_text(USSI,b'<!DOCTYPE x><ussd-data/>'))
+
+    def test_call_progress_and_timed_hangup(self):
+        self.service.start(dict(action='dial',destination='+12345',duration_seconds=3,target_id='v'), monotonic())
+        start, headers, body = self.last()
+        self.assertEqual(start, 'INVITE tel:+12345 SIP/2.0')
+        self.assertIn(MMTEL,headers['contact'][0])
+        self.assertIn(b'm=audio ',body)
+        self.respond(183,0,['RSeq: 33', 'Contact: <sip:callee@ims.test>'])
+        self.assertEqual(self.last()[1]['rack'], ['33 1 INVITE'])
+        self.respond(200)
+        self.respond(200,0,['Content-Type: application/sdp'],b'v=0\r\nc=IN IP4 192.0.2.2\r\nm=audio 4000 RTP/AVP 8\r\n')
+        self.assertTrue(self.last()[0].startswith('ACK '))
+        d = self.service.dialog
+        self.assertEqual(d.state,'connected')
+        self.service.tick(monotonic(),True)
+        self.reg.link.send_esp.assert_called_once()
+        self.service.tick(d.deadline+.1,True)
+        self.assertTrue(self.last()[0].startswith('BYE '))
+        self.respond(200)
+        self.assertIsNone(self.service.dialog)
+
+    def test_cancel_ringing_call_and_ack_late_final(self):
+        self.service.start(dict(action='dial',destination='+12345',duration_seconds=5,target_id='v'), monotonic())
+        self.respond(180)
+        self.service.start(dict(action='hangup',target_id='v'), monotonic())
+        self.assertTrue(self.last()[0].startswith('CANCEL '))
+        self.assertEqual(self.last()[1]['via'], sip.parse(self.sent[0][0])[1]['via'])
+        self.respond(487,0)
+        self.assertTrue(self.last()[0].startswith('ACK '))
+        self.assertEqual(self.store.update.call_args.args[1], 'cancelled')
+        self.assertIsNone(self.service.dialog)
+        self.respond(487,0)
+        self.assertEqual(self.sent[-1],self.sent[-2])
+
+    def test_cancel_after_trying_and_terminate_late_answer(self):
+        self.service.start(dict(action='dial',destination='+12345',duration_seconds=5,target_id='v'), monotonic())
+        self.respond(100)
+        self.service.start(dict(action='hangup',target_id='v'), monotonic())
+        self.assertTrue(self.last()[0].startswith('CANCEL '))
+        self.service.tick(self.service.dialog.deadline + 1, True)
+        self.assertIsNone(self.service.dialog)
+        self.respond(200, 0, ['Contact: <sip:late@ims.test>'])
+        self.assertTrue(self.sent[-2][0].startswith(b'ACK sip:late@ims.test '))
+        self.assertTrue(self.last()[0].startswith('BYE sip:late@ims.test '))

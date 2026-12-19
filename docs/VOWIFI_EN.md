@@ -2,11 +2,11 @@
 
 Use the HTTPS portal with an administrator account on the PostgreSQL installation. A VoWiFi line is a virtual user equipment (UE) instance. It uses the network connection of the server. It does not use a GoIP modem, a PDP context or a gateway port.
 
-**Use an authorized test subscription with Wi-Fi Calling provisioned by the operator.** Registration can change where the operator sends calls and SMS. This feature manages registration only. It does not provide voice, emergency calling or an SMS inbox on the virtual line. Do not rely on the line for these services.
+**Use an authorized test subscription with Wi-Fi Calling provisioned by the operator.** Registration can change where the operator sends calls and SMS. The portal enables SMS, USSD and outgoing dial tests for new assignments. The operator can charge for these services. Incoming voice calls, emergency calling and two-way audio are outside this release.
 
 ## Prepare the server
 
-1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 68 keeps existing assignments and saved IMS events. The upgrade does not start registration for idle lines.
+1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 75 keeps existing assignments, their IMS history and the current GoIP records. Existing VoWiFi lines keep registration-only mode until you enable services. The upgrade does not start registration for idle lines.
 2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. Review the [ePDG authentication mode](#epdg-authentication-mode) before you start registration.
 3. Check the service and database.
 
@@ -65,11 +65,30 @@ Both pages number the current assignments from 1. After **Disconnect**, the idle
 
 **Waiting** means that the worker or the SIM Bank slot is offline. The worker checks the source and card identity before it starts. A changed card or session can invalidate the request. You can release a waiting assignment directly. **Queued** means that the worker can take the request. The worker uses the card profile to check the home ePDG name, starts IKEv2, authenticates the IPsec tunnel and sends SIP REGISTER through the first available P-CSCF.
 
-For API clients, send `{"action":"bind","sim_id":"<SIM ID>"}` to `POST /api/v1/vowifi-lines` with an idempotency key and the CSRF token. Use the same key if you need to repeat the HTTP request. A successful response identifies the line. Check `GET /api/v1/vowifi-lines` for the IMS result. The legacy `assign` operation on a named line still requires a separate `register` request.
+For API clients, send `{"action":"bind","sim_id":"<SIM ID>","services":true}` to `POST /api/v1/vowifi-lines` with an idempotency key and the CSRF token. Use the same key if you need to repeat the HTTP request. A successful response identifies the line. Check `GET /api/v1/vowifi-lines` for the IMS result. The legacy `assign` operation on a named line still requires a separate `register` request.
 
 If the worker reports **Failed**, check the specified stage. Check the slot connection, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. If the operator requires an equipment identity (IMEI or IMEISV), registration stops. A virtual line has no equipment identity.
 
 If the result is **Unknown**, check the operator session before another attempt. The service does not automatically retry an interrupted registration or an uncertain card command. Loss of the card, reader session or worker lease invalidates the session. A restore does not resume a live registration.
+
+## Use SMS, USSD and calls
+
+Use an HTTPS administrator session. For an existing assignment, select **Disconnect** in **VoWiFi lines** and wait for the worker to stop. Select **Register**, keep **Enable SMS, USSD and outgoing calls** selected and confirm. Keep the SIM assigned during this procedure. The worker advertises SMS over IP and the multimedia telephony service in the REGISTER Contact. Operator provisioning determines which services work.
+
+Use the same pages and **Line** selectors as for GoIP. A disabled VoWiFi option indicates that the line, SIM or worker is unavailable, or that the registration does not include services.
+
+| Page | Operation | How to check the result |
+|---|---|---|
+| **SMS → Compose SMS** | Select the line and enter the recipient and text. Check **IMS routing** if the SIM has no SMS centre or the operator requires a specific gateway URI. | **Outbox** shows submission and delivery separately. SIP acceptance alone leaves the result pending. **Submitted** requires an RP-ACK for each part. **Delivered** requires an unambiguous delivery report for each part. |
+| **SMS → Inbox** | The worker saves incoming text before it acknowledges the message. Configured Telegram forwarding also applies to VoWiFi. | The portal keeps separate reports with identical text. A retransmission of the same SIP transaction does not create another message. Incoming parts remain separate. |
+| **USSD → New request** | Enter a dial string. If the network sends a prompt, select **Send reply** or **End session**. | The session shows each request and response. The reply window is at most 120 seconds. The network can close it earlier. |
+| **Calls → New call** | Enter the destination and a duration from 1 to 60 seconds. Use **Hang up** to stop early. | The timer starts when the destination answers. The test sends silent media inside the tunnel. It does not use a microphone or play audio in the browser. |
+
+The worker reads EF_PSISMSC and EF_SMSP in DF_TELECOM on physical cards when available. It uses the SMS centre in the SoftSIM profile for software cards. A saved override applies to the current assignment. The gateway URI identifies the IMS service, the SMS centre number identifies the RP destination and the recipient identifies the TP destination. Keep the URI blank to use the SMS centre as a tel URI. The text limit is 3000 UTF-8 bytes. Unicode text uses up to 70 UTF-16 units in one part or 67 units per concatenated part. Operators can charge for each part.
+
+Only one outgoing operation can use the line at a time. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
+
+API clients can set `services` in `bind` or `register`. A new API assignment that omits it uses registration-only mode. Send the line generation, CSRF token and a unique idempotency key with each [service request](openapi.json) to `POST /api/v1/vowifi-lines/{id}/services`. Reuse the key only to check the same request. The response confirms that the operation entered the queue. Read the result in the common messages, USSD or calls collection. Use `line_id=wifi:<id>` to filter by a virtual line. For menu actions, use the last step ID in the USSD transcript.
 
 ## Recovery after a tunnel closes
 
@@ -222,6 +241,6 @@ The first IKE_SA_INIT request uses group 19. The worker can switch groups on INV
 
 The worker answers ePDG requests to rekey the IKE SA and the ESP Child SA. It keeps the negotiated encryption and integrity suite and requires the same traffic selectors. It ignores the reserved octets after the selector count. It accepts a Child SA rekey with or without a separate key exchange. The old SA remains available for up to 60 seconds for the transition. The worker does not initiate rekey. See [recovery after a tunnel closes](#recovery-after-a-tunnel-closes).
 
-The worker uses the first supplied IPv4 proxy. TCP support covers a UE-initiated stream for protected registration and registration events. IPv6-only networks, incoming TCP connection setup, EAP fast reauthentication and additional ESP tunnels are outside this profile.
+The worker uses the first supplied IPv4 proxy. The UE can open a protected TCP stream for SIP. When services are enabled, the worker can also accept a stream from the negotiated P-CSCF client port on the protected UE server port. Both use the same ePDG tunnel. IPv6-only networks, EAP fast reauthentication and additional ESP tunnels are outside this profile.
 
 For each admitted source, verify the identity check, ePDG authentication, IPsec tunnel, SIP registration response, renewal, loss of the source and local disconnect on an authorized lab network. Check that the original GoIP line can use the SIM after release. Record stage names and results only. Keep card data, APDUs, session keys and SIP authentication fields out of reports.

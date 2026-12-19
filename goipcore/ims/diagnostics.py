@@ -258,6 +258,10 @@ class Trace:
     def sip(self, code):
         self._record('SIP', f'REGISTER returned SIP {code}.')
 
+    def service(self, action, detail):
+        """Only local status descriptions and numeric result codes. Never include a body or URI."""
+        self._record('SIP', f'{action.upper()} · {detail}')
+
     def subscription_request(self, associated, same, expires, tcp):
         source = 'profile (no usable SIP identity in P-Associated-URI)'
         if associated:

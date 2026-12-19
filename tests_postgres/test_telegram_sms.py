@@ -62,6 +62,21 @@ class ForwardingTests(PostgresCase):
         data = self.portal.get('/api/v1/integration-deliveries').json()
         return data['items'][0]
 
+    def test_forward_ims_sms_without_physical_gateway(self):
+        self.create(detailed_sms=True, confirm_monitor=True)
+        with Connection(self.settings) as db, db.raw.transaction():
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('virt','Fixture SIM',now()::text)")
+            now = db.execute("INSERT INTO messages(id,direction,vowifi_id,sim_id,sender,text,status,created_at) "
+                             "VALUES('ims-mt','incoming','wifi','virt','Service','Fixture SMS','received',now()::text) "
+                             "RETURNING created_at::timestamptz AS received").fetchone()['received']
+            self.assertFalse(integrations.queue_sms(db,self.settings,'ims-mt',None,'virt',None,now))
+        self.assertEqual(self.worker.tick(),1)
+        text = json.loads(self.bot.call_args.args[2])['text']
+        self.assertIn('Receive VoWiFi: IMS',text)
+        self.assertIn('Fixture SMS',text)
+        self.assertIn('Fixture SIM',text)
+        self.assertNotIn('Line None',text)
+
     def test_forward_each_gateway_report_including_repeated_sms_parts(self):
         self.create()
         tail = 'part two of a long text message'

@@ -2,6 +2,22 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Use the same portal forms for GoIP and VoWiFi
+
+SIM-04, SIM-06, SIM-07, SSIM-07, SMS-01, SMS-03 to SMS-06, USSD-01, USSD-02, ACT-11 and UI-02. [Migration 075](../../goipcontrol/migrations/075_vowifi_services.sql) keeps the physical line references intact. The [service queue](../../goipcontrol/vowifi_services.py) shares the messages, USSD and calls collections. It checks the current line generation and worker lease. Disconnect and SIM replacement invalidate pending work. An unknown result never authorizes a replay. See the [operator procedure](../VOWIFI_EN.md#use-sms-ussd-and-calls).
+
+The reference was the supplied Step18 source, version 2.13.83. The relevant methods are in `UiccService.java` (DF_TELECOM), `SipIms.java` (protected MESSAGE and USSI requests) and `VowifiSession.java` (routing and RP results). The native [SIP service transactions](../../goipcore/ims/services.py) use the registered tunnel and negotiated protected ports. The [SMS codec](../../goipcore/ims/sms.py) uses TS 24.341, TS 24.011 and TS 23.040. The [USSI and dial helpers](../../goipcore/ims/dialog.py) use TS 24.390, RFC 3261, RFC 3262 and RFC 4867. The test call sends silent media only. The package has no Java dependency.
+
+| Check | Evidence and result |
+|---|---|
+| `python tools/check_dev.py` | 322 application tests and 60 analysis tests passed. [Service tests](../../tests/test_ims_services.py) cover card routing, server port selection, multipart SMS, RP errors, USSD menus, a late answer after CANCEL and timed hangup. |
+| `python -m unittest test_vowifi test_vowifi_bank test_foundation test_telegram_sms test_telegram_monitor` | 124 tests passed on PostgreSQL 17 before the last worker test was added. [VoWiFi tests](../../tests_postgres/test_vowifi.py) cover the schema 74 upgrade, idempotency, expired sessions and delivery correlation. [Telegram tests](../../tests_postgres/test_telegram_sms.py) use a mock Bot API. |
+| Additional PostgreSQL checks | 25 tests passed for `test_sms_worker`, `test_external_integrations`, `test_operations` and two VoWiFi cases. Six focused tests then passed, including `test_registered_worker_sends_one_sms_on_the_existing_tunnel` with a synthetic ePDG and P-CSCF. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | The [Chromium test](../../tools/test_noc_browser.mjs) selects the virtual line in all three forms, checks the service requests and submits a USSD reply. Network operations use local fixtures. |
+| `python tools/build_openapi.py --check`, `uv build --wheel`, `python tools/repository_checks.py --verify-manifest` | The API describes 162 paths and 211 operations. The wheel contains the IMS modules and migrations 074 and 075. The delivery manifest covers the changes. |
+
+Open items include operator acceptance of the service tags, SIP routing, SMS delivery reports, USSI dialogs, media negotiation and release on a live SIM Bank, PC/SC reader or SoftSIM. No operator traffic or real calls occurred in these checks. Incoming voice calls, emergency service and browser audio are outside the test scope.
+
 ## Keep the confirmed IKE profile for each home ePDG
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. In `ims-log-20261219T214918Z.txt`, Auto tried two profiles before `epcNoCert`. The [worker](../../goipcontrol/vowifi_worker.py) now saves the confirmed profile in PostgreSQL. All sources use the same [Auto order](../../goipcore/ims/initial_auth.py) for the other profiles. The [operator procedure](../VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) explains the selection and rejection rules.

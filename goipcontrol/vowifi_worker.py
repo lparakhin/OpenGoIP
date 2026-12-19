@@ -16,6 +16,7 @@ from goipcore.ims.diagnostics import Trace
 from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
 from goipcore.ims.initial_auth import profile_order
 from goipcore.ims.sip import Registrar
+from goipcore.ims.services import Services
 from goipcore.ims.uicc import Uicc
 from portal.db import uid
 
@@ -25,6 +26,7 @@ from .network_store import encoded, fingerprint
 from .settings import Settings
 from .vowifi import confirmed_mnc_length, expire, matches_request, registration_card
 from .vowifi_cards import Interrupted, Unavailable, channel, current
+from .vowifi_services import Store
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
 REGISTRATION_TIMEOUT = 120
@@ -45,7 +47,7 @@ def claim(db, kinds, *, readers=None):
         for kind in kinds:
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
-        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state FROM vowifi_lines "
+        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services FROM vowifi_lines "
                               "WHERE state IN ('queued','waiting') "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
             card = registration_card(db, row['sim_id'])
@@ -85,6 +87,10 @@ def checkpoint(settings, line, state, reason=None):
         db.execute(f'UPDATE vowifi_lines SET lease_until={LEASE},updated_at=CASE WHEN state<>? OR '
                    'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=? '
                    'WHERE id=? AND owner=?', (state, reason, state, reason, line['id'], line['owner']))
+        if state == 'registered' and line.get('services'):
+            line['service_pending'] = bool(db.execute(
+                "SELECT 1 FROM vowifi_operations WHERE line_id=? AND generation=? AND phase='queued'",
+                (line['id'], line['generation'])).fetchone())
         append_events(db, line)
     line['trace'].events.clear()
 
@@ -247,6 +253,8 @@ class Registration:
         trace = self.line['trace']
         uicc = Uicc(self.card, self.heartbeat, trace)
         profile = uicc.profile(self.line['card'], observe_usim=partial(observe_usim, self.settings, self.line))
+        if self.line.get('services'):
+            Store(self.settings, self.line).sms_defaults(uicc)
         self.stage('ike')
         with Connection(self.settings) as db:
             self.preference = saved_profile(db, profile.host)
@@ -293,6 +301,8 @@ class Registration:
                 link.control = ike.control
                 self.stage('registering')
                 sip = Registrar(profile, uicc, packets, link, trace)
+                if self.line.get('services'):
+                    sip.services = Services(sip, Store(self.settings, self.line))
                 sip.register()
                 with Connection(self.settings) as db, db.raw.transaction():
                     current(db, self.line)

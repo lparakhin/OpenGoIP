@@ -12,6 +12,7 @@ from .diagnostics import Trace
 USIM = bytes.fromhex('a0000000871002')
 ISIM = bytes.fromhex('a0000000871004')
 FILES = {0x3f00: 'MF', 0x2fe2: 'EF_ICCID', 0x2f00: 'EF_DIR', 0x6f07: 'EF_IMSI',
+         0x7f10: 'DF_TELECOM', 0x6fe5: 'EF_PSISMSC', 0x6f42: 'EF_SMSP',
          0x6f38: 'EF_UST', 0x6fad: 'EF_AD', 0x6f02: 'EF_IMPI', 0x6f03: 'EF_DOMAIN', 0x6f04: 'EF_IMPU'}
 
 
@@ -125,6 +126,8 @@ class Uicc:
             data += result[:-2]
         if optional and result[-2:] in (b'\x6a\x82', b'\x6a\x83'):
             return None
+        if optional == 'routing' and result[-2:] in (b'\x69\x82', b'\x69\x85', b'\x6a\x81'):
+            return None
         status = int.from_bytes(result[-2:])
         if auth:
             self.trace.auth_status(status)
@@ -160,7 +163,12 @@ class Uicc:
                         optional=optional)
         if fcp is None:
             return None
-        return dict(tlvs(dict(tlvs(fcp)).get(0x62, b'')))
+        try:
+            return dict(tlvs(dict(tlvs(fcp)).get(0x62, b'')))
+        except ProtocolError:
+            if optional == 'routing':
+                return None
+            raise
 
     def read(self, fid, optional=False):
         info = self.select(fid, optional)
@@ -170,16 +178,46 @@ class Uicc:
         require(0 < size <= 256, f'Invalid file size for {file_label(fid)}.')
         return self.send('READ BINARY ' + file_label(fid), bytes((0, 176, 0, 0, size % 256)))
 
-    def records(self, fid):
-        info = self.select(fid)
+    def records(self, fid, *, optional=False):
+        info = self.select(fid, optional)
+        if info is None:
+            return
         desc = info.get(130, b'')
+        if optional and (len(desc) < 5 or not 0 < int.from_bytes(desc[2:4]) <= 256):
+            return
         require(len(desc) >= 5 and 0 < (size := int.from_bytes(desc[2:4])) <= 256,
                 f'Invalid record size for {file_label(fid)}.')
         for i in range(1, min(desc[4], 32) + 1):
-            record = self.send(f'READ RECORD {file_label(fid)} #{i}', bytes((0, 178, i, 4, size % 256)), optional=True)
+            record = self.send(f'READ RECORD {file_label(fid)} #{i}', bytes((0, 178, i, 4, size % 256)),
+                               optional=optional or True)
             if not record:
                 return
             yield record
+
+    def sms_routes(self):
+        """TS 24.341 5.3.1.2. Read only the optional SC parameters in DF_TELECOM."""
+        self.select_root()
+        if self.select(0x7f10, optional='routing') is None:
+            return None, None
+        gateway = centre = None
+        for rec in self.records(0x6fe5, optional='routing'):
+            if not rec.startswith(b'\x80'):
+                continue
+            try:
+                gateway = next(tlvs(rec))[1].decode('ascii')
+            except (ProtocolError, UnicodeError):
+                continue
+            if gateway:
+                break
+        for rec in self.records(0x6f42, optional='routing'):
+            # TS 31.102 EF_SMSP has a variable-length label and a fixed 28-byte trailer.
+            if len(rec) < 28 or rec[-28] & 2 or not 2 <= rec[-15] <= 11:
+                continue
+            number = digits(rec[-13:-14 + rec[-15]])
+            if number.isdigit() and 3 <= len(number) <= 20:
+                centre = ('+' if rec[-14] & 0x70 == 0x10 else '') + number
+                break
+        return centre, gateway
 
     def applications(self):
         for rec in self.records(0x2f00):

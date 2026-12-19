@@ -282,6 +282,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 75 keeps existing SIM assignments. Disconnect active VoWiFi sessions before the upgrade. After the upgrade, use **VoWiFi lines → Register** and enable [SMS, USSD and outgoing test calls](VOWIFI_EN.md#use-sms-ussd-and-calls) on the required lines. The installer does not send an SMS, start a USSD request or place a call.
+
 Schema 68 migrates the saved [IMS log](VOWIFI_EN.md#ims-log) for each VoWiFi assignment. By default, PostgreSQL keeps all new events until you release the SIM. Monitor database disk space. Select **VoWiFi lines → IMS Log → Download TXT** before release if you need to retain the history. To apply the server retention period to the IMS log, set `GOIP_IMS_USE_RETENTION=true` in `/etc/opengoip/platform.env`. Daily cleanup keeps at least the last event per assignment.
 
 Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. It does not start an operator registration. No external client is required. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again. The installer warns if the SoftSIM worker is inactive. Check `systemctl is-active opengoip-vowifi.service` and `journalctl -u opengoip-vowifi.service -b` if you use it. See [operator CA certificates](VOWIFI_EN.md#operator-ca-certificates) for private trust stores.

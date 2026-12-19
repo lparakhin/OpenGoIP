@@ -22,7 +22,7 @@ const specs={
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
- calls:{title:'Calls',desc:'GoIP dial tests and scheduled call activity.',icon:'clock'},
+ calls:{title:'Calls',desc:'GoIP and VoWiFi dial tests and scheduled call activity.',icon:'clock'},
  remotes:{title:'Remote access',desc:'Open the device web interface through Remote Control.',table:'remotes',create:'Request access',icon:'link',cols:['device_id','status','created_at','expires_at']},
  configs:{title:'Configurations',desc:'Configuration versions and redacted previews.',table:'configs',create:'Import preview',icon:'file',cols:['name','device_id','source','created_at']},
  schedules:{title:'Schedules',desc:'Assignment schedules for SIM. New rules are saved as disabled.',table:'schedules',create:'Create rule',icon:'clock',cols:['name','group_id','timezone','interval_minutes','enabled']},
@@ -98,7 +98,25 @@ async function loadFeatures(){
   startPage();
 }
 async function lookups(){const names=['devices','lines','slots','sims','groups'];const data=await Promise.all(names.map(n=>api(n+'?limit=500')));names.forEach((n,i)=>cache[n]=Object.fromEntries(data[i].items.map(x=>[x.id,x])));}
+async function serviceLines(){
+  const data=wifiManagement()?await api('vowifi-lines',{cache:'no-store'}).catch(()=>null):null;
+  cache.ims=Object.fromEntries((data?.items||[]).map((line,i)=>['wifi:'+line.id,
+    {...line,name:'VoWiFi line '+(i+1),online:line.state==='registered'&&line.services&&line.worker&&line.available}]));
+}
+function wifiOptions(selected,filter=false){
+  return Object.entries(cache.ims||{}).filter(([,line])=>line.sim_id).map(([id,line])=>
+    `<option value="${esc(id)}" ${id===selected?'selected':''} ${!filter&&!line.online?'disabled':''}>${esc(line.name)} · ${esc(line.label)}${filter||line.online?'':' · '+(line.services?esc(line.state):'Register with services')}</option>`).join('');
+}
+function defaultServiceLine(lines,ready){
+  return lines.find(line=>line[ready])?.id||Object.keys(cache.ims||{}).find(id=>cache.ims[id].online)||
+    (lines.length===1?lines[0].id:'');
+}
+function imsRequest(line,fields){
+  return api('vowifi-lines/'+encodeURIComponent(line.id)+'/services',
+    {method:'POST',body:JSON.stringify({...fields,generation:line.generation})});
+}
 function entityName(kind,id){
+  if(kind==='lines'&&String(id).startsWith('wifi:'))return cache.ims?.[id]?.name||'VoWiFi · released';
   if(!id)return '—';
   const x=cache[kind]?.[id];
   if(!x)return String(id).slice(0,10);
@@ -168,6 +186,7 @@ function savedIdentifier(record,key){
   return ['iccid','imsi','phone'].includes(key)&&record?.saved_identifiers?.includes(key);
 }
 function cell(key,value,record=null){
+  if(key==='line_id'&&record?.vowifi_id)return esc(entityName('lines','wifi:'+record.vowifi_id));
   if(savedIdentifier(record,key))return esc(value)+'<br><small>Saved in inventory</small>';
   if(key==='identified'&&Array.isArray(record?.saved_identifiers)){
     const read=['iccid','imsi'].filter(field=>record[field]&&!savedIdentifier(record,field));
@@ -224,6 +243,7 @@ async function load(){
       return;
     }
     await lookups();
+    if(['messages','ussd','calls'].includes(key))await serviceLines();
     if(ticket!==requestSerial)return;
     if(key==='dashboard')await dashboard(s);
     else if(key==='server')await serverPage(s);
@@ -1302,7 +1322,12 @@ function watchInbox(spec,ticket,params,previous){
     if(ready()){
       try{
         const fresh=await api('messages?'+params);
-        if(active()&&ready()&&(fresh.total!==previous.total||fresh.items[0]?.id!==previous.items[0]?.id)){
+        const changed=fresh.items.some((item,index)=>{
+          const old=previous.items[index];
+          return !old||item.id!==old.id||item.status!==old.status||item.delivery_state!==old.delivery_state||
+            item.forward_failed!==old.forward_failed;
+        });
+        if(active()&&ready()&&(fresh.total!==previous.total||changed)){
           await listPage(spec,ticket,fresh);
           return;
         }
@@ -1380,6 +1405,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       packet:s.table==='lines'?{attached:record.packet_attached,active:record.pdp_active,
         checked:record.pdp_observed_at?date(record.pdp_observed_at,true):null}:undefined,
       values:columns.map(col=>
+      col.name==='line_id'&&record.vowifi_id?'wifi:'+record.vowifi_id:
       col.name==='gsm_state'?lineRegistration(record):
       savedIdentifier(record,col.name)?record[col.name]+' · Saved in inventory':
       col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
@@ -1395,7 +1421,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
   if(s.table==='lines'){
     await networkPanel(ticket);
   }
-  if(traffic&&s.table==='messages'&&!offset&&params.get('direction')!=='outgoing')watchInbox(s,ticket,params,data);
+  if(traffic&&s.table==='messages'&&!offset)watchInbox(s,ticket,params,data);
 }
 function trafficToolbar(spec,query){
   const direction=query.get('direction');
@@ -1408,7 +1434,7 @@ function trafficToolbar(spec,query){
   }).join('')}</nav>`:'';
   return `<section class="panel traffic-filters">${links}<form class="toolbar" id="traffic-filters">
     <label>Line<select name="line_id"><option value="">All lines</option>${Object.values(cache.lines||{}).map(line=>
-      `<option value="${esc(line.id)}" ${query.get('line_id')===line.id?'selected':''}>${esc(entityName('lines',line.id))}</option>`).join('')}</select></label>
+      `<option value="${esc(line.id)}" ${query.get('line_id')===line.id?'selected':''}>${esc(entityName('lines',line.id))}</option>`).join('')}${wifiOptions(query.get('line_id'),true)}</select></label>
     <button type="submit">Apply filters</button>
   </form></section>`;
 }
@@ -1427,12 +1453,14 @@ async function callsPage(spec,ticket){
     <div class="panel-title"><h2>Dial tests</h2>
       ${me.role!=='viewer'?'<button class="primary" data-dial-test>New call</button>':''}</div>
     ${manual.items.length?`<div class="table-wrap"><table><thead><tr>
-      ${['Created','GoIP line','Destination','Duration','Gateway reply'].map(name=>`<th scope="col">${name}</th>`).join('')}
+      ${['Created','Line','Destination','Duration','Result'].map(name=>`<th scope="col">${name}</th>`).join('')}
       </tr></thead><tbody>${manual.items.map(item=>{
         const [label,style]=replies[item.status]||['Unknown',''];
+        const wifi=item.vowifi_id&&cache.ims?.['wifi:'+item.vowifi_id];
+        const hangup=wifi?.online&&item.status==='waiting'?`<button data-ims-end="${esc(item.id)}" data-line="${esc(item.vowifi_id)}">Hang up</button>`:'';
         return `<tr><td>${date(item.created_at)}</td>
-        <td>${esc(entityName('lines',item.line_id))}</td><td>${esc(item.destination||'—')}</td><td>${item.duration_seconds} s</td>
-        <td><span class="badge ${style}">${label}</span>${item.reason&&item.status!=='accepted'?`<small class="muted"> ${esc(item.reason)}</small>`:''}</td></tr>`;
+        <td>${esc(entityName('lines',item.vowifi_id?'wifi:'+item.vowifi_id:item.line_id))}</td><td>${esc(item.destination||'—')}</td><td>${item.duration_seconds} s</td>
+        <td><span class="badge ${style}">${item.vowifi_id?esc(item.reason||label):label}</span> ${hangup}${!item.vowifi_id&&item.reason&&item.status!=='accepted'?`<small class="muted"> ${esc(item.reason)}</small>`:''}</td></tr>`;
       }).join('')}
       </tbody></table></div>`:'<div class="empty"><p>No dial requests</p></div>'}
   </section><section class="panel">
@@ -1447,14 +1475,22 @@ async function callsPage(spec,ticket){
     <div class="pager"><button data-page="prev" ${offset===0?'disabled':''}>Previous</button>
       <button data-page="next" ${offset+50>=total?'disabled':''}>Next</button></div>
   </section>`;
+  if(manual.items.some(item=>item.vowifi_id&&['queued','waiting'].includes(item.status))){
+    setTimeout(()=>{if(ticket===requestSerial&&route()==='calls'&&!$('#modal').open)void load();},2000);
+  }
+  for(const button of document.querySelectorAll('[data-ims-end]'))button.onclick=async()=>{
+    button.disabled=true;
+    try{await imsRequest(cache.ims['wifi:'+button.dataset.line],{action:'hangup',id:button.dataset.imsEnd});await load();}
+    catch(error){button.disabled=false;toast(error.message);}
+  };
 }
 
 function showDialTest(){
   const lines=Object.values(cache.lines||{});
-  const selected=lines.find(line=>line.dial_ready)?.id||(lines.length===1?lines[0].id:'');
+  const selected=defaultServiceLine(lines,'dial_ready');
   modal('New call',`<form id="entity-form" data-dial-form>
     <div class="entity-form-fields">
-      <label>Gateway line<select name="line_id" required>${selectOptions('lines',selected)}</select></label>
+      <label>Line<select name="line_id" required>${selectOptions('lines',selected)}${wifiOptions(selected)}</select></label>
       <label>Destination<input name="destination" type="tel" inputmode="tel" pattern="[+]?[0-9]{3,20}" required></label>
       <label>Call duration in seconds<input name="duration_seconds" type="number" min="1" max="60" value="5" required></label>
       <p class="field-hint" data-dial-hint></p><div data-dial-setup></div>
@@ -1465,8 +1501,15 @@ function showDialTest(){
   const form=$('#entity-form');
   const update=()=>{
     const line=cache.lines?.[form.elements.line_id.value];
+    const wifi=cache.ims?.[form.elements.line_id.value];
+    if(wifi){
+      form.querySelector('[data-dial-hint]').textContent='VoWiFi test call. The timer starts when the destination answers. Operator charges can apply.';
+      form.querySelector('[data-dial-setup]').replaceChildren();
+      form.querySelector('[type=submit]').disabled=!wifi.online;
+      return;
+    }
     const registered=line?.binding_state==='bound'&&line.registration_state==='registered';
-    form.querySelector('[data-dial-hint]').textContent=!line?'Select a gateway line.':
+    form.querySelector('[data-dial-hint]').textContent=!line?'Select a line.':
       !registered?'The line needs a confirmed SIM and current cellular registration.':
       !line.dial_ready?'Dial tests need a GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26). Check the model and firmware in Hardware profile.':
       'The gateway applies the duration. Its reply confirms that it accepted the dial request.';
@@ -1495,6 +1538,7 @@ async function showCall(id){
 async function showUssd(id,expectedHead){
   const {request,job,steps,can_act:canAct,reply_seconds:replySeconds}=await api('ussd/'+encodeURIComponent(id)+'/transcript');
   if(expectedHead&&(!$('#modal').open||$('#modal-content').firstElementChild!==expectedHead))return;
+  if(request.vowifi_id)request.line_id='wifi:'+request.vowifi_id;
   if(request.status==='notification'){
     modal('USSD notification',`<p>${esc(entityName('lines',request.line_id))} · ${date(request.created_at)}</p>
       <pre class="detail-text">${esc(request.response||'')}</pre>`);
@@ -1512,9 +1556,9 @@ async function showUssd(id,expectedHead){
       ${step.response!==null?`<pre class="detail-text">${esc(step.response)}</pre>`:''}
       ${step.reply_detail?`<p>${esc(step.reply_detail)}</p>`:''}</li>`).join('')}</ol>`:
       '<p class="field-hint">No session response has been recorded.</p>'}
-    ${canAct?`<form id="ussd-menu-form" data-id="${esc(id)}" data-step="${current.native_id}">
+    ${canAct?`<form id="ussd-menu-form" data-wifi-id="${esc(request.vowifi_id||'')}" data-generation="${request.generation||0}" data-id="${esc(id)}" data-step="${current.native_id}">
       <label>Menu response<input name="command" maxlength="182" placeholder="1" autocomplete="off" required></label>
-      <p class="field-hint">Send a response if the network asks for one. The gateway supplies the reply text.</p>
+      <p class="field-hint">Send a response if the network asks for one. The reply comes from the network.</p>
       <p id="form-error" class="error" role="alert"></p>
       <div class="modal-actions"><button type="button" data-ussd-refresh="${esc(id)}">Refresh</button>
         <button type="submit" value="close" formnovalidate>End session</button>
@@ -1804,6 +1848,7 @@ async function wifiPage(spec,ticket,bindingPanel=null){
       return `<tr data-index="${index}"><td><strong>${esc(line.name)}</strong></td>
         <td>${esc(bindingPanel&&cache.sims?.[line.sim_id]?entityName('sims',line.sim_id):line.label||'Unassigned')}<br><small class="muted">${esc(wifiSourceLabel(line))}</small></td>
         <td>${badge(stage,wifiStates[line.state])}
+          ${line.state==='registered'?(line.services?'<small>SMS · USSD · Outgoing test calls</small>':'<small>Registration only</small>'):''}
           <br><small class="muted">${esc(line.reason||info)}</small></td><td>${date(line.updated_at,true)}</td>
         <td><div class="head-actions">${controls}</div></td></tr>`;
     }).join('');
@@ -1824,13 +1869,14 @@ async function wifiPage(spec,ticket,bindingPanel=null){
       const titles={release:'Release SIM',delete:'Delete line',
         register:'Register with IMS',disconnect:cancel?'Cancel start':'Disconnect'};
       const hints={
-        register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. This page supports registration only.',
+        register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. SMS, USSD and outbound test calls are available after registration.',
         disconnect:cancel?'Cancel the registration request and keep the SIM assigned.':'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
         release:line.automatic?'This cancels any pending start, releases the SIM and removes this VoWiFi line.':'This makes the SIM available to other lines.',
         delete:'This removes the empty virtual line.'};
       modal(titles[action],`<form id="wifi-form">
         <p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}<br>${esc(wifiSourceLabel(line))}</p>
         <p class="muted">${hints[action]}</p>
+        ${action==='register'?'<label><input name="services" type="checkbox" checked> Enable SMS, USSD and outgoing calls</label>':''}
         <p class="error" role="alert"></p><div class="modal-actions"><button type="button" data-close>Cancel</button>
         <button class="primary">${titles[action]}</button></div></form>`);
       const form=$('#wifi-form');
@@ -1841,6 +1887,7 @@ async function wifiPage(spec,ticket,bindingPanel=null){
         const submit=form.querySelector('button.primary');
         submit.disabled=true;
         const body={action,id:line.id,generation:line.generation};
+        if(action==='register')body.services=form.elements.services.checked;
         try{
           await api('vowifi-lines',{method:'POST',body:JSON.stringify(body)});
           if(form.isConnected)$('#modal').close();
@@ -3040,7 +3087,7 @@ function setupAssignmentForm(form){
     if(useWifi&&!cards)notes.push('Could not load the VoWiFi SIM list. Close this form and try again.');
     else if(sim.options.length<2)notes.push('No SIM cards available for this line. Check the SIM inventory or release an assignment.');
     else if(useWifi){
-      notes.push('OpenGoIP creates a VoWiFi line and starts IMS registration automatically. This can change where calls and messages arrive.');
+      notes.push('OpenGoIP registers the VoWiFi line for SMS, USSD and outgoing test calls. This can change where calls and messages arrive.');
       if(!cache.wifiChoices.workers.length)notes.push('Registration waits for the VoWiFi worker.');
     }else if(freeLines)notes.push(goipHint);
     if(wifi.disabled)notes.push('VoWiFi requires an administrator session over HTTPS.');
@@ -3088,6 +3135,19 @@ function createForm(){
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">${communications?'Queue request':createsJob?'Create job':'Save'}</button></div>
   </form>`);
   if(table==='bindings'&&summaryEnabled)setupAssignmentForm($('#entity-form'));
+  if(communications&&table==='messages'){
+    const form=$('#entity-form');
+    const sync=()=>{
+      const line=cache.ims?.[form.elements.line_id.value];
+      const fields=form.querySelector('[data-ims-sms]');
+      fields.hidden=fields.disabled=!line;
+      form.elements.smsc.value=line?.smsc||'';
+      form.elements.gateway.value=line?.sms_gateway||'';
+      fields.querySelector('details').open=!!line&&!line.smsc;
+      form.elements.text.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    form.elements.line_id.addEventListener('change',sync);sync();
+  }
   if(communications&&table==='ussd'){
     const form=$('#entity-form');
     form.setAttribute('data-ussd-request','');
@@ -3100,21 +3160,33 @@ function createForm(){
 function communicationFields(table){
   const line=new URLSearchParams(location.hash.split('?')[1]||'').get('line_id')||'';
   const lines=Object.values(cache.lines||{});
-  const selected=line||(table==='ussd'?(lines.find(item=>item.ussd_ready)?.id||(lines.length===1?lines[0].id:'')):'');
-  const selector=`<label>Gateway line<select name="line_id" required>${selectOptions('lines',selected)}</select></label>`;
+  const selected=line||(table==='ussd'?defaultServiceLine(lines,'ussd_ready'):'');
+  const selector=`<label>Line<select name="line_id" required>${selectOptions('lines',selected)}${wifiOptions(selected)}</select></label>`;
   const service=table==='messages'?`<label>Recipient<input type="tel" name="recipient" pattern="[+]?[0-9]{3,20}" inputmode="tel" required></label>
     <label>Message<textarea name="text" rows="8" maxlength="3000" required></textarea></label>
-    <output class="field-hint" data-message-length>0 / 3000 bytes</output>`:
+    <output class="field-hint" data-message-length>0 / 3000 bytes</output>
+    <fieldset data-ims-sms hidden disabled><details><summary>IMS routing</summary>
+      <label>SMS centre<input name="smsc" type="tel" placeholder="+…" pattern="[+]?[0-9]{3,20}" required></label>
+      <label>IP-SM-GW URI (optional)<input name="gateway" maxlength="1024" placeholder="sip:… or tel:…"></label>
+      <p class="field-hint">Check the SMS centre number from the SIM or enter the operator's number. Leave the URI blank to use the SMS centre as a tel URI.</p>
+    </details></fieldset>`:
     '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>';
   return selector+service+(table==='ussd'?'<p class="field-hint" data-ussd-hint></p><div data-ussd-setup></div>':
     '<p class="field-hint">The request stays in the queue until a compatible adapter accepts it.</p>');
 }
 
 function updateUssdForm(form){
+  const wifi=cache.ims?.[form.elements.line_id.value];
+  if(wifi){
+    form.querySelector('[data-ussd-hint]').textContent='USSD over IMS. The network can return a menu.';
+    form.querySelector('[data-ussd-setup]').replaceChildren();
+    form.querySelector('[type=submit]').disabled=!wifi.online;
+    return;
+  }
   const line=cache.lines?.[form.elements.line_id.value];
   const needsProfile=line?.binding_state==='bound'&&line.registration_state==='registered'&&!line.ussd_ready;
   let hint='';
-  if(!line)hint=form.elements.line_id.options.length>1?'Select a gateway line.':'No gateway lines are available.';
+  if(!line)hint=form.elements.line_id.options.length>1?'Select a line.':'No lines are available.';
   else if(line.binding_state!=='bound')hint='Waiting for the gateway to confirm the assigned SIM.';
   else if(line.registration_state!=='registered')hint='Waiting for cellular registration for this SIM.';
   else if(!line.ussd_ready)hint='Check the gateway firmware and SMS Server settings.';
@@ -4139,6 +4211,7 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     return;
   }if(button.dataset.action==='refresh'){await load();return;}if(button.dataset.action==='create'){
     if(route()==='bindings'&&!await refreshAssignmentChoices())return;
+    if(['messages','ussd'].includes(route()))await serviceLines();
     if(summaryEnabled&&route()==='ussd'){
       const ticket=requestSerial;
       const {items}=await api('lines?limit=500');
@@ -4151,7 +4224,8 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     const {items}=await api('lines?limit=500');
     if(ticket!==requestSerial||route()!=='calls')return;
     cache.lines=Object.fromEntries(items.map(line=>[line.id,line]));
-    showDialTest();return;
+    await serviceLines();
+    if(ticket===requestSerial)showDialTest();return;
   }if(button.dataset.ussdRefresh){await showUssd(button.dataset.ussdRefresh);return;}
   if(button.hasAttribute('data-card-diagnostics-refresh')){
     await Promise.all([showCardDiagnostics(button.closest('[data-card-diagnostics]')),refreshLineStatus()]);return;
@@ -4193,7 +4267,8 @@ if(form.id==='ussd-menu-form'){
   const buttons=form.querySelectorAll('[type=submit]');
   buttons.forEach(button=>button.disabled=true);
   try{
-    await api('ussd/'+encodeURIComponent(form.dataset.id)+'/actions',{method:'POST',body:JSON.stringify(body)});
+    if(form.dataset.wifiId)await imsRequest({id:form.dataset.wifiId,generation:Number(form.dataset.generation)},{...body,id:form.dataset.id});
+    else await api('ussd/'+encodeURIComponent(form.dataset.id)+'/actions',{method:'POST',body:JSON.stringify(body)});
     await showUssd(form.dataset.id);
   }catch(error){form.querySelector('#form-error').textContent=error.message;}
   finally{buttons.forEach(button=>button.disabled=false);}
@@ -4228,11 +4303,22 @@ if(form.id==='traffic-filters'){
   const hash='#connections'+(query.size?'?'+query:'');
   if(location.hash===hash)await load();else location.hash=hash;
   return;
-}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.hasAttribute('data-dial-form')){
+}if(form.id==='network-filters'){Object.assign(networkFilters,Object.fromEntries(new FormData(form)));await networkPanel(requestSerial);return;}const submit=form.querySelector('[type=submit],button.primary');if(submit)submit.disabled=true;try{const data=Object.fromEntries(new FormData(form));if(form.id==='login-form'){const result=await api('login',{method:'POST',body:JSON.stringify(data)});csrf=result.csrf;me=await api('me');await loadFeatures();$('#login').hidden=true;$('#workspace').hidden=false;await load();return;}if(form.id==='entity-form'&&['calls','messages','ussd'].includes(route())&&data.line_id?.startsWith('wifi:')){
+      const line=cache.ims?.[data.line_id];
+      if(!line?.online)throw new Error('Refresh the list and select a registered VoWiFi line.');
+      const action={messages:'sms',ussd:'ussd',calls:'dial'}[route()];
+      delete data.line_id;
+      if(action==='dial')data.duration_seconds=Number(data.duration_seconds);
+      const {id}=await imsRequest(line,{...data,action});
+      $('#modal').close();await load();
+      if(action==='ussd')await showUssd(id);
+      else toast(action==='sms'?'SMS queued. Check Outbox for the result.':'Dial request queued.');
+      return;
+    }if(form.hasAttribute('data-dial-form')){
       await api('calls',{method:'POST',body:JSON.stringify({...data,duration_seconds:Number(data.duration_seconds)})});
       $('#modal').close();await load();toast('Dial request queued.');return;
     }if(form.id==='entity-form'&&route()==='bindings'&&data.line_id==='vowifi'){
-      await api('vowifi-lines',{method:'POST',body:JSON.stringify({action:'bind',sim_id:data.sim_id})});
+      await api('vowifi-lines',{method:'POST',body:JSON.stringify({action:'bind',sim_id:data.sim_id,services:true})});
       $('#modal').close();
       if(location.hash!=='#bindings')location.hash='#bindings';
       else await load();
@@ -4292,6 +4378,14 @@ document.addEventListener('input',e=>{
   if(counter&&e.target.name==='text'){
     const bytes=new TextEncoder().encode(e.target.value).length;
     counter.textContent=bytes+' / 3000 bytes';
+    if(cache.ims?.[e.target.form.elements.line_id?.value]&&e.target.value.length>70){
+      let parts=1,used=0;
+      for(const char of e.target.value){
+        if(used+char.length>67){parts++;used=0;}
+        used+=char.length;
+      }
+      counter.textContent+=' · '+parts+' SMS parts. Charges can apply to each part.';
+    }
     e.target.setCustomValidity(bytes>3000?'Use 3000 bytes or fewer.':'');
   }
   if(e.target.id==='search'){search=e.target.value;offset=0;clearTimeout(window.searchTimer);window.searchTimer=setTimeout(async()=>{await listPage(specs[route()]);const input=$('#search');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}},300);}});

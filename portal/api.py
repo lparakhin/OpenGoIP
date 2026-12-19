@@ -35,7 +35,13 @@ def list_items(db,user,collection,query):
     args=list(params);conditions=[scope]
     columns={field[0] for field in db.execute(f'SELECT * FROM {collection} LIMIT 0').description}
     for key in ('device_id','line_id','sim_id','direction','kind','status','group_id','site_id','source_id','profile_id'):
-        if key in query and key in columns:conditions.append(key+'=?');args.append(query[key])
+        if key in query and key in columns:
+            if key=='line_id' and 'vowifi_id' in columns and query[key].startswith('wifi:'):
+                conditions.append('vowifi_id=?')
+                args.append(query[key][5:])
+            else:
+                conditions.append(key+'=?')
+                args.append(query[key])
     if collection=='bindings' and query.get('active')=='1':
         conditions.append("desired_state<>'released'")
     if collection=='sims' and getattr(db,'group_scopes',False):
@@ -80,6 +86,9 @@ def list_items(db,user,collection,query):
     return {'items':page,'total':len(values),'offset':offset,'limit':limit}
 
 def redact(db,user,collection,item):
+    item.pop('ims_receipt',None)
+    if not item.get('vowifi_id'):
+        item.pop('vowifi_id',None)
     item.pop('password',None)
     if collection=='jobs':
         item.pop('payload',None)

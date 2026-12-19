@@ -1,5 +1,9 @@
 # Development progress
 
+## Use the same portal forms for GoIP and VoWiFi
+
+SIM-04, SIM-06, SIM-07, SSIM-07, SMS-01, SMS-03 to SMS-06, USSD-01, USSD-02, ACT-11 and UI-02. [Schema 75](../goipcontrol/migrations/075_vowifi_services.sql) enables [IMS messaging, menu replies and outgoing dial tests](VOWIFI_EN.md#use-sms-ussd-and-calls) in the shared portal. The [stage report](stage_reports/15_RESULT_EN.md#use-the-same-portal-forms-for-goip-and-vowifi) lists the evidence, commands and results from the offline, PostgreSQL and Chromium tests. Verification with a live operator remains open.
+
 ## Keep the confirmed IKE profile for each home ePDG
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. [Migration 074](../goipcontrol/migrations/074_vowifi_epdg_profiles.sql) restores confirmed choices from complete prior runs. All [workers](../goipcontrol/vowifi_worker.py) use the saved profile first. The [stage report](stage_reports/15_RESULT_EN.md#keep-the-confirmed-ike-profile-for-each-home-epdg) records the commands, evidence and results for 70 PostgreSQL tests, 313 application tests and 60 analysis tests. Live verification after a restart remains open.

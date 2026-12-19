@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 75 adds [VoWiFi SMS, USSD and dial tests](VOWIFI_EN.md#use-sms-ussd-and-calls) to the same portal forms and history as GoIP. New portal assignments enable services. Existing lines keep their previous mode until the administrator registers with services. Tests use synthetic SIP peers and PostgreSQL. Live acceptance with each operator remains open. Incoming calls and two-way audio are outside this release.
+
 The [VoWiFi worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) stores the last successful Auto profile for each home ePDG in PostgreSQL. Migration 074 uses prior successful runs when their logs are available.
 
 The [IMS registration event subscription](VOWIFI_EN.md#check-the-registration-event-subscription) uses the network SIP identity when available. It requests 600000 seconds independently of the REGISTER lifetime. A field log confirmed protected UDP registration. Operator acceptance of the updated SUBSCRIBE remains open.

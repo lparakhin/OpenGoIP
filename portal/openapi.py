@@ -258,7 +258,10 @@ for action in ('bind', 'create', 'assign', 'release', 'register', 'disconnect', 
         args.update(id=string(), generation={'type': 'integer', 'minimum': 1})
     if action in ('bind', 'assign'):
         args['sim_id'] = string()
-    wifi_ops.append({**request(args, tuple(args)), 'additionalProperties': False})
+    required = tuple(args)
+    if action in ('bind','register'):
+        args['services'] = {'type':'boolean','description':'Advertise SMS over IMS and MMTEL for this registration.'}
+    wifi_ops.append({**request(args, required), 'additionalProperties': False})
 operation('get', wifi, 'List virtual lines, free SIMs and IMS workers',
           description='HTTPS administrators only. Lists free SIMs from all banks, enabled SoftSIM profiles and '
                       'identified cards in connected PC/SC readers. Does not contact cards or networks.')
@@ -271,6 +274,8 @@ wifi_source_label = {'type': ['string', 'null'], 'description': 'Bank and slot o
 wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label': wifi_source_label,
              'identified': {'type': 'boolean'}}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
+             'services': {'type':'boolean'}, 'smsc': {'type':['string','null'],'maxLength':21},
+             'sms_gateway': {'type':['string','null'],'maxLength':1024},
              'sim_id': refid(), 'kind': refid(), 'label': refid(), 'state': string(),
              'source_label': wifi_source_label,
              'reason': {'type': ['string', 'null']}, 'updated_at': {'type': 'string', 'format': 'date-time'},
@@ -282,6 +287,22 @@ paths[wifi]['get']['responses']['200']['content']['application/json']['schema'] 
     'workers': {'type': 'array', 'items': string()}}, ('items', 'cards', 'workers'))
 paths[wifi]['post']['responses']['200']['content']['application/json']['schema'] = request(
     {'id': string(), 'action': string()}, ('id', 'action'))
+service_requests = []
+for action, fields in {
+        'sms': {'recipient':string(limit=21),'text':string('At most 3000 UTF-8 bytes.',3000),
+                'smsc':string(limit=21),'gateway':string(limit=1024,minLength=0)},
+        'ussd': {'command':string(limit=182)},
+        'reply': {'id':string(),'step_id':{'type':'integer','minimum':1},'command':string(limit=182)},
+        'close': {'id':string(),'step_id':{'type':'integer','minimum':1}},
+        'dial': {'destination':string(limit=21),'duration_seconds':{'type':'integer','minimum':1,'maximum':60}},
+        'hangup': {'id':string()}}.items():
+    args = {'action':{'const':action},'generation':{'type':'integer','minimum':1},**fields}
+    service_requests.append({**request(args,tuple(args)),'additionalProperties':False})
+operation('post',wifi+'/{id}/services','Queue an IMS SMS, USSD request or outbound dial test',
+          {'oneOf':service_requests},description='HTTPS administrators only. Use the current registration generation. '
+          'A successful response confirms queuing only. Read the result in messages, USSD or calls.')
+paths[wifi+'/{id}/services']['post']['responses']['200']['content']['application/json']['schema'] = request(
+    {'id':string(),'action':string()},('id','action'))
 wifi_log = wifi + '/{id}/log'
 operation('get', wifi_log, 'Read the IMS log for the current VoWiFi assignment',
           params=[{'in': 'query', 'name': direction, 'schema': {'type': 'integer', 'minimum': 1},

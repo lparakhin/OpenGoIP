@@ -14,7 +14,8 @@ from .softsim_lab import CardState, engine_for
 from .softsim_secrets import SoftSimVault
 from .vowifi import registration_card
 
-PROFILE_FILES = {0x3F00, 0x2F00, 0x2FE2, 0x6F02, 0x6F03, 0x6F04, 0x6F07, 0x6F09, 0x6F38, 0x6FAD}
+PROFILE_FILES = {0x3F00, 0x2F00, 0x2FE2, 0x6F02, 0x6F03, 0x6F04, 0x6F07, 0x6F09, 0x6F38, 0x6FAD,
+                 0x7F10, 0x6FE5, 0x6F42}
 APPLICATIONS = (bytes.fromhex('a0000000871002'), bytes.fromhex('a0000000871004'))
 
 
@@ -73,7 +74,6 @@ class CardChannel:
             if apdu[2] == 4 and not name.startswith(APPLICATIONS):
                 raise Interrupted()
             if apdu[2] == 0 and (len(name) != 2 or int.from_bytes(name) not in PROFILE_FILES):
-                # The optional SMS and XCAP files are outside registration.
                 return bytes.fromhex('6a82')
         elif apdu[1] not in (0xB0, 0xB2, 0xC0) or len(apdu) != 5:
             raise Interrupted()

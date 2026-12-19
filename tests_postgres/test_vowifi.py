@@ -2,6 +2,7 @@
 from base64 import b64encode
 from datetime import datetime
 import socket
+from time import monotonic, sleep
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -12,6 +13,8 @@ from goipcontrol.device_connections import prune, prune_ims_history
 from goipcontrol.network_store import identity_stamp
 from goipcontrol.vowifi import log_snapshot, log_text, registration_card
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
+from goipcontrol.vowifi_services import Store
+from goipcore.ims.sms import Report
 from goipcore.ims import ike, sip
 from goipcore.ims.uicc import USIM, Uicc
 from goipcore.softsim import bcd, imsi_file
@@ -25,6 +28,20 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_74_preserves_registration_only_and_goip_history(self):
+        migrate(self.settings, target=74)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO vowifi_lines(id,name) VALUES('old','Line')")
+            db.execute("INSERT INTO messages(id,direction,text,status,created_at) "
+                       "VALUES('existing','incoming','fixture','received',now()::text)")
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT services,state FROM vowifi_lines').fetchone(),
+                             dict(services=False, state='idle'))
+            self.assertEqual(db.execute('SELECT text,vowifi_id FROM messages').fetchone(),
+                             dict(text='fixture', vowifi_id=None))
+
     def test_from_73_seeds_only_the_last_confirmed_profile_per_epdg(self):
         migrate(self.settings, target=73)
         other = 'epdg.epc.mnc099.mcc999.pub.3gppnetwork.org'
@@ -488,19 +505,171 @@ class Lines(SimFixture):
             self.assertIsNone(worker.claim(db, ['software_sim']))
         self.assertIn(sim, {c['id'] for c in self.page()['cards']})
 
-    def start(self):
+    def start(self, **options):
         self.payload = soft.SoftSimTests.payload(self)
         sim = self.post('software-sims', self.payload)['id']
         soft.SoftSimTests.activate(self, sim)
         self.action('delete')
         with Connection(self.settings) as db:
             self.assertIsNone(worker.claim(db, ['software_sim']))
-            self.ident = self.post('vowifi-lines', dict(action='bind', sim_id=sim))['id']
+            self.ident = self.post('vowifi-lines', dict(action='bind', sim_id=sim, **options))['id']
             self.assertEqual(self.page()['items'][0]['state'], 'queued')
             line = worker.claim(db, ['software_sim'])
             self.assertIsNone(worker.claim(db, ['software_sim']))
         card = CardChannel(SoftwareCard(self.settings, line))
         return worker.Registration(self.settings, line, card)
+
+    def test_ims_services_share_goip_history_and_do_not_replay_after_a_session_change(self):
+        session = self.start(services=True)
+        api = f'vowifi-lines/{self.ident}/services'
+        generation = session.line['generation']
+        store = Store(self.settings, session.line)
+        dial = dict(action='dial', destination='+123456', duration_seconds=5, generation=generation)
+        self.post(api, dial, status=409)
+        session.stage('registered')
+        self.post(api, dict(dial, generation=generation-1), status=409 if generation>1 else 422)
+        self.post(api, dict(dial, duration_seconds=61), status=422)
+        key = {**self.csrf, 'Idempotency-Key': uuid4().hex}
+        url = '/api/v1/' + api
+        outgoing = dict(action='sms', recipient='+12345', smsc='+98765', gateway='', text='Test SMS', generation=generation)
+        reply = self.http.post(url, json=outgoing, headers=key)
+        self.assertEqual(reply.status_code, 200, reply.text)
+        self.assertEqual(self.http.post(url, json=outgoing, headers=key).json(), reply.json())
+        self.assertEqual(self.http.post(url, json=dial, headers=key).status_code, 409)
+        self.post(api, dial, status=409)
+        sms_job = store.claim()
+        self.assertIsNone(store.claim())
+        self.assertEqual(sms_job['text'], 'Test SMS')
+        store.reference(sms_job, 23)
+        store.update(sms_job,'submitted','RP-ACK')
+        store.received(Report('delivery',1,'+12345',message_ref=23),'report','1 MESSAGE')
+        for cid in ('first','first','second'):
+            store.received(Report('incoming',2,'+55555','Привет','+98765'),cid,'1 MESSAGE')
+        messages = self.http.get('/api/v1/messages',params={'line_id':'wifi:'+self.ident}).json()['items']
+        self.assertEqual([m['direction'] for m in messages],['incoming','incoming','outgoing'])
+        self.assertEqual(messages[-1]['delivery_state'],'delivered')
+        self.assertTrue(all('ims_receipt' not in m for m in messages))
+        ussd = self.post(api,dict(action='ussd',command='*111#',generation=generation))['id']
+        job = store.claim()
+        store.update(job,'interactive','Menu','1>Balance')
+        path = '/api/v1/ussd/'+ussd+'/transcript'
+        transcript = self.http.get(path).json()
+        self.assertTrue(transcript['can_act'])
+        answer = dict(action='reply',id=ussd,step_id=job['seq'],command='1',generation=generation)
+        self.post(api,answer)
+        self.post(api,answer,status=409)
+        store.update(store.claim(),'answered','Session ended','10 EUR')
+        transcript = self.http.get(path).json()
+        self.assertFalse(transcript['can_act'])
+        self.assertEqual([s['response'] for s in transcript['steps']],['1>Balance','10 EUR'])
+        call = self.post(api,dial)['id']
+        store.update(store.claim(),'connected','Connected')
+        self.post(api,dict(action='hangup',id=call,generation=generation))
+        store.update(store.claim(),'ended','Call ended')
+        calls = self.http.get('/api/v1/calls').json()['items']
+        self.assertEqual((calls[0]['vowifi_id'],calls[0]['reason']),(self.ident,'Call ended'))
+        self.post(api,dial)
+        job = store.claim()
+        self.action('disconnect')
+        self.assertRaises(Interrupted,store.update,job,'connected','Connected')
+        worker.finish(self.settings,session.line,'unknown','Stopped')
+        self.assertIsNone(store.claim())
+        self.assertEqual(self.http.get('/api/v1/calls').json()['items'][0]['status'],'unknown')
+
+    def test_segment_delivery_requires_all_reports_and_unambiguous_references(self):
+        session = self.start(services=True)
+        store = Store(self.settings, session.line)
+        api = f'vowifi-lines/{self.ident}/services'
+        outgoing = dict(action='sms', recipient='+12345', smsc='+98765', gateway='', text='A'*128,
+                        generation=session.line['generation'])
+        session.stage('registered')
+        self.post(api, dict(outgoing, text='Ю'*1501), status=422)
+        self.post(api, outgoing)
+        session.heartbeat(True)
+        job = store.claim(idle=True)
+        store.reference(job,10,1,2)
+        def result():
+            return self.http.get('/api/v1/messages').json()['items'][0]['delivery_state']
+        store.received(Report('delivery',1,'+12345',message_ref=10),'report','1 MESSAGE')
+        self.assertEqual(result(),'unknown')
+        store.reference(job,11,2,2)
+        store.update(job,'submitted','RP-ACK')
+        store.received(Report('delivery',2,'+12345',message_ref=11),'report','2 MESSAGE')
+        self.assertEqual(result(),'delivered')
+        self.post(api,dict(outgoing,text='New'))
+        store.reference(store.claim(),10)
+        store.received(Report('delivery',3,'+12345',message_ref=10),'report','3 MESSAGE')
+        self.assertEqual(result(),'unknown')
+
+    def test_services_register_with_sms_and_voice_over_protected_tcp(self):
+        session = self.start(services=True)
+        network = TcpPeer(self)
+        original, receive = network.request_data, network.receive_esp
+        contacts = []
+
+        def capture(src, dst, data, protected):
+            start, headers, _ = sip.parse(data)
+            if start.startswith('REGISTER '):
+                contacts.append(headers['contact'][0])
+            original(src, dst, data, protected)
+
+        def stop(until):
+            if network.pending:
+                return receive(until)
+            self.action('disconnect')
+            session.heartbeat(True)
+
+        network.request_data, network.receive_esp = capture, stop
+        self.simulate(session,network)
+        self.assertEqual(network.requests[:3],['REGISTER','REGISTER','SUBSCRIBE'])
+        self.assertIn('Protected TCP',self.download())
+        self.assertGreaterEqual(len(contacts),2)
+        for contact in contacts:
+            self.assertIn(';+g.3gpp.smsip;',contact)
+            self.assertIn('3gpp-service.ims.icsi.mmtel";audio',contact)
+
+    def test_registered_worker_sends_one_sms_on_the_existing_tunnel(self):
+        session = self.start(services=True)
+        network = TcpPeer(self)
+        original, receive = network.request_data, network.receive_esp
+        outgoing = dict(action='sms', recipient='+12345', smsc='+98765', gateway='', text='Test content',
+                        generation=session.line['generation'])
+        sent = []
+        queued = []
+
+        def capture(src, dst, data, protected):
+            start, headers, body = sip.parse(data)
+            original(src, dst, data, protected)
+            if start.startswith('MESSAGE '):
+                sent.append((protected,start,body[0]))
+                common = [key+': '+sip.get(headers,key) for key in ('via','call-id','cseq','to','from')]
+                accepted = sip.serialize(['SIP/2.0 202 Accepted',*common])
+                ack = sip.serialize(['MESSAGE sip:ue@example.test SIP/2.0',
+                                     'Via: SIP/2.0/UDP proxy;branch=z9hG4bKack',
+                                     'Call-ID: report', 'CSeq: 1 MESSAGE', 'From: <tel:+98765>;tag=sc',
+                                     'To: <sip:ue@example.test>', 'Content-Type: application/vnd.3gpp.sms',
+                                     'In-Reply-To: '+sip.get(headers,'call-id')], bytes([3,body[1]]))
+                for response in (accepted,ack):
+                    network.pending.extend(network.packets.send(response,6102,network.client,network.alternate))
+
+        def poll(until):
+            if network.pending:
+                return receive(until)
+            if not queued:
+                queued.append(self.post(f'vowifi-lines/{self.ident}/services',outgoing))
+                worker.checkpoint(self.settings,session.line,'registered')
+                sleep(max(0,until-monotonic()))
+                return
+            self.action('disconnect')
+            session.heartbeat(True)
+
+        network.request_data, network.receive_esp = capture, poll
+        self.simulate(session,network)
+        self.assertEqual(sent,[(True,'MESSAGE tel:+98765 SIP/2.0',0)])
+        self.assertEqual(self.http.get('/api/v1/messages').json()['items'][0]['status'],'submitted')
+        log = self.download()
+        self.assertIn('The SMS centre acknowledged all parts.',log)
+        self.assertNotIn(outgoing['text'],log)
 
     def test_profile_and_aka(self):
         session = self.start()
