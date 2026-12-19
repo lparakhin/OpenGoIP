@@ -1,0 +1,245 @@
+import asyncio
+from contextlib import suppress
+from uuid import uuid4
+
+from pydantic import SecretStr
+
+from goipcontrol import gateway_listener, line_restart, remote_sim_listener
+from goipcontrol.database import Connection, migrate
+from goipcontrol.device_networks import DeviceNetworks
+from goipcontrol.native_sim_relay import NativeRelay
+from goipcontrol.sms_live import NativeSms
+from goipcore import sim_transport as wire
+from portal.api import dispatch
+from test_foundation import PostgresCase
+
+
+KEY = bytes.fromhex('44' * 32)
+PEER = ('127.0.0.1', 35119)
+PASSWORD = 'fixture-password'
+CIPHER = 'fixture-cipher'
+
+
+class LineRestartTests(PostgresCase):
+    def setUp(self):
+        super().setUp()
+        self.settings.gateway_wrapping_key = SecretStr(KEY.hex())
+        migrate(self.settings, target=68)
+        admin = self.seed_user()
+        self.actor = {'id': admin, 'role': 'admin', 'username': 'admin'}
+        with Connection(self.settings) as db:
+            self.device = dispatch(db, self.actor, 'POST', '/api/v1/devices',
+                                   {'name': 'Four lines', 'kind': 'gateway', 'capacity': 4},
+                                   idem='gateway')['id']
+            db.execute("UPDATE devices SET firmware='GS-4.01-102' WHERE id=?", (self.device,))
+            self.line = db.execute('SELECT id FROM lines WHERE device_id=? AND ordinal=3',
+                                   (self.device,)).fetchone()['id']
+        migrate(self.settings)
+        self.admin = self.enterContext(self.client())
+        self.headers = self.login(self.admin)
+        self.path = '/api/v1/lines/' + self.line + '/restart'
+        self.sms = NativeSms(self.settings, KEY)
+
+    def enroll(self, transport, ordinal=3):
+        body = {'source_ip': PEER[0], 'secret': PASSWORD}
+        if transport == 'sms':
+            body.update(protocol='sms', line=ordinal, wire_id='fixture-line-three')
+        else:
+            body.update(protocol='sim', line=0, transport=transport, base_id=728, data_format='long',
+                        encryption_key=CIPHER if transport.endswith('_rc4') else '')
+        response = self.admin.post('/api/v1/devices/' + self.device + '/registration', json=body,
+                                   headers={**self.headers, 'Idempotency-Key': uuid4().hex})
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def report(self, sequence, state, peer=PEER):
+        packet = f'req:{sequence};id:fixture-line-three;pass:{PASSWORD};gsm_status:{state};'.encode()
+        self.assertTrue(gateway_listener.sms_registration(self.settings, KEY, packet, *peer))
+
+    def restart(self, expected=202, idem=None):
+        response = self.admin.post(self.path, json={'confirm': True},
+                                   headers={**self.headers, 'Idempotency-Key': idem or uuid4().hex})
+        self.assertEqual(response.status_code, expected, response.text)
+        return response.json().get('job_id')
+
+    def check(self, ident, status):
+        result = self.admin.get('/api/v1/jobs/' + ident).json()
+        self.assertEqual(result['status'], status, result)
+        self.assertEqual((result['kind'], result['target_id']), ('line.restart', self.line))
+        self.assertNotIn(PASSWORD, str(result))
+        return result['reason']
+
+    @staticmethod
+    def packet(command, mode, ident=72803):
+        raw = wire.SignedFrame.build(ident, command, wire.MODULE, ident, PASSWORD.encode()).encode()
+        return wire.encode_transport(raw, mode, CIPHER.encode()) if mode.endswith('_rc4') else raw
+
+    def test_builtin_g610_and_m26_keep_their_profiles_and_expire_unsent_requests(self):
+        for revision, profile in [('2', 'ghsfvt-68-2-dial-bench'), ('9', 'ghsfvt-68-9-m26-bench')]:
+            with self.subTest(revision=revision), Connection(self.settings) as db:
+                self.device = dispatch(db, self.actor, 'POST', '/api/v1/devices',
+                                       {'name': profile, 'kind': 'gateway', 'capacity': 1}, idem=profile)['id']
+                db.execute('UPDATE devices SET firmware=? WHERE id=?', ('GHSFVT-1.1-68-' + revision, self.device))
+                self.line = db.execute('SELECT id FROM lines WHERE device_id=?', (self.device,)).fetchone()['id']
+                self.path = '/api/v1/lines/' + self.line + '/restart'
+                self.enroll('sms', ordinal=1)
+                self.report(1, 'LOGOUT')
+                ident = self.restart()
+                self.assertEqual(db.execute('SELECT profile_id FROM devices WHERE id=?',
+                                            (self.device,)).fetchone()['profile_id'], profile)
+                db.execute("UPDATE jobs SET created_at=(now()-interval '30 seconds')::text WHERE id=?", (ident,))
+                self.sms.queue.recover()
+                self.check(ident, 'failed')
+                self.assertEqual(self.sms.poll(), [])
+                db.execute('DELETE FROM gateway_credentials WHERE device_id=?', (self.device,))
+
+    def test_sms_unregistered_no_sim_ack_is_not_completion(self):
+        self.enroll('sms')
+        self.report(1, 'LOGOUT')
+        ident = self.restart(idem='once')
+        self.assertEqual(self.restart(idem='once'), ident)
+        self.restart(409)
+        [(request, peer)] = self.sms.poll()
+        verb, number, secret = request.split()
+        self.assertEqual((verb, secret, peer), (b'svr_reboot_module', PASSWORD.encode(), PEER))
+        ack = b' '.join((verb, number, b'ok'))
+        self.sms.receive(ack, (peer[0], peer[1]+1))
+        self.assertNotIn('accepted', self.check(ident, 'dispatching'))
+        self.sms.receive(ack, peer)
+        self.assertIn('accepted', self.check(ident, 'dispatching'))
+        self.assertEqual(self.sms.poll(), [])
+        self.report(2, 'LOGOUT')
+        self.check(ident, 'dispatching')
+        self.report(3, 'LOGIN')
+        self.check(ident, 'succeeded')
+        self.assertEqual(self.restart(idem='once'), ident)
+        self.assertEqual(self.sms.poll(), [])
+
+    def test_sms_reject_timeout_and_stale_peer_do_not_retry(self):
+        self.enroll('sms')
+        self.report(1, 'LOGIN')
+        stale = self.restart()
+        self.report(2, 'LOGIN', (PEER[0], PEER[1]+1))
+        self.assertEqual(self.sms.poll(), [])
+        self.check(stale, 'failed')
+        rejected = self.restart()
+        [(request, peer)] = self.sms.poll()
+        self.sms.receive(b'ERROR ' + request.split()[1] + b' PasswordError', peer)
+        self.check(rejected, 'failed')
+        lost = self.restart()
+        self.assertEqual(len(self.sms.poll()), 1)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE job_attempts SET lease_until=clock_timestamp() WHERE job_id=?", (lost,))
+        self.sms.queue.recover()
+        self.check(lost, 'unknown')
+        self.assertEqual(self.sms.poll(), [])
+
+    def test_permission_confirmation_offline_busy_and_changed_binding(self):
+        self.seed_user('operator', 'operator')
+        with self.client() as operator:
+            headers = {**self.login(operator, 'operator'), 'Idempotency-Key': 'forbidden'}
+            self.assertEqual(operator.post(self.path, json={'confirm': True}, headers=headers).status_code, 403)
+        headers = {**self.headers, 'Idempotency-Key': 'bad'}
+        for body in ({}, {'confirm': 1}, {'confirm': True, 'command': 60}):
+            self.assertEqual(self.admin.post(self.path, json=body, headers=headers).status_code, 422)
+        self.restart(409)
+        self.enroll('sms')
+        self.report(1, 'LOGIN')
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO calls(id,line_id,destination,duration_seconds,status) "
+                       "VALUES('busy',?,'123',5,'waiting')", (self.line,))
+            self.restart(409)
+            db.execute("UPDATE calls SET status='cancelled' WHERE id='busy'")
+            db.execute("UPDATE devices SET firmware='unverified' WHERE id=?", (self.device,))
+            self.restart(409)
+            db.execute("UPDATE devices SET firmware='GS-4.01-102' WHERE id=?", (self.device,))
+            ident = self.restart()
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('sim','sample',clock_timestamp()::text)")
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('b','sim',?,clock_timestamp()::text)",
+                       (self.line,))
+        self.assertEqual(self.sms.poll(), [])
+        self.check(ident, 'failed')
+
+    def test_tcp_restart_targets_only_one_registered_module(self):
+        self.enroll('sms')
+        self.report(1, 'LOGIN')
+        for mode in ('tcp', 'tcp_rc4'):
+            self.enroll(mode)
+            asyncio.run(self.tcp(mode))
+
+    async def tcp(self, mode):
+        connections = remote_sim_listener.SimConnections(self.settings, KEY, DeviceNetworks('127.0.0.1/32'))
+        async with await asyncio.start_server(lambda r, w: connections.handle(r, w, mode), PEER[0], 0) as server:
+            reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+            task = asyncio.create_task(line_restart.remote_worker(connections.relay, KEY, []))
+
+            async def report(command):
+                data = self.packet(command, mode)
+                writer.write(data)
+                await writer.drain()
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(data)), 4), data)
+
+            try:
+                await report(1)
+                writer.write(self.packet(21, mode))
+                await report(1)
+                self.restart(409)
+                writer.write(self.packet(20, mode))
+                await report(1)
+                ident = self.restart()
+                expected = bytes.fromhex('78562143') + (72803).to_bytes(4, 'little') + bytes.fromhex('3d000000')
+                if mode == 'tcp_rc4':
+                    expected = wire.encode_transport(expected, mode, CIPHER.encode())
+                self.assertEqual(await asyncio.wait_for(reader.readexactly(len(expected)), 6), expected)
+                await report(1)
+                self.check(ident, 'dispatching')
+                self.assertEqual(self.sms.poll(), [])
+                await report(3)
+                self.check(ident, 'succeeded')
+            finally:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+                writer.close()
+                await writer.wait_closed()
+                await asyncio.wait_for(reader.read(), 4)
+
+    def test_udp_preserves_binding_and_refuses_transport_switch(self):
+        self.enroll('sms')
+        self.report(1, 'LOGIN')
+        relay = NativeRelay(self.settings)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('sim','sample',clock_timestamp()::text)")
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('b','sim',?,clock_timestamp()::text)",
+                       (self.line,))
+            for mode in ('udp', 'udp_rc4'):
+                self.enroll(mode)
+
+                def event(code, ident=72803, port=PEER[1]):
+                    result = remote_sim_listener.register(self.settings, KEY, self.packet(code, mode, ident),
+                                                          PEER[0], mode, port=port)
+                    self.assertIsInstance(result, remote_sim_listener.Admitted)
+
+                event(1)
+                event(1, 72804)
+                ident = self.restart()
+                lease, entry, packet = line_restart.next_remote(relay, KEY)
+                self.assertEqual(lease.job_id, ident)
+                self.assertEqual((entry['host'], entry['port']), PEER)
+                raw = wire.udp_frame(packet, mode, CIPHER.encode())
+                self.assertEqual(wire.ControlFrame.decode(raw), wire.ControlFrame(72803, 61))
+                event(3, 72804)
+                event(30, port=PEER[1]+1)
+                event(31)
+                self.check(ident, 'dispatching')
+                event(30)
+                event(31, port=PEER[1]+1)
+                self.check(ident, 'dispatching')
+                event(31)
+                self.check(ident, 'succeeded')
+                self.assertEqual(db.execute("SELECT desired_state,generation FROM bindings WHERE id='b'").fetchone(),
+                                 {'desired_state': 'bound', 'generation': 1})
+                stale = self.restart()
+                db.execute("UPDATE remote_sim_credentials SET last_seen=NULL WHERE role=2")
+                self.assertIsNone(line_restart.next_remote(relay, KEY))
+                self.check(stale, 'failed')
+                self.assertEqual(self.sms.poll(), [])

@@ -2,6 +2,18 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restart one GoIP modem
+
+The Scheduler 1.21 function [module_reboot](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler/functions/0805006a_module_reboot.c) selects the module by ID and sends command 61 with auxiliary value zero. See the [control frame contract](../SIM_COMMAND_CONTRACTS_EN.md) and [SMS Server exchange](../STATIC_RESEARCH_COMPLETION_EN.md). The [worker](../../goipcontrol/line_restart.py) uses the authenticated Remote SIM endpoint if available. Otherwise it can select the unique SMS Server endpoint for that line before dispatch. It never switches paths after dispatch.
+
+| Requirement | Evidence and verification |
+|---|---|
+| INV-02, INV-03, SIM-08 | [Migration 069](../../goipcontrol/migrations/069_line_restart.sql) records the selected connection and job. The [PostgreSQL tests](../../tests_postgres/test_line_restart.py) passed with `python -m unittest -v test_line_restart` with `tests_postgres` on the Python path. They cover the upgrade from 068, G610 and M26 profile preservation, line 3 of 4, TCP and UDP with and without encryption, and SMS Server operation without a SIM assignment. |
+| IAM-01, OPS-01 | The same tests check administrator access, explicit confirmation, duplicate requests, calls, a changed assignment or endpoint, rejection and timeout. The server requires evidence of startup or a down/up transition. A single heartbeat or command acknowledgment cannot complete the job. The common job and audit records exclude the command password. |
+| UI-02 | `GOIP_TEST_BACKEND=postgres npm run test:ui` checked cancellation, confirmation and the job result. `npm run test:browser` checked the row actions and the selected gateway and line in Chromium. See the [procedure](../NATIVE_DEPLOYMENT_EN.md#restart-one-goip-modem). |
+
+These checks use simulated equipment. Verify a physical restart, adjacent channel continuity and cellular registration on each firmware before claiming hardware acceptance. The portal can detect only calls and busy states that the gateway or the platform reports.
+
 ## SIM Bank slot report and registration times
 
 In `opengoip-both.UJuM1D.pcap`, slot 103 sends A76 and A77 at 16:54:07 Moscow time before A1. The server closes that connection before registration. On the replacement connection, the bank sends A1 and A76. The capture has no A77 for slot 103 on that connection. In `opengoip-slot101.PkYKrm.pcap`, the bank sends A76 for slots 102, 104, and 124. The capture has no A77 for any slot. These captures show that registration does not supply a complete card inventory.

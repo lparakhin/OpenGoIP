@@ -1542,7 +1542,10 @@ function recordActions(s,r){
     }
   }
   if(s.table==='jobs'&&['waiting_adapter','queued','claimed'].includes(r.status)&&!['sim.bind','sim.unbind'].includes(r.kind))add('cancel','Cancel');
-  if(s.table==='lines'&&me.role==='admin')add('wire','Wire ID');
+  if(s.table==='lines'&&me.role==='admin'){
+    if(summaryEnabled)add('restart-line',r.restart_job_id?'Restarting…':'Restart');
+    add('wire','Wire ID');
+  }
   if(['devices','sims','users'].includes(s.table)&&me.role==='admin')add(r.enabled?'disable':'enable',r.enabled?'Disable':'Enable');
   if(s.table==='devices')add('config_backup','Backup');
   if(summaryEnabled&&s.table==='devices'&&canReadBank(r)){
@@ -2911,7 +2914,8 @@ function deviceSetupRequest(form,data){
 }
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-  const builtInProfiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,'enrolled-remote-sim-tcp','ghsfvt-68-2-softsim-bench'];
+  const builtInProfiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,'enrolled-remote-sim-tcp',
+    'ghsfvt-68-2-softsim-bench','native-line-restart'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
     !builtInProfiles.includes(item.id)).map(item=>
     `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
@@ -2922,7 +2926,7 @@ async function showHardwareProfile(id){
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">Automatic</option>${options}</select></label>
       ${device.kind==='gateway'?'<p class="field-hint">OpenGoIP selects supported commands for known firmware. Select a tested profile for other firmware.</p>':''}
-      ${[smsBenchProfile,dialBenchProfile,m26BenchProfile].includes(device.profile_id)?'<p>Available on this firmware: SMS, USSD menus, and dial tests.</p>':''}
+      ${[smsBenchProfile,dialBenchProfile,m26BenchProfile].includes(device.profile_id)?'<p>This firmware supports SMS, USSD menus, dial tests and line restart.</p>':''}
       ${device.kind==='gateway'&&!device.profile_id?'<p class="field-hint">Built-in dial tests: model GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26).</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
@@ -2942,6 +2946,7 @@ function newNativeProfile(id){
       <fieldset class="device-setup-line"><legend>Operations tested on this firmware</legend>
         <label><input type="checkbox" name="capability" value="sms.send"> Send SMS</label>
         <label><input type="checkbox" name="capability" value="ussd.start"> Send USSD</label>
+        <label><input type="checkbox" name="capability" value="line.restart"> Restart one modem</label>
         <label><input type="checkbox" name="capability" value="softsim.t0"> Use SoftSIM with direct T=0</label>
       </fieldset>
       <p class="field-hint">Use a test report for the installed firmware. The profile uses native UTF-8 datagrams and supports one SMS segment per request.</p>
@@ -3760,6 +3765,43 @@ document.addEventListener('click',event=>{
   }
 });
 
+function restartDialog(line){
+  const name=entityName('devices',line.device_id)+' · Line '+line.ordinal;
+  modal('Restart modem',`<form id="restart-line-form" data-id="${esc(line.id)}">
+    <p><strong>${esc(name)}</strong></p>
+    <p data-restart-hint>This line will lose cellular service temporarily. Its SIM assignment and the other lines on this gateway will stay unchanged.</p>
+    <p role="status" aria-live="polite"></p>
+    <div class="modal-actions"><button type="button" data-close>Cancel</button>
+    <button class="primary" type="submit">Restart</button></div></form>`);
+  const form=$('#restart-line-form');
+  if(line.restart_job_id)void watchRestart(form,line.restart_job_id);
+}
+
+async function watchRestart(form,jobId){
+  form.querySelector('[data-restart-hint]').hidden=true;
+  form.querySelector('[type=submit]').remove();
+  form.querySelector('[data-close]').textContent='Close';
+  const status=form.querySelector('[role=status]');
+  status.textContent='Restart queued. You can close this window.';
+  const active=()=>form.isConnected&&$('#modal').open;
+  while(active()){
+    try{
+      const job=await api('jobs/'+encodeURIComponent(jobId),{cache:'no-store'});
+      if(!active())return;
+      const pending=['queued','claimed','dispatching'].includes(job.status);
+      status.textContent=(pending?'Restarting…':statusNames[job.status]||job.status)+' · '+job.reason;
+      if(!pending){
+        if(job.status!=='succeeded')status.className='error';
+        return;
+      }
+    }catch(error){
+      status.textContent='Cannot read the restart result. Check Jobs before you try again.';
+      return;
+    }
+    await new Promise(resolve=>setTimeout(resolve,2000));
+  }
+}
+
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
@@ -3770,7 +3812,7 @@ function detailFields(record,line){
 // Opening a line can obtain a new CREG result. Read the updated list and
 // the selected network domain when the operator returns to the table.
 $('#modal').addEventListener('close',()=>{
-  if(me&&summaryEnabled&&route()==='lines'&&!$('#modal').open&&$('#modal-content [data-line-summary]')){
+  if(me&&summaryEnabled&&route()==='lines'&&!$('#modal').open&&$('#modal-content [data-line-summary], #restart-line-form [role=status]:not(:empty)')){
     void listPage(specs.lines,++requestSerial).catch(error=>toast(error.message));
   }
 });
@@ -3976,6 +4018,10 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   }if(button.hasAttribute('data-copy-provision')){
     await navigator.clipboard.writeText(button.closest('form').querySelector('[data-provision-url]').value);
     toast('Provision Server URL copied.');return;
+  }if(button.dataset.op==='restart-line'){
+    const line=currentRows.find(item=>item.id===button.dataset.id);
+    if(line)restartDialog(line);
+    return;
   }if(button.dataset.op==='remote-web'){
     await openRemoteWeb(button.dataset.id);
     if(route()==='remotes')await load();
@@ -4043,6 +4089,24 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-')||form.id.startsWith('integration-'))return;
+if(form.id==='restart-line-form'){
+  const submit=form.querySelector('[type=submit]');
+  if(!submit||submit.disabled)return;
+  submit.disabled=true;
+  const status=form.querySelector('[role=status]');
+  status.textContent='Requesting a restart…';
+  form.querySelector('[data-close]').textContent='Close';
+  try{
+    const result=await api('lines/'+encodeURIComponent(form.dataset.id)+'/restart',
+      {method:'POST',body:JSON.stringify({confirm:true})});
+    if(form.isConnected&&$('#modal').open)await watchRestart(form,result.job_id);
+  }catch(error){
+    status.className='error';
+    status.textContent=error.status?error.message:'No response. Check Jobs before you try again.';
+    submit.remove();
+  }
+  return;
+}
 if(form.id==='ussd-menu-form'){
   const action=e.submitter?.value||'reply';
   const body={action,step_id:Number(form.dataset.step)};

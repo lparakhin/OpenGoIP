@@ -58,6 +58,10 @@ class SimWireTests(unittest.TestCase):
         self.assertEqual(wire.ManagerPresence.decode(bytes.fromhex('3412785605000100')).command, 5)
         self.assertEqual(wire.ControlFrame.decode(control.encode()), control)
         self.assertEqual(wire.ControlFrame.decode(wire.ControlFrame(678, 91, 1).encode()).aux, 1)
+        self.assertEqual(wire.ControlFrame(678, 61).encode(), bytes.fromhex('78562143a60200003d000000'))
+        for command, aux in ((60, 0), (61, 1)):
+            with self.assertRaises(ValueError):
+                wire.ControlFrame(678, command, aux).encode()
         packed = struct.pack('<IBII', 0x56781234, 50, 345, 678)
         a201 = wire.SignedFrame.build(SOURCE_ID, 201, wire.BANK, 1, SIGNING_KEY)
         for decode, raw in (

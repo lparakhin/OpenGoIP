@@ -1,5 +1,9 @@
 # Development progress
 
+## Restart one GoIP modem
+
+INV-02, INV-03, IAM-01, OPS-01, SIM-08 and UI-02. **GoIP lines** has an administrator action to [restart the selected modem](NATIVE_DEPLOYMENT_EN.md#restart-one-goip-modem). Migration 069 keeps the existing SIM assignment and hardware profile. PostgreSQL, protocol and Chromium tests cover line selection, confirmation and the result. The [stage report](stage_reports/15_RESULT_EN.md#restart-one-goip-modem) lists the evidence and commands. Physical gateway tests remain open.
+
 ## IMS profile failure diagnostics
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The [worker](../goipcontrol/vowifi_worker.py) records the failed stage and reason for each run. The [IMS log](VOWIFI_EN.md#check-the-sim-identity-before-dns) distinguishes the identifiers read from the card from the last bank report. The [stage report](stage_reports/15_RESULT_EN.md#ims-profile-failure-diagnostics) describes the two synthetic mismatches and the upgrade checks. The old field log cannot identify which value differed.

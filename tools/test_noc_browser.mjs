@@ -323,6 +323,13 @@ try {
   await page.locator('#network-panel').getByText(/^Last observed roaming · /).waitFor();
   await checkViewport(1920,1080);
   await capture('line-roaming');
+  await liveLine.getByRole('button',{name:'Restart',exact:true}).click();
+  const restartDialog=page.getByRole('dialog').filter({has:page.locator('#restart-line-form')});
+  await restartDialog.getByText('Restart modem',{exact:true}).waitFor();
+  await restartDialog.getByText(/SIM assignment/).waitFor();
+  await capture('line-restart');
+  await restartDialog.getByRole('button',{name:'Cancel'}).click();
+  await restartDialog.waitFor({state:'hidden'});
   // Both lists must follow a background CREG result without opening a line.
   const draftFilter=page.locator('#network-filters input[name="home_plmn"]');
   await draftFilter.fill('00101');

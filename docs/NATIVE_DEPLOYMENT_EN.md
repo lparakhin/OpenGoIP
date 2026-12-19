@@ -196,6 +196,16 @@ The gateway sends only the reply text. An unusual menu can go undetected, and a 
 
 For balance queries, configure a versioned operator profile with the verified one-step USSD code and the response labels and currency. Set the refresh interval only when the profile is ready for scheduled requests. The gateway must report a registered SIM, and OpenGoIP needs current evidence of the serving network and its roaming state before a query can run. [Balance profiles](SIM_OVERVIEW_BALANCE_ACTIVITY_REQUIREMENTS_EN.md)
 
+## Restart one GoIP modem
+
+1. Sign in as an administrator over HTTPS. In **GoIP lines**, select **Restart** in the row for the modem.
+2. Check the gateway name and line number. A restart interrupts cellular service on this line. Wait for calls and other operations to finish. Select **Restart** to confirm. The SIM assignment stays in place.
+3. Keep the dialog open to see the result, or select **Restarting…** to reopen it. You can also check `line.restart` in **Jobs**. After startup, check **Cellular registration** separately.
+
+The gateway must have an active Remote SIM connection or a unique SMS Server endpoint for this line. Wait for a new registration report after an upgrade. Cellular registration is optional. The built-in restart profile covers GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18. For other firmware, select a matching hardware profile with **Restart one modem** after an equipment test.
+
+OpenGoIP sends the request once. If the job shows **Unknown**, the server did not receive sufficient evidence of startup or reconnection. Check the line before you request another restart. An SMS Server acknowledgment alone confirms only that the gateway accepted the command.
+
 ## Send a dial test
 
 1. Use the automatic configuration for the GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2, or with an M26 modem and firmware GHSFVT-1.1-68-9. For the M26, the model field can be empty, `GoIP`, `GoIP-1`, `M26` or `GoIP-1 with M26`. Wait for the next SMS Server keepalive.
@@ -335,7 +345,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":68}` for the release with [complete IMS history](VOWIFI_EN.md#ims-log). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":69}` for the release with [individual modem restart](#restart-one-goip-modem). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

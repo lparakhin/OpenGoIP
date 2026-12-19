@@ -31,6 +31,9 @@ PLAN_FIELDS = (
 )
 
 NATIVE_MODES = ('sms_native', 'sim_native')
+RESTART_PROFILE = 'native-line-restart'
+RESTART_FIRMWARE = {'GHSFVT-1.1-68-2', 'GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-10',
+                    'GHSFVT-1.1-68-11', 'GS-4.01-102', 'GST1610-1.01-70-18'}
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
 ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
 SOFTSIM_T0 = 'softsim.t0'
@@ -105,7 +108,25 @@ def plan_snapshot(db, job, *, mode='simulation'):
             device_id = row(db, 'lines', line_id, actor)['device_id']
         device = row(db, 'devices', device_id, actor)
         profile_id = device['profile_id']
-        if mode == 'sim_native' and job['kind'] == 'sim.unbind':
+        if job['kind'] == 'line.restart':
+            if (mode not in NATIVE_MODES or actor['role'] != 'admin' or device['kind'] != 'gateway'
+                    or not device['enabled'] or not 1 <= subject['ordinal'] <= device['capacity']):
+                raise QueueError('Restart requires an administrator and an enabled gateway line.')
+            profile = row(db, 'device_profiles', profile_id) if profile_id else None
+            mismatch = profile and (profile['evidence_kind'] == 'synthetic' or
+                                    (profile['model'], profile['firmware']) != (device['model'], device['firmware']))
+            if mismatch or db.execute(
+                "SELECT 1 FROM device_identity_reports WHERE device_id=? AND firmware<>'' AND firmware<>?",
+                (device_id, device['firmware']),
+            ).fetchone():
+                raise QueueError('Check the hardware profile and the reported gateway firmware.')
+            if profile and profile['evidence_kind'] == 'hardware' and 'line.restart' in profile['capabilities']:
+                profile_id = profile['id']
+            elif device['firmware'] in RESTART_FIRMWARE:
+                profile_id = RESTART_PROFILE
+            else:
+                raise QueueError('Read the gateway firmware or select a tested profile with line restart support.')
+        elif mode == 'sim_native' and job['kind'] == 'sim.unbind':
             # A route can be removed after its equipment profile is revoked or its device disabled.
             previous = db.execute(
                 'SELECT p.profile_id FROM native_sim_routes r JOIN job_plans p ON p.job_id=r.job_id '
@@ -292,9 +313,11 @@ def queue_in_transaction(db, job_id, mode):
     if job['kind'] == 'call.dial' and mode != 'sms_native':
         raise QueueError('The dial test requires the native SMS Server listener')
     allowed = {
-        'sms_lab': ('sms.send', 'ussd.start'), 'sms_native': ('sms.send', 'ussd.start', 'call.dial', *sms_profiles.AT_JOBS),
+        'sms_lab': ('sms.send', 'ussd.start'),
+        'sms_native': ('sms.send', 'ussd.start', 'call.dial', 'line.restart', *sms_profiles.AT_JOBS),
         'activity_call_lab': ('activity.call',),
-        **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab', 'sim_native'), SIM_NATIVE_OPERATIONS),
+        'sim_native': (*SIM_NATIVE_OPERATIONS, 'line.restart'),
+        **dict.fromkeys(('sim_lab', 'pcsc_lab', 'softsim_lab'), SIM_NATIVE_OPERATIONS),
     }
     if mode in allowed and job['kind'] not in allowed[mode]:
         raise QueueError('The job does not match the selected lab worker')
@@ -334,13 +357,13 @@ class JobQueue:
         with self.connect(self.settings) as db, db.write_transaction():
             restriction = 'AND jobs.id=?' if job_id is not None else ''
             if mode == 'sms_native':
-                restriction += (' AND EXISTS (SELECT 1 FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id '
+                restriction += (" AND (jobs.kind='line.restart' OR EXISTS (SELECT 1 FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id "
                                 'JOIN gateway_credentials c ON c.device_id=l.device_id AND c.line=l.ordinal '
                                 "WHERE c.protocol='sms' AND c.last_seen > clock_timestamp()-interval '60 seconds' "
                                 "AND s.line_id=plan.line_id AND s.retired_at IS NULL "
                                 "AND s.last_seen > clock_timestamp()-interval '60 seconds' "
                                 "AND s.profile_name='native-sms-utf8' "
-                                "AND starts_with(s.peer,'native/'||c.generation||'/'||host(c.peer_ip)||':'||c.peer_port||'/'))")
+                                "AND starts_with(s.peer,'native/'||c.generation||'/'||host(c.peer_ip)||':'||c.peer_port||'/')))")
             queued = db.execute(
                 "SELECT jobs.id, plan.device_id FROM jobs JOIN job_plans plan ON plan.job_id=jobs.id "
                 f"WHERE jobs.status='queued' AND plan.execution_mode=? {restriction} "
@@ -407,12 +430,24 @@ class JobQueue:
 
     def recover(self) -> int:
         with self.connect(self.settings) as db, db.write_transaction():
+            for item in db.execute(
+                "SELECT id FROM jobs WHERE kind='line.restart' AND status='queued' "
+                "AND created_at::timestamptz < clock_timestamp()-interval '20 seconds'"
+            ).fetchall():
+                change_status(db, item['id'], 'failed', 'The restart expired before transmission.')
             attempts = db.execute(
-                "SELECT id,job_id,phase FROM job_attempts WHERE phase IN ('claimed','dispatching') "
+                "SELECT a.id,job_id,phase,j.kind FROM job_attempts a JOIN jobs j ON j.id=a.job_id "
+                "WHERE phase IN ('claimed','dispatching') "
                 'AND lease_until <= clock_timestamp() ORDER BY lease_until LIMIT 100',
             ).fetchall()
             for attempt in attempts:
-                if attempt['phase'] == 'claimed':
+                if attempt['kind'] == 'line.restart':
+                    sent = attempt['phase'] == 'dispatching'
+                    result = 'unknown' if sent else 'failed'
+                    close_attempt(db, attempt['id'], result)
+                    change_status(db, attempt['job_id'], result, 'No startup or reconnection report. Check the line '
+                                  'before you try again.' if sent else 'The restart expired before transmission.')
+                elif attempt['phase'] == 'claimed':
                     close_attempt(db, attempt['id'], 'abandoned')
                     change_status(db, attempt['job_id'], 'queued', 'The lease expired before execution')
                 else:

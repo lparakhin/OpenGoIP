@@ -400,6 +400,14 @@ def inventory_status(db, user, collection, items):
         reports = binding_reports(db, [item['id'] for item in items])
         roaming = network_store.line_roaming(db, reports, allowed)
         packets = pdp_status.for_lines(db, reports, allowed)
+        if user['role'] == 'admin':
+            pending = {r['target_id']: r['id'] for r in db.execute(
+                "SELECT id,target_id FROM jobs WHERE kind='line.restart' AND target_id=ANY(?) "
+                "AND status IN ('queued','claimed','dispatching')", ([item['id'] for item in items],),
+            )}
+            for item in items:
+                if item['id'] in pending:
+                    item['restart_job_id'] = pending[item['id']]
         modems = {}
         if user['role'] != 'viewer':
             modems = {item['line_id']: item for item in db.execute(

@@ -11,6 +11,7 @@ JOB_TARGETS = {
     'activity.call': 'lines',
     'call.dial': 'calls',
     'radio.control': 'lines',
+    'line.restart': 'lines',
     'toolkit.session': 'lines',
     'toolkit.probe': 'lines',
 }
