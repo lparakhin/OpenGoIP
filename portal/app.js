@@ -1736,7 +1736,12 @@ async function wifiPage(spec,ticket,bindingPanel=null){
     const data=await api('vowifi-lines',{cache:'no-store'});
     if(stopped||ticket!==requestSerial||!root.isConnected)return;
     if($('#modal').open){timer=setTimeout(poll,3000);return;}
-    const lines=bindingPanel?data.items.filter(line=>line.sim_id):data.items;
+    // Number the current list. Actions and IMS logs always use the permanent line ID.
+    const lines=(bindingPanel?data.items.filter(line=>line.sim_id):data.items).map((line,index)=>{
+      const number=`VoWiFi line ${index+1}`;
+      const custom=!line.automatic&&!/^VoWiFi line \d+$/.test(line.name);
+      return {...line,name:custom?`${number} · ${line.name}`:number};
+    });
     if(bindingPanel&&!lines.length){root.replaceChildren();return;}
     const button=(action,label,primary=false,disabled=false)=>`<button data-wifi="${action}" class="${primary?'primary':''}" ${disabled?'disabled':''}>${label}</button>`;
     const rows=lines.map((line,index)=>{

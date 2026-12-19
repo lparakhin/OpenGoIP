@@ -192,6 +192,28 @@ class Lines(SimFixture):
         self.post('bindings', {'sim_id': sim, 'line_id': self.line}, status=409)
         return slot, line
 
+    def test_line_order_after_disconnect_and_release(self):
+        # The portal numbers these rows in order. The empty legacy line must come last.
+        with Connection(self.settings) as db, db.write_transaction():
+            for number in (10, 4, 9):
+                db.execute("INSERT INTO sims(id,label,created_at) VALUES(?,?,now()::text)",
+                           (f'sim{number}', f'Card {number}'))
+                db.execute("INSERT INTO vowifi_lines(id,name,binding_number,sim_id,state,card_snapshot) "
+                           "VALUES(?,?,?,?,'waiting','snapshot')",
+                           (f'line{number}', f'VoWiFi line {number}', number, f'sim{number}'))
+
+        def ids():
+            return [item['id'] for item in self.page()['items']]
+
+        self.assertEqual(ids(), ['line4', 'line9', 'line10', self.ident])
+        self.post('vowifi-lines', dict(action='disconnect', id='line4', generation=1))
+        self.assertEqual(ids(), ['line9', 'line10', 'line4', self.ident])
+        self.post('vowifi-lines', dict(action='release', id='line9', generation=1))
+        self.assertEqual(ids(), ['line10', 'line4', self.ident])
+        first, idle, _ = self.page()['items']
+        self.assertEqual((first['sim_id'], first['generation']), ('sim10', 1))
+        self.assertEqual((idle['sim_id'], idle['state']), ('sim4', 'idle'))
+
     def test_bind_waits_for_the_same_bank_card_then_starts_once(self):
         slot, line = self.waiting_bank()
         with Connection(self.settings) as db:
@@ -450,6 +472,7 @@ class Lines(SimFixture):
         self.assertEqual(access.call_count, 2)
         self.assertEqual(self.page()['items'][0]['state'], 'failed')
         self.assertIn('INVALID_SYNTAX', self.page()['items'][0]['reason'])
+        self.assertIn('Recovery uses only the last successful profile', self.download())
         self.assertEqual(self.download().count('AUTHENTICATE returned SW 9000.'), 2)
 
     def test_registration(self):
@@ -647,7 +670,8 @@ class Lines(SimFixture):
             if exchange == ike.INIT:
                 return initial(raw)
             self.assertIn(ike.CERTREQ, network.derived.unprotect(0, raw))
-            return network.derived.protect(1, ike.IKE_AUTH, 32, mid, [ike.notify(7)])
+            notices = [ike.notify(16396), (ike.NOTIFY, b'\x01\x08\0\7test-spiopaque'), (43, b'test-vendor')]
+            return network.derived.protect(1, ike.IKE_AUTH, 32, mid, notices)
 
         network.request = reject
         original = second.receive_esp
@@ -671,11 +695,14 @@ class Lines(SimFixture):
         self.assertLess(report.index('INVALID_KE_PAYLOAD'), report.index('DH group 14'))
         self.assertLess(report.index('IDi, IDr, CERTREQ, SA, TSi, TSr, CP'), report.index('INVALID_SYNTAX'))
         self.assertLess(report.index('INVALID_SYNTAX'), report.index('Auto profile 2/9 · repoReferenceNoCert'))
+        self.assertIn('Response payload types · Notify, Vendor ID', report)
+        self.assertIn('Notify 7 (INVALID_SYNTAX) · Protocol ID 1, SPI 8 bytes, data 6 bytes.', report)
+        self.assertIn('Auto will try the next profile', report)
         self.assertIn('IDi, IDr, SA, TSi, TSr, CP', report)
         self.assertIn('failed before EAP authentication', report)
         self.assertIn('Selected profile · repoReferenceNoCert', report)
         self.assertEqual(report.count('AUTHENTICATE returned SW 9000.'), 2)
-        for value in (PROFILE.imsi, PROFILE.iccid):
+        for value in (PROFILE.imsi, PROFILE.iccid, 'test-spi', 'opaque', 'test-vendor'):
             self.assertNotIn(value, report)
         self.assertFalse(network.closed)
         self.assertEqual(network.offered, [19, 14])
@@ -694,7 +721,10 @@ class Lines(SimFixture):
         self.assertEqual(access.call_count, 9)
         self.assertEqual(worker.PROFILES.order(PROFILE.host), ike.AUTO)
         self.assertEqual(self.page()['items'][0]['state'], 'failed')
-        self.assertNotIn('AUTHENTICATE returned', self.download())
+        report = self.download()
+        self.assertNotIn('AUTHENTICATE returned', report)
+        self.assertEqual(report.count('Auto will try the next profile'), 8)
+        self.assertIn('Auto stopped. The ePDG rejected all initial profiles.', report)
 
     def test_auto_does_not_change_profile_on_timeout(self):
         session = self.start()

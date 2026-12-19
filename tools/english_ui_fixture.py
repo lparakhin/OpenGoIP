@@ -133,6 +133,8 @@ def postgres_fixture(password, credentials, tls_dir=None):
             if tls_dir is not None:
                 # Exercise the actual paginated endpoint and attachment in the isolated browser schema.
                 connection.execute("""
+                    -- The first three assignments have already been released.
+                    ALTER SEQUENCE vowifi_binding_number RESTART WITH 4;
                     CREATE FUNCTION seed_ims_events() RETURNS TRIGGER LANGUAGE plpgsql AS $$
                     BEGIN
                         INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail)
@@ -145,7 +147,7 @@ def postgres_fixture(password, credentials, tls_dir=None):
                         RETURN NEW;
                     END $$;
                     CREATE TRIGGER seed_browser_history AFTER INSERT ON vowifi_lines
-                        FOR EACH ROW WHEN (NEW.binding_number=1) EXECUTE FUNCTION seed_ims_events();
+                        FOR EACH ROW WHEN (NEW.binding_number=4) EXECUTE FUNCTION seed_ims_events();
                 """)
         seed_network_fixture(settings, {'id':owner,'username':'englishqa','role':'admin'})
         tls = {}

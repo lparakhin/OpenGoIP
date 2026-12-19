@@ -248,6 +248,7 @@ try {
     json:{state:'waiting',first:0,last:0,total:0,items:[]}}),{times:1});
   await page.getByRole('button',{name:'IMS Log'}).click();
   const imsLog=page.locator('.ims-log');
+  await imsLog.getByText('VoWiFi line 1',{exact:true}).waitFor();
   await imsLog.getByText(/No IMS events yet/).waitFor();
   const imsDownload=imsLog.getByRole('button',{name:'Download TXT'});
   assert.ok(await imsDownload.isDisabled());
@@ -276,6 +277,7 @@ try {
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   await page.locator('#content a[href="#bindings"]').click();
   await page.locator('#wifi-bindings [data-wifi="release"]').click();
+  await page.locator('#wifi-form').getByText('VoWiFi line 1',{exact:true}).waitFor();
   await page.locator('#wifi-form button.primary').click();
   await page.locator('#wifi-form').waitFor({state:'hidden'});
   await page.locator('#nav a[href="#vowifi"]').click();
