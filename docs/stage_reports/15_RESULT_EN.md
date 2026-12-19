@@ -2,6 +2,24 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Handle protected IMS registration responses
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The field log `ims-log-20261219T205357Z.txt` showed an initial SIP 401, a successful ISIM authentication, ESP with null encryption and the protected REGISTER. Local IKE cleanup followed about 2.2 seconds later. The trace contained no protected SIP code, transport size or packet details. It cannot identify the cause of the stop.
+
+### Reference checks
+
+* The supplied Java 17 Step18 JAR matched SHA-256 `102d7cbe164656bb5b6da30fb962910d7133653629401496f2da7e7f82de3da2` in the bundle manifest. Used `javap -p -c` via the JDK module and compared the bytecode with `ike/VowifiSession.java`, `ims/ImsIpsecTransport.java`, `ims/ImsTransportPolicy.java`, `ims/SipIms.java` and `esp/TcpByteStreamReassembler.java`. No Java code, packet capture or operator log ships with the product.
+* [TS 33.203 V16.1.0](https://www.etsi.org/deliver/etsi_ts/133200_133299/133203/16.01.00_60/ts_133203v160100p.pdf) clauses 7.1, 7.2 and annex H describe the port and SPI selectors. Two pairs of unidirectional SAs protect the SIP hop inside the ePDG tunnel. For UDP the P-CSCF sends from port-pc to port-us. The Step18 receiver also accepts port-ps to port-uc with the client SPI. The [registrar](../../goipcore/ims/sip.py) labels this compatibility case and verifies the SIP transaction independently. [ESP](../../goipcore/ims/esp.py) verifies both layers and maintains separate inbound replay windows.
+* [TS 24.229 V16.10.0](https://www.etsi.org/deliver/etsi_ts/124200_124299/124229/16.10.00_60/ts_124229v161000p.pdf) clauses 4.2A, 5.1.1.2 and 5.2.2.2 apply to transport selection, contact ports and the return path. The [TCP flow](../../goipcore/ims/sip_tcp.py) uses the UE client port and the P-CSCF server port. It has one receive loop, bounded buffers and retransmission of unacknowledged TCP bytes. A TCP failure cannot start a second authentication or replay a request on a new connection.
+* [RFC 3261](https://www.rfc-editor.org/rfc/rfc3261) sections 8.1.3.3, 17.1.2, 17.1.3, 18.1, 18.3 and 20.16 cover transactions, Via, framing and CSeq. The receiver checks the Via branch and sent-by, Call-ID, CSeq number and method even during initial registration. The synchronous JAR path takes the first final response. The native worker rejects unrelated replies. For protected UDP the worker uses the Step18 Timer E and F values. [Operator notes](../VOWIFI_EN.md#check-the-protected-register-response) explain the different recommendations in TS 24.229 table 7.7.1.
+
+### Verification
+
+* `python3 tools/check_dev.py` covered the [synthetic P-CSCF](../../tests/test_ims.py) and [protected SIP tests](../../tests/test_ims_sip.py). They include the two negotiated port pairs, TCP sequence wrap, a duplicate, a gap, coalesced responses, incorrect Via, corrupted ESP, retransmission, timeout and independent SUBSCRIBE status.
+* `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_vowifi test_vowifi_bank` passed 59 tests with an isolated PostgreSQL 17 database. The [worker tests](../../tests_postgres/test_vowifi.py) verify the third Auto profile, UDP 100 and 200 on distinct SAs, a TCP 403 and a redacted [log](../../goipcore/ims/diagnostics.py) in JSON and TXT.
+* The offline run passed 310 application tests and 60 analysis tests. `npm ci`, `npm run test:ui` and `python3 tools/build_openapi.py --check` passed. `uv build --wheel` produced a wheel with the four updated IMS modules. Their contents matched the source files.
+* No schema or API changes. The implementation uses one UE-initiated TCP flow and does not provide a general TCP stack, passive open or automatic replay after an uncertain outcome. Field verification of the transport, final SIP response, renewal and service readiness remains open.
+
 ## Synchronize the current SIM Bank inventory
 
 SIMOV-01, SIMOV-02, SIMOV-03, INV-03, SIM-04, SIM-07 and UI-02. The field screenshots showed four occupied slots, one SoftSIM and eleven detached records in the summary.

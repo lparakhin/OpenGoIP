@@ -115,6 +115,25 @@ The worker saves events with state and lease updates. An abrupt worker exit can 
 
 The administrator can compare full IMSIs in the portal when the physical ICCID matches. The comparison belongs to the last run on the displayed page. It expires with the corresponding event. The event text and TXT export omit subscriber numbers. The worker excludes authentication data, secret keys, APDUs, raw packets and SIP headers from both views.
 
+### Check the protected REGISTER response
+
+Open **VoWiFi lines → IMS Log**. Use **Download TXT** to compare attempts. After the initial `401`, check the SIM authentication result and the next **REGISTER CSeq**. A `401` can be a normal challenge. Each summary gives the elapsed time, the number of ESP packets, fragment waits, ignored packets and UDP retransmissions. The log limits packet samples to 16 per transaction. It keeps the final result and total counts.
+
+The worker uses one ePDG tunnel for the registration. Inside this tunnel, the UE and the IMS proxy (P-CSCF) assign a protected client port and a protected server port at each end. A security association (SA) protects one direction of traffic. The labels `spi-s` and `spi-c` refer to the UE's inbound SAs.
+
+| Log entry | What to check |
+|---|---|
+| Protected UDP | The UE sends from its client port to the proxy server port. The usual reply goes from the proxy client port to the UE server port on `spi-s`. The Step18 compatibility entry identifies a reply on the other negotiated port pair and `spi-c`. |
+| Protected TCP | A protected REGISTER over 1300 bytes uses TCP. Check for SYN and SYN-ACK. The reply returns on that connection to the UE client port. No additional public port is necessary. |
+| Ignored | Check the ESP layer, SPI, replay window, integrity, port pair, SIP syntax, Via, Call-ID and CSeq. An ignored packet cannot establish registration. |
+| Provisional SIP 100 | Wait for a matching final response. A protected UDP retransmission uses the same SIP transaction. It does not repeat the SIM authentication. |
+| REGISTER returned SIP 200 | Check the accepted lifetime. A subsequent NOTIFY confirms the service state separately. |
+| SUBSCRIBE returned SIP 200 or 202 | The proxy accepted the subscription request. A rejection of SUBSCRIBE affects service monitoring. The REGISTER result stays separate. |
+| REGISTER returned SIP 4xx or 5xx | Check the final code and any numeric Retry-After or Min-Expires value. The worker does not start a new registration on rejection. |
+| No matching final response | Check packet counts and the last transport diagnostic. A local IKE DELETE during cleanup does not establish a remote rejection. Check the operator session before another attempt. |
+
+For interoperability with the supplied Step18 client, the worker uses T1 of 500 ms, T2 of 4 s and Timer F of 32 s. These are the RFC 3261 defaults. TS 24.229 table 7.7.1 recommends 2 s, 16 s and 128 s for a UE that signals IEEE-802.11. The worker requests a registration interval of 600000 seconds. It uses the interval that the registrar grants.
+
 ### Check the SIM identity before DNS
 
 1. Find the run number, source and slot. The **SIM** entries show reset time, file operations, card status words and response lengths. `SW 61xx` requests GET RESPONSE. Check its final status. A successful read can still return a different identity.
@@ -182,12 +201,12 @@ The integration uses the home ePDG naming format in 3GPP TS 23.003, UICC applica
 | IKEv2 | RFC 7296, ECP groups 19 and 20 (RFC 5903), MODP group 14, AES-CBC, SHA-256 or SHA-1, certificate signatures, final EAP-MSK AUTH and inbound IKE_AUTH fragments (RFC 7383). |
 | EAP | Full EAP-AKA and EAP-AKA prime (RFC 4187 and RFC 9048), identity, synchronization and protected success. |
 | IPsec | ESP tunnel with AES-GCM or AES-CBC. IPv4 inside the tunnel. The ePDG must supply an IPv4 P-CSCF. |
-| SIP | UDP REGISTER with AKAv1-MD5 and IPsec transport. AES-CBC or null encryption with HMAC-SHA-1-96 inside the encrypted tunnel. Contact refresh and registration event subscription. |
+| SIP | Initial UDP REGISTER and [protected UDP or TCP REGISTER](#check-the-protected-register-response) with AKAv1-MD5. AES-CBC or null encryption with HMAC-SHA-1-96 inside the encrypted tunnel. Contact refresh and registration event subscription. |
 
 The first IKE_SA_INIT request uses group 19. The worker can switch groups on INVALID_KE_PAYLOAD. It tries each offered group at most once. The UDP socket keeps its local source port when the worker changes the destination from 500 to 4500. This permits simultaneous lines to the same ePDG. The IMS log shows the local port before any external NAT translation. Operators that require local port 4500 need a separate compatibility check.
 
 The worker answers ePDG requests to rekey the IKE SA and the ESP Child SA. It keeps the negotiated encryption and integrity suite and requires the same traffic selectors. It ignores the reserved octets after the selector count. It accepts a Child SA rekey with or without a separate key exchange. The old SA remains available for up to 60 seconds for the transition. The worker does not initiate rekey. See [recovery after a tunnel closes](#recovery-after-a-tunnel-closes).
 
-The worker uses the first supplied IPv4 proxy. IPv6-only networks, SIP over TCP, EAP fast reauthentication and additional ESP tunnels are outside this profile.
+The worker uses the first supplied IPv4 proxy. TCP support covers a UE-initiated stream for protected registration and registration events. IPv6-only networks, incoming TCP connection setup, EAP fast reauthentication and additional ESP tunnels are outside this profile.
 
 For each admitted source, verify the identity check, ePDG authentication, IPsec tunnel, SIP registration response, renewal, loss of the source and local disconnect on an authorized lab network. Check that the original GoIP line can use the SIM after release. Record stage names and results only. Keep card data, APDUs, session keys and SIP authentication fields out of reports.

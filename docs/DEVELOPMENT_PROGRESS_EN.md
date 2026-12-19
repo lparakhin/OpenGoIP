@@ -1,5 +1,11 @@
 # Development progress
 
+## Handle protected IMS registration responses
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The [protected SIP receiver](../goipcore/ims/sip.py) handles the Step18 UDP mappings and UE-initiated TCP. The [IMS log](VOWIFI_EN.md#check-the-protected-register-response) distinguishes an ignored packet, a provisional response, a final REGISTER result and registration event status. The [stage report](stage_reports/15_RESULT_EN.md#handle-protected-ims-registration-responses) records the JAR comparison, 3GPP and RFC checks, offline tests and remaining operator checks.
+
+The offline checks passed 310 application tests and 60 analysis tests. All 59 VoWiFi and SIM Bank tests passed with PostgreSQL 17. The web interface check, API contract check and wheel build passed. No operator registration was attempted.
+
 ## Synchronize the current SIM Bank inventory
 
 SIMOV-01, SIMOV-02, SIMOV-03, INV-03, SIM-04, SIM-07 and UI-02. [Migration 073](../goipcontrol/migrations/073_current_sim_inventory.sql) reconciles the latest slot reports and excludes removed cards from the SIM lists and totals. The [stage report](stage_reports/15_RESULT_EN.md#synchronize-the-current-sim-bank-inventory) covers replacement, removal, swaps, late reports and the browser refresh. The PostgreSQL upgrade test shows five current SIMs for four occupied slots and one software source, even with eleven detached records. Field confirmation after a physical swap remains open.

@@ -6,10 +6,20 @@ from secrets import token_bytes
 from struct import pack, unpack, unpack_from
 from time import monotonic
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from . import require
+from . import ProtocolError, require
+
+
+class Discard(ProtocolError):
+    """A fixed diagnostic for one unusable datagram. Never include peer text."""
+
+
+def check(condition, reason):
+    if not condition:
+        raise Discard(reason)
 
 
 def cbc(key, iv, data, encrypt):
@@ -50,13 +60,14 @@ class Esp:
         require(len(packet) >= 8 + self.tag + 4)
         spi, seq = unpack_from('!II', packet)
         delta = self.seq - seq
-        require(spi == self.spi and seq > 0 and delta < 64 and (delta < 0 or not self.window & (1 << delta)))
+        check(spi == self.spi, 'unknown SPI')
+        check(seq > 0 and delta < 64 and (delta < 0 or not self.window & (1 << delta)), 'replay window')
         if self.gcm:
             require(len(packet) >= 36)
             body = self.gcm.decrypt(self.key[-4:] + packet[8:16], packet[16:], packet[:8])
         else:
             body, tag = packet[:-self.tag], packet[-self.tag:]
-            require(hmac.compare_digest(hmac.digest(self.integrity, body, self.digest)[:self.tag], tag))
+            check(hmac.compare_digest(hmac.digest(self.integrity, body, self.digest)[:self.tag], tag), 'integrity check')
             body = body[8:]
             if self.key:
                 require(len(body) >= 32 and len(body) % 16 == 0)
@@ -93,10 +104,11 @@ def udp(src, dst, sport, dport, data):
 
 
 def parse_udp(src, dst, packet):
-    require(len(packet) >= 8)
-    sport, dport, size, check = unpack_from('!4H', packet)
-    require(size == len(packet))
-    require(not check or checksum(src.packed + dst.packed + pack('!HH', 17, size) + packet) == 0)
+    check(len(packet) >= 8, 'short UDP header')
+    sport, dport, size, value = unpack_from('!4H', packet)
+    check(size == len(packet), 'Invalid UDP length.')
+    check(not value or checksum(src.packed + dst.packed + pack('!HH', 17, size) + packet) == 0,
+          'Invalid UDP checksum.')
     return sport, dport, packet[8:]
 
 
@@ -127,40 +139,64 @@ class Packets:
             return incoming
 
     def send(self, data, sport, dport, security=None):
+        return self.send_transport(17, udp(self.local, self.proxy, sport, dport, data), security)
+
+    def send_transport(self, protocol, body, security):
         self.expire()
         outbound = self.previous[0] if self.previous and self.prefer_old else self.outbound
-        body = udp(self.local, self.proxy, sport, dport, data)
+        # Step18 sends a normal protected UDP request as one inner datagram (DF clear).
+        # Keep the existing fragment path for larger payloads and the unprotected hop.
+        single = security and protocol == 17 and len(body) <= 8 + 1300
         if security:
-            body = security.seal(17, body)
+            body = security.seal(protocol, body)
         require(len(body) <= 32768)
         ident = token_bytes(2)
-        for start in range(0, len(body), 1120):
-            flags = start // 8 | (8192 if start+1120 < len(body) else 0)
-            packet = ipv4(self.local, self.proxy, 50 if security else 17, body[start:start+1120], ident, flags)
+        size = len(body) if single else 1120
+        for start in range(0, len(body), size):
+            flags = start // 8 | (8192 if start+size < len(body) else 0)
+            packet = ipv4(self.local, self.proxy, 50 if security else protocol, body[start:start+size], ident, flags)
             yield outbound.seal(4, packet)
 
     def receive(self, data, security=None):
+        result = self.receive_transport(data, {security.spi: security} if security else None)
+        if result is not None:
+            _, protocol, payload = result
+            require(protocol == 17)
+            return parse_udp(self.proxy, self.local, payload)
+
+    def receive_transport(self, data, associations):
+        """Select the negotiated inbound SA only after tunnel authentication and reassembly."""
         self.expire()
         inbound = self.inbound
         if self.previous and int.from_bytes(data[:4]) == self.previous[1].spi:
             inbound = self.previous[1]
-        protocol, ip = inbound.open(data)
+        protocol, ip = open_esp(inbound, data, 'Tunnel')
         if inbound is self.inbound:
             self.prefer_old = False
-        require(protocol == 4 and len(ip) >= 20 and ip[0] == 0x45 and checksum(ip[:20]) == 0)
-        require(int.from_bytes(ip[2:4]) == len(ip) and IPv4Address(ip[12:16]) == self.proxy
-                and IPv4Address(ip[16:20]) == self.local and ip[9] == (50 if security else 17))
+        check(protocol == 4 and len(ip) >= 20 and ip[0] == 0x45 and checksum(ip[:20]) == 0
+              and int.from_bytes(ip[2:4]) == len(ip), 'Invalid inner IPv4 header.')
+        check(IPv4Address(ip[16:20]) == self.local, 'Unexpected UE address.')
+        if ip[9] == 1:
+            # Report only ICMP metadata. Never expose the quoted packet or infer a SIP rejection.
+            icmp = ip[20:]
+            check(len(icmp) >= 8 and checksum(icmp) == 0, 'Invalid ICMP message.')
+            mtu = int.from_bytes(icmp[6:8]) if icmp[:2] == b'\x03\x04' else 0
+            detail = f'ICMP type {icmp[0]}, code {icmp[1]}' + (f', MTU {mtu}' if mtu else '')
+            raise Discard(detail + '.')
+        check(IPv4Address(ip[12:16]) == self.proxy, 'Unexpected P-CSCF address.')
+        check(ip[9] == (50 if associations is not None else 17), f'Unexpected inner IPv4 protocol {ip[9]}.')
         flags = int.from_bytes(ip[6:8])
         data = ip[20:]
         if flags & 0x3fff:
-            require(len(data) > 0 and (not flags & 8192 or len(data) % 8 == 0))
+            check(len(data) > 0 and (not flags & 8192 or len(data) % 8 == 0), 'Invalid IPv4 fragment.')
             ident = (inbound.spi, ip[4:6], ip[9])
             if len(self.fragments) >= 8 and ident not in self.fragments:
                 del self.fragments[next(iter(self.fragments))]
             chunks = self.fragments.setdefault(ident, {})
             offset = (flags & 8191) * 8
-            require(offset + len(data) <= 32768 and len(chunks) < 64)
-            require(all(offset + len(data) <= k or k + len(v[0]) <= offset for k, v in chunks.items()))
+            check(offset + len(data) <= 32768 and len(chunks) < 64, 'IPv4 reassembly limit.')
+            check(all(offset + len(data) <= k or k + len(v[0]) <= offset for k, v in chunks.items()),
+                  'Overlapping IPv4 fragments.')
             chunks[offset] = (data, flags & 8192)
             result = bytearray()
             for k, (chunk, more) in sorted(chunks.items()):
@@ -168,13 +204,26 @@ class Packets:
                     return None
                 result.extend(chunk)
                 if not more:
-                    require(k == max(chunks))
+                    check(k == max(chunks), 'Unexpected final IPv4 fragment.')
                     break
             if more:
                 return None
             del self.fragments[ident]
             data = bytes(result)
-        if security:
-            protocol, data = security.open(data)
-            require(protocol == 17)
-        return parse_udp(self.proxy, self.local, data)
+        if associations is None:
+            return None, 17, data
+        spi = int.from_bytes(data[:4])
+        check(spi in associations, 'IMS ESP unknown SPI.')
+        protocol, data = open_esp(associations[spi], data, 'IMS')
+        return spi, protocol, data
+
+
+def open_esp(sa, packet, layer):
+    try:
+        return sa.open(packet)
+    except Discard as error:
+        raise Discard(f'{layer} ESP {error}.') from None
+    except InvalidTag:
+        raise Discard(f'{layer} ESP integrity check.') from None
+    except (ValueError, ProtocolError):
+        raise Discard(f'{layer} ESP format.') from None

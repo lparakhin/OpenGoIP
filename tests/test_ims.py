@@ -114,6 +114,8 @@ class LabCard:
 class Network:
     local = ('192.0.2.1', 50333)
     remote = ('192.0.2.2', 500)
+    ealg = 'aes-cbc'
+    security_extension = ''
 
     def __init__(self, case, *, group=19, ca_file=None, variant=AUTO[0], early_auth=True):
         self.case = case
@@ -223,7 +225,9 @@ class Network:
         packet = self.packets.receive(raw, self.rx if protected else None)
         if packet is None:
             return
-        src, dst, data = packet
+        self.request_data(*packet, protected)
+
+    def request_data(self, src, dst, data, protected):
         start, headers, _ = sip.parse(data)
         method = start.split()[0]
         self.requests.append(method)
@@ -235,12 +239,16 @@ class Network:
             self.case.assertEqual(dst, 5060)
             fields = dict(p.split('=') for p in sip.get(headers, 'security-client').split(',')[0].split(';')[1:])
             self.port = int(fields['port-s'])
-            self.tx = Esp(int(fields['spi-s']), v.ck, v.ik+bytes(4), 'sha1')
-            self.rx = Esp(2718, v.ck, v.ik+bytes(4), 'sha1')
+            self.client = int(fields['port-c'])
+            key = v.ck if self.ealg == 'aes-cbc' else b''
+            self.tx = Esp(int(fields['spi-s']), key, v.ik+bytes(4), 'sha1')
+            self.alternate = Esp(int(fields['spi-c']), key, v.ik+bytes(4), 'sha1')
+            self.rx = Esp(2718, key, v.ik+bytes(4), 'sha1')
             self.nonce = b64encode(rand+autn).decode()
             reply = ['SIP/2.0 401 Unauthorized', *common,
                      f'WWW-Authenticate: Digest realm="{PROFILE.domain}",nonce="{self.nonce}",algorithm=AKAv1-MD5,qop="auth"',
-                     'Security-Server: ipsec-3gpp;alg=hmac-sha-1-96;ealg=aes-cbc;spi-c=3141;spi-s=2718;port-c=6101;port-s=6102']
+                     f'Security-Server: ipsec-3gpp;alg=hmac-sha-1-96;ealg={self.ealg};spi-c=3141;spi-s=2718;'
+                     f'port-c=6101;port-s=6102{self.security_extension}']
             self.pending.extend(self.packets.send(sip.serialize(reply), 5060, src))
             return
         self.case.assertEqual(dst, 6102)
@@ -253,6 +261,9 @@ class Network:
         contact = sip.get(headers, 'contact')
         status = '403 Forbidden' if self.reject else '200 OK'
         reply = [f'SIP/2.0 {status}', *common, 'Contact: ' + contact + ';expires=600']
+        self.protected_reply(reply)
+
+    def protected_reply(self, reply):
         self.pending.extend(self.packets.send(sip.serialize(reply), 6101, self.port, self.tx))
 
     def receive_esp(self, _):
