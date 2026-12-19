@@ -28,6 +28,7 @@ NOTIFY = {
 
 EVENTS = {
     'card': ('SIM', 'Worker started. Read the SIM profile.'),
+    'no_bank_report': ('SIM Bank', 'No report for the assigned slot connection.'),
     'usim': ('SIM', 'Verified the card identity. Use the USIM profile.'),
     'isim': ('SIM', 'Verified the card identity. Use the USIM and ISIM profiles.'),
     'dns_error': ('DNS', 'The ePDG lookup failed.'),
@@ -79,8 +80,6 @@ EVENTS = {
     'ready': ('SIP', 'NOTIFY confirmed the active contact.'),
     'inactive': ('SIP', 'NOTIFY did not confirm an active contact.'),
     'timeout': ('SIP', 'No final response to REGISTER.'),
-    'failed': ('IMS', 'Registration failed.'),
-    'unknown': ('IMS', 'The registration outcome is unknown.'),
     'interrupted': ('IMS', 'Session stopped or interrupted.'),
 }
 
@@ -109,9 +108,45 @@ class Trace:
     def event(self, name):
         self._record(*EVENTS[name])
 
-    def card_status(self, status, auth):
-        operation = 'AUTHENTICATE' if auth else 'Card operation'
-        self._record('SIM', f'{operation} returned SW {status:04X}.')
+    def stopped(self, state, outcome, reason, elapsed):
+        """Only worker messages and the fixed protocol errors used for line status are safe here."""
+        stage = {'card': 'SIM', 'ike': 'IKEv2', 'aka': 'EAP / IKE_AUTH',
+                 'registering': 'SIP', 'registered': 'IMS'}[state]
+        result = 'Registration failed' if outcome == 'failed' else 'Outcome unknown'
+        if state == 'registered' and outcome == 'failed':
+            result = 'Session ended'
+        boundary = ' No ePDG connection was attempted.' if state == 'card' else ''
+        self._record(stage, f'{result} after {ms(elapsed)} ms. {reason}{boundary}')
+
+    def source(self, kind, slot):
+        label = {'dbl_sim_bank': 'SIM Bank', 'pcsc_reader': 'PC/SC', 'software_sim': 'SoftSIM'}[kind]
+        if kind == 'dbl_sim_bank' and slot is not None:
+            label += f' · Slot {slot:d}'
+        self._record('SIM', f'Source · {label}.')
+
+    def card_step(self, operation, elapsed, *, sw=None, size=None, error=None):
+        if error:
+            result = error
+        elif sw is None:
+            result = 'OK'
+        else:
+            result = f'SW {sw:04X} · {size:d} bytes'
+        self._record('SIM', f'{operation} · {result} · {ms(elapsed)} ms.')
+
+    def bank_report(self, at):
+        self._record('SIM Bank', f'Last slot report at {at.astimezone(UTC).isoformat(timespec="milliseconds")}.')
+
+    def identity_check(self, field, result, saved, actual, *, source='Card'):
+        stage = 'SIM Bank' if source == 'Bank' else 'SIM'
+        self._record(stage, f'{field} · {result} · Assignment {saved:d} digits · {source} {actual:d} digits.')
+
+    def mnc_length(self, service, card, saved):
+        flag = {True: 'available', False: 'unavailable', None: 'unknown'}[service]
+        self._record('SIM', f'MNC length · UST service 130 {flag} · EF_AD {card or "unconfirmed"} · '
+                     f'Assignment {saved or "unconfirmed"}.')
+
+    def auth_status(self, status):
+        self._record('SIM', f'AUTHENTICATE returned SW {status:04X}.')
 
     def profile_read(self, reset, files, commands, responses):
         self._record('SIM', f'Reset {ms(reset)} ms · Profile read {ms(files)} ms · '

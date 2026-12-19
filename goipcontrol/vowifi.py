@@ -80,12 +80,16 @@ def ready_workers(db):
 
 def log_snapshot(db, user, ident):
     require_admin(user)
-    row = db.execute(f"SELECT CASE WHEN {EXPIRED} THEN 'unknown' ELSE state END AS state,generation,"
+    row = db.execute(f"SELECT state,generation,reason,{EXPIRED} AS expired,"
                      "COALESCE((SELECT min(seq)-1 FROM vowifi_ims_events WHERE line_id=l.id),0) AS skipped,"
                      "COALESCE((SELECT max(seq) FROM vowifi_ims_events WHERE line_id=l.id),0) AS last_seq "
                      "FROM vowifi_lines l WHERE id=? AND sim_id IS NOT NULL", (ident,)).fetchone()
     if not row:
         raise APIError(404, 'VoWiFi assignment not found.')
+    if row.pop('expired'):
+        row.update(state='unknown', reason='Worker heartbeat expired. Check the operator session.')
+    if row['state'] not in ('failed', 'unknown'):
+        row['reason'] = None
     return row
 
 
@@ -112,7 +116,7 @@ def read_log(db, user, ident, query):
         items = [dict(row, at=log_time(row['at'])) for row in db.execute(
             'SELECT at,attempt,stage,detail FROM vowifi_ims_events '
             'WHERE line_id=? AND seq BETWEEN ? AND ? ORDER BY seq', (ident, first, last))]
-        return dict(state=snapshot['state'], total=end-skipped, skipped=skipped,
+        return dict(state=snapshot['state'], reason=snapshot['reason'], total=end-skipped, skipped=skipped,
                     first=first if items else 0, last=last if items else 0, items=items)
 
 
@@ -122,7 +126,8 @@ def log_text(settings, ident, snapshot):
         rows.execute('SELECT at,attempt,stage,detail FROM vowifi_ims_events '
                      'WHERE line_id=%s AND seq<=%s AND attempt<=%s ORDER BY seq',
                      (ident, snapshot['last_seq'], snapshot['generation']))
-        yield f"OpenGoIP · IMS Log\nStatus: {snapshot['state'].capitalize()}\nUTC | Run | Stage | Event\n"
+        reason = f" · {snapshot['reason']}" if snapshot['reason'] else ''
+        yield f"OpenGoIP · IMS Log\nStatus: {snapshot['state'].capitalize()}{reason}\nUTC | Run | Stage | Event\n"
         while batch := rows.fetchmany(500):
             yield ''.join(f"{log_time(e['at'])} | {e['attempt']} | {e['stage']} | {e['detail']}\n" for e in batch)
 

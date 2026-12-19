@@ -1,5 +1,9 @@
 # Development progress
 
+## IMS profile failure diagnostics
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. The [worker](../goipcontrol/vowifi_worker.py) records the failed stage and reason for each run. The [IMS log](VOWIFI_EN.md#check-the-sim-identity-before-dns) distinguishes the identifiers read from the card from the last bank report. The [stage report](stage_reports/15_RESULT_EN.md#ims-profile-failure-diagnostics) describes the two synthetic mismatches and the upgrade checks. The old field log cannot identify which value differed.
+
 ## SIM Bank latency and EAP-AKA diagnostics
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The [bank test](../tests_postgres/test_vowifi_bank.py) reduced the number of outgoing T=0 frames during a Challenge from six to three with a prepared USIM. The [IMS log](VOWIFI_EN.md#check-eap-aka-timing-and-results) records timings, outgoing response checks and the stage of a Notify 24 rejection. The [stage report](stage_reports/15_RESULT_EN.md#sim-bank-latency-and-eap-aka-diagnostics) records the step18 comparison and test commands. Live bank timing remains unverified.

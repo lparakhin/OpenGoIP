@@ -13,7 +13,8 @@ from goipcontrol.network_store import identity_stamp
 from goipcontrol.vowifi import log_snapshot, log_text, registration_card
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcore.ims import ike
-from goipcore.ims.uicc import Uicc
+from goipcore.ims.uicc import USIM, Uicc
+from goipcore.softsim import bcd, imsi_file
 from tests.test_ims import Network, PROFILE, vector2
 from tests.test_ims_rekey import delete
 from tests.test_softsim import AUTH_COMMAND, AUTN, CK, IK, KEY, OPC, RAND, RES
@@ -145,7 +146,8 @@ class Lines(SimFixture):
     def test_bank_exclusivity_and_permissions(self):
         self.assertEqual(self.page()['cards'][0]['kind'], 'dbl_sim_bank')
         self.action('assign', sim_id=self.sim_id)
-        self.assertEqual(self.log(), {'state': 'idle', 'items': [], 'first': 0, 'last': 0, 'total': 0, 'skipped': 0})
+        self.assertEqual(self.log(), {'state': 'idle', 'reason': None, 'items': [],
+                                      'first': 0, 'last': 0, 'total': 0, 'skipped': 0})
         path = f'/api/v1/vowifi-lines/{self.ident}/log'
         for endpoint in (path, path + '.txt'):
             self.assertEqual(self.http.get('http://portal.test'+endpoint,
@@ -229,6 +231,75 @@ class Lines(SimFixture):
             self.assertEqual(job['card']['iccid'], '8901000000000000801')
             self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
         worker.finish(self.settings, job, 'failed', 'Test complete.')
+
+    def test_bank_profile_mismatch_is_local_and_each_attempt_keeps_its_own_reason(self):
+        slot, line = self.waiting_bank()
+        self.ident = line['id']
+        saved_imsi = '001010000000801'
+        other_iccid = '8901000000000000801'
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET iccid=? WHERE slot_id=?", (PROFILE.iccid, slot))
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi) "
+                       "SELECT ?,generation,'127.0.0.1','connection','present','on',? "
+                       "FROM remote_sim_credentials WHERE role=1 AND wire_id=801", (slot, saved_imsi))
+        reasons = []
+        for iccid, imsi, field in ((other_iccid, saved_imsi, 'ICCID'), (PROFILE.iccid, PROFILE.imsi, 'IMSI')):
+            with Connection(self.settings) as db:
+                job = worker.claim(db, ['dbl_sim_bank'])
+            chip = Mock()
+            chip.transmit.side_effect = [data + b'\x90\0' for data in (
+                b'', bytes.fromhex('62048002000a'), bcd(iccid),
+                bytes.fromhex('620782054221000b01'), b'\x61\x09\x4f\x07' + USIM,
+                b'', bytes.fromhex('620480020009'), imsi_file(imsi))]
+            with patch.object(worker, 'Access') as access:
+                worker.run(self.settings, job, None, lambda card: chip)
+            access.assert_not_called()
+            chip.close.assert_called_once()
+            self.assertEqual(chip.transmit.call_count, 8)
+            page = self.log()
+            self.assertEqual(page['state'], 'failed')
+            self.assertIn(field + ' mismatch', page['reason'])
+            reasons.append(page['reason'])
+            events = [e for e in page['items'] if e['attempt'] == job['generation']]
+            self.assertEqual(events[-1]['stage'], 'SIM')
+            self.assertIn(page['reason'], events[-1]['detail'])
+            self.assertIn('No ePDG connection was attempted.', events[-1]['detail'])
+            report = [e['detail'] for e in events if e['stage'] == 'SIM Bank']
+            self.assertIn('ICCID · Not reported · Assignment 20 digits · Bank 0 digits.', report)
+            self.assertIn('IMSI · Match · Assignment 15 digits · Bank 15 digits.', report)
+            if field == 'ICCID':
+                self.post('vowifi-lines', dict(action='register', id=self.ident, generation=job['generation']+1))
+                self.assertIsNone(self.log()['reason'])
+        output = self.download()
+        self.assertIn('Status: Failed · ' + reasons[1], output.splitlines()[1])
+        for marker in ('SIM Bank · Slot 801', 'READ BINARY EF_ICCID · SW 9000', 'READ RECORD EF_DIR #1',
+                       'READ BINARY EF_IMSI · SW 9000', 'Assignment 20 digits · Card 19 digits',
+                       'IMSI · Mismatch', 'ICCID matches.', *reasons):
+            self.assertIn(marker, output)
+        for private in (saved_imsi, other_iccid, PROFILE.imsi, PROFILE.iccid, USIM.hex(), 'AUTHENTICATE'):
+            self.assertNotIn(private, output)
+
+    def test_log_header_recovers_the_last_reason_from_an_older_worker(self):
+        self.action('assign', sim_id=self.sim_id)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET state='failed',reason='The SIM identity changed.' WHERE id=?",
+                       (self.ident,))
+            db.execute("INSERT INTO vowifi_ims_events VALUES(?,1,now(),1,'IMS','Registration failed.')", (self.ident,))
+        self.assertEqual(self.log()['reason'], 'The SIM identity changed.')
+        self.assertIn('Status: Failed · The SIM identity changed.', self.download())
+        self.action('release')
+        self.action('assign', sim_id=self.sim_id)
+        self.assertIsNone(self.log()['reason'])
+        self.assertNotIn('identity changed', self.download())
+
+    def test_worker_does_not_log_untrusted_driver_errors(self):
+        session = self.start()
+        with patch.object(SoftwareCard, 'transmit', side_effect=TimeoutError('private driver data')):
+            worker.run(self.settings, session.line, None, None)
+        output = self.download()
+        self.assertIn('SELECT MF · Timeout', output)
+        self.assertIn('Cannot read the USIM.', output)
+        self.assertNotIn('private driver data', output + str(self.log()))
 
     def test_waiting_slot_must_not_start_with_a_replacement(self):
         slot, line = self.waiting_bank()
@@ -818,7 +889,7 @@ class Lines(SimFixture):
         self.assertEqual(access.call_count, 3)
         self.assertFalse(third.requests)
         self.assertEqual(self.page()['items'][0]['state'], 'failed')
-        log = self.download()
+        log = self.download().split('UTC | Run | Stage | Event\n', 1)[1]
         self.assertEqual(log.count('AUTHENTICATE returned SW 9000.'), 1)
         markers = ('Profile read', 'Auto profile 3/9', 'Request · Challenge', 'Lease check',
                    'AKA field lengths', 'Verified the challenge MAC.', 'AT_RES 64 bits · Match OK',

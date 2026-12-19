@@ -5,11 +5,13 @@ import re
 from time import monotonic_ns
 
 from ..network import ef_ad_mnc_length
-from . import require
+from . import ProtocolError, require
 from .diagnostics import Trace
 
 USIM = bytes.fromhex('a0000000871002')
 ISIM = bytes.fromhex('a0000000871004')
+FILES = {0x3f00: 'MF', 0x2fe2: 'EF_ICCID', 0x2f00: 'EF_DIR', 0x6f07: 'EF_IMSI',
+         0x6f38: 'EF_UST', 0x6fad: 'EF_AD', 0x6f02: 'EF_IMPI', 0x6f03: 'EF_DOMAIN', 0x6f04: 'EF_IMPU'}
 
 
 @dataclass(frozen=True, repr=False)
@@ -59,16 +61,24 @@ def tlvs(data):
         data = data[2:]
         if size >= 128:
             n = size & 127
-            require(1 <= n <= 2 and n <= len(data))
+            require(1 <= n <= 2 and n <= len(data), 'Invalid SIM file length field.')
             size = int.from_bytes(data[:n])
             data = data[n:]
-        require(size <= len(data))
+        require(size <= len(data), 'The SIM file contains a truncated field.')
         yield tag, data[:size]
         data = data[size:]
 
 
 def digits(data):
     return ''.join(f'{x & 15:x}{x >> 4:x}' for x in data).rstrip('f')
+
+
+def file_label(name):
+    if isinstance(name, bytes):
+        if name.startswith(USIM):
+            return 'USIM'
+        return 'ISIM' if name.startswith(ISIM) else 'UICC application'
+    return FILES.get(name, 'UICC file')
 
 
 class Uicc:
@@ -80,26 +90,49 @@ class Uicc:
         self.compact_select = card.bank
         self.commands = self.get_responses = 0
 
-    def send(self, apdu, *, optional=False):
+    def command(self, operation, apdu=None):
+        """Only report the operation name, status word, response size and elapsed time."""
+        started = monotonic_ns()
+        try:
+            if apdu is None:
+                self.card.reset()
+                self.trace.card_step(operation, monotonic_ns() - started)
+                return
+            result = self.card.transmit(apdu)
+        except Exception as exc:
+            label = 'Timeout' if isinstance(exc, TimeoutError) else 'No valid response'
+            self.trace.card_step(operation, monotonic_ns() - started, error=label)
+            raise
+        self.trace.card_step(operation, monotonic_ns() - started,
+                             sw=int.from_bytes(result[-2:]), size=len(result) - 2)
+        return result
+
+    def send(self, operation, apdu, *, optional=False):
         self.usim_ready = False
         self.check(False)
         self.commands += 1
-        return self._response(self.card.transmit(apdu), optional=optional)
+        return self._response(self.command(operation, apdu), operation, optional=optional)
 
-    def _response(self, result, *, optional=False, auth=False):
+    def _response(self, result, operation, *, optional=False, auth=False):
         data = result[:-2]
         for _ in range(4):
             if result[-2] != 0x61:
                 break
             self.check(False)
             self.get_responses += 1
-            result = self.card.transmit(b'\0\xc0\0\0' + result[-1:])
+            result = self.command('GET RESPONSE · ' + operation, b'\0\xc0\0\0' + result[-1:])
             data += result[:-2]
         if optional and result[-2:] in (b'\x6a\x82', b'\x6a\x83'):
             return None
-        if auth or result[-2:] != b'\x90\0':
-            self.trace.card_status(int.from_bytes(result[-2:]), auth)
-        require(result[-2:] == b'\x90\0', 'The SIM rejected an IMS operation. Check the card and PIN state.')
+        status = int.from_bytes(result[-2:])
+        if auth:
+            self.trace.auth_status(status)
+        if status != 0x9000:
+            hint = {0x6982: 'Check the PIN state and file access.',
+                    0x6983: 'The card reports a blocked authentication method.',
+                    0x6a82: 'File or application not found.', 0x6a83: 'Record not found.',
+                    0x6985: 'The card did not permit this operation.'}.get(status, 'Check the SIM state.')
+            raise ProtocolError(f'{operation} returned SW {status:04X}. {hint}')
         return data
 
     def select_root(self, aid=None):
@@ -109,9 +142,10 @@ class Uicc:
             value = aid or b'\x3f\0'
             self.check(False)
             self.commands += 1
-            result = self.card.transmit(bytes((0, 164, 4 if aid else 0, 12, len(value))) + value)
+            operation = 'SELECT ' + file_label(aid or 0x3f00)
+            result = self.command(operation, bytes((0, 164, 4 if aid else 0, 12, len(value))) + value)
             if result not in (b'\x6a\x86', b'\x6a\x81', b'\x6b\0'):
-                self._response(result)
+                self._response(result, operation)
                 return
             # Only an explicit rejection of the SELECT parameters permits a fallback.
             self.compact_select = False
@@ -121,7 +155,8 @@ class Uicc:
     def select(self, name, optional=False):
         aid = isinstance(name, bytes)
         value = name if aid else name.to_bytes(2)
-        fcp = self.send(bytes((0, 164, 4 if aid else 0, 4, len(value))) + value + b'\0', optional=optional)
+        fcp = self.send('SELECT ' + file_label(name), bytes((0, 164, 4 if aid else 0, 4, len(value))) + value + b'\0',
+                        optional=optional)
         if fcp is None:
             return None
         return dict(tlvs(dict(tlvs(fcp)).get(0x62, b'')))
@@ -131,15 +166,16 @@ class Uicc:
         if info is None:
             return b''
         size = int.from_bytes(info.get(128, b''))
-        require(0 < size <= 256, 'Invalid UICC file size.')
-        return self.send(bytes((0, 176, 0, 0, size % 256)))
+        require(0 < size <= 256, f'Invalid file size for {file_label(fid)}.')
+        return self.send('READ BINARY ' + file_label(fid), bytes((0, 176, 0, 0, size % 256)))
 
     def records(self, fid):
         info = self.select(fid)
         desc = info.get(130, b'')
-        require(len(desc) >= 5 and 0 < (size := int.from_bytes(desc[2:4])) <= 256, 'Invalid UICC record size.')
+        require(len(desc) >= 5 and 0 < (size := int.from_bytes(desc[2:4])) <= 256,
+                f'Invalid record size for {file_label(fid)}.')
         for i in range(1, min(desc[4], 32) + 1):
-            record = self.send(bytes((0, 178, i, 4, size % 256)), optional=True)
+            record = self.send(f'READ RECORD {file_label(fid)} #{i}', bytes((0, 178, i, 4, size % 256)), optional=True)
             if not record:
                 return
             yield record
@@ -150,9 +186,35 @@ class Uicc:
                 if tag == 97:
                     yield from (aid for key, aid in tlvs(app) if key == 79)
 
+    def check_identity(self, expected, iccid, imsi):
+        """Check each pinned value. An unpinned value cannot confirm a binding."""
+        mismatches = []
+        valid_imsi = re.fullmatch('[0-9]{6,15}', imsi)
+        for field, value in (('ICCID', iccid), ('IMSI', imsi)):
+            saved = expected[field.lower()] or ''
+            if field == 'IMSI' and not valid_imsi:
+                result = 'Invalid EF_IMSI'
+            elif not saved:
+                result = 'Not in assignment'
+            elif value == saved:
+                result = 'Match'
+            else:
+                mismatches.append(field)
+                result = 'Mismatch'
+                if len(value) != len(saved):
+                    result += ' (different lengths)'
+            self.trace.identity_check(field, result, len(saved), len(value))
+        require(valid_imsi, 'Invalid IMSI digits in EF_IMSI. Check the USIM profile.')
+        require(expected['iccid'] or expected['imsi'], 'The assignment has no SIM identity.')
+        if mismatches:
+            hint = 'Check the assigned card and update the SIM inventory.'
+            if mismatches == ['IMSI'] and expected['iccid']:
+                hint = 'ICCID matches. Check the active IMSI and the SIM inventory.'
+            raise ProtocolError(f'{" and ".join(mismatches)} mismatch with the SIM assignment. {hint}')
+
     def profile(self, expected):
         started = monotonic_ns()
-        self.card.reset()
+        self.command('RESET')
         reset = monotonic_ns()
         self.select_root()
         iccid = digits(self.read(0x2fe2, optional=not expected['iccid']))
@@ -166,16 +228,15 @@ class Uicc:
         require(self.usim, 'The SIM has no USIM application.')
         self.select_root(self.usim)
         ef = self.read(0x6f07)
-        require(ef and 1 <= ef[0] < len(ef), 'Invalid IMSI file.')
+        require(ef and 1 <= ef[0] < len(ef), 'Missing or invalid length in EF_IMSI.')
         imsi = digits(ef[1:1 + ef[0]])[1:]
-        require(re.fullmatch('[0-9]{6,15}', imsi) and (expected['imsi'] or expected['iccid'])
-                and (not expected['imsi'] or imsi == expected['imsi'])
-                and (not expected['iccid'] or iccid == expected['iccid']), 'The SIM identity changed.')
+        self.check_identity(expected, iccid, imsi)
         ust = self.read(0x6f38, optional=True)
         service130 = (len(ust) >= 17 and bool(ust[16] & 2)) if ust else None
         ad = self.read(0x6fad, optional=True)
         width = ef_ad_mnc_length(ad, service130_available=service130) if len(ad) >= 4 else None
         confirmed = expected['mnc_length'] or expected.get('confirmed_length')
+        self.trace.mnc_length(service130, width, confirmed)
         length = width or confirmed
         require(length in (2, 3) and confirmed in (None, length),
                 'Cannot confirm the home MNC length.')
@@ -218,7 +279,7 @@ class Uicc:
         result = self.card.authenticate(rand, autn)
         received = monotonic_ns()
         before = self.get_responses
-        answer = self._response(result, auth=True)
+        answer = self._response(result, 'AUTHENTICATE', auth=True)
         self.trace.card_timing(ready, selected - started, checked - selected, received - checked,
                                monotonic_ns() - received, self.get_responses - before)
         if answer.startswith(b'\xdc\x0e') and len(answer) == 16:

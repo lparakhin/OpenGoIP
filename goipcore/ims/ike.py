@@ -226,8 +226,15 @@ def notices(items, trace, stage, *, initial=False, challenge=False):
     fatal_auth = stage == 'IKE_AUTH' and any(code in (1, 7, 24) for code, _ in decoded)
     for kind, _ in decoded:
         if kind < 16384 or kind in (41041, 41101):
+            # A terminating Notify prevents exchange() from reaching the normal EAP trace.
+            # Record an accompanying result without accepting it or changing error precedence.
+            if stage == 'IKE_AUTH' and len(items.get(EAP, ())) == 1:
+                raw = items[EAP][0]
+                if len(raw) == 4 and raw[2:] == b'\0\4' and raw[0] in (3, 4):
+                    trace.eap(raw[0])
             reason = {41101: 'The operator requires a device identity. Virtual lines cannot supply it.',
                       41041: 'The operator requested a delay before another connection.',
+                      11001: 'The ePDG reports an access type restriction for this subscriber.',
                       7: 'The ePDG reported a message format or policy error. Notify 7 does not identify a field.',
                       24: ('The ePDG rejected authentication after the EAP Challenge response.'
                            if challenge else 'The ePDG rejected authentication.'),

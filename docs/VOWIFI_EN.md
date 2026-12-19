@@ -89,6 +89,8 @@ The window checks for new events every four seconds while a request waits, start
 
 Select **Download TXT** on any page to download the complete history available when the download starts. Save the file before you release the SIM. Keep it private because it contains network addresses. Monitor PostgreSQL disk space for long assignments. The server applies no event count limit.
 
+For **Failed** or **Unknown**, check **Current issue** and the status line in the TXT file. They show the current reason, even on a page of older events. If the worker saved only a line status, you can still download the reason. A new registration clears the current reason. Each new worker run records its own result in the event list. The server cannot reconstruct missing details from earlier runs.
+
 To limit history by age, set **Retention policy, days** in the portal and add `GOIP_IMS_USE_RETENTION=true` to `/etc/opengoip/platform.env`. The next daily `opengoip-prune.timer` run uses `retention_days`. It removes expired events from the start of each log in batches. It stops at the first event within the retention period and always keeps the latest event. Save any required history before you enable cleanup. SIM release deletes the remaining history.
 
 | Stage | What to check |
@@ -107,15 +109,24 @@ For a first reply with `IDr, EAP` and an EAP Request, look for `INTEROP_DEFERRED
 
 After `Accepted EAP Success.`, look for `Verified final authentication.` If the ePDG repeats IDr, its value must match the initial IDr. An identity change or a missing or invalid final AUTH stops tunnel setup before SIP registration.
 
-An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last`, `total` and `skipped`. Cleanup preserves event numbers. The value of `skipped` counts removed events. The value of `total` counts retained events. Use `first` as `before` to get earlier events. Use `last` as `after` to get later events. If cleanup removed the cursor, refresh the log. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
+An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last`, `total` and `skipped`. The `reason` field contains the current issue or `null`. Cleanup preserves event numbers. The value of `skipped` counts removed events. The value of `total` counts retained events. Use `first` as `before` to get earlier events. Use `last` as `after` to get later events. If cleanup removed the cursor, refresh the log. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
 
 The worker saves events with state and lease updates. An abrupt worker exit can lose events since the previous update. Schema 68 preserves the events saved in schema 67. Events that the previous version discarded cannot be recovered.
 
 The log and TXT file exclude subscriber identities, authentication data, secret keys, APDUs, raw packets and SIP headers.
 
+### Check the SIM identity before DNS
+
+1. Find the run number, source and slot. The **SIM** entries show reset time, file operations, card status words and response lengths. `SW 61xx` requests GET RESPONSE. Check its final status. A successful read can still return a different identity.
+2. Compare the **SIM** entries for ICCID and IMSI. **Assignment** is the inventory value at the start of the run. **Card** is the value from EF_ICCID or EF_IMSI. The log shows digit counts and comparison results. A mismatch stops the worker before DNS, IKE or card authentication. If the ICCID matches but the IMSI differs, check the active profile on a multi-IMSI card.
+3. If a SIM Bank profile fails, check **SIM Bank** for the last report on the same connection. **Not reported** means that the report omitted the field. In **SIM Bank slots**, **Saved in inventory** marks a value that the portal supplied from the inventory. The report can contain only the IMSI. It cannot confirm the ICCID in that case.
+4. Verify the assigned slot and card before updating inventory. If both values match, check the MNC length and the next file operation. An error before DNS gives no information about the operator's access policy.
+
 ### Check EAP-AKA timing and results
 
 Open **VoWiFi lines → IMS Log**. Find the attempt number and the first `Request · Challenge`. Use these entries to distinguish local processing time from the time to receive a reply.
+
+An IKE_AUTH error can include an EAP result. A received Success in a rejected response does not confirm registration. Notify 11001 (`RAT_TYPE_NOT_ALLOWED`) reports an access type restriction. This code alone cannot identify the operator rule.
 
 | Log entry | Meaning |
 |---|---|

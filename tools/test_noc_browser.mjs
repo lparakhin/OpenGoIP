@@ -252,8 +252,16 @@ try {
   await imsLog.getByText(/No IMS events yet/).waitFor();
   const imsDownload=imsLog.getByRole('button',{name:'Download TXT'});
   assert.ok(await imsDownload.isDisabled());
+  const reason='IMSI mismatch with the SIM assignment. ICCID matches.';
+  await page.route('**/api/v1/vowifi-lines/*/log',route=>route.fulfill({
+    json:{state:'failed',reason,first:0,last:0,total:0,items:[]}}),{times:1});
+  await imsLog.getByRole('button',{name:'Refresh'}).click();
+  await imsLog.getByText(reason,{exact:true}).waitFor();
+  assert.ok(await imsDownload.isEnabled());
+  await capture('ims-log-reason');
   await imsLog.getByRole('button',{name:'Refresh'}).click();
   await imsLog.getByText('Notify 14 (NO_PROPOSAL_CHOSEN)').waitFor();
+  assert.ok(await imsLog.locator('.ims-reason').isHidden());
   await imsLog.getByText(/Events 208–307 of 307/).waitFor();
   await capture('ims-log');
   await imsLog.getByRole('button',{name:'Older'}).click();
@@ -1131,6 +1139,13 @@ try {
   const bankRow=page.getByRole('row').filter({hasText:'14501'});
   await bankRow.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
   await bankRow.getByRole('button',{name:'Open',exact:true}).click();
+  await page.route('**/api/v1/slots?*device_id=*',async route=>{
+    const response=await route.fetch(),json=await response.json();
+    Object.assign(json.items[0],{iccid:'8901000000000000801',imsi:'001010000000801',identified:true,
+      presence:'present',power:'on',remote_sim_status:'online',assignment_available:false,
+      observation_source:'remote_sim',saved_identifiers:['iccid']});
+    await route.fulfill({response,json});
+  },{times:1});
   await page.getByRole('link',{name:/Open slots in the inventory/}).click();
   await page.getByRole('columnheader',{name:'ICCID',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'IMSI',exact:true}).waitFor();
@@ -1139,6 +1154,14 @@ try {
   await page.getByRole('columnheader',{name:'Last Remote SIM check-in',exact:true}).waitFor();
   await page.getByText('Waiting for registration',{exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
+  const savedSlot=page.getByRole('row').filter({hasText:'8901000000000000801 · Saved in inventory'});
+  await savedSlot.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText('Saved in inventory',{exact:true}).waitFor();
+  assert.equal(await page.locator('#modal').getByText('Saved in inventory',{exact:true}).count(),1);
+  await page.locator('#modal').getByText('001010000000801',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('IMSI only',{exact:true}).waitFor();
+  await capture('slot-saved-iccid');
+  await page.locator('#modal [data-close]').first().click();
 
   await page.goto(new URL('#softsim',fixture.url).href);
   await page.getByRole('button',{name:'Add SoftSIM',exact:true}).click();
