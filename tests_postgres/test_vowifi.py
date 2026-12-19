@@ -2,7 +2,7 @@
 from base64 import b64encode
 from datetime import datetime
 import socket
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from goipcontrol import remote_sim_registration, simbank_observations, vowifi_worker as worker
@@ -14,7 +14,8 @@ from goipcontrol.vowifi import log_snapshot, log_text, registration_card
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcore.ims import ike
 from goipcore.ims.uicc import Uicc
-from tests.test_ims import Network, PROFILE
+from tests.test_ims import Network, PROFILE, vector2
+from tests.test_ims_rekey import delete
 from tests.test_softsim import AUTH_COMMAND, AUTN, CK, IK, KEY, OPC, RAND, RES
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
@@ -295,6 +296,161 @@ class Lines(SimFixture):
             worker.run(self.settings, session.line, None, None)
         self.assertEqual(access.call_args.args[0], PROFILE.host)
         self.assertEqual(access.call_count, 1)
+
+    def close_registered_tunnel(self, network, *, child=False):
+        receive = network.receive_esp
+
+        def receive_then_delete(until):
+            if network.pending:
+                return receive(until)
+            self.assertEqual(self.page()['items'][0]['state'], 'registered')
+            item = delete(901) if child else (ike.DELETE, ike.IKE_DELETE)
+            network.control(network.derived.protect(1, ike.INFO, 0, 0, [item]))
+            self.fail('The active tunnel did not close.')
+
+        network.receive_esp = receive_then_delete
+
+    def test_confirmed_delete_recovers_with_fresh_challenges_and_limits_flapping(self):
+        session = self.start()
+        variant = ike.AUTO[1]
+        worker.PROFILES.confirmed(PROFILE.host, variant)
+        first, second = Network(self, variant=variant), Network(self, variant=variant)
+        second.tunnel_vector, second.registration_vector = vector2(2), vector2(3)
+        self.close_registered_tunnel(first)
+        self.close_registered_tunnel(second, child=True)
+        now = worker.monotonic()
+        delays = []
+
+        def advance(seconds):
+            delays.append(seconds)
+
+        with patch.object(worker, 'Access', side_effect=[first, second]) as access, \
+                patch.object(ike, 'system_roots', side_effect=[first.roots, second.roots]), \
+                patch.object(worker, 'monotonic', side_effect=lambda: now + sum(delays)), \
+                patch.object(worker, 'sleep', side_effect=advance):
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(sum(delays), 10)
+        self.assertEqual(access.call_count, 2)
+        self.assertNotEqual(first.req[:8], second.req[:8])
+        self.assertNotEqual(first.nonce, second.nonce)
+        for network in (first, second):
+            self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE'])
+        line = self.page()['items'][0]
+        self.assertEqual(line['state'], 'failed')
+        self.assertIn('15 minutes', line['reason'])
+        log = self.download()
+        self.assertEqual(log.count('AUTHENTICATE returned SW 9000.'), 4)
+        self.assertEqual(log.count('REGISTER returned SIP 200.'), 2)
+        self.assertEqual(log.count('Reconnect with the last successful profile · repoReferenceNoCert'), 1)
+        self.assertIn('One attempt per 15 minutes', log)
+        self.assertNotIn(PROFILE.imsi, log)
+
+    def test_disconnect_during_recovery_cancels_before_a_new_socket(self):
+        session = self.start()
+        network = Network(self)
+        self.close_registered_tunnel(network, child=True)
+        now = worker.monotonic()
+        delays = []
+
+        def stop(seconds):
+            delays.append(seconds)
+            if len(delays) == 1:
+                self.assertEqual(self.page()['items'][0]['state'], 'ike')
+                self.action('disconnect')
+
+        with patch.object(worker, 'sleep', side_effect=stop), \
+                patch.object(worker, 'monotonic', side_effect=lambda: now + sum(delays)):
+            self.simulate(session, network)
+        self.assertEqual(self.page()['items'][0]['state'], 'idle')
+        self.assertLess(sum(delays), 10)
+        self.assertNotIn('Reconnect with the last successful profile', self.download())
+        self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE'])
+
+    def test_delete_during_initial_register_leaves_the_result_unknown(self):
+        session = self.start()
+        network = Network(self)
+
+        def drop_during_register(until):
+            network.control(network.derived.protect(1, ike.INFO, 0, 0, [(ike.DELETE, ike.IKE_DELETE)]))
+
+        network.receive_esp = drop_during_register
+        self.simulate(session, network)
+        self.assertEqual(network.requests, ['REGISTER'])
+        self.assertEqual(self.page()['items'][0]['state'], 'unknown')
+        self.assertNotIn('Wait 10 seconds', self.download())
+
+    def test_delete_while_register_is_in_flight_or_terminated_never_recovers(self):
+        session = self.start()
+        registrar = Mock(registered=True, expires=worker.monotonic()+120, refresh=0)
+        registrar.register.side_effect = ike.PeerDelete('Closed during refresh.')
+        with self.assertRaises(ike.PeerDelete):
+            session.maintain(registrar, Mock())
+        registrar.register.assert_called_once_with(refresh=True)
+        registrar.refresh = registrar.expires-10
+        registrar.ready = False
+
+        def terminated(until):
+            registrar.registered = False
+            raise ike.PeerDelete('Closed after termination.')
+
+        registrar.receive.side_effect = terminated
+        with self.assertRaises(ike.PeerDelete):
+            session.maintain(registrar, Mock())
+        self.assertIsNone(session.last_reconnect)
+
+    def test_recovery_rechecks_lease_at_the_end_of_the_delay(self):
+        session = self.start()
+        network = Network(self)
+        self.close_registered_tunnel(network)
+        now = worker.monotonic()
+        delays = []
+
+        def expire(seconds):
+            delays.append(seconds)
+            if sum(delays) == 10:
+                with Connection(self.settings) as db:
+                    db.execute("UPDATE vowifi_lines SET lease_until=clock_timestamp()-interval '1 second' WHERE id=?",
+                               (self.ident,))
+
+        with patch.object(worker, 'sleep', side_effect=expire), \
+                patch.object(worker, 'monotonic', side_effect=lambda: now + sum(delays)):
+            self.simulate(session, network)
+        self.assertEqual(sum(delays), 10)
+        self.assertEqual(self.page()['items'][0]['state'], 'unknown')
+        self.assertNotIn('Reconnect with the last successful profile', self.download())
+
+    def test_recovery_interval_allows_a_later_confirmed_close(self):
+        session = self.start()
+        session.last_reconnect = 100
+        now = [1000]
+        with patch.object(worker, 'sleep', side_effect=lambda delay: now.append(now[-1]+delay)), \
+                patch.object(worker, 'monotonic', side_effect=lambda: now[-1]):
+            session.wait_for_reconnect(ike.AUTO[0])
+        self.assertEqual(session.last_reconnect, 1010)
+        self.assertEqual(session.until, 1130)
+
+    def test_reconnect_profile_rejection_cannot_restart_auto_selection(self):
+        session = self.start()
+        network = Network(self)
+        self.close_registered_tunnel(network)
+        second = Network(self)
+        request = second.request
+
+        def reject(raw):
+            _, exchange, _, mid = ike.header(raw)
+            if exchange == ike.INIT:
+                return request(raw)
+            return second.derived.protect(1, ike.IKE_AUTH, 32, mid, [ike.notify(7)])
+
+        second.request = reject
+        with patch.object(worker, 'Access', side_effect=[network, second]) as access, \
+                patch.object(ike, 'system_roots', return_value=network.roots), \
+                patch.object(worker, 'RECONNECT_DELAY', 0):
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_count, 2)
+        self.assertEqual(self.page()['items'][0]['state'], 'failed')
+        self.assertIn('INVALID_SYNTAX', self.page()['items'][0]['reason'])
+        self.assertEqual(self.download().count('AUTHENTICATE returned SW 9000.'), 2)
 
     def test_registration(self):
         session = self.start()

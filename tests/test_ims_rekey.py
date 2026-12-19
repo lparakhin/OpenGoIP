@@ -52,6 +52,9 @@ class PeerRekey(unittest.TestCase):
     def test_child_with_ecp384(self):
         self.check_child(20)
 
+    def test_child_with_modp2048(self):
+        self.check_child(14)
+
     def check_child(self, group):
         registrar = sip.Registrar(PROFILE, LabCard(), self.tunnel, self.network)
         registrar.register()
@@ -87,15 +90,48 @@ class PeerRekey(unittest.TestCase):
         self.assertTrue(registrar.registered)
         self.assertEqual(self.network.offered, [19])
         self.assertEqual(str(self.client.trace.events).count('Replaced the ESP'), 1)
-        with self.assertRaisesRegex(ProtocolError, 'closed'):
+        with self.assertRaisesRegex(ike.PeerDelete, 'closed'):
             self.client.control(self.keys.protect(1, ike.INFO, 0, 2, [delete(902)]))
 
+    def test_child_rekey_ignores_only_reserved_selector_octets(self):
+        # A gateway can echo step18's initial reserved bytes and clear them on renewal.
+        self.client.selectors = ike.STEP18_ANY, ike.ANY
+        fields, _ = child_request(902)
+        fields[-1] = (ike.TSR, ike.STEP18_ANY)
+        bad = fields[:-1] + [(ike.TSR, ike.STEP18_ANY[:-1] + b'\xfe')]
+        denied = self.keys.unprotect(0, self.send(self.keys.protect(1, 36, 0, 0, bad)))
+        self.assertEqual(ike.one(denied, ike.NOTIFY), ike.notify(38)[1])
+        reply = self.keys.unprotect(0, self.send(self.keys.protect(1, 36, 0, 1, fields)))
+        self.assertEqual(ike.one(reply, ike.TSI), ike.ANY)
+        self.assertEqual(ike.one(reply, ike.TSR), ike.ANY)
+        self.assertEqual(self.tunnel.outbound.spi, 902)
+
+    def test_only_confirmed_standalone_active_delete_can_trigger_recovery(self):
+        active = self.client.keys
+        raw = self.keys.protect(1, ike.INFO, 0, 0, [(ike.DELETE, ike.IKE_DELETE)])
+        self.client.control(raw[:-1] + bytes([raw[-1] ^ 1]))
+        self.assertEqual(self.sent, [])
+        with patch.object(self.network, 'send_ike', side_effect=OSError()), self.assertRaises(OSError):
+            self.client.control(raw)
+        self.assertIs(self.client.keys, active)
+        self.send(self.keys.protect(1, ike.INFO, 0, 0, [delete(999)]))
+        combined = self.keys.protect(1, ike.INFO, 0, 1, [delete(901), ike.notify(16396)])
+        with self.assertRaises(ProtocolError) as caught:
+            self.client.control(combined)
+        self.assertNotIsInstance(caught.exception, ike.PeerDelete)
+
     def test_ike_rekey_resets_direction_and_windows_and_keeps_child(self):
+        self.check_ike(20)
+
+    def test_ike_rekey_with_modp2048(self):
+        self.check_ike(14)
+
+    def check_ike(self, group):
         old = self.keys
         ni, spi = token_bytes(32), token_bytes(8)
-        ke = ike.KeyExchange(20)
-        offers = (ike.proposal(1, spi, ike.IKE[1], more=True, groups=(19, 20))
-                  + ike.proposal(2, spi, ike.IKE[0], groups=(19, 20)))
+        ke = ike.KeyExchange(group)
+        offers = (ike.proposal(1, spi, ike.IKE[1], more=True, groups=(19, group))
+                  + ike.proposal(2, spi, ike.IKE[0], groups=(19, group)))
         raw = old.protect(1, 36, 0, 0, [(ike.SA, offers), (ike.NONCE, ni), (ike.KE, ke.payload)])
         self.client.probe_at = 0
         self.client.check_peer()
@@ -103,7 +139,7 @@ class PeerRekey(unittest.TestCase):
         self.assertEqual(reply, self.send(raw))
         items = old.unprotect(0, reply)
         sa = ike.one(items, ike.SA)
-        self.assertEqual(sa, ike.proposal(2, sa[8:16], ike.IKE[0], groups=(20,)))
+        self.assertEqual(sa, ike.proposal(2, sa[8:16], ike.IKE[0], groups=(group,)))
         spis = spi + sa[8:16]
         nr = ike.one(items, ike.NONCE)
         shared = ke.shared(ike.one(items, ike.KE))
@@ -173,7 +209,7 @@ class PeerRekey(unittest.TestCase):
         self.tunnel.retire_at = 0
         self.client.check_peer()
         self.assertIsNone(self.tunnel.previous)
-        with self.assertRaisesRegex(ProtocolError, 'closed'):
+        with self.assertRaisesRegex(ike.PeerDelete, 'closed'):
             self.client.control(self.keys.protect(1, 37, 0, 1, [(ike.DELETE, ike.IKE_DELETE)]))
         self.client.close()
         self.assertEqual(len(self.sent), 2)

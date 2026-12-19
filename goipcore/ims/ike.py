@@ -185,6 +185,10 @@ class ProfileRejected(FatalIkeAuth):
     """An explicit rejection of request 1 before any EAP exchange."""
 
 
+class PeerDelete(ProtocolError):
+    """The authenticated peer deleted the active SA and we sent the reply."""
+
+
 def notices(items, trace, stage):
     # Preserve all Notify codes in a reply even if the first one ends the exchange.
     decoded = []
@@ -398,6 +402,11 @@ def allows(selector, ip):
     require(ok and not left, 'The ePDG traffic selectors exclude the IMS endpoint.')
 
 
+def canonical_selector(selector):
+    # RFC 7296 section 3.13. Ignore the reserved octets after the selector count.
+    return selector[:1] + bytes(3) + selector[4:]
+
+
 IKE_DELETE = b'\1\0\0\0'
 INITIATOR, RESPONSE = 0x08, 0x20
 
@@ -606,7 +615,8 @@ class Ike:
                 return [(NOTIFY, pack('!BBH', 3, 4, 44) + rekeys[0][4:])], None
             if self.packets.previous:
                 return [notify(43)], None
-            if (one(items, TSI), one(items, TSR)) != self.selectors:
+            selectors = tuple(canonical_selector(s) for s in self.selectors)
+            if tuple(canonical_selector(one(items, kind)) for kind in (TSI, TSR)) != selectors:
                 return [notify(38)], None
             suite = self.esp_suite
         else:
@@ -639,7 +649,7 @@ class Ike:
             shared = ke.shared(payload)
             reply.append((KE, ke.payload))
         if child:
-            reply.extend(zip((TSI, TSR), self.selectors))
+            reply.extend(zip((TSI, TSR), selectors))
             return reply, self.keys.child(incoming, outgoing, suite, peer_seed=shared+ni+nr)
         return reply, Keys(remote+local, ni, nr, shared, suite, previous=self.keys)
 
@@ -716,8 +726,13 @@ class Ike:
             self.trace.event('child_rekey')
         elif close:
             self.trace.event('peer_close')
-            if items[DELETE] == [IKE_DELETE]:
+            body = one(items, DELETE)
+            if body == IKE_DELETE:
                 self.keys = None
+            # Only a standalone DELETE for one active SA permits automatic recovery.
+            # A retired SPI, mixed payloads or a failed send cannot qualify.
+            if set(items) == {DELETE} and (body == IKE_DELETE or len(body) == 8):
+                raise PeerDelete('The ePDG closed the active tunnel.')
             raise ProtocolError('The ePDG closed the tunnel.')
 
     def close(self):

@@ -1,5 +1,9 @@
 # Development progress
 
+## VoWiFi recovery after a confirmed DELETE
+
+R4-1, SIM-04, SIM-06, SIM-07 and SSIM-07. The [worker](VOWIFI_EN.md#recovery-after-a-tunnel-closes) can restore an active IMS line after the ePDG deletes the active tunnel between REGISTER transactions. It waits 10 seconds and permits one recovery attempt per 15 minutes. Peer rekey preserves the existing tunnel even if the reserved selector octets change. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-recovery-after-a-confirmed-delete) records the protocol tests, lease checks and commands. Offline checks, 54 PostgreSQL tests, the wheel build, OpenAPI and DOM checks passed. Live network acceptance remains open.
+
 ## VoWiFi step18 Auto profiles
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The [native worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) follows the reference Auto profile order. Each explicit early rejection can start a fresh IKE SA. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-step18-auto-profiles) records the source comparison, the nine request vectors, EAP identity replies, SIP 401 handling and test commands. Offline checks, 47 PostgreSQL tests, the wheel build, OpenAPI and DOM checks passed. The working profile on the operator network is still unknown.
