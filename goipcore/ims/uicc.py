@@ -5,6 +5,7 @@ import re
 from time import monotonic_ns
 
 from ..network import ef_ad_mnc_length
+from ..sim_identity import ICCID, IMSI, identity
 from . import ProtocolError, require
 from .diagnostics import Trace
 
@@ -187,9 +188,11 @@ class Uicc:
                     yield from (aid for key, aid in tlvs(app) if key == 79)
 
     def check_identity(self, expected, iccid, imsi):
-        """Check each pinned value. An unpinned value cannot confirm a binding."""
+        """Only a live physical card with the assigned ICCID can change IMSI."""
         mismatches = []
-        valid_imsi = re.fullmatch('[0-9]{6,15}', imsi)
+        valid_imsi = identity(imsi, IMSI)
+        physical_match = (expected.get('kind') in ('dbl_sim_bank', 'pcsc_reader')
+                          and bool(iccid) and iccid == expected['iccid'] and identity(iccid, ICCID) == iccid)
         for field, value in (('ICCID', iccid), ('IMSI', imsi)):
             saved = expected[field.lower()] or ''
             if field == 'IMSI' and not valid_imsi:
@@ -200,19 +203,20 @@ class Uicc:
                 result = 'Match'
             else:
                 mismatches.append(field)
-                result = 'Mismatch'
+                result = 'Different' if physical_match else 'Mismatch'
                 if len(value) != len(saved):
                     result += ' (different lengths)'
             self.trace.identity_check(field, result, len(saved), len(value))
         require(valid_imsi, 'Invalid IMSI digits in EF_IMSI. Check the USIM profile.')
         require(expected['iccid'] or expected['imsi'], 'The assignment has no SIM identity.')
-        if mismatches:
+        if mismatches and not (physical_match and mismatches == ['IMSI']):
             hint = 'Check the assigned card and update the SIM inventory.'
             if mismatches == ['IMSI'] and expected['iccid']:
                 hint = 'ICCID matches. Check the active IMSI and the SIM inventory.'
             raise ProtocolError(f'{" and ".join(mismatches)} mismatch with the SIM assignment. {hint}')
+        return physical_match
 
-    def profile(self, expected):
+    def profile(self, expected, *, observe_usim=None):
         started = monotonic_ns()
         self.command('RESET')
         reset = monotonic_ns()
@@ -230,12 +234,18 @@ class Uicc:
         ef = self.read(0x6f07)
         require(ef and 1 <= ef[0] < len(ef), 'Missing or invalid length in EF_IMSI.')
         imsi = digits(ef[1:1 + ef[0]])[1:]
-        self.check_identity(expected, iccid, imsi)
+        matched = self.check_identity(expected, iccid, imsi)
+        confirmed = expected['mnc_length'] or expected.get('confirmed_length')
+        if matched:
+            if imsi != expected['imsi']:
+                # The inventory MNC length belongs to the previous subscriber.
+                confirmed = None
+            if observe_usim:
+                confirmed = observe_usim(iccid, imsi)
         ust = self.read(0x6f38, optional=True)
         service130 = (len(ust) >= 17 and bool(ust[16] & 2)) if ust else None
         ad = self.read(0x6fad, optional=True)
         width = ef_ad_mnc_length(ad, service130_available=service130) if len(ad) >= 4 else None
-        confirmed = expected['mnc_length'] or expected.get('confirmed_length')
         self.trace.mnc_length(service130, width, confirmed)
         length = width or confirmed
         require(length in (2, 3) and confirmed in (None, length),

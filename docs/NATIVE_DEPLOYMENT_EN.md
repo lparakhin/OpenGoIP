@@ -343,6 +343,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    Schema 62 adds a [Telegram queue failure indicator](INTEGRATIONS_EN.md#integration-history) to new incoming SMS. The upgrade keeps existing messages.
 
+   Schema 72 adds the [USIM identity comparison](VOWIFI_EN.md#check-the-sim-identity-before-dns) to new VoWiFi runs. A failed line keeps its assignment. Use **Register** to start a new attempt.
+
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
    If **Device connections** reports `credential_unreadable`, check the original `GOIP_GATEWAY_WRAPPING_KEY` for the restored database. The SMS Server could not decrypt the saved credential. Keep the key and device password private.
@@ -366,7 +368,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":71}` for the release with [device restart](#restart-a-gateway-or-sim-bank). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":72}` for the release with [USIM identity selection](VOWIFI_EN.md#check-the-sim-identity-before-dns). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

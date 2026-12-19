@@ -73,6 +73,24 @@ class BankSelection(unittest.TestCase):
             self.assertNotIn(secret, str(self.trace.events))
         self.chip.transmit.assert_not_called()
 
+    def test_only_a_confirmed_physical_iccid_permits_a_different_live_imsi(self):
+        iccid, old, active = '8901000000000000801', '001010000000801', '001020000000802'
+        for kind in ('dbl_sim_bank', 'pcsc_reader'):
+            saved = dict(kind=kind, iccid=iccid, imsi=old)
+            self.assertTrue(self.uicc.check_identity(saved, iccid, active))
+            for other in ('', iccid[:-1]+'2'):
+                with self.assertRaisesRegex(ProtocolError, 'ICCID'):
+                    self.uicc.check_identity(saved, other, active)
+            for invalid in ('', '000000000000000', '00102abc', '1'*16):
+                with self.assertRaisesRegex(ProtocolError, 'Invalid IMSI'):
+                    self.uicc.check_identity(saved, iccid, invalid)
+            for missing in ('', '0'*19, '123'):
+                with self.assertRaisesRegex(ProtocolError, 'IMSI mismatch'):
+                    self.uicc.check_identity(dict(saved, iccid=missing), missing, active)
+        with self.assertRaisesRegex(ProtocolError, 'IMSI mismatch'):
+            self.uicc.check_identity(dict(saved, kind='software_sim'), iccid, active)
+        self.assertNotIn(active, str(self.trace.events))
+
     def test_file_error_keeps_the_command_and_final_status_without_reply_bytes(self):
         self.chip.transmit.side_effect = [b'\x61\2', b'private\x69\x82']
         with self.assertRaisesRegex(ProtocolError, 'SELECT EF_IMSI returned SW 6982'):

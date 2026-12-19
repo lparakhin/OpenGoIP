@@ -9,7 +9,7 @@ from portal.resources import APIError, audit
 
 from .binding_management import require_available_sim
 from .database import Connection
-from .native_simbank import ASSIGNMENT_AVAILABILITY
+from .native_simbank import assignment_availability
 from .network_store import fingerprint, identity_stamp
 from .pcsc_store import RECENT
 
@@ -33,7 +33,7 @@ SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discov
 FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id
 LEFT JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id AND p.removed_at IS NULL
 LEFT JOIN slots sl ON sl.id=s.slot_id
-LEFT JOIN ({ASSIGNMENT_AVAILABILITY}) bank ON bank.id=s.id
+LEFT JOIN ({assignment_availability(for_ims=True)}) bank ON bank.id=s.id
 LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1
 LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation
   AND bank.slot_ready AND c.transport IN ('tcp','tcp_rc4')
@@ -62,15 +62,21 @@ def source_label(card):
     return None
 
 
+def confirmed_mnc_length(db, sim, iccid, imsi):
+    # A manually confirmed length belongs to one identity of a multi-IMSI card.
+    stamp = identity_stamp(dict(sim_id=sim, iccid=iccid, imsi=imsi))
+    evidence = db.execute("SELECT evidence->'mnc_length' AS length FROM network_sim_evidence "
+                          "WHERE sim_id=? AND identity_stamp=?", (sim, stamp)).fetchone()
+    if evidence and evidence['length'] in (2, 3):
+        return evidence['length']
+    return None
+
+
 def registration_card(db, sim):
     card = db.execute(CARD + ' WHERE s.id=?', (sim,)).fetchone()
     if card and card['mnc_length'] is None:
-        # A manually confirmed length belongs to one identity of a multi-IMSI card.
-        stamp = identity_stamp(dict(card, sim_id=sim))
-        evidence = db.execute("SELECT evidence->'mnc_length' AS length FROM network_sim_evidence "
-                              "WHERE sim_id=? AND identity_stamp=?", (sim, stamp)).fetchone()
-        if evidence and evidence['length'] in (2, 3):
-            card['confirmed_length'] = evidence['length']
+        if length := confirmed_mnc_length(db, sim, card['iccid'], card['imsi']):
+            card['confirmed_length'] = length
     return card
 
 
@@ -116,8 +122,14 @@ def read_log(db, user, ident, query):
         items = [dict(row, at=log_time(row['at'])) for row in db.execute(
             'SELECT at,attempt,stage,detail FROM vowifi_ims_events '
             'WHERE line_id=? AND seq BETWEEN ? AND ? ORDER BY seq', (ident, first, last))]
-        return dict(state=snapshot['state'], reason=snapshot['reason'], total=end-skipped, skipped=skipped,
+        page = dict(state=snapshot['state'], reason=snapshot['reason'], total=end-skipped, skipped=skipped,
                     first=first if items else 0, last=last if items else 0, items=items)
+        if items:
+            sample = db.execute('SELECT attempt,imsis FROM vowifi_ims_events WHERE line_id=? AND attempt=? '
+                                'AND imsis IS NOT NULL', (ident, items[-1]['attempt'])).fetchone()
+            if sample:
+                page['imsis'] = dict(sample['imsis'], attempt=sample['attempt'])
+        return page
 
 
 def log_text(settings, ident, snapshot):
@@ -164,7 +176,7 @@ def select_card(db, ident):
     card = db.execute(CARD + ' WHERE s.id=? FOR UPDATE OF s', (ident,)).fetchone()
     if not card or not card['available'] or card['kind'] not in KINDS:
         raise APIError(409, 'Select an enabled SoftSIM, a SIM Bank card or an identified card in a connected PC/SC reader.')
-    require_available_sim(db, card)
+    require_available_sim(db, card, for_ims=True)
     if db.execute("SELECT 1 FROM bindings WHERE sim_id=? AND desired_state<>'released'", (ident,)).fetchone():
         raise APIError(409, 'Release the GoIP assignment first.')
     if db.execute(f'SELECT 1 FROM ({CARD_SESSIONS}) active WHERE sim_id=?', (ident,)).fetchone():

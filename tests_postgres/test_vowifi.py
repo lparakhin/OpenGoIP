@@ -5,7 +5,7 @@ import socket
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from goipcontrol import remote_sim_registration, simbank_observations, vowifi_worker as worker
+from goipcontrol import native_simbank, physical_sim, remote_sim_registration, simbank_observations, vowifi_worker as worker
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_connections import prune, prune_ims_history
@@ -24,6 +24,28 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_71_keeps_failed_registration_and_adds_live_evidence(self):
+        migrate(self.settings, target=71)
+        saved = '001010000000801'
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,iccid,imsi,created_at) VALUES('reserved','Card',?,?,now()::text)",
+                       (PROFILE.iccid, saved))
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,reason) "
+                       "VALUES('old','Line','reserved','failed','The SIM identity changed.')")
+            db.execute("INSERT INTO vowifi_ims_events VALUES('old',1,now(),1,'SIM','Stopped')")
+            self.assertTrue(physical_sim.remember(db, 'reserved', PROFILE.iccid, saved,
+                                                  datetime.fromisoformat('2026-01-01T10:00:00+00:00'), 'bank'))
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT state,sim_id FROM vowifi_lines').fetchone(),
+                             dict(state='failed', sim_id='reserved'))
+            self.assertEqual(db.execute('SELECT detail,imsis FROM vowifi_ims_events').fetchone(),
+                             dict(detail='Stopped', imsis=None))
+            self.assertTrue(physical_sim.remember(db, 'reserved', PROFILE.iccid, PROFILE.imsi,
+                                                  datetime.fromisoformat('2026-01-01T10:01:00+00:00'), 'usim'))
+            self.assertEqual(physical_sim.detected(db, ['reserved']), {'reserved': [PROFILE.imsi, saved]})
+
     def test_from_67_preserves_the_whole_saved_log_in_order(self):
         migrate(self.settings, target=67)
         with Connection(self.settings) as db:
@@ -243,7 +265,7 @@ class Lines(SimFixture):
                        "SELECT ?,generation,'127.0.0.1','connection','present','on',? "
                        "FROM remote_sim_credentials WHERE role=1 AND wire_id=801", (slot, saved_imsi))
         reasons = []
-        for iccid, imsi, field in ((other_iccid, saved_imsi, 'ICCID'), (PROFILE.iccid, PROFILE.imsi, 'IMSI')):
+        for iccid, imsi, field in ((other_iccid, saved_imsi, 'ICCID'), (other_iccid, PROFILE.imsi, 'ICCID and IMSI')):
             with Connection(self.settings) as db:
                 job = worker.claim(db, ['dbl_sim_bank'])
             chip = Mock()
@@ -274,10 +296,98 @@ class Lines(SimFixture):
         self.assertIn('Status: Failed · ' + reasons[1], output.splitlines()[1])
         for marker in ('SIM Bank · Slot 801', 'READ BINARY EF_ICCID · SW 9000', 'READ RECORD EF_DIR #1',
                        'READ BINARY EF_IMSI · SW 9000', 'Assignment 20 digits · Card 19 digits',
-                       'IMSI · Mismatch', 'ICCID matches.', *reasons):
+                       'IMSI · Mismatch', *reasons):
             self.assertIn(marker, output)
         for private in (saved_imsi, other_iccid, PROFILE.imsi, PROFILE.iccid, USIM.hex(), 'AUTHENTICATE'):
             self.assertNotIn(private, output)
+
+    def live_bank_job(self, *, report_iccid=False):
+        slot, line = self.waiting_bank()
+        self.ident = line['id']
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET iccid=? WHERE slot_id=?", (PROFILE.iccid, slot))
+            card = registration_card(db, line['sim_id'])
+            stamp = identity_stamp(dict(card, sim_id=line['sim_id']))
+            db.execute("INSERT INTO network_sim_evidence (sim_id,identity_stamp,evidence,changed_by) "
+                       "SELECT ?,?,jsonb_build_object('mnc_length',3),id FROM users WHERE username='admin'",
+                       (line['sim_id'], stamp))
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi,iccid) "
+                       "SELECT ?,generation,'127.0.0.1','connection','present','on',?,? "
+                       "FROM remote_sim_credentials WHERE role=1 AND wire_id=801",
+                       (slot, '001010000000802' if report_iccid else card['imsi'], PROFILE.iccid if report_iccid else None))
+            if report_iccid:
+                db.execute("UPDATE sims SET auto_discovered=TRUE WHERE id=?", (line['sim_id'],))
+                simbank_observations.reconcile_card(db, slot)
+                self.assertEqual(registration_card(db, line['sim_id'])['imsi'], card['imsi'])
+                # The GoIP rules must still reject a different IMSI.
+                status = native_simbank.bank_assignment_states(db, [line['sim_id']])
+                self.assertFalse(status[line['sim_id']]['assignment_available'])
+            job = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual(job['card']['confirmed_length'], 3)
+            return job
+
+    def test_live_imsi_drives_the_profile_without_rewriting_the_assignment(self):
+        job = self.live_bank_job()
+        network = Network(self)
+
+        def reply(vector):
+            return b'\xdb' + b''.join(bytes([len(part)]) + part for part in (vector.res, vector.ck, vector.ik))
+
+        chip = Mock()
+        chip.transmit.side_effect = [data + b'\x90\0' for data in (
+            b'', bytes.fromhex('62048002000a'), bcd(PROFILE.iccid),
+            bytes.fromhex('620782054221000b01'), b'\x61\x09\x4f\x07' + USIM,
+            b'', bytes.fromhex('620480020009'), imsi_file(PROFILE.imsi),
+            bytes.fromhex('620480020011'), bytes(17), bytes.fromhex('620480020004'), bytes.fromhex('00000002'),
+            reply(network.tunnel_vector[2]), b'', reply(network.registration_vector[2]))]
+        session = worker.Registration(self.settings, job, CardChannel(chip, bank=True))
+        with patch.object(worker, 'Access', return_value=network) as access, \
+                patch.object(ike, 'system_roots', return_value=network.roots), \
+                patch.object(session, 'connect', wraps=session.connect) as connect, \
+                patch.object(session, 'maintain', return_value=False) as maintain:
+            session.drive()
+        maintain.assert_called_once()
+        self.assertTrue(maintain.call_args.args[0].registered)
+        self.assertEqual(access.call_args.args[0], PROFILE.host)
+        connect.assert_called_once()
+        profile = connect.call_args.args[0]
+        self.assertEqual(profile, PROFILE)
+        self.assertEqual(profile.identity(), PROFILE.identity())
+        self.assertEqual(chip.transmit.call_count, 15)
+        page = self.log()
+        saved = '001010000000801'
+        self.assertEqual(page['imsis'], dict(assignment=saved, bank=saved, usim=PROFILE.imsi, attempt=job['generation']))
+        self.assertIn('Using the IMSI read directly from the USIM', self.download())
+        output = str(page['items']) + self.download() + str(self.page())
+        for number in (PROFILE.imsi, PROFILE.iccid, saved):
+            self.assertNotIn(number, output)
+        with Connection(self.settings) as db:
+            self.assertEqual(registration_card(db, job['sim_id']), job['card'])
+            evidence = db.execute('SELECT imsi,iccid,last_source FROM physical_sim_imsis WHERE sim_id=?',
+                                  (job['sim_id'],)).fetchall()
+            self.assertEqual(evidence, [dict(imsi=PROFILE.imsi, iccid=PROFILE.iccid, last_source='usim')])
+        worker.finish(self.settings, job, 'idle', None)
+        self.post('vowifi-lines', dict(action='release', id=self.ident, generation=job['generation']+1))
+        self.log(404)
+
+    def test_three_distinct_imsis_and_no_reuse_of_another_subscribers_mnc_length(self):
+        job = self.live_bank_job(report_iccid=True)
+        self.assertIsNone(worker.observe_usim(self.settings, job, PROFILE.iccid, PROFILE.imsi))
+        self.assertEqual(self.log()['imsis'], dict(assignment='001010000000801', bank='001010000000802',
+                                                  usim=PROFILE.imsi, attempt=job['generation']))
+        self.assertNotIn('001010000000802', self.download())
+        with Connection(self.settings) as db:
+            self.assertEqual(physical_sim.detected(db, [job['sim_id']]),
+                             {job['sim_id']: [PROFILE.imsi, '001010000000802']})
+
+    def test_replaced_connection_cannot_record_a_live_identity(self):
+        job = self.live_bank_job()
+        with Connection(self.settings) as db:
+            db.execute("UPDATE simbank_native_slots SET connection_id='new' WHERE slot_id=?", (job['card']['slot_id'],))
+            with self.assertRaises(Interrupted):
+                worker.observe_usim(self.settings, job, PROFILE.iccid, PROFILE.imsi)
+            self.assertIsNone(db.execute('SELECT 1 FROM physical_sim_imsis WHERE sim_id=?', (job['sim_id'],)).fetchone())
+        self.assertNotIn('imsis', self.log())
 
     def test_log_header_recovers_the_last_reason_from_an_older_worker(self):
         self.action('assign', sim_id=self.sim_id)

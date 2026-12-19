@@ -155,7 +155,8 @@ def reconcile_card(db, slot_id):
         if saved and resident['auto_discovered']:
             db.execute(
                 'UPDATE sims SET slot_id=?,source_id=?,imsi=? WHERE id=? AND iccid=? '
-                "AND NOT EXISTS (SELECT 1 FROM bindings WHERE sim_id=sims.id AND desired_state<>'released')",
+                "AND NOT EXISTS (SELECT 1 FROM bindings WHERE sim_id=sims.id AND desired_state<>'released') "
+                "AND NOT EXISTS (SELECT 1 FROM vowifi_lines WHERE sim_id=sims.id)",
                 (slot_id, observation['device_id'], imsi, resident['id'], iccid),
             )
         return
