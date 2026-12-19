@@ -136,11 +136,12 @@ def postgres_fixture(password, credentials, tls_dir=None):
                     CREATE FUNCTION seed_ims_events() RETURNS TRIGGER LANGUAGE plpgsql AS $$
                     BEGIN
                         INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail)
-                        SELECT NEW.id,n,'2026-12-19 09:57:39+00',1,'IKE_AUTH','Send request '||n||'.'
+                        -- Model a log after cleanup of its first 500 events.
+                        SELECT NEW.id,n+500,'2026-12-19 09:57:39+00',1,'IKE_AUTH','Send request '||n||'.'
                         FROM generate_series(1,305) n;
                         INSERT INTO vowifi_ims_events VALUES
-                            (NEW.id,306,'2026-12-19 09:57:40.500+00',1,'IKE_SA_INIT','Notify 14 (NO_PROPOSAL_CHOSEN)'),
-                            (NEW.id,307,'2026-12-19 09:57:40.600+00',1,'IMS','Registration failed.');
+                            (NEW.id,806,'2026-12-19 09:57:40.500+00',1,'IKE_SA_INIT','Notify 14 (NO_PROPOSAL_CHOSEN)'),
+                            (NEW.id,807,'2026-12-19 09:57:40.600+00',1,'IMS','Registration failed.');
                         RETURN NEW;
                     END $$;
                     CREATE TRIGGER seed_browser_history AFTER INSERT ON vowifi_lines

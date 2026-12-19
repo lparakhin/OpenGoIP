@@ -243,9 +243,9 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
-Schema 68 migrates the saved [IMS log](VOWIFI_EN.md#ims-log) for each VoWiFi assignment. PostgreSQL keeps all new events until you release the SIM. Monitor database disk space. Select **VoWiFi lines → IMS Log → Download TXT** before release if you need to retain the history.
+Schema 68 migrates the saved [IMS log](VOWIFI_EN.md#ims-log) for each VoWiFi assignment. By default, PostgreSQL keeps all new events until you release the SIM. Monitor database disk space. Select **VoWiFi lines → IMS Log → Download TXT** before release if you need to retain the history. To apply the server retention period to the IMS log, set `GOIP_IMS_USE_RETENTION=true` in `/etc/opengoip/platform.env`. Daily cleanup keeps at least the last event per assignment.
 
-Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. It does not start an operator registration. No external client is required. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again.
+Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. It does not start an operator registration. No external client is required. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again. The installer warns if the SoftSIM worker is inactive. Check `systemctl is-active opengoip-vowifi.service` and `journalctl -u opengoip-vowifi.service -b` if you use it. See [operator CA certificates](VOWIFI_EN.md#operator-ca-certificates) for private trust stores.
 
 In schema 66, use **SIM bindings → Assign SIM → VoWiFi line**. Select **Assign and register** to create the line and start IMS registration. Existing idle lines stay idle. The selector includes free cards from every enabled bank. Any previous slot list has no effect after the upgrade. If you use a separate PC/SC broker, update and restart it with its existing TLS settings. It starts the IMS worker automatically.
 

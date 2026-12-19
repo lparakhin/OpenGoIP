@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     gateway_wrapping_key: SecretStr | None = None
     server_ipv4: str | None = None
     card_diagnostics_dir: Path = Path('/run/opengoip-card-diagnostics')
+    ims_ca_dir: Path | None = None
+    ims_use_retention: bool = False
 
     @field_validator('server_ipv4')
     @classmethod

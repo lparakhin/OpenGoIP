@@ -13998,7 +13998,7 @@
     "/api/v1/vowifi-lines/{id}/log": {
       "get": {
         "summary": "Read the IMS log for the current VoWiFi assignment",
-        "description": "HTTPS administrators only. Returns the latest 100 events in chronological order. Use before=first for older events or after=last for newer events. Use one cursor per request. The first and last numbers are zero for an empty page. The attempt identifies the line generation at registration start. Reading this log does not start a registration or contact the SIM.",
+        "description": "HTTPS administrators only. Returns the latest 100 events in chronological order. Use before=first for older events or after=last for newer events. Use one cursor per request. The first and last numbers are zero for an empty page. Cleanup preserves event numbers. Skipped counts removed events. Total counts retained events. The attempt identifies the line generation at registration start. Reading this log does not start a registration or contact the SIM.",
         "responses": {
           "200": {
             "description": "Success",
@@ -14062,6 +14062,10 @@
                     "last": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "skipped": {
+                      "type": "integer",
+                      "minimum": 0
                     }
                   },
                   "required": [
@@ -14069,7 +14073,8 @@
                     "items",
                     "total",
                     "first",
-                    "last"
+                    "last",
+                    "skipped"
                   ]
                 }
               }

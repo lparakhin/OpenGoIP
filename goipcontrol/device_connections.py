@@ -86,15 +86,46 @@ def prune(settings):
         db.execute("DELETE FROM device_connections WHERE last_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM native_sms_receive WHERE received_at < clock_timestamp() - interval '7 days'")
         prune_integrations(db)
+        if settings.ims_use_retention:
+            prune_ims_history(db)
+
+
+def retention_cutoff(db):
+    return db.execute(
+        "SELECT clock_timestamp() - value::int * interval '1 day' AS cutoff FROM settings WHERE key='retention_days'"
+    ).fetchone()['cutoff']
+
+
+def prune_ims_history(db, batch_size=500):
+    """Keep a contiguous range for paging. Keep the last event as the sequence high-water mark."""
+    if batch_size < 1:
+        raise ValueError('The retention batch size must be positive.')
+    cutoff = retention_cutoff(db)
+    for line in db.execute("SELECT id FROM vowifi_lines WHERE sim_id IS NOT NULL").fetchall():
+        ident = line['id']
+        while True:
+            with db.raw.transaction():
+                # Serialize with release and append, without blocking a worker between batches.
+                if not db.execute('SELECT id FROM vowifi_lines WHERE id=? FOR UPDATE SKIP LOCKED',
+                                  (ident,)).fetchone():
+                    break
+                removed = db.execute("""
+                    WITH batch AS (
+                        SELECT seq,at FROM vowifi_ims_events WHERE line_id=? ORDER BY seq LIMIT ?
+                    )
+                    DELETE FROM vowifi_ims_events WHERE line_id=? AND seq < (
+                        SELECT coalesce(min(seq) FILTER (WHERE at>=?),max(seq)) FROM batch
+                    )
+                """, (ident, batch_size + 1, ident, cutoff))
+                if removed.rowcount < batch_size:
+                    break
 
 
 def prune_integrations(db, batch_size=500):
     """Expire complete event families in short transactions, including replay attempts."""
     if batch_size < 1:
         raise ValueError('The retention batch size must be positive.')
-    cutoff = db.execute(
-        "SELECT clock_timestamp() - value::int * interval '1 day' AS cutoff FROM settings WHERE key='retention_days'"
-    ).fetchone()['cutoff']
+    cutoff = retention_cutoff(db)
     while True:
         # Share the lock with fanout, replay and claim. Release it between batches.
         with db.write_transaction():

@@ -17,6 +17,23 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 
 The native installation includes the IMS stack and the SoftSIM worker. There is no separate client to upload. OpenGoIP does not start Java or load the earlier JAR. An upgrade leaves any previously supplied files on disk. Check the service before you retire old files. Installation does not start registration. Each registration uses a connected UDP socket. The worker does not change host routes or require IPsec administration privileges.
 
+If the installer cannot enable or start the SoftSIM worker, it shows a warning. Check `journalctl -u opengoip-vowifi.service -b`. The SIM Bank and PC/SC workers run in their respective services. The installer still requires the platform target, core services and portal readiness check.
+
+## Operator CA certificates
+
+The worker loads the system CA store on demand. If an operator uses a private CA, get the public CA certificates from the operator. Verify the fingerprints through a trusted channel. Do not copy private keys or a certificate from an unverified connection.
+
+1. As root, create a directory that the workers can read. Keep it separate from the private platform configuration directory.
+
+   ```bash
+   install -d -o root -g root -m 0755 /etc/opengoip-ims-ca
+   ```
+
+2. Install a PEM file for the home PLMN. Use the MNC and MCC from the home ePDG name with three digits each. For MCC 250 and MNC 01, the file name is `mnc001.mcc250.pem`. Use a regular file owned by root, mode `0644`. Include only CA certificates. The maximum file size is 256 KiB.
+3. Set `GOIP_IMS_CA_DIR=/etc/opengoip-ims-ca` in `/etc/opengoip/platform.env`. For a separate PC/SC broker, configure the same variable and certificates on its host. Load the new environment during a planned service restart. Disconnect active lines before maintenance.
+
+The worker uses the file as the **only** trust store for the matching home PLMN. A missing file selects system trust. An invalid configured directory or an unreadable or invalid matching file stops registration. The worker checks the certificate chain, ePDG DNS name, certificate usage and IKE signature before EAP authentication.
+
 ## Select the SIM source
 
 * **SoftSIM** requires an enabled USIM profile with the correct home MNC length and a working credential vault. The card engine commits AKA sequence state before it returns the response. The network stack receives the session keys and response. Ki and OPc stay in the card engine.
@@ -44,11 +61,13 @@ If the result is **Unknown**, check the operator session before another attempt.
 
 ## IMS log
 
-Open **VoWiFi lines** and select **IMS Log** on the assigned line. The server keeps all saved events for that assignment until you release the SIM. The window shows the latest 100 events in receipt order. Use **Older** and **Newer** to change pages. **Latest** returns to the end of the log. Each run number is the line generation when the worker started. The number can skip values. Times are in UTC with milliseconds.
+Open **VoWiFi lines** and select **IMS Log** on the assigned line. By default, the server keeps all saved events for that assignment until you release the SIM. The window shows the latest 100 events in receipt order. Use **Older** and **Newer** to change pages. **Latest** returns to the end of the log. Each run number is the line generation when the worker started. The number can skip values. Times are in UTC with milliseconds.
 
 The window checks for new events every four seconds while a request waits, starts or stops. Scrolling up or opening an earlier page pauses automatic updates. Select **Refresh** or **Latest** to resume. These controls read saved data without contacting the SIM or the operator.
 
 Select **Download TXT** on any page to download the complete history available when the download starts. Save the file before you release the SIM. Keep it private because it contains network addresses. Monitor PostgreSQL disk space for long assignments. The server applies no event count limit.
+
+To limit history by age, set **Retention policy, days** in the portal and add `GOIP_IMS_USE_RETENTION=true` to `/etc/opengoip/platform.env`. The next daily `opengoip-prune.timer` run uses `retention_days`. It removes expired events from the start of each log in batches. It stops at the first event within the retention period and always keeps the latest event. Save any required history before you enable cleanup. SIM release deletes the remaining history.
 
 | Stage | What to check |
 |---|---|
@@ -56,10 +75,11 @@ Select **Download TXT** on any page to download the complete history available w
 | DNS | Check the home ePDG name and the selected IPv4 address. |
 | IKE_SA_INIT | Check the response, negotiated algorithms and completion of IKE key derivation. The peer identity is still unverified at this stage. |
 | IKE_AUTH and EAP | Check reply integrity, certificate verification, the EAP challenge MAC, SIM resynchronization and final ePDG authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
+| CREATE_CHILD_SA | Check which SA the ePDG replaced. A rejected proposal leaves the current SA in service. |
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
 
-An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last` and `total`. Use the value of `first` as `before` to get earlier events. Use the value of `last` as `after` to get later events. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
+An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`. The response includes `first`, `last`, `total` and `skipped`. Cleanup preserves event numbers. The value of `skipped` counts removed events. The value of `total` counts retained events. Use `first` as `before` to get earlier events. Use `last` as `after` to get later events. If cleanup removed the cursor, refresh the log. Use `GET /api/v1/vowifi-lines/{id}/log.txt` for the full text file.
 
 The worker saves events with state and lease updates. An abrupt worker exit can lose events since the previous update. Schema 68 preserves the events saved in schema 67. Events that the previous version discarded cannot be recovered.
 
@@ -72,11 +92,15 @@ The integration uses the home ePDG naming format in 3GPP TS 23.003, UICC applica
 | Layer | Supported profile |
 |---|---|
 | UICC | USIM with EF_AD and optional ISIM identities. The SIM provides separate authentication results for EAP and IMS. |
-| IKEv2 | RFC 7296, MODP group 14, AES-CBC, SHA-256 or SHA-1, certificate authentication and inbound encrypted fragments (RFC 7383). |
+| IKEv2 | RFC 7296, ECP groups 19 and 20 (RFC 5903), MODP group 14, AES-CBC, SHA-256 or SHA-1, certificate authentication and inbound IKE_AUTH fragments (RFC 7383). |
 | EAP | Full EAP-AKA and EAP-AKA prime (RFC 4187 and RFC 9048), identity, synchronization and protected success. |
 | IPsec | ESP tunnel with AES-GCM or AES-CBC. IPv4 inside the tunnel. The ePDG must supply an IPv4 P-CSCF. |
 | SIP | UDP REGISTER with AKAv1-MD5 and IPsec transport. AES-CBC or null encryption with HMAC-SHA-1-96 inside the encrypted tunnel. Contact refresh and registration event subscription. |
 
-The worker uses the first supplied IPv4 proxy. IPv6-only networks, SIP over TCP, EAP fast reauthentication and IKE SA rekey are outside this profile. If the ePDG requests an unsupported SA update, the line stops. Check the session before you register again.
+The first IKE_SA_INIT request uses group 19. The worker can switch groups on INVALID_KE_PAYLOAD. It tries each offered group at most once. The UDP socket keeps its local source port when the worker changes the destination from 500 to 4500. This permits simultaneous lines to the same ePDG. The IMS log shows the local port before any external NAT translation. Operators that require local port 4500 need a separate compatibility check.
+
+The worker answers ePDG requests to rekey the IKE SA and the ESP Child SA. It keeps the negotiated encryption and integrity suite and requires the same traffic selectors. It accepts a Child SA rekey with or without a separate key exchange. The old SA remains available for up to 60 seconds for the transition. A DELETE for the old SA leaves the new one active. The worker does not initiate rekey. A DELETE for the active tunnel ends the session. Check the operator session before you register again.
+
+The worker uses the first supplied IPv4 proxy. IPv6-only networks, SIP over TCP, EAP fast reauthentication and additional ESP tunnels are outside this profile.
 
 For each admitted source, verify the identity check, ePDG authentication, IPsec tunnel, SIP registration response, renewal, loss of the source and local disconnect on an authorized lab network. Check that the original GoIP line can use the SIM after release. Record stage names and results only. Keep card data, APDUs, session keys and SIP authentication fields out of reports.
