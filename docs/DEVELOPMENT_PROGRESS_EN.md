@@ -2,7 +2,9 @@
 
 ## VoWiFi lines and IMS registration
 
-The operator request extends SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 64 adds virtual lines, a single SIM owner across GoIP and VoWiFi, and an explicit registration request. The worker checks SoftSIM, SMBT32 or PC/SC identity and stops on a change of ownership. See [installation and limits](VOWIFI_EN.md) and [implementation and test evidence](stage_reports/15_RESULT_EN.md#vowifi-lines-and-ims-registration).
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. The [VoWiFi selector](../goipcontrol/vowifi.py) includes cards from every enabled bank, enabled SoftSIM profiles and identified PC/SC cards on connected agents. The [listener](../goipcontrol/remote_sim_listener.py) and [broker](../goipcontrol/pcsc_service.py) start their workers without a slot list or a command option. Schema 64 keeps a single SIM owner across GoIP and VoWiFi. Registration requires a separate request. See [installation and limits](VOWIFI_EN.md) and the [stage report](stage_reports/15_RESULT_EN.md#automatic-sim-source-selection-for-vowifi).
+
+`PYTHONPATH=tests_postgres python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_inventory_jobs` and `PYTHONPATH=tests_postgres python -m unittest -v test_remote_sim_registration test_simbank test_sim_control` passed. Chromium checked the bank label, assignment and release. Tests used local fixtures. Physical devices and operator acceptance remain open.
 
 `python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, the PostgreSQL tests, `npm run test:ui` and `npm run test:browser` passed locally. The native service replaced the external registration client. The synthetic ePDG and registrar tests cover the protected SIP response, renewal, rejection and disconnect. Schema 64 is unchanged. Physical card, operator registration and renewal tests remain open.
 

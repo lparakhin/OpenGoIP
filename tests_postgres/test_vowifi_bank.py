@@ -27,7 +27,7 @@ class VirtualSlot(unittest.IsolatedAsyncioTestCase):
         self.bank.writer.write.side_effect = dispatch
         await self.relay.register(self.bank)
         self.card = dict(wire_id=101, connection_id='socket', slot_generation='epoch')
-        self.slot = Slot(self.card, loop=asyncio.get_running_loop(), relay=self.relay, allowed={101})
+        self.slot = Slot(self.card, loop=asyncio.get_running_loop(), relay=self.relay)
 
     async def reply(self, payload):
         frame = SimpleNamespace(command=0, payload=bytes.fromhex(payload))
@@ -64,9 +64,30 @@ class VirtualSlot(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.bank.vowifi)
         self.bank.writer.close.assert_not_called()
 
-    async def test_slot_must_be_authorized_and_free(self):
+    async def test_another_bank_can_connect_after_startup(self):
+        await self.reset()
+        writer = Mock()
+        writer.is_closing.return_value = False
+        writer.transport.get_write_buffer_size.return_value = 0
+        second = Session('other', 'new', 732, wire.BANK, 'another', 32, 'tcp_rc4', b'test-key', writer)
+        await self.relay.register(second)
+        card = dict(wire_id=732, connection_id='other', slot_generation='new')
+        slot = Slot(card, loop=asyncio.get_running_loop(), relay=self.relay)
+        writer.write.side_effect = self.pending.put_nowait
+        reset = asyncio.create_task(slot.exchange(None))
+        raw, = wire.EncryptedFrames(second.cipher).feed(await asyncio.wait_for(self.pending.get(), 1))
+        frame = wire.SignedFrame.decode(raw)
+        self.assertEqual((frame.wire_id, frame.command), (732, 50))
+        await self.relay.handle(second, SimpleNamespace(command=0, payload=bytes.fromhex('3b00')), None)
+        self.assertEqual(await reset, bytes.fromhex('3b00'))
+        self.assertTrue(self.slot.valid())
+        await slot.release()
+        await self.slot.release()
+
+    async def test_slot_must_be_current_and_free(self):
+        stale = Slot(dict(self.card, slot_generation='old'), loop=asyncio.get_running_loop(), relay=self.relay)
         with self.assertRaises(Unavailable):
-            Slot(self.card, loop=asyncio.get_running_loop(), relay=self.relay, allowed={102})
+            await stale.exchange(None)
         self.relay.routes['socket'] = object()
         with self.assertRaises(Unavailable):
             await self.slot.exchange(None)

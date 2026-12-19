@@ -9,7 +9,6 @@ from functools import partial
 from ipaddress import IPv4Address
 import hmac
 import logging
-from pathlib import Path
 import socket
 import struct
 
@@ -808,10 +807,10 @@ async def listen(settings, host, network):
         for server in servers:
             await server.start_serving()
         LOG.info('Remote SIM device registration listeners are active')
+        from . import vowifi_bank, vowifi_worker
+        bank = partial(vowifi_bank.Slot, loop=asyncio.get_running_loop(), relay=connections.relay)
+        stack.enter_context(vowifi_worker.embedded(settings, bank=bank))
         async with asyncio.TaskGroup() as tasks:
-            from . import vowifi_bank
-            slots = Path('/opt/opengoip/vowifi/slots.json')
-            tasks.create_task(vowifi_bank.watch(settings, connections.relay, slots, LOG))
             tasks.create_task(connections.relay.maintenance())
             for listener in datagrams:
                 tasks.create_task(listener.run())

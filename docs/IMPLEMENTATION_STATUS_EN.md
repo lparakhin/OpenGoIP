@@ -2,6 +2,8 @@
 
 Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) with an exclusive SIM assignment and a separate IMS registration request. OpenGoIP handles IKEv2, EAP-AKA, ESP and IMS registration in the native service. The [stage report](stage_reports/15_RESULT_EN.md#vowifi-lines-and-ims-registration) records the offline tests. Live network and physical reader acceptance remain open.
 
+The VoWiFi selector includes free cards from all SIM Banks, enabled SoftSIM profiles and identified cards in connected PC/SC readers. The Remote SIM listener and the PC/SC broker start their own workers. The server no longer uses a separate VoWiFi slot list.
+
 Stage 00 verified the stdlib/SQLite baseline. See the [gap matrix](BASELINE_GAP_MATRIX_EN.md) and [stage report](stage_reports/00_RESULT_EN.md) for the baseline checks and archive differences.
 
 Stage 01 defined the [architecture decisions](ARCHITECTURE_DECISIONS_EN.md) and [application contracts](APPLICATION_CONTRACTS_EN.md). The [stage report](stage_reports/01_RESULT_EN.md) records the design inputs and regression checks.

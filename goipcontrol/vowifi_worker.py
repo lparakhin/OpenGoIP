@@ -1,9 +1,11 @@
 """One native IKEv2 and IMS registration per reserved line."""
 
-from contextlib import suppress
-from threading import Thread
-from time import monotonic, sleep
+from contextlib import contextmanager, suppress
+import logging
+from threading import Event, Thread
+from time import monotonic
 
+import psycopg
 from cryptography.exceptions import InvalidSignature
 from cryptography.x509.verification import VerificationError
 
@@ -14,7 +16,7 @@ from goipcore.ims.sip import Registrar
 from goipcore.ims.uicc import Uicc
 from portal.db import uid
 
-from .database import Connection, require_current_schema
+from .database import Connection, SchemaError, require_current_schema
 from .network_store import fingerprint
 from .settings import Settings
 from .vowifi import expire, registration_card
@@ -30,7 +32,7 @@ FAILURES = {
 }
 
 
-def claim(db, kinds):
+def claim(db, kinds, *, readers=None):
     with db.write_transaction():
         expire(db)
         for kind in kinds:
@@ -44,6 +46,9 @@ def claim(db, kinds):
                            "updated_at=clock_timestamp(),generation=generation+1 WHERE id=?", (row['id'],))
                 continue
             if card['kind'] not in kinds:
+                continue
+            if readers is not None and (card['agent'], card['connection_epoch']) not in readers:
+                # Another broker owns this agent connection.
                 continue
             owner = uid()
             db.execute(f"UPDATE vowifi_lines SET owner=?,lease_until={LEASE},state='card',"
@@ -160,21 +165,41 @@ def run(settings, line, broker, bank):
     finish(settings, line, outcome, reason)
 
 
-def serve(settings, broker=None, bank=None, allowed=None):
+def serve(settings, broker=None, bank=None, *, stop=None):
     kinds = ['dbl_sim_bank'] if bank else ['pcsc_reader'] if broker else ['software_sim']
     workers = []
+    stop = stop or Event()
     with Connection(settings) as db:
         require_current_schema(db)
-        while True:
-            if bank and not allowed:
-                return
+        while not stop.is_set():
             workers = [worker for worker in workers if worker.is_alive()]
-            if len(workers) < 16 and (line := claim(db, kinds)):
+            readers = broker.connections() if broker else None
+            if len(workers) < 16 and (line := claim(db, kinds, readers=readers)):
                 thread = Thread(target=run, args=(settings, line, broker, bank), daemon=True)
                 thread.start()
                 workers.append(thread)
             else:
-                sleep(3)
+                stop.wait(3)
+
+
+@contextmanager
+def embedded(settings, *, broker=None, bank=None):
+    """Run the queue consumer for the lifetime of the physical card service."""
+    stop = Event()
+
+    def supervise():
+        while not stop.is_set():
+            try:
+                serve(settings, broker, bank, stop=stop)
+            except (psycopg.Error, SchemaError):
+                logging.getLogger(__name__).warning('VoWiFi worker lost database access. Check the database and schema.')
+                stop.wait(10)
+
+    Thread(target=supervise, name='vowifi-pcsc' if broker else 'vowifi-bank', daemon=True).start()
+    try:
+        yield
+    finally:
+        stop.set()
 
 
 if __name__ == '__main__':

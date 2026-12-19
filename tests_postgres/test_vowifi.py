@@ -2,7 +2,7 @@
 from unittest.mock import patch
 from uuid import uuid4
 
-from goipcontrol import vowifi_worker as worker
+from goipcontrol import remote_sim_registration, simbank_observations, vowifi_worker as worker
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.network_store import identity_stamp
@@ -44,6 +44,46 @@ class Lines(SimFixture):
         generation = self.page()['items'][0]['generation']
         return self.post('vowifi-lines', dict(action=action, id=self.ident, generation=generation, **extra),
                          status=status)
+
+    def test_inventory_across_banks_and_softsim_without_a_slot_list(self):
+        soft_id = self.post('software-sims', soft.SoftSimTests.payload(self))['id']
+        self.assertNotIn(soft_id, {card['id'] for card in self.page()['cards']})
+        soft.SoftSimTests.activate(self, soft_id)
+        expected = {self.sim_id: 'simbank · Slot 1', soft_id: None}
+        for base in (1, 23):
+            name = f'Bank {base}'
+            bank = self.post('devices', {'name': name, 'kind': 'simbank', 'capacity': 32,
+                                         'group_id': self.group})['id']
+            with Connection(self.settings) as db, db.write_transaction():
+                remote_sim_registration.configure(db, dict(id=bank, kind='simbank'), bytes(32),
+                                                  dict(base_id=base, secret='fixture', source_ip='127.0.0.1'))
+                for ordinal in (1, 32):
+                    wire = base * 100 + ordinal
+                    slot = db.execute(
+                        "INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi) "
+                        "SELECT sl.id,c.generation,'127.0.0.1',?,'present','on',? FROM slots sl "
+                        "JOIN remote_sim_credentials c USING(device_id,ordinal) WHERE c.role=1 AND c.wire_id=? "
+                        "RETURNING slot_id", (str(wire), f'00101{wire:010d}', wire),
+                    ).fetchone()['slot_id']
+                    simbank_observations.reconcile_card(db, slot)
+                    sim = db.execute('SELECT id FROM sims WHERE slot_id=?', (slot,)).fetchone()['id']
+                    expected[sim] = f'{name} · Slot {wire}'
+            self.assertEqual({card['id']: card['source_label'] for card in self.page()['cards']}, expected)
+        self.action('assign', sim_id=sim)
+        line, = self.page()['items']
+        self.assertEqual((line['state'], line['source_label'], line['available']), ('idle', 'Bank 23 · Slot 2332', True))
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            self.action('register')
+            job = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual(job['card']['wire_id'], 2332)
+            db.execute("UPDATE simbank_native_slots SET imsi='001019999999999' WHERE slot_id=?", (slot,))
+        self.assertFalse(self.page()['items'][0]['available'])
+        self.assertRaises(Interrupted, worker.checkpoint, self.settings, job, 'card')
+        worker.finish(self.settings, job, 'failed', 'Test complete.')
+        self.action('release')
+        self.assertNotIn(sim, {card['id'] for card in self.page()['cards']})
+        self.action('assign', sim_id=sim, status=409)
 
     def test_bank_exclusivity_and_permissions(self):
         self.assertEqual(self.page()['cards'][0]['kind'], 'dbl_sim_bank')

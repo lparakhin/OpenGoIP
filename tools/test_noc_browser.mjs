@@ -227,9 +227,14 @@ try {
   await page.locator('#wifi-form button.primary').click();
   await page.getByText('Wi-Fi test line',{exact:true}).waitFor();
   await page.locator('[data-wifi="assign"]').click();
-  await page.locator('#wifi-form').waitFor();
-  await page.keyboard.press('Escape');
+  const bankCard='SIM Bank · Fixture bank · Slot 2';
+  await page.getByLabel('Available SIM').selectOption({label:bankCard+' · Free card'});
+  await page.locator('#wifi-form button.primary').click();
+  await page.getByText(bankCard,{exact:true}).waitFor();
+  assert.ok(await page.locator('[data-wifi="register"]').isDisabled());
   await capture('vowifi');
+  await page.locator('[data-wifi="release"]').click();
+  await page.locator('#wifi-form button.primary').click();
   await page.locator('[data-wifi="delete"]').click();
   await page.locator('#wifi-form button.primary').click();
   await page.getByText('No VoWiFi lines',{exact:true}).waitFor();

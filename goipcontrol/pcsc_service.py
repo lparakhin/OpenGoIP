@@ -153,6 +153,10 @@ class Broker:
                     except psycopg.OperationalError:
                         LOGGER.warning('PC/SC disconnect status will expire after its heartbeat timeout')
 
+    def connections(self):
+        with self._lock:
+            return {(agent, peer.epoch) for agent, peer in self._peers.items() if not peer.closed.is_set()}
+
     def node(self, grant):
         with self._lock:
             peer = self._peers.get(grant.agent)
@@ -299,7 +303,8 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest='action', required=True)
     listen = commands.add_parser('serve')
-    listen.add_argument('--vowifi', action='store_true', help='Enable IMS for identified readers on this broker')
+    # Accept the former opt-in on existing broker installations.
+    listen.add_argument('--vowifi', action='store_true', help=argparse.SUPPRESS)
     for field in ('ca', 'certificate', 'key'):
         listen.add_argument(f'--{field}', required=True)
     listen.add_argument('--host', default='127.0.0.1')
@@ -323,10 +328,9 @@ def main():
             tls = context(server=True, ca=args.ca, certificate=args.certificate, key=args.key)
             with socket.create_server((args.host, args.port)) as listener:
                 broker = Broker(settings)
-                if args.vowifi:
-                    from . import vowifi_worker
-                    Thread(target=vowifi_worker.serve, args=(settings, broker), daemon=True).start()
-                serve(listener, tls, broker, capacity=32)
+                from . import vowifi_worker
+                with vowifi_worker.embedded(settings, broker=broker):
+                    serve(listener, tls, broker, capacity=32)
         elif args.action == 'enroll':
             fingerprint = sha256(ssl.PEM_cert_to_DER_cert(args.certificate.read_text())).hexdigest()
             store.enroll(args.agent, args.group, fingerprint)
