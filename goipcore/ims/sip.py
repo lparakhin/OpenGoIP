@@ -15,6 +15,9 @@ from .diagnostics import Trace
 from .esp import Esp
 from .uicc import Resync
 
+COMPACT = {'v': 'via', 'f': 'from', 't': 'to', 'i': 'call-id', 'm': 'contact',
+           'l': 'content-length', 'c': 'content-type'}
+
 
 def parse(data):
     block, delimiter, body = data.partition(b'\r\n\r\n')
@@ -25,8 +28,16 @@ def parse(data):
         name, sep, value = line.partition(':')
         require(sep and re.fullmatch('[a-zA-Z0-9-]+', name.strip()) and all(ord(c) >= 32 or c == '\t' for c in value))
         key = name.strip().lower()
-        headers.setdefault(key, []).append(value.strip())
-    require(int(get(headers, 'content-length', str(len(body)))) == len(body))
+        headers.setdefault(COMPACT.get(key, key), []).append(value.strip())
+    # RFC 3261 section 18.3. One UDP datagram contains one message. Discard excess octets.
+    if 'content-length' in headers:
+        raw = get(headers, 'content-length')
+        require(re.fullmatch('[0-9]+', raw))
+        digits = raw.lstrip('0') or '0'
+        require(len(digits) <= len(str(len(body))))
+        length = int(digits)
+        require(length <= len(body), 'Truncated SIP datagram.')
+        body = body[:length]
     return lines[0], headers, body
 
 

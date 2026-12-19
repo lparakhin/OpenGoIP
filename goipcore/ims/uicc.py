@@ -28,8 +28,10 @@ class Profile:
     def host(self):
         return f'epdg.epc.{self.plmn}.pub.3gppnetwork.org'
 
-    def identity(self, prime=False):
-        return ('6' if prime else '0') + self.imsi + '@nai.epc.' + self.plmn + '.3gppnetwork.org'
+    def identity(self, prime=False, *, bare=False, wlan=False):
+        prefix = '' if bare else ('6' if prime else '0')
+        realm = 'wlan' if wlan else 'nai.epc'
+        return f'{prefix}{self.imsi}@{realm}.{self.plmn}.3gppnetwork.org'
 
 
 @dataclass(frozen=True, repr=False)

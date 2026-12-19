@@ -22,6 +22,7 @@ from . import ProtocolError, require
 from .diagnostics import Trace, notify_label
 from .eap import Peer, expand
 from .esp import Esp, Packets, cbc
+from .initial_auth import AUTO
 from .key_exchange import GROUPS, KeyExchange
 
 SA, KE, IDI, IDR, CERT, CERTREQ, AUTH, NONCE, NOTIFY, DELETE = range(33, 43)
@@ -31,6 +32,8 @@ INIT, IKE_AUTH, CREATE_CHILD_SA, INFO = 34, 35, 36, 37
 IKE = ((12, 128, 12, 5), (12, 128, 2, 2))
 CHILD = ((20, 128, 0), (20, 256, 0), (12, 128, 12), (12, 256, 12), (12, 128, 2))
 ANY = bytes.fromhex('01000000070000100000ffff00000000ffffffff')
+# Match step18 tsAnyV4 on the initial request only, including its reserved octets.
+STEP18_ANY = bytes.fromhex('01000014') + ANY[4:]
 EMPTY = bytes(4)
 
 
@@ -103,6 +106,17 @@ def offers(spi=b''):
                     for i, suite in enumerate(suites, 1))
 
 
+def initial_request(profile, incoming, variant):
+    """Mirror step18 establishEapAndChild, including the final CP request."""
+    items = [(IDI, b'\x03\0\0\0' + variant.identity(profile))]
+    if variant.idr:
+        items.append((IDR, b'\x02\0\0\0ims'))
+    if variant.certreq:
+        items.append((CERTREQ, b'\x04'))
+    cp = b'\x01\0\0\0' + b''.join(pack('!HH', n, 0) for n in (1, 3, 20, 21))
+    return items + [(SA, offers(incoming.to_bytes(4))), (TSI, STEP18_ANY), (TSR, STEP18_ANY), (CP, cp)]
+
+
 def proposals(body):
     """Parse proposal boundaries before considering any transform alternatives."""
     while body:
@@ -163,6 +177,14 @@ def notify(kind, data=b''):
     return NOTIFY, pack('!HH', 0, kind) + data
 
 
+class FatalIkeAuth(ProtocolError):
+    """RFC 7296 section 2.21.2 ends the SA without a separate DELETE."""
+
+
+class ProfileRejected(FatalIkeAuth):
+    """An explicit rejection of request 1 before any EAP exchange."""
+
+
 def notices(items, trace, stage):
     # Preserve all Notify codes in a reply even if the first one ends the exchange.
     decoded = []
@@ -171,12 +193,16 @@ def notices(items, trace, stage):
         kind = int.from_bytes(body[2:4])
         trace.notify(stage, kind)
         decoded.append((kind, body[4+body[1]:]))
+    fatal_auth = stage == 'IKE_AUTH' and any(code in (1, 7, 24) for code, _ in decoded)
     for kind, _ in decoded:
-        if kind < 16384 or kind == 41101:
+        if kind < 16384 or kind in (41041, 41101):
             reason = {41101: 'The operator requires a device identity. Virtual lines cannot supply it.',
+                      41041: 'The operator requested a delay before another connection.',
+                      7: 'The ePDG reported a message format or policy error. Notify 7 does not identify a field.',
                       24: 'The ePDG rejected authentication.',
                       14: 'No common IKEv2 or IPsec proposal.'}.get(kind, 'The ePDG rejected the IMS tunnel request.')
-            raise ProtocolError(f'{reason} {stage} {notify_label(kind)}.')
+            error = FatalIkeAuth if fatal_auth else ProtocolError
+            raise error(f'{reason} {stage} {notify_label(kind)}.')
     return decoded
 
 
@@ -466,11 +492,19 @@ class Ike:
         self.link.natt()
         self.trace.natt(self.link.local[1])
 
+    def check_initial_eap(self, items):
+        response = one(items, EAP)
+        if len(response) == 4 and response[0] == 4 and response[2:] == b'\0\4':
+            self.keys = None
+            self.trace.eap(4)
+            self.trace.event('first_auth_rejected')
+            raise ProfileRejected('The ePDG returned EAP Failure before the first AKA challenge.')
+
     def exchange(self, items):
         mid = self.outgoing
         self.outgoing += 1
         request = self.keys.protect(0, IKE_AUTH, 8, mid, items)
-        self.trace.auth(mid)
+        self.trace.auth(mid, payloads=[kind for kind, _ in items] if mid == 1 else ())
         reply = self.link.request(request)
         fragments = {}
         while True:
@@ -482,22 +516,34 @@ class Ike:
                 raise
             if items is not None:
                 self.trace.auth(mid, reply=True)
-                notices(items, self.trace, 'IKE_AUTH')
+                try:
+                    notices(items, self.trace, 'IKE_AUTH')
+                except FatalIkeAuth as error:
+                    self.keys = None
+                    if mid == 1:
+                        self.trace.event('first_auth_rejected')
+                        # Do not retry an ambiguous reply, a challenge, a backoff or an access denial.
+                        if set(items) == {NOTIFY} and items[NOTIFY] in ([notify(7)[1]], [notify(24)[1]]):
+                            raise ProfileRejected(str(error)) from None
+                    raise
+                if mid == 1 and set(items) == {EAP}:
+                    self.check_initial_eap(items)
                 return items
             reply = self.link.response(request)
 
-    def connect(self, profile, card, stage):
+    def connect(self, profile, card, stage, variant=AUTO[0]):
         self.initialize()
         incoming = randbelow(2**32-256)+256
-        identity = b'\x03\0\0\0' + profile.identity().encode()
-        cp = b'\x01\0\0\0' + b''.join(pack('!HH', n, 0) for n in (1, 3, 20))
-        reply = self.exchange([(IDI, identity), (IDR, b'\x02\0\0\0ims'), (CERTREQ, b'\x04'),
-                               (SA, offers(incoming.to_bytes(4))), (TSI, ANY), (TSR, ANY), (CP, cp)])
+        request = initial_request(profile, incoming, variant)
+        identity = request[0][1]
+        reply = self.exchange(request)
         signed = self.keys.signed(1, self.response, one(reply, IDR))
         verify_gateway(reply, signed, profile.host, self.ca_dir, self.trace)
         self.trace.event('verified')
+        if set(reply) == {IDR, CERT, AUTH, EAP}:
+            self.check_initial_eap(reply)
         stage('aka')
-        peer = Peer(profile, card, self.trace)
+        peer = Peer(profile, card, self.trace, initial_identity=identity[4:], wlan=variant.wlan)
         for _ in range(10):
             request = one(reply, EAP)
             if request:

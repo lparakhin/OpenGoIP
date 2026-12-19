@@ -1,5 +1,7 @@
 # Development stage status
 
+The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) uses nine step18 profiles for initial IKE_AUTH. The [IMS log](VOWIFI_EN.md#ims-log) identifies each profile and the selected profile after SIP registration. Tests cover the first request, early rejection and folded SIP responses. Live operator acceptance remains open.
+
 The [IMS worker](VOWIFI_EN.md#protocol-scope-and-acceptance) answers ePDG requests to rekey the IKE SA and the ESP Child SA. It supports ECP groups 19 and 20, MODP group 14 and optional CA certificates for each home PLMN. The installer warns if the SoftSIM worker is inactive. Live operator acceptance remains open.
 
 Schema 68 keeps all [IMS log](VOWIFI_EN.md#ims-log) events until SIM release by default. Administrators can enable daily cleanup by age. HTTPS administrators can inspect registration stages, verification results, IKEv2 Notify codes and SIP responses. **VoWiFi lines** shows 100 events per page and provides a complete TXT download. The upgrade keeps all events that schema 67 retained.
