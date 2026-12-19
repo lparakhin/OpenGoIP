@@ -1,5 +1,7 @@
 # Development stage status
 
+The [VoWiFi worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) stores the last successful Auto profile for each home ePDG in PostgreSQL. Migration 074 uses prior successful runs when their logs are available.
+
 The [IMS registration event subscription](VOWIFI_EN.md#check-the-registration-event-subscription) uses the network SIP identity when available. It requests 600000 seconds independently of the REGISTER lifetime. A field log confirmed protected UDP registration. Operator acceptance of the updated SUBSCRIBE remains open.
 
 The [IMS log](VOWIFI_EN.md#check-the-protected-register-response) now identifies the protected REGISTER transport, response matching and discarded packets. The client can initiate a TCP connection inside the ePDG tunnel for a large request. Synthetic UDP and TCP tests cover the Step18 port combinations. Operator acceptance remains open.

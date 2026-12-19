@@ -1,5 +1,9 @@
 # Development progress
 
+## Keep the confirmed IKE profile for each home ePDG
+
+SIM-04, SIM-06, SIM-07 and SSIM-07. [Migration 074](../goipcontrol/migrations/074_vowifi_epdg_profiles.sql) restores confirmed choices from complete prior runs. All [workers](../goipcontrol/vowifi_worker.py) use the saved profile first. The [stage report](stage_reports/15_RESULT_EN.md#keep-the-confirmed-ike-profile-for-each-home-epdg) records the commands, evidence and results for 70 PostgreSQL tests, 313 application tests and 60 analysis tests. Live verification after a restart remains open.
+
 ## Select the public identity for IMS registration events
 
 SIM-04, SIM-06, SIM-07 and SSIM-07. The [registrar](../goipcore/ims/sip.py) uses the network SIP identity for SUBSCRIBE and requests 600000 seconds. The [IMS log](VOWIFI_EN.md#check-the-registration-event-subscription) identifies the source without the address. The [stage report](stage_reports/15_RESULT_EN.md#select-the-public-identity-for-ims-registration-events) records the Step18 and TS 24.229 checks, commands and test evidence.

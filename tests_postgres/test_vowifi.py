@@ -25,6 +25,36 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_73_seeds_only_the_last_confirmed_profile_per_epdg(self):
+        migrate(self.settings, target=73)
+        other = 'epdg.epc.mnc099.mcc999.pub.3gppnetwork.org'
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO vowifi_lines(id,name) VALUES('old','Line')")
+            events = [(1, 'DNS', f'Resolve {PROFILE.host}.'),
+                      (1, 'SIP', 'REGISTER returned SIP 200.'),
+                      (1, 'IMS', 'Selected profile · legacy.'),
+                      (2, 'DNS', f'Resolve {PROFILE.host}.'),
+                      (2, 'DNS', f'Resolve {PROFILE.host}.'),
+                      (2, 'SIP', 'REGISTER returned SIP 200.'),
+                      (2, 'IMS', 'Selected profile · epcNoCert.'),
+                      (2, 'SIP', 'SUBSCRIBE returned SIP 403.'),
+                      (3, 'DNS', f'Resolve {other}.'),
+                      (3, 'SIP', 'REGISTER returned SIP 200.'),
+                      (4, 'IMS', 'Selected profile · legacy.'),
+                      (5, 'DNS', f'Resolve {PROFILE.host}.'),
+                      (5, 'SIP', 'REGISTER returned SIP 403.'),
+                      (5, 'IMS', 'Selected profile · legacy.')]
+            for seq, (attempt, stage, detail) in enumerate(events, 1):
+                db.execute("INSERT INTO vowifi_ims_events(line_id,seq,at,attempt,stage,detail) "
+                           "VALUES('old',?,now()+? * interval '1 second',?,?,?)",
+                           (seq, seq, attempt, stage, detail))
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(worker.saved_profile(db, PROFILE.host)['profile'], 'epcNoCert')
+            self.assertIsNone(worker.saved_profile(db, other))
+            self.assertEqual(db.execute('SELECT state FROM vowifi_lines').fetchone()['state'], 'idle')
+
     def test_from_71_keeps_failed_registration_and_adds_live_evidence(self):
         migrate(self.settings, target=71)
         saved = '001010000000801'
@@ -94,7 +124,6 @@ class Upgrade(PostgresCase):
 class Lines(SimFixture):
     def setUp(self):
         super().setUp()
-        self.enterContext(patch.object(worker, 'PROFILES', worker.ProfileCache()))
         self.settings = self.settings.model_copy(update={'softsim_wrapping_key': soft.WRAPPING})
         self.app = create_app(self.settings)
         self.http = self.client()
@@ -544,7 +573,8 @@ class Lines(SimFixture):
     def test_confirmed_delete_recovers_with_fresh_challenges_and_limits_flapping(self):
         session = self.start()
         variant = ike.AUTO[1]
-        worker.PROFILES.confirmed(PROFILE.host, variant)
+        with Connection(self.settings) as db:
+            worker.save_profile(db, PROFILE.host, variant)
         first, second = Network(self, variant=variant), Network(self, variant=variant)
         second.tunnel_vector, second.registration_vector = vector2(2), vector2(3)
         self.close_registered_tunnel(first)
@@ -855,6 +885,8 @@ class Lines(SimFixture):
         self.simulate(session, network)
         line = self.page()['items'][0]
         self.assertEqual((line['state'], line['reason']), ('failed', 'IMS REGISTER returned SIP 403.'))
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.saved_profile(db, PROFILE.host))
         self.assertIn('REGISTER returned SIP 403.', str(self.log()))
         self.assertEqual(network.requests, ['REGISTER', 'REGISTER'])
         self.assertTrue(network.closed)
@@ -916,7 +948,8 @@ class Lines(SimFixture):
         self.assertEqual(access.call_count, 2)
         self.assertNotEqual(network.req[:8], second.req[:8])
         self.assertEqual(self.page()['items'][0]['state'], 'idle')
-        self.assertEqual(worker.PROFILES.order(PROFILE.host)[0], second.variant)
+        with Connection(self.settings) as db:
+            self.assertEqual(worker.saved_profile(db, PROFILE.host)['profile'], second.variant.name)
         report = self.download()
         self.assertLess(report.index('INVALID_KE_PAYLOAD'), report.index('DH group 14'))
         self.assertLess(report.index('IDi, IDr, CERTREQ, SA, TSi, TSr, CP'), report.index('INVALID_SYNTAX'))
@@ -981,7 +1014,8 @@ class Lines(SimFixture):
         with patch.object(worker, 'Access', side_effect=networks) as access:
             worker.run(self.settings, session.line, None, None)
         self.assertEqual(access.call_count, 3)
-        self.assertEqual(worker.PROFILES.order(PROFILE.host)[0], third.variant)
+        with Connection(self.settings) as db:
+            self.assertEqual(worker.saved_profile(db, PROFILE.host)['profile'], third.variant.name)
         self.assertEqual(third.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
         start, headers = third.subscription_request
         self.assertEqual(start, 'SUBSCRIBE sip:lab-subscriber@ims.example.test SIP/2.0')
@@ -1054,19 +1088,46 @@ class Lines(SimFixture):
 
     def test_auto_stops_after_each_variant_once_before_card_authentication(self):
         session = self.start()
-        worker.PROFILES.confirmed(PROFILE.host, ike.AUTO[-1])
-        order = worker.PROFILES.order(PROFILE.host)
+        with Connection(self.settings) as db:
+            worker.save_profile(db, PROFILE.host, ike.AUTO[-1])
+        order = (ike.AUTO[-1],) + ike.AUTO[:-1]
         with patch.object(worker, 'Access', return_value=Network(self)) as access, \
                 patch.object(ike.Ike, 'connect', side_effect=ike.ProfileRejected('Rejected.')) as connect:
             worker.run(self.settings, session.line, None, None)
         self.assertEqual([call.args[-1] for call in connect.call_args_list], list(order))
         self.assertEqual(access.call_count, 9)
-        self.assertEqual(worker.PROFILES.order(PROFILE.host), ike.AUTO)
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.saved_profile(db, PROFILE.host))
         self.assertEqual(self.page()['items'][0]['state'], 'failed')
         report = self.download()
         self.assertNotIn('AUTHENTICATE returned', report)
         self.assertEqual(report.count('Auto will try the next profile'), 8)
+        self.assertIn('The ePDG rejected the saved profile.', report)
         self.assertIn('Auto stopped. The ePDG rejected all initial profiles.', report)
+
+    def test_new_worker_prefers_the_saved_profile_and_a_timeout_keeps_it(self):
+        session = self.start()
+        with Connection(self.settings) as db:
+            saved = worker.save_profile(db, PROFILE.host, ike.AUTO[2])
+            self.assertIsNone(worker.saved_profile(db, 'epdg.epc.mnc099.mcc999.pub.3gppnetwork.org'))
+        with patch.object(worker, 'Access', return_value=Network(self)), \
+                patch.object(ike.Ike, 'connect', side_effect=TimeoutError()) as exchange:
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(exchange.call_count, 1)
+        self.assertEqual(exchange.call_args.args[-1], ike.AUTO[2])
+        log = self.download()
+        self.assertIn('Try the saved profile for this ePDG first.', log)
+        self.assertIn('Auto profile 1/9 · epcNoCert', log)
+        with Connection(self.settings) as db:
+            self.assertEqual(worker.saved_profile(db, PROFILE.host), saved)
+
+    def test_late_rejection_does_not_remove_a_newer_success_on_another_line(self):
+        with Connection(self.settings) as db, Connection(self.settings) as other:
+            old = worker.save_profile(db, PROFILE.host, ike.AUTO[2])
+            for variant in (ike.AUTO[2], ike.AUTO[5]):
+                current = worker.save_profile(other, PROFILE.host, variant)
+                worker.forget_profile(db, PROFILE.host, old)
+                self.assertEqual(worker.saved_profile(db, PROFILE.host), current)
 
     def test_auto_does_not_change_profile_on_timeout(self):
         session = self.start()
