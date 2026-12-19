@@ -2472,6 +2472,7 @@ class M26ProfileUpgradeTests(PostgresCase):
         for profile in (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH):
             expected[profile].append('toolkit.probe')
         expected['native-line-restart'] = ['line.restart']
+        expected['native-slot-restart'] = ['slot.restart']
         migrate(self.settings)
         self.assertEqual(capabilities(), expected)
 

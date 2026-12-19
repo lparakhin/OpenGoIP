@@ -2,6 +2,20 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restart one SIM Bank slot
+
+In the [Scheduler 1.21 archive](../../research/original_software/smb_scheduler_install-v1.21.tar.gz), `en/all_sim.php` lines 321–322 request `MACHINE_REBOOT` with `TYPE_SIM`. The [machine_reboot function](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler/functions/0804ff77_machine_reboot.c) divides the client ID by 100 to select the bank and sends C60. The slot controls in `en/all_sim.php` lines 199–209 change the enable state. Neither action supplies a single card reset.
+
+The [SMBT32 receiver](../../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L56-L58) handles A50 on the slot connection and calls [handle_simrst](../../research/firmware_analysis/results/smb_sim/annotated/0000b058_FUN_0000b058.c). The [slot worker](../../goipcontrol/slot_restart.py) uses the exclusive Remote SIM reader shared with VoWiFi. It sends one A50 and waits up to eight seconds for a valid ATR. A heartbeat or a response from another slot cannot confirm the reset. The operation has no APDU input and no automatic retry.
+
+| Requirement | Evidence and verification |
+|---|---|
+| INV-03, IAM-01, OPS-01 | [Migration 070](../../goipcontrol/migrations/070_slot_restart.sql) and [PostgreSQL tests](../../tests_postgres/test_slot_restart.py). With `tests_postgres` on the Python path, `python -m unittest -v test_slot_restart test_line_restart test_foundation` covers the upgrade, administrator confirmation, idempotency, job status and stale requests. |
+| SIM-04, SIM-07 | The slot tests use two local connections on plain TCP and TCP with RC4. They check the target wire ID, a bad ATR, connection changes, active assignments and a failed IMS registration. `python -m unittest -v test_vowifi_bank` checks the T=0 reader. |
+| UI-02 | `npm run test:browser` checked each row, cancellation, the selected slot URL and the result dialog in Chromium. `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` checked both portals. See the [operator procedure](../NATIVE_DEPLOYMENT_EN.md#restart-one-sim-bank-slot). |
+
+These are local checks. A physical SMBT32 test must still verify card startup and continuity on the other slots.
+
 ## Restart one GoIP modem
 
 The Scheduler 1.21 function [module_reboot](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler/functions/0805006a_module_reboot.c) selects the module by ID and sends command 61 with auxiliary value zero. See the [control frame contract](../SIM_COMMAND_CONTRACTS_EN.md) and [SMS Server exchange](../STATIC_RESEARCH_COMPLETION_EN.md). The [worker](../../goipcontrol/line_restart.py) uses the authenticated Remote SIM endpoint if available. Otherwise it can select the unique SMS Server endpoint for that line before dispatch. It never switches paths after dispatch.

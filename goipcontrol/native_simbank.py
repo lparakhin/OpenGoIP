@@ -4,6 +4,12 @@ from . import card_diagnostics, simbank_observations as cards
 
 
 IDENTITIES = {76: ('imsi', cards.IMSI), 77: ('iccid', cards.ICCID)}
+SMBT32 = (
+    "SELECT 1 FROM devices d LEFT JOIN device_setup s ON s.device_id=d.id WHERE d.id=? AND ("
+    "s.profile='smbt32' OR upper(d.model) IN ('SMBT32','SMB32TVS') "
+    "OR starts_with(upper(d.firmware),'SMBT32-') "
+    "OR upper(COALESCE(NULLIF(d.serial,''),d.name)) ~ '^SMB32TVS[0-9]+$')"
+)
 LIVE_SLOT_JOINS = (
     "LEFT JOIN remote_sim_credentials n ON n.device_id=p.device_id AND n.ordinal=p.ordinal "
     "AND n.role=1 AND n.transport IN ('tcp','tcp_rc4') "
@@ -32,6 +38,8 @@ ASSIGNMENT_AVAILABILITY = (
     'SELECT s.id,p.id AS slot_id,'
     "COALESCE(p.id IS NOT NULL AND o.presence IS DISTINCT FROM 'absent' AND s.enabled=1 "
     "AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
+    "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind='slot.restart' AND j.target_id=p.id "
+    "AND j.status IN ('queued','claimed','dispatching')) "
     "AND NOT COALESCE(o.iccid<>NULLIF(s.iccid,''),FALSE) "
     "AND NOT COALESCE(o.imsi<>NULLIF(s.imsi,''),FALSE) "
     "AND NOT COALESCE(ns.iccid<>NULLIF(s.iccid,''),FALSE) "

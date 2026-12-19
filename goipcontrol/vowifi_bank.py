@@ -82,18 +82,23 @@ class Slot:
         if not self.session.send(frame.encode()):
             raise Interrupted()
 
+    async def reserve(self):
+        async with self.relay.lock:
+            s = self.relay.sessions.get((wire.BANK, self.card['wire_id']))
+            if (not s or s.connection_id != self.card['connection_id'] or s.generation != self.card['slot_generation']
+                    or s.connection_id in self.relay.routes or s.vowifi or s.bank_update
+                    or s.bank_requires_registration or s.writer.is_closing()
+                    or s.mode not in ('tcp', 'tcp_rc4')):
+                raise Unavailable('The SIM Bank slot is offline or busy.')
+            self.session = s
+            s.vowifi = self
+
     async def exchange(self, apdu):
         if apdu is None:
-            async with self.relay.lock:
-                s = self.relay.sessions.get((wire.BANK, self.card['wire_id']))
-                if (not s or s.connection_id != self.card['connection_id'] or s.generation != self.card['slot_generation']
-                        or s.connection_id in self.relay.routes or s.vowifi or s.bank_update
-                        or s.bank_requires_registration or s.writer.is_closing()
-                        or s.mode not in ('tcp', 'tcp_rc4')):
-                    raise Unavailable('The SIM Bank slot is offline or busy.')
-                self.session = s
-                s.vowifi = self
-                s.bank_reset_dispatched = True
+            await self.reserve()
+        return await self.exchange_reserved(apdu, require_t0=True)
+
+    async def exchange_reserved(self, apdu, *, require_t0):
         if self.pending or not self.reply.empty() or not self.valid():
             raise Interrupted()
         self.pending = True
@@ -101,9 +106,10 @@ class Slot:
         try:
             async with asyncio.timeout(8):
                 if self.resetting:
+                    self.session.bank_reset_dispatched = True
                     self.send(50)
                     atr = ATR.parse(await self.reply.get())
-                    if 0 not in atr.protocols:
+                    if require_t0 and 0 not in atr.protocols:
                         raise Unavailable('This slot needs a T=0 USIM.')
                     result = atr.raw
                 else:

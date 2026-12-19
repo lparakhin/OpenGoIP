@@ -1,5 +1,9 @@
 # Development progress
 
+## Restart one SIM Bank slot
+
+INV-03, SIM-04, SIM-07, IAM-01, OPS-01 and UI-02. An administrator can [reset one idle SMBT32 card](NATIVE_DEPLOYMENT_EN.md#restart-one-sim-bank-slot) from **SIM Bank slots**. Migration 070 adds the slot job profile. The [stage report](stage_reports/15_RESULT_EN.md#restart-one-sim-bank-slot) links the Scheduler and firmware evidence. Local tests check two simultaneous slot connections, the card response and VoWiFi ownership. Hardware verification remains open.
+
 ## Restart one GoIP modem
 
 INV-02, INV-03, IAM-01, OPS-01, SIM-08 and UI-02. **GoIP lines** has an administrator action to [restart the selected modem](NATIVE_DEPLOYMENT_EN.md#restart-one-goip-modem). Migration 069 keeps the existing SIM assignment and hardware profile. PostgreSQL, protocol and Chromium tests cover line selection, confirmation and the result. The [stage report](stage_reports/15_RESULT_EN.md#restart-one-goip-modem) lists the evidence and commands. Physical gateway tests remain open.
