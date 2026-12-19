@@ -12,11 +12,12 @@ from goipcontrol.device_connections import prune, prune_ims_history
 from goipcontrol.network_store import identity_stamp
 from goipcontrol.vowifi import log_snapshot, log_text, registration_card
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
-from goipcore.ims import ike
+from goipcore.ims import ike, sip
 from goipcore.ims.uicc import USIM, Uicc
 from goipcore.softsim import bcd, imsi_file
 from tests.test_ims import Network, PROFILE, vector2
 from tests.test_ims_rekey import delete
+from tests.test_ims_sip import TcpPeer
 from tests.test_softsim import AUTH_COMMAND, AUTN, CK, IK, KEY, OPC, RAND, RES
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
@@ -858,6 +859,23 @@ class Lines(SimFixture):
         self.assertEqual(network.requests, ['REGISTER', 'REGISTER'])
         self.assertTrue(network.closed)
 
+    def test_protected_tcp_response_and_status_survive_log_export(self):
+        session = self.start()
+        network = TcpPeer(self)
+        network.reject = True
+        network.ealg = 'null'
+        self.simulate(session, network)
+        line = self.page()['items'][0]
+        self.assertEqual((line['state'], line['reason']), ('failed', 'IMS REGISTER returned SIP 403.'))
+        self.assertEqual(network.syns, 1)
+        self.assertEqual(network.requests, ['REGISTER', 'REGISTER'])
+        for log in (self.download(), str(self.log())):
+            for entry in ('Protected TCP', 'Received SYN-ACK', 'Provisional SIP 100', 'REGISTER returned SIP 403.'):
+                self.assertIn(entry, log)
+            self.assertNotIn(network.nonce, log)
+            self.assertNotIn(PROFILE.impi, log)
+            self.assertNotIn('Authorization:', log)
+
     def test_expired_session_is_never_replayed(self):
         s = self.start()
         with Connection(self.settings) as db:
@@ -939,7 +957,17 @@ class Lines(SimFixture):
         session = self.start()
         networks = self.third_profile_peers()
         third = networks[2]
+        third.ealg = 'null'
         original = third.receive_esp
+
+        def replies(reply):
+            # A network packet is not necessarily a SIP reply. Never include these bytes in TXT.
+            third.pending.extend(third.packets.send(b'private-data', 6101, third.port, third.tx))
+            third.pending.extend(third.packets.send(sip.serialize(['SIP/2.0 100 Trying', *reply[1:]]),
+                                                   6101, third.port, third.tx))
+            third.pending.extend(third.packets.send(sip.serialize(reply), 6102, third.client, third.alternate))
+
+        third.protected_reply = replies
 
         def receive(until):
             if third.pending:
@@ -958,10 +986,14 @@ class Lines(SimFixture):
         log = self.download()
         markers = ('INVALID_SYNTAX', 'Response payload types · None', 'Auto profile 3/9 · epcNoCert',
                    'Response payload types · IDr, EAP', 'INTEROP_DEFERRED_EAP_MSK', 'AUTHENTICATE returned',
-                   'Accepted EAP Success.', 'Verified final authentication.', 'REGISTER')
+                   'Accepted EAP Success.', 'Verified final authentication.', 'REGISTER returned SIP 401.',
+                   'null encryption', 'REGISTER CSeq 2 · Protected UDP', 'Missing SIP header terminator.',
+                   'Provisional SIP 100', 'spi-c · UDP', 'REGISTER returned SIP 200.', '1 ignored')
         offsets = [log.index(marker) for marker in markers]
         self.assertEqual(offsets, sorted(offsets))
         self.assertNotIn(third.msk.hex(), log.lower())
+        self.assertNotIn('private-data', log)
+        self.assertNotIn(third.nonce, log)
 
     def test_strict_registration_explains_the_third_profile_stop(self):
         self.settings = self.settings.model_copy(update={'ims_responder_auth_mode': 'strict'})

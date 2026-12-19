@@ -1,4 +1,4 @@
-"""SIP REGISTER, 3GPP IPsec transport and registration events over IPv4/UDP."""
+"""SIP REGISTER, 3GPP IPsec transport and registration events over IPv4."""
 
 import base64
 import hashlib
@@ -8,37 +8,85 @@ from time import monotonic
 from urllib.request import parse_http_list, parse_keqv_list
 from xml.etree import ElementTree
 
-from cryptography.exceptions import InvalidTag
-
 from . import ProtocolError, require
-from .diagnostics import Trace
-from .esp import Esp
+from .diagnostics import RegisterTrace, Trace
+from .esp import Discard, Esp, check, parse_udp
+from .sip_tcp import ActiveFlow
 from .uicc import Resync
 
 COMPACT = {'v': 'via', 'f': 'from', 't': 'to', 'i': 'call-id', 'm': 'contact',
-           'l': 'content-length', 'c': 'content-type'}
+           'l': 'content-length', 'c': 'content-type', 'o': 'event'}
+TOKEN = r"[a-zA-Z0-9.!%*_+'~-]+"
+T1, T2 = 0.5, 4
+TIMER_F = 64 * T1
 
 
-def parse(data):
-    block, delimiter, body = data.partition(b'\r\n\r\n')
-    require(delimiter and len(block) <= 16384)
-    lines = re.sub(rb'\r\n[ \t]+', b' ', block).decode('utf-8').split('\r\n')
+def parse_head(block):
+    check(len(block) <= 16384, 'SIP headers exceed 16384 bytes.')
+    block = block.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+    try:
+        lines = re.sub(rb'\n[ \t]+', b' ', block).decode('utf-8').split('\n')
+    except UnicodeDecodeError:
+        raise Discard('Invalid UTF-8 in SIP headers.') from None
     headers = {}
     for line in lines[1:]:
         name, sep, value = line.partition(':')
-        require(sep and re.fullmatch('[a-zA-Z0-9-]+', name.strip()) and all(ord(c) >= 32 or c == '\t' for c in value))
+        check(sep and re.fullmatch(TOKEN, name.strip()) and all(ord(c) >= 32 or c == '\t' for c in value),
+              'Invalid SIP header syntax.')
         key = name.strip().lower()
         headers.setdefault(COMPACT.get(key, key), []).append(value.strip())
-    # RFC 3261 section 18.3. One UDP datagram contains one message. Discard excess octets.
-    if 'content-length' in headers:
-        raw = get(headers, 'content-length')
-        require(re.fullmatch('[0-9]+', raw))
-        digits = raw.lstrip('0') or '0'
-        require(len(digits) <= len(str(len(body))))
-        length = int(digits)
-        require(length <= len(body), 'Truncated SIP datagram.')
-        body = body[:length]
-    return lines[0], headers, body
+    return lines[0].strip(), headers
+
+
+def content_length(headers, default):
+    values = headers.get('content-length')
+    if not values:
+        return default
+    check(len(values) == 1 and re.fullmatch('[0-9]+', values[0]), 'Invalid or duplicate SIP Content-Length.')
+    digits = values[0].lstrip('0') or '0'
+    check(len(digits) <= 5 and int(digits) <= 32768, 'SIP body exceeds 32768 bytes.')
+    return int(digits)
+
+
+def parse(data):
+    # Normalize only the header. Content-Length counts the original body octets.
+    boundary = re.search(rb'\r\n\r\n|\n\n|\r\r', data)
+    check(boundary, 'Missing SIP header terminator.')
+    start, headers = parse_head(data[:boundary.start()])
+    body = data[boundary.end():]
+    length = content_length(headers, len(body))
+    check(length <= len(body), 'Truncated SIP datagram.')
+    return start, headers, body[:length]
+
+
+def stream_messages(stream):
+    """Split a contiguous SIP stream. Wait for a complete ping or message before consuming it."""
+    while stream:
+        if stream.startswith(b'\r\n'):
+            if stream in (b'\r\n', b'\r\n\r'):
+                return
+            size = 4 if stream.startswith(b'\r\n\r\n') else 2
+        else:
+            end = stream.find(b'\r\n\r\n')
+            if end < 0:
+                require(len(stream) <= 16387, 'IMS TCP SIP header too large.')
+                return
+            try:
+                _, headers = parse_head(bytes(stream[:end]))
+                check('content-length' in headers, 'Missing SIP Content-Length.')
+                size = end + 4 + content_length(headers, 0)
+            except Discard as error:
+                raise ProtocolError(f'IMS TCP framing stopped. {error}') from None
+            if len(stream) < size:
+                return
+        message = bytes(stream[:size])
+        del stream[:size]
+        yield message
+
+
+def is_stun(data):
+    return (len(data) >= 20 and not data[0] & 0xc0 and data[4:8] == b'\x21\x12\xa4\x42'
+            and len(data) >= 20 + int.from_bytes(data[2:4]))
 
 
 def get(headers, name, default=None):
@@ -107,47 +155,101 @@ class Security:
     def choose(self, headers):
         self.verify = ', '.join(headers.get('security-server', []))
         candidates = []
-        for mechanism in self.verify.lower().split(','):
+        for mechanism in parse_http_list(self.verify.lower()):
             name, *options = mechanism.strip().split(';')
-            if name != 'ipsec-3gpp':
+            if name.strip() != 'ipsec-3gpp':
                 continue
             fields = {}
             for option in options:
                 key, sep, value = option.strip().partition('=')
-                require(sep and key not in fields)
-                fields[key] = value
+                key = key.strip()
+                if sep:
+                    require(key not in fields, 'Duplicate Security-Server parameter.')
+                    fields[key] = value.strip().strip('"')
             if (fields.get('alg') == 'hmac-sha-1-96' and fields.get('ealg', 'null') in ('aes-cbc', 'null')
                     and fields.get('mod', 'trans') == 'trans' and fields.get('prot', 'esp') == 'esp'):
-                q = float(fields.get('q', '1'))
-                require(0 <= q <= 1)
-                if q:
-                    candidates.append((q, fields))
+                try:
+                    q = float(fields.get('q', '1'))
+                    ports = int(fields['port-c']), int(fields['port-s'])
+                    spis = int(fields['spi-c']), int(fields['spi-s'])
+                except (KeyError, ValueError):
+                    continue
+                if (0 < q <= 1 and all(0 < port <= 65535 and port not in (5060, 5061) for port in ports)
+                        and ports[0] != ports[1]
+                        and all(255 < spi < 2**32 for spi in spis) and len({*spis, self.spi_c, self.spi_s}) == 4):
+                    candidates.append((q, fields.get('ealg') == 'aes-cbc', ports, spis))
         require(candidates, 'No supported IMS IPsec transport.')
-        params = max(candidates, key=lambda x: (x[0], x[1].get('ealg') == 'aes-cbc'))[1]
-        self.aes = params.get('ealg') == 'aes-cbc'
-        self.pc, self.ps = int(params['port-c']), int(params['port-s'])
-        self.spi_pc, self.spi_ps = int(params['spi-c']), int(params['spi-s'])
-        require(0 < self.pc <= 65535 and 0 < self.ps <= 65535 and self.pc != self.ps
-                and 255 < self.spi_pc < 2**32 and 255 < self.spi_ps < 2**32 and self.spi_pc != self.spi_ps)
+        # Step18 retains server order for equal preferences. Echo the complete offer in Security-Verify.
+        _, self.aes, (self.pc, self.ps), (self.spi_pc, self.spi_ps) = max(candidates, key=lambda item: item[0])
 
     def bind(self, vector):
         key = vector.ck if self.aes else b''
         integrity = vector.ik + bytes(4)
         self.outbound = Esp(self.spi_ps, key, integrity, 'sha1')
-        self.inbound = Esp(self.spi_s, key, integrity, 'sha1')
+        # Two independent inbound replay windows. The SA does not determine the SIP method.
+        self.inbound = {spi: Esp(spi, key, integrity, 'sha1') for spi in (self.spi_s, self.spi_c)}
 
 
 def accepted_lifetime(headers, endpoint):
     contacts = [s for row in headers.get('contact', []) for s in parse_http_list(row)]
     lifetime = get(headers, 'expires', '')
     if contacts:
-        own = next((s for s in contacts if re.search(r'(?:@|sip:)' + re.escape(endpoint) + r'(?=[;>]|$)', s)), '')
+        own = next((s for s in contacts if re.search(r'(?:@|sip:)' + re.escape(endpoint) + r'(?=[;>]|$)', s, re.I)), '')
         require(own, 'The registrar did not confirm this contact.')
         match = re.search(r';\s*expires\s*=\s*(\d+)', own, re.I)
         if match:
             lifetime = match[1]
-    require(lifetime.isdigit() and 15 <= int(lifetime) <= 2**31-1, 'Missing or invalid IMS lifetime.')
+    require(re.fullmatch('[0-9]{1,10}', lifetime) and 15 <= int(lifetime) <= 2**31-1,
+            'Missing or invalid IMS lifetime.')
     return int(lifetime)
+
+
+def seconds(headers, name):
+    """Only numeric metadata may leave the SIP parser."""
+    values = headers.get(name, [])
+    if len(values) == 1 and (m := re.match(r'^([0-9]{1,10})(?=$|[ \t;(])', values[0])):
+        return int(m[1])
+
+
+def match_response(headers, code, method, sequence, branch, endpoint, tcp):
+    """RFC 3261 sections 8.1.3.3, 17.1.3 and 18.1.2 apply on either inbound SA."""
+    cseq = headers.get('cseq', [])
+    check(len(cseq) == 1 and cseq[0].split() == [str(sequence), method],
+          f'SIP {code} with missing, duplicate or different CSeq.')
+    via = headers.get('via', [])
+    check(len(via) == 1 and len(parse_http_list(via[0])) == 1, f'SIP {code} with missing or multiple Via.')
+    protocol = 'TCP' if tcp else 'UDP'
+    sent_by, *params = via[0].split(';')
+    check(sent_by.upper().split() == ['SIP/2.0/' + protocol, endpoint],
+          f'SIP {code} with a different Via transport or sent-by.')
+    branches = [p.partition('=')[2].strip() for p in params if p.partition('=')[0].strip().lower() == 'branch']
+    check(branches == [branch], f'SIP {code} with missing, duplicate or different Via branch.')
+
+
+class Transaction:
+    """RFC 3261 non-INVITE timers for one REGISTER. Only live protected UDP uses Timer E."""
+
+    def __init__(self, trace, sequence, secure, tcp, data, source, destination):
+        self.log = RegisterTrace(trace, sequence, secure, tcp, len(data), source, destination)
+        self.started = monotonic()
+        self.until = self.started + TIMER_F
+        self.secure, self.tcp = secure, tcp
+        self.udp = data if secure and not tcp else None
+        self.interval = T1
+        self.due = self.started + T1 if self.udp else float('inf')
+        self.final = None
+
+    def provisional(self):
+        if self.udp:
+            self.interval = T2
+            self.due = monotonic() + T2
+
+    def tick(self, now, send):
+        if now >= self.due:
+            self.log.retransmit(self.interval)
+            send(self.udp, True)
+            self.interval = min(T2, 2 * self.interval)
+            self.due = monotonic() + self.interval
 
 
 class Registrar:
@@ -163,6 +265,8 @@ class Registrar:
         self.expires = self.refresh = self.event_until = 0
         self.route = []
         self.event_sequence = 0
+        self.subscription = None
+        self.flow = None
 
     def send(self, data, secure):
         s = self.security
@@ -170,7 +274,17 @@ class Registrar:
         for fragment in self.packets.send(data, *args):
             self.link.send_esp(fragment)
 
-    def request(self, auth, secure, expires=3600):
+    def send_segment(self, segment):
+        for fragment in self.packets.send_transport(6, segment, self.security.outbound):
+            self.link.send_esp(fragment)
+
+    def send_tcp(self, data):
+        if self.flow is None or self.flow.closed:
+            self.flow = ActiveFlow(self.packets.local, self.packets.proxy, self.security.client,
+                                   self.security.ps, self.send_segment, self.trace)
+        self.flow.write(data, monotonic())
+
+    def request(self, auth, secure, expires=600000):
         self.sequence += 1
         self.branch = 'z9hG4bK' + token_hex(10)
         s, p = self.security, self.profile
@@ -185,58 +299,163 @@ class Registrar:
         if secure:
             headers.append('Security-Verify: ' + s.verify)
         self.trace.event('deregister' if not expires else 'protected' if secure else 'register')
-        self.send(serialize(headers), secure)
+        data = serialize(headers)
+        # Step18 ImsTransportPolicy, unknown PMTU. A disconnect is best effort on an existing path.
+        tcp = secure and len(data) > 1300 and (expires > 0 or self.flow is not None and not self.flow.closed)
+        if tcp:
+            data = data.replace(b'Via: SIP/2.0/UDP ', b'Via: SIP/2.0/TCP ', 1)
+        if not expires:
+            return self.send_tcp(data) if tcp else self.send(data, secure)
+        tx = Transaction(self.trace, self.sequence, secure, tcp, data,
+                         s.client if secure else self.plain, s.ps if secure else 5060)
+        try:
+            if tcp:
+                self.send_tcp(data)
+            else:
+                self.send(data, secure)
+            result = self.receive(tx.until, tx)
+            if not result:
+                self.trace.event('timeout')
+                raise ProtocolError('No response to SIP REGISTER. Check the operator session.')
+            return result
+        finally:
+            tx.log.finish(monotonic() - tx.started, tx.final)
 
-    def receive(self, until, secure=True):
+    def transport(self, raw, secure, log):
         s = self.security
-        while monotonic() < until:
-            raw = self.link.receive_esp(until)
-            if raw is None:
-                return None
-            try:
-                result = self.packets.receive(raw, s.inbound if secure else None)
-            except (ProtocolError, ValueError, InvalidTag):
-                continue
-            if result is None:
-                continue
-            sport, dport, data = result
-            if (sport, dport) != ((s.pc, s.server) if secure else (5060, self.plain)):
-                continue
-            if data in (b'\r\n', b'\r\n\r\n'):
-                if data == b'\r\n\r\n':
-                    self.send(b'\r\n', secure)
-                continue
-            start, headers, body = parse(data)
-            if secure and not start.startswith('SIP/2.0 '):
-                self.incoming(start, headers, body)
-                continue
-            if (get(headers, 'call-id') != self.call or get(headers, 'cseq') != f'{self.sequence} REGISTER'
-                    or not re.search(r';branch=' + self.branch + r'(?=[;\s]|$)', get(headers, 'via'))):
-                continue
-            match = re.fullmatch(r'SIP/2\.0 ([1-6][0-9]{2})(?: .*)?', start)
-            require(match)
-            code = int(match[1])
-            self.trace.sip(code)
-            if code >= 200:
-                return code, headers
-        return None
-
-    def result(self, secure):
-        result = self.receive(monotonic()+15, secure)
+        if log:
+            log.packets += 1
+        result = self.packets.receive_transport(raw, s.inbound if secure else None)
         if not result:
-            self.trace.event('timeout')
-        require(result, 'No response to SIP REGISTER. Check the operator session.')
-        return result
+            if log:
+                log.fragments += 1
+            return
+        spi, protocol, payload = result
+        sa = 'spi-s' if spi == s.spi_s else 'spi-c' if secure else 'tunnel'
+        if protocol == 6:
+            check(self.flow is not None, 'No active IMS TCP connection.')
+            check(spi == s.spi_c, 'TCP SPI does not match the UE client port.')
+            self.flow.feed(payload, monotonic())
+            if log:
+                log.sample(f'{sa} · TCP {s.ps} → {s.client} · {len(payload)} segment bytes.')
+            return
+        check(protocol == 17, f'Unexpected IMS ESP next header {protocol}.')
+        src, dst, data = parse_udp(self.packets.proxy, self.packets.local, payload)
+        if log:
+            log.sample(f'{sa} · UDP {src} → {dst} · {len(data)} payload bytes.')
+        ports = (5060, self.plain)
+        if secure:
+            ports = (s.pc, s.server) if spi == s.spi_s else (s.ps, s.client)
+        check((src, dst) == ports, 'UDP ports do not match the negotiated SA.')
+        if secure and spi == s.spi_c and log:
+            log.sample('Step18 compatibility · received UDP on the UE client port.')
+        check(not is_stun(data), 'STUN keepalive.')
+        return data
+
+    def dispatch(self, data, tcp, tx):
+        secure = not tx or tx.secure
+        if data in (b'\r\n', b'\r\n\r\n'):
+            if data == b'\r\n\r\n':
+                if tcp:
+                    self.send_tcp(b'\r\n')
+                else:
+                    self.send(b'\r\n', secure)
+            if tx:
+                tx.log.sample('CRLF keepalive.')
+            return
+        try:
+            start, headers, body = parse(data)
+        except Discard as error:
+            status = re.match(rb'SIP/2\.0[ \t]+([1-6][0-9]{2})(?=[ \t\r\n])', data, re.I)
+            if status:
+                raise Discard(f'Unmatched SIP {int(status[1])} · {error}') from None
+            raise
+        match = re.fullmatch(r'SIP/2\.0[ \t]+([1-6][0-9]{2})(?:[ \t]+.*)?', start, re.I)
+        if not match:
+            check(secure and re.fullmatch(TOKEN + r'[ \t]+\S+[ \t]+SIP/2\.0', start, re.I),
+                  'Invalid SIP start line.')
+            if tx:
+                tx.log.sample('Inbound SIP request during REGISTER.')
+            self.incoming(start, headers, body, tcp)
+            return
+        code = int(match[1])
+        endpoint = f'{self.packets.local}:{self.security.server if secure else self.plain}'
+        if secure and self.subscription and headers.get('call-id') == [self.events]:
+            branch, use_tcp = self.subscription
+            check(tcp == use_tcp, 'SUBSCRIBE response on a different transport.')
+            match_response(headers, code, 'SUBSCRIBE', 1, branch, endpoint, tcp)
+            if code >= 200:
+                self.subscription = None
+                self.trace.subscription(code)
+                if code not in (200, 202):
+                    self.ready = False
+            return
+        if not tx:
+            return
+        check(tcp == tx.tcp, f'SIP {code} on a different transport.')
+        check(headers.get('call-id') == [self.call], f'SIP {code} with missing, duplicate or different Call-ID.')
+        match_response(headers, code, 'REGISTER', self.sequence, self.branch, endpoint, tcp)
+        if code < 200:
+            tx.log.sample(f'Provisional SIP {code}. Waiting for the final response.')
+            tx.provisional()
+            return
+        tx.final = code
+        self.trace.sip(code)
+        tx.log.response(len(headers.get('contact', [])), len(headers.get('service-route', [])),
+                        seconds(headers, 'retry-after'), seconds(headers, 'min-expires'))
+        return code, headers
+
+    def receive(self, until, tx=None):
+        log = tx.log if tx else None
+        while (now := monotonic()) < until:
+            deadline = until
+            if self.flow:
+                for message in stream_messages(self.flow.stream):
+                    try:
+                        result = self.dispatch(message, True, tx)
+                    except Discard as error:
+                        if log:
+                            log.sample(str(error), ignored=True)
+                        continue
+                    if result:
+                        return result
+                if self.flow.closed:
+                    require(not tx or not tx.tcp, 'IMS TCP closed before a final REGISTER response.')
+                    self.flow = None
+                else:
+                    self.flow.tick(now)
+                    deadline = min(deadline, self.flow.due)
+            if tx:
+                tx.tick(now, self.send)
+                deadline = min(deadline, tx.due)
+            try:
+                raw = self.link.receive_esp(deadline)
+            except ProtocolError:
+                if tx:
+                    self.trace.event('control_error')
+                raise
+            if raw is None:
+                if monotonic() < deadline:
+                    return
+                continue
+            try:
+                data = self.transport(raw, not tx or tx.secure, log)
+                if data is not None:
+                    result = self.dispatch(data, False, tx)
+                    if result:
+                        return result
+            except Discard as error:
+                if log:
+                    log.sample(str(error), ignored=True)
 
     def register(self, refresh=False):
         p = self.profile
         if refresh:
             self.trace.event('refresh')
             self.nc += 1
-            self.request(authorization(p, self.params, self.res, self.nc), True)
+            code, reply = self.request(authorization(p, self.params, self.res, self.nc), True)
         else:
-            self.request(authorization(p), False)
-        code, reply = self.result(refresh)
+            code, reply = self.request(authorization(p), False)
         if code == 401:
             for attempt in range(2):
                 self.params = challenge(reply)
@@ -251,16 +470,15 @@ class Registrar:
                     self.trace.event('sync')
                     require(not attempt and not refresh, 'IMS AKA synchronization failed.')
                     self.security = Security()
-                    self.request(authorization(p, self.params, auts=sync.auts), False)
-                    code, reply = self.result(False)
+                    code, reply = self.request(authorization(p, self.params, auts=sync.auts), False)
                     require(code == 401, 'IMS resynchronization rejected.')
                     continue
                 self.nc, self.res = 1, v.res
                 security.bind(v)
+                self.flow = None
                 self.trace.event('transport_ready')
                 self.trace.event('aes' if security.aes else 'null')
-                self.request(authorization(p, self.params, v.res), True)
-                code, reply = self.result(True)
+                code, reply = self.request(authorization(p, self.params, v.res), True)
                 break
         elif not refresh:
             raise ProtocolError('Expected an IMS AKA challenge.' if code == 200 else f'IMS REGISTER returned SIP {code}.')
@@ -279,24 +497,40 @@ class Registrar:
         self.event_sequence = 0
         self.ready = False
         endpoint = f'{self.packets.local}:{self.security.server}'
-        headers = [f'SUBSCRIBE {p.impu} SIP/2.0', f'Via: SIP/2.0/UDP {endpoint};branch=z9hG4bK{token_hex(8)};rport',
+        branch = 'z9hG4bK' + token_hex(8)
+        headers = [f'SUBSCRIBE {p.impu} SIP/2.0', f'Via: SIP/2.0/UDP {endpoint};branch={branch};rport',
                    f'From: <{p.impu}>;tag={self.tag}', f'To: <{p.impu}>', 'Call-ID: ' + self.events,
                    'CSeq: 1 SUBSCRIBE', 'Max-Forwards: 70', f'Contact: <sip:{endpoint}>',
-                   'Event: reg', 'Accept: application/reginfo+xml', f'Expires: {lifetime}']
-        self.send(serialize(headers + ['Route: ' + route for route in self.route]), True)
+                   'Event: reg', 'Accept: application/reginfo+xml', f'Expires: {lifetime}',
+                   'P-Access-Network-Info: IEEE-802.11', 'Security-Verify: ' + self.security.verify,
+                   'Require: sec-agree', 'Proxy-Require: sec-agree']
+        data = serialize(headers + ['Route: ' + route for route in self.route])
+        first = self.route[0].split(',', 1)[0] if self.route else ''
+        tcp = len(data) > 1300 or bool(re.search(r';transport=tcp(?:;|>|$)', first, re.I))
+        self.subscription = branch, tcp
+        if tcp:
+            self.send_tcp(data.replace(b'Via: SIP/2.0/UDP ', b'Via: SIP/2.0/TCP ', 1))
+        else:
+            self.send(data, True)
         self.trace.event('subscribe')
 
-    def incoming(self, start, headers, body):
-        method = start.split(' ', 1)[0]
+    def incoming(self, start, headers, body, tcp=False):
+        method = start.split()[0].upper()
         if method == 'ACK':
             return
+        check(headers.get('via') and all(len(headers.get(k, [])) == 1 for k in ('from', 'to', 'call-id', 'cseq')),
+              'Invalid SIP request headers.')
+        check(all(len(headers.get(k, [])) <= 1 for k in ('event', 'subscription-state')),
+              'Duplicate event headers.')
+        sequence = re.fullmatch(r'([0-9]{1,10})[ \t]+' + re.escape(method), get(headers, 'cseq'), re.I)
+        check(sequence, 'Invalid SIP request CSeq.')
         response = '200 OK' if method == 'OPTIONS' else '480 Temporarily Unavailable'
         if method == 'NOTIFY':
             response = '481 Call/Transaction Does Not Exist'
             if (get(headers, 'call-id') == self.events and get(headers, 'event', '').split(';')[0] == 'reg'
                     and (';tag=' + self.tag) in get(headers, 'to')):
                 response = '200 OK'
-                cseq = int(get(headers, 'cseq').split()[0])
+                cseq = int(sequence[1])
                 if cseq > self.event_sequence:
                     self.event_sequence = cseq
                     self.update_event(headers, body)
@@ -307,7 +541,11 @@ class Registrar:
             if name == 'to' and ';tag=' not in value:
                 value += ';tag=' + self.tag
             fields.append(name + ': ' + value)
-        self.send(serialize(['SIP/2.0 ' + response, *fields]), True)
+        data = serialize(['SIP/2.0 ' + response, *fields])
+        if tcp:
+            self.send_tcp(data)
+        else:
+            self.send(data, True)
 
     def update_event(self, headers, body):
         sub = get(headers, 'subscription-state', '')

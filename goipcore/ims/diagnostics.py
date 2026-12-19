@@ -80,6 +80,12 @@ EVENTS = {
     'ready': ('SIP', 'NOTIFY confirmed the active contact.'),
     'inactive': ('SIP', 'NOTIFY did not confirm an active contact.'),
     'timeout': ('SIP', 'No final response to REGISTER.'),
+    'tcp_syn': ('SIP', 'IMS TCP active open. Sent SYN.'),
+    'tcp_open': ('SIP', 'IMS TCP established. Received SYN-ACK.'),
+    'tcp_retry': ('SIP', 'IMS TCP retransmission timer expired.'),
+    'tcp_reset': ('SIP', 'The P-CSCF reset the IMS TCP connection.'),
+    'tcp_fin': ('SIP', 'The P-CSCF closed the IMS TCP connection.'),
+    'control_error': ('IKEv2', 'Tunnel control stopped the SIP exchange.'),
     'interrupted': ('IMS', 'Session stopped or interrupted.'),
 }
 
@@ -251,5 +257,49 @@ class Trace:
     def sip(self, code):
         self._record('SIP', f'REGISTER returned SIP {code}.')
 
+    def subscription(self, code):
+        self._record('SIP', f'SUBSCRIBE returned SIP {code}.')
+
     def lifetime(self, seconds):
         self._record('SIP', f'Registration confirmed for {seconds} seconds.')
+
+
+class RegisterTrace:
+    """Log bounded transport samples. Accept only local labels, numbers and protocol codes."""
+
+    def __init__(self, trace, sequence, secure, tcp, size, source, destination):
+        self.trace, self.sequence = trace, sequence
+        self.packets = self.fragments = self.ignored = self.samples = 0
+        self.retransmissions = 0
+        mode = 'Protected' if secure else 'Initial'
+        transport = 'TCP' if tcp else 'UDP'
+        self.record(f'{mode} {transport} {source} → {destination} · {size} SIP bytes · Timer F 32000 ms.')
+
+    def record(self, detail):
+        self.trace._record('SIP', f'REGISTER CSeq {self.sequence} · {detail}')
+
+    def sample(self, detail, *, ignored=False):
+        self.ignored += int(ignored)
+        if self.samples < 16:
+            self.record(('Ignored · ' if ignored else '') + detail)
+        elif self.samples == 16:
+            self.record('Further packet details suppressed for this request.')
+        self.samples += 1
+
+    def retransmit(self, interval):
+        self.retransmissions += 1
+        self.record(f'UDP Timer E · {int(1000 * interval)} ms · retransmit the same transaction.')
+
+    def response(self, contacts, routes, retry, minimum):
+        fields = [f'Contact headers {contacts}', f'Service-Route headers {routes}']
+        if retry is not None:
+            fields.append(f'Retry-After {retry} s')
+        if minimum is not None:
+            fields.append(f'Min-Expires {minimum} s')
+        self.record(' · '.join(fields))
+
+    def finish(self, elapsed, code):
+        result = f'SIP {code}' if code is not None else 'No matching final response'
+        self.record(f'{result} after {int(elapsed * 1000)} ms · {self.packets} ESP packets · '
+                    f'{self.fragments} pending fragments · {self.ignored} ignored · '
+                    f'{self.retransmissions} UDP retransmissions.')
