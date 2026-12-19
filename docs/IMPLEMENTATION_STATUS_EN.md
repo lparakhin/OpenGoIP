@@ -1,5 +1,7 @@
 # Development stage status
 
+The [IMS log](VOWIFI_EN.md#check-eap-aka-timing-and-results) separates card processing, Challenge response preparation and ePDG reply time. The SIM Bank worker prepares the USIM on its reserved channel before IKE. Live timing and operator acceptance remain open.
+
 The [IMS worker](VOWIFI_EN.md#epdg-authentication-mode) uses step18 interoperability mode for all operators by default. It checks certificate signatures when supplied. It requires the final EAP-MSK proof for the original responder identity before IPsec setup. Administrators can require certificate authentication before EAP.
 
 The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) checks the first error Notify in a protected IKE_AUTH response. The IMS log shows the decision to change profiles. **VoWiFi lines** and **SIM bindings** number current assignments from 1. Registration and log access use the permanent line ID.

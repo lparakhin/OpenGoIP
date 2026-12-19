@@ -4,7 +4,7 @@ import hashlib
 import hmac
 from struct import pack, unpack
 
-from . import require
+from . import ProtocolError, require
 from .diagnostics import Trace
 from .uicc import Resync
 
@@ -88,6 +88,29 @@ def parse_attrs(raw):
     return attrs
 
 
+def check_challenge_response(raw, ident, method, res, key, checkcode, result_ind, trace):
+    """Reconstruct the step18 response independently of packet() and attribute()."""
+    bits = int.from_bytes(raw[10:12])
+    exact = (raw[8:9] == b'\x03' and bits == len(res) * 8
+             and hmac.compare_digest(raw[12:12 + len(res)], res))
+    digest = 'sha256' if method == 50 else 'sha1'
+    mac = hmac.digest(key, raw[:-16] + bytes(16), digest)[:16]
+    valid_mac = raw[-20:-16] == b'\x0b\x05\0\0' and hmac.compare_digest(raw[-16:], mac)
+
+    padded = (len(res) + 3) & ~3
+    fields = pack('!BBH', 3, 1 + padded // 4, len(res) * 8) + res.ljust(padded, b'\0')
+    if checkcode is not None:
+        fields += pack('!BBH', 134, 1 + len(checkcode) // 4, 0) + checkcode
+    if result_ind:
+        fields += b'\x87\x01\0\0'
+    fields += b'\x0b\x05\0\0'
+    header = pack('!BBHBBH', 2, ident, 8 + len(fields) + 16, method, 1, 0)
+    layout = hmac.compare_digest(raw[:-16], header + fields)
+    trace.challenge_checks(method, len(raw), bits, None if checkcode is None else len(checkcode),
+                           result_ind, exact, valid_mac, layout)
+    require(exact and valid_mac and layout, 'The local EAP Challenge response failed its self-check.')
+
+
 class Peer:
     def __init__(self, profile, uicc, trace=None, *, initial_identity=None, wlan=False):
         self.trace = trace or Trace()
@@ -142,12 +165,17 @@ class Peer:
             self.transcript += raw + reply
             return reply
 
+        if subtype == 12 and 11 not in attrs:
+            self.trace.aka_notification(self.method, int.from_bytes(field(12, 2)), False)
+            raise ProtocolError('Received an unverified EAP notification.')
         signature = field(11, 18)[2:]
         start = attrs[11][0] + 4
         unsigned = raw[:start] + bytes(16) + raw[start+16:]
         if subtype == 12:
-            require(self.msk and int.from_bytes(field(12, 2)) == 0x8000
-                    and hmac.compare_digest(self.mac(unsigned), signature), 'EAP notification rejected.')
+            code = int.from_bytes(field(12, 2))
+            verified = self.msk is not None and hmac.compare_digest(self.mac(unsigned), signature)
+            self.trace.aka_notification(self.method, code, verified)
+            require(verified and code == 0x8000, 'EAP notification rejected.')
             self.notified = True
             return response(12, sign=True)
 
@@ -172,12 +200,11 @@ class Peer:
                     'Unexpected access network name.')
         elif 136 in attrs:
             require(not (int.from_bytes(field(136, 2)) & 0x8000), 'The network requires EAP-AKA prime.')
-        checkcode = b''
+        checkcode = None
         if 134 in attrs:
             digest = hashlib.sha256 if network else hashlib.sha1
-            expected = digest(self.transcript).digest() if self.transcript else b''
-            require(hmac.compare_digest(field(134)[2:], expected), 'EAP identity check failed.')
-            checkcode = attribute(134, b'\0\0' + expected)
+            checkcode = digest(self.transcript).digest() if self.transcript else b''
+            require(hmac.compare_digest(field(134)[2:], checkcode), 'EAP identity check failed.')
         rand, autn = field(1, 18)[2:], field(2, 18)[2:]
         try:
             v = self.card.authenticate(rand, autn)
@@ -190,9 +217,13 @@ class Peer:
         verified = hmac.compare_digest(self.mac(unsigned), signature)
         self.trace.event('eap_mac_ok' if verified else 'eap_mac_failed')
         require(verified, 'EAP network authentication failed.')
-        self.msk = msk
         self.protected = 135 in attrs
-        data = attribute(3, (8 * len(v.res)).to_bytes(2) + v.res) + checkcode
+        data = attribute(3, (8 * len(v.res)).to_bytes(2) + v.res)
+        if checkcode is not None:
+            data += attribute(134, b'\0\0' + checkcode)
         if self.protected:
             data += attribute(135)
-        return response(1, data, True)
+        reply = response(1, data, True)
+        check_challenge_response(reply, ident, self.method, v.res, self.mac_key, checkcode, self.protected, self.trace)
+        self.msk = msk
+        return reply

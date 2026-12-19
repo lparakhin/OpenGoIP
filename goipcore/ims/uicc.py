@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import re
+from time import monotonic_ns
 
 from ..network import ef_ad_mnc_length
 from . import require
@@ -75,9 +76,14 @@ class Uicc:
         self.trace = trace or Trace()
         self.card, self.check = card, check
         self.usim = self.isim = None
+        self.usim_ready = False
+        self.compact_select = card.bank
+        self.commands = self.get_responses = 0
 
     def send(self, apdu, *, optional=False):
+        self.usim_ready = False
         self.check(False)
+        self.commands += 1
         return self._response(self.card.transmit(apdu), optional=optional)
 
     def _response(self, result, *, optional=False, auth=False):
@@ -86,6 +92,7 @@ class Uicc:
             if result[-2] != 0x61:
                 break
             self.check(False)
+            self.get_responses += 1
             result = self.card.transmit(b'\0\xc0\0\0' + result[-1:])
             data += result[:-2]
         if optional and result[-2:] in (b'\x6a\x82', b'\x6a\x83'):
@@ -94,6 +101,22 @@ class Uicc:
             self.trace.card_status(int.from_bytes(result[-2:]), auth)
         require(result[-2:] == b'\x90\0', 'The SIM rejected an IMS operation. Check the card and PIN state.')
         return data
+
+    def select_root(self, aid=None):
+        """MF and application selection do not need file control parameters."""
+        self.usim_ready = False
+        if self.compact_select:
+            value = aid or b'\x3f\0'
+            self.check(False)
+            self.commands += 1
+            result = self.card.transmit(bytes((0, 164, 4 if aid else 0, 12, len(value))) + value)
+            if result not in (b'\x6a\x86', b'\x6a\x81', b'\x6b\0'):
+                self._response(result)
+                return
+            # Only an explicit rejection of the SELECT parameters permits a fallback.
+            self.compact_select = False
+            self.trace.event('select_fcp')
+        self.select(aid or 0x3f00)
 
     def select(self, name, optional=False):
         aid = isinstance(name, bytes)
@@ -121,16 +144,27 @@ class Uicc:
                 return
             yield record
 
+    def applications(self):
+        for rec in self.records(0x2f00):
+            for tag, app in tlvs(rec):
+                if tag == 97:
+                    yield from (aid for key, aid in tlvs(app) if key == 79)
+
     def profile(self, expected):
+        started = monotonic_ns()
         self.card.reset()
-        self.select(0x3f00)
+        reset = monotonic_ns()
+        self.select_root()
         iccid = digits(self.read(0x2fe2, optional=not expected['iccid']))
-        aids = [aid for rec in self.records(0x2f00) for tag, app in tlvs(rec) if tag == 97
-                for key, aid in tlvs(app) if key == 79]
-        self.usim = next((aid for aid in aids if aid.startswith(USIM)), None)
-        self.isim = next((aid for aid in aids if aid.startswith(ISIM)), None)
+        for aid in self.applications():
+            if aid.startswith(USIM) and not self.usim:
+                self.usim = aid
+            if aid.startswith(ISIM) and not self.isim:
+                self.isim = aid
+            if self.usim and self.isim:
+                break
         require(self.usim, 'The SIM has no USIM application.')
-        self.select(self.usim)
+        self.select_root(self.usim)
         ef = self.read(0x6f07)
         require(ef and 1 <= ef[0] < len(ef), 'Invalid IMSI file.')
         imsi = digits(ef[1:1 + ef[0]])[1:]
@@ -149,7 +183,7 @@ class Uicc:
         impi = imsi + '@' + domain
         impu = 'sip:' + impi
         if self.isim:
-            self.select(self.isim)
+            self.select_root(self.isim)
             def value(ef):
                 return dict(tlvs(ef)).get(128, b'').decode('ascii')
             impi = value(self.read(0x6f02))
@@ -158,14 +192,35 @@ class Uicc:
             require(re.fullmatch(r'[A-Za-z0-9.-]{1,253}', domain)
                     and re.fullmatch(r'[\w.+~-]+@[\w.-]+', impi)
                     and re.fullmatch(r'sip:[\w.+~-]+@[\w.-]+', impu), 'Invalid ISIM identity.')
+        # The exclusive bank channel still has the USIM selected after its EF reads.
+        self.usim_ready = self.card.bank and not self.isim
+        self.trace.profile_read(reset - started, monotonic_ns() - reset, self.commands, self.get_responses)
         self.trace.event('isim' if self.isim else 'usim')
         return Profile(imsi, iccid, length, impi, impu, domain)
 
+    def prepare_eap(self):
+        if self.card.bank and not self.usim_ready:
+            started = monotonic_ns()
+            self.select_root(self.usim)
+            self.usim_ready = True
+            self.trace.usim_selected(monotonic_ns() - started)
+
     def authenticate(self, rand, autn, *, ims=False):
         require(len(rand) == len(autn) == 16)
-        self.select(self.isim if ims and self.isim else self.usim)
+        ready = self.usim_ready and not ims
+        self.usim_ready = False
+        started = monotonic_ns()
+        if not ready:
+            self.select_root(self.isim if ims and self.isim else self.usim)
+        selected = monotonic_ns()
         self.check(True)
-        answer = self._response(self.card.authenticate(rand, autn), auth=True)
+        checked = monotonic_ns()
+        result = self.card.authenticate(rand, autn)
+        received = monotonic_ns()
+        before = self.get_responses
+        answer = self._response(result, auth=True)
+        self.trace.card_timing(ready, selected - started, checked - selected, received - checked,
+                               monotonic_ns() - received, self.get_responses - before)
         if answer.startswith(b'\xdc\x0e') and len(answer) == 16:
             raise Resync(answer[2:])
         require(answer.startswith(b'\xdb'), 'The SIM did not authenticate the network.')
@@ -176,4 +231,6 @@ class Uicc:
             fields.append(data[1:1 + data[0]])
             data = data[1 + data[0]:]
         require(4 <= len(fields[0]) <= 16 and len(fields[1]) == len(fields[2]) == 16)
+        kc_length = 0 if not data else (8 if len(data) == 9 and data[0] == 8 else None)
+        self.trace.vector_lengths(len(fields[0]), len(fields[1]), len(fields[2]), kc_length)
         return Vector(*fields)

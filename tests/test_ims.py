@@ -642,6 +642,85 @@ class NativeTests(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             peer.respond(b'\3\4\0\4')
 
+    def test_step18_challenge_responses_and_diagnostics(self):
+        from unittest.mock import Mock
+
+        # Aggregate of 52 step18 buildChallengeResponse outputs, checked independently
+        # by forensicValidateChallengeResponse. All inputs are synthetic.
+        replies = hashlib.sha256()
+        identity = AUTO[2].identity(PROFILE)
+        for size, check, result in product(range(4, 17), (False, True), (False, True)):
+            vector = Vector(bytes([25]) * size, bytes([4]) * 16, bytes([3]) * 16)
+            card = Mock()
+            card.authenticate.return_value = vector
+            trace = Trace(1)
+            peer = eap.Peer(PROFILE, card, trace, initial_identity=identity)
+            mac, _ = eap.keys(identity, vector, AUTN)
+            extra = eap.attribute(134) * check + eap.attribute(135) * result
+            reply = peer.respond(challenge(mac, ident=42, extra=extra))
+            replies.update(reply)
+            details = str(trace.events)
+            self.assertIn(f'AT_RES {size * 8} bits · Match OK', details)
+            self.assertIn('AT_MAC self-check OK · AOSP layout OK', details)
+            self.assertIn('AT_CHECKCODE empty' if check else 'AT_CHECKCODE absent', details)
+            self.assertIn('AT_RESULT_IND yes' if result else 'AT_RESULT_IND no', details)
+            for private in (vector.res, mac, reply, peer.msk, RAND, AUTN):
+                self.assertNotIn(private.hex(), details.lower())
+        self.assertEqual(replies.hexdigest(), 'c510fde6bb580b636fd6090d0be9ce07400399be7189e9a1f8e530b88261c38b')
+
+    def test_bad_local_response_never_reaches_the_ike_transport(self):
+        original = eap.packet
+
+        def malformed(code, ident, body):
+            output = original(code, ident, body)
+            if code == 2:
+                return output[:12] + bytes([output[12] ^ 1]) + output[13:]
+            return output
+
+        network = Network(self, early_auth=False)
+        trace = Trace(1)
+        client = ike.Ike(network, trace)
+        with patch.object(eap, 'packet', side_effect=malformed), self.assertRaisesRegex(ProtocolError, 'self-check'):
+            client.connect(PROFILE, LabCard(), lambda _: None)
+        self.assertIn('Match FAILED', str(trace.events))
+        self.assertNotIn('Send request 2.', str(trace.events))
+        self.assertIsNone(client.packets)
+        self.assertFalse(network.requests)
+
+    def test_challenge_warning_is_diagnostic_and_does_not_change_the_deadline(self):
+        trace = Trace(1)
+        trace.challenge_ready(1_000_000_000)
+        self.assertNotIn('Warning', str(trace.events))
+        network = Network(self, early_auth=False)
+        client = ike.Ike(network, trace)
+        now = 0
+
+        def stage(name):
+            nonlocal now
+            now += 3_198_000_000
+
+        with patch.object(ike, 'monotonic_ns', side_effect=lambda: now):
+            self.assertIsNotNone(client.connect(PROFILE, LabCard(), stage))
+        details = str(trace.events)
+        self.assertIn('Challenge response ready in 3198 ms.', details)
+        self.assertEqual(details.count('exceeded 1000 ms'), 1)
+        self.assertIn('Verified final authentication.', details)
+
+    def test_aka_notification_code_keeps_its_verification_status(self):
+        trace = Trace(1)
+        peer = eap.Peer(PROFILE, LabCard(), trace)
+        with self.assertRaises(ProtocolError):
+            peer.respond(eap.packet(1, 1, bytes([23, 12, 0, 0]) + eap.attribute(12, b'\x40\0')))
+        self.assertIn('Unverified · AT_NOTIFICATION 16384', str(trace.events))
+        peer = eap.Peer(PROFILE, LabCard(), trace)
+        mac, _ = eap.keys(peer.identity, SIM, AUTN)
+        peer.respond(challenge(mac))
+        note = eap.packet(1, 5, bytes([23, 12, 0, 0]) + eap.attribute(12, b'\4\7') + eap.attribute(11, bytes(18)))
+        with self.assertRaises(ProtocolError):
+            peer.respond(note[:-16] + hmac.digest(mac, note, 'sha1')[:16])
+        self.assertIn('Verified MAC · AT_NOTIFICATION 1031 · Service not subscribed', str(trace.events))
+        self.assertFalse(peer.notified)
+
     def test_esp_authentication_window_and_reassembly(self):
         for key, auth in [(bytes(20), b''), (bytes(16), bytes(32))]:
             tx, rx = Esp(300, key, auth), Esp(300, key, auth)

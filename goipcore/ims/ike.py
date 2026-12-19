@@ -9,7 +9,7 @@ import re
 from secrets import randbelow, token_bytes
 import ssl
 from struct import pack, unpack_from
-from time import monotonic
+from time import monotonic, monotonic_ns
 import warnings
 
 from cryptography import x509
@@ -210,7 +210,7 @@ def check_initial_reply(items, decoded, trace):
         raise ProfileRejected('The first protected IKE_AUTH response contained no payloads.')
 
 
-def notices(items, trace, stage, *, initial=False):
+def notices(items, trace, stage, *, initial=False, challenge=False):
     # Preserve all Notify codes in a reply even if the first one ends the exchange.
     decoded = []
     for body in items.get(NOTIFY, []):
@@ -221,13 +221,16 @@ def notices(items, trace, stage, *, initial=False):
         decoded.append((kind, data))
     if initial:
         check_initial_reply(items, decoded, trace)
+    if challenge and any(code == 24 for code, _ in decoded):
+        trace.event('challenge_rejected')
     fatal_auth = stage == 'IKE_AUTH' and any(code in (1, 7, 24) for code, _ in decoded)
     for kind, _ in decoded:
         if kind < 16384 or kind in (41041, 41101):
             reason = {41101: 'The operator requires a device identity. Virtual lines cannot supply it.',
                       41041: 'The operator requested a delay before another connection.',
                       7: 'The ePDG reported a message format or policy error. Notify 7 does not identify a field.',
-                      24: 'The ePDG rejected authentication.',
+                      24: ('The ePDG rejected authentication after the EAP Challenge response.'
+                           if challenge else 'The ePDG rejected authentication.'),
                       14: 'No common IKEv2 or IPsec proposal.'}.get(kind, 'The ePDG rejected the IMS tunnel request.')
             error = FatalIkeAuth if fatal_auth else ProtocolError
             raise error(f'{reason} {stage} {notify_label(kind)}.')
@@ -555,11 +558,12 @@ class Ike:
             self.trace.event('changed_idr')
             raise ProtocolError('The ePDG changed its responder identity during IKE_AUTH.')
 
-    def exchange(self, items, *, profile=None):
+    def exchange(self, items, *, profile=None, challenge=False):
         mid = self.outgoing
         self.outgoing += 1
         request = self.keys.protect(0, IKE_AUTH, 8, mid, items)
         self.trace.auth(mid, payloads=[kind for kind, _ in items] if mid == 1 else ())
+        sent = monotonic_ns()
         reply = self.link.request(request)
         fragments = {}
         while True:
@@ -570,9 +574,11 @@ class Ike:
                 self.trace.event('ike_invalid')
                 raise
             if items is not None:
-                self.trace.auth(mid, reply=True, payloads=tuple(items) if mid == 1 else ())
+                self.trace.auth(mid, reply=True, payloads=tuple(items))
+                if challenge:
+                    self.trace.peer_timing(mid, monotonic_ns() - sent)
                 try:
-                    notices(items, self.trace, 'IKE_AUTH', initial=mid == 1)
+                    notices(items, self.trace, 'IKE_AUTH', initial=mid == 1, challenge=challenge)
                 except FatalIkeAuth as error:
                     try:
                         if isinstance(error, ProfileRejected) and AUTH in items:
@@ -598,6 +604,7 @@ class Ike:
         request = initial_request(profile, incoming, variant)
         identity = request[0][1]
         reply = self.exchange(request, profile=profile)
+        received = monotonic_ns()
         responder = one(reply, IDR)
         signed = self.initial_responder(reply, profile, responder)
         stage('aka')
@@ -610,7 +617,11 @@ class Ike:
                 self.trace.event('eap_ok')
                 break
             self.trace.eap(answer[0], *answer[4:6])
-            reply = self.exchange([(EAP, answer)])
+            challenge = peer.msk is not None and answer[5:6] == b'\x01'
+            if challenge:
+                self.trace.challenge_ready(monotonic_ns() - received)
+            reply = self.exchange([(EAP, answer)], challenge=challenge)
+            received = monotonic_ns()
             self.check_responder_id(reply, responder)
         else:
             raise ProtocolError('Too many EAP exchanges.')

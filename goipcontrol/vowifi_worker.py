@@ -200,6 +200,7 @@ class Registration:
 
     def connect(self, profile, uicc, variant):
         trace = self.line['trace']
+        uicc.prepare_eap()
         trace.dns(profile.host)
         with Access(profile.host, self.heartbeat, trace) as link:
             trace.endpoint(link.remote[0])

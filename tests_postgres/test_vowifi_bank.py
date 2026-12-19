@@ -5,9 +5,64 @@ import unittest
 from unittest.mock import Mock
 
 from goipcore import sim_transport as wire
+from goipcore.ims import ProtocolError
+from goipcore.ims.diagnostics import Trace
+from goipcore.ims.uicc import ISIM, USIM, Uicc
 from goipcontrol.native_sim_relay import NativeRelay, Session
 from goipcontrol.vowifi_bank import Slot
-from goipcontrol.vowifi_cards import Interrupted, Unavailable
+from goipcontrol.vowifi_cards import CardChannel, Interrupted, Unavailable
+
+
+class BankSelection(unittest.TestCase):
+    def setUp(self):
+        self.chip = Mock()
+        self.channel = CardChannel(self.chip, bank=True)
+        self.channel.reset()
+        self.lease = Mock()
+        self.trace = Trace(1)
+        self.uicc = Uicc(self.channel, self.lease, self.trace)
+        self.uicc.usim, self.uicc.isim = USIM, ISIM
+
+    def test_select_fallback_is_local_and_requires_explicit_status(self):
+        self.chip.transmit.side_effect = [b'\x6a\x86', b'\x61\2', b'\x62\0\x90\0', b'\x90\0']
+        self.uicc.select_root()
+        self.uicc.prepare_eap()
+        self.assertEqual([call.args[0].hex() for call in self.chip.transmit.call_args_list], [
+            '00a4000c023f00', '00a40004023f0000', '00c0000002', '00a4040407' + USIM.hex() + '00'])
+        self.assertIn('rejected SELECT', str(self.trace.events))
+        for error in (TimeoutError(), b'\x69\x82'):
+            chip = Mock()
+            chip.transmit.side_effect = [error]
+            channel = CardChannel(chip, bank=True)
+            channel.reset()
+            with self.assertRaises((TimeoutError, ProtocolError)):
+                Uicc(channel, self.lease).select_root()
+            chip.transmit.assert_called_once()
+
+    def test_prepared_usim_does_not_skip_lease_or_select_the_wrong_application(self):
+        self.chip.transmit.return_value = b'\x90\0'
+        self.uicc.prepare_eap()
+        self.uicc.prepare_eap()
+        self.chip.transmit.assert_called_once_with(bytes.fromhex('00a4040c07') + USIM)
+        self.lease.side_effect = Interrupted
+        with self.assertRaises(Interrupted):
+            self.uicc.authenticate(bytes(16), bytes(16))
+        self.lease.assert_called_with(True)
+        self.chip.transmit.assert_called_once()
+        self.lease.side_effect = None
+        self.uicc.prepare_eap()
+        with self.assertRaises(ProtocolError):
+            self.uicc.authenticate(bytes(16), bytes(16), ims=True)
+        self.assertEqual(self.chip.transmit.call_args_list[-2].args[0], bytes.fromhex('00a4040c07') + ISIM)
+
+    def test_short_select_is_limited_to_bank_mf_and_permitted_applications(self):
+        other = CardChannel(self.chip)
+        other.reset()
+        for channel, apdu in ((other, '00a4000c023f00'), (self.channel, '00a4000c026f07'),
+                              (self.channel, '00a4040c021234'), (self.channel, '00a4000c023f0000')):
+            with self.assertRaises(Interrupted):
+                channel.transmit(bytes.fromhex(apdu))
+        self.chip.transmit.assert_not_called()
 
 
 class VirtualSlot(unittest.IsolatedAsyncioTestCase):
@@ -63,6 +118,46 @@ class VirtualSlot(unittest.IsolatedAsyncioTestCase):
         await self.slot.release()
         self.assertIsNone(self.bank.vowifi)
         self.bank.writer.close.assert_not_called()
+
+    async def test_prepared_usim_halves_t0_frames_during_challenge(self):
+        async def exchange(slot, prepare):
+            channel = CardChannel(slot, bank=prepare)
+            task = asyncio.create_task(asyncio.to_thread(channel.reset))
+            self.assertEqual((await self.next_frame()).command, 50)
+            await self.reply('3b00')
+            await task
+            uicc = Uicc(channel, lambda force: slot.renew() if force else None, Trace(1))
+            uicc.usim = USIM
+            if prepare:
+                task = asyncio.create_task(asyncio.to_thread(uicc.prepare_eap))
+                self.assertEqual((await self.next_frame()).payload.hex(), '00a4040c07')
+                await self.reply('a4')
+                self.assertEqual((await self.next_frame()).payload, USIM)
+                await self.reply('9000')
+                await task
+            before = len(self.sent)
+            task = asyncio.create_task(asyncio.to_thread(uicc.authenticate, bytes(16), bytes(16)))
+            if not prepare:
+                self.assertEqual((await self.next_frame()).payload.hex(), '00a4040407')
+                await self.reply('a4')
+                self.assertEqual((await self.next_frame()).payload, USIM)
+                await self.reply('6102')
+                self.assertEqual((await self.next_frame()).payload.hex(), '00c0000002')
+                await self.reply('c062009000')
+            self.assertEqual((await self.next_frame()).payload.hex(), '0088008122')
+            await self.reply('88')
+            self.assertEqual(len((await self.next_frame()).payload), 34)
+            await self.reply('612c')
+            self.assertEqual((await self.next_frame()).payload.hex(), '00c000002c')
+            await self.reply('c0db08' + '11' * 8 + '10' + '22' * 16 + '10' + '33' * 16 + '9000')
+            self.assertEqual((await task).res, b'\x11' * 8)
+            self.assertIn('GET RESPONSE × 1', str(uicc.trace.events))
+            await slot.release()
+            return len(self.sent) - before
+
+        self.assertEqual(await exchange(self.slot, False), 6)
+        other = Slot(self.card, loop=asyncio.get_running_loop(), relay=self.relay)
+        self.assertEqual(await exchange(other, True), 3)
 
     async def test_another_bank_can_connect_after_startup(self):
         await self.reset()
