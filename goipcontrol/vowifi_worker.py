@@ -1,6 +1,7 @@
 """One native IKEv2 and IMS registration per reserved line."""
 
 from contextlib import contextmanager, suppress
+from functools import partial
 import logging
 from threading import Event, Thread
 from time import monotonic, monotonic_ns, sleep
@@ -18,10 +19,11 @@ from goipcore.ims.sip import Registrar
 from goipcore.ims.uicc import Uicc
 from portal.db import uid
 
+from . import physical_sim
 from .database import Connection, SchemaError, require_current_schema
 from .network_store import encoded, fingerprint
 from .settings import Settings
-from .vowifi import expire, matches_request, registration_card
+from .vowifi import confirmed_mnc_length, expire, matches_request, registration_card
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
@@ -108,6 +110,30 @@ def trace_bank_report(db, line):
         else:
             result = 'Match' if reported == saved else 'Mismatch'
         trace.identity_check(field.upper(), result, len(saved), len(reported), source='Bank')
+    return row['imsi']
+
+
+def observe_usim(settings, line, iccid, imsi):
+    """Keep the live identity separate from the assignment and its session fingerprint."""
+    card = line['card']
+    with Connection(settings) as db, db.write_transaction():
+        current(db, line)
+        bank = trace_bank_report(db, line) if card['kind'] == 'dbl_sim_bank' else None
+        at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
+        physical_sim.remember(db, card['id'], iccid, imsi, at, 'usim', slot_id=card['slot_id'])
+        length = (card.get('confirmed_length') if imsi == card['imsi']
+                  else confirmed_mnc_length(db, card['id'], iccid, imsi))
+        append_events(db, line)
+        # TXT streams detail only. Full IMSIs belong to the administrator comparison for this run.
+        db.execute("""
+            INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail,imsis)
+            SELECT ?,COALESCE(max(seq),0)+1,?,?,'SIM',?,?::jsonb FROM vowifi_ims_events WHERE line_id=?
+        """, (line['id'], at, line['generation'],
+              'ICCID matches. Using the IMSI read directly from the USIM.',
+              encoded(dict(assignment=card['imsi'] or None, bank=bank or None, usim=imsi)), line['id']))
+    line['trace'].events.clear()
+    line['usim_observed'] = True
+    return length
 
 
 def finish(settings, line, outcome, reason, *, stage=None, elapsed=0):
@@ -122,7 +148,7 @@ def finish(settings, line, outcome, reason, *, stage=None, elapsed=0):
             if updated['state'] == 'idle':
                 line['trace'].event('interrupted')
             elif stage:
-                if stage == 'card' and line['card']['kind'] == 'dbl_sim_bank':
+                if stage == 'card' and line['card']['kind'] == 'dbl_sim_bank' and not line.get('usim_observed'):
                     trace_bank_report(db, line)
                 line['trace'].stopped(stage, outcome, reason, elapsed)
             append_events(db, line)
@@ -202,7 +228,7 @@ class Registration:
         self.heartbeat(force=True)
         trace = self.line['trace']
         uicc = Uicc(self.card, self.heartbeat, trace)
-        profile = uicc.profile(self.line['card'])
+        profile = uicc.profile(self.line['card'], observe_usim=partial(observe_usim, self.settings, self.line))
         self.stage('ike')
         variants = PROFILES.order(profile.host)
         for position, variant in enumerate(variants, 1):

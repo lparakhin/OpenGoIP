@@ -1667,6 +1667,14 @@ function imsLog(line){
         <button type="button" data-download class="primary" disabled>Download TXT</button></div>
     </div>
     <div class="ims-reason" hidden><strong>Current issue</strong><span></span></div>
+    <section class="ims-identities" hidden>
+      <strong>IMSI · Run <span data-attempt></span></strong>
+      <dl>
+        <div><dt>Assignment</dt><dd data-assigned-imsi></dd></div>
+        <div data-bank-source><dt>SIM Bank</dt><dd data-bank-imsi></dd></div>
+        <div><dt>USIM · Selected for IMS</dt><dd data-usim-imsi></dd></div>
+      </dl>
+    </section>
     <div class="ims-pages">
       <span class="muted" role="status">Loading events…</span>
       <div class="head-actions" hidden>
@@ -1678,6 +1686,7 @@ function imsLog(line){
   </section>`);
   const root=$('.ims-log'),dialog=$('#modal'),events=root.querySelector('.ims-events');
   const issue=root.querySelector('.ims-reason');
+  const identities=root.querySelector('.ims-identities');
   const refresh=root.querySelector('[data-refresh]'),download=root.querySelector('[data-download]');
   const note=root.querySelector('[role="status"]');
   const older=root.querySelector('[data-older]'),newer=root.querySelector('[data-newer]');
@@ -1699,7 +1708,13 @@ function imsLog(line){
     try{
       const page=await api(path+cursor,{cache:'no-store'});
       if(!root.isConnected||!dialog.open)return;
-      const {items,state,total,reason,skipped=0}=page;
+      const {items,state,total,reason,imsis,skipped=0}=page;
+      identities.hidden=!imsis;
+      identities.querySelector('[data-attempt]').textContent=imsis?.attempt??'';
+      identities.querySelector('[data-assigned-imsi]').textContent=imsis?.assignment||'Not recorded';
+      identities.querySelector('[data-bank-source]').hidden=line.kind==='pcsc_reader';
+      identities.querySelector('[data-bank-imsi]').textContent=imsis?.bank||'Not reported';
+      identities.querySelector('[data-usim-imsi]').textContent=imsis?.usim||'';
       const status=wifiStates[state]||'Unknown';
       root.querySelector('[data-state]').innerHTML=badge(state,status);
       issue.hidden=!reason;

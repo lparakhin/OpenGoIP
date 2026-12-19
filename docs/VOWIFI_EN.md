@@ -113,14 +113,17 @@ An HTTPS administrator can read a page with `GET /api/v1/vowifi-lines/{id}/log`.
 
 The worker saves events with state and lease updates. An abrupt worker exit can lose events since the previous update. Schema 68 preserves the events saved in schema 67. Events that the previous version discarded cannot be recovered.
 
-The log and TXT file exclude subscriber identities, authentication data, secret keys, APDUs, raw packets and SIP headers.
+The administrator can compare full IMSIs in the portal when the physical ICCID matches. The comparison belongs to the last run on the displayed page. It expires with the corresponding event. The event text and TXT export omit subscriber numbers. The worker excludes authentication data, secret keys, APDUs, raw packets and SIP headers from both views.
 
 ### Check the SIM identity before DNS
 
 1. Find the run number, source and slot. The **SIM** entries show reset time, file operations, card status words and response lengths. `SW 61xx` requests GET RESPONSE. Check its final status. A successful read can still return a different identity.
-2. Compare the **SIM** entries for ICCID and IMSI. **Assignment** is the inventory value at the start of the run. **Card** is the value from EF_ICCID or EF_IMSI. The log shows digit counts and comparison results. A mismatch stops the worker before DNS, IKE or card authentication. If the ICCID matches but the IMSI differs, check the active profile on a multi-IMSI card.
-3. If a SIM Bank profile fails, check **SIM Bank** for the last report on the same connection. **Not reported** means that the report omitted the field. In **SIM Bank slots**, **Saved in inventory** marks a value that the portal supplied from the inventory. The report can contain only the IMSI. It cannot confirm the ICCID in that case.
-4. Verify the assigned slot and card before updating inventory. If both values match, check the MNC length and the next file operation. An error before DNS gives no information about the operator's access policy.
+2. Check the ICCID read from EF_ICCID against the assignment. For a SIM Bank or PC/SC card, an exact match lets the worker use the valid IMSI read from EF_IMSI automatically. A different IMSI needs no confirmation. The worker records the observation in the physical card history and keeps the inventory value unchanged.
+3. Check **IMSI** for that run. **Assignment** shows the saved value. **SIM Bank** shows the last report on the same connection. **Not reported** means that the bank omitted the IMSI. PC/SC has no bank report. **USIM · Selected for IMS** shows the value used for registration. **Saved in inventory** in **SIM Bank slots** can supply a missing display value, but cannot confirm the card.
+4. A changed ICCID, an invalid IMSI or a change of slot connection or reader session stops registration. A conflicting bank IMSI without a matching ICCID in the same report still blocks the slot. SoftSIM retains its configured identity checks. Previous IMSIs in the history cannot authorize registration.
+5. If the worker cannot confirm the MNC length, check EF_AD and the subscription data for the current IMSI. A confirmed length for a previous IMSI does not apply. An error before DNS gives no information about the operator's access policy.
+
+An upgrade preserves a failed assignment. Select **Register** once in **VoWiFi lines** to retry it. Earlier runs have no IMSI comparison.
 
 ### Check EAP-AKA timing and results
 

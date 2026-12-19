@@ -2,6 +2,22 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Use the live IMSI for VoWiFi
+
+SIM-04, SIM-06, SIM-07, SSIM-07, IAM-01 and UI-02. In the field report, the bank supplied only an IMSI. The assigned ICCID matched EF_ICCID but EF_IMSI differed from the saved IMSI. Registration stopped before DNS. The report cannot establish why the two IMSIs differed.
+
+* The [UICC reader](../../goipcore/ims/uicc.py) accepts a different valid IMSI when a physical SIM Bank or PC/SC card supplies the assigned ICCID. It uses that IMSI without a prompt. The [worker](../../goipcontrol/vowifi_worker.py) rechecks the reservation and session before it saves the pair. Any confirmed MNC length must belong to that identity. SoftSIM retains its configured checks.
+* The [bank eligibility check](../../goipcontrol/native_simbank.py) allows a different reported IMSI for VoWiFi only if the same report confirms the ICCID. The [inventory handler](../../goipcontrol/simbank_observations.py) keeps the saved IMSI pinned during a reservation. The GoIP rules stay in force.
+* [Migration 072](../../goipcontrol/migrations/072_ims_usim_identity.sql) adds a USIM observation source and a comparison attached to one event per run. [IMS Log](../../portal/app.js) shows administrators the values for the last run on a page. The [API](../../goipcontrol/vowifi.py) keeps numbers out of event text and TXT export. Release and event cleanup also remove the comparison.
+
+Local verification covered 92 tests across the PostgreSQL suites, including 58 VoWiFi and bank tests in the final run.
+
+* With a private PostgreSQL 17 database and `PYTHONPATH=tests_postgres:.`, run `python3 -m unittest test_vowifi test_vowifi_bank test_physical_sim test_foundation test_pcsc_integration test_slot_restart test_remote_sim_registration.RemoteSimRegistrationTests.test_wire_registration`. [Worker tests](../../tests_postgres/test_vowifi.py) verify a synthetic ePDG and SIP registration with the live IMSI, three distinct IMSIs, session replacement and migration from 71. [Card tests](../../tests_postgres/test_vowifi_bank.py) cover missing, invalid and mismatched identifiers.
+* `python3 tools/check_dev.py` passed 298 application and 60 analysis tests. `python3 tools/build_openapi.py --check` verified the contract. `uv build --wheel` included migration 072 and the updated worker and portal assets.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the administrator comparison and TXT export. The mobile view showed the selected USIM value below the two reports.
+
+No live SIM, bank, PC/SC hardware, operator or production VPS was used. A failed assignment needs one new **Register** action after the upgrade.
+
 ## Restart a gateway or SIM Bank
 
 Scheduler 1.21 [machine_reboot](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__smb_scheduler/functions/0804ff77_machine_reboot.c) selects one client for the device and sends C60 with auxiliary value zero. The [G1](../../research/firmware_analysis/results/g1_smb_module/annotated/0000c8b4_FUN_0000c8b4.c#L121), [GS](../../research/firmware_analysis/results/gs_smb_module/annotated/0001306c_handle_net_msg.c#L117) and [GST](../../research/firmware_analysis/results/gst_smb_module/annotated/0000d0d4_FUN_0000d0d4.c#L107) handlers send MACHINERB. The [SMBT32 receiver](../../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L180) calls [machine reboot](../../research/firmware_analysis/results/smb_sim/annotated/00010068_FUN_00010068.c#L18). The [gateway SMS handler](../../research/firmware_analysis/results/g1_ata/annotated/00036978_FUN_00036978.c#L558) acknowledges `svr_reboot_dev` before restart.

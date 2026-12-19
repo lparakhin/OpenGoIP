@@ -90,6 +90,7 @@ MIGRATIONS = (
     Migration(69, '069_line_restart.sql'),
     Migration(70, '070_slot_restart.sql'),
     Migration(71, '071_device_restart.sql'),
+    Migration(72, '072_ims_usim_identity.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

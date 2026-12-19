@@ -1,5 +1,9 @@
 # Development progress
 
+## Use the live IMSI for VoWiFi
+
+SIM-04, SIM-06, SIM-07, SSIM-07, IAM-01 and UI-02. With a matching physical ICCID, [VoWiFi](VOWIFI_EN.md#check-the-sim-identity-before-dns) automatically uses the IMSI from EF_IMSI. Schema 72 preserves the assignment and adds the USIM observation to card history. Administrators can compare the saved, bank and USIM values in **IMS Log**. The [stage report](stage_reports/15_RESULT_EN.md#use-the-live-imsi-for-vowifi) lists the PostgreSQL, Chromium and offline checks. The simulated bank card completed SIP registration. The physical card and operator still need verification.
+
 ## Restart a gateway or SIM Bank
 
 INV-02, INV-03, IAM-01, OPS-01, SIM-08 and UI-02. Administrators can [restart an entire device](NATIVE_DEPLOYMENT_EN.md#restart-a-gateway-or-sim-bank) from **GoIP gateways** or **SIM Bank**. Migration 071 adds separate job profiles for the two device types. The [stage report](stage_reports/15_RESULT_EN.md#restart-a-gateway-or-sim-bank) links the Scheduler, firmware and worker evidence. Local PostgreSQL and Chromium tests cover confirmation, one command per device, SIM assignments and reconnection. Physical restart and service recovery still need equipment tests.

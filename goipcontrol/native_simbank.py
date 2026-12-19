@@ -34,33 +34,45 @@ def slot_report_source(observation, native):
             f"WHEN {observation}.observed_at IS NOT NULL THEN 'radmin' END")
 
 
-ASSIGNMENT_AVAILABILITY = (
-    'SELECT s.id,p.id AS slot_id,'
-    "COALESCE(p.id IS NOT NULL AND o.presence IS DISTINCT FROM 'absent' AND s.enabled=1 "
-    "AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
-    "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind='slot.restart' AND j.target_id=p.id "
-    "AND j.status IN ('queued','claimed','dispatching')) "
-    "AND NOT COALESCE(o.iccid<>NULLIF(s.iccid,''),FALSE) "
-    "AND NOT COALESCE(o.imsi<>NULLIF(s.imsi,''),FALSE) "
-    "AND NOT COALESCE(ns.iccid<>NULLIF(s.iccid,''),FALSE) "
-    "AND NOT COALESCE(ns.imsi<>NULLIF(s.imsi,''),FALSE) "
-    "AND (s.source_id IS NULL OR (src.kind='dbl_sim_bank' AND src.enabled=1 AND src.device_id=bank.id)),"
-    'FALSE) AS assignment_available, '
-    "COALESCE(ns.connection_id IS NOT NULL AND o.presence='present' AND o.power='on' "
-    'AND (o.iccid=s.iccid OR o.imsi=s.imsi),FALSE) AS slot_ready '
-    'FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
-    'LEFT JOIN slots p ON p.id=s.slot_id LEFT JOIN devices bank ON bank.id=COALESCE(p.device_id,src.device_id) '
-    'LEFT JOIN simbank_card_observations o ON o.slot_id=p.id '
-    'LEFT JOIN device_profiles profile ON profile.id=bank.profile_id '
-    f'{LIVE_SLOT_JOINS}'
-    "WHERE (s.slot_id IS NOT NULL OR src.kind='dbl_sim_bank' OR s.auto_discovered) "
-    "AND profile.evidence_kind IS DISTINCT FROM 'synthetic'"
-)
+def assignment_availability(*, for_ims=False):
+    """Only IMS reads EF_ICCID and EF_IMSI before it can contact the operator."""
+    def imsi_guard(report):
+        conflict = f"COALESCE({report}.imsi<>NULLIF(s.imsi,''),FALSE)"
+        if for_ims:
+            # The same report must identify this card. An IMSI-only conflict still blocks it.
+            return f"AND (NOT {conflict} OR {report}.iccid=NULLIF(s.iccid,'')) "
+        return f"AND NOT {conflict} "
+
+    return (
+        'SELECT s.id,p.id AS slot_id,'
+        "COALESCE(p.id IS NOT NULL AND o.presence IS DISTINCT FROM 'absent' AND s.enabled=1 "
+        "AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
+        "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind='slot.restart' AND j.target_id=p.id "
+        "AND j.status IN ('queued','claimed','dispatching')) "
+        "AND NOT COALESCE(o.iccid<>NULLIF(s.iccid,''),FALSE) "
+        f"{imsi_guard('o')}"
+        "AND NOT COALESCE(ns.iccid<>NULLIF(s.iccid,''),FALSE) "
+        f"{imsi_guard('ns')}"
+        "AND (s.source_id IS NULL OR (src.kind='dbl_sim_bank' AND src.enabled=1 AND src.device_id=bank.id)),"
+        'FALSE) AS assignment_available, '
+        "COALESCE(ns.connection_id IS NOT NULL AND o.presence='present' AND o.power='on' "
+        'AND (o.iccid=s.iccid OR o.imsi=s.imsi),FALSE) AS slot_ready '
+        'FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
+        'LEFT JOIN slots p ON p.id=s.slot_id LEFT JOIN devices bank ON bank.id=COALESCE(p.device_id,src.device_id) '
+        'LEFT JOIN simbank_card_observations o ON o.slot_id=p.id '
+        'LEFT JOIN device_profiles profile ON profile.id=bank.profile_id '
+        f'{LIVE_SLOT_JOINS}'
+        "WHERE (s.slot_id IS NOT NULL OR src.kind='dbl_sim_bank' OR s.auto_discovered) "
+        "AND profile.evidence_kind IS DISTINCT FROM 'synthetic'"
+    )
 
 
-def bank_assignment_states(db, sim_ids):
+ASSIGNMENT_AVAILABILITY = assignment_availability()
+
+
+def bank_assignment_states(db, sim_ids, *, for_ims=False):
     """Return manual assignment eligibility and current slot readiness."""
-    records = db.execute(ASSIGNMENT_AVAILABILITY + ' AND s.id=ANY(?)', (sim_ids,))
+    records = db.execute(assignment_availability(for_ims=for_ims) + ' AND s.id=ANY(?)', (sim_ids,))
     return {item['id']: item for item in records}
 
 
