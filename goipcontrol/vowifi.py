@@ -12,6 +12,8 @@ from .network_store import fingerprint, identity_stamp
 from .pcsc_store import RECENT
 
 ROOT = '/api/v1/vowifi-lines'
+EXPIRED = """(lease_until<=clock_timestamp() OR
+              (state='queued' AND updated_at<clock_timestamp()-interval '60 seconds'))"""
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
 ACTIONS = {'bind': {'sim_id'}, 'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
            'disconnect': set(), 'delete': set()}
@@ -73,6 +75,15 @@ def ready_workers(db):
     return {r['kind'] for r in db.execute('SELECT kind FROM vowifi_workers WHERE available_until>clock_timestamp()')}
 
 
+def read_log(db, user, ident):
+    require_admin(user)
+    row = db.execute(f"SELECT CASE WHEN {EXPIRED} THEN 'unknown' ELSE state END AS state,ims_log AS items "
+                     "FROM vowifi_lines WHERE id=? AND sim_id IS NOT NULL", (ident,)).fetchone()
+    if not row:
+        raise APIError(404, 'VoWiFi assignment not found.')
+    return row
+
+
 def read(db, user):
     require_admin(user)
     workers = ready_workers(db)
@@ -81,8 +92,7 @@ def read(db, user):
                                            "UNION ALL " + CARD_SESSIONS)}
     lines = []
     for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,binding_number IS NOT NULL AS automatic,'
-                           "(lease_until<=clock_timestamp() OR (state='queued' AND updated_at<clock_timestamp()-"
-                           "interval '60 seconds')) AS expired FROM vowifi_lines ORDER BY name,id"):
+                           f"{EXPIRED} AS expired FROM vowifi_lines ORDER BY name,id"):
         card = cards.get(line['sim_id'], {})
         busy.add(line['sim_id'])
         if line.pop('expired'):
@@ -115,7 +125,7 @@ def select_card(db, ident):
 def expire(db):
     db.execute("UPDATE vowifi_lines SET state='unknown',reason='Session interrupted. Check before you register again.',"
                "owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),generation=generation+1 "
-               "WHERE lease_until<=clock_timestamp() OR (state='queued' AND updated_at<clock_timestamp()-interval '60 seconds')")
+               f"WHERE {EXPIRED}")
 
 
 def offline_slot_snapshot(card, fields):
@@ -222,7 +232,9 @@ def change(db, body):
     elif action == 'register':
         state, snapshot = registration_request(db, sim)
     db.execute('UPDATE vowifi_lines SET sim_id=?,state=?,generation=generation+1,reason=NULL,'
-               'card_snapshot=?,updated_at=clock_timestamp() WHERE id=?', (sim, state, snapshot, ident))
+               "ims_log=CASE WHEN ? THEN '[]'::jsonb ELSE ims_log END,"
+               'card_snapshot=?,updated_at=clock_timestamp() WHERE id=?',
+               (sim, state, sim != line['sim_id'], snapshot, ident))
     return ident
 
 

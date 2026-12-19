@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import dh, padding, rsa
 from cryptography.x509.verification import Store, VerificationError
 
 from goipcore.ims import ProtocolError, eap, ike, sip
+from goipcore.ims.diagnostics import Trace
 from goipcore.ims.esp import Esp, Packets
 from goipcore.ims.uicc import Profile, Vector
 from goipcore.milenage import Milenage, xor
@@ -319,6 +320,36 @@ class NativeTests(unittest.TestCase):
         self.assertTrue(registrar.ready)
         registrar.update_event(headers, xml(registrar.security.server, 'terminated'))
         self.assertFalse(registrar.registered)
+
+    def test_ims_trace_records_notify_types_without_data(self):
+        trace = Trace(1)
+        notices = [ike.notify(code, b'private data')[1] for code in (14, 16430)]
+        with self.assertRaisesRegex(ProtocolError, 'NO_PROPOSAL_CHOSEN'):
+            ike.notices({ike.NOTIFY: notices}, trace, 'IKE_SA_INIT')
+        self.assertEqual([e['detail'] for e in trace.events],
+                         ['Notify 14 (NO_PROPOSAL_CHOSEN)', 'Notify 16430 (IKEV2_FRAGMENTATION_SUPPORTED)'])
+        with self.assertRaises(ProtocolError):
+            ike.notices({ike.NOTIFY: [b'']}, trace, 'IKE_AUTH')
+        trace.dns('private data')
+        self.assertEqual(len(trace.events), 2)
+
+    def test_ims_trace_reports_ike_timeout_and_card_status(self):
+        from goipcore.ims.access import Access
+        from goipcore.ims.uicc import Uicc
+        from unittest.mock import Mock
+
+        trace = Trace(3)
+        card = Mock()
+        card.transmit.return_value = b'private data\x69\x82'
+        with self.assertRaises(ProtocolError):
+            Uicc(card, lambda _: None, trace).send(b'', auth=True)
+        self.assertEqual(trace.events[-1]['detail'], 'AUTHENTICATE returned SW 6982.')
+        link = Access(PROFILE.host, lambda _: None, trace)
+        link.deadline = 0
+        with self.assertRaises(ProtocolError):
+            link.response(ike.message(bytes(16), ike.INIT, 8, 0, [ike.notify(16430)]))
+        self.assertIn('No matching ePDG response', trace.events[-1]['detail'])
+        self.assertNotIn('private data', str(trace.events))
 
     def test_udp_encapsulation_and_destination(self):
         from goipcore.ims.access import Access

@@ -11,13 +11,14 @@ from cryptography.x509.verification import VerificationError
 
 from goipcore.ims import ProtocolError
 from goipcore.ims.access import Access
+from goipcore.ims.diagnostics import Trace
 from goipcore.ims.ike import Ike
 from goipcore.ims.sip import Registrar
 from goipcore.ims.uicc import Uicc
 from portal.db import uid
 
 from .database import Connection, SchemaError, require_current_schema
-from .network_store import fingerprint
+from .network_store import encoded, fingerprint
 from .settings import Settings
 from .vowifi import expire, matches_request, registration_card
 from .vowifi_cards import Interrupted, Unavailable, channel, current
@@ -38,7 +39,7 @@ def claim(db, kinds, *, readers=None):
         for kind in kinds:
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
-        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state FROM vowifi_lines "
+        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,ims_log FROM vowifi_lines "
                               "WHERE state IN ('queued','waiting') "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
             card = registration_card(db, row['sim_id'])
@@ -56,23 +57,29 @@ def claim(db, kinds, *, readers=None):
             row['card_snapshot'] = fingerprint(card)
             db.execute(f"UPDATE vowifi_lines SET owner=?,lease_until={LEASE},state='card',"
                        "card_snapshot=?,updated_at=clock_timestamp() WHERE id=?", (owner, row['card_snapshot'], row['id']))
-            return dict(row, card=card, owner=owner)
+            trace = Trace(row['generation'], row.pop('ims_log'))
+            return dict(row, card=card, owner=owner, trace=trace)
 
 
 def checkpoint(settings, line, state, reason=None):
+    trace = line['trace']
     with Connection(settings) as db, db.raw.transaction():
         current(db, line)
         db.execute(f'UPDATE vowifi_lines SET lease_until={LEASE},updated_at=CASE WHEN state<>? OR '
-                   'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=? '
-                   'WHERE id=? AND owner=?', (state, reason, state, reason, line['id'], line['owner']))
+                   'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=?,'
+                   'ims_log=COALESCE(?::jsonb,ims_log) WHERE id=? AND owner=?',
+                   (state, reason, state, reason, encoded(list(trace.events)) if trace.dirty else None,
+                    line['id'], line['owner']))
+    trace.dirty = False
 
 
 def finish(settings, line, outcome, reason):
     with Connection(settings) as db:
         db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),"
                    "state=CASE WHEN state='stopping' THEN 'idle' ELSE ? END,"
-                   "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1 "
-                   "WHERE id=? AND owner=?", (outcome, reason, line['id'], line['owner']))
+                   "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1,"
+                   "ims_log=?::jsonb WHERE id=? AND owner=?",
+                   (outcome, reason, encoded(list(line['trace'].events)), line['id'], line['owner']))
 
 
 class Registration:
@@ -121,17 +128,20 @@ class Registration:
 
     def drive(self):
         self.heartbeat(force=True)
-        uicc = Uicc(self.card, self.heartbeat)
+        trace = self.line['trace']
+        uicc = Uicc(self.card, self.heartbeat, trace)
         profile = uicc.profile(self.line['card'])
+        trace.dns(profile.host)
         self.stage('ike')
-        with Access(profile.host, self.heartbeat) as link:
-            ike = Ike(link)
+        with Access(profile.host, self.heartbeat, trace) as link:
+            trace.endpoint(link.remote[0])
+            ike = Ike(link, trace)
             sip = None
             try:
                 packets = ike.connect(profile, uicc, self.stage)
                 link.control = ike.control
                 self.stage('registering')
-                sip = Registrar(profile, uicc, packets, link)
+                sip = Registrar(profile, uicc, packets, link, trace)
                 sip.register()
                 self.maintain(sip, ike)
             except Interrupted:
@@ -147,6 +157,9 @@ class Registration:
 def run(settings, line, broker, bank):
     session = None
     outcome = 'failed'
+    interrupted = False
+    trace = line['trace']
+    trace.event('card')
     try:
         checkpoint(settings, line, 'card')
         with channel(settings, line, broker, bank) as card:
@@ -154,17 +167,20 @@ def run(settings, line, broker, bank):
             session.drive()
             raise Interrupted()
     except (VerificationError, InvalidSignature):
+        trace.event('trust_error')
         reason = 'The ePDG certificate or signature could not be verified.'
     except (ProtocolError, Unavailable) as error:
         reason = str(error)
         if session and session.state in ('registering', 'registered') and not reason.startswith('IMS REGISTER returned SIP '):
             outcome = 'unknown'
-    except Exception:
+    except Exception as error:
         # Never log exception strings from PC/SC, the operator or the UICC.
         stage = session.state if session else 'card'
         reason = FAILURES[stage]
         if stage in ('aka', 'registering', 'registered'):
             outcome = 'unknown'
+        interrupted = isinstance(error, Interrupted)
+    trace.event('interrupted' if interrupted else outcome)
     finish(settings, line, outcome, reason)
 
 

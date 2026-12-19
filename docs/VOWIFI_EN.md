@@ -6,7 +6,7 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 
 ## Prepare the server
 
-1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 66 keeps existing assignments. The upgrade does not start registration for idle lines.
+1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 67 keeps existing assignments. The upgrade does not start registration for idle lines.
 2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. The worker verifies the ePDG certificate, host name and signature before it sends an AKA challenge to the SIM.
 3. Check the service and database.
 
@@ -41,6 +41,25 @@ For API clients, send `{"action":"bind","sim_id":"<SIM ID>"}` to `POST /api/v1/v
 If the worker reports **Failed**, check the specified stage. Check the slot connection, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. If the operator requires an equipment identity (IMEI or IMEISV), registration stops. A virtual line has no equipment identity.
 
 If the result is **Unknown**, check the operator session before another attempt. The service does not automatically retry an interrupted registration or an uncertain card command. Loss of the card, reader session or worker lease invalidates the session. A restore does not resume a live registration.
+
+## IMS log
+
+Open **VoWiFi lines** and select **IMS Log** on the assigned line. The log shows up to 256 events in chronological order across attempts on the same assignment. Each run number is the line generation when the worker started. The number can skip values. Times are in UTC with milliseconds.
+
+The window reads saved events every four seconds while a request waits, starts or stops. Select **Refresh** to check a session later. Neither action contacts the SIM or the operator. Select **Download TXT** before you release the SIM. Release clears the history for this assignment. Keep the file private because it contains network addresses.
+
+| Stage | What to check |
+|---|---|
+| SIM | Check the profile type and status words. SW 9000 confirms that the card processed the command. The network can still reject registration. |
+| DNS | Check the home ePDG name and the selected IPv4 address. |
+| IKE_SA_INIT | Check the response and negotiated algorithms. The peer identity is still unverified at this stage. |
+| IKE_AUTH and EAP | Check the certificate result, EAP method, exchange sequence and final authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
+| IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address and selected proxy. |
+| SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
+
+An HTTPS administrator can read the same events with `GET /api/v1/vowifi-lines/{id}/log`. The log starts with the next worker attempt after the upgrade. Earlier failures keep their original status. OpenGoIP cannot recover earlier Notify codes. The worker saves events with state and lease updates. An abrupt worker exit can lose the last events since the previous update.
+
+The log and TXT file exclude subscriber identities, authentication data, secret keys, APDUs, raw packets and SIP headers.
 
 ## Protocol scope and acceptance
 

@@ -1,5 +1,11 @@
 # Development progress
 
+## IMS registration log
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 67 adds an [IMS log](VOWIFI_EN.md#ims-log) for each VoWiFi assignment. Administrators can check DNS, IKEv2 Notify codes, authentication stages, IPsec addresses and SIP responses. Release clears the assignment history. The TXT file contains the same event details as the portal.
+
+`python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, 54 PostgreSQL tests, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. The [stage report](stage_reports/15_RESULT_EN.md#ims-registration-log) lists the evidence. Operator and physical SIM checks remain open.
+
 ## Telegram alerts for short GoIP outages
 
 ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) waits for 2 minutes of continuous loss on GoIP gateways, channels and GSM registration. SIM Banks and slots keep the 30-second delay. Short outages produce no alerts. A confirmed recovery closes an open incident immediately.

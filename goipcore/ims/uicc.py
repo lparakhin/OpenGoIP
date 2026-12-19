@@ -5,6 +5,7 @@ import re
 
 from ..network import ef_ad_mnc_length
 from . import require
+from .diagnostics import Trace
 
 USIM = bytes.fromhex('a0000000871002')
 ISIM = bytes.fromhex('a0000000871004')
@@ -68,7 +69,8 @@ def digits(data):
 
 
 class Uicc:
-    def __init__(self, card, check):
+    def __init__(self, card, check, trace=None):
+        self.trace = trace or Trace()
         self.card, self.check = card, check
         self.usim = self.isim = None
 
@@ -84,6 +86,8 @@ class Uicc:
             data += result[:-2]
         if optional and result[-2:] in (b'\x6a\x82', b'\x6a\x83'):
             return None
+        if auth or result[-2:] != b'\x90\0':
+            self.trace.card_status(int.from_bytes(result[-2:]), auth)
         require(result[-2:] == b'\x90\0', 'The SIM rejected an IMS operation. Check the card and PIN state.')
         return data
 
@@ -150,6 +154,7 @@ class Uicc:
             require(re.fullmatch(r'[A-Za-z0-9.-]{1,253}', domain)
                     and re.fullmatch(r'[\w.+~-]+@[\w.-]+', impi)
                     and re.fullmatch(r'sip:[\w.+~-]+@[\w.-]+', impu), 'Invalid ISIM identity.')
+        self.trace.event('isim' if self.isim else 'usim')
         return Profile(imsi, iccid, length, impi, impu, domain)
 
     def authenticate(self, rand, autn, *, ims=False):

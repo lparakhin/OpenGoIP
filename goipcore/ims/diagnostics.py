@@ -1,0 +1,122 @@
+"""Bounded per-registration diagnostics. Accept protocol metadata only."""
+
+from collections import deque
+from datetime import UTC, datetime
+from ipaddress import IPv4Address
+import re
+
+LIMIT = 256
+
+# RFC 7296 sections 3.10.1 and 3.10.2, RFC 7383, RFC 7427 and 3GPP TS 24.302.
+NOTIFY = {
+    1: 'UNSUPPORTED_CRITICAL_PAYLOAD', 4: 'INVALID_IKE_SPI', 5: 'INVALID_MAJOR_VERSION',
+    7: 'INVALID_SYNTAX', 9: 'INVALID_MESSAGE_ID', 11: 'INVALID_SPI', 14: 'NO_PROPOSAL_CHOSEN',
+    17: 'INVALID_KE_PAYLOAD', 24: 'AUTHENTICATION_FAILED', 34: 'SINGLE_PAIR_REQUIRED',
+    35: 'NO_ADDITIONAL_SAS', 36: 'INTERNAL_ADDRESS_FAILURE', 37: 'FAILED_CP_REQUIRED',
+    38: 'TS_UNACCEPTABLE', 39: 'INVALID_SELECTORS', 43: 'TEMPORARY_FAILURE', 44: 'CHILD_SA_NOT_FOUND',
+    16384: 'INITIAL_CONTACT', 16385: 'SET_WINDOW_SIZE', 16386: 'ADDITIONAL_TS_POSSIBLE',
+    16387: 'IPCOMP_SUPPORTED', 16388: 'NAT_DETECTION_SOURCE_IP', 16389: 'NAT_DETECTION_DESTINATION_IP',
+    16390: 'COOKIE', 16391: 'USE_TRANSPORT_MODE', 16392: 'HTTP_CERT_LOOKUP_SUPPORTED',
+    16393: 'REKEY_SA', 16394: 'ESP_TFC_PADDING_NOT_SUPPORTED', 16395: 'NON_FIRST_FRAGMENTS_ALSO',
+    16396: 'MOBIKE_SUPPORTED', 16430: 'IKEV2_FRAGMENTATION_SUPPORTED', 16431: 'SIGNATURE_HASH_ALGORITHMS',
+    41101: '3GPP device identity request',
+}
+
+EVENTS = {
+    'card': ('SIM', 'Worker started. Read the SIM profile.'),
+    'usim': ('SIM', 'Verified the card identity. Use the USIM profile.'),
+    'isim': ('SIM', 'Verified the card identity. Use the USIM and ISIM profiles.'),
+    'dns_error': ('DNS', 'The ePDG lookup failed.'),
+    'no_address': ('DNS', 'No public IPv4 address for the home ePDG.'),
+    'ike_timeout': ('IKEv2', 'No matching ePDG response within 12 seconds.'),
+    'init': ('IKE_SA_INIT', 'Send request. The peer identity is not yet verified.'),
+    'init_reply': ('IKE_SA_INIT', 'Received response.'),
+    'natt': ('IKEv2', 'Use UDP port 4500.'),
+    'verified': ('IKE_AUTH', 'Verified the ePDG certificate and signature.'),
+    'trust_error': ('IKE_AUTH', 'Cannot verify the ePDG certificate or signature.'),
+    'eap_ok': ('EAP', 'Accepted EAP Success.'),
+    'auth_ok': ('IKE_AUTH', 'Verified final authentication.'),
+    'peer_close': ('IPsec', 'The ePDG requested tunnel deletion.'),
+    'delete': ('IKEv2', 'Sent DELETE.'),
+    'register': ('SIP', 'Send REGISTER.'),
+    'protected': ('SIP', 'Send REGISTER with IMS IPsec protection.'),
+    'refresh': ('SIP', 'Refresh the registration.'),
+    'deregister': ('SIP', 'Send REGISTER with Expires 0.'),
+    'ims_aka': ('IMS AKA', 'Process the AKAv1-MD5 challenge.'),
+    'sync': ('IMS AKA', 'The SIM requested resynchronization.'),
+    'aes': ('IMS IPsec', 'ESP transport with AES-CBC and HMAC-SHA-1-96.'),
+    'null': ('IMS IPsec', 'ESP transport with null encryption and HMAC-SHA-1-96.'),
+    'subscribe': ('SIP', 'Sent SUBSCRIBE for registration events.'),
+    'ready': ('SIP', 'NOTIFY confirmed the active contact.'),
+    'inactive': ('SIP', 'NOTIFY did not confirm an active contact.'),
+    'timeout': ('SIP', 'No final response to REGISTER.'),
+    'failed': ('IMS', 'Registration failed.'),
+    'unknown': ('IMS', 'The registration outcome is unknown.'),
+    'interrupted': ('IMS', 'Session stopped or interrupted.'),
+}
+
+
+def notify_label(code):
+    name = NOTIFY.get(code, 'Unknown error' if code < 16384 else 'Unknown status')
+    return f'Notify {code} ({name})'
+
+
+class Trace:
+    """One worker owns the buffer. Do not pass packets, headers or exception text."""
+
+    def __init__(self, generation=0, events=()):
+        self.events = deque(events, maxlen=LIMIT)
+        self.generation = generation
+        self.dirty = False
+
+    def _record(self, stage, detail):
+        if self.generation:
+            self.events.append(dict(at=datetime.now(UTC).isoformat(timespec='milliseconds'),
+                                    attempt=self.generation, stage=stage, detail=detail))
+            self.dirty = True
+
+    def event(self, name):
+        self._record(*EVENTS[name])
+
+    def card_status(self, status, auth):
+        operation = 'AUTHENTICATE' if auth else 'Card operation'
+        self._record('SIM', f'{operation} returned SW {status:04X}.')
+
+    def dns(self, host):
+        if re.fullmatch(r'epdg\.epc\.mnc[0-9]{3}\.mcc[0-9]{3}\.pub\.3gppnetwork\.org', host):
+            self._record('DNS', f'Resolve {host}.')
+
+    def endpoint(self, remote):
+        self._record('DNS', f'Selected ePDG {IPv4Address(remote)} on UDP port 500.')
+
+    def notify(self, stage, code):
+        self._record(stage, notify_label(code))
+
+    def ike_suite(self, suite):
+        algorithms = 'SHA-256' if suite[2] == 12 else 'SHA-1'
+        self._record('IKE_SA_INIT', f'AES-CBC-128, HMAC and PRF with {algorithms}, DH group 14.')
+
+    def auth(self, mid, reply=False):
+        self._record('IKE_AUTH', f'{"Received response" if reply else "Send request"} {mid}.')
+
+    def eap(self, code, method=None, subtype=None):
+        stage = {23: 'EAP-AKA', 50: "EAP-AKA'"}.get(method, 'EAP')
+        message = {1: 'Request', 2: 'Response', 3: 'Success', 4: 'Failure'}.get(code, 'Unknown code')
+        if method == 1:
+            message += ' · Identity'
+        elif method in (23, 50):
+            message += ' · ' + {1: 'Challenge', 2: 'Authentication reject', 4: 'Synchronization failure',
+                                5: 'Identity', 12: 'Notification', 13: 'Reauthentication',
+                                14: 'Client error'}.get(subtype, 'Unknown subtype')
+        self._record(stage, message)
+
+    def tunnel(self, suite, local, proxy):
+        mode = 'GCM' if suite[0] == 20 else 'CBC'
+        self._record('IPsec', f'ESP tunnel established with AES-{mode}-{suite[1]}. IPv4 {IPv4Address(local)}.')
+        self._record('P-CSCF', f'Selected {IPv4Address(proxy)}.')
+
+    def sip(self, code):
+        self._record('SIP', f'REGISTER returned SIP {code}.')
+
+    def lifetime(self, seconds):
+        self._record('SIP', f'Registration confirmed for {seconds} seconds.')

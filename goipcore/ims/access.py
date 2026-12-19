@@ -4,12 +4,14 @@ from ipaddress import IPv4Address
 import socket
 from time import monotonic
 
-from . import ProtocolError, require
+from . import ProtocolError
+from .diagnostics import Trace
 from .ike import EMPTY, INIT, header
 
 
 class Access:
-    def __init__(self, host, check):
+    def __init__(self, host, check, trace=None):
+        self.trace = trace or Trace()
         self.host = host
         self.check = check
         self.marker = b''
@@ -17,10 +19,16 @@ class Access:
         self.control = None
 
     def __enter__(self):
-        results = socket.getaddrinfo(self.host, 500, socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            results = socket.getaddrinfo(self.host, 500, socket.AF_INET, socket.SOCK_DGRAM)
+        except socket.gaierror:
+            self.trace.event('dns_error')
+            raise ProtocolError('The DNS lookup for the home ePDG failed.') from None
         self.remote = next((addr for *_, addr in results if IPv4Address(addr[0]).is_global
                             and not IPv4Address(addr[0]).is_multicast), None)
-        require(self.remote, 'No public IPv4 address for the home ePDG.')
+        if not self.remote:
+            self.trace.event('no_address')
+            raise ProtocolError('No public IPv4 address for the home ePDG.')
         self.check(True)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
@@ -76,6 +84,7 @@ class Access:
                 continue
             if header(raw)[1:] == (exchange, 32, mid):
                 return raw
+        self.trace.event('ike_timeout')
         raise ProtocolError('The ePDG did not answer the IKEv2 request.')
 
     def receive_esp(self, until):

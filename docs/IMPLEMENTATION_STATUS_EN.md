@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 67 adds the [IMS log](VOWIFI_EN.md#ims-log) to **VoWiFi lines**. HTTPS administrators can inspect the registration stages, IKEv2 Notify codes and SIP responses. They can download the latest 256 events for the SIM assignment as a text file. The log starts with a new worker attempt.
+
 Schema 66 adds **VoWiFi line** to **SIM bindings → Assign SIM**. A new assignment creates a line and requests [IMS registration](VOWIFI_EN.md#register-and-disconnect). The server waits for the source and worker. The operator must confirm registration. A previously idle line stays idle after the upgrade.
 
 Schema 65 adds [GPRS, PDP and assigned addresses](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) to **GoIP lines**. The first check after upgrade supplies the PDP status. The server verifies interrupted changes in a separate read-only AT session. The [stage report](stage_reports/15_RESULT_EN.md#line26-packet-service-and-assigned-addresses) describes the LINE26 test. Live modem acceptance is open.
