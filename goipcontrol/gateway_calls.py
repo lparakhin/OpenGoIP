@@ -1,4 +1,4 @@
-"""Passive GSM call history from authenticated SMS Server datagrams."""
+"""GoIP SMS Server call reports and combined GoIP and VoWiFi call history."""
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -130,9 +130,13 @@ def read(db, user, query):
         filters.append('direction=?')
         args.append(direction)
     if line_id := query.get('line_id'):
-        row(db, 'lines', line_id, user)
-        filters.append('line_id=?')
-        args.append(line_id)
+        if line_id.startswith('wifi:'):
+            filters.append('vowifi_id=?')
+            args.append(line_id[5:])
+        else:
+            row(db, 'lines', line_id, user)
+            filters.append('line_id=?')
+            args.append(line_id)
     viewer = user['role'] == 'viewer'
     if search := query.get('q', '').strip():
         if viewer:
@@ -143,7 +147,7 @@ def read(db, user, query):
         args.append(search)
     where = ' FROM gateway_call_history WHERE ' + ' AND '.join(filters)
     total = db.execute('SELECT count(*) AS total' + where, args).fetchone()['total']
-    fields = 'id,line_id,sim_id,direction,duration_seconds,first_at,updated_at,alerting_at,connected_at,ended_at'
+    fields = 'id,line_id,vowifi_id,vowifi_number,sim_id,direction,duration_seconds,first_at,updated_at,alerting_at,connected_at,ended_at'
     if not viewer:
         fields += ',number,cause'
     items = db.execute('SELECT ' + fields + where + ' ORDER BY first_at DESC,id DESC LIMIT ? OFFSET ?',

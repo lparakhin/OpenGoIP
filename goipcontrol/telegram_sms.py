@@ -1,4 +1,4 @@
-"""Forward incoming SMS and GoIP call alerts to a confirmed Telegram chat."""
+"""Forward incoming SMS and call alerts to a confirmed Telegram chat."""
 
 from dataclasses import dataclass
 import hmac
@@ -148,7 +148,7 @@ def save(db, settings, user, body, old):
     if type(enabled) is not bool:
         raise ValueError('Select whether to forward incoming SMS.')
     if enabled and body.get('confirm_full_sms') is not True:
-        raise ValueError('Confirm that this chat may receive full SMS text and incoming GoIP caller numbers.')
+        raise ValueError('Confirm that this chat may receive full SMS text and incoming GoIP and VoWiFi caller numbers.')
     token = None
     if 'bot_token' in body:
         token = validate_token(body['bot_token'])
@@ -260,9 +260,10 @@ def monitor_chunks(text):
 def call_text(db, settings, channel, event):
     # Read the authenticated call again before sending. A later report may have supplied the caller ID.
     call = db.execute(
-        'SELECT h.number AS sender,h.first_at,h.duration_seconds,h.cause,d.name,l.ordinal,s.label AS sim '
-        'FROM gateway_call_history h JOIN lines l ON l.id=h.line_id JOIN devices d ON d.id=l.device_id '
-        "LEFT JOIN sims s ON s.id=h.sim_id WHERE h.id=? AND h.direction='incoming' AND h.line_id=? "
+        'SELECT h.number AS sender,h.first_at,h.duration_seconds,h.cause,d.name,l.ordinal,s.label AS sim,'
+        'h.vowifi_id,h.vowifi_number '
+        'FROM gateway_call_history h LEFT JOIN lines l ON l.id=h.line_id LEFT JOIN devices d ON d.id=l.device_id '
+        "LEFT JOIN sims s ON s.id=h.sim_id WHERE h.id=? AND h.direction='incoming' AND h.line_id IS NOT DISTINCT FROM ? "
         'AND h.sim_id IS NOT DISTINCT FROM ?',
         (event['resource_id'], event['line_id'], event['sim_id']),
     ).fetchone()
@@ -274,8 +275,9 @@ def call_text(db, settings, channel, event):
     if row is not None:
         lines.extend(telegram_inventory.receipt_header(db, row, call, call['first_at'], call=True))
     else:
-        lines.extend([f"Caller: {telegram_inventory.field(call['sender'], 128)}",
-                      f"{label(call['name'])} · Line {call['ordinal']}"])
+        source = (f"VoWiFi line {call['vowifi_number']} · IMS" if call['vowifi_id']
+                  else f"{label(call['name'])} · Line {call['ordinal']}")
+        lines.extend([f"Caller: {telegram_inventory.field(call['sender'], 128)}", source])
         if call['sim']:
             lines.append('SIM · ' + label(call['sim']))
         lines.append(telegram_inventory.stamp(db, call['first_at']))

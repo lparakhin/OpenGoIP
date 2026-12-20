@@ -1,5 +1,9 @@
 # Development progress
 
+## Record incoming VoWiFi calls and wait for network release
+
+INV-01, ACT-11, FWD-01, FWD-06, TG-01, TG-02, TG-04, SEC-04 and UI-02. [Schema 82](../goipcontrol/migrations/082_ims_call_history.sql) adds [incoming VoWiFi calls](VOWIFI_EN.md#incoming-ims-calls) to the shared history. The [IMS worker](../goipcore/ims/incoming_calls.py) signals ringing until the network ends the call or the session closes. Enabled Telegram SMS chats receive one alert per incoming call. The [stage report](stage_reports/15_RESULT_EN.md#record-incoming-vowifi-calls-and-wait-for-network-release) lists the protocol evidence, commands and results. Local checks cover protected SIP, PostgreSQL, the Telegram simulator and Chromium. Tests with an operator and a live chat remain open.
+
 ## Send incoming GoIP call alerts to Telegram
 
 FWD-01, FWD-02, FWD-04, FWD-06, TG-01, TG-02, TG-04 and UI-02. Each enabled [Telegram SMS forwarding connection](INTEGRATIONS_EN.md#incoming-goip-call-alerts) receives an alert when the [call history](../goipcontrol/gateway_calls.py) first identifies an incoming GoIP call. Existing chat and topic settings apply immediately. This uses schema 81. The [stage report](stage_reports/15_RESULT_EN.md#send-incoming-goip-call-alerts-to-telegram) lists the protocol evidence, commands and results. The local tests cover duplicate reports, late caller numbers, delivery failures and recovery order. A physical gateway and a live Telegram destination remain untested.

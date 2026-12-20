@@ -86,7 +86,8 @@ def prune(settings):
         db.execute("DELETE FROM device_connections WHERE last_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM native_sms_receive WHERE received_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM vowifi_sms_fragments WHERE expires_at <= clock_timestamp()")
-        db.execute('DELETE FROM gateway_call_history WHERE updated_at < ?', (retention_cutoff(db),))
+        db.execute('DELETE FROM gateway_call_history WHERE updated_at < ? '
+                   'AND (vowifi_id IS NULL OR ended_at IS NOT NULL)', (retention_cutoff(db),))
         prune_integrations(db)
         if settings.ims_use_retention:
             prune_ims_history(db)

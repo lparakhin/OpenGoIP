@@ -2,6 +2,27 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Record incoming VoWiFi calls and wait for network release
+
+INV-01, ACT-11, FWD-01, FWD-06, TG-01, TG-02, TG-04, SEC-04 and UI-02. The administrator requested the same history and Telegram destinations as GoIP. The final request specifies no local time limit for an unanswered call.
+
+### Signalling and storage
+
+* The reference was the supplied Step18 Java source. In `VowifiSession.java`, see `handleMtInvite`, `handleMtPrack`, `sendMtRingingAfterPreconditions` and `handleMtCancel`. In `SipIms.java`, see `build180Ringing` and `buildPreconditionSdpAnswer`. The [Python handler](../../goipcore/ims/incoming_calls.py) uses the existing protected [SIP paths](../../goipcore/ims/sip.py). The application does not execute the JAR.
+* [RFC 3261](https://www.rfc-editor.org/rfc/rfc3261) sections 9, 13 and 17 describe cancellation, provisional responses and retransmissions. The worker sends 100 and 180 for a normal incoming voice request. It returns 200 to a matching CANCEL and 487 to the INVITE. The worker handles a remote BYE in the early dialog. The worker rejects a second voice request with 486 while the line is busy. It does not answer, record audio or send RTP.
+* The worker supports reliable provisional responses and segmented QoS preconditions under [RFC 3262](https://www.rfc-editor.org/rfc/rfc3262) and [RFC 3312](https://www.rfc-editor.org/rfc/rfc3312). For supported offers, it waits for confirmation of 183 before 180. It can wait for remote QoS confirmation by UPDATE. It cannot reserve mandatory local resources. If PRACK is missing, the worker stops retransmissions after 64 T1 intervals and records a diagnostic. It keeps waiting for network signalling. This differs from the reference error path that ends the call with 504.
+* [Migration 082](../../goipcontrol/migrations/082_ims_call_history.sql) keeps the existing GoIP rows. A VoWiFi record has the SIM, the stable line ID, the line number at receipt and a digest of Call-ID and the remote tag. It has no gateway credentials, raw SIP headers or SDP. [The service](../../goipcontrol/vowifi_services.py) verifies the lease and SIM before each write. An owner, registration or assignment change closes an open entry. A normal registration refresh keeps it open. Retention applies to completed records.
+* The first record and [Telegram queue entries](../../goipcontrol/integrations.py) commit before ringing. The worker reads the number from the call when it prepares delivery. A restricted identity stays out of the database and Telegram. The [portal](../../portal/app.js) uses the shared [history query](../../goipcontrol/gateway_calls.py). SIM scope and viewer restrictions apply. See [operator instructions](../VOWIFI_EN.md#incoming-ims-calls) and [the API contract](../openapi.json).
+
+### Verification of incoming IMS calls
+
+* `python tools/check_dev.py` passed 339 application tests and 60 reference checks. The [service cases](../../tests/test_ims_services.py) advance the clock one hour without a final response. They cover PRACK, UPDATE, retransmission, wrong transactions, concurrent SMS, busy lines, withheld numbers, remote hangup and calls on separate TCP streams.
+* On disposable PostgreSQL 17 with `PYTHONPATH=tests_postgres:tests:.`, 142 distinct tests passed. The commands were `python -m unittest -v test_vowifi` (80), `python -m unittest -v test_foundation test_gateway_calls test_telegram_sms` (61) and `python -m unittest -v test_vowifi.Lines.test_ims_call_survives_release_and_retention_only_prunes_closed_calls` (one additional test). The [worker and upgrade cases](../../tests_postgres/test_vowifi.py) check schema 81 to 82, the protected SIP exchange, caller privacy, a lost session, a failed queue and two enabled Telegram recipients. The recovery tests use one simulated clock for the worker and SIP loop. Separate databases isolate the Telegram advisory lock test.
+* `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. The [Chromium checks](../../tools/test_noc_browser.mjs) show both line types, filter the incoming VoWiFi row and verify 65 seconds of ringing with zero talk time. Desktop and mobile checks use synthetic data.
+* `python tools/build_openapi.py --check` passed for 165 paths and 214 operations. `uv build --wheel --offline` produced a wheel with the handler, migration, worker code and updated portal. The packaged files matched the checkout. After `python tools/repository_manifest.py`, `python tools/repository_checks.py --verify-manifest` verified 26,401 files.
+
+Live operator acceptance, audible ringback, physical SIM tests and live Telegram delivery remain open. No external traffic was necessary for the call tests.
+
 ## Send incoming GoIP call alerts to Telegram
 
 FWD-01, FWD-02, FWD-04, FWD-06, TG-01, TG-02, TG-04 and UI-02. The administrator requested automatic alerts in all chats and topics already approved for full SMS. The [portal](../../portal/app.js) explains the combined scope when administrators review or edit the connection. No new permission switch or migration is necessary.

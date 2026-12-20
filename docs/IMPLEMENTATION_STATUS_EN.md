@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 82 adds [incoming VoWiFi calls](VOWIFI_EN.md#incoming-ims-calls) to **Calls → Call history** and the existing Telegram SMS destinations. The worker signals ringing until the network ends the call or the session closes. It handles retransmissions and cancellation without a second alert. The tests use simulated IMS and Telegram services. Operator acceptance remains open.
+
 [Incoming GoIP call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts) use every enabled full SMS forwarding chat and topic. The first report that confirms the incoming direction queues the alert. The change uses the existing schema 81. Tests used a simulated gateway and Telegram API.
 
 Schema 81 adds [GoIP call history](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) to **Calls**. The SMS Server listener saves authenticated GSM call reports. The portal shows direction, number, timing and hangup cause when available. Hardware verification remains open.
@@ -16,7 +18,7 @@ Schema 77 adds [automatic IMS recovery](VOWIFI_EN.md#automatic-recovery-after-a-
 
 Schema 76 adds [IMS details and a restart action](VOWIFI_EN.md#inspect-and-restart-one-line) to **VoWiFi lines**. The worker saves a single report for the active registration. Administrators can restart one assignment, including an interrupted session. The change preserves the SIM reservation and service mode. Live operator verification of the new controls remains open.
 
-Schema 75 adds [VoWiFi SMS, USSD and dial tests](VOWIFI_EN.md#use-sms-ussd-and-calls) to the same portal forms and history as GoIP. New portal assignments enable services. Existing lines keep their previous mode until the administrator registers with services. Tests use synthetic SIP peers and PostgreSQL. Live acceptance with each operator remains open. Incoming calls and two-way audio are outside this release.
+Schema 75 adds [VoWiFi SMS, USSD and dial tests](VOWIFI_EN.md#use-sms-ussd-and-calls) to the same portal forms and history as GoIP. New portal assignments enable services. Existing lines keep their previous mode until the administrator registers with services. Tests use synthetic SIP peers and PostgreSQL. Live acceptance with each operator remains open. The worker does not answer incoming calls or provide two-way audio.
 
 The [VoWiFi worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) stores the last successful Auto profile for each home ePDG in PostgreSQL. Migration 074 uses prior successful runs when their logs are available.
 

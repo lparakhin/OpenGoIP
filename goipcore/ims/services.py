@@ -9,7 +9,8 @@ from urllib.request import parse_http_list
 from . import sms
 from .dialog import ICSI, MMTEL, TestAudio, USSI, ussi_offer, ussi_text, xml
 from .esp import check
-from .sip import get, match_response, serialize
+from .incoming_calls import IncomingCalls
+from .sip import get, match_response, serialize, tag
 
 SMS_TYPE = 'application/vnd.3gpp.sms'
 URI = r"(?:sip:[A-Za-z0-9._!~*'()+%&=;$/@\[\]:-]+|tel:\+?[0-9]{3,20})"
@@ -19,12 +20,6 @@ def uri(value):
     first = value.split('<', 1)[-1].split('>', 1)[0].strip()
     if len(first) <= 1024 and re.fullmatch(URI, first, re.I | re.ASCII):
         return first
-
-
-def tag(address):
-    match = re.search(r'(?:^|;)\s*tag\s*=\s*([A-Za-z0-9._!%*+~\x27-]+)(?=\s*(?:;|$))',
-                      address.rsplit('>', 1)[-1], re.I)
-    return match[1] if match else ''
 
 
 @dataclass
@@ -57,6 +52,7 @@ class Services:
 
     def __init__(self, reg, store):
         self.reg, self.store = reg, store
+        self.calls = IncomingCalls(reg, store)
         self.dialog = None
         self.transactions = {}
         self.responses = {}
@@ -160,7 +156,7 @@ class Services:
                 d.job = job
                 self.stop(d, now)
             return
-        if d:
+        if d or (action == 'dial' and self.calls.busy):
             self.store.update(job, 'failed', 'Another operation is active.')
             return
         domain = self.reg.profile.domain
@@ -209,7 +205,7 @@ class Services:
                 due = min(due, d.audio.due)
             if d is self.dialog:
                 due = min(due, d.deadline)
-        return due
+        return min(due, self.calls.tick(now))
 
     def response(self, code, headers, body, tcp):
         field = headers.get('cseq', [''])[0].split()
