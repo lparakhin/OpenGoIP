@@ -195,7 +195,15 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
 
-If the ePDG does not answer IKE_SA_INIT, check the send count for each address. On UDP port 500 the worker waits 1, 2 and 4 seconds after the three transmissions of the same request. It stops retransmitting on a matching response. After a timeout or a network reachability error, it tries the next distinct public IPv4 address from DNS with a new socket and a new IKE exchange. The registration deadline still applies. This procedure ends before IKE_AUTH. It cannot repeat a SIM authentication. A timeout alone does not establish an operator rejection.
+If IKE_SA_INIT times out on UDP port 500, check the result for each socket in **IMS Log** or the TXT file.
+
+* **No datagrams reached this socket** means that the worker received no datagrams from the selected address and port. The log cannot show where the traffic stopped.
+* **Datagrams received** with **Matching responses 0** means that the socket received data. The worker found no response that matched the request. The log contains the count only.
+* **The network reported that this ePDG address is unreachable** indicates a socket error.
+
+The worker sends the same request up to three times. It waits 1, 2 and 4 seconds, respectively. A matching response stops the retransmissions. If DNS supplies only one usable IPv4 address and the first request times out, the worker waits 500 ms. It starts one new IKE exchange on a new socket with the same profile. A COOKIE response or a request to change the key exchange group prevents this extra attempt.
+
+If DNS supplies multiple usable addresses, the worker tries the next distinct address after a timeout or a network reachability error. The registration deadline still applies. This procedure ends before IKE_AUTH and cannot repeat SIM authentication. A timeout alone does not establish an operator rejection.
 
 Look for `Auto profile 1/9` and the payload order. The first profile is the saved profile for the ePDG or `repoReference` if no preference applies. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. Check the first response payload types, the Notify protocol ID and the lengths of the SPI and data. The log shows when Auto selects the next profile or stops. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
 

@@ -366,7 +366,7 @@ class Registration:
                         packets = ike.connect(profile, uicc, self.stage, variant)
                         break
                     except InitUnreachable:
-                        # Rebuild the initial SA and NAT detection for the new IP.
+                        # Rebuild the initial SA and NAT detection for each new socket.
                         # Never change endpoints after starting authentication.
                         if self.state != 'ike' or hasattr(ike, 'keys'):
                             raise

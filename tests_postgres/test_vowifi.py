@@ -2032,6 +2032,38 @@ class Lines(SimFixture):
         maintain.assert_called_once()
         self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE'])
 
+    def test_single_address_init_timeout_retries_once_and_exports_both_results(self):
+        session = self.start()
+        sockets = [Mock(), Mock()]
+        for index, sock in enumerate(sockets):
+            sock.getsockname.return_value = ('192.0.2.1', 34567 + index)
+        udp = Mock(AF_INET=socket.AF_INET, SOCK_DGRAM=socket.SOCK_DGRAM)
+        udp.getaddrinfo.return_value = [(socket.AF_INET, socket.SOCK_DGRAM, 17, '', ('192.0.0.9', 500))]
+        udp.socket.side_effect = sockets
+        with patch('goipcore.ims.access.socket', udp), patch('goipcore.ims.access.sleep') as wait, \
+                patch.object(worker.Access, 'datagram', return_value=None), \
+                patch.object(Uicc, 'authenticate') as authenticate, patch.object(worker, 'Registrar') as registrar:
+            worker.run(self.settings, session.line, None, None)
+        wait.assert_called_once_with(0.5)
+        udp.getaddrinfo.assert_called_once_with(PROFILE.host, 500, socket.AF_INET, socket.SOCK_DGRAM)
+        self.assertEqual(udp.socket.call_count, 2)
+        for sock in sockets:
+            sock.connect.assert_called_once_with(('192.0.0.9', 500))
+            sock.close.assert_called_once()
+            packets = [call.args[0] for call in sock.send.call_args_list]
+            self.assertEqual(len(packets), 3)
+            self.assertEqual(len(set(packets)), 1)
+            self.assertEqual(ike.header(packets[0])[1], ike.INIT)
+        self.assertNotEqual(sockets[0].send.call_args.args[0][:8], sockets[1].send.call_args.args[0][:8])
+        authenticate.assert_not_called()
+        registrar.assert_not_called()
+        self.assertEqual(self.page()['items'][0]['state'], 'failed')
+        log = self.download()
+        self.assertEqual(log.count('Auto profile '), 1)
+        self.assertEqual(log.count('Retry once after 500 ms'), 1)
+        self.assertEqual(log.count('No datagrams reached this socket'), 2)
+        self.assertIn('No matching IKE_SA_INIT response', log)
+
     def test_auto_does_not_change_profile_on_timeout(self):
         session = self.start()
         with patch.object(worker, 'Access', return_value=Network(self)) as access, \
