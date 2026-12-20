@@ -305,8 +305,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 82667,
-      "sha256": "9babedf7adeff1b5dd213ae3ec83b3ca5b5a19e3f27f23e36dd86a03b75c3b59"
+      "bytes": 83374,
+      "sha256": "09c546e1e6eb8ffd772f4b5d71fc1f067933a9f4d80cfc0021e2822958ca7a60"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -385,13 +385,13 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 49449,
-      "sha256": "8153e724c5848865e15382a28becd2ad96bdead6e1f5edb38ac88bc1e7cd740f"
+      "bytes": 49739,
+      "sha256": "1672b4e300460f19cb5d05c3181d234a10c6276be39b6ef504087dbd4668f288"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
-      "bytes": 23673,
-      "sha256": "11e097bbe7d6f803c862b9007e34886ae3e6aa0fb2c4e5b61a23d95dce0d4e09"
+      "bytes": 25390,
+      "sha256": "e605daa6740e4ac89d4ad1d89d3759da12072d3fb06131730446d26162fd233a"
     },
     {
       "path": "docs/INVENTORY_AND_JOBS_EN.md",
@@ -410,8 +410,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 58200,
-      "sha256": "122497aa7888abebde754e6a029fb55479da9d8988cf32fe82b954093813492d"
+      "bytes": 58692,
+      "sha256": "7d91a5d8995880d21735bf3387babde7e249ca1da5b5921ae9e2f6d3abf84b8b"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -625,8 +625,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 1117055,
-      "sha256": "a240201800e034344bc1cc61055c120f0d487fadad9febc1c3a1af75cd82291f"
+      "bytes": 1117259,
+      "sha256": "d76fe851f0a0df4ffbf2042e38d5d9ceff87ee7698df3fa7fb81712c9c86f8c0"
     },
     {
       "path": "docs/php_inventory.json",
@@ -750,8 +750,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 408278,
-      "sha256": "c7af75fe3dd859ca224e72018150ee698ab7405a431249158241a5b7af3d5a31"
+      "bytes": 411605,
+      "sha256": "012931d67bf46d5a1cf18342b795351466ec2abc14b34f1537fcff9d8a278229"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -885,8 +885,8 @@
     },
     {
       "path": "goipcontrol/gateway_calls.py",
-      "bytes": 7415,
-      "sha256": "a9bee9ffdd7dca7174872b805217f52833f68f845191703b651980e7c53491d6"
+      "bytes": 8027,
+      "sha256": "1859507ae5df7ee3b82a26dba17df98daac14068d284caeb3a8f6cf5457010b2"
     },
     {
       "path": "goipcontrol/gateway_listener.py",
@@ -925,8 +925,8 @@
     },
     {
       "path": "goipcontrol/integrations.py",
-      "bytes": 25020,
-      "sha256": "21773415720eaacc245be8997a337b2365789d3cc8babec087fcfd9e8627bea4"
+      "bytes": 26085,
+      "sha256": "b6589a745d48f9b7f979e91779896072d9e4f94983769510c4bca4fcfa031d6a"
     },
     {
       "path": "goipcontrol/jobs.py",
@@ -1375,8 +1375,8 @@
     },
     {
       "path": "goipcontrol/native_sms.py",
-      "bytes": 4452,
-      "sha256": "80bf2f8591df5395cd6d89437753147f76855f33fa72f82842598a8d07836816"
+      "bytes": 5010,
+      "sha256": "ba00b9bb8b64bd71afa77bea1305bf9416183e3f805a29bf1a23cc3a50b70c9f"
     },
     {
       "path": "goipcontrol/native_softsim.py",
@@ -1570,18 +1570,18 @@
     },
     {
       "path": "goipcontrol/telegram_inventory.py",
-      "bytes": 17238,
-      "sha256": "21726b874744793d6b884bee0938a24f9d2fdbd404e83cc8acc2fbf0097533b9"
+      "bytes": 17355,
+      "sha256": "771e9aa6a6b46c9f93e001b989fe6db697a70238913cdcfcedd16491970ed79d"
     },
     {
       "path": "goipcontrol/telegram_monitor.py",
-      "bytes": 16374,
-      "sha256": "71b3e06832e1ec9db17636df27c2987f9e4ff2841dad3ff9ce9c8c8d2625ddb2"
+      "bytes": 16385,
+      "sha256": "e9ebcbb156c692ea16a7dc5a8beeaedbeab3bea94349ba98af2d3837d90cf405"
     },
     {
       "path": "goipcontrol/telegram_sms.py",
-      "bytes": 14696,
-      "sha256": "c03765b4feee4c339d6c5855f0030da22a3d5c178fd378ac23ba6f9c5e810e93"
+      "bytes": 16393,
+      "sha256": "e4cabcdcbc2a2c58f5576bfa309a659983c0400c5b2104fbfb95475b03075539"
     },
     {
       "path": "goipcontrol/toolkit_api.py",
@@ -1875,8 +1875,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 323725,
-      "sha256": "d476b086f0c7eb6154cdfc7555660b2e14bf6149ecb769e1a617dd36f6fffc09"
+      "bytes": 323936,
+      "sha256": "f38b8732be405b23577a3fd93f7d3751f6d64c6f4f48274d03d3f8a8abd892f0"
     },
     {
       "path": "portal/auth.py",
@@ -1905,8 +1905,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 115673,
-      "sha256": "a6e9571a91d4f78bc57d9b74644fb7385d46a3b6ebb975aa75e9e81984fa35e7"
+      "bytes": 115775,
+      "sha256": "53d5249f796b7bb1507a1ea3f27c005dca42c014f66b59cdd4201a111416ed51"
     },
     {
       "path": "portal/permissions.py",
@@ -131790,8 +131790,8 @@
     },
     {
       "path": "tests_postgres/test_telegram_sms.py",
-      "bytes": 52902,
-      "sha256": "a40169d999f617f98c43de61bbc5b346586daf9fff395d594ca1a8fd1fb2f8b0"
+      "bytes": 62547,
+      "sha256": "3640fef24829514b5c8effd446605bb6ca53c5dde2ab50207c4f06f44f0646da"
     },
     {
       "path": "tests_postgres/test_vowifi.py",
@@ -131970,8 +131970,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 120521,
-      "sha256": "e4ca2d8fc966f835e8ecc556b52294c121fac8bb4bc92f81319d48163b6b5145"
+      "bytes": 120768,
+      "sha256": "ed498837f6abb7d9442eaa9e11643bd6cab0468a334175bb280bdcfd56f06724"
     },
     {
       "path": "tools/test_postgres.sh",

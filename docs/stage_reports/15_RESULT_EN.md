@@ -2,6 +2,23 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Send incoming GoIP call alerts to Telegram
+
+FWD-01, FWD-02, FWD-04, FWD-06, TG-01, TG-02, TG-04 and UI-02. The administrator requested automatic alerts in all chats and topics already approved for full SMS. The [portal](../../portal/app.js) explains the combined scope when administrators review or edit the connection. No new permission switch or migration is necessary.
+
+### From the gateway to the chat
+
+* The [firmware and server evidence](#protocol-evidence) identifies two reports for an incoming call. The [history service](../../goipcontrol/gateway_calls.py) reports the first transition to incoming on `STATE` with `INCOMING` or `RECORD` with `dir:1`. A delayed direction report can complete an earlier entry. A second report of the same direction or a hangup creates no further alert.
+* The [listener](../../goipcontrol/native_sms.py) checks for a confirmed recovery first. It saves the call and queues the alert before it acknowledges the packet. A queue error leaves the call intact. The listener reports the failure in **Device connections**. A failed insert for one recipient does not cancel other deliveries.
+* The [delivery worker](../../goipcontrol/integrations.py) uses the [dedicated SMS connection](../../goipcontrol/migrations/052_telegram_sms.sql), its current revision and the same chat and topic. Paused connections, command readers without full SMS forwarding and metadata feeds get no alert. The event stores a reference to the call. The [formatter](../../goipcontrol/telegram_sms.py) reads the incoming call again before dispatch. It uses the encrypted receipt details only for chats with detailed SMS enabled. See the [operator instructions](../INTEGRATIONS_EN.md#incoming-goip-call-alerts).
+
+### Local verification
+
+* `python tools/check_dev.py` passed 332 application tests and 60 reference checks. `python tools/build_openapi.py --check` verified 165 paths and 214 operations. The wheel built with `uv build --wheel --offline` contains the updated worker and portal files.
+* All 150 distinct tests passed across the regression, focused and VoWiFi runs. On disposable PostgreSQL 17 with `PYTHONPATH=tests_postgres:tests:.`, the regression command was `python -m unittest -v test_telegram_sms test_telegram_monitor test_gateway_calls test_gateway_registration test_external_integrations test_foundation`. The focused run used `python -m unittest -v test_telegram_sms.ForwardingTests -k call -k test_receive_saved_once_for_every_line_only_after_enable`. The [six new cases](../../tests_postgres/test_telegram_sms.py) cover an existing chat, a private chat, a forum topic, duplicate and reordered reports, a rapid redial, a withheld number, transaction rollback, queue failure, a rate limit and recovery order.
+* `python -m unittest -v test_vowifi -k multipart_inbox -k unreadable_sms -k expired_or_replaced_parts -k segment_delivery` checks the shared SMS queue. The tests use a simulated Telegram API. The server cannot reconstruct missing gateway reports or guarantee delivery after an ambiguous provider timeout.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. Chromium checked the connection editor and saved settings. No live call, Telegram send or production server change occurred during development.
+
 ## Record GoIP calls through SMS Server
 
 INV-01, SMS-01, G1-01, SEC-04 and UI-02. The [SMS Server listener](../../goipcontrol/gateway_listener.py) accepts authenticated GSM call reports on the existing UDP socket. [Schema 81](../../goipcontrol/migrations/081_gateway_call_history.sql) keeps these observations separate from outbound dial requests. This change requires no SIP service.

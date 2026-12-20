@@ -1,5 +1,6 @@
 """Passive GSM call history from authenticated SMS Server datagrams."""
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from portal.db import uid
 from portal.permissions import visibility
@@ -14,6 +15,14 @@ REORDER_WINDOW = timedelta(seconds=15)
 MAX_SEQUENCE_DISTANCE = 1024
 MAX_CALL_AGE = timedelta(hours=24)
 START = {'INCOMING': 'incoming', 'DIALING': 'outgoing'}
+
+
+@dataclass(frozen=True, repr=False)
+class IncomingCall:
+    id: str
+    sim_id: str | None
+    report: dict | None
+    received_at: datetime
 
 
 def candidate(calls, event, now, direction, number, sim_id):
@@ -50,7 +59,7 @@ def candidate(calls, event, now, direction, number, sim_id):
     return call
 
 
-def record(db, line, generation, peer, event):
+def record(db, line, generation, peer, event) -> IncomingCall | None:
     """Called under the listener write lock after authentication and deduplication."""
     fields = event.metadata
     state = fields.get('state')
@@ -66,7 +75,7 @@ def record(db, line, generation, peer, event):
     ).fetchall()
     if state == 'IDLE' and not calls:
         return
-    sim_id = None
+    sim_id = report = None
     if line['current_peer']:
         report = gateway_sim.binding_reports(db, [line['id']], include_local_card=True)[line['id']]
         if report['observed_state'] == 'bound' and report['gateway_report_fresh']:
@@ -96,6 +105,12 @@ def record(db, line, generation, peer, event):
          now if state == 'CONNECTED' else None, now if terminal else None, event.sequence if terminal else None,
          fields.get('exp'), fields.get('cause') or None, now, ident),
     )
+
+    # INCOMING and RECORD both identify the direction. Emit only the transition,
+    # including when the first packet was an out-of-order closing report.
+    if direction == 'incoming' and (not call or call['direction'] == 'unknown'):
+        original_sim = call['sim_id'] if call else sim_id
+        return IncomingCall(ident, original_sim, report if original_sim == sim_id else None, now)
 
 
 def read(db, user, query):

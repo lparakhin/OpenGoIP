@@ -28715,7 +28715,7 @@
                       "forward_sms": {
                         "type": "boolean",
                         "const": true,
-                        "description": "Forward new incoming SMS on every line to this chat."
+                        "description": "Forward incoming SMS from every line and incoming GoIP call alerts to this chat and topic."
                       },
                       "destination": {
                         "type": "object",
@@ -28749,7 +28749,7 @@
                       },
                       "detailed_sms": {
                         "type": "boolean",
-                        "description": "Send MT SMS with SIM, network and line details."
+                        "description": "Include SIM, network and line details in MT SMS and incoming GoIP call alerts."
                       },
                       "monitor_status": {
                         "type": "boolean",
@@ -28770,7 +28770,7 @@
                       },
                       "confirm_full_sms": {
                         "type": "boolean",
-                        "description": "Required and true when enabling full SMS for this chat."
+                        "description": "Required and true when enabling full SMS and incoming GoIP caller numbers for this chat."
                       }
                     },
                     "required": [
@@ -29176,7 +29176,7 @@
                   "forward_sms": {
                     "type": "boolean",
                     "const": true,
-                    "description": "Forward new incoming SMS on every line to this chat."
+                    "description": "Forward incoming SMS from every line and incoming GoIP call alerts to this chat and topic."
                   },
                   "bot_token": {
                     "type": "string",
@@ -29187,7 +29187,7 @@
                   },
                   "detailed_sms": {
                     "type": "boolean",
-                    "description": "Send MT SMS with SIM, network and line details."
+                    "description": "Include SIM, network and line details in MT SMS and incoming GoIP call alerts."
                   },
                   "monitor_status": {
                     "type": "boolean",
@@ -29208,7 +29208,7 @@
                   },
                   "confirm_full_sms": {
                     "type": "boolean",
-                    "description": "Required and true when enabling full SMS for this chat."
+                    "description": "Required and true when enabling full SMS and incoming GoIP caller numbers for this chat."
                   },
                   "expected_revision": {
                     "type": "integer",

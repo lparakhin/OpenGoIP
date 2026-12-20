@@ -1,4 +1,4 @@
-"""Administrator-authorized forwarding of new gateway SMS to a fixed Telegram chat."""
+"""Forward incoming SMS and GoIP call alerts to a confirmed Telegram chat."""
 
 from dataclasses import dataclass
 import hmac
@@ -148,7 +148,7 @@ def save(db, settings, user, body, old):
     if type(enabled) is not bool:
         raise ValueError('Select whether to forward incoming SMS.')
     if enabled and body.get('confirm_full_sms') is not True:
-        raise ValueError('Confirm that all members of this chat may receive full SMS text from every line.')
+        raise ValueError('Confirm that this chat may receive full SMS text and incoming GoIP caller numbers.')
     token = None
     if 'bot_token' in body:
         token = validate_token(body['bot_token'])
@@ -257,6 +257,35 @@ def monitor_chunks(text):
         yield chunk.rstrip()
 
 
+def call_text(db, settings, channel, event):
+    # Read the authenticated call again before sending. A later report may have supplied the caller ID.
+    call = db.execute(
+        'SELECT h.number AS sender,h.first_at,h.duration_seconds,h.cause,d.name,l.ordinal,s.label AS sim '
+        'FROM gateway_call_history h JOIN lines l ON l.id=h.line_id JOIN devices d ON d.id=l.device_id '
+        "LEFT JOIN sims s ON s.id=h.sim_id WHERE h.id=? AND h.direction='incoming' AND h.line_id=? "
+        'AND h.sim_id IS NOT DISTINCT FROM ?',
+        (event['resource_id'], event['line_id'], event['sim_id']),
+    ).fetchone()
+    if not call:
+        raise ValueError('message_unavailable')
+    lines = [f"Incoming call · {event['resource_id'][:10]}"]
+    details = channel['telegram_options'].get('detailed_sms')
+    row = read_snapshot(db, settings, event, optional=True) if details else None
+    if row is not None:
+        lines.extend(telegram_inventory.receipt_header(db, row, call, call['first_at'], call=True))
+    else:
+        lines.extend([f"Caller: {telegram_inventory.field(call['sender'], 128)}",
+                      f"{label(call['name'])} · Line {call['ordinal']}"])
+        if call['sim']:
+            lines.append('SIM · ' + label(call['sim']))
+        lines.append(telegram_inventory.stamp(db, call['first_at']))
+    if call['duration_seconds'] is not None:
+        lines.append(f"Duration: {call['duration_seconds']} s")
+    if call['cause']:
+        lines.append('Hangup cause: ' + telegram_inventory.field(call['cause'], 256))
+    return '\n'.join(lines)
+
+
 def prepare(db, settings, channel, event, index):
     try:
         token = saved_token(settings, channel)
@@ -264,8 +293,10 @@ def prepare(db, settings, channel, event, index):
         raise ValueError('secret_unavailable') from exc
     if channel['destination']['chat_id'] == token.partition(':')[0]:
         raise ValueError('chat_is_bot')
+    if event['event_type'] == 'call.incoming':
+        return Post(token, call_text(db, settings, channel, event))
     if event['event_type'] == 'integration.test':
-        return Post(token, 'OpenGoIP · Telegram SMS forwarding test\nThis chat can receive notifications.')
+        return Post(token, 'OpenGoIP · Telegram forwarding test\nThis chat can receive SMS and incoming call alerts.')
     if event['event_type'] in ('telegram.status', 'telegram.availability'):
         chunks = list(monitor_chunks(read_snapshot(db, settings, event)))
         if index >= len(chunks):
@@ -291,7 +322,7 @@ def prepare(db, settings, channel, event, index):
     options = channel['telegram_options']
     row = read_snapshot(db, settings, event, optional=True) if options.get('detailed_sms') else None
     if row is not None:
-        lines = telegram_inventory.sms_header(db, row, message, event['occurred_at'])
+        lines = telegram_inventory.receipt_header(db, row, message, event['occurred_at'])
         header = '\n'.join([title.replace('Incoming SMS', 'MT SMS'), *lines])
         return Post(token, header + '\n\n' + chunks[index], index + 1 < len(chunks))
     received = telegram_inventory.stamp(db, event['occurred_at'])

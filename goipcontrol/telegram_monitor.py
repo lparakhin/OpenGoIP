@@ -107,8 +107,8 @@ def save_sample(db, settings, channel, states, alerts, now, stamp, next_check):
         enqueue_report(db, settings, channel, 'availability', text, now, uid())
 
 
-def recover_before_sms(db, settings, line_id, report, now):
-    """Use the current peer's existing registration evidence, never the SMS body."""
+def recover_before_notification(db, settings, line_id, report, now):
+    """Use the current peer's registration evidence before a call or SMS alert."""
     device_id = report['device_id']
     keys = ['device:' + device_id, 'line:' + line_id]
     sim_id = None
@@ -125,7 +125,7 @@ def recover_before_sms(db, settings, line_id, report, now):
     ).fetchall()
     if not channels:
         return
-    # Check only the receiving line. Never scan the fleet inside the SMS write transaction.
+    # Check only the receiving line. Never scan the fleet inside the gateway write transaction.
     gateway = fleet.receiving_gateway(db, line_id, report, sim_id, now)
     if not gateway:
         return

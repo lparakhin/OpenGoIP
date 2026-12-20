@@ -1,5 +1,7 @@
 # Development stage status
 
+[Incoming GoIP call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts) use every enabled full SMS forwarding chat and topic. The first report that confirms the incoming direction queues the alert. The change uses the existing schema 81. Tests used a simulated gateway and Telegram API.
+
 Schema 81 adds [GoIP call history](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) to **Calls**. The SMS Server listener saves authenticated GSM call reports. The portal shows direction, number, timing and hangup cause when available. Hardware verification remains open.
 
 Schema 80 adds [GoIP-1 uptime monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-uptime). The gateway list shows the latest counter and estimated boot time. The gateway details show the last 32 detected boots and the evidence for each event. Administrators can enable a read-only status check over RADMIN for each gateway. Verification on physical gateways remains open.

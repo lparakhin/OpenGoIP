@@ -1,5 +1,9 @@
 # Development progress
 
+## Send incoming GoIP call alerts to Telegram
+
+FWD-01, FWD-02, FWD-04, FWD-06, TG-01, TG-02, TG-04 and UI-02. Each enabled [Telegram SMS forwarding connection](INTEGRATIONS_EN.md#incoming-goip-call-alerts) receives an alert when the [call history](../goipcontrol/gateway_calls.py) first identifies an incoming GoIP call. Existing chat and topic settings apply immediately. This uses schema 81. The [stage report](stage_reports/15_RESULT_EN.md#send-incoming-goip-call-alerts-to-telegram) lists the protocol evidence, commands and results. The local tests cover duplicate reports, late caller numbers, delivery failures and recovery order. A physical gateway and a live Telegram destination remain untested.
+
 ## Record GoIP calls through SMS Server
 
 INV-01, SMS-01, G1-01, SEC-04 and UI-02. [Schema 81](../goipcontrol/migrations/081_gateway_call_history.sql) stores GoIP call reports separately from dial requests. The [listener](../goipcontrol/native_sms.py) saves authenticated reports before it sends an acknowledgment. [Calls](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) shows direction, number, line, confirmed SIM, connection time, duration and hangup cause. The [stage report](stage_reports/15_RESULT_EN.md#record-goip-calls-through-sms-server) lists the firmware and server evidence, test commands and results. Offline, PostgreSQL and Chromium tests passed. A live call is still necessary to confirm which reports each gateway sends.

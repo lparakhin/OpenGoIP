@@ -62,6 +62,167 @@ class ForwardingTests(PostgresCase):
         data = self.portal.get('/api/v1/integration-deliveries').json()
         return data['items'][0]
 
+    def call_report(self, kind, seq, fields, line=1):
+        packet = f'{kind}:{seq};id:line{line};password:fixture-sms-key;{fields}'.encode()
+        response = gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                     packet, '127.0.0.1', 1234)
+        self.assertEqual(response, f'{kind} {seq} OK'.encode())
+
+    def test_incoming_call_all_enabled_sms_chats_once_before_hangup(self):
+        self.create()
+        self.create(destination={'chat_id': '456'}, detailed_sms=True, confirm_monitor=True)
+        self.create(False, destination={'chat_id': '999'})
+        self.register_sim()
+        self.call_report('STATE', 20, 'gsm_remain_state:INCOMING:+12025550129')
+        self.bot.assert_not_called()
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'], 2)
+            db.execute("UPDATE sims SET phone='+12025550102'")
+            db.execute("UPDATE gateway_sim_observations SET serving_operator='25001'")
+        for _ in range(2):
+            self.assertTrue(self.worker.tick())
+        sent = {p['chat_id']: p for p in (json.loads(c.args[2]) for c in self.bot.call_args_list)}
+        self.assertEqual(set(sent), {'-12345', '456'})
+        self.assertEqual(sent['-12345']['message_thread_id'], 13)
+        self.assertNotIn('message_thread_id', sent['456'])
+        for notification in sent.values():
+            self.assertNotIn('parse_mode', notification)
+            self.assertTrue(notification['link_preview_options']['is_disabled'])
+            for text in ('Incoming call', 'Caller: +12025550129', 'Bench', 'Line 1', 'GMT +03:00'):
+                self.assertIn(text, notification['text'])
+            for text in ('SMS Text', 'SMSC', 'Duration:', 'Hangup cause:', '+12025550102'):
+                self.assertNotIn(text, notification['text'])
+        self.assertIn('West · Line 1', sent['-12345']['text'])
+        for text in ('250/02', 'Receive GoIP: West', 'GoIP Channel: line1', 'MSISDN: +12025550101',
+                     'IMSI: 250010123456789', 'ICCID: 8912345678901234567'):
+            self.assertIn(text, sent['456']['text'])
+            self.assertNotIn(text, sent['-12345']['text'])
+        for _ in range(2):
+            self.call_report('STATE', 20, 'gsm_remain_state:INCOMING:+12025550129')
+            self.call_report('RECORD', 19, 'dir:1;num:+12025550129')
+            self.call_report('STATE', 18, 'gsm_remain_state:CONNECTED:+12025550129')
+            self.call_report('HANGUP', 17, 'num:+12025550129,cause:Normal call clearing')
+            self.call_report('EXPIRY', 16, 'exp:42')
+        self.assertFalse(self.worker.tick())
+        self.assertEqual(self.bot.call_count, 2)
+        with Connection(self.settings) as db:
+            event, = db.execute("SELECT * FROM integration_events WHERE event_type='call.incoming'").fetchall()
+            self.assertEqual(event['data'], {})
+            self.assertIsNone(event['group_id'])
+            self.assertIsNone(db.execute('SELECT 1 FROM messages').fetchone())
+            for table in ('audit', 'integration_events', 'integration_deliveries', 'integration_delivery_attempts',
+                          'telegram_snapshots', 'device_connections'):
+                for row in db.execute(f'SELECT * FROM {table}'):
+                    self.assertNotIn('+12025550129', str(row))
+
+    def test_call_legacy_sms_chat_late_number_and_telegram_rate_limit(self):
+        channel = self.create()
+        with Connection(self.settings) as db:
+            db.execute("UPDATE integration_channels SET telegram_options='{}' WHERE id=?", (channel['id'],))
+        self.call_report('STATE', 30, 'gsm_remain_state:INCOMING')
+        self.call_report('RECORD', 29, 'dir:1;num:777')
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+        self.bot.side_effect = [(Result(429, 10), b''), ACK]
+        self.assertTrue(self.worker.tick(now))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=9)))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=11)))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=12)))
+        first, retry = [json.loads(c.args[2]) for c in self.bot.call_args_list]
+        self.assertEqual(first, retry)
+        self.assertIn('Caller: 777', first['text'])
+        self.assertEqual(self.delivery()['status'], 'acknowledged')
+        self.assertEqual(self.delivery()['attempts'], 2)
+
+    def test_call_order_direction_and_redial(self):
+        self.create()
+        self.call_report('STATE', 35, 'gsm_remain_state:DIALING:555')
+        self.call_report('RECORD', 34, 'dir:2;num:555')
+        self.call_report('EXPIRY', 33, 'exp:10')
+        self.call_report('STATE', 32, 'gsm_remain_state:IDLE')
+        self.call_report('HANGUP', 28, 'num:777,cause:Call rejected')
+        self.assertFalse(self.worker.tick())
+        self.call_report('RECORD', 29, 'dir:1;num:777')
+        self.call_report('STATE', 30, 'gsm_remain_state:INCOMING:777')
+        self.call_report('EXPIRY', 27, 'exp:0')
+        self.call_report('RECORD', 25, 'dir:1;num:777')
+        self.call_report('STATE', 26, 'gsm_remain_state:INCOMING:777')
+        self.call_report('STATE', 29, 'gsm_remain_state:INCOMING', line=2)
+        for _ in range(3):
+            self.assertTrue(self.worker.tick())
+        self.assertFalse(self.worker.tick())
+        first, second, hidden = [json.loads(c.args[2])['text'] for c in self.bot.call_args_list]
+        self.assertIn('Duration: 0 s', first)
+        self.assertIn('Hangup cause: Call rejected', first)
+        self.assertIn('Caller: 777', second)
+        self.assertNotIn('Duration:', second)
+        self.assertNotEqual(first.splitlines()[0], second.splitlines()[0])
+        self.assertIn('Caller: —', hidden)
+        self.assertIn('Line 2', hidden)
+
+    def test_call_alert_activation_pause_and_missing_record(self):
+        self.call_report('STATE', 16, 'gsm_remain_state:INCOMING:888')
+        channel = self.create()
+        self.call_report('RECORD', 15, 'dir:1;num:888')
+        self.assertFalse(self.worker.tick())  # No backfill on enable.
+        self.call_report('STATE', 14, 'gsm_remain_state:INCOMING:999')
+        self.write('integrations/' + channel['id'], {'expected_revision': 1, 'enabled': False}, 'PATCH')
+        self.assertEqual(self.delivery()['status'], 'suspended')
+        self.create(destination={'chat_id': '456'})
+        self.call_report('RECORD', 13, 'dir:1;num:333')
+        with Connection(self.settings) as db:
+            db.execute("DELETE FROM gateway_call_history WHERE number='333'")
+        self.assertFalse(self.worker.tick())
+        self.assertEqual(self.delivery()['last_code'], 'message_unavailable')
+        self.bot.assert_not_called()
+
+    def test_call_outbox_error_preserves_history_ack_and_other_chats(self):
+        broken = self.create()
+        self.create(destination={'chat_id': '456'}, detailed_sms=True, confirm_monitor=True)
+        original = integrations.enqueue
+
+        def partial(db, channel, *args):
+            if channel['id'] == broken['id']:
+                db.execute('SELECT 1/0')
+            return original(db, channel, *args)
+
+        with patch.object(integrations, 'enqueue', side_effect=partial), \
+                patch('goipcontrol.telegram_inventory.receipt', side_effect=ValueError('caller 12345678')):
+            with self.assertLogs(integrations.LOG, level='WARNING') as logs:
+                self.call_report('RECORD', 15, 'dir:1;num:12345678')
+            self.assertNotIn('12345678', str(logs.output))
+        self.call_report('RECORD', 15, 'dir:1;num:12345678')
+        self.assertTrue(self.worker.tick())
+        self.assertFalse(self.worker.tick())
+        self.assertIn('Caller: 12345678', json.loads(self.bot.call_args.args[2])['text'])
+        with patch.object(integrations, 'queue_call', side_effect=lambda db, *_: db.execute('SELECT 1/0')):
+            with self.assertLogs('goipcontrol.native_sms', level='WARNING'):
+                self.call_report('STATE', 14, 'gsm_remain_state:INCOMING:222')
+        self.assertFalse(self.worker.tick())
+        self.assertEqual(self.portal.get('/api/v1/call-history').json()['total'], 2)
+        with Connection(self.settings) as db:
+            self.assertIsNotNone(db.execute("SELECT 1 FROM device_connections WHERE reason='call_queue_failed'").fetchone())
+
+    def test_call_recovery_order_and_transaction_rollback(self):
+        self.create(offline_alerts=True, confirm_monitor=True)
+        self.register_sim()
+        with Connection(self.settings) as db:
+            line = db.execute('SELECT id FROM lines WHERE ordinal=1').fetchone()['id']
+            states = {'line:' + line: {'state': 'OFFLINE', 'incident': 'first'}}
+            db.execute('UPDATE telegram_monitors SET states=?::jsonb', (json.dumps(states),))
+        with patch('goipcontrol.native_sms.device_connections.write', side_effect=RuntimeError('rollback')):
+            with self.assertRaises(RuntimeError):
+                self.call_report('RECORD', 50, 'dir:1;num:777')
+        self.assertFalse(self.worker.tick())
+        self.assertEqual(self.portal.get('/api/v1/call-history').json()['total'], 0)
+        self.call_report('RECORD', 50, 'dir:1;num:777')
+        self.assertTrue(self.worker.tick())
+        self.assertTrue(self.worker.tick())
+        self.assertFalse(self.worker.tick())
+        recovery, incoming = [json.loads(c.args[2])['text'] for c in self.bot.call_args_list]
+        self.assertIn('RECOVERED', recovery)
+        self.assertIn('Caller: 777', incoming)
+
     def test_forward_ims_sms_without_physical_gateway(self):
         self.create(detailed_sms=True, confirm_monitor=True)
         with Connection(self.settings) as db, db.raw.transaction():

@@ -582,6 +582,7 @@ async function connectionPage(spec,ticket){
     sms_registration_invalid:'SMS Server credentials or registration format did not match',
     credential_unreadable:'Cannot decrypt the saved SMS Server credential. Check GOIP_GATEWAY_WRAPPING_KEY.',
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',
+    call_queue_failed:'Call saved. Could not queue the alert for one or more Telegram chats.',
     call_state:'Call state received',call_record:'Call record received',call_hangup:'Hangup report received',call_expiry:'Call duration received',
     sms_received:'Incoming SMS saved',sms_parts_repeated:'Repeated SMS parts of a saved message ignored',ussd_notification:'USSD notification saved'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
@@ -2192,7 +2193,7 @@ async function integrationsPage(spec,ticket){
     const {host,address,chat_id,thread_id}=channel.destination||{};
     const destination=host||address||(chat_id?`Chat ${chat_id}${thread_id?` · Topic ${thread_id}`:''}`:'');
     const details=[integrationProviders[channel.provider],destination];
-    if(administrative)details.push(channel.forward_sms?'Full SMS · All lines':entityName('groups',channel.group_id),channel.enabled?'Delivery enabled':'Delivery paused');
+    if(administrative)details.push(channel.forward_sms?'Full SMS and incoming GoIP calls · All lines':entityName('groups',channel.group_id),channel.enabled?'Delivery enabled':'Delivery paused');
     if(channel.detailed_sms)details.push('MT SMS details');
     if(channel.monitor_status)details.push('/status');
     if(channel.offline_alerts)details.push('Offline alerts');
@@ -2229,7 +2230,7 @@ function telegramSmsEditor(channel=null){
   modal('Forward SMS to Telegram',`<form id="integration-connection-form" data-id="${esc(channel?.id||'')}"
     data-revision="${channel?.revision||0}" data-telegram-sms data-integration-sensitive autocomplete="off"
     data-bot-id="${esc(channel?.bot_id||'')}" data-was-enabled="${!!channel?.enabled}">
-    <p>Forward the full text of new incoming SMS from all lines, including lines without a group.</p>
+    <p>This chat receives the full text of incoming SMS on all lines and one alert per incoming GoIP call. This includes lines without a group.</p>
     <label>Name<input name="name" maxlength="100" required value="${esc(channel?.name||'All incoming SMS')}"></label>
     ${credentialInput('bot_token','Bot token',128,{required:!channel,saved:channel?{protocol:'telegram',line:0}:null})}
     <small class="muted">${channel?'Use the eye to view the saved token for 30 seconds. Leave blank to keep it.':'Create a bot with @BotFather and enter its token.'}</small>
@@ -2249,7 +2250,7 @@ function telegramSmsEditor(channel=null){
     <p class="muted">Save with forwarding off and use Queue test to verify the chat. Telegram keeps its copy when you delete an SMS here.</p>
     <fieldset class="integration-options telegram-monitor">
       <legend>Message details and monitoring</legend>
-      <label><input type="checkbox" name="detailed_sms" ${!channel||channel.detailed_sms?'checked':''}>Include SIM and network details in MT SMS</label>
+      <label><input type="checkbox" name="detailed_sms" ${!channel||channel.detailed_sms?'checked':''}>Include SIM and network details in MT SMS and call alerts</label>
       <label><input type="checkbox" name="monitor_status" ${channel?.monitor_status?'checked':''}>Allow read-only status commands</label>
       <small data-status-help class="muted">Use a dedicated bot without a webhook. Send /status for IDs, /slot ID or /line ID for details, or /status all for the fleet. Only the configured chat and topic can request status.</small>
       <label data-status-user>Telegram user ID allowed to request status<input name="status_user_id" inputmode="numeric" pattern="[1-9][0-9]{0,18}" maxlength="19" value="${esc(channel?.status_user_id||'')}"></label>
@@ -2258,8 +2259,8 @@ function telegramSmsEditor(channel=null){
     </fieldset>
     <div class="integration-options">
       <label><input type="checkbox" name="enabled" ${channel?.enabled?'checked':''}>Enable forwarding</label>
-      <label data-chat-confirm><input type="checkbox" name="confirm_full_sms">I authorize everyone in this chat to receive the full text of every incoming SMS, including verification codes.</label>
-      <label data-monitor-confirm><input type="checkbox" name="confirm_monitor">I authorize this chat to receive the selected fleet data. SMS details and status reports show full SIM and device identifiers.</label>
+      <label data-chat-confirm><input type="checkbox" name="confirm_full_sms">I authorize everyone in this chat to receive full incoming SMS, including verification codes, and incoming GoIP caller numbers.</label>
+      <label data-monitor-confirm><input type="checkbox" name="confirm_monitor">I authorize this chat to receive the selected fleet data. Detailed SMS, call alerts and status reports show full SIM and device identifiers.</label>
     </div>
     <p class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button><button type="submit" class="primary">Save connection</button></div>

@@ -90,19 +90,19 @@ def receipt(db, line, sim, report, now):
     return row
 
 
-def sms_header(db, row, message, at):
+def receipt_header(db, row, message, at, *, call=False):
     return [
         f'Receive Time: {stamp(db, at)}',
-        f"SMSC Number: {field(message['smsc'], 32)}",
+        *([] if call else [f"SMSC Number: {field(message['smsc'], 32)}"]),
         f"Registered network (MCC/MNC): {field(row.get('network'))}",
-        f"Source Number: {field(message['sender'], 64)}",
+        f"Caller: {field(message['sender'], 128)}" if call else f"Source Number: {field(message['sender'], 64)}",
         *(['Receive VoWiFi: IMS'] if message.get('vowifi_id') else [
             f"Receive GoIP: {field(row['gateway'], 64)}",
             f"GoIP Channel: {field(row['channel'], 40)} · Line {message['ordinal']}"]),
         f"SIM Slot: {field(row['slot'], 50)} · {field(row['label'], 40)}",
         f"MSISDN: {field(row['phone'], 24)}",
         f"IMSI: {field(row['imsi'])} · ICCID: {field(row['iccid'])}",
-        'SMS Text:',
+        *([] if call else ['SMS Text:']),
     ]
 
 
