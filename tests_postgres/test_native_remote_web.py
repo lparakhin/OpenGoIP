@@ -264,13 +264,19 @@ class NativeRemoteWebTests(PostgresCase):
         asyncio.run(self.read_identity(b'synthetic-device', b'/default/en_US/status.xml?type=base', gateway_xml))
         gateway = self.portal.get('/api/v1/devices/' + self.device).json()
         self.assertEqual((gateway['serial'],gateway['firmware'],gateway['model']), ('FixtureGoIP01','Fixture-1.2','GoIP-1'))
-        gateway_html = (b'<table><tr><td><table><tr><td>SN(Serial Number):</td><td>FixtureGoIP01</td></tr>'
+        gateway_html = (b'<script>var uptime_s="1182.21";</script>'
+                        b'<table><tr><td><table><tr><td>SN(Serial Number):</td><td>FixtureGoIP01</td></tr>'
                         b'<tr><td>Firmware Version:&nbsp;&nbsp;</td><td>Fixture-1.3</td></tr></table></td></tr>'
                         b'<tr><td>Model</td><td id="model">GoIP-1</td><td>Local Time</td><td>16:00</td></tr></table>')
         asyncio.run(self.read_identity(b'synthetic-device', b'/default/en_US/status.html', gateway_html, view='web'))
         gateway = self.portal.get('/api/v1/devices/' + self.device).json()
         self.assertEqual((gateway['reported_serial'],gateway['reported_firmware'],gateway['reported_model']),
                          ('FixtureGoIP01','Fixture-1.3','GoIP-1'))
+        self.assertEqual(gateway['uptime']['seconds'], 1182)
+        self.assertFalse(gateway['uptime']['enabled'])
+        wrong = gateway_html.replace(b'FixtureGoIP01', b'FixtureGoIP02').replace(b'1182.21', b'2.00')
+        asyncio.run(self.read_identity(b'synthetic-device', b'/default/en_US/status.html', wrong, view='web'))
+        self.assertEqual(self.portal.get('/api/v1/devices/' + self.device).json()['uptime']['seconds'], 1182)
         self.device = self.write('devices', {'name': 'Fixture SIM Bank', 'kind': 'simbank', 'capacity': 32,
                                              'firmware': 'Operator value'})['id']
         self.write(f'devices/{self.device}/registration', {

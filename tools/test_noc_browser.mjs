@@ -1237,6 +1237,42 @@ try {
   await page.goto(new URL('#gateways',fixture.url).href);
   const gatewayRow=page.getByRole('row').filter({hasText:'BrowserGST0123'});
   await gatewayRow.getByText('Waiting for registration',{exact:true}).waitFor();
+  const sampleGateway={
+    id:'uptimefixture',name:'Test gateway',kind:'gateway',capacity:1,firmware:'GHSFVT-1.1-68-9',
+    model:'GoIP-1',enabled:1,transport_state:'online',registration:{radmin:'2026-12-20T17:48:00Z'},
+    uptime:{enabled:false,supported:true,fresh:true,connected:true,seconds:241,
+      observed_at:'2026-12-20T17:48:19Z',boot_at:'2026-12-20T17:44:18Z',
+      history:[{basis:'drop',boot_at:'2026-12-20T17:44:18Z',previous_seconds:7236,seconds:241,interval_seconds:7310}]}};
+  const uptimeList='**/api/v1/devices?*kind=gateway*';
+  await page.route(uptimeList,route=>route.fulfill({json:{total:1,items:[sampleGateway]}}));
+  await page.route('**/api/v1/devices/uptimefixture/uptime',route=>{
+    assert.deepEqual(route.request().postDataJSON(),{enabled:true,username:'user',password:'test-login'});
+    sampleGateway.uptime.enabled=true;
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
+  const uptimeRow=page.getByRole('row').filter({hasText:'Test gateway'});
+  await uptimeRow.getByText('00:04:01',{exact:true}).waitFor();
+  await uptimeRow.getByText(/20:44:18/).waitFor();
+  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  const uptimePanel=page.locator('.gateway-uptime');
+  await uptimePanel.getByText('Uptime decreased',{exact:true}).waitFor();
+  await uptimePanel.getByText('02:01:50',{exact:true}).waitFor();
+  await uptimePanel.getByText('Set up monitoring').click();
+  const uptimeViewport=page.viewportSize();
+  for(const size of [uptimeViewport,{width:390,height:844}]){
+    await checkViewport(size.width,size.height);
+    assert.ok(await uptimePanel.locator('.table-wrap').evaluate(table=>table.scrollWidth<=table.clientWidth+1));
+    await capture(size===uptimeViewport?'gateway-uptime':'gateway-uptime-mobile');
+  }
+  await checkViewport(uptimeViewport.width,uptimeViewport.height);
+  await uptimePanel.getByLabel('Web username').fill('user');
+  await uptimePanel.getByLabel('Web password').fill('test-login');
+  await uptimePanel.getByRole('button',{name:'Enable checks'}).click();
+  await uptimePanel.waitFor({state:'hidden'});
+  assert.equal(sampleGateway.uptime.enabled,true);
+  await page.unroute(uptimeList);
+  await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   await gatewayRow.getByRole('button',{name:'Restart',exact:true}).click();
   await restartDialog.getByText('Restart GoIP gateway',{exact:true}).waitFor();
   await restartDialog.getByText(/BrowserGST0123/).waitFor();
@@ -1748,7 +1784,7 @@ try {
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
-    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM Toolkit menus','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');
+    flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','gateway uptime and boot history','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM Toolkit menus','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');
 } finally {
   await browser?.close();
   if (server.exitCode===null) {

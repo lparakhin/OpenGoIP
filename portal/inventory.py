@@ -496,4 +496,9 @@ def device_identity_reports(db, devices):
         'observed_at::text AS hardware_reported_at FROM device_identity_reports WHERE device_id=ANY(?)',
         (devices,),
     )
-    return {report.pop('device_id'): report for report in reports}
+    from goipcontrol import gateway_uptime
+
+    result = {report.pop('device_id'): report for report in reports}
+    for ident, info in gateway_uptime.reports(db, devices).items():
+        result.setdefault(ident, {})['uptime'] = info
+    return result

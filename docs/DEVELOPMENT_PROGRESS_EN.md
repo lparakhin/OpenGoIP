@@ -1,5 +1,9 @@
 # Development progress
 
+## Monitor GoIP-1 uptime
+
+INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. [Schema 80](../goipcontrol/migrations/080_gateway_uptime.sql) stores the latest counter and the last 32 boot events for one RADMIN registration. The [monitor](../goipcontrol/gateway_uptime.py) reads the gateway status page. A connection loss alone creates no event. The [stage report](stage_reports/15_RESULT_EN.md#monitor-goip-1-uptime) lists the timer evidence and test commands. The offline checks, PostgreSQL tests and Chromium checks passed. The cause of the recurring connection gaps still requires live uptime measurements.
+
 ## Assemble incoming IMS SMS and select the outgoing alphabet
 
 SMS-01, SMS-03 to SMS-06, FWD-01, TG-01 and UI-02. [Schema 79](../goipcontrol/migrations/079_ims_sms.sql) stores parts across worker restarts. The [receiver](../goipcontrol/vowifi_services.py) forwards one complete text and records undecoded SMS in the inbox and IMS log. The [sender](../goipcore/ims/sms.py) and portal use the same GSM-7 and Unicode limits. `python tools/check_dev.py`, 124 PostgreSQL tests and `npm run test:browser` passed. The [stage report](stage_reports/15_RESULT_EN.md#assemble-incoming-ims-sms-and-select-the-outgoing-alphabet) lists the evidence, commands and remaining operator checks. The [gateway timer check](stage_reports/15_RESULT_EN.md#goip-1-reboot-time) explains the 04:00 setting.
