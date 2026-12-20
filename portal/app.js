@@ -1728,6 +1728,15 @@ function imsFacts(entries){
   }</dd></div>`).join('')+'</dl>';
 }
 
+function imsRecoveryHint(item){
+  if(!item.recovery_at)return '';
+  const at='From '+date(item.recovery_at,true)+' MSK.';
+  if(!item.worker)return at+' Waiting for the IMS worker.';
+  if(!item.available)return at+(item.kind==='pcsc_reader'?' Waiting for the identified card in the reader.':
+    item.kind==='dbl_sim_bank'?' Waiting for the assigned SIM Bank slot.':' Check the SIM source.');
+  return at+' No manual restart required.';
+}
+
 function imsLineView(item){
   const session=item.session,sip=session?.sip,access=session?.access;
   const section=(title,fields)=>`<section class="ims-block"><h3>${esc(title)}</h3>${imsFacts(fields)}</section>`;
@@ -1753,7 +1762,8 @@ function imsLineView(item){
     const reason=item.reason||({idle:'No active IMS session.',waiting:'Waiting for the SIM source or worker.',
       queued:'Registration is queued.',stopping:'The worker is closing the session.'})[item.state]||
       'Network parameters appear when the operator confirms registration.';
-    const help=item.restart_pending?'The new registration will start when the previous session stops.':
+    const help=item.recovery_at?imsRecoveryHint(item):
+      item.restart_pending?'The new registration will start when the previous session stops.':
       !item.worker?'Waiting for the IMS worker for this SIM source.':
       !item.available&&item.kind==='dbl_sim_bank'?'Check the connection and card identifiers in SIM Bank slots. Restart can wait for the assigned slot.':
       !item.available?'Check the SIM source and card identity.':
@@ -1964,6 +1974,7 @@ async function wifiPage(spec,ticket,bindingPanel=null){
       if(!bindingPanel&&line.sim_id)controls=button('details','Open')+controls+
         button('restart',line.restart_pending?'Restarting…':'Restart',false,line.restart_pending)+button('log','IMS Log');
       const info=!line.sim_id?'Unassigned legacy line.':
+        line.recovery_at?imsRecoveryHint(line):
         line.state==='waiting'&&line.kind==='dbl_sim_bank'&&!line.available?'Waiting for the SIM Bank slot to connect.':
         line.kind==='dbl_sim_bank'&&!line.available&&idle?'Check the card in SIM Bank slots. Restart can wait for the slot to connect.':
         !line.available?'Check the SIM source.':

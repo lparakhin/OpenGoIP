@@ -156,6 +156,10 @@ def pause_restored_access(db, version):
         db.execute('DELETE FROM line_pdp_status')
     if version >= 64:
         db.execute('DELETE FROM vowifi_workers')
+        # A restore is not a reboot. Also disarm old interrupted rows before an upgrade.
+        if version >= 77:
+            db.execute("UPDATE vowifi_lines SET recovery_key=NULL,recovery_at=NULL,recovery_tries=0")
+        db.execute("UPDATE vowifi_lines SET card_snapshot=NULL WHERE state='unknown'")
         if version >= 76:
             db.execute("UPDATE vowifi_lines SET restart_pending=FALSE WHERE restart_pending")
         db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,card_snapshot=NULL,state='unknown',"

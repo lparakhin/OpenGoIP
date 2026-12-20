@@ -13465,6 +13465,14 @@
                           "restart_pending": {
                             "type": "boolean"
                           },
+                          "recovery_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "Earliest automatic restart time. The assigned card and worker must be ready."
+                          },
                           "services": {
                             "type": "boolean"
                           },
@@ -14486,6 +14494,14 @@
                     },
                     "worker": {
                       "type": "boolean"
+                    },
+                    "recovery_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "Earliest automatic restart time. The assigned card and worker must be ready."
                     },
                     "source_name": {
                       "type": [

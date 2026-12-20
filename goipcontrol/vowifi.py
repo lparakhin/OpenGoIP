@@ -83,6 +83,68 @@ def registration_card(db, sim):
     return card
 
 
+def recovery_key(card):
+    """Pin one assignment across reconnects. A worker still checks the full live snapshot on every operation."""
+    if not card or not card['enabled'] or not (card['iccid'] or card['imsi']):
+        return None
+    if card['kind'] == 'dbl_sim_bank' and card['slot_id'] and card['slot_generation']:
+        return offline_slot_snapshot(card, [k for k in ('imsi', 'iccid', 'source_id') if card[k]])
+    if card['kind'] == 'pcsc_reader' and card['agent'] and card['reader']:
+        return fingerprint({k: card[k] for k in ('id', 'kind', 'source_id', 'agent', 'reader', 'iccid', 'imsi')})
+    if card['kind'] == 'software_sim' and card['available']:
+        return fingerprint(card)
+
+
+def confirmed_before_interruption(db, ident, attempt):
+    # Pre-077 logs record the selected profile only after a successful REGISTER.
+    # A new tunnel or an unfinished refresh invalidates that evidence.
+    events = db.execute("""
+        SELECT max(seq) FILTER (WHERE stage='IMS' AND starts_with(detail,'Selected profile · ')) AS confirmed,
+               max(seq) FILTER (WHERE detail='Confirmed active tunnel deletion. Wait 10 seconds before reconnecting.') AS closed,
+               max(seq) FILTER (WHERE stage='SIP' AND detail='Refresh the registration.') AS refresh,
+               max(seq) FILTER (WHERE stage='SIP' AND detail='REGISTER returned SIP 200.') AS accepted
+        FROM vowifi_ims_events WHERE line_id=? AND attempt=?
+        """, (ident, attempt)).fetchone()
+    return ((events['confirmed'] or 0) > (events['closed'] or 0)
+            and (events['refresh'] or 0) <= (events['accepted'] or 0))
+
+
+def seed_recovery(db):
+    """Upgrade an active line or a lost worker whose last run confirmed registration."""
+    for row in db.execute("""
+        SELECT l.id,l.sim_id,l.state,l.ims_session,l.card_snapshot,
+               l.generation-CASE WHEN l.state='unknown' THEN 1 ELSE 0 END AS attempt
+        FROM vowifi_lines l
+        WHERE l.sim_id IS NOT NULL AND l.card_snapshot IS NOT NULL AND (
+          (l.state='registered' AND l.reason IS DISTINCT FROM 'Refreshing the IMS registration.')
+          OR (l.state='unknown' AND l.reason IN (?, ?, ?)))
+        """, (LEASE_TIMEOUT, 'Session interrupted. Check before you register again.',
+              'The session stopped. Check the SIM source, reservation and worker lease.')):
+        if row['state'] == 'unknown' and not confirmed_before_interruption(db, row['id'], row['attempt']):
+            continue
+        card = registration_card(db, row['sim_id'])
+        if not card:
+            continue
+        session = row['ims_session'] or {}
+        if session.get('iccid') and card['iccid'] and session['iccid'] != card['iccid']:
+            continue
+        if card['kind'] == 'dbl_sim_bank' and fingerprint(card) != row['card_snapshot']:
+            # A stopped listener may have dropped the TCP ID. Verify the original slot in this run.
+            if not db.execute("SELECT 1 FROM vowifi_ims_events WHERE line_id=? AND attempt=? AND stage='SIM' "
+                              "AND detail=?", (row['id'], row['attempt'],
+                                               f"Source · SIM Bank · Slot {card['wire_id']}.")).fetchone():
+                continue
+        if card['kind'] == 'software_sim' and fingerprint(card) != row['card_snapshot']:
+            continue
+        if card['kind'] == 'pcsc_reader' and not card['agent']:
+            reader = db.execute("SELECT agent_id AS agent,id AS reader FROM pcsc_readers WHERE source_id=?",
+                                (card['source_id'],)).fetchone()
+            if reader:
+                card.update(reader)
+        if key := recovery_key(card):
+            db.execute('UPDATE vowifi_lines SET recovery_key=? WHERE id=?', (key, row['id']))
+
+
 def ready_workers(db):
     return {r['kind'] for r in db.execute('SELECT kind FROM vowifi_workers WHERE available_until>clock_timestamp()')}
 
@@ -92,7 +154,7 @@ def details(db, user, ident):
     require_admin(user)
     line = db.execute(f"""
         SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,
-               l.expired,l.restart_pending,l.ims_session,clock_timestamp() AS checked_at,s.label,s.phone,
+               l.expired,l.restart_pending,l.recovery_at,l.ims_session,clock_timestamp() AS checked_at,s.label,s.phone,
                s.iccid AS inventory_iccid,s.imsi AS inventory_imsi,d.name AS bank_name,sl.ordinal,c.wire_id,
                COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
                src.name AS source_name,card.available AND (card.kind<>'dbl_sim_bank' OR card.connection_id IS NOT NULL)
@@ -186,10 +248,14 @@ def log_text(settings, ident, snapshot):
 
 def show_expiry(line):
     """Project the same transition that expire() commits before an administrator action."""
+    if line.get('recovery_at'):
+        line['recovery_at'] = log_time(line['recovery_at'])
     if line.pop('expired'):
         line['generation'] += 1
         if line['restart_pending']:
             line.update(state='waiting', restart_pending=False, reason=None)
+        elif line['state'] == 'stopping':
+            line.update(state='idle', reason=None)
         else:
             line.update(state='unknown', reason=QUEUE_TIMEOUT if line['state'] == 'queued' else LEASE_TIMEOUT)
 
@@ -203,7 +269,7 @@ def read(db, user):
     lines = []
     # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
     for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,restart_pending,'
-                           'binding_number IS NOT NULL AS automatic,'
+                           'recovery_at,binding_number IS NOT NULL AS automatic,'
                            f'{EXPIRED} AS expired FROM vowifi_lines '
                            "ORDER BY sim_id IS NULL,state='idle',binding_number,name,id"):
         card = cards.get(line['sim_id'], {})
@@ -233,8 +299,10 @@ def select_card(db, ident):
 
 
 def expire(db):
-    db.execute("UPDATE vowifi_lines SET state=CASE WHEN restart_pending THEN 'waiting' ELSE 'unknown' END,"
-               "reason=CASE WHEN restart_pending THEN NULL WHEN state='queued' THEN ? ELSE ? END,"
+    db.execute("UPDATE vowifi_lines SET state=CASE WHEN restart_pending THEN 'waiting' "
+               "WHEN state='stopping' THEN 'idle' ELSE 'unknown' END,"
+               "reason=CASE WHEN state='stopping' THEN NULL WHEN state='queued' THEN ? ELSE ? END,"
+               "recovery_key=CASE WHEN state='registered' THEN recovery_key END,"
                "restart_pending=FALSE,"
                "owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),generation=generation+1 "
                f"WHERE {EXPIRED}", (QUEUE_TIMEOUT, LEASE_TIMEOUT))
@@ -248,17 +316,19 @@ def offline_slot_snapshot(card, fields):
 
 
 def matches_request(row, card):
-    if not card or not row['card_snapshot']:
+    snapshot = row.get('recovery_key') or row['card_snapshot']
+    if not card or not snapshot:
         return False
-    snapshot = row['card_snapshot']
     if row['state'] == 'waiting' and card['kind'] == 'dbl_sim_bank' and snapshot.startswith('slot:'):
         fields = snapshot.split(':', 2)[1].split(',')
         return (set(fields) <= {'imsi', 'iccid', 'source_id'} and
                 bool({'imsi', 'iccid'}.intersection(fields)) and snapshot == offline_slot_snapshot(card, fields))
+    if row.get('recovery_key'):
+        return snapshot == recovery_key(card)
     return card['available'] and snapshot == fingerprint(card)
 
 
-def bank_waiting_for_report(db, card):
+def bank_waiting_for_report(db, card, *, recovering=False):
     """An offline bank can lose both fields until its first new identity report."""
     if not (card and card['kind'] == 'dbl_sim_bank' and card['enabled'] and card['slot_generation']
             and card['slot_id'] and not card['connection_id']):
@@ -270,7 +340,9 @@ def bank_waiting_for_report(db, card):
         "LEFT JOIN simbank_card_observations o ON o.slot_id=sl.id "
         "WHERE sl.id=? AND s.id=? AND (s.source_id IS NULL OR (src.device_id=d.id AND src.enabled=1)) "
         "AND o.presence IS DISTINCT FROM 'absent' AND o.power IS DISTINCT FROM 'off' "
-        "AND o.iccid IS NULL AND o.imsi IS NULL", (card['slot_id'], card['id']),
+        # A76 can report a different IMSI before A77 identifies the same multi-IMSI card.
+        "AND o.iccid IS NULL AND (o.imsi IS NULL OR (? AND s.iccid<>'' AND o.imsi<>s.imsi))",
+        (card['slot_id'], card['id'], recovering),
     ).fetchone())
 
 
@@ -374,6 +446,7 @@ def change(db, body):
         state, snapshot = registration_request(db, sim)
     restart_pending = action == 'restart' and state == 'stopping'
     db.execute('UPDATE vowifi_lines SET sim_id=?,state=?,generation=generation+1,reason=?,restart_pending=?,'
+               'recovery_key=NULL,recovery_at=NULL,recovery_tries=0,'
                'card_snapshot=?,updated_at=clock_timestamp() WHERE id=?',
                (sim, state, 'Stopping the current session before restart.' if restart_pending else None,
                 restart_pending, snapshot, ident))

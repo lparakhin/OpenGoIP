@@ -277,6 +277,8 @@ wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label'
              'identified': {'type': 'boolean'}}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
              'restart_pending': {'type': 'boolean'},
+             'recovery_at': {'type': ['string', 'null'], 'format': 'date-time',
+                             'description': 'Earliest automatic restart time. The assigned card and worker must be ready.'},
              'services': {'type':'boolean'}, 'smsc': {'type':['string','null'],'maxLength':21},
              'sms_gateway': {'type':['string','null'],'maxLength':1024},
              'sim_id': refid(), 'kind': refid(), 'label': refid(), 'state': string(),
@@ -335,7 +337,7 @@ wifi_session = request({
 }, ('imsi', 'plmn', 'domain', 'access', 'sip'))
 paths[wifi_details]['get']['responses']['200']['content']['application/json']['schema'] = request({
     **{k: deepcopy(wifi_line[k]) for k in ('id', 'sim_id', 'generation', 'state', 'reason', 'updated_at', 'services', 'restart_pending',
-                                'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker')},
+                                'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker', 'recovery_at')},
     **{k: wifi_optional for k in ('source_name', 'bank_name', 'phone', 'inventory_iccid', 'inventory_imsi')},
     'checked_at': string(format='date-time'), 'wire_id': {'type': ['integer', 'null']},
     'ordinal': {'type': ['integer', 'null']}, 'session': {'oneOf': [wifi_session, {'type': 'null'}]},

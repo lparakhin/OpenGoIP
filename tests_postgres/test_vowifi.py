@@ -11,7 +11,7 @@ from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_connections import prune, prune_ims_history
 from goipcontrol.network_store import identity_stamp
-from goipcontrol.vowifi import log_snapshot, log_text, registration_card
+from goipcontrol.vowifi import log_snapshot, log_text, registration_card, seed_recovery
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcontrol.vowifi_services import Store
 from goipcore.ims.sms import Report
@@ -28,6 +28,42 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_76_recovery_only_arms_confirmed_and_interrupted_lines(self):
+        migrate(self.settings, target=76)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO groups(id,name,created_at) VALUES('g','Group','old')")
+            db.execute("INSERT INTO pcsc_agents(id,group_id,certificate_hash) VALUES('agent','g','test')")
+            for n, ident in enumerate(('active','lost','new','idle','restored','refresh','stopped','older','renewed','closed')):
+                db.execute("INSERT INTO sim_sources(id,name,kind,group_id,created_at) VALUES(?,?,'pcsc_reader','g','old')",
+                           (ident, ident))
+                db.execute("INSERT INTO pcsc_readers(agent_id,id,source_id) VALUES('agent',?,?)", (ident, ident))
+                db.execute("INSERT INTO sims(id,label,source_id,imsi,created_at) VALUES(?,?,?,?,'old')",
+                           (ident, ident, ident, f'00101012345678{n}'))
+                active = ident in ('active','stopped')
+                state = {'active':'registered','idle':'idle','stopped':'stopping'}.get(ident,'unknown')
+                reason = ('Database restored. Check the operator session.' if ident=='restored' else
+                          'Session interrupted. Check before you register again.')
+                db.execute("INSERT INTO vowifi_lines(id,name,sim_id,generation,state,reason,card_snapshot,owner,lease_until) "
+                           "VALUES(?,?,?,4,?,?,'old',?,CASE WHEN ? THEN now()-interval '1 second' END)",
+                           (ident, ident, ident, state, reason, ident if active else None, active))
+                if ident != 'new':
+                    db.execute("INSERT INTO vowifi_ims_events VALUES(?,1,now(),?,'IMS','Selected profile · epcNoCert.')",
+                               (ident, 2 if ident=='older' else 3))
+                if ident in ('refresh', 'renewed'):
+                    db.execute("INSERT INTO vowifi_ims_events VALUES(?,2,now(),3,'SIP','Refresh the registration.')", (ident,))
+                if ident == 'renewed':
+                    db.execute("INSERT INTO vowifi_ims_events VALUES(?,3,now(),3,'SIP','REGISTER returned SIP 200.')", (ident,))
+                if ident == 'closed':
+                    db.execute("INSERT INTO vowifi_ims_events VALUES(?,2,now(),3,'IMS',"
+                               "'Confirmed active tunnel deletion. Wait 10 seconds before reconnecting.')", (ident,))
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['pcsc_reader']))
+            self.assertEqual({r['id'] for r in db.execute("SELECT id FROM vowifi_lines WHERE recovery_at IS NOT NULL")},
+                             {'active', 'lost', 'renewed'})
+            self.assertEqual(db.execute("SELECT state FROM vowifi_lines WHERE id='stopped'").fetchone()['state'], 'idle')
+
     def test_from_75_keeps_the_assignment_without_inventing_session_data(self):
         migrate(self.settings, target=75)
         with Connection(self.settings) as db:
@@ -576,9 +612,202 @@ class Lines(SimFixture):
             self.assertEqual((detail['state'], detail['session']), ('unknown', None))
             self.assertIn('20 seconds', detail['reason'])
             self.assertIsNone(worker.claim(db, ['software_sim']))
-            self.assertEqual(self.log()['reason'], detail['reason'])
+            self.assertEqual(self.log()['state'], 'waiting')
+            self.assertIn('Automatic registration recovery 1/3', self.download())
             self.post('vowifi-lines', dict(action='restart', id=self.ident, generation=detail['generation']))
             self.assertEqual(worker.claim(db, ['software_sim'])['sim_id'], old.line['sim_id'])
+
+    def test_recovery_after_worker_loss_preserves_services_and_never_resends_sms(self):
+        old = self.start(services=True)
+        old.stage('registered')
+        self.post(f'vowifi-lines/{self.ident}/services', dict(action='sms', recipient='+12345', smsc='+98765',
+                  gateway='', text='Test', generation=old.line['generation']))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            detail = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json()
+            self.assertEqual(detail['state'], 'waiting')
+            self.assertEqual(detail['recovery_at'], self.page()['items'][0]['recovery_at'])
+            self.assertIsNotNone(detail['recovery_at'])
+            self.assertRaises(Interrupted, old.heartbeat, True)
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now()")
+        # A second worker process needs only persistent state.
+        with Connection(self.settings) as db:
+            job = worker.claim(db, ['software_sim'])
+            self.assertTrue(job['services'])
+            self.assertEqual(job['sim_id'], old.line['sim_id'])
+            self.assertEqual(job['generation'], old.line['generation']+1)
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertIsNone(Store(self.settings, job).claim())
+            self.assertEqual(db.execute('SELECT status FROM messages WHERE vowifi_id=?', (self.ident,)).fetchone()['status'],
+                             'unknown')
+            worker.finish(self.settings, old.line, 'unknown', 'Late reply.')
+            worker.checkpoint(self.settings, job, 'registered')
+            self.assertEqual(self.page()['items'][0]['state'], 'registered')
+            self.assertIn('Start automatic registration recovery 1/3.', self.download())
+            job['stable_since'] -= worker.STABLE_SECONDS
+            worker.checkpoint(self.settings, job, 'registered')
+            self.assertEqual(db.execute('SELECT recovery_tries FROM vowifi_lines').fetchone()['recovery_tries'], 0)
+
+    def test_recovery_waits_for_same_bank_slot_on_a_new_connection(self):
+        slot, line = self.waiting_bank()
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi) "
+                       "SELECT ?,generation,'127.0.0.1','old','present','on','001010000000801' "
+                       "FROM remote_sim_credentials WHERE role=1 AND wire_id=801", (slot,))
+            simbank_observations.reconcile_card(db, slot)
+            old = worker.claim(db, ['dbl_sim_bank'])
+            old['trace'].source('dbl_sim_bank', 801)
+            worker.checkpoint(self.settings, old, 'registered')
+            db.execute('UPDATE simbank_native_slots SET connection_id=NULL WHERE slot_id=?', (slot,))
+            # On upgrade, the TCP connection can disappear before migration 077 runs.
+            db.execute("UPDATE vowifi_lines SET recovery_key=NULL WHERE id=?", (line['id'],))
+            seed_recovery(db)
+            self.assertTrue(db.execute("SELECT recovery_key FROM vowifi_lines WHERE id=?", (line['id'],)).fetchone()['recovery_key'])
+            worker.finish(self.settings, old, 'unknown', 'Connection interrupted.', stage='registered')
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (line['id'],))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            self.assertEqual(db.execute("SELECT recovery_tries FROM vowifi_lines WHERE id=?",
+                                        (line['id'],)).fetchone()['recovery_tries'], 0)
+            db.execute("UPDATE simbank_native_slots SET connection_id='new' WHERE slot_id=?", (slot,))
+            job = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual(job['id'], line['id'])
+            self.assertEqual(job['card']['connection_id'], 'new')
+            worker.checkpoint(self.settings, job, 'registered')
+            worker.finish(self.settings, job, 'unknown', 'Connection interrupted.', stage='registered')
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            db.execute("UPDATE simbank_native_slots SET imsi='001010000000809' WHERE slot_id=?", (slot,))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (line['id'],))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            self.assertEqual(db.execute("SELECT state FROM vowifi_lines WHERE id=?", (line['id'],)).fetchone()['state'],
+                             'failed')
+
+    def test_recovery_waits_for_iccid_when_the_bank_reports_a_different_imsi_first(self):
+        slot, line = self.waiting_bank()
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi,iccid) "
+                       "SELECT ?,generation,'127.0.0.1','old','present','on','001010000000801',? "
+                       "FROM remote_sim_credentials WHERE role=1 AND wire_id=801", (slot, PROFILE.iccid))
+            simbank_observations.reconcile_card(db, slot)
+            job = worker.claim(db, ['dbl_sim_bank'])
+            worker.checkpoint(self.settings, job, 'registered')
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second' WHERE id=?", (line['id'],))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (line['id'],))
+            db.execute("UPDATE simbank_native_slots SET imsi='001010000000809',connection_id='new',iccid=NULL "
+                       "WHERE slot_id=?", (slot,))
+            simbank_observations.reconcile_card(db, slot)
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            db.execute('UPDATE simbank_native_slots SET iccid=? WHERE slot_id=?', (PROFILE.iccid,slot))
+            simbank_observations.reconcile_card(db, slot)
+            self.assertEqual(worker.claim(db, ['dbl_sim_bank'])['id'], line['id'])
+
+    def test_recovery_starts_a_fresh_registration_then_obeys_disconnect(self):
+        old = self.start()
+        old.stage('registered')
+        worker.finish(self.settings, old.line, 'unknown', 'Connection interrupted.', stage='registered')
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now()")
+            job = worker.claim(db, ['software_sim'])
+        network = Network(self)
+        receive = network.receive_esp
+        states = []
+
+        def stop(until):
+            if network.pending:
+                return receive(until)
+            states.append(self.page()['items'][0]['state'])
+            self.action('disconnect')
+            raise Interrupted()
+
+        network.receive_esp = stop
+        self.simulate(Mock(line=job), network)
+        self.assertEqual(states, ['registered'])
+        self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+        self.assertEqual(self.page()['items'][0]['state'], 'idle')
+
+    def test_recovery_stops_when_the_operator_terminates_the_contact(self):
+        session = self.start()
+
+        receive = sip.Registrar.receive
+
+        def terminate(registrar, until, tx=None):
+            if tx is not None:
+                return receive(registrar, until, tx)
+            registrar.registered = False
+
+        with patch.object(sip.Registrar, 'receive', terminate):
+            self.simulate(session, Network(self))
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+        line = self.page()['items'][0]
+        self.assertEqual((line['state'], line['reason']), ('failed', 'The operator ended the registration.'))
+        self.assertIsNone(line['recovery_at'])
+
+    def test_recovery_network_backoff_persists_and_stops(self):
+        old = self.start()
+        old.stage('registered')
+        worker.finish(self.settings, old.line, 'unknown', 'Network interrupted.', stage='registered')
+        for index, seconds in enumerate((15, 60, 300), 1):
+            with Connection(self.settings) as db:
+                self.assertIsNone(worker.claim(db, ['software_sim']))
+                row = db.execute("SELECT state,recovery_at-updated_at AS delay FROM vowifi_lines").fetchone()
+                self.assertEqual(row['state'], 'waiting')
+                self.assertAlmostEqual(row['delay'].total_seconds(), seconds, delta=0.1)
+                db.execute("UPDATE vowifi_lines SET recovery_at=now()")
+                job = worker.claim(db, ['software_sim'])
+                self.assertEqual(job['recovery_tries'], index)
+            with patch('socket.getaddrinfo', side_effect=socket.gaierror) as dns:
+                worker.run(self.settings, job, None, None)
+            dns.assert_called_once()
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertIsNone(db.execute('SELECT recovery_at FROM vowifi_lines').fetchone()['recovery_at'])
+        self.assertIn('Automatic recovery stopped', self.page()['items'][0]['reason'])
+
+    def test_recovery_cancel_and_restore_do_not_start_the_line(self):
+        from goipcontrol.postgres_backup import pause_restored_access
+        old = self.start()
+        old.stage('registered')
+        with Connection(self.settings) as db:
+            worker.finish(self.settings, old.line, 'unknown', 'Network interrupted.', stage='registered')
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.action('disconnect')
+            self.assertEqual(self.page()['items'][0]['state'], 'idle')
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.action('register')
+            job = worker.claim(db, ['software_sim'])
+            worker.checkpoint(self.settings, job, 'registered')
+            worker.finish(self.settings, job, 'unknown', 'Network interrupted.', stage='registered')
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            with db.write_transaction():
+                pause_restored_access(db, 77)
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertEqual(db.execute('SELECT state,recovery_at,recovery_key FROM vowifi_lines').fetchone(),
+                             dict(state='unknown', recovery_at=None, recovery_key=None))
+
+    def test_recovery_excludes_interrupted_refresh_and_authentication(self):
+        old = self.start()
+        old.stage('registered')
+        old.line['refresh_pending'] = True
+        old.stage('registered', 'Refreshing the IMS registration.')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertEqual(self.page()['items'][0]['state'], 'unknown')
+            self.action('register')
+            new = worker.claim(db, ['software_sim'])
+            worker.checkpoint(self.settings, new, 'aka')
+            worker.finish(self.settings, new, 'unknown', 'Interrupted challenge.', stage='aka')
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertEqual(self.page()['items'][0]['state'], 'unknown')
+            self.assertIsNone(self.page()['items'][0]['recovery_at'])
 
     def test_waiting_slot_must_not_start_with_a_replacement(self):
         slot, line = self.waiting_bank()

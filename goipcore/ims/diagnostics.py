@@ -116,6 +116,15 @@ class Trace:
     def event(self, name):
         self._record(*EVENTS[name])
 
+    def recovery(self, attempt, limit, delay=None):
+        if delay is None:
+            detail = f'Start automatic registration recovery {attempt}/{limit}.'
+        elif delay:
+            detail = f'Automatic registration recovery {attempt}/{limit} scheduled in {delay} seconds.'
+        else:
+            detail = 'Automatic registration recovery stopped. Check the line and select Restart.'
+        self._record('IMS', detail)
+
     def stopped(self, state, outcome, reason, elapsed):
         """Only worker messages and the fixed protocol errors used for line status are safe here."""
         stage = {'card': 'SIM', 'ike': 'IKEv2', 'aka': 'EAP / IKE_AUTH',

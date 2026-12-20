@@ -258,6 +258,15 @@ try {
   const detailPath='**/api/v1/vowifi-lines/*/details';
   await page.route(detailPath,async route=>{
     const response=await route.fetch(),json=await response.json();
+    Object.assign(json,{reason:'Automatic IMS recovery 1/3.',recovery_at:json.checked_at,worker:true,available:false});
+    await route.fulfill({response,json});
+  },{times:1});
+  await wifiDetail.getByRole('button',{name:'Refresh'}).click();
+  await wifiDetail.getByText(/Automatic IMS recovery 1\/3/).first().waitFor();
+  await wifiDetail.getByText(/Waiting for the assigned SIM Bank slot/).first().waitFor();
+  await capture('vowifi-recovery');
+  await page.route(detailPath,async route=>{
+    const response=await route.fetch(),json=await response.json();
     const now=Date.parse(json.checked_at),after=n=>new Date(now+n*1000).toISOString();
     Object.assign(json,{state:'registered',worker:true,available:true,services:true,
       session:{imsi:'001010000000001',application:'USIM',domain:'ims.example.test',country:'Test',operator:'Fixture',plmn:'00101',

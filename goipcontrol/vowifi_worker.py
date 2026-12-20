@@ -11,7 +11,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.x509.verification import VerificationError
 
 from goipcore.ims import ProtocolError
-from goipcore.ims.access import Access
+from goipcore.ims.access import Access, NetworkUnavailable
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
 from goipcore.ims.initial_auth import profile_order
@@ -24,7 +24,8 @@ from . import physical_sim
 from .database import Connection, SchemaError, require_current_schema
 from .network_store import encoded, fingerprint
 from .settings import Settings
-from .vowifi import bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, registration_card
+from .vowifi import (bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, recovery_key,
+                     registration_card)
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 from .vowifi_services import Store
 
@@ -32,6 +33,8 @@ LEASE = "clock_timestamp()+interval '20 seconds'"
 REGISTRATION_TIMEOUT = 120
 RECONNECT_DELAY = 10
 RECONNECT_INTERVAL = 15 * 60
+RECOVERY_DELAYS = (15, 60, 300)
+STABLE_SECONDS = 15 * 60
 FAILURES = {
     'card': 'Cannot read the USIM. Check the source, card identity and PIN state.',
     'ike': 'IKEv2 failed. Check operator ePDG access and certificate trust.',
@@ -41,22 +44,49 @@ FAILURES = {
 }
 
 
+def schedule_recovery(db):
+    """Schedule only an interrupted, confirmed assignment. All workers share the same durable budget."""
+    for row in db.execute("SELECT id,generation,recovery_tries FROM vowifi_lines "
+                          "WHERE state='unknown' AND recovery_key IS NOT NULL FOR UPDATE SKIP LOCKED"):
+        count = row['recovery_tries']
+        limit = len(RECOVERY_DELAYS)
+        delay = RECOVERY_DELAYS[count] if count < limit else 0
+        if delay:
+            db.execute("UPDATE vowifi_lines SET state='waiting',recovery_at=clock_timestamp()+?*interval '1 second',"
+                       "updated_at=clock_timestamp(),reason=? WHERE id=?",
+                       (delay, f'Automatic IMS recovery {count+1}/{limit}.', row['id']))
+        else:
+            db.execute("UPDATE vowifi_lines SET recovery_key=NULL,updated_at=clock_timestamp(),"
+                       "reason='Automatic recovery stopped after repeated interruptions. Check IMS Log and restart the line.' "
+                       "WHERE id=?", (row['id'],))
+        trace = row['trace'] = Trace(row['generation'])
+        trace.recovery(count+1, limit, delay)
+        append_events(db, row)
+
+
 def claim(db, kinds, *, readers=None):
     with db.write_transaction():
         expire(db)
+        schedule_recovery(db)
         for kind in kinds:
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
-        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services FROM vowifi_lines "
-                              "WHERE state IN ('queued','waiting') "
+        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services,recovery_key,recovery_tries "
+                              "FROM vowifi_lines WHERE state IN ('queued','waiting') "
+                              "AND (recovery_at IS NULL OR recovery_at<=clock_timestamp()) "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
             card = registration_card(db, row['sim_id'])
+            # The agent invalidates its reader inventory on reconnect. Wait for fresh identification.
+            recovering = bool(row['recovery_key'])
+            if recovering and card and card['kind'] == 'pcsc_reader' and card['enabled'] and not card['agent']:
+                continue
             matches = matches_request(row, card)
-            if matches and not card['available'] and bank_waiting_for_report(db, card):
+            if matches and not card['available'] and bank_waiting_for_report(db, card, recovering=recovering):
                 continue
             if not matches or not card['available']:
                 db.execute("UPDATE vowifi_lines SET state='failed',reason='SIM changed before registration.',"
-                           "updated_at=clock_timestamp(),generation=generation+1 WHERE id=?", (row['id'],))
+                           "recovery_at=NULL,recovery_key=NULL,updated_at=clock_timestamp(),generation=generation+1 "
+                           "WHERE id=?", (row['id'],))
                 continue
             if card['kind'] not in kinds or (card['kind'] == 'dbl_sim_bank' and not card['connection_id']):
                 continue
@@ -66,9 +96,14 @@ def claim(db, kinds, *, readers=None):
             owner = uid()
             # From this point the live card, connection and session epochs are fixed.
             row['card_snapshot'] = fingerprint(card)
-            db.execute(f"UPDATE vowifi_lines SET owner=?,lease_until={LEASE},state='card',"
-                       "card_snapshot=?,updated_at=clock_timestamp() WHERE id=?", (owner, row['card_snapshot'], row['id']))
             trace = Trace(row['generation'])
+            if row['recovery_key']:
+                row['recovery_tries'] += 1
+                trace.recovery(row['recovery_tries'], len(RECOVERY_DELAYS))
+            db.execute(f"UPDATE vowifi_lines SET owner=?,lease_until={LEASE},state='card',"
+                       "card_snapshot=?,recovery_key=NULL,recovery_at=NULL,recovery_tries=?,"
+                       "updated_at=clock_timestamp(),reason=NULL WHERE id=?",
+                       (owner, row['card_snapshot'], row['recovery_tries'], row['id']))
             return dict(row, card=card, owner=owner, trace=trace)
 
 
@@ -87,18 +122,30 @@ def append_events(db, line):
 def checkpoint(settings, line, state, reason=None):
     session = encoded(line['ims_session']) if state == 'registered' and line.get('ims_session') else None
     changed = session != line.get('published_session')
+    # Disarm before any in-flight reauthentication. Only a confirmed registration arms recovery.
+    confirmed = state == 'registered' and not line.get('refresh_pending')
+    key = recovery_key(line['card']) if confirmed else None
+    if state == 'registered':
+        now = monotonic()
+        if now - line.setdefault('stable_since', now) >= STABLE_SECONDS:
+            line['recovery_tries'] = 0
+    else:
+        line.pop('stable_since', None)
     with Connection(settings) as db, db.raw.transaction():
         current(db, line)
         db.execute(f'UPDATE vowifi_lines SET lease_until={LEASE},updated_at=CASE WHEN state<>? OR '
                    'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=?,'
-                   'ims_session=CASE WHEN ? THEN ?::jsonb ELSE ims_session END '
-                   'WHERE id=? AND owner=?', (state, reason, state, reason, changed, session, line['id'], line['owner']))
+                   'ims_session=CASE WHEN ? THEN ?::jsonb ELSE ims_session END,recovery_key=?,recovery_tries=? '
+                   'WHERE id=? AND owner=?', (state, reason, state, reason, changed, session, key,
+                                               line.get('recovery_tries', 0), line['id'], line['owner']))
         if state == 'registered' and line.get('services'):
             line['service_pending'] = bool(db.execute(
                 "SELECT 1 FROM vowifi_operations WHERE line_id=? AND generation=? AND phase='queued'",
                 (line['id'], line['generation'])).fetchone())
         append_events(db, line)
     line['published_session'] = session
+    if confirmed:
+        line['recovery_key'] = None
     line['trace'].events.clear()
 
 
@@ -148,15 +195,19 @@ def observe_usim(settings, line, iccid, imsi):
     return length
 
 
-def finish(settings, line, outcome, reason, *, stage=None, elapsed=0):
+def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_unavailable=False):
     with Connection(settings) as db, db.raw.transaction():
         # An expired worker must leave the line and its log to the expiry handler.
+        # A fresh recovery may lose DNS or the network before it reaches EAP. Never repeat an uncertain AKA.
+        retry = line.get('recovery_key') if network_unavailable and stage == 'ike' else None
         updated = db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),"
+                             "recovery_key=CASE WHEN state='stopping' THEN NULL WHEN state='registered' AND ?='unknown' "
+                             "THEN recovery_key ELSE ? END,"
                              "state=CASE WHEN restart_pending THEN 'waiting' WHEN state='stopping' THEN 'idle' ELSE ? END,"
                              "restart_pending=FALSE,"
                              "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1 "
                              "WHERE id=? AND owner=? AND lease_until>clock_timestamp() RETURNING state",
-                             (outcome, reason, line['id'], line['owner'])).fetchone()
+                             (outcome, retry, 'unknown' if retry else outcome, reason, line['id'], line['owner'])).fetchone()
         if updated:
             if updated['state'] == 'waiting':
                 line['trace'].event('restart')
@@ -224,8 +275,10 @@ class Registration:
             ike.check_peer()
             now = monotonic()
             if now >= sip.refresh:
+                self.line['refresh_pending'] = True
                 self.stage('registered', 'Refreshing the IMS registration.')
                 sip.register(refresh=True)
+                self.line['refresh_pending'] = False
                 self.until = sip.expires
                 continue
             ready = sip.ready and now < sip.event_until
@@ -238,7 +291,7 @@ class Registration:
                 if not sip.registered or monotonic() >= self.until:
                     raise
                 return True
-        raise ProtocolError('The operator ended the registration.')
+        raise RegistrationEnded('The operator ended the registration.')
 
     def wait_for_reconnect(self, variant):
         trace = self.line['trace']
@@ -336,6 +389,10 @@ class Registration:
                     ike.close()
 
 
+class RegistrationEnded(ProtocolError):
+    """The operator explicitly terminated the registered contact."""
+
+
 class RecoveryLimit(ProtocolError):
     """The active tunnel closed again before the next permitted recovery."""
 
@@ -344,6 +401,7 @@ def run(settings, line, broker, bank):
     started = monotonic_ns()
     session = None
     outcome = 'failed'
+    network_unavailable = False
     trace = line['trace']
     trace.event('card')
     try:
@@ -356,22 +414,24 @@ def run(settings, line, broker, bank):
     except (VerificationError, InvalidSignature):
         trace.event('trust_error')
         reason = 'The ePDG certificate or signature could not be verified.'
-    except RecoveryLimit as error:
+    except (RegistrationEnded, RecoveryLimit) as error:
         reason = str(error)
     except (ProtocolError, Unavailable) as error:
         reason = str(error)
+        network_unavailable = isinstance(error, NetworkUnavailable)
         if session and session.state in ('registering', 'registered') and not reason.startswith('IMS REGISTER returned SIP '):
             outcome = 'unknown'
     except Exception as error:
         # Never log exception strings from PC/SC, the operator or the UICC.
         stage = session.state if session else 'card'
+        network_unavailable = isinstance(error, OSError)
         reason = FAILURES[stage]
         if stage in ('aka', 'registering', 'registered'):
             outcome = 'unknown'
         if isinstance(error, Interrupted):
             reason = 'The session stopped. Check the SIM source, reservation and worker lease.'
     finish(settings, line, outcome, reason, stage=session.state if session else 'card',
-           elapsed=monotonic_ns() - started)
+           elapsed=monotonic_ns() - started, network_unavailable=network_unavailable)
 
 
 def serve(settings, broker=None, bank=None, *, stop=None):

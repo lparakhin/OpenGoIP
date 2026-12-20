@@ -9,6 +9,10 @@ from .diagnostics import Trace
 from .ike import EMPTY, INIT, header
 
 
+class NetworkUnavailable(ProtocolError):
+    """Failure to resolve or reach the gateway. The worker also checks the authentication stage."""
+
+
 class Access:
     def __init__(self, host, check, trace=None):
         self.trace = trace or Trace()
@@ -23,7 +27,7 @@ class Access:
             results = socket.getaddrinfo(self.host, 500, socket.AF_INET, socket.SOCK_DGRAM)
         except socket.gaierror:
             self.trace.event('dns_error')
-            raise ProtocolError('The DNS lookup for the home ePDG failed.') from None
+            raise NetworkUnavailable('The DNS lookup for the home ePDG failed.') from None
         self.remote = next((addr for *_, addr in results if IPv4Address(addr[0]).is_global
                             and not IPv4Address(addr[0]).is_multicast), None)
         if not self.remote:
@@ -86,7 +90,7 @@ class Access:
             if header(raw)[1:] == (exchange, 32, mid):
                 return raw
         self.trace.event('ike_timeout')
-        raise ProtocolError('The ePDG did not answer the IKEv2 request.')
+        raise NetworkUnavailable('The ePDG did not answer the IKEv2 request.')
 
     def receive_esp(self, until):
         while raw := self.datagram(until):

@@ -284,13 +284,13 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
-Schema 76 adds [live IMS details and Restart](VOWIFI_EN.md#inspect-and-restart-one-line) for each VoWiFi assignment. Disconnect active lines before the upgrade. Keep the SIMs assigned. The migration preserves each assignment and service mode. It does not start a registration or reconstruct session parameters from an old log. After the upgrade, use **VoWiFi lines → Restart** to start a new session with the same settings. If you have a separate PC/SC broker, upgrade that service too.
+Schema 77 adds [automatic IMS recovery](VOWIFI_EN.md#automatic-recovery-after-a-restart). Leave registered VoWiFi lines connected and keep their SIMs assigned. Select **Disconnect** only for lines that must stay idle. If you have a separate PC/SC broker, upgrade that service too and identify the cards after it reconnects. After startup, check **VoWiFi lines** for the scheduled time and registration result. Use [IMS Log and Restart](VOWIFI_EN.md#inspect-and-restart-one-line) if recovery stops.
 
-Schema 75 keeps existing SIM assignments. Disconnect active VoWiFi sessions before the upgrade. After the upgrade, use **VoWiFi lines → Register** and enable [SMS, USSD and outgoing test calls](VOWIFI_EN.md#use-sms-ussd-and-calls) on the required lines. The installer does not send an SMS, start a USSD request or place a call.
+Schema 75 keeps existing SIM assignments. To change the service mode after the upgrade, use **VoWiFi lines → Disconnect**, then **Register**. Enable [SMS, USSD and outgoing test calls](VOWIFI_EN.md#use-sms-ussd-and-calls) on the required lines. The installer does not send an SMS, start a USSD request or place a call.
 
 Schema 68 migrates the saved [IMS log](VOWIFI_EN.md#ims-log) for each VoWiFi assignment. By default, PostgreSQL keeps all new events until you release the SIM. Monitor database disk space. Select **VoWiFi lines → IMS Log → Download TXT** before release if you need to retain the history. To apply the server retention period to the IMS log, set `GOIP_IMS_USE_RETENTION=true` in `/etc/opengoip/platform.env`. Daily cleanup keeps at least the last event per assignment.
 
-Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. It does not start an operator registration. No external client is required. Disconnect active virtual lines before a subsequent upgrade. Check the operator session before you register again. The installer warns if the SoftSIM worker is inactive. Check `systemctl is-active opengoip-vowifi.service` and `journalctl -u opengoip-vowifi.service -b` if you use it. See [operator CA certificates](VOWIFI_EN.md#operator-ca-certificates) for private trust stores.
+Schema 64 adds [VoWiFi lines](VOWIFI_EN.md) for administrators. The installer includes the native IMS worker. No external client is required. The installer warns if the SoftSIM worker is inactive. Check `systemctl is-active opengoip-vowifi.service` and `journalctl -u opengoip-vowifi.service -b` if you use it. See [operator CA certificates](VOWIFI_EN.md#operator-ca-certificates) for private trust stores.
 
 In schema 66, use **SIM bindings → Assign SIM → VoWiFi line**. Select **Assign and register** to create the line and start IMS registration. Existing idle lines stay idle. The selector includes free cards from every enabled bank. Any previous slot list has no effect after the upgrade. If you use a separate PC/SC broker, update and restart it with its existing TLS settings. It starts the IMS worker automatically.
 
@@ -382,7 +382,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":73}` for the release with the [current SIM Bank inventory](#check-the-current-sim-bank-inventory). A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":77}` for the release with automatic IMS recovery. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 
