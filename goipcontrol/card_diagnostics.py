@@ -41,6 +41,19 @@ def save_atr(db, card, raw, source):
     )
 
 
+def save_slot_atr(db, slot, connection, raw, source, at=None):
+    """Keep the last validated answer on this connection. It cannot identify a SIM."""
+    if not connection or not valid_atr(raw):
+        return
+    at = at or datetime.now(timezone.utc)
+    db.execute(
+        "UPDATE simbank_native_slots SET slot_atr=?,slot_atr_at=?,slot_atr_source=? "
+        "WHERE slot_id=? AND connection_id=? AND presence='present' AND power='on' "
+        "AND (slot_atr_at IS NULL OR slot_atr_at<=?)",
+        (raw, at, source, slot, connection, at),
+    )
+
+
 def observe_bank_atr(db, slot, connection, raw=None, *, sim_id=None):
     card = db.execute(
         "SELECT c.id,c.iccid,c.imsi,n.iccid AS bank_iccid,n.imsi AS bank_imsi,n.startup_atr "

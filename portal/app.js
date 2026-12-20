@@ -1144,9 +1144,11 @@ function efUpdateDetails(update,{showFile=true,decode=false}={}){
 
 function atrDetails(atr,source,observedAt){
     if(!atr)return '<p class="muted">No ATR has been observed for this card.</p>';
+    const sources={softsim:'SoftSIM template',sim_bank:'SIM Bank',pcsc:'PC/SC',
+      startup:'SIM Bank startup',goip_reset:'GoIP reset',slot_restart:'Slot restart',
+      slot_read:'Card identification',ims_reset:'VoWiFi reset'};
     return '<p><code>'+esc(atr.match(/../g).join(' '))+'</code></p><p class="muted">'+
-        esc(({softsim:'SoftSIM template',sim_bank:'SIM Bank',pcsc:'PC/SC'})[source]+
-            (observedAt?' · '+date(observedAt):''))+'</p>';
+        esc((sources[source]||'SIM Bank')+(observedAt?' · '+date(observedAt,true):''))+'</p>';
 }
 
 function terminalProfileDetails(profile,connected){
@@ -1293,7 +1295,17 @@ function watchInventory(spec,ticket,params,previous,renderRows){
   const visible=()=>!document.hidden&&!$('#modal').open;
   lineTimer=setTimeout(async()=>{
     if(!active())return;
-    if(visible()){
+    const slot=spec.table==='slots'&&!document.hidden&&$('#modal').open&&$('#modal-content [data-slot-summary]');
+    if(slot){
+      try{
+        const fresh=await api('slots/'+encodeURIComponent(slot.dataset.slotSummary),{cache:'no-store'});
+        if(active()&&slot.isConnected&&$('#modal').open&&fresh.id===slot.dataset.slotSummary){
+          slot.innerHTML=slotSummary(fresh);
+          const index=currentRows.findIndex(row=>row.id===fresh.id);
+          if(index>=0)currentRows[index]=fresh;
+        }
+      }catch{/* Keep the last snapshot on a transient connection error. */}
+    }else if(visible()){
       try{
         const fresh=await api(spec.table+'?'+params,{cache:'no-store'});
         if(!active())return;
@@ -1371,11 +1383,6 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
     s.cols.filter(name=>(summaryEnabled||!['home_country','home_operator','binding_state','registration_state','gateway_observed_at','reported_imei','remote_sim_path'].includes(name))
       &&(me.role!=='viewer'||!['iccid','imsi','phone','reported_imei'].includes(name)));
 
-  const slotBanks=summaryEnabled&&s.table==='slots'&&me.role!=='viewer'?Object.values(cache.devices).filter(
-    device=>canReadBank(device)&&(!params.has('device_id')||device.id===params.get('device_id'))
-  ):[];
-  const readCards=slotBanks.length===1?
-    `<button data-op="read-sim-bank" data-id="${esc(slotBanks[0].id)}">Read SIM cards</button>`:'';
   const columns=names.map(name=>({name,title:(s.table==='lines'&&lineLabels[name])||labels[name]||captions[name]||name}));
   const actions=summaryEnabled?[]:data.items.map(record=>recordActions(s,record));
   const table=summaryEnabled?'<div id="records-table" class="table-wrap"></div>':
@@ -1392,7 +1399,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
     (showWifi?'<div id="wifi-bindings"></div>':'')+
     `<section class="panel">${showWifi?'<div class="panel-title"><h2>GoIP assignments</h2></div>':''}
     <div class="toolbar"><input id="search" aria-label="Search this section" placeholder="Search by name, ID or value..." value="${esc(search)}">
-    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Create pending restart jobs</button>':''}${readCards}${history}<span class="count">Total: ${data.total}</span></div>
+    ${selection&&me.role!=='viewer'?'<button data-action="bulk">Create pending restart jobs</button>':''}${history}<span class="count">Total: ${data.total}</span></div>
     ${data.items.length?table:showWifi&&!search?'<div class="empty">No GoIP assignments</div>':empty}<div class="pager"><span>${data.total?offset+1:0}–${Math.min(offset+data.items.length,data.total)} of ${data.total}</span>
     <button data-page="prev" ${offset===0?'disabled':''}>Previous</button><button data-page="next" ${offset+50>=data.total?'disabled':''}>Next</button></div></section>`;
   if(summaryEnabled&&data.items.length){
@@ -1607,18 +1614,12 @@ function recordActions(s,r){
   }
   if(['devices','sims','users'].includes(s.table)&&me.role==='admin')add(r.enabled?'disable':'enable',r.enabled?'Disable':'Enable');
   if(s.table==='devices')add('config_backup','Backup');
-  if(summaryEnabled&&s.table==='devices'&&canReadBank(r)){
-    add('read-sim-bank','Read SIM cards');
-  }
   if(summaryEnabled&&s.table==='devices'&&r.enabled){
     add('remote-web','Web interface');
     if(Object.hasOwn(r.registration||{},'radmin'))add('read-device-info','Read device details');
   }
   if(s.table==='devices'&&summaryEnabled&&me.role==='admin')add('delete','Delete');
   return list;
-}
-function canReadBank(device){
-  return device.enabled&&device.kind==='simbank'&&device.capacity===32;
 }
 async function radminPage(spec,ticket){
   const params=new URLSearchParams({q:search,offset,limit:50});
@@ -4057,7 +4058,7 @@ function restartDialog(item,resource){
     title=slot?'Restart SIM Bank slot':'Restart modem';
     name=entityName('devices',item.device_id)+(slot?' · Slot ':' · Line ')+item.ordinal;
     hint=slot?
-      'This will reset the SIM in this slot only. The bank and the other slots will stay online. Wait for the card to answer before you use it.':
+      'This will reset the SIM in this slot only. The bank and the other slots will stay online. OpenGoIP will read the ATR, ICCID and IMSI.':
       'This line will lose cellular service temporarily. Its SIM assignment and the other lines on this gateway will stay unchanged.';
   }
   modal(title,`<form id="restart-form" data-resource="${resource}" data-id="${esc(item.id)}">
@@ -4098,7 +4099,8 @@ async function watchRestart(form,jobId){
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
-      'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id'].includes(key));
+      'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id',
+      'slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
 
@@ -4278,6 +4280,15 @@ function lineCardSections(record){
   return atr+toolkit+(me.role==='viewer'?'':cardDiagnosticsSection(record.id,{apdu:true,simId:record.sim_id}));
 }
 
+function slotSummary(r){
+  const atr=r.slot_atr?atrDetails(r.slot_atr,r.slot_atr_source,r.slot_atr_at):
+    '<p class="muted">No ATR received for the current slot connection.</p>';
+  const result=r.identity_note?'<h3>Card identification</h3><p>'+esc(r.identity_note)+
+    '</p><p class="muted">'+esc(date(r.identity_read_at,true))+'</p>':'';
+  return '<section class="card-diagnostics"><h3>ATR · Answer to reset</h3>'+atr+result+
+    '</section><div class="detail-grid">'+detailFields(r,false)+'</div>';
+}
+
 function detail(id){
   const s=specs[route()],r=currentRows.find(x=>x.id===id);
   if(!r)return;
@@ -4285,6 +4296,11 @@ function detail(id){
   const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
   const radio=line&&me.role==='admin'&&location.protocol==='https:';
   let diagnostics='';
+  if(s.table==='slots'&&summaryEnabled&&me.role!=='viewer'){
+    modal(entityName('devices',r.device_id)+' · Slot '+r.ordinal,
+      '<div data-slot-summary="'+esc(id)+'">'+slotSummary(r)+'</div>');
+    return;
+  }
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
     diagnostics=`<div data-line-cards="${esc(r.sim_id||'')}">${lineCardSections(r)}</div>`;
@@ -4322,8 +4338,6 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
     return;
   }if(button.dataset.op==='read-device-info'){
     await openRemoteWeb(button.dataset.id,'device-info');return;
-  }if(button.dataset.op==='read-sim-bank'){
-    await openRemoteWeb(button.dataset.id,'sim-slots');return;
   }if(button.dataset.op==='remote-revoke'){
     await api('remotes/'+encodeURIComponent(button.dataset.id)+'/revoke',{method:'POST',body:'{}'});
     await load();toast('Remote session closed.');return;
@@ -4393,8 +4407,9 @@ if(form.id==='restart-form'){
   status.textContent='Requesting a restart…';
   form.querySelector('[data-close]').textContent='Close';
   try{
+    const body=form.dataset.resource==='slots'?{confirm:true,read_identifiers:true}:{confirm:true};
     const result=await api(form.dataset.resource+'/'+encodeURIComponent(form.dataset.id)+'/restart',
-      {method:'POST',body:JSON.stringify({confirm:true})});
+      {method:'POST',body:JSON.stringify(body)});
     if(form.isConnected&&$('#modal').open)await watchRestart(form,result.job_id);
   }catch(error){
     status.className='error';

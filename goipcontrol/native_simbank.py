@@ -1,5 +1,7 @@
 """Bank card discovery from authenticated Remote SIM reports."""
 
+from datetime import datetime, timezone
+
 from . import card_diagnostics, simbank_observations as cards
 
 
@@ -49,6 +51,8 @@ def assignment_availability(*, for_ims=False):
         "AND o.power IS DISTINCT FROM 'off' "
         "AND (NOT s.auto_discovered OR (o.presence='present' AND o.power='on' AND (o.iccid=s.iccid OR o.imsi=s.imsi))) "
         "AND bank.enabled=1 AND bank.group_id IS NOT DISTINCT FROM s.group_id "
+        # Migration 077 also runs this query to restore IMS sessions, before 078 adds the field.
+        "AND (to_jsonb(ns)->>'identity_read') IS DISTINCT FROM 'reading' "
         "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.kind='slot.restart' AND j.target_id=p.id "
         "AND j.status IN ('queued','claimed','dispatching')) "
         "AND NOT COALESCE(o.iccid<>NULLIF(s.iccid,''),FALSE) "
@@ -87,6 +91,7 @@ def remember_startup_identity(identities, frame):
         identities.clear()
     elif frame.command == 0 and card_diagnostics.valid_atr(frame.payload):
         identities['atr'] = frame.payload
+        identities['atr_at'] = datetime.now(timezone.utc)
     elif frame.command in IDENTITIES:
         name, pattern = IDENTITIES[frame.command]
         old, previous = identities.get(name, (None, None))
@@ -94,6 +99,7 @@ def remember_startup_identity(identities, frame):
         if value and newer_sequence(frame.sequence, previous):
             if old and old != value:
                 identities.pop('atr', None)
+                identities.pop('atr_at', None)
                 other = 'iccid' if name == 'imsi' else 'imsi'
                 if other in identities:
                     # Preserve its sequence fence across A1, just as on an established connection.
@@ -101,7 +107,7 @@ def remember_startup_identity(identities, frame):
             identities[name] = value, frame.sequence
 
 
-def observe_startup_atr(db, generation, connection_id, raw):
+def observe_startup_atr(db, generation, connection_id, raw, *, source='startup', at=None):
     if not card_diagnostics.valid_atr(raw):
         return
     slot = db.execute(
@@ -109,6 +115,7 @@ def observe_startup_atr(db, generation, connection_id, raw):
         "AND presence='present' RETURNING slot_id", (raw, generation, connection_id),
     ).fetchone()
     if slot:
+        card_diagnostics.save_slot_atr(db, slot['slot_id'], connection_id, raw, source, at)
         card_diagnostics.observe_bank_atr(db, slot['slot_id'], connection_id)
 
 
@@ -152,10 +159,13 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                 "generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,peer_port=EXCLUDED.peer_port,"
                 "connection_id=EXCLUDED.connection_id,presence='present',power='on',iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,"
                 'iccid_sequence=EXCLUDED.iccid_sequence,imsi_sequence=EXCLUDED.imsi_sequence,'
-                'startup_atr=EXCLUDED.startup_atr,observed_at=clock_timestamp()',
+                'startup_atr=EXCLUDED.startup_atr,observed_at=clock_timestamp(),identity_due_at=EXCLUDED.identity_due_at',
                 (slot, entry['generation'], *peer, connection_id, iccid, imsi, iccid_sequence, imsi_sequence,
                  identities.get('atr')),
             )
+            if 'atr' in identities:
+                card_diagnostics.save_slot_atr(db, slot, connection_id, identities['atr'], 'startup',
+                                               identities.get('atr_at'))
             if iccid or imsi:
                 cards.reconcile_card(db, slot)
                 if 'atr' in identities:
@@ -167,12 +177,16 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
         # Firmware sends this report for both power-off and no-card detection.
         db.execute(
             "UPDATE simbank_native_slots SET presence='unknown',power='unknown',iccid=NULL,imsi=NULL,"
+            'identity_read=NULL,identity_note=NULL,identity_read_at=NULL,'
             'startup_atr=NULL,observed_at=clock_timestamp() WHERE slot_id=?', (slot,),
         )
         cards.detach_card(db, slot)
     elif frame.command == 93:
         db.execute(
             'UPDATE simbank_native_slots SET iccid=NULL,imsi=NULL,startup_atr=NULL,'
+            'identity_read=NULL,identity_note=NULL,identity_read_at=NULL,'
+            "identity_due_at=clock_timestamp()+interval '30 seconds',"
+            'slot_atr=NULL,slot_atr_at=NULL,slot_atr_source=NULL,'
             'observed_at=clock_timestamp() WHERE slot_id=?',
             (slot,),
         )
@@ -194,6 +208,12 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                 (value, frame.sequence, other_value, startup_atr, slot),
             )
             cards.reconcile_card(db, slot)
+            if other_value or changed:
+                db.execute(
+                    "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
+                    "identity_due_at=clock_timestamp()+interval '30 seconds' "
+                    "WHERE slot_id=? AND identity_read IS DISTINCT FROM 'reading'", (slot,),
+                )
             if startup_atr:
                 card_diagnostics.observe_bank_atr(db, slot, connection_id)
     return True

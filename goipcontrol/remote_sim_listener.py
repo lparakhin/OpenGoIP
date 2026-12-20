@@ -24,7 +24,7 @@ from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
 from .tcp_admission import TcpAdmission
 from . import device_connections, device_identity, line_restart, native_sim_relay, native_simbank, remote_sim_registration as records
-from . import device_restart, slot_restart
+from . import device_restart, slot_identity, slot_restart
 
 
 LOG = logging.getLogger(__name__)
@@ -747,11 +747,13 @@ class SimConnections:
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
                     if initializing_bank:
                         await asyncio.to_thread(self.relay.control_event, relay_session, 92, 'bank_slot_enable_sent')
-                elif not established and admitted.role == wire.BANK:
-                    if bank_registration_until is None:
+                elif admitted.role == wire.BANK and (not established or relay_session.bank_requires_registration):
+                    # A11 can start another card startup on the same socket. Do not lose
+                    # the new card's A76/A77 and ATR if they precede the next A1.
+                    if not established and bank_registration_until is None:
                         bank_registration_until = loop.time() + BANK_STARTUP_REGISTRATION_SECONDS
                     native_simbank.remember_startup_identity(startup_identities, admitted.frame)
-                    if {'atr', 'iccid', 'imsi'} <= startup_identities.keys():
+                    if not established and {'atr', 'iccid', 'imsi'} <= startup_identities.keys():
                         await asyncio.to_thread(self.observe_atr_before_registration, admitted, startup_identities)
                 if relay_session is not None:
                     await self.relay.handle(relay_session, admitted.frame, peer)
@@ -826,5 +828,6 @@ async def listen(settings, host, network):
             tasks.create_task(connections.relay.maintenance())
             tasks.create_task(line_restart.remote_worker(connections.relay, key, datagrams))
             tasks.create_task(slot_restart.worker(connections.relay))
+            tasks.create_task(slot_identity.worker(connections.relay))
             for listener in datagrams:
                 tasks.create_task(listener.run())

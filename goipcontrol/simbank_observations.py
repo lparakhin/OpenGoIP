@@ -80,6 +80,14 @@ def store(db, device_id, generation, observed_at, observations):
         ).fetchone()
         if saved:
             changed.append(saved['slot_id'])
+    if changed:
+        db.execute(
+            "UPDATE simbank_native_slots n SET startup_atr=NULL,slot_atr=NULL,slot_atr_at=NULL,slot_atr_source=NULL "
+            "FROM simbank_observations o WHERE n.slot_id=o.slot_id AND o.slot_id=ANY(?) "
+            "AND o.observed_at>=n.observed_at AND (n.slot_atr_at IS NULL OR o.observed_at>=n.slot_atr_at) "
+            "AND (o.presence='absent' OR o.power='off' OR o.iccid<>n.iccid OR o.imsi<>n.imsi)",
+            (changed,),
+        )
     reconcile_slots(db, changed)
 
 
@@ -98,11 +106,11 @@ def matches_card(record, iccid, imsi):
     return bool(pairs) and all(old == reported for old, reported in pairs)
 
 
-def reconcile_card(db, slot_id):
-    reconcile_slots(db, [slot_id])
+def reconcile_card(db, slot_id, *, source='bank'):
+    reconcile_slots(db, [slot_id], source=source)
 
 
-def reconcile_slots(db, slot_ids):
+def reconcile_slots(db, slot_ids, *, source='bank'):
     """Vacate an entire snapshot before assigning any of its occupants."""
     if not slot_ids:
         return
@@ -122,7 +130,7 @@ def reconcile_slots(db, slot_ids):
             detach_card(db, row['slot_id'])
     for row in rows:
         if row['presence'] == 'present' and row['power'] == 'on':
-            attach_card(db, row)
+            attach_card(db, row, source=source)
 
 
 def clear_location(db, slot, through):
@@ -155,7 +163,7 @@ def move_card(db, card, observation):
     return True
 
 
-def attach_card(db, observation):
+def attach_card(db, observation, *, source='bank'):
     slot_id = observation['slot_id']
     iccid, imsi = observation['iccid'], observation['imsi']
     if not (iccid or imsi):
@@ -206,7 +214,7 @@ def attach_card(db, observation):
                  group_id, slot_id,
                  observation['device_id'], now()),
             )
-            physical_sim.remember(db, sim_id, iccid, imsi, observation['observed_at'], 'bank')
+            physical_sim.remember(db, sim_id, iccid, imsi, observation['observed_at'], source)
             return
         resident = matching[0]
         db.execute('UPDATE sims SET slot_id=?,source_id=? WHERE id=?',
@@ -214,7 +222,7 @@ def attach_card(db, observation):
     if iccid and resident['iccid'] == iccid and imsi and resident['imsi'] and resident['imsi'] != imsi:
         # Only a complete report with the same ICCID can reach this branch.
         # Keep manual identifiers and active assignment expectations pinned.
-        saved = physical_sim.remember(db, resident['id'], iccid, imsi, observation['observed_at'], 'bank')
+        saved = physical_sim.remember(db, resident['id'], iccid, imsi, observation['observed_at'], source)
         if saved and resident['auto_discovered']:
             db.execute(
                 'UPDATE sims SET slot_id=?,source_id=?,imsi=? WHERE id=? AND iccid=? '
@@ -228,4 +236,4 @@ def attach_card(db, observation):
         "imsi=COALESCE(NULLIF(imsi,''),?),phone=COALESCE(NULLIF(phone,''),?) WHERE id=?",
         (slot_id, observation['device_id'], iccid or '', imsi or '', observation['msisdn'] or '', resident['id']),
     )
-    physical_sim.remember(db, resident['id'], iccid, imsi, observation['observed_at'], 'bank')
+    physical_sim.remember(db, resident['id'], iccid, imsi, observation['observed_at'], source)

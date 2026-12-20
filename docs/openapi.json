@@ -2144,7 +2144,7 @@
     "/api/v1/slots": {
       "get": {
         "summary": "List slots",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2408,7 +2408,7 @@
     "/api/v1/slots/{id}": {
       "get": {
         "summary": "Get slots",
-        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
+        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
         "responses": {
           "200": {
             "description": "Success",
@@ -15679,7 +15679,7 @@
     "/api/v1/slots/{id}/restart": {
       "post": {
         "summary": "Restart the card in one SIM Bank slot",
-        "description": "HTTPS administrators only. Requires an idle SMBT32 slot and an authenticated Remote SIM TCP connection. Sends a single card reset. Follow the job for an answer to reset (ATR).",
+        "description": "HTTPS administrators only. Requires an idle SMBT32 slot and an authenticated Remote SIM TCP connection. Sends a single card reset. Set read_identifiers to read ICCID and IMSI after the ATR on the same connection. Follow the job for the result.",
         "responses": {
           "200": {
             "description": "Success",
@@ -15850,6 +15850,10 @@
                 "properties": {
                   "confirm": {
                     "const": true
+                  },
+                  "read_identifiers": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
@@ -17988,7 +17992,7 @@
     "/api/v1/slots/{id}/card": {
       "get": {
         "summary": "Inspect card presence and power",
-        "description": "Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
+        "description": "Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI, ICCID or ATR. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
         "responses": {
           "200": {
             "description": "Success",
@@ -37324,6 +37328,42 @@
           },
           "identified": {
             "type": "boolean"
+          },
+          "slot_atr": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "",
+            "pattern": "^3B(?:[0-9A-F]{2}){1,32}$"
+          },
+          "slot_atr_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "slot_atr_source": {
+            "enum": [
+              "startup",
+              "goip_reset",
+              "slot_restart",
+              "slot_read",
+              "ims_reset"
+            ]
+          },
+          "identity_read": {
+            "enum": [
+              "reading",
+              "confirmed",
+              "failed",
+              "interrupted"
+            ]
+          },
+          "identity_note": {
+            "type": "string",
+            "maxLength": 256,
+            "description": ""
+          },
+          "identity_read_at": {
+            "type": "string",
+            "format": "date-time"
           },
           "presence": {
             "type": "string",

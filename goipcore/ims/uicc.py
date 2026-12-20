@@ -225,6 +225,11 @@ class Uicc:
                 if tag == 97:
                     yield from (aid for key, aid in tlvs(app) if key == 79)
 
+    def read_imsi(self):
+        ef = self.read(0x6f07)
+        require(ef and 1 <= ef[0] < len(ef), 'Missing or invalid length in EF_IMSI.')
+        return digits(ef[1:1 + ef[0]])[1:]
+
     def check_identity(self, expected, iccid, imsi):
         """Only a live physical card with the assigned ICCID can change IMSI."""
         mismatches = []
@@ -269,9 +274,7 @@ class Uicc:
                 break
         require(self.usim, 'The SIM has no USIM application.')
         self.select_root(self.usim)
-        ef = self.read(0x6f07)
-        require(ef and 1 <= ef[0] < len(ef), 'Missing or invalid length in EF_IMSI.')
-        imsi = digits(ef[1:1 + ef[0]])[1:]
+        imsi = self.read_imsi()
         matched = self.check_identity(expected, iccid, imsi)
         confirmed = expected['mnc_length'] or expected.get('confirmed_length')
         if matched:
