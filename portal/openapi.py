@@ -305,7 +305,8 @@ for action, fields in {
     service_requests.append({**request(args,tuple(args)),'additionalProperties':False})
 operation('post',wifi+'/{id}/services','Queue an IMS SMS, USSD request or outbound dial test',
           {'oneOf':service_requests},description='HTTPS administrators only. Use the current registration generation. '
-          'A successful response confirms queuing only. Read the result in messages, USSD or calls.')
+          'A successful response confirms queuing only. Read the result in messages, USSD or calls. '
+          'SMS uses GSM-7 when all characters fit the alphabet and extension table. Other text uses UCS-2.')
 paths[wifi+'/{id}/services']['post']['responses']['200']['content']['application/json']['schema'] = request(
     {'id':string(),'action':string()},('id','action'))
 wifi_details = wifi + '/{id}/details'
@@ -1061,7 +1062,9 @@ paths['/api/v1/messages']['get']['description'] += ' Incoming native reports can
 for route in ('/api/v1/messages','/api/v1/messages/{id}'):
     paths[route]['get']['description'] += (
         ' Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more '
-        'Telegram chats. This flag does not report the delivery result.')
+        'Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one '
+        'message after assembly. An unsupported_encoding result includes the TP-DCS code in the text field. '
+        'The API does not expose undecoded bytes.')
 paths['/api/v1/settings']['patch']['description'] = (
     'Admin only. The time zone applies to Telegram timestamps. Daily cleanup applies retention_days to eligible '
     'integration events and deliveries. It keeps SMS, jobs and audit records.')

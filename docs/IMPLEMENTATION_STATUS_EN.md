@@ -1,6 +1,8 @@
 # Development stage status
 
-The [Remote SIM relay](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) restores the same physical assignment without a modem restart. [PDP activation](GS_AND_MODEM_AT_REFERENCE_EN.md#read-and-change-contexts) requires current packet registration and attachment. The automatic check uses the current assignment. Schema 78 is unchanged. Live verification on G610 and M26 remains open.
+Schema 79 adds [IMS SMS assembly and decoding diagnostics](VOWIFI_EN.md#incoming-ims-sms). The worker saves the parts of an incoming text before it acknowledges them. It queues Telegram forwarding after assembly. Outgoing SMS uses GSM-7 when possible. The portal shows the encoding and part count. Live operator checks remain open.
+
+The [Remote SIM relay](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) restores the same physical assignment without a modem restart. [PDP activation](GS_AND_MODEM_AT_REFERENCE_EN.md#read-and-change-contexts) requires current packet registration and attachment. The automatic check uses the current assignment. Live verification on G610 and M26 remains open.
 
 Schema 78 adds [automatic identification of free SMBT32 slots](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot). It waits 30 seconds for bank reports. **SIM Bank slots** shows the current ATR and the direct read result. The portal uses **Restart** for a manual reset and read. Live SMBT32 acceptance of the fallback is pending.
 

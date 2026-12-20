@@ -11,7 +11,7 @@ from portal.resources import APIError, audit
 from .binding_management import require_available_sim
 from .database import Connection
 from .native_simbank import assignment_availability
-from .network_store import fingerprint, identity_stamp
+from .network_store import encoded, fingerprint, identity_stamp
 from .pcsc_store import RECENT
 
 ROOT = '/api/v1/vowifi-lines'
@@ -184,6 +184,18 @@ def details(db, user, ident):
             home = home_reference(session['imsi'], confirmed_plmn=session['plmn'])
             session.update(operator=home.get('operator'), country=home.get('country'))
     return dict(line, session=session, checked_at=log_time(now), updated_at=log_time(line['updated_at']))
+
+
+def append_events(db, line):
+    """The owner update holds the line lock until this batch commits."""
+    events = line['trace'].events
+    if events:
+        db.execute("""
+            INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail)
+            SELECT ?,base.last_seq+e.seq,(e.item->>'at')::timestamptz,?,e.item->>'stage',e.item->>'detail'
+            FROM (SELECT COALESCE(max(seq),0) AS last_seq FROM vowifi_ims_events WHERE line_id=?) base
+            CROSS JOIN jsonb_array_elements(?::jsonb) WITH ORDINALITY AS e(item,seq)
+        """, (line['id'], line['generation'], line['id'], encoded(events)))
 
 
 def log_snapshot(db, user, ident):

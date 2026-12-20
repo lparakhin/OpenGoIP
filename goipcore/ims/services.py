@@ -135,7 +135,7 @@ class Services:
         d.part += 1
         total = len(d.parts)
         body = sms.submit(job['recipient'], job['smsc'], d.parts[d.part-1], self.ref,
-                          group=d.group, total=total, part=d.part)
+                          group=d.group, total=total, part=d.part, dcs=sms.coding(job['text']))
         self.store.reference(job, self.ref, d.part, total)
         self.request(d, 'MESSAGE', ('Content-Type: ' + SMS_TYPE, 'Content-Transfer-Encoding: binary'), body)
         self.dialog, d.deadline = d, now + 60
@@ -312,6 +312,7 @@ class Services:
         try:
             report = sms.parse(body)
         except ValueError:
+            self.reg.trace.service('sms', 'Invalid incoming RP or TP frame. Returned SIP 400.')
             return '400 Bad Request', None
         d = self.dialog
         if report.kind in ('ack', 'error'):

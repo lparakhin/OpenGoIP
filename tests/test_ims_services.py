@@ -12,9 +12,10 @@ from goipcore.ims.uicc import Uicc
 from tests.test_ims import LOCAL, PROFILE, PROXY
 
 
-def deliver(text):
-    data = text.encode('utf-16-be')
-    tp = b'\x00\x05\x91\x21\x43\xf5\x00\x08' + bytes(7) + bytes([len(data)]) + data
+def deliver(text='', *, dcs=8, header=b'', raw=None, length=None):
+    data = header + (text.encode('utf-16-be') if raw is None else raw)
+    tp = (bytes([64 if header else 0]) + b'\x05\x91\x21\x43\xf5\x00' + bytes([dcs]) + bytes(7)
+          + bytes([len(data) if length is None else length]) + data)
     return b'\x01\x05\x03\x91\x21\x43\x00' + bytes([len(tp)]) + tp
 
 
@@ -66,8 +67,69 @@ class ServicesTest(unittest.TestCase):
             self.incoming('MESSAGE', 'application/vnd.3gpp.sms', bytes([kind,ref,1,42]), cid=str(kind))
             self.assertEqual(self.store.update.call_args.args[1], expected)
             self.assertIsNone(self.service.dialog)
-        for text in ('', 'a'*71, '😀'*36):
+        for text in ('', 'a'*161, 'Б'*71, '😀'*36):
             self.assertRaises(ValueError, sms.submit, '123', '456', text, 1)
+
+    def test_submit_selects_one_alphabet_and_counts_escapes(self):
+        self.assertEqual(sms.submit('123','456','hello',1).hex(), '000100038154f60e2101038121f3000005e8329bfd06')
+        self.assertEqual(sms.submit('123','456','{}€',1)[-8:], bytes.fromhex('00061bd426b52903'))
+        for text, sizes in [('A'*160,[160]), ('A'*161,[153,8]), ('€'*80,[80]), ('€'*81,[76,5]),
+                            ('A'*152+'^'+'X'*7,[152,8]), ('Б'*70,[70]), ('Б'*71,[67,4])]:
+            with self.subTest(sizes=sizes):
+                parts = sms.segments(text)
+                self.assertEqual(list(map(len, parts)), sizes)
+                self.assertEqual(''.join(parts), text)
+        # Six header octets require one fill bit. TP-UDL counts seven header septets.
+        first = sms.submit('123','456','hello',1,group=1,total=2,part=1)
+        self.assertEqual(first.hex(),'000100038154f6146101038121f300000c050003010201d06536fb0d')
+        self.assertRaises(ValueError, sms.submit, '123','456','A'*154,1,total=2)
+        self.assertRaises(ValueError, sms.submit, '123','456','€'*81,1)
+        for text in [''.join(sms.GSM), 'A'*161, '€'*81]:
+            parts = sms.segments(text)
+            for n, value in enumerate(parts, 1):
+                packet = sms.submit('123','456',value,2,group=17,total=len(parts),part=n)
+                self.assertEqual(packet[15], 0)
+                skip = 7 if len(parts)>1 else 0
+                self.assertEqual(sms.gsm7(packet[17:],skip,packet[16]-skip), value)
+
+    def test_deliver_concatenation_headers_and_invalid_lengths(self):
+        frame = deliver(dcs=0,header=bytes.fromhex('050003010201'),raw=bytes.fromhex('d06536fb0d'),length=12)
+        report = sms.parse(frame)
+        self.assertEqual((report.concat,report.text), (sms.Concat(b'\x01',2,1),'hello'))
+        header = bytes.fromhex('0a04021234080400010202')
+        report = sms.parse(deliver('End',header=header))
+        self.assertEqual((report.concat, report.ports, report.text), (sms.Concat(b'\x00\x01',2,2),b'\x12\x34','End'))
+        for raw in ('050003000001','050003000200','050003000203','050004000201',
+                    '0400020002','0a00030002010003000202','0100'):
+            self.assertRaises(ValueError, sms.parse, deliver('A', header=bytes.fromhex(raw)))
+        self.assertRaises(ValueError, sms.parse, deliver(dcs=4, raw=b'a', length=4))
+        shifted = deliver(dcs=0, header=bytes.fromhex('03250101'), raw=b'\x00', length=5)
+        self.assertEqual(sms.parse(shifted).kind,'unsupported')
+
+    def test_submit_mixed_alphabets_uses_the_same_dcs_for_every_part(self):
+        for text, dcs, lengths in [('A'*161,0,[160,15]), ('A'*70+'Б',8,[140,14])]:
+            self.service.start(dict(action='sms',recipient='+12345',smsc='+9876',text=text,gateway=''), monotonic())
+            for n, length in enumerate(lengths,1):
+                _, _, body = self.last()
+                self.assertEqual(body[8], 0x61)
+                self.assertEqual(body[16:18], bytes((dcs,length)))
+                self.assertEqual(body[18:21], bytes((5,0,3)))
+                self.assertEqual(body[22:24], bytes((2,n)))
+                self.respond(202)
+                self.incoming('MESSAGE','application/vnd.3gpp.sms',bytes([3,body[1]]),cid=f'{dcs}-{n}')
+            self.assertIsNone(self.service.dialog)
+
+    def test_unsupported_incoming_text_is_stored_before_ack(self):
+        for dcs, raw in [(4,b'binary'),(0x20,b'compressed'),(8,b'\xd8\x00')]:
+            body = deliver(dcs=dcs, raw=raw)
+            self.incoming('MESSAGE','application/vnd.3gpp.sms',body,cid='unsupported'+str(dcs))
+            report = self.store.received.call_args.args[0]
+            self.assertEqual((report.kind,report.dcs,report.undecoded),('unsupported',dcs,body[8:]))
+            self.assertEqual(self.last()[2],bytes.fromhex('020541020000'))
+        self.store.received.side_effect = RuntimeError('Database unavailable')
+        sent = len(self.sent)
+        self.assertRaises(RuntimeError,self.incoming,'MESSAGE','application/vnd.3gpp.sms',body,cid='db')
+        self.assertEqual(len(self.sent),sent)
 
     def test_incoming_server_port_uses_reverse_pair_for_udp_and_tcp(self):
         s = self.reg.security

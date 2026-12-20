@@ -12,6 +12,7 @@ from portal.resources import APIError, audit
 from . import integrations
 from .database import Connection
 from .network_store import fingerprint
+from .vowifi import append_events
 from .vowifi_cards import current
 
 ACTIVE = "('queued','dispatching','waiting','ringing','connected','interactive','stopping')"
@@ -33,7 +34,8 @@ def validate(body):
             raise APIError(422, 'Invalid IMS service field.')
     if action == 'sms':
         try:
-            sms.submit(body['recipient'], body['smsc'], sms.segments(body['text'])[0], 0)
+            parts = sms.segments(body['text'])
+            sms.submit(body['recipient'], body['smsc'], parts[0], 0, total=len(parts), dcs=sms.coding(body['text']))
         except ValueError:
             raise APIError(422, 'Use separate recipient and SMS centre numbers and at most 3000 UTF-8 bytes.') from None
         if body['gateway'] and uri(body['gateway']) != body['gateway']:
@@ -124,6 +126,46 @@ def transcript(db, request):
                 can_act=live, reply_seconds=remaining[-1] if live else None)
 
 
+def assemble(db, line, report, receipt):
+    """The caller holds the line lock. Never publish an incomplete SMS."""
+    ident = line['id']
+    part = report.concat
+    stream = fingerprint([line['sim_id'], report.peer, report.centre, report.dcs, report.ports.hex(),
+                          part.reference.hex(), part.total])
+    # A retransmission can use a new SIP transaction. TP-SCTS can differ
+    # between parts, so use it only to identify a repeat of the same part.
+    digest = fingerprint([report.timestamp.hex(), report.text])
+    key = ident, stream
+    if db.execute('SELECT 1 FROM vowifi_sms_fragments WHERE line_id=? AND receipt=?',
+                  (ident, receipt)).fetchone():
+        return
+    rows = db.execute(
+        'SELECT part,body,expires_at FROM vowifi_sms_fragments WHERE line_id=? AND stream=? '
+        'AND expires_at>statement_timestamp() AND (body IS NOT NULL OR (part=? AND digest=?)) FOR UPDATE',
+        (*key, part.part, digest),
+    ).fetchall()
+    pieces = {row['part']: row['body'] for row in rows if row['body'] is not None}
+    if any(row['body'] is None for row in rows) or pieces.get(part.part) == report.text:
+        return
+    if part.part in pieces:
+        # A conflicting sequence number is evidence of a reused reference.
+        # Do not fill gaps in the new SMS with parts of the old one.
+        db.execute('UPDATE vowifi_sms_fragments SET body=NULL WHERE line_id=? AND stream=? AND body IS NOT NULL', key)
+        line['trace'].service('sms', 'Conflicting part number. Started a new incoming SMS assembly.')
+        pieces.clear()
+    deadline = rows[0]['expires_at'] if pieces else None
+    db.execute('INSERT INTO vowifi_sms_fragments(line_id,stream,receipt,part,digest,body,expires_at) '
+               "VALUES(?,?,?,?,?,?,coalesce(?,clock_timestamp()+interval '24 hours'))",
+               (*key, receipt, part.part, digest, report.text, deadline))
+    pieces[part.part] = report.text
+    if len(pieces) < part.total:
+        line['trace'].service('sms', f'Saved incoming part {part.part}/{part.total}. Received {len(pieces)} parts.')
+        return
+    # Keep only replay markers after all parts and the inbox row commit together.
+    db.execute('UPDATE vowifi_sms_fragments SET body=NULL WHERE line_id=? AND stream=? AND body IS NOT NULL', key)
+    return ''.join(pieces[i] for i in range(1, part.total+1))
+
+
 class Store:
     def __init__(self, settings, line):
         self.settings, self.line = settings, line
@@ -207,7 +249,7 @@ class Store:
                        (status, text, state == 'interactive', target))
 
     def received(self, report, call_id, cseq):
-        """Commit MT receipt before SIP 200 and RP-ACK. Ignore only the same SIP transaction."""
+        """Commit each MT receipt before SIP 200 and RP-ACK. Forward only a complete text."""
         ident, sim = self.line['id'], self.line['sim_id']
         with Connection(self.settings) as db, db.raw.transaction():
             current(db, self.line)
@@ -228,18 +270,38 @@ class Store:
                                "THEN 'delivered' ELSE 'unknown' END FROM vowifi_sms_parts WHERE operation=?) WHERE id=?",
                                (row['operation'], row['id']))
                 return
+            receipt = fingerprint([call_id, cseq])
+            text = report.text
+            status = 'received'
+            if report.kind == 'unsupported':
+                status = 'unsupported_encoding'
+                text = f'Cannot decode the incoming SMS (TP-DCS 0x{report.dcs:02X}).'
+            elif report.concat:
+                text = assemble(db, self.line, report, receipt)
+                if text is None:
+                    return
             row = db.execute(
                 'INSERT INTO messages(id,direction,vowifi_id,sim_id,sender,text,smsc,status,created_at,ims_receipt) '
-                "VALUES(?,'incoming',?,?,?,?,?,'received',clock_timestamp()::text,?) "
+                "VALUES(?,'incoming',?,?,?,?,?,?,clock_timestamp()::text,?) "
                 'ON CONFLICT DO NOTHING RETURNING id,created_at::timestamptz AS received',
-                (uid(), ident, sim, report.peer, report.text, report.centre, fingerprint([call_id, cseq])),
+                (uid(), ident, sim, report.peer, text, report.centre, status, receipt),
             ).fetchone()
             if not row:
                 return
-            try:
-                with db.raw.transaction():
-                    failed = integrations.queue_sms(db, self.settings, row['id'], None, sim, None, row['received'])
-            except Exception:
-                failed = True
-            if failed:
-                db.execute('UPDATE messages SET forward_failed=TRUE WHERE id=?', (row['id'],))
+            if report.kind == 'unsupported':
+                db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
+                           (row['id'], report.dcs, report.undecoded))
+                self.line['trace'].service('sms', text + ' Saved in the inbox without forwarding.')
+                append_events(db, self.line)
+            else:
+                if report.concat:
+                    self.line['trace'].service('sms', f'Assembled {report.concat.total} incoming SMS parts.')
+                try:
+                    with db.raw.transaction():
+                        failed = integrations.queue_sms(db, self.settings, row['id'], None, sim, None, row['received'])
+                except Exception:
+                    failed = True
+                if failed:
+                    db.execute('UPDATE messages SET forward_failed=TRUE WHERE id=?', (row['id'],))
+        if report.kind == 'unsupported':
+            self.line['trace'].events.clear()

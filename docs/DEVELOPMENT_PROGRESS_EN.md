@@ -1,5 +1,9 @@
 # Development progress
 
+## Assemble incoming IMS SMS and select the outgoing alphabet
+
+SMS-01, SMS-03 to SMS-06, FWD-01, TG-01 and UI-02. [Schema 79](../goipcontrol/migrations/079_ims_sms.sql) stores parts across worker restarts. The [receiver](../goipcontrol/vowifi_services.py) forwards one complete text and records undecoded SMS in the inbox and IMS log. The [sender](../goipcore/ims/sms.py) and portal use the same GSM-7 and Unicode limits. `python tools/check_dev.py`, 124 PostgreSQL tests and `npm run test:browser` passed. The [stage report](stage_reports/15_RESULT_EN.md#assemble-incoming-ims-sms-and-select-the-outgoing-alphabet) lists the evidence, commands and remaining operator checks. The [gateway timer check](stage_reports/15_RESULT_EN.md#goip-1-reboot-time) explains the 04:00 setting.
+
 ## Restore the physical SIM path and check packet service
 
 SIM-04, SIM-06, SIM-07, COMP-P0-03/04, ATREF-002, ATREF-004, ATREF-006, ATREF-007 and ROAM-01 to ROAM-05. The [relay](../goipcontrol/native_sim_relay.py) confirms an existing pair on A3 without C40. A new assignment requires its own [registration check](../goipcontrol/registration_poll.py). [PDP control](../goipcore/packet_data.py) checks service before activation and reads it again after a rejected context change. `python tools/check_dev.py` and 118 distinct PostgreSQL tests passed. The [stage report](stage_reports/15_RESULT_EN.md#restore-the-physical-sim-path-and-check-packet-service) records the Scheduler 1.21 comparison, commands, results and remaining device checks.

@@ -6,7 +6,7 @@ from time import monotonic, sleep
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from goipcontrol import native_simbank, physical_sim, remote_sim_registration, simbank_observations, vowifi_worker as worker
+from goipcontrol import native_simbank, physical_sim, remote_sim_registration, simbank_observations, telegram_sms, vowifi_worker as worker
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_connections import prune, prune_ims_history
@@ -14,7 +14,8 @@ from goipcontrol.network_store import identity_stamp
 from goipcontrol.vowifi import log_snapshot, log_text, registration_card, seed_recovery
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcontrol.vowifi_services import Store
-from goipcore.ims.sms import Report
+from goipcore.ims.sms import Report, parse as parse_sms
+from tests.test_ims_services import deliver
 from goipcore.ims import ike, sip
 from goipcore.ims.uicc import USIM, Uicc
 from goipcore.softsim import bcd, imsi_file
@@ -28,6 +29,19 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_78_keeps_inbox_and_does_not_forward_old_segments(self):
+        migrate(self.settings, target=78)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO messages(id,direction,vowifi_id,ims_receipt,text,status,created_at) "
+                       "VALUES('existing','incoming','wifi','receipt','original','received',now()::text)")
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT text,ims_receipt FROM messages').fetchone(),
+                             {'text':'original','ims_receipt':'receipt'})
+            for table in ('vowifi_sms_fragments','vowifi_sms_undecoded','integration_events'):
+                self.assertIsNone(db.execute(f'SELECT 1 FROM {table}').fetchone())
+
     def test_from_76_recovery_only_arms_confirmed_and_interrupted_lines(self):
         migrate(self.settings, target=76)
         with Connection(self.settings) as db:
@@ -927,11 +941,114 @@ class Lines(SimFixture):
         self.assertIsNone(store.claim())
         self.assertEqual(self.http.get('/api/v1/calls').json()['items'][0]['status'],'unknown')
 
+    def receiving_sms(self):
+        session = self.start(services=True)
+        session.stage('registered')
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO integration_channels(id,provider,name,destination,telegram_token,secret_ref,key_id,"
+                       "enabled,event_types) VALUES('chat','telegram','Fixture','{}',?,'','default',true,ARRAY['sms.received'])",
+                       (bytes(64),))
+        return session, Store(self.settings, session.line)
+
+    def test_multipart_inbox_commits_each_part_and_queues_one_delivery(self):
+        session, store = self.receiving_sms()
+        def part(n, value, ref='01'):
+            ie = '0003' if len(ref)==2 else '0804'
+            element = bytes.fromhex(ie+ref+'03')+bytes([n])
+            return parse_sms(deliver(value,header=bytes([len(element)])+element))
+        store.received(part(3,'end'),'last','1 MESSAGE')
+        store.received(part(1,'first '),'first','1 MESSAGE')
+        store.received(part(1,'first '),'first','1 MESSAGE')
+        store.received(part(1,'first '),'other-sip','1 MESSAGE')
+        store.received(part(2,'other','0001'),'different-width','1 MESSAGE')
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM messages').fetchone())
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM vowifi_sms_fragments').fetchone()['n'],3)
+        # Replace the worker between parts. Only the new owner can finish the SMS.
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now()")
+            recovered = worker.claim(db, ['software_sim'])
+        worker.checkpoint(self.settings, recovered, 'registered')
+        self.assertRaises(Interrupted,store.received,part(2,'stale'),'stale','1 MESSAGE')
+        store = Store(self.settings,recovered)
+        store.received(part(2,'середина '),'middle','1 MESSAGE')
+        store.received(part(2,'середина '),'middle','1 MESSAGE')
+        store.received(part(3,'end'),'new-sip','1 MESSAGE')
+        [item] = self.http.get('/api/v1/messages').json()['items']
+        self.assertEqual(item['status'],'received')
+        self.assertEqual(self.http.get('/api/v1/messages/'+item['id']).json()['text'],'first середина end')
+        with Connection(self.settings) as db:
+            [row] = db.execute('SELECT e.* FROM integration_events e JOIN integration_deliveries d '
+                               "ON e.seq=d.event_seq WHERE e.event_type='sms.received'").fetchall()
+            self.assertEqual(row['resource_id'],item['id'])
+            with patch.object(telegram_sms,'saved_token',return_value='123:fixture'):
+                chat = dict(destination={'chat_id':'456'},telegram_options={})
+                post = telegram_sms.prepare(db,self.settings,chat,row,0)
+                self.assertTrue(post.text.endswith('first середина end'))
+                self.assertFalse(post.more)
+            self.assertEqual([r['body'] for r in db.execute('SELECT body FROM vowifi_sms_fragments '
+                                                            'WHERE body IS NOT NULL')],['other'])
+        store.received(part(3,' three','0001'),'third16','1 MESSAGE')
+        store.received(part(1,'one ','0001'),'first16','1 MESSAGE')
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT text FROM messages WHERE id<>?",(item['id'],)).fetchone()['text'],
+                             'one other three')
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'],2)
+        worker.checkpoint(self.settings,recovered,'registered')
+        self.assertIn('Assembled 3 incoming SMS parts',self.download())
+        self.assertNotIn('середина',self.download())
+
+    def test_unreadable_sms_is_saved_once_with_safe_diagnostics_and_no_delivery(self):
+        session, store = self.receiving_sms()
+        body = deliver(dcs=4,raw=b'private-binary-payload')
+        for _ in range(2):
+            store.received(parse_sms(body),'transaction','1 MESSAGE')
+        [item] = self.http.get('/api/v1/messages').json()['items']
+        self.assertEqual(item['status'],'unsupported_encoding')
+        data = self.http.get('/api/v1/messages/'+item['id']).json()
+        self.assertIn('TP-DCS 0x04',data['text'])
+        session.heartbeat(True)
+        log = self.download()
+        self.assertEqual(log.count('TP-DCS 0x04'),1)
+        self.assertNotIn('private-binary',log+str(data))
+        self.assertNotIn('tpdu',data)
+        with Connection(self.settings) as db:
+            [saved] = db.execute('SELECT * FROM vowifi_sms_undecoded').fetchall()
+            self.assertEqual((saved['message_id'],saved['dcs'],saved['tpdu']), (item['id'],4,body[8:]))
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
+
+    def test_expired_or_replaced_parts_cannot_complete_a_new_sms(self):
+        session, store = self.receiving_sms()
+        def receive(seq, text):
+            store.received(parse_sms(deliver(text,header=bytes.fromhex('050003ff02')+bytes([seq]))),text,'1 MESSAGE')
+        receive(1,'old')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_sms_fragments SET expires_at=now()-interval '1 minute'")
+        receive(2,'old end')
+        receive(2,'new end')
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM messages').fetchone())
+        receive(1,'new ')
+        prune(self.settings)
+        with Connection(self.settings) as db:
+            [message] = db.execute('SELECT text FROM messages').fetchall()
+            self.assertEqual(message['text'],'new new end')
+            self.assertIsNone(db.execute('SELECT 1 FROM vowifi_sms_fragments WHERE expires_at<now()').fetchone())
+        receive(1,'unfinished')
+        self.action('disconnect')
+        worker.finish(self.settings,session.line,'idle','Stopped')
+        self.action('release')
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM vowifi_sms_fragments').fetchone())
+
     def test_segment_delivery_requires_all_reports_and_unambiguous_references(self):
         session = self.start(services=True)
         store = Store(self.settings, session.line)
         api = f'vowifi-lines/{self.ident}/services'
-        outgoing = dict(action='sms', recipient='+12345', smsc='+98765', gateway='', text='A'*128,
+        outgoing = dict(action='sms', recipient='+12345', smsc='+98765', gateway='', text='A'*161,
                         generation=session.line['generation'])
         session.stage('registered')
         self.post(api, dict(outgoing, text='Ю'*1501), status=422)

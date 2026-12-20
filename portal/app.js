@@ -48,6 +48,7 @@ Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:
   starting:'Starting',stopping:'Stopping'});
 Object.assign(captions,{forward_failed:'Telegram forwarding',smsc:'Service centre',sender_timestamp:'Reported send time',last_bank_timeout:'Last SIM Bank timeout'});
 Object.assign(statusNames,{denied:'Registration denied',submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
+  unsupported_encoding:'Unsupported encoding',
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
@@ -3301,6 +3302,25 @@ function createForm(){
   if(managed)syncDeviceSetup($('#entity-form'));
 }
 
+// TS 23.038. The whole SMS uses the same alphabet, including multipart SMS.
+const gsmBasic=new Set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà");
+const gsmExtension=new Set('\f^{}\\[~]|€');
+function imsSmsLength(text){
+  const chars=Array.from(text);
+  const gsm=chars.every(c=>gsmBasic.has(c)||gsmExtension.has(c));
+  const widths=chars.map(c=>gsm?(gsmExtension.has(c)?2:1):c.length);
+  const single=gsm?160:70,limit=gsm?153:67;
+  const units=widths.reduce((sum,n)=>sum+n,0);
+  let parts=1,used=0;
+  if(units>single){
+    for(const n of widths){
+      if(used+n>limit){parts++;used=0;}
+      used+=n;
+    }
+  }
+  return (gsm?'GSM-7':'UCS-2')+' · '+(parts===1?'1 SMS':parts+' SMS parts. Charges can apply to each part.');
+}
+
 function communicationFields(table){
   const line=new URLSearchParams(location.hash.split('?')[1]||'').get('line_id')||'';
   const lines=Object.values(cache.lines||{});
@@ -4536,13 +4556,8 @@ document.addEventListener('input',e=>{
   if(counter&&e.target.name==='text'){
     const bytes=new TextEncoder().encode(e.target.value).length;
     counter.textContent=bytes+' / 3000 bytes';
-    if(cache.ims?.[e.target.form.elements.line_id?.value]&&e.target.value.length>70){
-      let parts=1,used=0;
-      for(const char of e.target.value){
-        if(used+char.length>67){parts++;used=0;}
-        used+=char.length;
-      }
-      counter.textContent+=' · '+parts+' SMS parts. Charges can apply to each part.';
+    if(cache.ims?.[e.target.form.elements.line_id?.value]&&e.target.value){
+      counter.textContent+=' · '+imsSmsLength(e.target.value);
     }
     e.target.setCustomValidity(bytes>3000?'Use 3000 bytes or fewer.':'');
   }
