@@ -1716,6 +1716,123 @@ const wifiSourceLabel=card=>[wifiSources[card.kind],card.source_label].filter(Bo
 const wifiStates={idle:'Idle',waiting:'Waiting',card:'Reading the SIM',ike:'Connecting to the ePDG',aka:'Authenticating the tunnel',
   registering:'Registering with IMS',registered:'Registered',queued:'Queued',stopping:'Disconnecting',
   failed:'Failed',unknown:'Unknown'};
+function imsDuration(seconds){
+  if(seconds==null)return '—';
+  const n=Math.max(0,Math.floor(seconds));
+  return [Math.floor(n/3600)+'h',Math.floor(n%3600/60)+'m',n%60+'s'].filter(x=>!x.startsWith('0')).join(' ')||'0s';
+}
+
+function imsFacts(entries){
+  return '<dl>'+entries.filter(Boolean).map(([name,value])=>`<div><dt>${esc(name)}</dt><dd>${
+    (Array.isArray(value)?value:[value]).map(v=>esc(v??'')).filter(Boolean).join('<br>')||'—'
+  }</dd></div>`).join('')+'</dl>';
+}
+
+function imsLineView(item){
+  const session=item.session,sip=session?.sip,access=session?.access;
+  const section=(title,fields)=>`<section class="ims-block"><h3>${esc(title)}</h3>${imsFacts(fields)}</section>`;
+  const slot=item.bank_name?[item.bank_name,'Slot '+item.ordinal,item.wire_id&&'ID '+item.wire_id].filter(Boolean).join(' · '):item.source_name;
+  const home=session&&[session.operator,session.country,session.plmn.slice(0,3)+'‑'+session.plmn.slice(3)].filter(Boolean).join(' · ');
+  const card=section('SIM and subscription',[
+    ['Source',[wifiSources[item.kind],slot].filter(Boolean).join(' · ')],['SIM',item.label],
+    ['SIM access',item.available?'Available':'Unavailable'],['IMS worker',item.worker?'Online':'Offline'],
+    ['ICCID',session?.iccid||item.inventory_iccid],['MSISDN on file',item.phone],
+    [session?'IMSI used for IMS':'IMSI in inventory',session?.imsi||item.inventory_imsi],
+    session&&session.imsi!==item.inventory_imsi&&item.inventory_imsi&&['IMSI in inventory',item.inventory_imsi],
+    session&&['IMS application',session.application],session&&['Home network',home],
+  ]);
+  const services=section('Line services',[
+    ['Mode',item.services?'SMS · USSD · Outgoing test calls':'Registration only'],
+    item.services&&['SMS service centre',item.smsc],item.services&&['SMS gateway',item.sms_gateway],
+  ]);
+  const status=`<div class="ims-overview">
+    <div>${badge(item.state,wifiStates[item.state])} <strong>${esc(home||item.label)}</strong></div>
+    ${sip?badge(sip.contact_active?'active':'waiting',sip.contact_active?'Contact active':'Contact unconfirmed'):''}
+    </div>`;
+  if(!session){
+    const reason=item.reason||({idle:'No active IMS session.',waiting:'Waiting for the SIM source or worker.',
+      queued:'Registration is queued.',stopping:'The worker is closing the session.'})[item.state]||
+      'Network parameters appear when the operator confirms registration.';
+    const help=item.restart_pending?'The new registration will start when the previous session stops.':
+      !item.worker?'Waiting for the IMS worker for this SIM source.':
+      !item.available&&item.kind==='dbl_sim_bank'?'Check the connection and card identifiers in SIM Bank slots. Restart can wait for the assigned slot.':
+      !item.available?'Check the SIM source and card identity.':
+      ['unknown','failed'].includes(item.state)?'Review the IMS log, then select Restart to request a new registration.':'';
+    return status+`<div class="ims-reason"><strong>${esc(date(item.updated_at,true))} · ${esc(reason)}</strong>${esc(help)}</div><div class="ims-grid">${card}${services}</div>`;
+  }
+  const remaining=(Date.parse(sip.expires_at)-Date.parse(item.checked_at))/1000;
+  const overview=imsFacts([['Tunnel IPv4',access.ipv4],['P-CSCF',access.pcscf[0]],['Registration remaining',imsDuration(remaining)]]);
+  const registration=section('IMS registration',[
+    ['Public identity',sip.public_identity],['Identity source',sip.identity_source],
+    ['IMS domain',session.domain],['REGISTER',`SIP ${sip.register_code} · ${sip.register_transport} · ${sip.register_ms} ms`],
+    ['Registered since',date(sip.registered_at,true)],['Last confirmation',date(sip.confirmed_at,true)],
+    ['Next refresh',date(sip.refresh_at,true)],['Expires',date(sip.expires_at,true)],
+    ['Granted lifetime',imsDuration(sip.lifetime)+' · '+sip.lifetime+' s'],['Contact count',sip.contact_count],
+    ['SUBSCRIBE',`${sip.subscribe_code?'SIP '+sip.subscribe_code:'Awaiting response'} · ${sip.subscribe_transport}`],
+    sip.subscribe_seconds!=null&&['Subscription granted',imsDuration(sip.subscribe_seconds)],
+    ['Last NOTIFY',date(sip.notify_at,true)],sip.contact_until&&['Contact confirmed until',date(sip.contact_until,true)],
+  ]);
+  const tunnel=section('Wi-Fi access and IPsec',[
+    ['ePDG',access.epdg],['ePDG address',access.epdg_ip],['IKE profile',access.profile],
+    ['NAT-T',`UDP ${access.local_udp_port} → 4500`],['Authentication',access.eap+' · Verified'],
+    ['IKEv2','AES-CBC-128 · '+access.ike_integrity+' · Group '+access.initial_group],
+    ['ESP tunnel',access.esp+' · '+access.esp_integrity],['DNS servers',access.dns],
+    access.pcscf.length>1&&['Other P-CSCF addresses',access.pcscf.slice(1)],
+  ]);
+  const routing=section('SIP routing and protection',[
+    ['P-Associated-URI',sip.identities],['Service-Route hosts',sip.routes],
+    ['Local ports · client / server',sip.client_port+' / '+sip.server_port],
+    ['P-CSCF ports · client / server',sip.proxy_client_port+' / '+sip.proxy_server_port],
+    ['IMS IPsec',`ESP · ${sip.ims_cipher} · HMAC-SHA-1-96`],['REGISTER CSeq',sip.sequence],
+  ]);
+  return status+`<div class="ims-metrics">${overview}</div><div class="ims-grid">
+    <div>${registration}${services}</div><div>${card}${tunnel}${routing}</div></div>`;
+}
+
+function imsLineDetails(line,restart){
+  modal(line.name,`<section class="ims-line">
+    <div class="ims-tools"><small class="muted" role="status">Reading line details…</small>
+      <div class="head-actions"><button type="button" data-refresh>Refresh</button>
+        <button type="button" data-restart disabled>Restart</button>
+        <button type="button" data-log>IMS Log</button></div>
+    </div><div data-details></div></section>`);
+  const root=$('.ims-line'),dialog=$('#modal'),refresh=root.querySelector('[data-refresh]');
+  const restartButton=root.querySelector('[data-restart]');
+  const status=root.querySelector('[role=status]'),content=root.querySelector('[data-details]');
+  const visible=()=>root.isConnected&&dialog.open;
+  let timer;
+  dialog.addEventListener('close',()=>clearTimeout(timer),{once:true});
+  async function update(){
+    clearTimeout(timer);
+    if(!visible())return;
+    if(document.hidden){timer=setTimeout(update,5000);return;}
+    refresh.disabled=true;
+    try{
+      const data=await api('vowifi-lines/'+encodeURIComponent(line.id)+'/details',{cache:'no-store'});
+      if(!visible())return;
+      restartButton.disabled=true;
+      if(data.sim_id!==line.sim_id){
+        content.replaceChildren();status.textContent='The SIM assignment changed. Open the line again.';
+        root.querySelector('[data-log]').disabled=true;
+        return;
+      }
+      content.innerHTML=imsLineView(data);
+      status.textContent='Updated '+date(data.checked_at,true)+' · MSK';
+      restartButton.disabled=data.restart_pending;
+      restartButton.onclick=()=>{clearTimeout(timer);restart({...line,generation:data.generation,state:data.state});};
+    }catch(error){
+      if(!visible())return;
+      content.replaceChildren();restartButton.disabled=true;status.textContent=error.message;
+      if([401,403,404].includes(error.status)){root.querySelector('[data-log]').disabled=true;return;}
+    }
+    refresh.disabled=false;
+    timer=setTimeout(update,5000);
+  }
+  refresh.onclick=update;
+  root.querySelector('[data-log]').onclick=()=>{clearTimeout(timer);imsLog(line);};
+  void update();
+}
+
 function imsLog(line){
   modal('IMS Log',`<section class="ims-log">
     <div class="ims-tools">
@@ -1844,24 +1961,27 @@ async function wifiPage(spec,ticket,bindingPanel=null){
       else if(queued)controls=button('disconnect','Cancel start');
       else if(idle)controls=button('register','Register',true,!line.worker||!line.available);
       else controls=button('disconnect','Disconnect',false,line.state==='stopping');
-      if(!bindingPanel&&line.sim_id)controls+=button('log','IMS Log');
+      if(!bindingPanel&&line.sim_id)controls=button('details','Open')+controls+
+        button('restart',line.restart_pending?'Restarting…':'Restart',false,line.restart_pending)+button('log','IMS Log');
       const info=!line.sim_id?'Unassigned legacy line.':
         line.state==='waiting'&&line.kind==='dbl_sim_bank'&&!line.available?'Waiting for the SIM Bank slot to connect.':
+        line.kind==='dbl_sim_bank'&&!line.available&&idle?'Check the card in SIM Bank slots. Restart can wait for the slot to connect.':
         !line.available?'Check the SIM source.':
         !line.worker?'Start the VoWiFi worker for this source.':'';
       const stage=['card','ike','aka','registering'].includes(line.state)?'starting':line.state;
-      return `<tr data-index="${index}"><td><strong>${esc(line.name)}</strong></td>
+      const title=!bindingPanel&&line.sim_id?`<button class="name" data-wifi="details">${esc(line.name)}</button>`:`<strong>${esc(line.name)}</strong>`;
+      return `<tr data-index="${index}"><td>${title}</td>
         <td>${esc(bindingPanel&&cache.sims?.[line.sim_id]?entityName('sims',line.sim_id):line.label||'Unassigned')}<br><small class="muted">${esc(wifiSourceLabel(line))}</small></td>
         <td>${badge(stage,wifiStates[line.state])}
           ${line.state==='registered'?(line.services?'<small>SMS · USSD · Outgoing test calls</small>':'<small>Registration only</small>'):''}
-          <br><small class="muted">${esc(line.reason||info)}</small></td><td>${date(line.updated_at,true)}</td>
+          <br><small class="muted">${esc([line.reason,info].filter(Boolean).join(' '))}</small></td><td><span class="ims-updated">Updated </span>${date(line.updated_at,true)}</td>
         <td><div class="head-actions">${controls}</div></td></tr>`;
     }).join('');
     root.innerHTML=head+`<section class="panel"><div class="panel-title">
       ${bindingPanel?'<h2>VoWiFi assignments</h2><a href="#vowifi">VoWiFi lines</a>':'<h2>IMS registration</h2><a href="#bindings">SIM bindings</a>'}</div>
       <div class="module-row"><span class="muted">${data.workers.length?'Worker online · '+data.workers.map(k=>esc(wifiSources[k])).join(' · '):
         'No VoWiFi worker is online. New assignments wait for the worker.'}</span></div>
-      ${rows?`<div class="table-wrap"><table><thead><tr><th>Line</th><th>SIM</th><th>IMS status</th>
+      ${rows?`<div class="table-wrap"><table class="ims-lines"><thead><tr><th>Line</th><th>SIM</th><th>IMS status</th>
         <th>Updated</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
         '<div class="empty"><h3>No VoWiFi lines</h3><p>In SIM bindings, select Assign SIM and then VoWiFi line. IMS registration starts automatically.</p></div>'}
       </section>`;
@@ -1869,11 +1989,17 @@ async function wifiPage(spec,ticket,bindingPanel=null){
     for(const control of root.querySelectorAll('[data-wifi]'))control.onclick=()=>{
       const action=control.dataset.wifi;
       const line=lines[control.closest('tr').dataset.index];
+      if(action==='details'){imsLineDetails(line,fresh=>promptAction('restart',fresh));return;}
       if(action==='log'){imsLog(line);return;}
+      promptAction(action,line);
+    };
+    function promptAction(action,line){
       const cancel=['queued','waiting'].includes(line.state);
       const titles={release:'Release SIM',delete:'Delete line',
+        restart:'Restart VoWiFi line',
         register:'Register with IMS',disconnect:cancel?'Cancel start':'Disconnect'};
       const hints={
+        restart:'Stop this IMS session and request one new registration with the same SIM and services. This interrupts active calls and USSD. Pending operations will not be sent again. If the bank is offline, the line waits for the assigned slot.',
         register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. SMS, USSD and outbound test calls are available after registration.',
         disconnect:cancel?'Cancel the registration request and keep the SIM assigned.':'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
         release:line.automatic?'This cancels any pending start, releases the SIM and removes this VoWiFi line.':'This makes the SIM available to other lines.',
@@ -1896,6 +2022,7 @@ async function wifiPage(spec,ticket,bindingPanel=null){
         try{
           await api('vowifi-lines',{method:'POST',body:JSON.stringify(body)});
           if(form.isConnected)$('#modal').close();
+          if(action==='restart')toast('Restart requested for '+line.name+'. Check IMS status for the result.');
           if(!stopped)await load();
         }catch(error){form.querySelector('.error').textContent=error.message;submit.disabled=false;}
         finally{pending=false;}
@@ -3960,8 +4087,8 @@ async function watchRestart(form,jobId){
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
-      'assignment_eligible','saved_identifiers','usim_read_at','registration_reject'].includes(key));
-  return fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
+      'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id'].includes(key));
+  return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
 
 // Opening a line can obtain a new CREG result. Read the updated list and

@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 76 adds [IMS details and a restart action](VOWIFI_EN.md#inspect-and-restart-one-line) to **VoWiFi lines**. The worker saves a single report for the active registration. Administrators can restart one assignment, including an interrupted session. The change preserves the SIM reservation and service mode. Live operator verification of the new controls remains open.
+
 Schema 75 adds [VoWiFi SMS, USSD and dial tests](VOWIFI_EN.md#use-sms-ussd-and-calls) to the same portal forms and history as GoIP. New portal assignments enable services. Existing lines keep their previous mode until the administrator registers with services. Tests use synthetic SIP peers and PostgreSQL. Live acceptance with each operator remains open. Incoming calls and two-way audio are outside this release.
 
 The [VoWiFi worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) stores the last successful Auto profile for each home ePDG in PostgreSQL. Migration 074 uses prior successful runs when their logs are available.

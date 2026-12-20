@@ -28,6 +28,17 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_75_keeps_the_assignment_without_inventing_session_data(self):
+        migrate(self.settings, target=75)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('card','Test',now())")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,services) VALUES('old','Line','card',TRUE)")
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT sim_id,services,ims_session FROM vowifi_lines').fetchone(),
+                             dict(sim_id='card', services=True, ims_session=None))
+
     def test_from_74_preserves_registration_only_and_goip_history(self):
         migrate(self.settings, target=74)
         with Connection(self.settings) as db:
@@ -218,7 +229,9 @@ class Lines(SimFixture):
         self.assertEqual(self.log(), {'state': 'idle', 'reason': None, 'items': [],
                                       'first': 0, 'last': 0, 'total': 0, 'skipped': 0})
         path = f'/api/v1/vowifi-lines/{self.ident}/log'
-        for endpoint in (path, path + '.txt'):
+        details = f'/api/v1/vowifi-lines/{self.ident}/details'
+        self.assertIsNone(self.http.get(details).json()['session'])
+        for endpoint in (path, path + '.txt', details):
             self.assertEqual(self.http.get('http://portal.test'+endpoint,
                                           headers={'cookie': self.http.get('/api/v1/me').request.headers['cookie']}).status_code, 403)
             self.assertEqual(self.http.post(endpoint, json={}, headers=self.csrf).status_code, 405)
@@ -232,6 +245,7 @@ class Lines(SimFixture):
         self.action('release')
         self.log(404)
         self.assertEqual(self.http.get(path + '.txt').status_code, 404)
+        self.assertEqual(self.http.get(details).status_code, 404)
         self.action('assign', sim_id=self.sim_id)
         self.assertEqual(self.log()['items'], [])
         self.assertNotIn('Previous assignment', self.download())
@@ -245,6 +259,7 @@ class Lines(SimFixture):
             self.assertEqual(viewer.get('/api/v1/vowifi-lines').status_code, 403)
             self.assertEqual(viewer.get(path).status_code, 403)
             self.assertEqual(viewer.get(path + '.txt').status_code, 403)
+            self.assertEqual(viewer.get(details).status_code, 403)
             self.assertEqual(viewer.post('/api/v1/vowifi-lines', json={'action': 'create', 'name': 'x'},
                                          headers={**headers, 'Idempotency-Key': uuid4().hex}).status_code, 403)
 
@@ -475,6 +490,96 @@ class Lines(SimFixture):
         self.assertIn('Cannot read the USIM.', output)
         self.assertNotIn('private driver data', output + str(self.log()))
 
+    def test_restart_unknown_waits_for_the_same_bank_card_and_keeps_services(self):
+        slot, line = self.waiting_bank()
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET state='unknown',services=TRUE WHERE id=?", (line['id'],))
+            db.execute("UPDATE sims SET auto_discovered=TRUE WHERE id=?", (line['sim_id'],))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            self.post('vowifi-lines', dict(action='restart', id=line['id'], generation=line['generation']))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            data = self.http.get(f"/api/v1/vowifi-lines/{line['id']}/details").json()
+            self.assertEqual((data['state'], data['worker'], data['available']), ('waiting', True, False))
+            db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi) "
+                       "SELECT ?,generation,'127.0.0.1','new','present','on','001010000000801' "
+                       "FROM remote_sim_credentials WHERE role=1 AND wire_id=801", (slot,))
+            simbank_observations.reconcile_card(db, slot)
+            job = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual((job['id'], job['sim_id'], job['services']), (line['id'], line['sim_id'], True))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+
+    def test_restart_fences_the_previous_owner_before_starting_once(self):
+        old = self.start(services=True)
+        old.stage('registered')
+        self.post(f'vowifi-lines/{self.ident}/services', dict(action='sms', recipient='+12345', smsc='+98765',
+                  gateway='', text='Do not replay', generation=old.line['generation']))
+        body = dict(action='restart', id=self.ident, generation=old.line['generation'])
+        headers = {**self.csrf, 'Idempotency-Key': 'restart-once'}
+        for _ in range(2):
+            res = self.http.post('/api/v1/vowifi-lines', json=body, headers=headers)
+            self.assertEqual(res.status_code, 200, res.text)
+        self.post('vowifi-lines', body, status=409)
+        row = self.page()['items'][0]
+        self.assertTrue(row['restart_pending'])
+        self.assertEqual(row['state'], 'stopping')
+        self.action('restart', status=409)
+        self.assertRaises(Interrupted, old.heartbeat, True)
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            worker.finish(self.settings, old.line, 'unknown', 'Stopped.')
+            job = worker.claim(db, ['software_sim'])
+            self.assertNotEqual(job['owner'], old.line['owner'])
+            self.assertEqual(job['sim_id'], old.line['sim_id'])
+            self.assertTrue(job['services'])
+            self.assertEqual(db.execute("SELECT phase FROM vowifi_operations WHERE line_id=?", (self.ident,)).fetchone()['phase'],
+                             'unknown')
+            self.assertIsNone(Store(self.settings, job).claim())
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            worker.finish(self.settings, old.line, 'unknown', 'Late result.')
+            worker.checkpoint(self.settings, job, 'card')
+
+    def test_expired_owner_hands_off_only_an_explicit_restart(self):
+        old = self.start()
+        self.action('restart')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
+            self.assertEqual(self.page()['items'][0]['state'], 'waiting')
+            job = worker.claim(db, ['software_sim'])
+            self.assertEqual(job['sim_id'], old.line['sim_id'])
+            self.assertFalse(job['services'])
+            self.assertRaises(Interrupted, old.heartbeat, True)
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+
+    def test_restore_cancels_pending_restart_and_clears_the_active_snapshot(self):
+        from goipcontrol.postgres_backup import pause_restored_access
+        old = self.start()
+        old.stage('registered')
+        self.action('restart')
+        with Connection(self.settings) as db, db.write_transaction():
+            pause_restored_access(db, 76)
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT state,restart_pending,ims_session FROM vowifi_lines').fetchone()
+            self.assertEqual(row, dict(state='unknown', restart_pending=False, ims_session=None))
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+
+    def test_stale_session_is_hidden_before_the_worker_sweeps_the_line(self):
+        old = self.start()
+        old.stage('registered')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET ims_session=jsonb_build_object('sip',jsonb_build_object("
+                       "'expires_at',now()-interval '1 minute'))")
+            path = f'/api/v1/vowifi-lines/{self.ident}/details'
+            detail = self.http.get(path).json()
+            self.assertEqual((detail['state'], detail['session']), ('unknown', None))
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
+            detail = self.http.get(path).json()
+            self.assertEqual((detail['state'], detail['session']), ('unknown', None))
+            self.assertIn('20 seconds', detail['reason'])
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertEqual(self.log()['reason'], detail['reason'])
+            self.post('vowifi-lines', dict(action='restart', id=self.ident, generation=detail['generation']))
+            self.assertEqual(worker.claim(db, ['software_sim'])['sim_id'], old.line['sim_id'])
+
     def test_waiting_slot_must_not_start_with_a_replacement(self):
         slot, line = self.waiting_bank()
         with Connection(self.settings) as db:
@@ -623,6 +728,7 @@ class Lines(SimFixture):
         network = TcpPeer(self)
         original, receive = network.request_data, network.receive_esp
         contacts = []
+        snapshots = []
 
         def capture(src, dst, data, protected):
             start, headers, _ = sip.parse(data)
@@ -633,11 +739,20 @@ class Lines(SimFixture):
         def stop(until):
             if network.pending:
                 return receive(until)
-            self.action('disconnect')
+            snapshots.append(self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json())
+            self.action('restart')
             session.heartbeat(True)
 
         network.request_data, network.receive_esp = capture, stop
         self.simulate(session,network)
+        self.assertEqual(snapshots[0]['session']['sip']['register_transport'], 'TCP')
+        self.assertTrue(snapshots[0]['services'])
+        self.assertTrue(network.closed)
+        self.assertIn('administrator restart', self.download())
+        self.assertEqual(self.page()['items'][0]['state'], 'waiting')
+        with Connection(self.settings) as db:
+            self.assertEqual(worker.claim(db, ['software_sim'])['id'], self.ident)
+            self.assertIsNone(worker.claim(db, ['software_sim']))
         self.assertEqual(network.requests[:3],['REGISTER','REGISTER','SUBSCRIBE'])
         self.assertIn('Protected TCP',self.download())
         self.assertGreaterEqual(len(contacts),2)
@@ -1102,6 +1217,12 @@ class Lines(SimFixture):
             self.assertIsNone(worker.claim(db, ['software_sim']))
         self.assertRaises(Interrupted, s.heartbeat, True)
         self.assertEqual(self.page()['items'][0]['state'], 'unknown')
+        self.action('register')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET updated_at=clock_timestamp()-interval '61 seconds'")
+            self.assertIn('60 seconds', self.log()['reason'])
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertIn('60 seconds', self.page()['items'][0]['reason'])
 
     def test_group_change_then_first_auth_invalid_syntax(self):
         session = self.start()
@@ -1188,20 +1309,43 @@ class Lines(SimFixture):
             third.pending.extend(third.packets.send(sip.serialize(reply), 6102, third.client, third.alternate))
 
         third.protected_reply = replies
+        details = f'/api/v1/vowifi-lines/{self.ident}/details'
+        snapshots = []
 
         def receive(until):
             if third.pending:
                 return original(until)
             self.assertEqual(self.page()['items'][0]['state'], 'registered')
+            snapshots.append(self.http.get(details))
             self.action('disconnect')
+            snapshots.append(self.http.get(details))
             session.heartbeat(True)
 
         third.receive_esp = receive
         with patch.object(worker, 'Access', side_effect=networks) as access:
             worker.run(self.settings, session.line, None, None)
         self.assertEqual(access.call_count, 3)
+        active, stopping = snapshots
+        self.assertIn('no-store', active.headers['cache-control'])
+        self.assertEqual(active.status_code, 200, active.text)
+        detail = active.json()['session']
+        self.assertEqual((detail['imsi'], detail['domain']), (PROFILE.imsi, PROFILE.domain))
+        self.assertEqual(detail['access']['profile'], 'epcNoCert')
+        self.assertEqual(detail['access']['epdg_ip'], third.remote[0])
+        self.assertEqual(detail['access']['ipv4'], str(third.packets.proxy))
+        self.assertEqual(detail['access']['pcscf'], [str(third.packets.local)])
+        self.assertEqual(detail['sip']['ims_cipher'], 'NULL')
+        self.assertEqual(detail['sip']['public_identity'], 'sip:lab-subscriber@ims.example.test')
+        self.assertEqual(detail['sip']['register_code'], 200)
+        self.assertEqual(detail['sip']['lifetime'], 600)
+        self.assertNotIn('lab-subscriber', str(self.page()))
+        for secret in ('private-data', third.nonce, third.msk.hex(), 'spi-c', 'authorization'):
+            self.assertNotIn(secret, active.text)
+        self.assertIsNone(stopping.json()['session'])
+        self.assertIsNone(self.http.get(details).json()['session'])
         with Connection(self.settings) as db:
             self.assertEqual(worker.saved_profile(db, PROFILE.host)['profile'], third.variant.name)
+            self.assertIsNone(db.execute('SELECT ims_session FROM vowifi_lines').fetchone()['ims_session'])
         self.assertEqual(third.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
         start, headers = third.subscription_request
         self.assertEqual(start, 'SUBSCRIBE sip:lab-subscriber@ims.example.test SIP/2.0')

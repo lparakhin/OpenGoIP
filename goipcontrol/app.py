@@ -188,6 +188,11 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 raise APIError(403, 'PPTP management requires an HTTPS administrator session')
             return response(pptp_api.dispatch(db, settings, user, method, path, body,
                                               request.headers.get('idempotency-key')))
+        if match := re.fullmatch(vowifi.ROOT + r'/([^/]+)/details', path):
+            tls(request)
+            if method != 'GET':
+                raise APIError(405, 'Use GET to read the VoWiFi line.')
+            return response(vowifi.details(db, user, match[1]))
         if match := re.fullmatch(vowifi.ROOT + r'/([^/]+)/services', path):
             tls(request)
             if method != 'POST':

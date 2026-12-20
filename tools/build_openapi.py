@@ -18,6 +18,13 @@ if __name__ == '__main__':
         path = f'/api/v1/{collection}/{{id}}/restart'
         if '202' not in paths[path]['post']['responses']:
             parser.exit(1, f'{path} must document the queued job response.\n')
+    wifi = '/api/v1/vowifi-lines'
+    if 'get' not in paths.get(wifi + '/{id}/details', {}):
+        parser.exit(1, 'Document the VoWiFi line details.\n')
+    actions = paths[wifi]['post']['requestBody']['content']['application/json']['schema']['oneOf']
+    if not any(item['properties']['action'].get('const') == 'restart'
+               and set(item['required']) == {'action', 'id', 'generation'} for item in actions):
+        parser.exit(1, 'Document restart for an assigned VoWiFi line.\n')
     target = ROOT / 'docs/openapi.json'
     output = json.dumps(document, ensure_ascii=False, indent=2)
     if args.check:

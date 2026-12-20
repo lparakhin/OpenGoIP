@@ -250,7 +250,7 @@ paths[toolkit_path]['post']['responses']['202'] = {
 
 wifi = '/api/v1/vowifi-lines'
 wifi_ops = []
-for action in ('bind', 'create', 'assign', 'release', 'register', 'disconnect', 'delete'):
+for action in ('bind', 'create', 'assign', 'release', 'register', 'restart', 'disconnect', 'delete'):
     args = {'action': {'const': action}}
     if action == 'create':
         args['name'] = string(limit=64)
@@ -269,11 +269,14 @@ operation('post', wifi, 'Manage a VoWiFi line or request IMS registration', {'on
           description='HTTPS administrators only. Use bind with sim_id to create a line, reserve the SIM and '
                       'start IMS registration once the source and worker are ready. Release removes that line. '
                       'Legacy assign only reserves a SIM on a named line. Use register to start it. '
-                      'Disconnect stops the local tunnel. Refresh the list to check the operator result.')
+                      'Disconnect stops the local tunnel. Restart keeps the SIM and service mode and requests one '
+                      'new registration after the old owner stops. It can wait for the bank or worker. '
+                      'Refresh the list to check the operator result.')
 wifi_source_label = {'type': ['string', 'null'], 'description': 'Bank and slot or PC/SC agent and reader.'}
 wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label': wifi_source_label,
              'identified': {'type': 'boolean'}}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
+             'restart_pending': {'type': 'boolean'},
              'services': {'type':'boolean'}, 'smsc': {'type':['string','null'],'maxLength':21},
              'sms_gateway': {'type':['string','null'],'maxLength':1024},
              'sim_id': refid(), 'kind': refid(), 'label': refid(), 'state': string(),
@@ -303,6 +306,40 @@ operation('post',wifi+'/{id}/services','Queue an IMS SMS, USSD request or outbou
           'A successful response confirms queuing only. Read the result in messages, USSD or calls.')
 paths[wifi+'/{id}/services']['post']['responses']['200']['content']['application/json']['schema'] = request(
     {'id':string(),'action':string()},('id','action'))
+wifi_details = wifi + '/{id}/details'
+operation('get', wifi_details, 'Read the assigned SIM and active IMS registration',
+          description='HTTPS administrators only. The session is null without a current confirmed registration. '
+                      'The worker supplies the selected IMSI, tunnel addresses and negotiated SIP parameters. '
+                      'Reading details does not contact the card or operator.')
+wifi_optional = {'type': ['string', 'null']}
+wifi_addresses = {'type': 'array', 'maxItems': 16, 'items': string(limit=1024)}
+wifi_access = request({
+    **{k: string() for k in ('epdg', 'epdg_ip', 'profile', 'ike_integrity', 'eap', 'esp', 'esp_integrity', 'ipv4')},
+    'local_udp_port': {'type': 'integer'}, 'initial_group': {'type': 'integer'},
+    'pcscf': {**wifi_addresses, 'minItems': 1, 'description': 'The first address is the selected P-CSCF.'},
+    'dns': wifi_addresses,
+})
+wifi_registration = request({
+    **{k: string(format='date-time') for k in ('registered_at', 'confirmed_at', 'refresh_at', 'expires_at')},
+    **{k: {**wifi_optional, 'format': 'date-time'} for k in ('notify_at', 'contact_until')},
+    **{k: {'type': 'integer'} for k in ('register_code', 'register_ms', 'sequence', 'lifetime', 'contact_count',
+                                        'client_port', 'server_port', 'proxy_client_port', 'proxy_server_port')},
+    **{k: {'type': ['integer', 'null']} for k in ('subscribe_code', 'subscribe_seconds')},
+    **{k: string() for k in ('register_transport', 'subscribe_transport', 'identity_source', 'ims_cipher')},
+    'public_identity': wifi_optional, 'identities': wifi_addresses, 'routes': wifi_addresses,
+    'contact_active': {'type': 'boolean'},
+})
+wifi_session = request({
+    'operator': wifi_optional, 'country': wifi_optional, 'imsi': string(), 'iccid': string(), 'plmn': string(),
+    'domain': string(), 'application': string(), 'access': wifi_access, 'sip': wifi_registration,
+}, ('imsi', 'plmn', 'domain', 'access', 'sip'))
+paths[wifi_details]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    **{k: deepcopy(wifi_line[k]) for k in ('id', 'sim_id', 'generation', 'state', 'reason', 'updated_at', 'services', 'restart_pending',
+                                'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker')},
+    **{k: wifi_optional for k in ('source_name', 'bank_name', 'phone', 'inventory_iccid', 'inventory_imsi')},
+    'checked_at': string(format='date-time'), 'wire_id': {'type': ['integer', 'null']},
+    'ordinal': {'type': ['integer', 'null']}, 'session': {'oneOf': [wifi_session, {'type': 'null'}]},
+}, ('id', 'sim_id', 'state', 'generation', 'session', 'checked_at'))
 wifi_log = wifi + '/{id}/log'
 operation('get', wifi_log, 'Read the IMS log for the current VoWiFi assignment',
           params=[{'in': 'query', 'name': direction, 'schema': {'type': 'integer', 'minimum': 1},
