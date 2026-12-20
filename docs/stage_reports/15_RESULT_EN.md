@@ -2,6 +2,26 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restore the physical SIM path and check packet service
+
+SIM-04, SIM-06, SIM-07, COMP-P0-03/04, ATREF-002, ATREF-004, ATREF-006, ATREF-007 and ROAM-01 to ROAM-05. The administrator supplied LINE28, LINE28-1, LINE29 and database results for revision `fb1e9f1`. Times below use the gateway administrator's time zone (UTC+03).
+
+* The G610 lost its Remote SIM connection at 18:16:16 and 20:19:42. OpenGoIP sent C91 and C40 when the connection returned at 18:19:20 and 20:22:46. C40 restarted the modem after each interruption. The M26 connection received a TCP reset at 20:44:38 and returned at 20:47:50 with C91 only. The last automatic PDP check on that line had left an active context unchanged. There was no manual PDP job at the disconnect.
+* The supplied records show no whole-device restart request. Check the gateway uptime to distinguish a device restart from a connection failure. The [GoIP-1 firmware](../../research/firmware_analysis/results/g1_ata/annotated/0000ba64_FUN_0000ba64.c) accepts a reboot interval in minutes or a time with a colon. The reports do not establish the configured value or the cause of the disconnections.
+* Scheduler 1.21 [compares fixed assignments](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08051eef_fixed_binding.c), [creates the live pair](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08056d4f_scheduler_fixed2.c#L29-L79) with C91 and C40, and [confirms a known pair on A3](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08059057_handle_keep_alive.c#L111-L138) with C91. The latter path only adds C40 for a separate configuration change. [Device reboot](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08051354_machine_reboot.c) uses a separate command.
+* The [relay](../../goipcontrol/native_sim_relay.py) uses the saved assignment and its dispatch history to distinguish recovery from a new assignment. Even if it must build a new route after an interruption, it omits C40 for the same physical assignment. A3 requires a valid pair and a current slot session. A1 keeps an established session alive. The existing peer type exchange, gateway reset, ATR checks, SoftSIM rules and manual restart action remain in effect.
+* At 15:58:27 the G610 reported CGREG 0 and CGATT 1. The subsequent activation returned CME 148 with CGREG 0 and CGATT 0. [PDP control](../../goipcore/packet_data.py) now checks registration and attachment before manual activation. A transitional result permits one more read. A rejected context change triggers a new read of both values. No additional write follows the rejection. [Registration checks](../../goipcontrol/registration_poll.py) use the current binding ID and generation, even when both assignments use the same SMS session.
+
+Verification used local fixtures. `python tools/check_dev.py` passed 326 application and 60 analysis tests. The application tests include 30 [packet data tests](../../tests/test_packet_data.py). `python tools/build_openapi.py --check`, `npm ci --offline`, `npm run check:portal` and `npm run test:ui` passed. With PostgreSQL 17 and `PYTHONPATH=tests_postgres:tests:.`, the following modules passed in separate runs of `python -m unittest -v`.
+
+| Module | Distinct tests | Coverage |
+|---|---:|---|
+| [test_remote_sim_registration](../../tests_postgres/test_remote_sim_registration.py) | 36 | New and restored pairs, interrupted exchange, repeated A3 and ordinary A1 |
+| [test_gateway_registration](../../tests_postgres/test_gateway_registration.py) | 60 | Changed assignment, registration, roaming, CME 148 and packet service loss |
+| [test_line_restart](../../tests_postgres/test_line_restart.py) and [test_slot_restart](../../tests_postgres/test_slot_restart.py) | 22 | Explicit restart controls and slot ownership |
+
+Live acceptance still requires both gateway profiles and an SMBT32. Check for C91, a gateway reset and a valid ATR on recovery. Confirm that registration precedes automatic PDP activation and that a reconnect does not restart the modem. No VPS, modem or operator connection was used for these tests.
+
 ## Identify idle SMBT32 cards
 
 SIM-04, SIM-06, SIM-07, INV-01, UI-02 and COMP-P0-03/04. A deployment on `789336f` showed three powered slots with A1 check-ins. One slot reported A76 only. Two reported neither A76 nor A77. None had an XML report. A1 does not identify a card.

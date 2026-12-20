@@ -1,5 +1,9 @@
 # Development progress
 
+## Restore the physical SIM path and check packet service
+
+SIM-04, SIM-06, SIM-07, COMP-P0-03/04, ATREF-002, ATREF-004, ATREF-006, ATREF-007 and ROAM-01 to ROAM-05. The [relay](../goipcontrol/native_sim_relay.py) confirms an existing pair on A3 without C40. A new assignment requires its own [registration check](../goipcontrol/registration_poll.py). [PDP control](../goipcore/packet_data.py) checks service before activation and reads it again after a rejected context change. `python tools/check_dev.py` and 118 distinct PostgreSQL tests passed. The [stage report](stage_reports/15_RESULT_EN.md#restore-the-physical-sim-path-and-check-packet-service) records the Scheduler 1.21 comparison, commands, results and remaining device checks.
+
 ## Identify idle SIM Bank cards and show the current ATR
 
 SIM-04, SIM-06, SIM-07, INV-01, UI-02 and COMP-P0-03/04. [Schema 78](../goipcontrol/migrations/078_slot_atr.sql) keeps the last validated answer for the current slot connection. [Remote SIM](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot) accepts reports after A11 and before A1. The [slot reader](../goipcontrol/slot_identity.py) waits 30 seconds for the SMBT32 reports and checks that the slot is free before one reset. The portal shows the source, time and result. The [stage report](stage_reports/15_RESULT_EN.md#identify-idle-smbt32-cards) lists the evidence, local checks and remaining hardware test.

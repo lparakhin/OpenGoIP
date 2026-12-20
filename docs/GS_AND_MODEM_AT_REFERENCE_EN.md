@@ -174,7 +174,7 @@ If the modem confirms that it is detached, the server can send `AT+CGATT=1` once
 
 After an attach request, the server verifies attachment and packet registration. If the status is still changing after `OK`, it can read the pair once more. A lost reply permits only a new read. Before an automatic PDP change, the modem must confirm attachment and packet registration. Both voice and packet registration must show home service unless you allow roaming.
 
-On M26 the automatic check starts with `AT+CGATT?` and `AT+CGREG?` even if the gateway reports attachment. If the modem reports attachment with registration status 0 or 2, the server checks this pair once more. If the packet service remains unconfirmed, **Last automatic check** shows the values or identifies an unavailable reply. Compare the start time of this check with the time of the **Modem** report. They can describe different attempts.
+On M26 the automatic check starts with `AT+CGATT?` and `AT+CGREG?` even if the gateway reports attachment. On both G610 and M26, the server checks the pair once more if the modem reports attachment with registration status 0 or 2. If the packet service remains unconfirmed, **Last automatic check** shows the values or identifies an unavailable reply. Compare the start time of this check with the time of the **Modem** report. They can describe different attempts.
 
 If **GPRS login** shows **Not registered** and **GPRS attach** shows **Detached**, check **Configurations → SIM → GPRS Registration** on the GoIP. On the reviewed GoIP-1 firmware, **Disable** can detach the modem at startup. OpenGoIP does not change this gateway setting. **Registration denied** requires an explicit registration status of 3. A missing context report does not establish a denial or an empty list.
 
@@ -200,10 +200,14 @@ Use **Refresh** to check an active context without changing it. The [Fibocom G60
 
 1. Select **Edit APN and PDP type** on an inactive context. To create a context, select **Add PDP context** and an unused ID from the modem list.
 2. Select IPv4, IPv6 or IPv4v6 from the types the modem reports. Enter an APN or leave the field empty to request the network default. Select **Save APN**. This sends `AT+CGDCONT=<cid>,"<type>","<apn>"`. The GoIP command limit is 64 ASCII bytes including the command and quotes.
-3. Use the context switch to activate or deactivate this ID. Activation can incur operator charges, especially while roaming. The modem can attach automatically. Deactivating one context leaves other contexts and the attach setting alone.
+3. Use the context switch to activate or deactivate this ID. Activation can incur operator charges, especially while roaming. Deactivating one context leaves other contexts and the attach setting alone.
 4. Wait for confirmation. Activation can take 150 seconds. If the result is unknown, select **Refresh** before you decide whether to try again. A modem error alone cannot establish that the network denied registration.
 
-The worker checks the definition and state before a change. It sends `AT+CGACT=1,<cid>` or `AT+CGACT=0,<cid>` only for the selected context. It then reads the state again. If the modem still reports the previous state after `OK`, the worker can repeat the read once. Missing packets or a timeout cannot trigger a second write. No command starts a data call or routes traffic. An active context alone cannot prove Internet access.
+The worker checks the definition and state before a change. Before manual activation it reads `AT+CGATT?` and `AT+CGREG?` directly from the modem. Activation requires attachment (1) and packet registration at home (1) or while roaming (5). The manual switch never sends an attach request. If attachment is 1 and registration is 0 or 2, the worker checks both values once more.
+
+The worker sends `AT+CGACT=1,<cid>` or `AT+CGACT=0,<cid>` only for the selected context. It then reads the state again. If the modem still reports the previous state after `OK`, the worker can repeat the read once. Missing packets or a timeout cannot trigger a second write. No command starts a data call or routes traffic. An active context alone cannot prove Internet access.
+
+If the modem rejects a manual or automatic PDP context change, the worker reads packet registration and attachment again. The result identifies the command and shows the new values. A missing reply leaves the value unknown. `+CME ERROR 148` means an unspecified GPRS error. This code alone cannot identify an APN error or an operator restriction.
 
 If packets arrive out of order during a query, the worker waits up to three seconds for the missing packet within the command deadline. A gap during activation does not shorten the activation timeout. The portal identifies the affected step and command. When a later packet reveals a gap, it also shows the expected and received sequence numbers.
 

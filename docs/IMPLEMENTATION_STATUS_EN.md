@@ -1,5 +1,7 @@
 # Development stage status
 
+The [Remote SIM relay](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) restores the same physical assignment without a modem restart. [PDP activation](GS_AND_MODEM_AT_REFERENCE_EN.md#read-and-change-contexts) requires current packet registration and attachment. The automatic check uses the current assignment. Schema 78 is unchanged. Live verification on G610 and M26 remains open.
+
 Schema 78 adds [automatic identification of free SMBT32 slots](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot). It waits 30 seconds for bank reports. **SIM Bank slots** shows the current ATR and the direct read result. The portal uses **Restart** for a manual reset and read. Live SMBT32 acceptance of the fallback is pending.
 
 Schema 77 adds [automatic IMS recovery](VOWIFI_EN.md#automatic-recovery-after-a-restart) after an upgrade, a VPS restart or loss of the line worker. A worker checks the same assignment before it starts a fresh registration. The portal shows the earliest start time. A manual disconnect or database restore cancels recovery. The tests use simulated SIM sources and operator responses. Verification on a live VPS remains open.
