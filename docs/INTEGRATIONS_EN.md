@@ -48,7 +48,7 @@ Events start after migration 015. This release keeps event history in PostgreSQL
 
 ## Forward all incoming SMS to Telegram
 
-Only administrators can configure this connection. Forwarding starts off. Each enabled connection sends the full text of every new incoming SMS on every line, including lines without a group. Choose a private chat or a group whose members may read sensitive messages and verification codes. Deleting a message in OpenGoIP leaves the Telegram copy in the chat.
+Only administrators can configure this connection. Forwarding starts off. Each enabled connection sends the full text of every new incoming SMS and alerts for [incoming GoIP calls](#incoming-goip-call-alerts). This includes lines without a group. Choose a private chat or a group whose members may read sensitive messages, verification codes and caller numbers. Deleting a message in OpenGoIP leaves the Telegram copy in the chat.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather). Start the bot in the destination chat or add it to the group with permission to send messages.
 2. In the HTTPS portal, open **Integrations → Forward SMS to Telegram**. Enter the bot token. For an existing connection, select **Edit**. Leave the token blank to keep it. The eye button shows the saved token for up to 30 seconds. Select the eye again or switch tabs to hide it.
@@ -68,9 +68,19 @@ The native installer starts `opengoip@telegram-forward.service` and provisions `
 
 For API setup, use `POST /api/v1/integrations` with `provider` set to `telegram`, `forward_sms` set to `true`, a name, a `bot_token` and a `destination` with string `chat_id` and optional string `thread_id`. To enable via `PATCH /api/v1/integrations/{id}`, supply the current `expected_revision` and set both `enabled` and `confirm_full_sms` to `true`. Only the read-only commands below are available on this connection.
 
+### Incoming GoIP call alerts
+
+All enabled **Forward SMS to Telegram** connections receive alerts automatically. Each connection uses its existing bot, chat and optional topic. No additional setting, token or command reader is necessary. A paused connection receives no new alerts. A group integration that receives only event metadata does not receive caller numbers. The server does not send alerts for earlier calls.
+
+The first authenticated `STATE` report with `INCOMING` or `RECORD` with `dir:1` identifies an incoming call. OpenGoIP queues one alert for that [GoIP call history](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) entry. An outgoing call or a report with unknown direction does not trigger an alert. If a later report establishes that the call was incoming, the server queues the alert then.
+
+The alert shows the caller number when available, the gateway, the line, the confirmed SIM label and the time of the first report in the server time zone. Detailed SMS recipients also receive the network, channel, slot and SIM details when available. The worker reads the latest number from the call entry before it sends the alert. If the gateway has already reported the duration or hangup cause, the alert includes those values. The worker does not wait for hangup or send another alert at hangup. For later reports, open **Calls → GoIP call history**.
+
+Check **Integrations → Delivery history** for delivery results. If a delivery cannot enter the queue, **Device connections** shows a warning for the line. The call stays in the history. A missing call entry suspends delivery. As with SMS, an explicit replay can send a duplicate.
+
 ### Integration history
 
-Set **Time zone** and **Retention policy, days** on the server settings page. Telegram uses the time zone for both SMS formats, status replies and availability alerts. The daily `prune-device-connections` task removes old integration events, completed deliveries, attempts and expired reply routes in batches. The default retention period is 90 days. An active delivery, recent replay or attempt, valid snapshot, live reply route or retained command reference protects the related event. This cleanup leaves the SMS inbox intact.
+Set **Time zone** and **Retention policy, days** on the server settings page. Telegram uses the time zone for SMS, call alerts, status replies and availability alerts. The daily `prune-device-connections` task removes old integration events, completed deliveries, attempts and expired reply routes in batches. The default retention period is 90 days. An active delivery, recent replay or attempt, valid snapshot, live reply route or retained command reference protects the related event. This cleanup leaves the SMS inbox intact.
 
 If OpenGoIP cannot prepare the encrypted SMS details, it saves the SMS and queues the short format. If the event or a chat delivery cannot enter the queue, administrators see **Telegram queue failed** beside **Received** in the inbox. The message API includes `forward_failed: true` for administrators. Other chats keep their queued deliveries. The server does not retry the failed insertion. Check the listener log for the error.
 
@@ -80,7 +90,7 @@ The gateway acknowledgment confirms storage of the SMS. Check **Integrations** f
 
 Schema 55 keeps existing chats on their original format. To extend a connection, go to **Integrations → Edit**. Select the features you need, check the destination, enable forwarding and confirm the scope. Everyone in the destination can read the replies, including full IMSI, ICCID and IMEI values where reported. Use a chat whose membership you control. The worker runs in `opengoip@telegram-forward.service`. It never uses a Telegram request to send an SMS or operate hardware.
 
-* **Include SIM and network details in MT SMS** adds the server receipt time with the configured GMT offset, SMSC, registered operator and MCC/MNC when known, sender, GoIP, channel, slot, MSISDN, IMSI, ICCID and SMS text. This option starts selected for new portal connections. A dash means no reliable value was available. SoftSIM has no physical slot. The encrypted metadata captures the assignment at receipt for up to 24 hours. Deleting the inbox row deletes the snapshot. The visible first page of Inbox and All messages checks for new messages every three seconds while idle.
+* **Include SIM and network details in MT SMS and call alerts** adds the server receipt time with the configured GMT offset, SMSC, registered operator and MCC/MNC when known, sender, GoIP, channel, slot, MSISDN, IMSI, ICCID and SMS text. This option starts selected for new portal connections. A dash means no reliable value was available. SoftSIM has no physical slot. The encrypted metadata captures the assignment at receipt for up to 24 hours. Deleting the inbox row deletes the snapshot. The visible first page of Inbox and All messages checks for new messages every three seconds while idle.
 * **Allow read-only status commands** uses [getUpdates](https://core.telegram.org/bots/api#getupdates) on a dedicated bot. Only one connection can read updates for that bot. An existing webhook or competing reader may trigger a conflict. The worker leaves external webhooks intact. Use a separate bot for the paired reply drafts below.
 * **Send offline and recovery alerts** monitors authenticated connections, individual lines, slot availability and confirmed SIM registration. It works without command polling. The first observation establishes the baseline.
 
@@ -94,9 +104,9 @@ The monitor checks the inventory every 10 seconds. It starts a timer when it fir
 
 The time in **OFFLINE** is the time of the check that opened the incident. For example, if the monitor first sees a loss of GSM registration at 15:06:00, it can open an incident at 15:09:00 or later. A card reset alone does not start the timer. The gateway must report loss of registration for the confirmed assignment.
 
-If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. Open incidents keep their IDs. The first confirmed online observation triggers **RECOVERED** with the same ID. The monitor suppresses dependent alerts while a parent is down. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status` or SMS forwarding.
+If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. Open incidents keep their IDs. The first confirmed online observation triggers **RECOVERED** with the same ID. The monitor suppresses dependent alerts while a parent is down. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status`, SMS forwarding or incoming call alerts.
 
-When an SMS arrives, the server checks the latest authenticated report for the receiving line. If the gateway has already confirmed registration for the assigned SIM, the server queues any pending GSM recovery before the SMS. The SMS itself does not establish registration. If the report is missing or stale, the server forwards the SMS without waiting for the next check. A failure to queue the alert also leaves SMS forwarding available.
+When an SMS or incoming call arrives, the server checks the latest authenticated report for the receiving line. If the gateway has already confirmed registration for the assigned SIM, the server queues any pending GSM recovery first. The SMS or call alone cannot establish registration. A missing or stale report or a failure to queue the recovery does not delay the incoming notification.
 
 | Telegram command | Reply |
 |---|---|

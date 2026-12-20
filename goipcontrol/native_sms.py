@@ -12,6 +12,16 @@ from . import device_connections, gateway_calls, gateway_sim, integrations, tele
 LOG = logging.getLogger(__name__)
 
 
+def queue_recovery(db, settings, line_id, report, at):
+    # A monitor failure must not block incoming call or SMS notifications.
+    if report and settings.integration_wrapping_key:
+        try:
+            with db.raw.transaction():
+                telegram_monitor.recover_before_notification(db, settings, line_id, report, at)
+        except Exception as exc:
+            LOG.warning('Cannot queue Telegram recovery (%s)', type(exc).__name__)
+
+
 def receive(db, key, credential, event, peer, settings):
     line = db.execute(
         'SELECT l.id,c.device_id,c.line,(c.peer_ip=?::inet AND c.peer_port=?) AS current_peer '
@@ -35,9 +45,19 @@ def receive(db, key, credential, event, peer, settings):
     if not saved.rowcount:
         return True
     if event.kind in CALL_REPORTS:
-        gateway_calls.record(db, line, credential['generation'], peer, event)
-        device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'],
-                                 reason='call_' + event.kind.lower())
+        incoming = gateway_calls.record(db, line, credential['generation'], peer, event)
+        reason = 'call_' + event.kind.lower()
+        if incoming:
+            queue_recovery(db, settings, line['id'], incoming.report, incoming.received_at)
+            try:
+                with db.raw.transaction():
+                    failed = integrations.queue_call(db, settings, line['id'], incoming)
+            except Exception as exc:
+                failed = True
+                LOG.warning('Cannot create Telegram call event (%s)', type(exc).__name__)
+            if failed:
+                reason = 'call_queue_failed'
+        device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'], reason=reason)
         return True
     if event.kind == 'RECEIVE':
         sim = report = None
@@ -51,13 +71,7 @@ def receive(db, key, credential, event, peer, settings):
             (uid(), line['id'], sim, event.metadata['srcnum'], event.text,
              event.metadata.get('smscnum'), event.metadata.get('senttime')),
         ).fetchone()
-        # Queue any confirmed recovery first. A monitor failure must not block SMS forwarding.
-        if report and settings.integration_wrapping_key:
-            try:
-                with db.raw.transaction():
-                    telegram_monitor.recover_before_sms(db, settings, line['id'], report, saved_message['received'])
-            except Exception as exc:
-                LOG.warning('Cannot queue Telegram recovery before SMS (%s)', type(exc).__name__)
+        queue_recovery(db, settings, line['id'], report, saved_message['received'])
         # A failed outbox insert must not roll back the message or its deduplication key.
         try:
             with db.raw.transaction():

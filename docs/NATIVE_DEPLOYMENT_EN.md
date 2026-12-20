@@ -262,6 +262,8 @@ Schema 81 starts a call history for GoIP lines that send reports to **SMS Server
 2. Select **Open** to see the line, confirmed SIM if available, number, direction, alerting, connection and end times, duration and hangup cause. Times show receipt at the server in Moscow time (UTC+03). The gateway reports duration in seconds. A dash means no value was received. A duration of zero alone cannot prove that the user missed the call.
 3. If the history is empty, check the line's SMS Server registration. A warning identifies lines that report `disable_status:1`. Administrators can inspect **Device connections** for authenticated call events. The portal does not send a command to enable reports.
 
+All enabled SMS forwarding chats and topics automatically receive [incoming GoIP call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts), including caller numbers when available. Check the recipients in **Integrations** before the upgrade. The service uses the existing Telegram worker and schema 81.
+
 The listener records events only. It cannot answer or route calls, record audio or retrieve earlier calls. VoWiFi and scheduled dial requests keep their existing panels. A gateway can omit events or send them out of order. An incomplete report can appear with an unknown direction. The portal hides numbers and hangup causes from viewers. The normal cleanup job applies `retention_days` to the last update of each call.
 
 ## Send a dial test
@@ -389,6 +391,8 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
    Schema 62 adds a [Telegram queue failure indicator](INTEGRATIONS_EN.md#integration-history) to new incoming SMS. The upgrade keeps existing messages.
 
    Schema 72 adds the [USIM identity comparison](VOWIFI_EN.md#check-the-sim-identity-before-dns) to new VoWiFi runs. A failed line keeps its assignment. Use **Register** to start a new attempt.
+
+   On schema 81, every enabled SMS forwarding chat and topic also receives [incoming GoIP call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts). This change needs no new migration.
 
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 

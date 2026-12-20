@@ -164,21 +164,34 @@ def enqueue(db,channel,event_seq,now,replay_of=None):
 
 
 def queue_sms(db, settings, message_id, line_id, sim_id, report, now) -> bool:
-    """Return True if at least one configured chat could not enter the queue."""
+    return queue_receipt(db, settings, 'sms.received', 'message', message_id, line_id, sim_id, report, now)
+
+
+def queue_call(db, settings, line_id, incoming) -> bool:
+    return queue_receipt(db, settings, 'call.incoming', 'gateway_call', incoming.id, line_id, incoming.sim_id,
+                         incoming.report, incoming.received_at)
+
+
+def queue_receipt(db, settings, kind, resource, ident, line_id, sim_id, report, now) -> bool:
+    """Queue only for dedicated all-line Telegram recipients. Return True on partial failure."""
     channels = db.execute('SELECT id,revision,telegram_options FROM integration_channels '
                           'WHERE enabled AND telegram_token IS NOT NULL').fetchall()
     if not channels:
         return False
     event = db.execute('INSERT INTO integration_events(event_type,resource_type,resource_id,line_id,sim_id,'
-                       "source_key,occurred_at,data) VALUES('sms.received','message',?,?,?,?,?,'{}'::jsonb) "
-                       'RETURNING seq', (message_id, line_id, sim_id, 'message:' + message_id, now)).fetchone()
+                       "source_key,occurred_at,data) VALUES(?,?,?,?,?,?,?,'{}'::jsonb) "
+                       'ON CONFLICT(source_key) DO NOTHING RETURNING seq',
+                       (kind, resource, ident, line_id, sim_id, resource + ':' + ident, now)).fetchone()
+    if not event:
+        return False
     if any(c['telegram_options'].get('detailed_sms') for c in channels) and settings.integration_wrapping_key:
         try:
             with db.raw.transaction():
                 row = telegram_inventory.receipt(db, line_id, sim_id, report, now)
-                telegram_sms.snapshot(db, settings, event['seq'], row, now + DELIVERY_WINDOW, message_id)
+                telegram_sms.snapshot(db, settings, event['seq'], row, now + DELIVERY_WINDOW,
+                                      ident if resource == 'message' else None)
         except Exception as exc:
-            LOG.warning('Telegram SMS details unavailable (%s)', type(exc).__name__)
+            LOG.warning('Telegram %s details unavailable (%s)', kind, type(exc).__name__)
     failed = False
     for channel in channels:
         try:
@@ -186,10 +199,10 @@ def queue_sms(db, settings, message_id, line_id, sim_id, report, now) -> bool:
                 # This event was just created. A skipped insert has no earlier delivery to resume.
                 if enqueue(db, channel, event['seq'], now) is None:
                     failed = True
-                    LOG.warning('No delivery queued for Telegram SMS channel %s', channel['id'])
+                    LOG.warning('No delivery queued for Telegram %s channel %s', kind, channel['id'])
         except Exception as exc:
             failed = True
-            LOG.warning('Cannot queue Telegram SMS for channel %s (%s)', channel['id'], type(exc).__name__)
+            LOG.warning('Cannot queue Telegram %s for channel %s (%s)', kind, channel['id'], type(exc).__name__)
     return failed
 
 
@@ -206,6 +219,11 @@ def event_in_scope(db,channel,event):
 
 
 def authorized_event(db,channel,event):
+    if event and event['event_type'] == 'call.incoming':
+        # The SMS recipient also receives incoming calls. Group feeds and reply routes do not.
+        return (channel['telegram_token'] is not None and 'sms.received' in channel['event_types']
+                and event['group_id'] is None and channel['group_id'] is None
+                and event['resource_type'] == 'gateway_call' and event['line_id'] is not None)
     if event and event['event_type'] in ('telegram.status', 'telegram.availability'):
         option = 'monitor_status' if event['event_type'] == 'telegram.status' else 'offline_alerts'
         return (channel['telegram_token'] is not None and channel['telegram_options'].get(option)
@@ -340,7 +358,7 @@ class Worker:
                    "WHERE expires_at<=? AND status IN ('pending','retrying')"+scope,(now,))
         if not self.forwarding_only:
             fanout(db,now)
-        # A recovery and its SMS have the same timestamp. Use event order instead
+        # A recovery and the incoming notification have the same timestamp. Use event order instead
         # of random delivery IDs, and serialize concurrent sends to each Telegram channel.
         delivery=db.execute(
             "SELECT d.* FROM integration_deliveries d WHERE d.status IN ('pending','retrying') AND d.next_at<=? "

@@ -1122,6 +1122,8 @@ try {
   await capture('integrations');
   await page.getByRole('button',{name:'Forward SMS to Telegram'}).click();
   await connectionForm.getByText(/3 minutes without GSM registration.+2 minutes without a GoIP gateway or channel.+30 seconds without a SIM Bank or slot.+first confirmed online status/).waitFor();
+  await connectionForm.getByText(/one alert per incoming GoIP call/).waitFor();
+  assert.ok(await connectionForm.getByLabel('Include SIM and network details in MT SMS and call alerts').isChecked());
   const botToken=connectionForm.getByLabel('Bot token',{exact:true});
   await botToken.fill('123456:browser_fixture_only');
   await connectionForm.getByRole('button',{name:'Show Bot token'}).click();
@@ -1141,7 +1143,7 @@ try {
   assert.equal(await connectionForm.getByLabel('Enable forwarding').isChecked(),false);
   await connectionForm.getByRole('button',{name:'Save connection'}).click();
   const smsChannel=page.locator('.integration-row').filter({hasText:'All incoming SMS'});
-  await smsChannel.getByText(/Full SMS · All lines · Delivery paused/).waitFor();
+  await smsChannel.getByText(/Full SMS and incoming GoIP calls · All lines · Delivery paused/).waitFor();
   await page.route('**/api/v1/integration-deliveries/*',route=>route.fulfill({json:{status:'acknowledged'}}),{times:1});
   await smsChannel.getByRole('button',{name:'Queue test'}).click();
   await page.locator('.module-row').filter({hasText:'All incoming SMS'}).filter({hasText:'pending'}).waitFor();
@@ -1190,7 +1192,7 @@ try {
   await checkViewport(390,768);
   await capture('telegram-sms-forwarding');
   await connectionForm.getByRole('button',{name:'Save connection'}).click();
-  await smsChannel.getByText(/Full SMS · All lines · Delivery enabled/).waitFor();
+  await smsChannel.getByText(/Full SMS and incoming GoIP calls · All lines · Delivery enabled/).waitFor();
   await smsChannel.getByText(/MT SMS details · \/status · Offline alerts/).waitFor();
   assert.equal(await page.getByText('123456:browser_fixture_only').count(),0);
   await page.setViewportSize({width:1366,height:768});
