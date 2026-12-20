@@ -6,7 +6,7 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
 
 ## Prepare the server
 
-1. Disconnect active VoWiFi lines. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation). Use the same certificate mode as before. Schema 75 keeps existing assignments, their IMS history and the current GoIP records. Existing VoWiFi lines keep registration-only mode until you enable services. The upgrade does not start registration for idle lines.
+1. Wait for calls, SMS, USSD and card operations to finish. [Upgrade the native installation](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation) with the same certificate mode as before. Leave registered lines connected for [automatic recovery](#automatic-recovery-after-a-restart). Idle lines stay idle. The upgrade preserves SIM assignments and service settings.
 2. Check that the host can resolve the home ePDG name to a public IPv4 address. Permit outbound IKEv2 and IPsec NAT traversal (UDP 500 and 4500) and return traffic. Check the system clock and system certificate store. Review the [ePDG authentication mode](#epdg-authentication-mode) before you start registration.
 3. Check the service and database.
 
@@ -15,7 +15,7 @@ Use the HTTPS portal with an administrator account on the PostgreSQL installatio
    curl -fsS http://127.0.0.1:8080/ready
    ```
 
-The native installation includes the IMS stack and the SoftSIM worker. There is no separate client to upload. OpenGoIP does not start Java or load the earlier JAR. An upgrade leaves any previously supplied files on disk. Check the service before you retire old files. Installation does not start registration. Each registration uses a connected UDP socket. The worker does not change host routes or require IPsec administration privileges.
+The native installation includes the IMS stack and the SoftSIM worker. There is no separate client to upload. OpenGoIP does not start Java or load the earlier JAR. An upgrade leaves any previously supplied files on disk. Check the service before you retire old files. A new installation has no assigned lines. Each registration uses a connected UDP socket. The worker does not change host routes or require IPsec administration privileges.
 
 If the installer cannot enable or start the SoftSIM worker, it shows a warning. Check `journalctl -u opengoip-vowifi.service -b`. The SIM Bank and PC/SC workers run in their respective services. The installer still requires the platform target, core services and portal readiness check.
 
@@ -27,7 +27,7 @@ The worker uses the step18 `interop` mode by default for all operators and all n
 * If the ePDG sends IDr and an EAP Request without a certificate or signature, the worker can start EAP before it verifies the ePDG. An early AUTH with method 2 cannot authenticate the ePDG. The worker keeps authentication pending.
 * The SIM must authenticate the network challenge. The worker checks the EAP challenge MAC and EAP Success. It then verifies the final responder AUTH with the EAP master session key (MSK) and the original responder identity. Only then can it set up the IPsec tunnel and start SIP registration.
 
-The default mode can send an EAP identity and use the SIM before the worker confirms the gateway identity. To require a trusted certificate and signature before EAP, set `GOIP_IMS_RESPONDER_AUTH_MODE=strict` in `/etc/opengoip/platform.env`. Apply the same setting to a separate PC/SC broker. Disconnect active lines before you restart the services. The worker also accepts the step18 variable `VOWIFI_EPDG_RESPONDER_AUTH_MODE`. The OpenGoIP setting takes priority. The full mode names are `STRICT_3GPP` and `INTEROP_DEFERRED_EAP_MSK`.
+The default mode can send an EAP identity and use the SIM before the worker confirms the gateway identity. To require a trusted certificate and signature before EAP, set `GOIP_IMS_RESPONDER_AUTH_MODE=strict` in `/etc/opengoip/platform.env`. Apply the same setting to a separate PC/SC broker. To keep a line idle after a restart, select **Disconnect** before you restart the services. The worker also accepts the step18 variable `VOWIFI_EPDG_RESPONDER_AUTH_MODE`. The OpenGoIP setting takes priority. The full mode names are `STRICT_3GPP` and `INTEROP_DEFERRED_EAP_MSK`.
 
 ## Operator CA certificates
 
@@ -40,7 +40,7 @@ The worker loads the system CA store on demand. If an operator uses a private CA
    ```
 
 2. Install a PEM file for the home PLMN. Use the MNC and MCC from the home ePDG name with three digits each. For MCC 250 and MNC 01, the file name is `mnc001.mcc250.pem`. Use a regular file owned by root, mode `0644`. Include only CA certificates. The maximum file size is 256 KiB.
-3. Set `GOIP_IMS_CA_DIR=/etc/opengoip-ims-ca` in `/etc/opengoip/platform.env`. For a separate PC/SC broker, configure the same variable and certificates on its host. Load the new environment during a planned service restart. Disconnect active lines before maintenance.
+3. Set `GOIP_IMS_CA_DIR=/etc/opengoip-ims-ca` in `/etc/opengoip/platform.env`. For a separate PC/SC broker, configure the same variable and certificates on its host. Load the new environment during a planned service restart. Select **Disconnect** first for any line that must stay idle.
 
 For certificate verification, the worker uses the file as the **only** trust store for the matching home PLMN. A missing file selects system trust. An invalid configured directory or an unreadable or invalid matching file stops certificate verification. Set `strict` if all connections must use this verification.
 
@@ -63,13 +63,13 @@ Use a card that can perform USIM AKA and does not require PIN entry. A GSM-only 
 
 Both pages number the current assignments from 1. After **Disconnect**, the idle line moves below the other assignments. After **Release SIM**, the portal updates the numbers of the remaining lines. A change to a display number has no effect on the SIM, registration or IMS log. Use the line ID for API operations.
 
-**Waiting** means that the worker or the SIM Bank slot is offline. The worker checks the source and card identity before it starts. A changed card or session can invalidate the request. You can release a waiting assignment directly. **Queued** means that the worker can take the request. The worker uses the card profile to check the home ePDG name, starts IKEv2, authenticates the IPsec tunnel and sends SIP REGISTER through the first available P-CSCF.
+**Waiting** means that the line needs a worker, an available SIM source or a scheduled recovery time. The worker checks the source and card identity before it starts. A changed card or session can invalidate the request. You can release a waiting assignment directly. **Queued** means that the worker can take the request. The worker uses the card profile to check the home ePDG name, starts IKEv2, authenticates the IPsec tunnel and sends SIP REGISTER through the first available P-CSCF.
 
 For API clients, send `{"action":"bind","sim_id":"<SIM ID>","services":true}` to `POST /api/v1/vowifi-lines` with an idempotency key and the CSRF token. Use the same key if you need to repeat the HTTP request. A successful response identifies the line. Check `GET /api/v1/vowifi-lines` for the IMS result. The legacy `assign` operation on a named line still requires a separate `register` request.
 
 If the worker reports **Failed**, check the specified stage. Check the slot connection, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. If the operator requires an equipment identity (IMEI or IMEISV), registration stops. A virtual line has no equipment identity.
 
-If the result is **Unknown**, check the operator session before another attempt. The service does not automatically retry an interrupted registration or an uncertain card command. Loss of the card, reader session or worker lease invalidates the session. A restore does not resume a live registration.
+If the result is **Unknown**, check **IMS Log**. A worker can [recover a previously registered line](#automatic-recovery-after-a-restart). If the line stays **Unknown**, check the status of the operator session before you select **Restart**.
 
 ## Inspect and restart one line
 
@@ -113,6 +113,18 @@ Only one outgoing operation can use the line at a time. Incoming SMS can arrive 
 
 API clients can set `services` in `bind` or `register`. A new API assignment that omits it uses registration-only mode. Send the line generation, CSRF token and a unique idempotency key with each [service request](openapi.json) to `POST /api/v1/vowifi-lines/{id}/services`. Reuse the key only to check the same request. The response confirms that the operation entered the queue. Read the result in the common messages, USSD or calls collection. Use `line_id=wifi:<id>` to filter by a virtual line. For menu actions, use the last step ID in the USSD transcript.
 
+## Automatic recovery after a restart
+
+Leave the SIM assigned and the line registered during an upgrade or a VPS restart. The worker starts a fresh registration when it detects the loss of a confirmed session. It keeps the service settings and checks the SIM again. The portal can stay closed. A database restore clears automatic recovery requests.
+
+1. The old worker has a 20-second lease. After the lease expires, the line can briefly show **Unknown**. The next worker schedules recovery. On the first upgrade to schema 77, a previously interrupted line needs a record of successful registration in its last IMS run.
+2. Open **VoWiFi lines**. The status changes to **Waiting**. The list and the detail view show the earliest start time in Moscow time. The API returns this time in `recovery_at`. **IMS Log** shows the attempt number.
+3. The first delay is 15 seconds. The worker waits for the assigned SIM Bank slot, SoftSIM or identified PC/SC card. After a reader reconnects, identify the card again. Waiting for the source does not use an attempt. A different card cannot take over a registration.
+4. If the network fails before authentication or a recovered session drops again, the next delays are 1 minute and 5 minutes. PostgreSQL keeps the attempt count and the scheduled time across restarts. After 15 minutes of stable registration, the worker resets the count.
+5. Check for **Registered**. To stop recovery, select **Cancel start** while the line waits or **Disconnect** while it runs. The line stays assigned. If all three attempts fail, check **IMS Log**, correct the problem and select **Restart**.
+
+The worker does not repeat interrupted messages, USSD requests, calls or SIM commands. An uncertain authentication or REGISTER result, a certificate error or an operator rejection stops automatic recovery. A confirmed tunnel deletion has a [separate procedure](#recovery-after-a-tunnel-closes).
+
 ## Recovery after a tunnel closes
 
 The worker answers an ePDG request to replace the IKE SA or ESP Child SA. A DELETE for the old SA leaves the new one active. The IMS log shows the replacement under **CREATE_CHILD_SA**. A key change does not start SIM authentication or a new SIP registration.
@@ -121,7 +133,7 @@ If the ePDG sends a protected DELETE for the active IKE SA or ESP Child SA betwe
 
 Check **IMS Log** for the delay, the profile and a new REGISTER result. The worker permits one automatic recovery attempt per 15 minutes on the running line. If the ePDG closes the new tunnel within that interval, the line shows **Failed**. The worker stops and records the reason. It does not cycle through the Auto profiles during recovery.
 
-There is no automatic recovery after a timeout, an authentication error, a certificate error or a SIP rejection. If the ePDG closes the tunnel while a REGISTER request is pending, check the operator session before you select **Register** again.
+The worker stops this reconnect procedure after a timeout, an authentication error, a certificate error or a SIP rejection. If the ePDG closes the tunnel while a REGISTER request is pending, check the operator session before you select **Register** again.
 
 ## IMS log
 

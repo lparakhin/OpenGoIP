@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 77 adds [automatic IMS recovery](VOWIFI_EN.md#automatic-recovery-after-a-restart) after an upgrade, a VPS restart or loss of the line worker. A worker checks the same assignment before it starts a fresh registration. The portal shows the earliest start time. A manual disconnect or database restore cancels recovery. The tests use simulated SIM sources and operator responses. Verification on a live VPS remains open.
+
 Schema 76 adds [IMS details and a restart action](VOWIFI_EN.md#inspect-and-restart-one-line) to **VoWiFi lines**. The worker saves a single report for the active registration. Administrators can restart one assignment, including an interrupted session. The change preserves the SIM reservation and service mode. Live operator verification of the new controls remains open.
 
 Schema 75 adds [VoWiFi SMS, USSD and dial tests](VOWIFI_EN.md#use-sms-ussd-and-calls) to the same portal forms and history as GoIP. New portal assignments enable services. Existing lines keep their previous mode until the administrator registers with services. Tests use synthetic SIP peers and PostgreSQL. Live acceptance with each operator remains open. Incoming calls and two-way audio are outside this release.

@@ -305,8 +305,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 77947,
-      "sha256": "fba07705a47f28bd181dc70bdea584c747cb358a2764eb608dfcafec67c50bb3"
+      "bytes": 78621,
+      "sha256": "bb798c6fca86b71d284767574365d226bdb32f4a4ae5c8613f5b1f51946b4342"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -385,8 +385,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 47249,
-      "sha256": "123a33fb4eb95474e89f10f4961930c60fe2167099a31e78d89578496d0790a7"
+      "bytes": 47675,
+      "sha256": "b5d4edd3e664d6b02619ca62acb8f4d1081fe0b1106aec8635ab4982c9cda14c"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -410,8 +410,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 53235,
-      "sha256": "60b5069bf976fbcb0ce0b6540aa82b74da3020300b625cce5c865afc9dee44eb"
+      "bytes": 53027,
+      "sha256": "a4cfa4a30c955c726f83cedde3a500a261ac773eebbf6f71b2f1e5284f8c2284"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -580,8 +580,8 @@
     },
     {
       "path": "docs/VOWIFI_EN.md",
-      "bytes": 37392,
-      "sha256": "91d1707b853f429bf585785790c43b54ed860a778cf9a354d3ca360162b6ab3a"
+      "bytes": 39328,
+      "sha256": "ab78bfa06f58af899d9ff35c6f3086cf027d43fd7d95962e34b5562bf1d4b35c"
     },
     {
       "path": "docs/compatibility_audit_probes.json",
@@ -625,8 +625,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 1092745,
-      "sha256": "7efee64a8e8aa01f1b989a4588b441df83303078b379b8deea7aaff3966d33fb"
+      "bytes": 1093479,
+      "sha256": "c160fe7d8541648d06cd3f5740dc3db4d60a123b7002b756d790707ecfba76d2"
     },
     {
       "path": "docs/php_inventory.json",
@@ -750,8 +750,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 382415,
-      "sha256": "91356f7c71606595e267124e11bf9042099006b4f8bdcc5e9fdfb35437a8d1f6"
+      "bytes": 385022,
+      "sha256": "46be89ea2ab5284aac8543b053266da2fc28d8ab3aaf9fa7bcc6d816c9726109"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -835,8 +835,8 @@
     },
     {
       "path": "goipcontrol/database.py",
-      "bytes": 7365,
-      "sha256": "0cfb025fb3ffcc6bb66d717a9254365b46873901bf9af3025e6263c12534cdb8"
+      "bytes": 7535,
+      "sha256": "1f618df41336a98af6b98c2db25985e4c645b2f6de75c314bd62d15e243f309f"
     },
     {
       "path": "goipcontrol/device_connections.py",
@@ -1314,6 +1314,11 @@
       "sha256": "bb7cbb3c97f6881c840abab5108a9bb1908f655cd3d80ca59ee18d15a6a937e2"
     },
     {
+      "path": "goipcontrol/migrations/077_vowifi_recovery.sql",
+      "bytes": 651,
+      "sha256": "9fab4bfbd8a1104f5c0a09f7ef1e4372048c646a60d9128b9cbea66896f5c7a5"
+    },
+    {
       "path": "goipcontrol/native_call.py",
       "bytes": 8840,
       "sha256": "3dd55e6c016d92140c44b273dc13728b06394ed309217888861da0e5e1b0aa26"
@@ -1395,8 +1400,8 @@
     },
     {
       "path": "goipcontrol/postgres_backup.py",
-      "bytes": 8261,
-      "sha256": "5908c5b614b0de592a227a96244679d570918c3d6793b7617ea5bd03c1eaae55"
+      "bytes": 8565,
+      "sha256": "2c2191bd35c0856542c2e8ea1e1a0a2e3905fa4ea971a61f7aca8825880aa7ad"
     },
     {
       "path": "goipcontrol/pptp_api.py",
@@ -1565,8 +1570,8 @@
     },
     {
       "path": "goipcontrol/vowifi.py",
-      "bytes": 21694,
-      "sha256": "83058007e9cf0ad17822558a8105338d8602b71771768ea3195ce327b51cd8f5"
+      "bytes": 26165,
+      "sha256": "b78ff77b8c16ce41c0e64a48e480309fdf7a6c16c4bd28037496511be18c2c82"
     },
     {
       "path": "goipcontrol/vowifi_bank.py",
@@ -1585,8 +1590,8 @@
     },
     {
       "path": "goipcontrol/vowifi_worker.py",
-      "bytes": 19501,
-      "sha256": "6e26fbadcf1892aa1dc1df37d243bea01e026b1d08b02d3973dbbc0ecb78c380"
+      "bytes": 23125,
+      "sha256": "7386af86cc48a5732f196c9841a3710cbf1a00e46983bc9659399bb8d1143ebb"
     },
     {
       "path": "goipcore/__init__.py",
@@ -1615,13 +1620,13 @@
     },
     {
       "path": "goipcore/ims/access.py",
-      "bytes": 3207,
-      "sha256": "20064a8127d59f07793be65296616be3ae228e7e71eabcfa3dbd942f1f29cd69"
+      "bytes": 3360,
+      "sha256": "9fe2ecfe2996f017bc212635f3f383ec5875b8881d78e6d8fc8f487a690879ee"
     },
     {
       "path": "goipcore/ims/diagnostics.py",
-      "bytes": 17691,
-      "sha256": "6f7dd32710bce7f581eb19c722baf3b7c1210aaf7594c8a0ed9d041a1418945d"
+      "bytes": 18124,
+      "sha256": "7e4d7fd6e86954ff700616e6fa17915e6b9e9e0755961d1996dfcb99a96bd07e"
     },
     {
       "path": "goipcore/ims/dialog.py",
@@ -1835,8 +1840,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 309734,
-      "sha256": "dc3b54aaeaa1c7dc4b9436043196ef21ee24a61dadcf1c3e6efe45e9bb3ddd91"
+      "bytes": 310267,
+      "sha256": "33f662198c7bd29e93bdb5b4f6dd3246b92eec8d2d32e96ae16c3d329b0edaaf"
     },
     {
       "path": "portal/auth.py",
@@ -1865,8 +1870,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 111112,
-      "sha256": "4b6f475ac6c119707a211b1cb9e18c22c60a0b8b6d4f69ebb2ad975ba0f076d2"
+      "bytes": 111332,
+      "sha256": "b496a0aebc92e08cdcea4bb4eee658d7eaccc1ef752f7e24a6b30199c71b3a03"
     },
     {
       "path": "portal/permissions.py",
@@ -131680,8 +131685,8 @@
     },
     {
       "path": "tests_postgres/test_pcsc_integration.py",
-      "bytes": 17604,
-      "sha256": "28fad7647735ccc9a057dbad9384f7b906c47bb81617c413d1018523464f7c60"
+      "bytes": 18906,
+      "sha256": "55a79f6d4c65e112f989091e896a2fc0959448e6c6aa933b972d6c1ce6ed14ed"
     },
     {
       "path": "tests_postgres/test_physical_sim.py",
@@ -131745,8 +131750,8 @@
     },
     {
       "path": "tests_postgres/test_vowifi.py",
-      "bytes": 86885,
-      "sha256": "6c1bfa8fcb2337e97540f66bae4c489e6adacf3a7d6a74b3cd8cc9e03c67f31a"
+      "bytes": 101799,
+      "sha256": "469afbc286e7373d7349769ba2b00b640383601dd2606d4d11863d4ad9eac67f"
     },
     {
       "path": "tests_postgres/test_vowifi_bank.py",
@@ -131780,8 +131785,8 @@
     },
     {
       "path": "tools/build_openapi.py",
-      "bytes": 1758,
-      "sha256": "9dc69228dabfa2fd8aabc6353c6faf76d5a400dbc9513916ad9cfe8127a05c8c"
+      "bytes": 2160,
+      "sha256": "6ea7784416519154378ae240f2ad719d69dcb5179d28ffda32460c69b8c70361"
     },
     {
       "path": "tools/build_portal.mjs",
@@ -131920,8 +131925,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 113930,
-      "sha256": "11ecf4867afe882d185b78a4e64151eab14a66457ef927097f21d71277a4dd9e"
+      "bytes": 114490,
+      "sha256": "78c477f346a013d2123671c6e520eaafc3f807cb5b4f22ba3dc6e28a475a5af3"
     },
     {
       "path": "tools/test_postgres.sh",

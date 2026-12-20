@@ -1,5 +1,9 @@
 # Development progress
 
+## Restore confirmed IMS registrations automatically
+
+SIM-04, SIM-06, SIM-07, PCSC-01, SSIM-07 and UI-02. [Migration 077](../goipcontrol/migrations/077_vowifi_recovery.sql) keeps the recovery schedule and the attempt count for each assignment. The [worker](../goipcontrol/vowifi_worker.py) checks the source again and starts a fresh registration. The [recovery procedure](VOWIFI_EN.md#automatic-recovery-after-a-restart) describes the delays and stop conditions. The [stage report](stage_reports/15_RESULT_EN.md#restore-confirmed-ims-registrations-automatically) records the successful PostgreSQL, Chromium and offline checks, the commands and the remaining operator test.
+
 ## Inspect and restart one VoWiFi line
 
 SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. [Migration 076](../goipcontrol/migrations/076_vowifi_session.sql) stores the current IMS report and a pending restart request. The [line view](VOWIFI_EN.md#inspect-and-restart-one-line) separates operator confirmations from SIM inventory and service settings. The [stage report](stage_reports/15_RESULT_EN.md#inspect-and-restart-one-vowifi-line) records the source evidence, commands and checks for restart, data expiry, PostgreSQL and Chromium. A live operator test remains open.

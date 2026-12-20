@@ -2,6 +2,22 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restore confirmed IMS registrations automatically
+
+SIM-04, SIM-06, SIM-07, PCSC-01, SSIM-07 and UI-02. The administrator reported an interrupted line after a successful registration. The previous [worker](../../goipcontrol/vowifi_worker.py) accepted only queued or waiting lines. An expired session could stay in **Unknown** until an administrator intervened.
+
+[Migration 077](../../goipcontrol/migrations/077_vowifi_recovery.sql) stores a fingerprint of the assignment, the attempt count and the earliest start time. The [upgrade check](../../goipcontrol/vowifi.py) uses the last run of an interrupted line to verify a confirmed registration. The new worker checks the assignment again when the delay expires. A new generation prevents late replies and queued operations from reaching the new session. [Database restore](../../goipcontrol/postgres_backup.py) clears recovery requests. See [automatic recovery](../VOWIFI_EN.md#automatic-recovery-after-a-restart) for operation and cancellation.
+
+| Check | Result |
+|---|---|
+| `python tools/check_dev.py` and `python tools/build_openapi.py --check` | 324 application tests and 60 analysis tests passed. The line list and detail contracts include the recovery time. |
+| `PYTHONPATH=tests_postgres:tests:. python -m unittest test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_operations` | 102 tests passed with PostgreSQL 17. The [line tests](../../tests_postgres/test_vowifi.py) cover worker loss, a fresh SIP registration, time limits, manual cancellation, SIM replacement and SMS isolation. [PC/SC tests](../../tests_postgres/test_pcsc_integration.py) require fresh identification on a new agent connection. |
+| `PYTHONPATH=tests_postgres:tests:. python -m unittest test_vowifi test_pcsc_integration -k recovery -k stale_session -k from_76` | All 14 selected tests passed after the final migration checks and addition of a test for an operator termination. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | The DOM checks passed. [Chromium](../../tools/test_noc_browser.mjs) showed the attempt number and the waiting slot in a synthetic recovery report. |
+| `uv build --offline --wheel` | The wheel contained migration 077, the worker, the IMS modules and the portal assets. The checked files matched the source. |
+
+Operator acceptance remains open. On an authorized test installation, verify the transition from **Waiting** to **Registered** after a reboot with the bank offline at startup. Check that a disconnected line stays idle. The offline checks used no live operator, VPS or SIM hardware.
+
 ## Inspect and restart one VoWiFi line
 
 SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. In the supplied `ims-log-20261220T113948Z.txt`, the third profile completed registration. The protected REGISTER returned 200 with a lifetime of 13800 seconds. The selected public identity differed from the profile. SUBSCRIBE returned 200 and NOTIFY confirmed the contact. The last event precedes the screenshot of the interrupted line. The file cannot establish the cause of the interruption. The administrator also reported a successful USSD request and an incoming SMS on the previous build.

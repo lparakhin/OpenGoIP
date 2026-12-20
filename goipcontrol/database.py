@@ -95,6 +95,7 @@ MIGRATIONS = (
     Migration(74, '074_vowifi_epdg_profiles.sql'),
     Migration(75, '075_vowifi_services.sql'),
     Migration(76, '076_vowifi_session.sql'),
+    Migration(77, '077_vowifi_recovery.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
@@ -174,6 +175,9 @@ def migrate(settings: Settings, target: int = CURRENT_VERSION):
                 # Older per-slot processing could miss a move to a lower ordinal.
                 from .simbank_observations import reconcile_slots
                 reconcile_slots(db, [r['slot_id'] for r in db.execute('SELECT slot_id FROM simbank_card_observations')])
+            if migration.version == 77:
+                from .vowifi import seed_recovery
+                seed_recovery(db)
             db.execute('INSERT INTO schema_version(version) VALUES(?)', (migration.version,))
         if target >= 32 and settings.softsim_wrapping_key is not None:
             from .softsim_secrets import backfill_identities

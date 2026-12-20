@@ -21,6 +21,12 @@ if __name__ == '__main__':
     wifi = '/api/v1/vowifi-lines'
     if 'get' not in paths.get(wifi + '/{id}/details', {}):
         parser.exit(1, 'Document the VoWiFi line details.\n')
+    for path in (wifi, wifi + '/{id}/details'):
+        fields = paths[path]['get']['responses']['200']['content']['application/json']['schema']['properties']
+        if path == wifi:
+            fields = fields['items']['items']['properties']
+        if fields.get('recovery_at', {}).get('format') != 'date-time':
+            parser.exit(1, f'{path} must document the automatic IMS recovery time.\n')
     actions = paths[wifi]['post']['requestBody']['content']['application/json']['schema']['oneOf']
     if not any(item['properties']['action'].get('const') == 'restart'
                and set(item['required']) == {'action', 'id', 'generation'} for item in actions):

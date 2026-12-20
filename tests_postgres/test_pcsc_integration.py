@@ -204,6 +204,28 @@ class PcscBrokerTests(SimFixture):
         self.assertFalse(choices())
         self.post(path, assignment, status=409)
 
+    def test_vowifi_recovery_waits_for_fresh_reader_identification(self):
+        from goipcontrol import vowifi_worker as ims
+        stop, _ = self.attach()
+        self.identify(1)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET imsi='001010123456789' WHERE id=?", (self.pcsc_sim,))
+            self.post('vowifi-lines', {'action': 'bind', 'sim_id': self.pcsc_sim})
+            line = ims.claim(db, ['pcsc_reader'], readers=self.broker.connections())
+            ims.checkpoint(self.settings, line, 'registered')
+            stop()
+            ims.finish(self.settings, line, 'unknown', 'Reader disconnected.', stage='registered')
+            self.assertIsNone(ims.claim(db, ['pcsc_reader'], readers=set()))
+            db.execute('UPDATE vowifi_lines SET recovery_at=now()')
+            self.attach()
+            self.assertIsNone(ims.claim(db, ['pcsc_reader'], readers=self.broker.connections()))
+            self.identify(2)
+            self.assertIsNone(ims.claim(db, ['pcsc_reader'], readers=set()))
+            job = ims.claim(db, ['pcsc_reader'], readers=self.broker.connections())
+            self.assertEqual(job['card']['connection_epoch'], 2)
+            self.assertEqual(job['sim_id'], self.pcsc_sim)
+            self.assertFalse(self.driver.sent)
+
     def test_vowifi_reader_lease_and_replacement(self):
         from goipcontrol import vowifi_worker as ims
         from goipcontrol.vowifi_cards import Reader, Interrupted
