@@ -24,7 +24,7 @@ from . import physical_sim
 from .database import Connection, SchemaError, require_current_schema
 from .network_store import encoded, fingerprint
 from .settings import Settings
-from .vowifi import (bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, recovery_key,
+from .vowifi import (append_events, bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, recovery_key,
                      registration_card)
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 from .vowifi_services import Store
@@ -105,18 +105,6 @@ def claim(db, kinds, *, readers=None):
                        "updated_at=clock_timestamp(),reason=NULL WHERE id=?",
                        (owner, row['card_snapshot'], row['recovery_tries'], row['id']))
             return dict(row, card=card, owner=owner, trace=trace)
-
-
-def append_events(db, line):
-    """The owner update holds the line lock until this batch commits."""
-    events = line['trace'].events
-    if events:
-        db.execute("""
-            INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail)
-            SELECT ?,base.last_seq+e.seq,(e.item->>'at')::timestamptz,?,e.item->>'stage',e.item->>'detail'
-            FROM (SELECT COALESCE(max(seq),0) AS last_seq FROM vowifi_ims_events WHERE line_id=?) base
-            CROSS JOIN jsonb_array_elements(?::jsonb) WITH ORDINALITY AS e(item,seq)
-        """, (line['id'], line['generation'], line['id'], encoded(events)))
 
 
 def checkpoint(settings, line, state, reason=None):

@@ -190,7 +190,9 @@ Keep the settings of devices already registered over TCP. You can save the assig
 
 On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, a new assignment restarts the modem with C40. If the gateway has started the peer type exchange, the server forwards A200 and the selected slot's A201, then sends C40. Otherwise, it sends C91 followed by C40. After the restart, the gateway can send A50 without repeating A200. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
 
-When the [same physical assignment reconnects](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment), check **Device connections** for `binding_ready_sent` without `modem_restart_for_binding`. Check the gateway **Uptime** if you suspect a device restart. A Remote SIM disconnect alone cannot confirm a reboot. On GoIP-1, also check **Configurations → Preferences → Auto Reboot** and **Reboot Time**.
+When the [same physical assignment reconnects](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment), check **Device connections** for `binding_ready_sent` without `modem_restart_for_binding`. Check the gateway **Uptime** if you suspect a device restart. A Remote SIM disconnect alone cannot confirm a reboot.
+
+On GoIP-1, check **Configurations → Preferences → Auto Reboot**. Firmware GHSFVT-1.1-68-9 interprets **Reboot Time** in `HH:MM` format as a time on the gateway clock. For example, `04:00` at GMT+0 is 07:00 in Moscow. Subtract **Uptime** from **Current Time** and convert the result to the time zone of the server log before you compare events.
 
 The server uses the configured transport for each Remote SIM endpoint. A SIM Bank can use TCP with RC4 on port 56212 while the gateway uses TCP on port 56012. Configure the same SIM Bank transport and key in OpenGoIP and on the bank. TCP with RC4 has a frame length field. Ordinary TCP uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
@@ -283,6 +285,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
+
+Schema 79 adds [incoming IMS SMS assembly](VOWIFI_EN.md#incoming-ims-sms) and keeps undecoded messages. The change applies to new receipts. It leaves existing SMS and Telegram deliveries unchanged.
 
 Schema 78 adds [automatic SIM Bank identification](#discover-cards-from-an-smbt32). If identifiers are missing after registration, a free SMBT32 slot can receive one reset and a file read. The installer does not reset a bank or a gateway. Allow the devices to reconnect before you check the card list.
 

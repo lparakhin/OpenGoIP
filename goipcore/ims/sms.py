@@ -8,6 +8,13 @@ ALPHABET = ("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !\"
             ":;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà")
 EXT = dict(zip((10, 20, 40, 41, 47, 60, 61, 62, 64, 101), '\f^{}\\[~]|€'))
 NUMBER = r'\+?[0-9]{3,20}'
+GSM = {c: bytes([i]) for i, c in enumerate(ALPHABET) if i != 27}
+GSM.update({c: bytes([27, i]) for i, c in EXT.items()})
+
+
+def coding(text):
+    """Choose one TP-DCS for the entire message, including all its parts."""
+    return 0 if all(c in GSM for c in text) else 8
 
 
 def bcd(number):
@@ -20,31 +27,58 @@ def bcd(number):
 
 
 def segments(text):
-    """Keep scalar values intact. The six-byte concatenation header leaves 67 UCS-2 units."""
+    """Keep escape sequences and UTF-16 surrogate pairs in the same part."""
     if not text or '\0' in text or len(text.encode()) > 3000:
         raise ValueError('Invalid SMS length.')
-    if len(text.encode('utf-16-be')) <= 140:
+    if coding(text) == 0:
+        widths = [len(GSM[c]) for c in text]
+        single, limit = 160, 153
+    else:
+        widths = [2 if ord(c) > 65535 else 1 for c in text]
+        single, limit = 70, 67
+    if sum(widths) <= single:
         return [text]
     parts = []
     start = used = 0
-    for i, char in enumerate(text):
-        size = 2 if ord(char) > 65535 else 1
-        if used + size > 67:
+    for i, size in enumerate(widths):
+        if used + size > limit:
             parts.append(text[start:i])
             start, used = i, 0
         used += size
     return parts + [text[start:]]
 
 
-def submit(number, centre, text, ref, *, group=0, total=1, part=1):
+def pack_gsm7(text, header):
+    """TS 23.040 TP-UDL counts the UDH and its fill bits in septets."""
+    skip = (len(header)*8 + 6)//7
+    bits = int.from_bytes(header, 'little')
+    length = skip
+    for char in text:
+        if char not in GSM:
+            raise ValueError('Invalid GSM-7 character.')
+        for value in GSM[char]:
+            bits |= value << (7*length)
+            length += 1
+    return length, bits.to_bytes((7*length + 7)//8, 'little')
+
+
+def submit(number, centre, text, ref, *, group=0, total=1, part=1, dcs=None):
     """One SMS-SUBMIT, with a status report request and a separate RP destination."""
-    data = text.encode('utf-16-be')
-    if total > 1:
-        data = bytes([5, 0, 3, group, total, part]) + data
-    if not 0 < len(data) <= 140 or '\0' in text or number.lstrip('+') == centre.lstrip('+'):
+    if not 1 <= part <= total <= 255 or not 1 <= len(text) <= 160 or '\0' in text:
+        raise ValueError('Invalid SMS part.')
+    header = bytes([5, 0, 3, group, total, part]) if total > 1 else b''
+    dcs = coding(text) if dcs is None else dcs
+    if dcs == 0:
+        length, data = pack_gsm7(text, header)
+    elif dcs == 8:
+        data = header + text.encode('utf-16-be')
+        length = len(data)
+    else:
+        raise ValueError('Unsupported SMS encoding.')
+    if len(data) > 140 or number.lstrip('+') == centre.lstrip('+'):
         raise ValueError('Check SMS length, SMS centre and recipient.')
     receiver = bytes([len(number.lstrip('+')), 0x91 if number.startswith('+') else 0x81]) + bcd(number)
-    tpdu = bytes([0x61 if total > 1 else 0x21, ref]) + receiver + bytes([0, 8, len(data)]) + data
+    tpdu = bytes([0x61 if total > 1 else 0x21, ref]) + receiver + bytes([0, dcs, length]) + data
     sca = bytes([0x91 if centre.startswith('+') else 0x81]) + bcd(centre)
     return bytes([0, ref, 0, len(sca)]) + sca + bytes([len(tpdu)]) + tpdu
 
@@ -78,6 +112,34 @@ def address(raw, size=None):
 
 
 @dataclass(frozen=True)
+class Concat:
+    reference: bytes  # Keep the width. 0x00 and 0x0000 are different references.
+    total: int
+    part: int
+
+
+def user_header(header):
+    """Read each information element within TP-UDHL. The reference can occur anywhere."""
+    concat, ports, national = None, b'', False
+    while header:
+        if len(header) < 2 or header[1] > len(header)-2:
+            raise ValueError('Invalid SMS header length.')
+        tag, size = header[:2]
+        value, header = header[2:2+size], header[2+size:]
+        if tag in (0x00, 0x08):
+            if concat or size != (3 if tag == 0 else 4) or not 1 <= value[-1] <= value[-2]:
+                raise ValueError('Invalid SMS concatenation header.')
+            concat = Concat(value[:-2], value[-2], value[-1])
+        elif tag in (0x04, 0x05):
+            if ports or size != (2 if tag == 4 else 4):
+                raise ValueError('Invalid SMS port header.')
+            ports = value
+        elif tag in (0x24, 0x25):
+            national = True
+    return concat, ports, national
+
+
+@dataclass(frozen=True)
 class Report:
     kind: str
     ref: int
@@ -86,10 +148,15 @@ class Report:
     centre: str = ''
     status: int = 0
     message_ref: int = 0
+    dcs: int = 0
+    concat: Concat | None = None
+    ports: bytes = b''
+    timestamp: bytes = b''
+    undecoded: bytes = b''
 
 
 def parse(data):
-    """Accept network RP-ACK, RP-ERROR, SMS-STATUS-REPORT and text SMS-DELIVER only."""
+    """Separate an unsupported SMS-DELIVER encoding from a malformed RP or TP frame."""
     if len(data) < 2:
         raise ValueError()
     kind, ref = data[:2]
@@ -118,20 +185,37 @@ def parse(data):
     if len(tp) < end+10 or tp[end] == 0x7f:
         raise ValueError()
     dcs, length, payload = tp[end+1], tp[end+9], tp[end+10:]
-    if len(payload) > 140 or dcs & 0xc0 or dcs & 0x20 or dcs & 0x13 == 0x12:
+    if len(payload) > 140 or length > 160 or bool(length) != bool(payload):
         raise ValueError()
-    offset = 0
+
+    def unsupported():
+        return Report('unsupported', ref, peer, centre=centre, dcs=dcs, undecoded=tp)
+
+    # Do not interpret a compressed, binary or reserved encoding as plain text.
+    alphabet = dcs & 0x0c
+    if not dcs & 0xe0 and alphabet == 4 and len(payload) != length:
+        raise ValueError()
+    if dcs & 0xe0 or dcs & 0x13 == 0x12 or alphabet not in (0, 8):
+        return unsupported()
+    offset, concat, ports = 0, None, b''
     if tp[0] & 64:
         if not payload or payload[0] >= len(payload):
             raise ValueError()
         offset = 1 + payload[0]
-    if dcs & 12 == 8 and len(payload) == length:
-        text = payload[offset:].decode('utf-16-be')
-    elif dcs & 12 == 0 and len(payload) == (length*7+7)//8:
+        concat, ports, national = user_header(payload[1:offset])
+        if national and alphabet == 0:
+            return unsupported()
+    if alphabet == 8 and len(payload) == length:
+        try:
+            text = payload[offset:].decode('utf-16-be')
+        except UnicodeDecodeError:
+            return unsupported()
+    elif alphabet == 0 and len(payload) == (length*7+7)//8:
         skip = (offset*8+6)//7
         text = gsm7(payload, skip, length-skip)
     else:
         raise ValueError()
     if '\0' in text:
-        raise ValueError()
-    return Report('incoming', ref, peer, text, centre)
+        return unsupported()
+    return Report('incoming', ref, peer, text, centre, dcs=dcs, concat=concat, ports=ports,
+                  timestamp=tp[end+2:end+9])

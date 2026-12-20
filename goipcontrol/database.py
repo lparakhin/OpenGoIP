@@ -97,6 +97,7 @@ MIGRATIONS = (
     Migration(76, '076_vowifi_session.sql'),
     Migration(77, '077_vowifi_recovery.sql'),
     Migration(78, '078_slot_atr.sql'),
+    Migration(79, '079_ims_sms.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

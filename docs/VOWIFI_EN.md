@@ -103,13 +103,34 @@ Use the same pages and **Line** selectors as for GoIP. A disabled VoWiFi option 
 | Page | Operation | How to check the result |
 |---|---|---|
 | **SMS → Compose SMS** | Select the line and enter the recipient and text. Check **IMS routing** if the SIM has no SMS centre or the operator requires a specific gateway URI. | **Outbox** shows submission and delivery separately. SIP acceptance alone leaves the result pending. **Submitted** requires an RP-ACK for each part. **Delivered** requires an unambiguous delivery report for each part. |
-| **SMS → Inbox** | The worker saves incoming text before it acknowledges the message. Configured Telegram forwarding also applies to VoWiFi. | The portal keeps separate reports with identical text. A retransmission of the same SIP transaction does not create another message. Incoming parts remain separate. |
+| **SMS → Inbox** | The worker saves each incoming SMS or part before it acknowledges receipt. | A complete text appears once in the inbox. [Incoming SMS](#incoming-ims-sms) explains assembly and decoding errors. |
 | **USSD → New request** | Enter a dial string. If the network sends a prompt, select **Send reply** or **End session**. | The session shows each request and response. The reply window is at most 120 seconds. The network can close it earlier. |
 | **Calls → New call** | Enter the destination and a duration from 1 to 60 seconds. Use **Hang up** to stop early. | The timer starts when the destination answers. The test sends silent media inside the tunnel. It does not use a microphone or play audio in the browser. |
 
-The worker reads EF_PSISMSC and EF_SMSP in DF_TELECOM on physical cards when available. It uses the SMS centre in the SoftSIM profile for software cards. A saved override applies to the current assignment. The gateway URI identifies the IMS service, the SMS centre number identifies the RP destination and the recipient identifies the TP destination. Keep the URI blank to use the SMS centre as a tel URI. The text limit is 3000 UTF-8 bytes. Unicode text uses up to 70 UTF-16 units in one part or 67 units per concatenated part. Operators can charge for each part.
+The worker reads EF_PSISMSC and EF_SMSP in DF_TELECOM on physical cards when available. It uses the SMS centre in the SoftSIM profile for software cards. A saved override applies to the current assignment. The gateway URI identifies the IMS service, the SMS centre number identifies the RP destination and the recipient identifies the TP destination. Keep the URI blank to use the SMS centre as a tel URI.
 
 Only one outgoing operation can use the line at a time. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
+
+### Outgoing IMS SMS
+
+**Compose SMS** shows the encoding and number of parts for a VoWiFi line. The input limit is 3000 UTF-8 bytes. Operators can charge for each part.
+
+| Encoding | Single SMS | Each part of a long SMS |
+|---|---:|---:|
+| GSM-7 | 160 septets | 153 septets |
+| UCS-2 | 70 UTF-16 units | 67 UTF-16 units |
+
+The worker uses GSM-7 when every character is in the default alphabet or extension table. An extension character such as `€`, `^` or `{` uses two septets. If one character requires Unicode, all parts use the same Unicode encoding. The worker keeps each escape sequence and each surrogate pair together.
+
+### Incoming IMS SMS
+
+The worker accepts 8-bit and 16-bit concatenation references. Parts can arrive out of order. The server waits up to 24 hours from the first part. A service restart preserves the parts for the same assignment. Releasing the SIM clears the parts. The daily cleanup removes expired records.
+
+The server creates one inbox entry and queues one delivery per configured Telegram chat after all parts arrive. The Telegram sender can split a very long text to fit its own size limit. A repeated SIP transaction does not create a second entry.
+
+If the worker cannot decode the text, **SMS → Inbox** shows **Unsupported encoding** with the TP-DCS code. **VoWiFi lines → IMS Log** shows the code without message contents. PostgreSQL keeps the original TPDU with the inbox entry. The portal API and Telegram exclude these bytes. A malformed protocol frame still receives SIP 400.
+
+### Service requests through the API
 
 API clients can set `services` in `bind` or `register`. A new API assignment that omits it uses registration-only mode. Send the line generation, CSRF token and a unique idempotency key with each [service request](openapi.json) to `POST /api/v1/vowifi-lines/{id}/services`. Reuse the key only to check the same request. The response confirms that the operation entered the queue. Read the result in the common messages, USSD or calls collection. Use `line_id=wifi:<id>` to filter by a virtual line. For menu actions, use the last step ID in the USSD transcript.
 

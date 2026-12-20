@@ -984,8 +984,13 @@ try {
     assert.ok(await selector.locator('option').count()>3);
     if(section==='messages'){
       await form.locator('[name="recipient"]').fill('+55555');
-      await form.locator('[name="text"]').fill('A'.repeat(71));
-      await form.getByText(/2 SMS parts/).waitFor();
+      const input=form.locator('[name="text"]');
+      for(const [text,expected] of [['A'.repeat(160),'GSM-7 · 1 SMS'],['A'.repeat(161),'GSM-7 · 2 SMS parts'],
+                                   ['€'.repeat(81),'GSM-7 · 2 SMS parts'],['A'.repeat(70)+'Ж','UCS-2 · 2 SMS parts'],
+                                   ['A'.repeat(71),'GSM-7 · 1 SMS']]){
+        await input.fill(text);
+        assert.ok((await form.locator('[data-message-length]').textContent()).includes(expected));
+      }
     }else if(section==='calls'){
       await form.locator('[name="destination"]').fill('+55555');
     }else{
