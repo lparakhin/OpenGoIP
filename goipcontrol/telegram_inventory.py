@@ -207,6 +207,7 @@ def inventory(db, now, *, details=True):
         'LEFT JOIN simbank_card_observations o ON o.slot_id=sl.id ORDER BY sl.ordinal'
     ).fetchall()
     histories = physical_sim.detected(db, [port['sim_id'] for port in lines + slots if port['sim_id']])
+    reads = physical_sim.bank_usim_reads(db, [s['sim_id'] for s in slots if s['sim_id'] and s['iccid'] and not s['imsi']])
     for line in lines:
         if line['confirmed']:
             line['observed_imsis'] = histories.get(line['sim_id'])
@@ -215,6 +216,8 @@ def inventory(db, now, *, details=True):
         # A slot can hold a different card after reconnect. Require a matching ID before filling gaps.
         if slot['presence'] == 'present' and simbank_observations.matches_card(
                 slot, slot['saved_iccid'], slot['saved_imsi']):
+            if read := reads.get((slot['sim_id'], slot['id'], slot['iccid'])):
+                slot.update(imsi=read['imsi'], usim_read_at=read['last_seen'])
             slot['iccid'] = slot['iccid'] or slot['saved_iccid']
             slot['imsi'] = slot['imsi'] or slot['saved_imsi']
         if slot['presence'] == 'present' and slot['iccid'] and slot['iccid'] == slot['saved_iccid']:
@@ -274,6 +277,8 @@ def port_details(device, port):
     imei = line['imei'] if line and (line['confirmed'] or device['kind'] == 'gateway') else None
     header.extend([f"IMSI: {field(card.get('imsi'))} · ICCID: {field(card.get('iccid'))}",
                    f"IMEI (last reported): {field(imei)}", f"SIM Operator (MCC/MNC): {operator}"])
+    if read_at := card.get('usim_read_at'):
+        header.append(f"IMSI read from USIM: {read_at.isoformat(timespec='seconds')}")
     if imsis := card.get('observed_imsis'):
         header.append(f"Multi-IMSI ({len(imsis)} observed): " + ', '.join(imsis))
     return '\n'.join(header)
@@ -285,6 +290,8 @@ def port_summary(lookup, port):
     # Keep both identifiers on the port row when Telegram splits a large bank across messages.
     if port['iccid'] or port['imsi'] or port.get('card') == 'ONLINE' or port.get('confirmed'):
         row += f" · ICCID: {field(port['iccid'])} · IMSI: {field(port['imsi'])}"
+        if port.get('usim_read_at'):
+            row += ' (USIM)'
     if imsis := port.get('observed_imsis'):
         row += f" · Multi-IMSI ({len(imsis)})"
     return row

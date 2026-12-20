@@ -278,6 +278,81 @@ class PhysicalSimTests(PhysicalSimCase):
         self.db.execute("UPDATE sims SET group_id='other' WHERE id='m'")
         self.assertIsNone(self.identities())
 
+    def test_iccid_only_report_uses_direct_usim_read_without_changing_the_assignment(self):
+        self.db.execute("INSERT INTO groups(id,name,created_at) VALUES ('fleet','Fleet',now())")
+        self.db.execute("UPDATE devices SET group_id='fleet'")
+        saved = '250470000000999'
+        self.report(1, saved)
+        card = self.card()
+        self.db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES ('bind',?,'line',?)",
+                        (card['id'], self.start.isoformat()))
+        self.report(2, None)
+        self.seed_user()
+        reader = self.seed_user('reader', 'viewer')
+        self.db.execute("INSERT INTO group_memberships(group_id,user_id) VALUES ('fleet',?)", (reader,))
+        portal = self.enterContext(self.client())
+        self.login(portal)
+        slot = portal.get('/api/v1/slots/slot').json()
+        self.assertEqual((slot['imsi'], slot['saved_identifiers']), (saved, ['imsi']))
+        at = self.start + timedelta(seconds=3)
+        self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, A, at, 'usim'))
+        self.report(4, None)
+        for path in ('slots/slot', 'slots/slot/card', 'sims/' + card['id']):
+            result = portal.get('/api/v1/' + path).json()
+            self.assertEqual(result['imsi'], A)
+            self.assertEqual(datetime.fromisoformat(result['usim_read_at']), at)
+            self.assertNotIn('imsi', result.get('saved_identifiers', []))
+            self.assertEqual(result['observed_imsis'], [A, saved])
+            if path.startswith('sims/'):
+                self.assertEqual(result['home_operator'], 'MTS')
+        for path in ('sims', 'slots'):
+            self.assertEqual(portal.get('/api/v1/' + path, params={'q': A}).json()['items'][0]['imsi'], A)
+        self.assertEqual(portal.get('/api/v1/sims/summary').json()['items'][0]['imsi_suffix'], A[-4:])
+        for command in ('slot 101', 'status'):
+            output = telegram_inventory.status(self.db, at, command)
+            self.assertIn('IMSI: ' + A, output)
+            self.assertIn('USIM', output)
+        self.assertEqual(self.card(), card)
+        self.assertIsNone(self.db.execute("SELECT imsi FROM simbank_card_observations").fetchone()['imsi'])
+        with self.client() as scoped:
+            self.login(scoped, 'reader')
+            for path in ('sims', 'slots', 'slots/slot/card'):
+                data = scoped.get('/api/v1/' + path)
+                self.assertEqual(data.status_code, 200)
+                self.assertNotIn(A, data.text)
+                self.assertNotIn('usim_read_at', data.text)
+        self.report(5, C)
+        slot = portal.get('/api/v1/slots/slot').json()
+        self.assertEqual(slot['imsi'], C)
+        self.assertNotIn('usim_read_at', slot)
+        self.assertEqual(self.card(), card)
+        self.report(6, None)
+        self.assertNotIn('usim_read_at', portal.get('/api/v1/slots/slot').json())
+
+    def test_direct_read_follows_only_the_same_unambiguous_card(self):
+        self.db.execute("INSERT INTO slots(id,device_id,ordinal) VALUES ('second','bank',2)")
+        self.report(1, None)
+        at = self.start + timedelta(seconds=2)
+        card = self.card()
+        self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, A, at, 'usim'))
+        self.seed_user()
+        with self.client() as portal:
+            self.login(portal)
+            self.assertEqual(portal.get('/api/v1/slots/slot').json()['imsi'], A)
+            simbank_observations.store(self.db, 'bank', 'web', at + timedelta(seconds=1), [
+                simbank_observations.SlotObservation(1, 'present', 'on', OTHER),
+                simbank_observations.SlotObservation(2, 'present', 'on', ICCID),
+            ])
+            old = portal.get('/api/v1/slots/slot').json()
+            self.assertIsNone(old['imsi'])
+            self.assertNotIn('usim_read_at', old)
+            self.assertEqual(portal.get('/api/v1/slots/second').json()['imsi'], A)
+            self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, B, at, 'gateway'))
+            self.assertIsNone(portal.get('/api/v1/slots/second').json()['imsi'])
+            self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, A, at + timedelta(seconds=2), 'usim'))
+            self.db.execute("INSERT INTO sims(id,label,iccid,created_at) VALUES ('duplicate','Other',?,now())", (ICCID,))
+            self.assertIsNone(portal.get('/api/v1/slots/second').json()['imsi'])
+
     def test_pinned_binding_and_scoped_display(self):
         self.db.execute("INSERT INTO groups(id,name,created_at) VALUES ('fleet','Fleet',now())")
         self.db.execute("UPDATE devices SET group_id='fleet'")

@@ -105,6 +105,8 @@ When an SMS arrives, the server checks the latest authenticated report for the r
 
 Use the IDs in `/status`. Device and port numbers come from Remote SIM when configured. Other lines use the SMS or inventory ID. A local card can report its identity without a remote binding. Each slot or line keeps its identifiers on the same row, even in a multipart reply. If a bank reports one identifier, OpenGoIP can supply the other from a matching inventory card in that slot. A dash indicates a missing value. A pending assignment alone does not establish which SIM the gateway sees.
 
+If the bank reports only the ICCID, the slot summary marks an IMSI from a [direct USIM read](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) with **(USIM)**. Use `/slot ID` to check the time of that read.
+
 For a [physical Multi-IMSI card](PHYSICAL_SIM_TOOLKIT_EN.md), the summary shows the number of distinct observed IMSIs. Use `/slot ID` or the confirmed `/line ID` for the list in order of last observation. These commands do not change the active IMSI.
 
 The registered network comes from current radio observations. The [offline E.212 reference](../THIRD_PARTY_NOTICES.md) supplies display names and unambiguous home network hints. A carrier name alone cannot establish a serving PLMN or a roaming state.

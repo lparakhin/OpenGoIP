@@ -2144,7 +2144,7 @@
     "/api/v1/slots": {
       "get": {
         "summary": "List slots",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2408,7 +2408,7 @@
     "/api/v1/slots/{id}": {
       "get": {
         "summary": "Get slots",
-        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access.",
+        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Saved identifiers are marked for authorized users. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2537,7 +2537,7 @@
     "/api/v1/sims": {
       "get": {
         "summary": "List sims",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The SIM list, summary, counters and CSV use the same current inventory. Removed bank cards are excluded. The slot_id identifies the current physical slot. Other configured SIM sources remain visible within the user scope. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. The list includes the home network and visible gateway assignment. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The SIM list, summary, counters and CSV use the same current inventory. Removed bank cards are excluded. The slot_id identifies the current physical slot. Other configured SIM sources remain visible within the user scope. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. The list includes the home network and visible gateway assignment. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2942,7 +2942,7 @@
     "/api/v1/sims/{id}": {
       "get": {
         "summary": "Get sims",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
         "responses": {
           "200": {
             "description": "Success",
@@ -17432,7 +17432,7 @@
     "/api/v1/slots/{id}/card": {
       "get": {
         "summary": "Inspect card presence and power",
-        "description": "Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access.",
+        "description": "Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
         "responses": {
           "200": {
             "description": "Success",
@@ -36848,6 +36848,11 @@
                 "phone"
               ]
             }
+          },
+          "usim_read_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time of the direct EF_IMSI read used to fill a missing bank IMSI."
           },
           "remote_sim_seen_at": {
             "type": [

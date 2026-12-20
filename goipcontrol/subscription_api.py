@@ -10,7 +10,7 @@ from portal.permissions import visibility
 from portal.resources import APIError, audit, row
 
 from .gateway_sim import binding_reports
-from . import activity, balance, free_calls, network_store
+from . import activity, balance, free_calls, network_store, physical_sim
 from .jobs import QueueError
 from .subscription_store import binding_for, live_context
 
@@ -169,13 +169,17 @@ def summary_value(db, user, sim, now):
 def summarize(db, user, query, now):
     entries = []
     search = query.get('q','').casefold()
-    for sim in visible_sims(db, user, query):
+    sims = visible_sims(db, user, query)
+    reads = physical_sim.bank_usim_reads(db, [s['id'] for s in sims if s['bank_iccid'] and not s['bank_imsi']])
+    for sim in sims:
         if search and search not in sim['label'].casefold():
             continue
         entry = summary_value(db,user,sim,now)
         for field in ('iccid', 'imsi'):
             if value := sim['bank_' + field]:
                 entry[field + '_suffix'] = value[-4:]
+        if read := reads.get((sim['id'], sim['slot_id'], sim['bank_iccid'])):
+            entry['imsi_suffix'] = read['imsi'][-4:]
         facts = {'source':entry['source'],'site_id':entry['network'].get('site_id'),'home':entry['network'].get('home'),
                  'serving':entry['network'].get('serving'),'line_id':(entry['binding'] or {}).get('line_id'),
                  'gateway_id':entry['network'].get('gateway_id'),'balance_health':entry['balance']['health'],
