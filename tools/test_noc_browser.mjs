@@ -1028,9 +1028,43 @@ try {
   await form.getByLabel('Message',{exact:true}).fill('Fixture SMS');
   await form.getByText('11 / 3000 bytes',{exact:true}).waitFor();
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
+  const historyList='**/api/v1/call-history?*';
+  const historyRows=[
+    {id:'call-a',line_id:carrierLineId,direction:'incoming',number:'+12025550123',first_at:'2026-12-20T11:04:13Z',
+     connected_at:'2026-12-20T11:04:18Z',ended_at:'2026-12-20T11:05:20Z',updated_at:'2026-12-20T11:05:21Z',
+     duration_seconds:62,cause:'Normal call clearing'},
+    {id:'call-b',line_id:carrierLineId,direction:'outgoing',number:'+12025550124',first_at:'2026-12-20T10:24:37Z',
+     ended_at:'2026-12-20T10:24:39Z',updated_at:'2026-12-20T10:24:39Z',duration_seconds:0,cause:'User busy'}
+  ];
+  await page.route(historyList,route=>{
+    const params=new URL(route.request().url()).searchParams;
+    const items=historyRows.filter(item=>(!params.get('direction')||params.get('direction')===item.direction)&&
+      item.number.includes(params.get('q')||''));
+    return route.fulfill({json:{items,total:items.length,offset:0,limit:20,disabled_line_ids:[]}});
+  });
   await page.goto(new URL('#calls',fixture.url).href);
   await page.getByRole('heading',{name:'Calls',exact:true}).waitFor();
   await page.getByRole('button',{name:'Activity policies',exact:true}).waitFor();
+  const historyPanel=page.locator('.call-history');
+  await historyPanel.getByText('Normal call clearing').waitFor();
+  await historyPanel.getByText('0 s',{exact:true}).waitFor();
+  await page.locator('#toast').waitFor({state:'hidden'});
+  const callsViewport=page.viewportSize();
+  await checkViewport(1366,768);
+  await capture('gateway-call-history');
+  await checkViewport(390,844);
+  assert.ok(await historyPanel.locator('.table-wrap').evaluate(table=>table.scrollWidth<=table.clientWidth+1));
+  await capture('gateway-call-history-mobile');
+  await page.setViewportSize(callsViewport);
+  await historyPanel.getByLabel('Direction').selectOption('incoming');
+  await historyPanel.getByLabel('Number',{exact:true}).fill('50123');
+  await historyPanel.getByRole('button',{name:'Apply filters'}).click();
+  await historyPanel.getByText('Total 1',{exact:true}).waitFor();
+  await historyPanel.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText('20/12, 14:04:18',{exact:true}).waitFor();
+  await capture('gateway-call-details');
+  await page.locator('#modal [data-close]').first().click();
+  await page.unroute(historyList);
   await page.getByRole('button',{name:'New call',exact:true}).click();
   await page.locator('#modal').getByRole('heading',{name:'New call',exact:true}).waitFor();
   assert.ok(await form.locator('select[name="line_id"] option').count()>1);

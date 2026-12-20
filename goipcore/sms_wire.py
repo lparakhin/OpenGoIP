@@ -16,6 +16,7 @@ GSM_BASIC = frozenset(
     ':;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'
 )
 GSM_EXTENSION = frozenset('\f^{}\\[~]|€')
+CALL_REPORTS = ('STATE', 'RECORD', 'EXPIRY', 'HANGUP')
 NETWORK_REPORTS = ('CELLINFO', 'CGATT', 'BCCH')
 
 
@@ -110,14 +111,42 @@ def phone(value: str) -> str:
     return value
 
 
+def call_metadata(kind, fields, profile):
+    """Call notifications share a line ID, but have independent signed sequences."""
+    data = {k: v for k, v in fields.items() if k not in (b'id', b'password')}
+
+    def printable(value, limit):
+        text = value.decode(profile.wire_encoding)
+        if len(value) > limit or not text.isprintable():
+            raise ValueError('Invalid call field')
+        return text.strip()
+
+    if kind == 'RECORD' and data.keys() == {b'dir', b'num'} and data[b'dir'] in (b'1', b'2'):
+        return {'dir': int(data[b'dir']), 'num': printable(data[b'num'], 128)}
+    if kind == 'EXPIRY' and data.keys() == {b'exp'}:
+        seconds = integer(data[b'exp'])
+        if seconds >= 0:
+            return {'exp': seconds}
+    if kind == 'HANGUP' and data.keys() == {b'num'}:
+        # The comma is part of the firmware format. Causes can contain spaces and commas.
+        number, sep, cause = data[b'num'].partition(b',cause:')
+        if sep:
+            return {'num': printable(number, 128), 'cause': printable(cause, 256)}
+    if kind == 'STATE' and data.keys() == {b'gsm_remain_state'}:
+        state, _, number = data[b'gsm_remain_state'].partition(b':')
+        if state in (b'INCOMING', b'DIALING', b'ALERTING', b'CONNECTED', b'IDLE', b'ACTIVE', b'CLINE FAIL'):
+            return {'state': state.decode('ascii'), 'num': printable(number, 128)}
+    raise ValueError('Invalid call report')
+
+
 def parse_event(raw: bytes, profile: Profile) -> Event:
     bounded(raw)
     header, sep, rest = raw.partition(b';')
-    match = re.fullmatch(rb'(req|RECEIVE|DELIVER|USSN|CELLINFO|CGATT|BCCH):(' + SEQUENCE + rb')', header)
+    match = re.fullmatch(rb'(req|RECEIVE|DELIVER|USSN|CELLINFO|CGATT|BCCH|STATE|RECORD|EXPIRY|HANGUP):(' + SEQUENCE + rb')', header)
     if not sep or not match:
         raise ValueError('Unknown event')
     kind, sequence = match[1].decode('ascii'), integer(match[2])
-    if kind in ('req', 'DELIVER', *NETWORK_REPORTS):
+    if kind in ('req', 'DELIVER', *NETWORK_REPORTS, *CALL_REPORTS):
         rest = rest.rstrip(b'\r\n')
     fields = {}
     text = None
@@ -136,13 +165,15 @@ def parse_event(raw: bytes, profile: Profile) -> Event:
     key = token(fields[key_name])
     metadata = {}
     if kind == 'req':
-        for name in (b'signal', b'gsm_status', b'pro', b'CELLINFO', b'CGATT', b'BCCH'):
+        for name in (b'signal', b'gsm_status', b'pro', b'CELLINFO', b'CGATT', b'BCCH', b'disable_status'):
             if name in fields:
                 metadata[name.decode('ascii')] = fields[name].decode(profile.wire_encoding)[:256]
         for name, pattern in ((b'imsi', IMSI), (b'iccid', ICCID), (b'num', MSISDN), (b'imei', IMEI)):
             value = identity(fields.get(name, b'').decode('ascii', errors='replace').strip(), pattern)
             if value:
                 metadata[name.decode('ascii')] = value
+    elif kind in CALL_REPORTS:
+        metadata = call_metadata(kind, fields, profile)
     elif kind in NETWORK_REPORTS:
         data = [value for name, value in fields.items() if name not in (b'id', key_name)]
         if len(data) != 1:

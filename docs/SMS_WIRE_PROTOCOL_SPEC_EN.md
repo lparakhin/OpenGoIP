@@ -111,6 +111,21 @@ GS total ACK branch lists RECEIVE, REMAIN, STATE, RECORD, EXPIRY, CELLS, CELLINF
 
 All literals and parser formats GS dispatcher are saved in evidence/gs_sms_dispatcher_literals.json with address and line, and the full dispatcher is saved in C extract.. This is the source for maintenance variants: reboot/module control, disable_sim, set/reset_num, status_flag and others. Operations that change modem/SIM identity, settings or call call, do not automatically turn on only on the presence of keyword. For each tolerance, exact arguments, read-back and capability profile. are required. Total ACK grammar does not replace body specification.
 
+### GSM call reports
+
+The GHSFVT-1.1-68-9 firmware sends four types of UDP reports to the configured SMS Server. The 68-2 image contains the same format strings. Each packet has its own signed sequence number. The sequence identifies a notification. It is not a call ID.
+
+| SMS Server packet | Meaning |
+|---|---|
+| `STATE:<seq>;id:<id>;password:<key>;gsm_remain_state:INCOMING:<number>` | Incoming call. Other call states include `DIALING`, `ALERTING`, `CONNECTED` and `IDLE`. The number is optional for a state. |
+| `RECORD:<seq>;id:<id>;password:<key>;dir:<direction>;num:<number>` | Direction 1 means incoming. Direction 2 means outgoing. |
+| `EXPIRY:<seq>;id:<id>;password:<key>;exp:<seconds>` | Call duration reported by the gateway. Zero is a valid value. |
+| `HANGUP:<seq>;id:<id>;password:<key>;num:<number>,cause:<text>` | Hangup cause. The separator before `cause` is a comma. The text can contain spaces and commas. |
+
+The listener checks the device source and the SMS Server credentials. It commits the observation and the duplicate key before it replies with `<keyword> <seq> OK`. It acknowledges a valid retransmission without a second history entry. `ACTIVE` and `CLINE FAIL` are line reports. An isolated `IDLE` also creates no call.
+
+The [correlation rules](../goipcontrol/gateway_calls.py) use the line, SMS credential generation, UDP endpoint, available number and confirmed SIM. The listener accepts a second opening report or late end details within 15 seconds. It uses the decreasing GHSFVT event sequence to recognize a delayed report between two recent starts. It limits the search to the two latest calls on that endpoint within 24 hours. Packet loss, a change of endpoint or overlapping calls can leave incomplete entries. The portal keeps the reported duration separate from the requested dial timer.
+
 ## 8. Repeats, backpressure and recovery
 
 Server check_send_timeout080584bf checks elapsed>4s. This is one branch behavior, not a universal timer guarantee. Decompiled field aliases do not establish that all SMS retries use exactly5s/3attempts. Device remote_sendto00043778 retains the finished datagram and the counter; resend00043634 decreases to completion and deletes pending. RECEIVE new_recv sets a separate timer of config. Budgets store in device profile, do not carry SIM20ms to SMS.

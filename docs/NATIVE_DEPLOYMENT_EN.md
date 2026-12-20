@@ -254,6 +254,16 @@ The gateway must have an active Remote SIM connection or a unique SMS Server end
 
 OpenGoIP sends the request once. If the job shows **Unknown**, the server did not receive sufficient evidence of startup or reconnection. Check the line before you request another restart. An SMS Server acknowledgment alone confirms only that the gateway accepted the command.
 
+## Read the GoIP call history
+
+Schema 81 starts a call history for GoIP lines that send reports to **SMS Server**. The listener uses the existing per-line SMS Server ID and password. It needs no SIP account. Installation does not change gateway settings. The history starts when the listener receives reports after the upgrade.
+
+1. Open **Calls** → **GoIP call history**. Select **Incoming**, **Outgoing** or **Unknown**. Select a line or enter part of a number. Select **Apply filters**. The first page refreshes every five seconds while the page is visible and no dialog is open.
+2. Select **Open** to see the line, confirmed SIM if available, number, direction, alerting, connection and end times, duration and hangup cause. Times show receipt at the server in Moscow time (UTC+03). The gateway reports duration in seconds. A dash means no value was received. A duration of zero alone cannot prove that the user missed the call.
+3. If the history is empty, check the line's SMS Server registration. A warning identifies lines that report `disable_status:1`. Administrators can inspect **Device connections** for authenticated call events. The portal does not send a command to enable reports.
+
+The listener records events only. It cannot answer or route calls, record audio or retrieve earlier calls. VoWiFi and scheduled dial requests keep their existing panels. A gateway can omit events or send them out of order. An incomplete report can appear with an unknown direction. The portal hides numbers and hangup causes from viewers. The normal cleanup job applies `retention_days` to the last update of each call.
+
 ## Send a dial test
 
 1. Use the automatic configuration for the GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2, or with an M26 modem and firmware GHSFVT-1.1-68-9. For the M26, the model field can be empty, `GoIP`, `GoIP-1`, `M26` or `GoIP-1 with M26`. Wait for the next SMS Server keepalive.
@@ -403,7 +413,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":80}` for the release with gateway uptime monitoring. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":81}` for the release with gateway call history. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

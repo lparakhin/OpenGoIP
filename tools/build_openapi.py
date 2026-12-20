@@ -14,6 +14,9 @@ if __name__ == '__main__':
     args = parser.parse_args()
     document = contract(postgres=True)
     paths = document['paths']
+    if set(paths['/api/v1/call-history']) != {'get'} or not {'direction', 'number', 'duration_seconds', 'cause'} <= \
+            document['components']['schemas']['GatewayCall']['properties'].keys():
+        parser.exit(1, 'Document the read-only GoIP call history.\n')
     uptime = paths['/api/v1/devices/{id}/uptime']['post']['requestBody']['content']['application/json']['schema']
     if not uptime['oneOf'][0]['properties']['password']['writeOnly']:
         parser.exit(1, 'Keep the uptime web login write-only.\n')

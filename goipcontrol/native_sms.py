@@ -1,11 +1,12 @@
-"""Store authenticated inbound SMS and USSD notifications."""
+"""Store authenticated inbound SMS, USSD and gateway call notifications."""
 
 import hmac
 import logging
 
+from goipcore.sms_wire import CALL_REPORTS
 from portal.db import uid
 
-from . import device_connections, gateway_sim, integrations, telegram_monitor
+from . import device_connections, gateway_calls, gateway_sim, integrations, telegram_monitor
 
 
 LOG = logging.getLogger(__name__)
@@ -22,6 +23,8 @@ def receive(db, key, credential, event, peer, settings):
     if line is None:
         return False
     prefix = b'native-sms-receive/' if event.kind == 'RECEIVE' else b'native-sms-ussn/'
+    if event.kind in CALL_REPORTS:
+        prefix = b'native-call/' + event.kind.encode('ascii') + b'/'
     fingerprint = hmac.digest(key, prefix + event.fingerprint.encode('ascii'), 'sha256')
     saved = db.execute(
         'INSERT INTO native_sms_receive (credential_generation,sequence,fingerprint) VALUES (?,?,?) '
@@ -30,6 +33,11 @@ def receive(db, key, credential, event, peer, settings):
         (credential['generation'], event.sequence, fingerprint),
     )
     if not saved.rowcount:
+        return True
+    if event.kind in CALL_REPORTS:
+        gateway_calls.record(db, line, credential['generation'], peer, event)
+        device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'],
+                                 reason='call_' + event.kind.lower())
         return True
     if event.kind == 'RECEIVE':
         sim = report = None

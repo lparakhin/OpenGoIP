@@ -21,7 +21,7 @@ from .tcp_admission import TcpAdmission
 
 LOG = logging.getLogger(__name__)
 SMS_PROFILE = sms_wire.Profile('gateway-registration')
-SMS_EVENTS = (b'req:', b'RECEIVE:', b'USSN:')
+SMS_EVENTS = (b'req:', b'RECEIVE:', b'USSN:') + tuple((kind + ':').encode('ascii') for kind in sms_wire.CALL_REPORTS)
 PENDING_LIMIT = 32
 PENDING_PER_SOURCE = 8
 REGISTERED_LIMIT = 256
