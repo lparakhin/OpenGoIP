@@ -183,6 +183,10 @@ On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send 
 
 ## Check the current SIM Bank inventory
 
+On **GoIP lines**, check both badges in **Remote SIM** for a physical assignment. **GoIP · Online** means the gateway has a connection to the server. **Slot · Offline** means the server cannot send card requests to the slot. If several slots go offline together, check the SIM Bank in **Device VPN** and look for new slot registrations in **Device connections**. A modem restart cannot restore a missing bank connection.
+
+Open the slot to check the current ATR and identifiers. An assigned slot can report only the IMSI. The server can obtain a missing ICCID from [the gateway's file read](REMOTE_SIM_REGISTRATION_EN.md#read-an-iccid-on-an-assigned-slot). The server leaves the field empty if it cannot verify the result.
+
 Run `bash deploy/install-native.sh` during the normal upgrade. Keep `--local-cert` if you use the local certificate. Migration 073 checks the latest stored bank reports once. It requires no card reset. After an upgrade, wait for the bank to reconnect. The listener checks free slots for missing reports automatically.
 
 Compare **SIM Bank slots**, **SIM cards** and **SIM summary**. The first page lists physical slots, including empty ones. The other two list current cards and include configured sources such as SoftSIM. SIM cards and SIM summary check the server every 10 seconds while visible. This check sends no command to a bank. The summary identifies a physical card by bank and slot. The dashboard and CSV export use the same current reports. Schema 83 hides the identifiers from a closed Remote SIM TCP connection or an expired UDP registration. A newer bank web report can still identify the card. Check the connection in **Device connections**. An offline line can still show the assignment and the reason for the interruption.
@@ -259,6 +263,10 @@ The gateway must have an active Remote SIM connection or a unique SMS Server end
 OpenGoIP sends the request once. If the job shows **Unknown**, the server did not receive sufficient evidence of startup or reconnection. Check the line before you request another restart. An SMS Server acknowledgment alone confirms only that the gateway accepted the command.
 
 ## Read the GoIP call history
+
+**Dial tests** shows the time limit and the result of the request. **Dial request accepted** means the gateway accepted the command. Check **Call history** for evidence that the call connected.
+
+Select **View reports** to inspect an unmatched hangup or a duration of zero with no other call evidence. Select **Back to calls** to return. The call count excludes these reports. A matching start or record can still identify a call when reports arrive out of order. An identified call with zero talk time stays in the history.
 
 Schema 81 starts a call history for GoIP lines that send reports to **SMS Server**. The listener uses the existing per-line SMS Server ID and password. It needs no SIP account. Installation does not change gateway settings. The history starts when the listener receives reports after the upgrade.
 
@@ -357,7 +365,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    Resolve local changes before you update the checkout. A certificate path under `/etc/opengoip/tls/` means the installation uses `--local-cert`. The default installer uses `/etc/letsencrypt/live/opengoip-ip/`.
 
-2. Keep a private copy of `/etc/opengoip/platform.env` for recovery. It contains the database connection and wrapping keys. If `opengoip.target` is active, the installer creates and verifies a database backup before it stops the target. If the target is inactive, start PostgreSQL if necessary and make a backup before you run the installer.
+2. Keep a private copy of `/etc/opengoip/platform.env` for recovery. It contains the database connection and wrapping keys. If `opengoip.target` is active, the installer creates and verifies a database backup before it stops the application workers. If the target is inactive, start PostgreSQL if necessary and make a backup before you run the installer.
 
    ```bash
    systemctl start postgresql.service
@@ -386,7 +394,9 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    The installer keeps the existing database and wrapping keys and applies any pending migrations. Use the existing portal account. The installer supports `--restore` for an empty recovery database.
 
-   Certificate setup and Nginx configuration validation run before the installer stops OpenGoIP and switches the application release. If certificate issuance fails, correct the ACME connectivity and run the installer again. A valid installed certificate allows an upgrade during an ACME outage.
+   On a routine upgrade, the installer keeps an active built-in PPTP server and its firewall service running if the VPN code, runtime files, units, server address and device networks match. Look for **Keep the active PPTP server** in the output. The installer still replaces the application workers. Allow time for the bank and gateways to register again. A restore or a VPN configuration change uses the full stop and start procedure. Account revocations still close affected access.
+
+   Certificate setup and Nginx configuration validation run before the installer stops the application workers and switches the release. If certificate issuance fails, correct the ACME connectivity and run the installer again. A valid installed certificate allows an upgrade during an ACME outage.
 
    The installer compares the portal assets in the Python package with the checkout before it switches releases. It reads the HTTPS entry page and compares the script at the URL in that page with the checkout. The script file name includes part of its SHA-256 hash. The installer prints the script URL and the full hash. Reload any portal tabs that were open during the upgrade.
 

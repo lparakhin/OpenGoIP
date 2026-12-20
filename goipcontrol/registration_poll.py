@@ -23,6 +23,8 @@ def due(db, admissions):
         'AND NOT EXISTS (SELECT 1 FROM activity_calls a WHERE a.line_id=l.id AND a.closed_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM calls x WHERE x.line_id=l.id AND x.reserve_until>clock_timestamp()) '
+        "AND NOT EXISTS (SELECT 1 FROM gateway_call_history h WHERE h.line_id=l.id AND h.ended_at IS NULL "
+        "AND h.first_at>clock_timestamp()-interval '24 hours') "
     )
     entries = db.execute(
         'SELECT * FROM (SELECT a.*,'
@@ -31,6 +33,8 @@ def due(db, admissions):
         '(b.id IS NOT NULL AND COALESCE(v.enabled,TRUE) AND '
         '(v.started_at IS NULL OR v.epoch<>s.epoch OR v.started_at<g.registration_since OR n.card_at>v.started_at)) '
         'AS pdp_due,COALESCE(v.roaming,FALSE) AS allow_roaming, r.started_at AS checked_at,'
+        '(v.enabled AND v.wait_for_attach_since IS NOT NULL AND v.epoch=s.epoch AND v.profile_id=a.profile_id '
+        'AND g.packet_attached AND g.observed_at>v.wait_for_attach_since) AS resume_attached,'
         'CASE WHEN v.enabled AND v.epoch=s.epoch AND v.profile_id=a.profile_id AND g.packet_attached '
         "AND g.observed_at>=v.attached_since+interval '60 seconds' THEN v.recovery_apn END AS recovery_apn "
         f'FROM ({idle}) a JOIN gateway_sim_observations g ON g.line_id=a.line_id AND a.generation=g.generation '
@@ -40,10 +44,14 @@ def due(db, admissions):
         'LEFT JOIN line_registration_checks r ON r.line_id=a.line_id '
         'LEFT JOIN line_pdp_defaults v ON v.line_id=a.line_id AND v.binding_id=b.id AND v.binding_generation=b.generation '
         "WHERE g.registration='registered' AND g.observed_at>clock_timestamp()-interval '60 seconds' "
+        # A first LOGIN can precede packet service and the end of SIM initialization.
+        # Wait for another report on this physical card, even if the worker restarts.
+        "AND (n.bank_session IS NULL OR g.observed_at>=greatest(g.registration_since,n.card_at)+interval '30 seconds') "
         'AND s.network_valid_until>clock_timestamp() '
         'AND (r.lease_until IS NULL OR r.lease_until<=clock_timestamp()) '
         'AND NOT EXISTS (SELECT 1 FROM line_pdp_defaults x WHERE x.line_id=a.line_id AND x.lease_until>clock_timestamp()) '
-        ') candidates WHERE creg_due OR pdp_due OR recovery_apn IS NOT NULL ORDER BY checked_at NULLS FIRST,line_id'
+        ') candidates WHERE creg_due OR pdp_due OR resume_attached OR recovery_apn IS NOT NULL '
+        'ORDER BY checked_at NULLS FIRST,line_id'
     ).fetchall()
     if not entries:
         return
@@ -52,7 +60,7 @@ def due(db, admissions):
         report = reports[entry['line_id']]
         if entry['creg_due'] and registered(report) and not report['line_creg']:
             yield entry, report, False
-        elif ((entry['pdp_due'] or entry['recovery_apn'] is not None)
+        elif ((entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None)
               and pdp_defaults.admitted(report, entry['allow_roaming'])):
             yield entry, report, True
 

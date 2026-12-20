@@ -4,6 +4,7 @@ type Action = { label:string; operation:string };
 type Packet = {attached:boolean|null;active:boolean|null;checked:string|null};
 type RecordRow = {id:string;name?:string;actions:Action[];values:unknown[];forwardFailed?:boolean;
   packet?:Packet;
+  bank?:{state:string;label:string};
   roaming?:{name:string;tooltip:string;stale:boolean}|null};
 type Column = {name:string;title:string};
 type Props = {
@@ -21,8 +22,8 @@ const tones:Record<string,string> = Object.fromEntries([
 function PacketStatus({attached,active,checked}:Packet) {
   return <div className="line-packet">
     <span className={'badge'+(attached?' good':'')}>GPRS {attached==null?'unknown':attached?'attached':'detached'}</span>
-    <span className={'badge'+(active?' good':'')} title={checked?'Last PDP check · '+checked:'No current PDP report'}>
-      PDP {active==null?'unknown':active?'active':'inactive'}
+    <span className={'badge'+(active&&attached!==false?' good':'')} title={checked?'Last PDP check · '+checked:'No current PDP report'}>
+      PDP {attached===false?'unavailable':active==null?'unknown':active?'active':'inactive'}
     </span>
   </div>;
 }
@@ -37,10 +38,14 @@ function Records({columns,rows,selection,format,statuses}:Props) {
       {columns.map((column,index)=>{
         const value=row.values[index], key=column.name;
         const cell=key==='pdp_addresses'?
-          row.packet?.active&&Array.isArray(value)&&value.length?
+          row.packet?.active&&row.packet.attached!==false&&Array.isArray(value)&&value.length?
             <div className="line-addresses">{value.map(ip=><code key={ip}>{ip}</code>)}
               {row.packet.checked&&<small>Checked · {row.packet.checked}</small>}</div>:'—':
           key==='enabled'?<span className={'badge '+(value?'good':'')}>{value?'Yes':'No'}</span>:
+          key==='gateway_sim_state'&&row.bank?<div className="line-packet">
+            <span className={'badge '+(tones[String(value)]||'')}>GoIP · {statuses[String(value)]||format(key,value)}</span>
+            <span className={'badge '+(tones[row.bank.state]||'')}>Slot · {row.bank.label}</span>
+          </div>:
           states.has(key)?<span className={'badge '+(tones[String(value)]||'')}>{statuses[String(value)]||format(key,value)}</span>:
           format(key,value);
         return <td key={key} title={typeof value==='string'?value:undefined}>

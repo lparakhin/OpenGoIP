@@ -1,5 +1,9 @@
 # Development progress
 
+## Keep device tunnels during upgrades and check GPRS after attachment
+
+DIST-05, SIM-04, SIM-06, SIM-07, COMP-P0-03/04, G1-01, SMS-01, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02. The [installer](../deploy/install-native.sh) can keep the active PPTP service running during an application upgrade. The portal shows both Remote SIM connections and separates unmatched endings from calls. The relay can observe a complete EF ICCID read without a new reset. [Schema 86](../goipcontrol/migrations/086_pdp_wait_for_attach.sql) permits one new packet service check after a confirmed attachment. See the [stage report](stage_reports/15_RESULT_EN.md#keep-device-tunnels-during-upgrades-and-check-gprs-after-attachment) for the field observations, evidence, local tests and limits. Live checks on a VPS and the two modems remain open.
+
 ## Recover an idle SIM Bank slot and reach the home ePDG
 
 SIM-04, SIM-06, SIM-07, INV-01, SSIM-07, UI-02 and COMP-P0-03/04. [Schema 85](../goipcontrol/migrations/085_slot_read_recovery.sql) limits recovery after an interrupted read to one fresh cycle on a new connection. [SIM Bank diagnostics](VOWIFI_EN.md#check-the-sim-identity-before-dns) distinguish reset and file response timeouts. The [IMS transport](../goipcore/ims/access.py) retransmits IKE_SA_INIT and checks the next address before authentication. The [stage report](stage_reports/15_RESULT_EN.md#recover-an-idle-sim-bank-slot-and-reach-the-home-epdg) records the two field traces, step18 source locations, local test commands and results. The cause of the delayed card responses and the UDP timeout remains open.

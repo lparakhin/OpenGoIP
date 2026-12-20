@@ -383,7 +383,7 @@ class PlainTcpPackets:
         except asyncio.IncompleteReadError as error:
             raise asyncio.IncompleteReadError(prefix + error.partial, size) from error
 
-    async def read(self, session, startup_identity, *, established=False, expecting_bank_atr, get_response_size=None):
+    async def read(self, session, startup_identity, *, established=False, expecting_bank_atr, get_response_size=None, complete_file=None):
         self.command = None
         self.bad_header = None
         first = await self.exact(1) if established or session is not None else b''
@@ -413,7 +413,8 @@ class PlainTcpPackets:
                 if self.command in (0, *wire.MODULE_TEXT_REPORTS):
                     bank_atr = command == 0 and role == wire.BANK and (not established or expecting_bank_atr())
                     read_size = get_response_size() if command == 0 and role == wire.BANK and get_response_size else None
-                    return header + await self.variable_body(session, command, bank_atr=bank_atr, read_size=read_size)
+                    return header + await self.variable_body(session, command, bank_atr=bank_atr, read_size=read_size,
+                                                             complete_file=complete_file)
                 size = wire.BANK_TEXT_LENGTHS.get(command, (0,))[0] if role == wire.BANK else 0
                 return header + await self.exact(size)
             except asyncio.IncompleteReadError as error:
@@ -475,7 +476,7 @@ class PlainTcpPackets:
         self.pending[:0] = following
         return bytes(body)
 
-    async def variable_body(self, session, command, *, bank_atr, read_size=None):
+    async def variable_body(self, session, command, *, bank_atr, read_size=None, complete_file=None):
         marker = struct.pack('<II', wire.DEVICE_MAGIC, session.wire_id)
         width = records.SIGNED_LENGTH
         card = command == 0
@@ -492,6 +493,10 @@ class PlainTcpPackets:
                     # Preserve the next header even if this A0 had no payload.
                     return self.take(index)
                 index = self.pending.find(marker, index + 1)
+            # For a validated Long Command pair, a complete T=0 file
+            # command or matching reply can leave without the receive gap.
+            if card and complete_file and self.pending and not incomplete_header and complete_file(self.pending):
+                return self.take(len(self.pending))
             room = limit + width - len(self.pending)
             if room <= 0:
                 raise ValueError('Plain TCP variable frame exceeds the compatibility limit')
@@ -639,7 +644,8 @@ class SimConnections:
                         if plaintext:
                             packet = await plaintext.read(admitted, startup_identity, established=established,
                                                           expecting_bank_atr=expecting_bank_atr,
-                                                          get_response_size=get_response_size)
+                                                          get_response_size=get_response_size,
+                                                          complete_file=partial(self.relay.complete_file_frame, relay_session))
                         elif admitted:
                             packet = await read_encrypted_packet(reader, admitted.cipher, established=True)
                         else:
@@ -768,8 +774,9 @@ class SimConnections:
             close_reason = native_sim_relay.TCP_PEER_RESET
         except (asyncio.IncompleteReadError, ConnectionError, ValueError, InvalidTag):
             pass
-        except Exception:
-            LOG.error('Remote SIM TCP registration processing failed')
+        except Exception as error:
+            close_reason = native_sim_relay.TCP_PROCESSING_ERROR
+            LOG.error('Remote SIM TCP registration processing failed (%s)', type(error).__name__)
         finally:
             writer.close()
             self.admission.remove(writer)

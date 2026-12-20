@@ -71,6 +71,12 @@ After an interrupted automatic read, a new authenticated TCP connection permits 
 
 **SIM Bank slots → Open** shows one validated ATR for the current connection. The source can be startup, a GoIP reset, a VoWiFi reset, automatic card identification or a slot restart. A11, A93, a new connection, removal or a conflicting identifier invalidates the previous answer. This slot value is separate from the ATR for a known inventory card. **Restart** requests one reset and a read. API clients can omit `read_identifiers` to request only a reset.
 
+## Read an ICCID on an assigned slot
+
+On the G610 and M26 Long Command profiles, the server can observe an existing T=0 read of EF ICCID. It waits for a valid ATR, a successful SELECT of `2FE2` and a successful ten-byte READ BINARY at offset zero. The gateway can use GET RESPONSE between these commands. The server sends no extra reset or file command. It discards incomplete data and requires the current assignment, reset, two live connections and a matching bank IMSI. A newer slot observation or a different known ICCID prevents the update.
+
+The connection log distinguishes a listener restart (`bank_slot_listener_restart`), a processing error (`sim_listener_processing_error`), a peer reset and an idle timeout. The restart time shows when the listener cleared the previous session. It cannot establish when the physical device disconnected.
+
 ## Bind a card through TCP
 
 Enroll each device with its base ID and SIM password. New Remote SIM endpoints use ordinary TCP 56012 by default. The gateway uses **Long Command** with this TCP profile. The server also accepts TCP with RC4 on 56212 if the device already uses a key. Select **Assign SIM** to save an assignment. You can select an eligible card while its bank slot is offline. An empty-slot report or a conflicting card identifier prevents a new assignment, edit, or retry. The relay waits for both authenticated TCP sessions and a matching report from the slot session before it sends card commands.

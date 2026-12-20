@@ -1039,6 +1039,43 @@ class GatewayRegistrationTests(PostgresCase):
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
 
+    def test_detached_search_waits_for_a_new_heartbeat_and_rechecks_once(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            url = f'/api/v1/lines/{line}/radio'
+            with Connection(self.settings) as db:
+                db.execute("INSERT INTO gateway_call_history (id,line_id,credential_generation,peer_ip,peer_port,"
+                           "direction,first_at,updated_at) VALUES('call',?,'test','127.0.0.1',17000,'incoming',"
+                           "clock_timestamp(),clock_timestamp())", (line,))
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_call_history SET ended_at=clock_timestamp() WHERE id='call'")
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 2,1\r\nOK')
+            detached = (b'AT+CGATT?', b'+CGATT: 0\r\nOK')
+            self.automatic_exchange(worker, peer, [detached, (b'AT+CGREG?', b'+CGREG: 0,2\r\nOK')])
+            self.assertTrue(admin.get(url).json()['pdp_defaults']['wait_for_attach'])
+            # A packet report during the first probe cannot authorize a second one.
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET packet_attached=TRUE,observed_at="
+                           "(SELECT wait_for_attach_since FROM line_pdp_defaults WHERE line_id=?) WHERE line_id=?",
+                           (line, line))
+            worker = NativeSms(self.settings, worker.key)
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            for seq, attached in ((72, 'N'), (73, 'Y'), (74, 'Y')):
+                packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                          f'gsm_status:LOGIN;CGATT:{attached};').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+                worker.receive(packet, peer)
+                if seq == 73:
+                    self.automatic_exchange(worker, peer, [detached, (b'AT+CGREG?', b'+CGREG: 0,4\r\nOK')])
+                    self.assertFalse(admin.get(url).json()['pdp_defaults']['wait_for_attach'])
+                worker.check_at = 0
+                self.assertEqual(worker.poll(), [])
+
     def test_pdp_m26_detached_roaming_requires_opt_in_and_attaches_only_once(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
@@ -2590,8 +2627,8 @@ class M26ProfileUpgradeTests(PostgresCase):
                        "VALUES(?,'b',1,true,true,'+CME ERROR 148')", (line,))
         migrate(self.settings)
         with Connection(self.settings) as db:
-            row = db.execute('SELECT roaming,recovery_apn,attached_since,recovery_used FROM line_pdp_defaults').fetchone()
-            self.assertEqual(row, dict(roaming=True, recovery_apn=None, attached_since=None, recovery_used=False))
+            row = db.execute('SELECT roaming,recovery_apn,attached_since,recovery_used,wait_for_attach_since FROM line_pdp_defaults').fetchone()
+            self.assertEqual(row, dict(roaming=True, recovery_apn=None, attached_since=None, recovery_used=False, wait_for_attach_since=None))
 
     def test_pdp_upgrade_64_starts_without_stale_addresses(self):
         migrate(self.settings, target=64)

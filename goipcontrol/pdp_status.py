@@ -25,7 +25,8 @@ def activation_current(db, run):
         'WHERE p.line_id=? AND p.session_id=? AND p.epoch=? AND (NOT ? OR g.packet_attached IS TRUE) '
         'AND (g.registration_since IS NULL OR p.started_at>=g.registration_since) '
         'AND (n.reset_at IS NULL OR p.started_at>=n.reset_at) AND (n.card_at IS NULL OR p.started_at>=n.card_at)',
-        (run.admission.line_id, run.session_id, run.epoch, run.pdp.recovery_apn is not None),
+        (run.admission.line_id, run.session_id, run.epoch,
+         run.pdp.recovery_apn is not None or run.pdp.resume_attached),
     ).fetchone() is not None
 
 

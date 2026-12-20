@@ -160,7 +160,7 @@ class NativeRadio:
         self.runs = {}
 
     def check_registration(self, db, admission, session_key, peer, profile, report, *, automatic, roaming,
-                           recovery_apn=None):
+                           recovery_apn=None, resume_attached=False):
         session = admitted_session(db, admission, session_key)
         if not session or len(admission.key) > 64:
             return None
@@ -168,6 +168,7 @@ class NativeRadio:
         if automatic:
             request = {'target': 'pdp', 'action': 'read'}
             pdp = packet_data.Exchange(request, automatic=True, roaming=roaming, recovery_apn=recovery_apn,
+                                       resume_attached=resume_attached,
                                        m26=profile == sms_profiles.GHSFVT_M26_BENCH,
                                        detached=report['line_packet_attached'] is False)
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
@@ -256,7 +257,7 @@ class NativeRadio:
         return (session is not None and session['epoch'] == run.epoch and
                 snapshot_matches(db, run.job_id) and dispatch_allowed(db, run.job_id))
 
-    def finalize(self, db, run, outcome, reason):
+    def finalize(self, db, run, outcome, reason, *, stopped=False):
         self.runs.pop(run.session_id, None)
         if run.pdp:
             if run.pdp.rejection and run.pdp.rejection not in reason:
@@ -269,7 +270,7 @@ class NativeRadio:
                 reason = f'{note} {reason}'
         if run.job_id is None:
             if run.pdp:
-                pdp_defaults.finish(db, run, reason)
+                pdp_defaults.finish(db, run, reason, stopped=stopped)
             else:
                 registration_poll.finish(db, run, outcome == 'succeeded' and run.registration_at is not None)
             return ()
@@ -461,7 +462,7 @@ class NativeRadio:
         if verb == b'STOP' and status == b'OK' and run.phase == 'closing':
             if run.pdp_interruption:
                 return self.recover_pdp(db, run)
-            return self.finalize(db, run, *run.outcome)
+            return self.finalize(db, run, *run.outcome, stopped=True)
         if verb == b'ATSTART' and status == b'OK' and run.phase == 'starting':
             return self.step(db, run)
         if verb == b'ERROR' and status == b'PasswordError' and run.phase != 'closing':

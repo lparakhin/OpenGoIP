@@ -115,6 +115,8 @@ Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-
 
 When the line is available, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). It then reads the BCCH lock state with `AT+GTBCCH?` on G610 or `AT+QLOCKF?` on M26. These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish.
 
+If the gateway reports **Not registered**, the portal pauses automatic reads when you open the line. Select **Read radio settings** to request the operator and supported BCCH settings. In **Packet data / GPRS**, select **Refresh** to request a packet report.
+
 **Registration denied** means the modem reported a current `+CREG` status of 3 for this assignment. The portal shows the observation time and the cause when the modem supplies one. A command error, a GSM logout or an unanswered card request alone cannot establish a network denial. After an operator query returns an error, the scheduled registration query can still provide this status.
 
 **Last SIM Bank timeout** shows administrators the most recent interruption on the assigned slot for 15 minutes. An outstanding TCP acknowledgment means the listener could not verify delivery before closure. Acknowledgment only confirms TCP delivery. Check the current SIM path for subsequent recovery. **Refresh APDU** also refreshes the line status.
@@ -162,9 +164,13 @@ In **GoIP lines**, **Cellular registration** shows voice registration, GPRS atta
 
 Open **GoIP lines**, select the line, and expand **Packet data / GPRS**. The same administrator, gateway profile and SIM checks apply. The gateway must confirm the assigned SIM. You can read packet settings before voice registration.
 
-The portal requests one report when you expand the section. **Refresh** requests another report. The time next to **Modem** identifies the last report. Checks of job progress on the server do not start periodic PDP queries.
+The portal requests one report when you expand the section unless the gateway reports **Not registered**. **Refresh** requests another report. The time next to **Modem** identifies the last report. Checks of job progress on the server do not start periodic PDP queries. **PDP unavailable** means the gateway reported GPRS detachment.
 
 #### Automatic IPv4 activation
+
+On a physical Remote SIM route, the worker waits for a gateway report at least 30 seconds after both voice registration and the first card response. An open call in the current call history also defers the check.
+
+If the modem reports `CGATT 0` with `CGREG 2` or `4` before any change, the worker waits for a new positive attachment report after the gateway acknowledges the end of the session. It can then check packet service once more during the same registration. This check cannot request attachment. Activation still requires a positive modem reply and the current roaming permissions. The separate recovery rule for a confirmed CME 148 still applies.
 
 **Auto-activate IPv4 on context 1** is on by default for the current SIM assignment. **Allow automatic activation while roaming** is off by default. Enabling it can incur roaming charges. A new SIM assignment starts with the default preferences. Turning off automatic activation leaves an active connection in place. Switching off context 1 also disables automatic activation. To restore it, select the checkbox again.
 

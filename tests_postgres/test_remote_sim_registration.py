@@ -1689,6 +1689,7 @@ class RemoteSimRegistrationTests(PostgresCase):
         with self.client() as client:
             headers = self.login(client)
             with Connection(self.settings) as db:
+                db.execute('UPDATE devices SET firmware=? WHERE id=?', (jobs.GHSFVT_BENCH_FIRMWARE, self.gateway))
                 db.execute("UPDATE devices SET model='SMBT32' WHERE id=?", (self.bank,))
 
             async def exercise(mode):
@@ -1755,6 +1756,32 @@ class RemoteSimRegistrationTests(PostgresCase):
                         bank_writer.write(encode(atr.encode()))
                         forwarded = encode(atr.relay(ID))
                         self.assertEqual(await module_reader.readexactly(len(forwarded)), forwarded)
+                        # The bank sent only A76. Observe the gateway's own EF ICCID read.
+                        for index, (request, response) in enumerate((
+                            ('a0 a4 00 00 02 2f e2', '9f 03'),
+                            ('a0 c0 00 00 03', 'c0 01 02 03 90 00'),
+                            ('a0 b0 00 00 0a', 'b0 98 21 43 65 87 09 21 43 65 f7 90 00'),
+                        ), 11):
+                            command = wire.SignedFrame.build(ID, 0, wire.MODULE, index, PASSWORD.encode(),
+                                                             bytes.fromhex(request))
+                            module_writer.write(encode(command.encode()))
+                            expected = encode(command.relay(bank_id))
+                            self.assertEqual(await bank_reader.readexactly(len(expected)), expected)
+                            answer = wire.SignedFrame.build(bank_id, 0, wire.BANK, index, PASSWORD.encode(),
+                                                            bytes.fromhex(response))
+                            bank_writer.write(encode(answer.encode()))
+                            expected = encode(answer.relay(ID))
+                            self.assertEqual(await module_reader.readexactly(len(expected)), expected)
+                        route = next(iter(connections.relay.routes.values()))
+                        await connections.relay.flush_card_diagnostics([route])
+                        with Connection(self.settings) as db:
+                            row = db.execute('SELECT slot_id,iccid FROM simbank_native_slots WHERE connection_id=?',
+                                             (route.bank.connection_id,)).fetchone()
+                            self.assertEqual(row['iccid'], '8912345678901234567')
+                        slot = client.get('/api/v1/slots/' + row['slot_id']).json()
+                        self.assertTrue(slot['slot_in_use'])
+                        self.assertFalse(slot['assignment_available'])
+                        self.assertEqual(slot['iccid'], row['iccid'])
                         events = client.get('/api/v1/device-connections').json()['items']
                         self.assertEqual({row['wire_id'] for row in events
                                           if row['reason'] == 'sim_assignment_reconnect'}, {ID, bank_id})
@@ -2577,6 +2604,14 @@ class RemoteSimRegistrationTests(PostgresCase):
                                      [('closed', reason), ('accepted', '')])
             slot = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items'][0]
             self.assertEqual(slot['remote_sim_status'], 'offline')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE simbank_native_slots SET connection_id='old' WHERE slot_id=?", (slot['id'],))
+            relay = native_sim_relay.NativeRelay(self.settings)
+            relay.close_previous_sessions()
+            relay.close_previous_sessions()
+            events = client.get('/api/v1/device-connections', params={'device_id': self.bank}).json()['items']
+            self.assertEqual([(item['wire_id'], item['count']) for item in events
+                              if item['reason'] == 'bank_slot_listener_restart'], [(101, 1)])
 
     def test_tcp_transport_timeout_does_not_finish_a_partial_card_frame(self):
         async def exercise():

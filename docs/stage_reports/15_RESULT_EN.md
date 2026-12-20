@@ -2,6 +2,32 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Keep device tunnels during upgrades and check GPRS after attachment
+
+DIST-05, SIM-04, SIM-06, SIM-07, COMP-P0-03/04, G1-01, SMS-01, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02.
+
+### Field evidence and limits
+
+The supplied CALL, CALL1, LINE32 and SIMBANK1 reports and the database extracts describe different times. The user confirmed that the gateway and bank use the built-in PPTP service. The following times use Moscow time on December 21.
+
+* The gateway call table contained three duration reports of zero seconds and one hangup. No row had a number, a direction, an opening report or a connection time. [GoIP firmware](../../research/firmware_analysis/results/g1_ata/annotated/00033c44_FUN_00033c44.c) can issue the duration event before the positive duration check. The [original SMS server](../../research/server_analysis/GoIP_Reverse_Analysis/results/goip_install-v1.30.1__goip_install__goip__inc__goipcron/functions/0804ab2d_do_record.c#L140-L162) applies that value to an existing call. The [history](../../goipcontrol/gateway_calls.py) keeps these events under **View reports**. A late matching start can still identify a real call.
+* LINE32 shows a second modem command during a PDP read. Around 00:11 the M26 and G610 reported CGREG 2 and 4 respectively, both with CGATT 0. Neither automatic check sent an activation command. The earlier GSM losses and gateway reset requests preceded the upgrade. Their cause remains unconfirmed.
+* The Remote SIM service started at 00:18:19. Both old routes closed at 00:18:41. One slot registered briefly at 00:18:43. All four sampled slots then had no TCP session. The gateway connections remained available and had 29 and 7 pending reset reports. This explains why the requests could not reach the cards. The logs do not establish why the bank failed to reconnect.
+
+### Changes
+
+* [Native installation](../../deploy/install-native.sh) stops the application workers and timers separately when PPTP and its dependencies match. A restart of the [ports service](../../deploy/native/opengoip-ports.service) can also stop the [PPTP service](../../deploy/native/opengoip-pptp.service). The installer skips both operations on this path. A restore, a policy change or a changed VPN installation uses the full stop. This does not change account revocation.
+* The [bank client](../../research/firmware_analysis/results/smb_sim/annotated/0000a7d8_FUN_0000a7d8.c) initiates the connection. [Scheduler 1.21](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805af3e_handle_msg.c) forwards the card exchange. The [listener](../../goipcontrol/remote_sim_listener.py) can forward complete T=0 file commands and matching replies on profiled plain TCP routes without the 20 ms receive gap. The [observer](../../goipcontrol/long_card.py) can fill a missing ICCID from the gateway's own read on a verified route. It sends no APDU. [GoIP lines and SIM Bank slots](../NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) show the connection and slot conditions separately. The log identifies stale bank sessions cleared on listener startup.
+* [Migration 086](../../goipcontrol/migrations/086_pdp_wait_for_attach.sql) starts with no pending checks. The [worker](../../goipcontrol/registration_poll.py) defers automatic probes on an active call and waits for 30 seconds of stable registration on a physical route. After a read with CGATT 0 and CGREG 2 or 4, a confirmed STOP and a later attachment report permit one new check. The [exchange](../../goipcore/packet_data.py) cannot send an attach command during that check. Existing roaming, APN, CME 148 recovery and uncertain write restrictions still apply. The portal pauses automatic radio reads during LOGOUT.
+
+### Local verification
+
+* `bash -n deploy/install-native.sh`, `python tools/check_dev.py` (347 application tests and 60 protocol checks) and `python tools/build_openapi.py --check` passed. The [installer tests](../../tests/test_device_networks.py) use temporary files and a simulated systemctl. [File exchange tests](../../tests/test_long_card.py) include incomplete data and incorrect file selection. [Packet data tests](../../tests/test_packet_data.py) cover both modem profiles.
+* PostgreSQL 17 tests use separate databases and `PYTHONPATH=tests_postgres:tests:.`. `python -m unittest -v test_gateway_registration` passed 64 checks. `python -m unittest -v test_gateway_calls test_telegram_sms test_foundation` passed 62 checks. The [socket tests](../../tests_postgres/test_remote_sim_registration.py) cover a gateway read with only A76 from the bank, byte preservation in both transports and a single close event after a listener restart. `python -m unittest -v test_remote_sim_registration test_slot_restart test_simbank test_physical_sim` passed 77 checks. The three targeted socket tests and `test_pptp` passed 22 checks.
+* `npm ci --prefer-offline --no-audit --no-fund`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. The Chromium test checks independent connection badges, manual radio reads during LOGOUT, unmatched reports and return to call history. `uv build --wheel` passed. The changed packaged files matched the checkout.
+
+Live verification still requires a normal upgrade with connected PPTP devices, bank registration after the worker switch, call reports and sustained GSM and PDP registration on both modem profiles. No VPS, modem, bank, operator or live chat was used for these tests.
+
 ## Recover an idle SIM Bank slot and reach the home ePDG
 
 SIM-04, SIM-06, SIM-07, INV-01, SSIM-07, UI-02 and COMP-P0-03/04.

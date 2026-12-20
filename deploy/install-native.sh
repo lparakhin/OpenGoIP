@@ -17,6 +17,7 @@ with_pptp=false
 device_network=
 backup=
 keys=
+keep_pptp=false
 
 fail() {
     printf '%s\n' "$*" >&2
@@ -49,6 +50,45 @@ acme_certificate_usable() {
     certificate_key=$(openssl x509 -in "$directory/fullchain.pem" -pubkey -noout 2>/dev/null) || return 1
     public_from_key=$(openssl pkey -in "$directory/privkey.pem" -passin pass: -pubout 2>/dev/null) || return 1
     [[ $certificate_key == "$public_from_key" ]]
+}
+
+# Compare the installed VPN and firewall before replacing any of their files.
+pptp_unchanged() {
+    local root=$1 name
+    local current=("$prefix"/current/lib/python*/site-packages)
+    local candidate=("$release"/lib/python*/site-packages)
+    [[ $with_pptp == true && ! $backup && ! $keys && $same_network == true ]] || return 1
+    [[ ${#current[@]} == 1 && ${#candidate[@]} == 1 ]] || return 1
+    [[ ${current[0]#*/lib/} == "${candidate[0]#*/lib/}" ]] || return 1
+    for name in goipcontrol/{__init__,pptp_server,pptp_ppp}.py goipcore/{__init__,pptp,pptp_crypto,remote}.py; do
+        cmp -s "$current/$name" "$candidate/$name" || return 1
+    done
+    cmp -s "$current"/cryptography-*.dist-info/RECORD "$candidate"/cryptography-*.dist-info/RECORD || return 1
+    for name in opengoip-pptp opengoip-ports; do
+        cmp -s "$native/$name" "$root/usr/local/libexec/$name" || return 1
+    done
+    for name in opengoip-ports.service opengoip-pptp{.service,-control.socket,-control@.service,-sync.timer}; do
+        cmp -s "$native/$name" "$root/etc/systemd/system/$name" || return 1
+    done
+    cmp -s "$native/opengoip-pptp.modules-load.conf" "$root/etc/modules-load.d/opengoip-pptp.conf" || return 1
+    cmp -s "$native/opengoip-pptp.tmpfiles.conf" "$root/etc/tmpfiles.d/opengoip-pptp.conf" || return 1
+    cmp -s "$config/pptp.env" <(printf 'GOIP_SERVER_IPV4=%s\n' "$server_ip") || return 1
+    systemctl is-active --quiet opengoip.target &&
+        systemctl is-active --quiet opengoip-ports.service &&
+        systemctl is-active --quiet opengoip-pptp.service
+}
+
+stop_application() {
+    if $keep_pptp && systemctl is-active --quiet opengoip-pptp.service; then
+        printf '%s\n' 'Keep the active PPTP server and its device tunnels during the update.'
+        # Stop the timers before their workers. PPTP is PartOf the target
+        # and Requires the ports unit. Do not stop either unit on this path.
+        systemctl stop opengoip-pptp-sync.timer opengoip-prune.timer
+        systemctl stop 'opengoip@*.service' opengoip-vowifi.service
+    else
+        keep_pptp=false
+        systemctl stop opengoip.target
+    fi
 }
 
 while (( $# )); do
@@ -122,6 +162,11 @@ SQL
 [[ $("${pg[@]}" -Atc "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname='opengoip'") == opengoip ]] ||
     fail 'The existing opengoip database has a different owner.'
 
+same_network=false
+if [[ -f $env_file ]] && grep -Fxq "GOIP_SERVER_IPV4=$server_ip" "$env_file" &&
+        grep -Fxq "GOIP_DEVICE_NETWORK=$networks" "$env_file"; then
+    same_network=true
+fi
 if [[ ! -e $env_file ]]; then
     cat > "$scratch/platform.env" <<ENV
 GOIP_DATABASE_URL=postgresql:///opengoip?user=opengoip
@@ -198,6 +243,7 @@ print(CURRENT_VERSION)
 PY
 )
 
+if pptp_unchanged ''; then keep_pptp=true; fi
 install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
 install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
 install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
@@ -319,7 +365,9 @@ if systemctl is-active --quiet opengoip.target; then
     stamp=$(date -u +%Y%m%dT%H%M%SZ)
     opengoip-admin postgres-backup create "$state/backups/$stamp"
     opengoip-admin postgres-backup verify "$state/backups/$stamp"
-    systemctl stop opengoip.target
+    stop_application
+else
+    keep_pptp=false
 fi
 if [[ $with_pptp == true ]]; then
     # Remove the obsolete copy of the account secrets from earlier versions.
@@ -383,7 +431,7 @@ PY
     esac
 fi
 
-systemctl restart opengoip-ports.service
+if ! $keep_pptp; then systemctl restart opengoip-ports.service; fi
 
 if [[ $with_pptp == true ]]; then
     pptp_preference=$(
@@ -406,6 +454,11 @@ fi
 systemctl enable opengoip-vowifi.service ||
     printf '%s\n' 'Warning: could not enable opengoip-vowifi.service.' >&2
 systemctl enable --now opengoip.target
+if $keep_pptp; then
+    systemctl start opengoip@{remote-sim-listen,gateway-listen,serve,provision-listen,telegram-forward}.service \
+        opengoip-pptp-sync.timer opengoip-prune.timer
+    systemctl start opengoip-vowifi.service || true
+fi
 systemctl is-active --quiet opengoip-vowifi.service ||
     printf '%s\n' 'Warning: the VoWiFi worker is inactive. Check journalctl -u opengoip-vowifi.service.' >&2
 

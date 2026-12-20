@@ -179,7 +179,7 @@ def write(db, settings, user, line_id, body, idem):
             elif validated['target'] == 'pdp' and validated['action'] == 'apply':
                 # An explicit change supersedes a pending automatic recovery,
                 # even if this command later has an unknown outcome.
-                db.execute('UPDATE line_pdp_defaults SET recovery_apn=NULL,attached_since=NULL WHERE line_id=?',
+                db.execute('UPDATE line_pdp_defaults SET recovery_apn=NULL,attached_since=NULL,wait_for_attach_since=NULL WHERE line_id=?',
                            (line_id,))
             response = {'job_id': ident}
         db.execute('INSERT INTO idempotency(actor_id,scope,idem,fingerprint,response) VALUES(?,?,?,?,?)',

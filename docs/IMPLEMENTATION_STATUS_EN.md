@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 86 adds [one check after GPRS attachment](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation). [Native upgrades](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation) preserve an unchanged active PPTP service. The portal separates gateway and slot connections and lists unmatched call endings separately. The relay can use [an existing ICCID read](REMOTE_SIM_REGISTRATION_EN.md#read-an-iccid-on-an-assigned-slot) on a busy slot. Local tests cover the changes. Live gateway and VPN checks remain open.
+
 Schema 85 permits one new [free-slot identification cycle](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot) after a TCP reconnect and a 30-second wait for reports. The [IMS worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) reports SIM Bank timeouts and can try another public ePDG address if the first exchange receives no response. Local checks use simulated peers. Hardware and operator acceptance remain open.
 
 Schema 84 restores registration checks after a confirmed SoftSIM reconnect without a reset. A [confirmed GPRS failure](GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148) can permit one extra IPv4 activation after two attachment reports. Verification with a physical gateway and the operator remains open.
