@@ -1,5 +1,9 @@
 # Development progress
 
+## Filter short losses of GSM registration in Telegram
+
+ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) waits 3 minutes for GSM registration, 2 minutes for GoIP connections and 30 seconds for SIM Banks and slots. A gap of more than 30 seconds between checks restarts pending timers. The [stage report](stage_reports/15_RESULT_EN.md#filter-short-losses-of-gsm-registration-in-telegram) records the observed reset times, replay, checks and limits of the field evidence.
+
 ## Restore confirmed IMS registrations automatically
 
 SIM-04, SIM-06, SIM-07, PCSC-01, SSIM-07 and UI-02. [Migration 077](../goipcontrol/migrations/077_vowifi_recovery.sql) keeps the recovery schedule and the attempt count for each assignment. The [worker](../goipcontrol/vowifi_worker.py) checks the source again and starts a fresh registration. The [recovery procedure](VOWIFI_EN.md#automatic-recovery-after-a-restart) describes the delays and stop conditions. The [stage report](stage_reports/15_RESULT_EN.md#restore-confirmed-ims-registrations-automatically) records the successful PostgreSQL, Chromium and offline checks, the commands and the remaining operator test.
@@ -100,7 +104,7 @@ SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. Schema 67 adds an [IMS log](VOWIFI_EN
 
 ## Telegram alerts for short GoIP outages
 
-ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) waits for 2 minutes of continuous loss on GoIP gateways, channels and GSM registration. SIM Banks and slots keep the 30-second delay. Short outages produce no alerts. A confirmed recovery closes an open incident immediately.
+ALERT-01 to ALERT-03, FWD-01 and TG-01. This change introduced a 2-minute delay for GoIP gateways, channels and GSM registration. The [current thresholds](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) include a separate delay for GSM. A confirmed recovery closes an open incident immediately.
 
 `python3 tools/check_dev.py`, 68 [integration and monitoring tests](stage_reports/15_RESULT_EN.md#telegram-alerts-for-short-goip-outages), `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. The tests used simulated Telegram messages. Live delivery remains unverified.
 

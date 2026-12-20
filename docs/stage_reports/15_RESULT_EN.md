@@ -2,6 +2,26 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Filter short losses of GSM registration in Telegram
+
+ALERT-01 to ALERT-03, FWD-01 and TG-01. The administrator supplied a screenshot and a query from revision `fbc66ca`. The three complete pairs on one channel had distinct incident IDs. Each label ended in GSM. The timestamp of **OFFLINE** is the sample that opened the incident after the delay. The screenshot also included an alert for another channel without a matching recovery in the image.
+
+| Gateway reset, Moscow time on 20 December | Bank response time | OFFLINE | RECOVERED | Time from reset to recovery |
+|---|---|---|---|---|
+| 15:05:37.179 | 1.591 s | 15:08:00 | 15:08:29 | 171.8 s |
+| 15:13:30.155 | 1.609 s | 15:15:48 | 15:16:15 | 164.8 s |
+| 15:21:22.591 | 1.591 s | 15:23:39 | 15:24:03 | 160.4 s |
+
+The [relay](../../goipcontrol/native_sim_relay.py) records `card_reset_relay` for a gateway reset request and `bank_reset_response_relay` for the bank response. The timestamps do not establish the reason for the resets or the exact start of GSM loss. The [monitor](../../goipcontrol/telegram_monitor.py) uses the registration state of the confirmed assignment. The new delay for GSM is 180 seconds. Connection and slot thresholds stay the same. A gap of more than 30 seconds between observations restarts pending timers. The monitor retains each open incident until recovery. The [portal](../../portal/app.js) and [operating guide](../INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show the three delays.
+
+* A replay used the old delay plus 29, 27 and 24 seconds to recovery. A second replay used the reset times as hypothetical start times. In each replay, the old threshold produced six notifications and the new threshold produced none.
+* `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_telegram_monitor test_telegram_sms test_external_integrations test_foundation` passed 73 tests with PostgreSQL 17 and a simulated Bot API. The [monitor tests](../../tests_postgres/test_telegram_monitor.py) cover short losses, threshold boundaries and existing incidents. The [delivery tests](../../tests_postgres/test_telegram_sms.py) check a service pause, SMS delivery and the order of recovery messages.
+* `python tools/check_dev.py` passed 324 application tests and 60 analysis tests. `python tools/build_openapi.py --check` passed. No database or API change is required.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the three thresholds in the Telegram form. The 390-pixel mobile view displayed the full message.
+* `python -m unittest test_telegram_monitor` passed all 13 tests after the second replay was added. The wheel from `uv build --offline --wheel` contained the same monitor, inventory and portal files as the checkout.
+
+The checks used local fixtures. Delivery timing on a live gateway and Telegram chat remains unverified.
+
 ## Restore confirmed IMS registrations automatically
 
 SIM-04, SIM-06, SIM-07, PCSC-01, SSIM-07 and UI-02. The administrator reported an interrupted line after a successful registration. The previous [worker](../../goipcontrol/vowifi_worker.py) accepted only queued or waiting lines. An expired session could stay in **Unknown** until an administrator intervened.
