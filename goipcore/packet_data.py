@@ -525,6 +525,14 @@ class Exchange:
                         self.rejection += f' {PDP_ERRORS[number]}.'
                 elif error:
                     self.rejection += f' {error}.'
+                if command.startswith('AT+CGACT=1,'):
+                    # Preserve the actual preflight, not a previous portal
+                    # snapshot. Do not copy APN values into job reasons.
+                    cid = 1 if self.automatic else self.request['cid']
+                    item = context(self.report, cid)
+                    self.rejection += f' Before activation · {self.service_detail()}.'
+                    if item and item['apn'] == '':
+                        self.rejection += ' The context used the network default APN.'
             self.results.clear()
             self.recheck = None
             if command == ATTACH_GPRS:

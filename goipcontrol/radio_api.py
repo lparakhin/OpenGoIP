@@ -116,6 +116,8 @@ def read(db, settings, user, line_id):
     if report.get('line_gsm_state') in ('registered', 'not_registered'):
         gateway = {'registration': report['line_gsm_state'], 'observed_at': report['line_observed_at'],
                    'operator_name': report['line_operator'] if report['line_gsm_state'] == 'registered' else None}
+        if report['line_packet_attached'] is not None:
+            gateway['packet_attached'] = report['line_packet_attached']
         if report['line_creg'] and report['line_creg']['fresh']:
             gateway['creg_stat'] = report['line_creg']['stat']
     return {'available': True, 'reason': None, 'operations': history, 'observed': observed,

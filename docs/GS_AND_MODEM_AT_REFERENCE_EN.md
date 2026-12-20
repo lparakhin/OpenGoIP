@@ -207,7 +207,9 @@ The worker checks the definition and state before a change. Before manual activa
 
 The worker sends `AT+CGACT=1,<cid>` or `AT+CGACT=0,<cid>` only for the selected context. It then reads the state again. If the modem still reports the previous state after `OK`, the worker can repeat the read once. Missing packets or a timeout cannot trigger a second write. No command starts a data call or routes traffic. An active context alone cannot prove Internet access.
 
-If the modem rejects a manual or automatic PDP context change, the worker reads packet registration and attachment again. The result identifies the command and shows the new values. A missing reply leaves the value unknown. `+CME ERROR 148` means an unspecified GPRS error. This code alone cannot identify an APN error or an operator restriction.
+If the modem rejects a manual or automatic PDP context change, the worker reads packet registration and attachment again. The result identifies the command and shows the new values. After a rejected activation, compare CGREG and CGATT before and after the command. The reason indicates when the context used the network default APN. It omits custom APN values. A missing reply leaves the value unknown. `+CME ERROR 148` means an unspecified GPRS error. This code alone cannot identify an APN error or an operator restriction.
+
+If a later gateway report changes the attachment state, the line dialog shows the gateway time and hides the earlier PDP controls and addresses. Select **Refresh** to read the current contexts. A positive CGATT alone cannot confirm an active context or a new IP address.
 
 If packets arrive out of order during a query, the worker waits up to three seconds for the missing packet within the command deadline. A gap during activation does not shorten the activation timeout. The portal identifies the affected step and command. When a later packet reveals a gap, it also shows the expected and received sequence numbers.
 

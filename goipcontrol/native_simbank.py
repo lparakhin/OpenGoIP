@@ -89,6 +89,7 @@ def newer_sequence(sequence, previous):
 def remember_startup_identity(identities, frame):
     if frame.command in (11, 93):
         identities.clear()
+        identities['card_initialization'] = True
     elif frame.command == 0 and card_diagnostics.valid_atr(frame.payload):
         identities['atr'] = frame.payload
         identities['atr_at'] = datetime.now(timezone.utc)
@@ -101,9 +102,10 @@ def remember_startup_identity(identities, frame):
                 identities.pop('atr', None)
                 identities.pop('atr_at', None)
                 other = 'iccid' if name == 'imsi' else 'imsi'
-                if other in identities:
-                    # Preserve its sequence fence across A1, just as on an established connection.
-                    identities[other] = None, identities[other][1]
+                # The SMBT32 uses one counter for both reports. Do not let a
+                # delayed packet from before the change complete the new pair.
+                other_seq = identities.get(other, (None, None))[1]
+                identities[other] = None, frame.sequence if newer_sequence(frame.sequence, other_seq) else other_seq
             identities[name] = value, frame.sequence
 
 
@@ -131,6 +133,17 @@ def observe_atr_before_registration(db, generation, identities):
     ).fetchone()
     if card:
         card_diagnostics.save_atr(db, card, identities['atr'], 'sim_bank')
+
+
+def replaced_after_interruption(db, slot, state, iccid):
+    """A positive ICCID change also identifies a new card after a silent reconnect."""
+    if not iccid or not state or state['identity_read'] not in ('reading', 'interrupted'):
+        return False
+    return db.execute(
+        "SELECT 1 FROM sims s JOIN slots p ON p.id=s.slot_id JOIN devices d ON d.id=p.device_id "
+        "WHERE p.id=? AND s.group_id IS NOT DISTINCT FROM d.group_id AND s.iccid<>'' AND s.iccid<>?",
+        (slot, iccid),
+    ).fetchone() is not None
 
 
 def record(db, entry, frame, peer, connection_id, established, startup_identities=None):
@@ -163,6 +176,15 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                 (slot, entry['generation'], *peer, connection_id, iccid, imsi, iccid_sequence, imsi_sequence,
                  identities.get('atr')),
             )
+            # A11/A93 and a startup ATR can precede A1. They start a new
+            # card cycle just as they do on an established connection. A1
+            # alone must never reissue an interrupted reset or APDU.
+            if (identities.get('card_initialization') or 'atr' in identities
+                    or replaced_after_interruption(db, slot, state, iccid)):
+                db.execute(
+                    "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL "
+                    "WHERE slot_id=? AND identity_read='interrupted'", (slot,),
+                )
             if 'atr' in identities:
                 card_diagnostics.save_slot_atr(db, slot, connection_id, identities['atr'], 'startup',
                                                identities.get('atr_at'))
@@ -199,20 +221,29 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
         if value:
             other = 'iccid' if name == 'imsi' else 'imsi'
             # A changed identity invalidates the other identifier until the bank reports it again.
-            changed = state[name] and state[name] != value
+            # A conflicting web status blocks assignment until a new
+            # native report. Never combine that report with the old pair.
+            replaced = name == 'iccid' and replaced_after_interruption(db, slot, state, value)
+            changed = (state[name] and state[name] != value) or db.execute(
+                'SELECT 1 FROM simbank_observations WHERE slot_id=? AND observed_at>=? '
+                'AND (iccid<>? OR imsi<>?)', (slot, state['observed_at'], state['iccid'], state['imsi']),
+            ).fetchone() is not None
             other_value = None if changed else state[other]
+            other_seq = state[other + '_sequence']
+            if changed and newer_sequence(frame.sequence, other_seq):
+                other_seq = frame.sequence
             startup_atr = None if changed else state['startup_atr']
             db.execute(
                 f"UPDATE simbank_native_slots SET presence='present',{name}=?,{name}_sequence=?,{other}=?,"
-                'startup_atr=?,observed_at=clock_timestamp() WHERE slot_id=?',
-                (value, frame.sequence, other_value, startup_atr, slot),
+                f'{other}_sequence=?,startup_atr=?,observed_at=clock_timestamp() WHERE slot_id=?',
+                (value, frame.sequence, other_value, other_seq, startup_atr, slot),
             )
             cards.reconcile_card(db, slot)
-            if other_value or changed:
+            if other_value or changed or replaced:
                 db.execute(
                     "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
                     "identity_due_at=clock_timestamp()+interval '30 seconds' "
-                    "WHERE slot_id=? AND identity_read IS DISTINCT FROM 'reading'", (slot,),
+                    "WHERE slot_id=? AND (identity_read IS DISTINCT FROM 'reading' OR ?)", (slot, changed or replaced),
                 )
             if startup_atr:
                 card_diagnostics.observe_bank_atr(db, slot, connection_id)

@@ -606,12 +606,23 @@ class GatewayRegistrationTests(PostgresCase):
             ] + contexts)
             reason = admin.get(url + '/radio').json()['pdp_defaults']['reason']
             self.assertIn('CME ERROR 148', reason)
+            self.assertIn('Before activation · CGREG 1, CGATT 1', reason)
+            self.assertIn('network default APN', reason)
             self.assertIn('CGREG 0, CGATT 0', reason)
             status = admin.get(url).json()
             self.assertIs(status['packet_attached'], False)
             self.assertFalse(status['pdp_addresses'])
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
+            heartbeat = (b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                         b'gsm_status:LOGIN;CGATT:Y;')
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, heartbeat, *peer))
+            worker.receive(heartbeat, peer)
+            self.assertIs(admin.get(url + '/radio').json()['gateway_report']['packet_attached'], True)
+            status = admin.get(url).json()
+            self.assertIs(status['packet_attached'], True)
+            self.assertIsNone(status['pdp_active'])
+            self.assertFalse(status['pdp_addresses'])
             read = exchange({'action': 'read'}, [offline, attached] + settings)['operations'][0]
             switch = dict(target='pdp', action='apply', cid=1, snapshot=read['id'], mode='activate')
             result = exchange(switch, settings + [attached, offline] * 2, 'failed')['operations'][0]

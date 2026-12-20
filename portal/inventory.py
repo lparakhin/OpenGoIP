@@ -206,16 +206,13 @@ def bank_slot_observations(db, user, slot_ids):
 
     rows = db.execute(
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
-        "COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,"
+        "o.iccid,o.imsi,"
         "physical.id AS physical_id,"
         "CASE WHEN ns.connection_id IS NOT NULL AND ns.generation=r.generation AND o.presence='present' "
         "AND o.power='on' THEN upper(encode(ns.slot_atr,'hex')) END AS slot_atr,"
         "ns.slot_atr_at,ns.slot_atr_source,ns.identity_read,ns.identity_note,ns.identity_read_at,"
-        "COALESCE(o.msisdn,NULLIF(c.phone,'')) AS phone,o.observed_at,"
+        "o.msisdn AS phone,o.observed_at,"
         f'{slot_report_source("o", "ns")} AS observation_source,'
-        "ARRAY_REMOVE(ARRAY[CASE WHEN o.iccid IS NULL AND c.iccid<>'' THEN 'iccid' END,"
-        "CASE WHEN o.imsi IS NULL AND c.imsi<>'' THEN 'imsi' END,"
-        "CASE WHEN c.phone<>'' AND o.msisdn IS NULL THEN 'phone' END],NULL) AS saved_identifiers,"
         "r.last_seen AS remote_sim_seen_at,"
         f'{slot_connection_status("r", "ns")} AS remote_sim_status,'
         "CASE WHEN o.presence='absent' OR o.power='off' THEN FALSE "
@@ -224,14 +221,11 @@ def bank_slot_observations(db, user, slot_ids):
         "AND NOT EXISTS (SELECT 1 FROM vowifi_lines v WHERE v.sim_id=a.id) "
         "END AS assignment_available "
         'FROM slots s JOIN devices d ON d.id=s.device_id '
-        'LEFT JOIN simbank_card_observations o ON o.slot_id=s.id '
+        'LEFT JOIN current_slot_reports o ON o.slot_id=s.id '
         'LEFT JOIN simbank_native_slots ns ON ns.slot_id=s.id '
         'LEFT JOIN remote_sim_credentials r ON r.device_id=s.device_id AND r.ordinal=s.ordinal AND r.role=1 '
         'LEFT JOIN sims physical ON physical.slot_id=s.id AND physical.group_id IS NOT DISTINCT FROM d.group_id '
         "AND o.presence='present' AND o.iccid=physical.iccid "
-        'LEFT JOIN sims c ON c.slot_id=s.id AND c.group_id IS NOT DISTINCT FROM d.group_id '
-        "AND o.presence='present' AND (o.iccid=c.iccid OR o.imsi=c.imsi) "
-        "AND NOT COALESCE(o.iccid<>NULLIF(c.iccid,''),FALSE) AND NOT COALESCE(o.imsi<>NULLIF(c.imsi,''),FALSE) "
         f'LEFT JOIN ({ASSIGNMENT_AVAILABILITY} AND p.id=ANY(?)) a ON a.slot_id=s.id '
         'WHERE s.id=ANY(?) AND d.enabled=1 '
         'AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL OR a.slot_id IS NOT NULL)', (slot_ids, slot_ids),
@@ -241,7 +235,7 @@ def bank_slot_observations(db, user, slot_ids):
     if user['role'] != 'viewer':
         histories = detected(db, [r['physical_id'] for r in rows if r['physical_id']])
         reads = bank_usim_reads(db, [r['physical_id'] for r in rows if r['physical_id']
-                                     and (not r['imsi'] or 'imsi' in r['saved_identifiers'])])
+                                     and not r['imsi']])
     values = {}
     for item in rows:
         slot_id = item.pop('slot_id')
@@ -251,14 +245,14 @@ def bank_slot_observations(db, user, slot_ids):
                 item.pop(key)
         else:
             item['slot_atr_at'] = item['slot_atr_at'].isoformat()
-        if user['role'] == 'viewer' or not item['identity_read'] or item['presence'] != 'present':
+        if (user['role'] == 'viewer' or not item['identity_read'] or item['presence'] != 'present'
+                or item['observation_source'] != 'remote_sim'):
             for key in ('identity_read', 'identity_note', 'identity_read_at'):
                 item.pop(key)
         else:
             item['identity_read_at'] = item['identity_read_at'].isoformat()
         if read := reads.get((physical_id, slot_id, item['iccid'])):
             item.update(imsi=read['imsi'], usim_read_at=read['last_seen'].isoformat())
-            item['saved_identifiers'] = [k for k in item['saved_identifiers'] if k != 'imsi']
         if imsis := histories.get(physical_id):
             item.update(multi_imsi=True, observed_imsis=imsis)
         for key in ('observed_at', 'remote_sim_seen_at'):
@@ -269,7 +263,9 @@ def bank_slot_observations(db, user, slot_ids):
             item.pop('iccid')
             item.pop('imsi')
             item.pop('phone')
-            item.pop('saved_identifiers')
+        else:
+            # Backwards compatibility. A slot never borrows a missing field from inventory.
+            item['saved_identifiers'] = []
         values[slot_id] = item
     return values
 
@@ -369,11 +365,13 @@ def inventory_status(db, user, collection, items):
         # IMSI. Never change the values used to authorize the card exchange.
         for item in items:
             slot = bank_slots.get(item.get('slot_id'))
-            if slot and slot.get('iccid') and slot['iccid'] == item['iccid']:
-                item['imsi'] = slot.get('imsi') or item['imsi']
+            if slot and slot['observation_source'] and 'iccid' in slot:
+                if not slot['iccid'] or slot['iccid'] != item['iccid']:
+                    histories.pop(item['id'], None)
+                for key in ('iccid', 'imsi', 'phone'):
+                    item[key] = slot[key] or ''
                 if 'usim_read_at' in slot:
                     item['usim_read_at'] = slot['usim_read_at']
-                item['phone'] = slot.get('phone') or item['phone']
         sim_identity(db, items)
         # A hidden gateway still reserves the SIM. Return its line ID only within the operator's scope.
         assignments = db.execute(

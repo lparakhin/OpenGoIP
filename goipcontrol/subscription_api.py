@@ -39,9 +39,10 @@ def visible_sims(db, user, params=None):
             values.append(params[name])
     extra = ''.join(' AND ' + clause for clause in filters)
     return db.execute(
-        'SELECT card.*,inv.bank_iccid,inv.bank_imsi '
+        'SELECT card.*,inv.bank_iccid,inv.bank_imsi,o.slot_id IS NOT NULL AS bank_reported '
         f'FROM (SELECT sims.* FROM sims WHERE ({condition}){extra}) card '
-        'JOIN current_sim_inventory inv ON inv.id=card.id ORDER BY card._row_order', values,
+        'JOIN current_sim_inventory inv ON inv.id=card.id '
+        'LEFT JOIN current_slot_reports o ON o.slot_id=card.slot_id ORDER BY card._row_order', values,
     ).fetchall()
 
 
@@ -175,9 +176,10 @@ def summarize(db, user, query, now):
         if search and search not in sim['label'].casefold():
             continue
         entry = summary_value(db,user,sim,now)
-        for field in ('iccid', 'imsi'):
-            if value := sim['bank_' + field]:
-                entry[field + '_suffix'] = value[-4:]
+        if sim['bank_reported']:
+            for field in ('iccid', 'imsi'):
+                value = sim['bank_' + field]
+                entry[field + '_suffix'] = value[-4:] if value else None
         if read := reads.get((sim['id'], sim['slot_id'], sim['bank_iccid'])):
             entry['imsi_suffix'] = read['imsi'][-4:]
         facts = {'source':entry['source'],'site_id':entry['network'].get('site_id'),'home':entry['network'].get('home'),

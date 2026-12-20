@@ -126,16 +126,18 @@ async def identify(reader, *, job_id=''):
     if not stamp:
         return 'failed', slot_restart.CHANGED
     atr = at = iccid = imsi = None
-    state, note = 'interrupted', 'Identification stopped. Check the slot before a restart.'
+    stage = 'slot reservation'
     try:
         if not reader.valid() or not reader.session.smbt32 or (
                 monotonic() - reader.session.last_received_at >= BANK_TCP_IDLE_SECONDS):
             raise Interrupted()
-        deadline = monotonic() + 22
+        stage = 'reset (ATR)'
         atr = await reader.exchange_reserved(None, require_t0=False)
         at = datetime.now(timezone.utc)
         require(0 in ATR.parse(atr).protocols, 'The card does not support T=0.')
-        iccid, imsi, note = await asyncio.to_thread(read_files, reader, deadline)
+        # Give the file reads their own budget after the bank finishes A50.
+        stage = 'file selection or read'
+        iccid, imsi, note = await asyncio.to_thread(read_files, reader, monotonic() + 22)
         if not reader.valid():
             raise Interrupted()
         state = 'confirmed' if imsi else 'failed'
@@ -143,7 +145,8 @@ async def identify(reader, *, job_id=''):
         state, note = 'failed', str(error)
     except (TimeoutError, Interrupted, ValueError, OSError):
         iccid = imsi = None
-        note = 'Card identification was interrupted. Check the slot before a restart.'
+        state = 'interrupted'
+        note = f'Card identification stopped during {stage}. Check the slot before a restart.'
     return await asyncio.to_thread(finish, relay, card, job_id, stamp, state, note, atr, at, iccid, imsi)
 
 

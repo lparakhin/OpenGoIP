@@ -50,6 +50,24 @@ class PhysicalSimCase(PostgresCase):
 
 
 class UpgradeTests(PhysicalSimCase):
+    def test_from_82_only_live_bank_reports_identify_a_slot(self):
+        migrate(self.settings, target=82)
+        self.report(1, A)
+        self.native(1, 1, startup={'imsi': (B, 2), 'iccid': (OTHER, 3)})
+        card = self.card()
+        self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+        self.assertEqual(self.db.execute('SELECT id FROM current_sim_inventory').fetchone()['id'], card['id'])
+        migrate(self.settings)
+        self.assertIsNone(self.db.execute('SELECT id FROM current_sim_inventory').fetchone())
+        self.assertEqual(self.card(), card)
+        self.db.execute("UPDATE remote_sim_credentials SET transport='udp' WHERE role=1")
+        self.assertEqual(self.db.execute('SELECT bank_iccid FROM current_sim_inventory').fetchone()['bank_iccid'], OTHER)
+        self.db.execute("UPDATE remote_sim_credentials SET last_seen=now()-interval '121 seconds' WHERE role=1")
+        self.assertIsNone(self.db.execute('SELECT id FROM current_sim_inventory').fetchone())
+        self.start = datetime.now(timezone.utc)
+        self.report(1, A)
+        self.assertEqual(self.db.execute('SELECT bank_iccid FROM current_sim_inventory').fetchone()['bank_iccid'], ICCID)
+
     def test_from_77_no_invented_slot_atr_and_clear_on_card_change(self):
         from portal.inventory import bank_slot_observations
         migrate(self.settings, target=77)
@@ -276,6 +294,57 @@ class PhysicalSimTests(PhysicalSimCase):
         self.assertIsNone(self.identities())
         self.assertEqual(self.card()['iccid'], OTHER)
 
+    def test_replacement_across_web_and_native_reports_never_borrows_a_number(self):
+        self.seed_user()
+        portal = self.enterContext(self.client())
+        self.login(portal)
+
+        def slot():
+            return portal.get('/api/v1/slots/slot').json()
+
+        self.native(1, 1, startup={'imsi': (A, 2), 'iccid': (ICCID, 3)})
+        first = self.card()
+        self.start = datetime.now(timezone.utc)
+        self.report(0, None, OTHER)
+        self.assertEqual((slot()['iccid'], slot()['imsi']), (OTHER, None))
+        self.native(76, 2, A)  # Delayed duplicate from the previous card.
+        self.assertIsNone(slot()['imsi'])
+        self.native(77, 6, OTHER)
+        self.native(76, 5, A)  # From before the new ICCID, but newer than the last A76.
+        self.assertIsNone(slot()['imsi'])
+        self.assertNotEqual(first['id'], self.card()['id'])
+        self.assertEqual(self.card()['imsi'], '')
+        self.native(76, 7, B)
+        self.assertEqual((slot()['iccid'], slot()['imsi']), (OTHER, B))
+        self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL WHERE connection_id='native-tcp'")
+        current = slot()
+        self.assertEqual((current['presence'], current['iccid'], current['imsi']), ('unknown', None, None))
+        self.assertEqual(portal.get('/api/v1/sims').json()['total'], 0)
+        self.assertEqual(portal.get('/api/v1/sims/summary').json()['counts']['total'], 0)
+        self.native(1, 8, startup={'imsi': (B, 9)})
+        current = slot()
+        self.assertEqual((current['iccid'], current['imsi']), (None, B))
+        self.assertEqual(portal.get('/api/v1/sims').json()['items'][0]['iccid'], '')
+        self.assertIsNone(portal.get('/api/v1/sims/summary').json()['items'][0]['iccid_suffix'])
+        self.assertNotIn(OTHER, telegram_inventory.status(self.db, self.start, 'slot 101'))
+
+    def test_new_iccid_after_reconnect_ends_only_the_previous_card_interruption(self):
+        self.native(1, 1, startup={'iccid': (ICCID, 2)})
+        for before_registration, old, new in ((True, ICCID, OTHER), (False, OTHER, ICCID)):
+            self.db.execute("UPDATE simbank_native_slots SET identity_read='reading',identity_read_at=now(),"
+                            "identity_note='Read in progress'")
+            self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+            self.native(1, 1, startup={'iccid': (old, 2)})
+            self.assertEqual(self.db.execute('SELECT identity_read FROM simbank_native_slots').fetchone()
+                             ['identity_read'], 'interrupted')
+            self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+            self.native(1, 1, startup={'iccid': (new, 2)} if before_registration else {})
+            if not before_registration:
+                self.native(77, 2, new)
+            self.assertIsNone(self.db.execute('SELECT identity_read FROM simbank_native_slots').fetchone()
+                              ['identity_read'])
+            self.assertEqual(self.card()['iccid'], new)
+
     def test_return_after_power_loss_waits_for_iccid_before_linking_a_new_imsi(self):
         self.native(1, 1, startup={'imsi': (A, 10), 'iccid': (ICCID, 11)})
         first = self.card()
@@ -296,9 +365,9 @@ class PhysicalSimTests(PhysicalSimCase):
         for seq, (command, value) in enumerate(((77, ICCID), (76, A), (76, B)), 1):
             frame = SimpleNamespace(command=command, sequence=seq, payload=value.encode())
             native_simbank.remember_startup_identity(reports, frame)
-        self.assertEqual(reports['iccid'], (None, 1))
+        self.assertEqual(reports['iccid'], (None, 3))
         self.native(1, 4, startup=reports)
-        self.native(77, 1, ICCID)
+        self.native(77, 2, ICCID)
         self.assertIsNone(self.db.execute('SELECT imsi FROM physical_sim_imsis').fetchone())
         self.native(77, 5, OTHER)
         self.assertEqual(self.db.execute('SELECT iccid,imsi FROM physical_sim_imsis').fetchall(),
@@ -331,10 +400,12 @@ class PhysicalSimTests(PhysicalSimCase):
         portal = self.enterContext(self.client())
         self.login(portal)
         slot = portal.get('/api/v1/slots/slot').json()
-        self.assertEqual((slot['imsi'], slot['saved_identifiers']), (saved, ['imsi']))
+        self.assertEqual((slot['imsi'], slot['saved_identifiers']), (None, []))
+        self.assertEqual(portal.get('/api/v1/sims/' + card['id']).json()['imsi'], '')
+        self.assertIsNone(portal.get('/api/v1/sims/summary').json()['items'][0]['imsi_suffix'])
+        self.assertNotIn(saved, telegram_inventory.status(self.db, self.start, 'slot 101'))
         at = self.start + timedelta(seconds=3)
         self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, A, at, 'usim'))
-        self.report(4, None)
         for path in ('slots/slot', 'slots/slot/card', 'sims/' + card['id']):
             result = portal.get('/api/v1/' + path).json()
             self.assertEqual(result['imsi'], A)
@@ -359,6 +430,8 @@ class PhysicalSimTests(PhysicalSimCase):
                 self.assertEqual(data.status_code, 200)
                 self.assertNotIn(A, data.text)
                 self.assertNotIn('usim_read_at', data.text)
+        self.report(4, None)
+        self.assertIsNone(portal.get('/api/v1/slots/slot').json()['imsi'])
         self.report(5, C)
         slot = portal.get('/api/v1/slots/slot').json()
         self.assertEqual(slot['imsi'], C)
@@ -384,7 +457,8 @@ class PhysicalSimTests(PhysicalSimCase):
             old = portal.get('/api/v1/slots/slot').json()
             self.assertIsNone(old['imsi'])
             self.assertNotIn('usim_read_at', old)
-            self.assertEqual(portal.get('/api/v1/slots/second').json()['imsi'], A)
+            # A prior direct read in slot 1 cannot fill a gap after a move.
+            self.assertIsNone(portal.get('/api/v1/slots/second').json()['imsi'])
             self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, B, at, 'gateway'))
             self.assertIsNone(portal.get('/api/v1/slots/second').json()['imsi'])
             self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, A, at + timedelta(seconds=2), 'usim'))

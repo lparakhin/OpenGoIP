@@ -219,6 +219,16 @@ def inventory(db, user, filters, domain, now):
     ordered_ids = [line['id'] for line in scope_records(db, user, 'lines') if line['device_id'] in gateways]
     contexts = network_store.line_contexts(db,ordered_ids)
     reports = binding_reports(db, ordered_ids)
+    # A disconnected bank cannot identify a live card, but the operator
+    # still needs the path and incidents for the assigned slot.
+    missing = [r['sim_id'] for r in reports.values() if r['binding_id'] in visible_bindings
+               and r['bank_slot_id'] and r['sim_id'] not in sims]
+    assigned_sources = {}
+    if missing:
+        predicate, args = visibility(db, user, 'sims')
+        assigned_sources = {r['id']: r['source_id'] for r in db.execute(
+            f'SELECT id,source_id FROM sims WHERE id=ANY(?) AND ({predicate})', (missing, *args),
+        )}
     for context in contexts.values():
         if context['binding_id'] and context['binding_id'] not in visible_bindings:
             context.update(sim_id=None, sim_alias=None, imsi=None, iccid=None, sim_group=None, binding_id=None,
@@ -240,6 +250,8 @@ def inventory(db, user, filters, domain, now):
         if gateway and context['desired_state'] == 'bound' and sim is None:
             sim = sims.get(gateway['sim_id'])
         provider = sources.get(sim['source_id']) if sim else None
+        if not sim and gateway and context['desired_state'] == 'bound':
+            provider = sources.get(assigned_sources.get(gateway['sim_id']))
         item = line_projection(context, observation, sim, provider, domain, current, gateway)
         available.append(item)
         if matches(item, {key: value for key, value in filters.items() if key in LINE_FILTERS}):

@@ -331,9 +331,16 @@ class PacketDataTests(unittest.TestCase):
             self.assertEqual(status, 'failed')
             self.assertIn('AT+CGACT', reason)
             self.assertIn('CME ERROR 148', reason)
+            self.assertIn('Before activation · CGREG 5, CGATT 1', reason)
+            self.assertIn('network default APN', reason)
             self.assertIn(expected, reason)
             self.assertNotEqual(report.get('packet_registration'), 5)
             self.assertIsNot(report.get('attached'), True)
+        custom = [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","example.private"']), self.off[1]]
+        _, (_, reason) = self.exchange(self.caps + custom + transition + self.visited + reject
+                                       + self.detached[::-1] + custom, automatic=True, roaming=True)
+        self.assertNotIn('example.private', reason)
+        self.assertNotIn('network default APN', reason)
         _, result = self.exchange(self.caps + self.off + transition + self.visited, automatic=True)
         self.assertIn('roaming is off', result[1])
 

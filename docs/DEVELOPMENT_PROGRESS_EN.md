@@ -1,5 +1,9 @@
 # Development progress
 
+## Current SIM Bank identifiers and line recovery
+
+SIM-04, SIM-06, SIM-07, SIMOV-01, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, TG-01 and UI-02. [Schema 83](../goipcontrol/migrations/083_current_slot_reports.sql) and the [slot view](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) use the latest bank reports. The relay restores confirmed SoftSIM assignments without C40. A newer attachment state invalidates the old PDP controls. The [stage report](stage_reports/15_RESULT_EN.md#current-sim-bank-identifiers-and-line-recovery) lists the Scheduler 1.21 evidence, regression checks and remaining field tests.
+
 ## Record incoming VoWiFi calls and wait for network release
 
 INV-01, ACT-11, FWD-01, FWD-06, TG-01, TG-02, TG-04, SEC-04 and UI-02. [Schema 82](../goipcontrol/migrations/082_ims_call_history.sql) adds [incoming VoWiFi calls](VOWIFI_EN.md#incoming-ims-calls) to the shared history. The [IMS worker](../goipcore/ims/incoming_calls.py) signals ringing until the network ends the call or the session closes. Enabled Telegram SMS chats receive one alert per incoming call. The [stage report](stage_reports/15_RESULT_EN.md#record-incoming-vowifi-calls-and-wait-for-network-release) lists the protocol evidence, commands and results. Local checks cover protected SIP, PostgreSQL, the Telegram simulator and Chromium. Tests with an operator and a live chat remain open.
