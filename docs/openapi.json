@@ -13462,6 +13462,9 @@
                           "generation": {
                             "type": "integer"
                           },
+                          "restart_pending": {
+                            "type": "boolean"
+                          },
                           "services": {
                             "type": "boolean"
                           },
@@ -13688,7 +13691,7 @@
       },
       "post": {
         "summary": "Manage a VoWiFi line or request IMS registration",
-        "description": "HTTPS administrators only. Use bind with sim_id to create a line, reserve the SIM and start IMS registration once the source and worker are ready. Release removes that line. Legacy assign only reserves a SIM on a named line. Use register to start it. Disconnect stops the local tunnel. Refresh the list to check the operator result.",
+        "description": "HTTPS administrators only. Use bind with sim_id to create a line, reserve the SIM and start IMS registration once the source and worker are ready. Release removes that line. Legacy assign only reserves a SIM on a named line. Use register to start it. Disconnect stops the local tunnel. Restart keeps the SIM and service mode and requests one new registration after the old owner stops. It can wait for the bank or worker. Refresh the list to check the operator result.",
         "responses": {
           "200": {
             "description": "Success",
@@ -13956,6 +13959,30 @@
                       "services": {
                         "type": "boolean",
                         "description": "Advertise SMS over IMS and MMTEL for this registration."
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "generation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "restart"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
                       }
                     },
                     "required": [
@@ -14376,6 +14403,519 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/vowifi-lines/{id}/details": {
+      "get": {
+        "summary": "Read the assigned SIM and active IMS registration",
+        "description": "HTTPS administrators only. The session is null without a current confirmed registration. The worker supplies the selected IMSI, tunnel addresses and negotiated SIP parameters. Reading details does not contact the card or operator.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    },
+                    "sim_id": {
+                      "type": "string",
+                      "description": "Internal inventory ID. An empty value is allowed only for an optional relationship.",
+                      "minLength": 1
+                    },
+                    "generation": {
+                      "type": "integer"
+                    },
+                    "state": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "minLength": 1
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "services": {
+                      "type": "boolean"
+                    },
+                    "restart_pending": {
+                      "type": "boolean"
+                    },
+                    "smsc": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 21
+                    },
+                    "sms_gateway": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 1024
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+                    },
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "worker": {
+                      "type": "boolean"
+                    },
+                    "source_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "bank_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "inventory_iccid": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "inventory_imsi": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "format": "date-time",
+                      "minLength": 1
+                    },
+                    "wire_id": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "ordinal": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "session": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "operator": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "imsi": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "minLength": 1
+                            },
+                            "iccid": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": ""
+                            },
+                            "plmn": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "minLength": 1
+                            },
+                            "domain": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "minLength": 1
+                            },
+                            "application": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": ""
+                            },
+                            "access": {
+                              "type": "object",
+                              "properties": {
+                                "epdg": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "epdg_ip": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "profile": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "ike_integrity": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "eap": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "esp": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "esp_integrity": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "ipv4": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "local_udp_port": {
+                                  "type": "integer"
+                                },
+                                "initial_group": {
+                                  "type": "integer"
+                                },
+                                "pcscf": {
+                                  "type": "array",
+                                  "maxItems": 16,
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 1024,
+                                    "description": ""
+                                  },
+                                  "minItems": 1,
+                                  "description": "The first address is the selected P-CSCF."
+                                },
+                                "dns": {
+                                  "type": "array",
+                                  "maxItems": 16,
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 1024,
+                                    "description": ""
+                                  }
+                                }
+                              },
+                              "required": []
+                            },
+                            "sip": {
+                              "type": "object",
+                              "properties": {
+                                "registered_at": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": "",
+                                  "format": "date-time"
+                                },
+                                "confirmed_at": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": "",
+                                  "format": "date-time"
+                                },
+                                "refresh_at": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": "",
+                                  "format": "date-time"
+                                },
+                                "expires_at": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": "",
+                                  "format": "date-time"
+                                },
+                                "notify_at": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "date-time"
+                                },
+                                "contact_until": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "date-time"
+                                },
+                                "register_code": {
+                                  "type": "integer"
+                                },
+                                "register_ms": {
+                                  "type": "integer"
+                                },
+                                "sequence": {
+                                  "type": "integer"
+                                },
+                                "lifetime": {
+                                  "type": "integer"
+                                },
+                                "contact_count": {
+                                  "type": "integer"
+                                },
+                                "client_port": {
+                                  "type": "integer"
+                                },
+                                "server_port": {
+                                  "type": "integer"
+                                },
+                                "proxy_client_port": {
+                                  "type": "integer"
+                                },
+                                "proxy_server_port": {
+                                  "type": "integer"
+                                },
+                                "subscribe_code": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "subscribe_seconds": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "register_transport": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "subscribe_transport": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "identity_source": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "ims_cipher": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": ""
+                                },
+                                "public_identity": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "identities": {
+                                  "type": "array",
+                                  "maxItems": 16,
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 1024,
+                                    "description": ""
+                                  }
+                                },
+                                "routes": {
+                                  "type": "array",
+                                  "maxItems": 16,
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 1024,
+                                    "description": ""
+                                  }
+                                },
+                                "contact_active": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": []
+                            }
+                          },
+                          "required": [
+                            "imsi",
+                            "plmn",
+                            "domain",
+                            "access",
+                            "sip"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sim_id",
+                    "state",
+                    "generation",
+                    "session",
+                    "checked_at"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/vowifi-lines/{id}/log": {

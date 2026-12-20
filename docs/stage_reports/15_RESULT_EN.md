@@ -2,6 +2,24 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Inspect and restart one VoWiFi line
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. In the supplied `ims-log-20261220T113948Z.txt`, the third profile completed registration. The protected REGISTER returned 200 with a lifetime of 13800 seconds. The selected public identity differed from the profile. SUBSCRIBE returned 200 and NOTIFY confirmed the contact. The last event precedes the screenshot of the interrupted line. The file cannot establish the cause of the interruption. The administrator also reported a successful USSD request and an incoming SMS on the previous build.
+
+[Migration 076](../../goipcontrol/migrations/076_vowifi_session.sql) stores one current session per assignment. The [worker](../../goipcontrol/vowifi_worker.py) publishes selected fields from [the tunnel](../../goipcore/ims/ike.py) and [the registrar](../../goipcore/ims/sip.py). The [administrator API](../../goipcontrol/vowifi.py) checks the worker lease and registration lifetime. The [detail view](../../portal/app.js) reads PostgreSQL. The report excludes raw packets, keys, authentication challenges and message bodies.
+
+An explicit restart keeps the SIM and service mode. The server invalidates the old generation and waits for the previous worker to stop or lose its lease. It also checks the assignment before it starts a new session. Pending operations cannot transfer to the new generation. A [database restore](../../goipcontrol/postgres_backup.py) cancels any restart.
+
+| Check | Result |
+|---|---|
+| `python tools/check_dev.py` | 324 application tests and 60 analysis tests passed. The [SIP tests](../../tests/test_ims_sip.py) cover identity selection, route filtering, refresh and NOTIFY correlation. |
+| `PYTHONPATH=tests_postgres:tests:. python -m unittest test_vowifi test_vowifi_bank test_foundation test_operations` | 85 tests passed with PostgreSQL 17. The [line tests](../../tests_postgres/test_vowifi.py) include upgrade from schema 75, HTTPS permissions, session expiry, an offline slot, service requests and restart after worker loss. |
+| `python -m unittest test_vowifi.Lines -k restart -k stale_session -k expired -k protected_tcp -k waiting_slot` | All 11 selected tests passed again after the timeout and administrator restart messages changed. |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | The [Chromium checks](../../tools/test_noc_browser.mjs) opened the waiting line, displayed a synthetic active report, checked the action buttons and opened the restart confirmation. The list and report fit the tested widths of 390 and 1366 pixels. |
+| `python tools/build_openapi.py --check`, `uv build --offline --wheel` | The contract has 163 paths and 212 operations. The wheel contains migration 076 and the updated IMS and portal files. |
+
+The new interface and restart procedure still need verification on a live operator network. All registration, card and service tests used local fixtures. The tests did not send operator traffic or restart any physical device.
+
 ## Show the last direct USIM read when the bank omits the IMSI
 
 SIM-04, SIM-06, SIM-07 and UI-02. The supplied slot screenshot marked the IMSI as **Saved in inventory**. In `ims-log-20261219T214918Z.txt`, the worker read EF_IMSI successfully. The ICCID matched the assignment, the IMSI differed and the bank had omitted the IMSI. A later database extract confirmed that the latest direct read for the same card identified MTS. The focused test `test_iccid_only_report_uses_direct_usim_read_without_changing_the_assignment` also passed with synthetic numbers for both networks and a check of the displayed home operator.

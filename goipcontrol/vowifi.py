@@ -1,8 +1,9 @@
 """Administrative virtual lines and atomic SIM binding with one IMS start request."""
 
-from datetime import UTC
+from datetime import UTC, datetime
 import json
 
+from goipcore.sim_identity import home_reference
 from portal.db import uid
 from portal.inventory import require_admin
 from portal.resources import APIError, audit
@@ -17,9 +18,11 @@ ROOT = '/api/v1/vowifi-lines'
 LOG_PAGE_SIZE = 100
 EXPIRED = """(lease_until<=clock_timestamp() OR
               (state='queued' AND updated_at<clock_timestamp()-interval '60 seconds'))"""
+QUEUE_TIMEOUT = 'The worker did not start registration within 60 seconds. Check the SIM source and worker.'
+LEASE_TIMEOUT = 'The line worker stopped reporting for 20 seconds. Check the operator session before restarting.'
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
 ACTIONS = {'bind': {'sim_id'}, 'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
-           'disconnect': set(), 'delete': set()}
+           'restart': set(), 'disconnect': set(), 'delete': set()}
 CARD = f"""
 SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discovered,
        COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
@@ -84,16 +87,53 @@ def ready_workers(db):
     return {r['kind'] for r in db.execute('SELECT kind FROM vowifi_workers WHERE available_until>clock_timestamp()')}
 
 
+def details(db, user, ident):
+    """Project one assignment in one statement. No SIM, SIP or gateway requests."""
+    require_admin(user)
+    line = db.execute(f"""
+        SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,
+               l.expired,l.restart_pending,l.ims_session,clock_timestamp() AS checked_at,s.label,s.phone,
+               s.iccid AS inventory_iccid,s.imsi AS inventory_imsi,d.name AS bank_name,sl.ordinal,c.wire_id,
+               COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
+               src.name AS source_name,card.available AND (card.kind<>'dbl_sim_bank' OR card.connection_id IS NOT NULL)
+                   AS available, EXISTS (SELECT 1 FROM vowifi_workers w WHERE w.kind=card.kind
+                                          AND w.available_until>clock_timestamp()) AS worker
+        FROM (SELECT *,{EXPIRED} AS expired FROM vowifi_lines WHERE id=?) l
+        JOIN ({CARD}) card ON card.id=l.sim_id
+        JOIN sims s ON s.id=l.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id
+        LEFT JOIN slots sl ON sl.id=s.slot_id LEFT JOIN devices d ON d.id=sl.device_id
+        LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1
+    """, (ident,)).fetchone()
+    if not line:
+        raise APIError(404, 'VoWiFi assignment not found.')
+    now = line['checked_at']
+    show_expiry(line)
+    session = line.pop('ims_session')
+    if line['state'] != 'registered':
+        session = None
+    if session:
+        sip = session['sip']
+        if datetime.fromisoformat(sip['expires_at']) <= now:
+            line.update(state='unknown', reason='The last confirmed IMS registration expired.')
+            session = None
+        else:
+            if sip['contact_until'] and datetime.fromisoformat(sip['contact_until']) <= now:
+                sip['contact_active'] = False
+            home = home_reference(session['imsi'], confirmed_plmn=session['plmn'])
+            session.update(operator=home.get('operator'), country=home.get('country'))
+    return dict(line, session=session, checked_at=log_time(now), updated_at=log_time(line['updated_at']))
+
+
 def log_snapshot(db, user, ident):
     require_admin(user)
-    row = db.execute(f"SELECT state,generation,reason,{EXPIRED} AS expired,"
+    row = db.execute(f"SELECT state,generation,reason,restart_pending,{EXPIRED} AS expired,"
                      "COALESCE((SELECT min(seq)-1 FROM vowifi_ims_events WHERE line_id=l.id),0) AS skipped,"
                      "COALESCE((SELECT max(seq) FROM vowifi_ims_events WHERE line_id=l.id),0) AS last_seq "
                      "FROM vowifi_lines l WHERE id=? AND sim_id IS NOT NULL", (ident,)).fetchone()
     if not row:
         raise APIError(404, 'VoWiFi assignment not found.')
-    if row.pop('expired'):
-        row.update(state='unknown', reason='Worker heartbeat expired. Check the operator session.')
+    show_expiry(row)
+    row.pop('restart_pending')
     if row['state'] not in ('failed', 'unknown'):
         row['reason'] = None
     return row
@@ -144,6 +184,16 @@ def log_text(settings, ident, snapshot):
             yield ''.join(f"{log_time(e['at'])} | {e['attempt']} | {e['stage']} | {e['detail']}\n" for e in batch)
 
 
+def show_expiry(line):
+    """Project the same transition that expire() commits before an administrator action."""
+    if line.pop('expired'):
+        line['generation'] += 1
+        if line['restart_pending']:
+            line.update(state='waiting', restart_pending=False, reason=None)
+        else:
+            line.update(state='unknown', reason=QUEUE_TIMEOUT if line['state'] == 'queued' else LEASE_TIMEOUT)
+
+
 def read(db, user):
     require_admin(user)
     workers = ready_workers(db)
@@ -152,16 +202,13 @@ def read(db, user):
                                            "UNION ALL " + CARD_SESSIONS)}
     lines = []
     # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
-    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,'
+    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,restart_pending,'
                            'binding_number IS NOT NULL AS automatic,'
                            f'{EXPIRED} AS expired FROM vowifi_lines '
                            "ORDER BY sim_id IS NULL,state='idle',binding_number,name,id"):
         card = cards.get(line['sim_id'], {})
         busy.add(line['sim_id'])
-        if line.pop('expired'):
-            # expire() fences the old worker before it evaluates the next mutation.
-            line['generation'] += 1
-            line.update(state='unknown', reason='Worker heartbeat expired. Check the operator session.')
+        show_expiry(line)
         kind = card.get('kind')
         ready = card.get('available') and (kind != 'dbl_sim_bank' or card['connection_id'])
         lines.append(dict(line, updated_at=line['updated_at'].isoformat(), label=card.get('label'),
@@ -186,9 +233,11 @@ def select_card(db, ident):
 
 
 def expire(db):
-    db.execute("UPDATE vowifi_lines SET state='unknown',reason='Session interrupted. Check before you register again.',"
+    db.execute("UPDATE vowifi_lines SET state=CASE WHEN restart_pending THEN 'waiting' ELSE 'unknown' END,"
+               "reason=CASE WHEN restart_pending THEN NULL WHEN state='queued' THEN ? ELSE ? END,"
+               "restart_pending=FALSE,"
                "owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),generation=generation+1 "
-               f"WHERE {EXPIRED}")
+               f"WHERE {EXPIRED}", (QUEUE_TIMEOUT, LEASE_TIMEOUT))
 
 
 def offline_slot_snapshot(card, fields):
@@ -199,31 +248,54 @@ def offline_slot_snapshot(card, fields):
 
 
 def matches_request(row, card):
-    if not card or not card['available'] or not row['card_snapshot']:
+    if not card or not row['card_snapshot']:
         return False
     snapshot = row['card_snapshot']
     if row['state'] == 'waiting' and card['kind'] == 'dbl_sim_bank' and snapshot.startswith('slot:'):
         fields = snapshot.split(':', 2)[1].split(',')
         return (set(fields) <= {'imsi', 'iccid', 'source_id'} and
                 bool({'imsi', 'iccid'}.intersection(fields)) and snapshot == offline_slot_snapshot(card, fields))
-    return snapshot == fingerprint(card)
+    return card['available'] and snapshot == fingerprint(card)
 
 
-def registration_request(db, sim, *, allow_wait=False):
+def bank_waiting_for_report(db, card):
+    """An offline bank can lose both fields until its first new identity report."""
+    if not (card and card['kind'] == 'dbl_sim_bank' and card['enabled'] and card['slot_generation']
+            and card['slot_id'] and not card['connection_id']):
+        return False
+    return bool(db.execute(
+        "SELECT 1 FROM slots sl JOIN devices d ON d.id=sl.device_id AND d.enabled=1 "
+        "JOIN sims s ON s.slot_id=sl.id AND s.group_id IS NOT DISTINCT FROM d.group_id "
+        "LEFT JOIN sim_sources src ON src.id=s.source_id "
+        "LEFT JOIN simbank_card_observations o ON o.slot_id=sl.id "
+        "WHERE sl.id=? AND s.id=? AND (s.source_id IS NULL OR (src.device_id=d.id AND src.enabled=1)) "
+        "AND o.presence IS DISTINCT FROM 'absent' AND o.power IS DISTINCT FROM 'off' "
+        "AND o.iccid IS NULL AND o.imsi IS NULL", (card['slot_id'], card['id']),
+    ).fetchone())
+
+
+def registration_request(db, sim, *, allow_wait=False, restart=False):
     card = registration_card(db, sim)
-    if not card or not card['available'] or card['kind'] not in KINDS:
+    if not card or card['kind'] not in KINDS:
         raise APIError(409, 'Check the SIM source before registration.')
     if not (card['imsi'] or card['iccid']):
         raise APIError(409, 'Identify the SIM before registration.')
     if card['kind'] == 'pcsc_reader' and not card['agent']:
         raise APIError(409, 'Identify the current PC/SC card on the connected agent first.')
+    if not card['available'] and not (restart and bank_waiting_for_report(db, card)):
+        if restart and card['kind'] == 'dbl_sim_bank':
+            raise APIError(409, 'Check the bank, slot power and card identifiers in SIM Bank slots before restarting.')
+        raise APIError(409, 'Check the SIM source before registration.')
     offline = card['kind'] == 'dbl_sim_bank' and not card['connection_id']
+    if card['kind'] == 'dbl_sim_bank' and (restart or (offline and allow_wait)):
+        if restart and not card['slot_generation']:
+            raise APIError(409, 'Configure Remote SIM for this slot before restarting the line.')
+        # Closing a bank channel can change the TCP connection. Pin the slot and card instead.
+        fields = [key for key in ('imsi', 'iccid', 'source_id') if card[key]]
+        return 'waiting', offline_slot_snapshot(card, fields)
     if offline or card['kind'] not in ready_workers(db):
         if not allow_wait:
             raise APIError(409, 'Connect the assigned bank slot first.' if offline else 'Check the SIM and the VoWiFi worker.')
-        if offline:
-            fields = [key for key in ('imsi', 'iccid', 'source_id') if card[key]]
-            return 'waiting', offline_slot_snapshot(card, fields)
         return 'waiting', fingerprint(card)
     return 'queued', fingerprint(card)
 
@@ -271,7 +343,13 @@ def change(db, body):
         # The worker takes this same lock before it claims a pending line.
         db.execute('DELETE FROM vowifi_lines WHERE id=?', (ident,))
         return ident
-    if action == 'disconnect':
+    if action == 'restart':
+        if not sim or line['restart_pending']:
+            raise APIError(409, 'Check the assignment and any pending restart.')
+        state, snapshot = registration_request(db, sim, allow_wait=True, restart=True)
+        if line['owner']:
+            state = 'stopping'
+    elif action == 'disconnect':
         if line['owner']:
             state = 'stopping'
         elif not pending:
@@ -294,9 +372,11 @@ def change(db, body):
         sim = None
     elif action == 'register':
         state, snapshot = registration_request(db, sim)
-    db.execute('UPDATE vowifi_lines SET sim_id=?,state=?,generation=generation+1,reason=NULL,'
+    restart_pending = action == 'restart' and state == 'stopping'
+    db.execute('UPDATE vowifi_lines SET sim_id=?,state=?,generation=generation+1,reason=?,restart_pending=?,'
                'card_snapshot=?,updated_at=clock_timestamp() WHERE id=?',
-               (sim, state, snapshot, ident))
+               (sim, state, 'Stopping the current session before restart.' if restart_pending else None,
+                restart_pending, snapshot, ident))
     return ident
 
 

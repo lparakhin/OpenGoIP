@@ -1,6 +1,7 @@
 """SIP REGISTER, 3GPP IPsec transport and registration events over IPv4."""
 
 import base64
+from datetime import UTC, datetime, timedelta
 import hashlib
 from secrets import randbelow, token_hex
 import re
@@ -193,20 +194,48 @@ class Security:
         self.inbound = {spi: Esp(spi, key, integrity, 'sha1') for spi in (self.spi_s, self.spi_c)}
 
 
-def associated_identity(values):
-    """Step18 uses the first SIP public identity in P-Associated-URI order."""
+def header_addresses(values):
     for value in values:
         for item in parse_http_list(value):
             # Keep URI parameters inside the brackets. Drop display names and header parameters.
             address = re.fullmatch(r'[^<>]*<([^<>]+)>(?:\s*;.*)?', item)
-            uri = address[1] if address else item
-            # This value goes into a request line. Do not copy passwords, headers or control bytes.
-            if len(uri) > 1024 or re.search(r'%(?:[01]|7f|(?![0-9a-f]{2}))', uri, re.I):
-                continue
-            if re.fullmatch(r"sip:[a-z0-9._!~*'()+%&=;$/-]+@(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])"
-                            r"(?::[0-9]{1,5})?(?:;[a-z0-9._!~*'()+%&=$:/\[\]-]+)*", uri, re.ASCII | re.I):
-                return uri
+            yield address[1] if address else item
+
+
+def associated_identity(values):
+    """Step18 uses the first SIP public identity in P-Associated-URI order."""
+    for uri in header_addresses(values):
+        # This value goes into a request line. Do not copy passwords, headers or control bytes.
+        if len(uri) > 1024 or re.search(r'%(?:[01]|7f|(?![0-9a-f]{2}))', uri, re.I):
+            continue
+        if re.fullmatch(r"sip:[a-z0-9._!~*'()+%&=;$/-]+@(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])"
+                        r"(?::[0-9]{1,5})?(?:;[a-z0-9._!~*'()+%&=$:/\[\]-]+)*", uri, re.ASCII | re.I):
+            return uri
     return None
+
+
+def display_addresses(values, *, routes=False):
+    """Expose public SIP/TEL identities or route hosts only. Drop opaque routing tokens and parameters."""
+    result = []
+    for uri in header_addresses(values):
+        if len(uri) > 1024 or '?' in uri:
+            continue
+        if routes:
+            match = re.fullmatch(r'sips?:(?:[^@<> ]+@)?([a-z0-9.-]+|\[[0-9a-f:.]+\])(:[0-9]{1,5})?(?:;[^@]*)?',
+                                 uri, re.I | re.ASCII)
+            if not match:
+                continue
+            value = match[1] + (match[2] or '')
+        else:
+            value = uri.split(';', 1)[0]
+            if not re.fullmatch(r'(?:tel:\+?[0-9]{1,20}|sips?:[\w.+~-]+@(?:[\w.-]+|\[[0-9a-f:.]+\])(?::[0-9]{1,5})?)',
+                                value, re.I | re.ASCII):
+                continue
+        if routes or value not in result:
+            result.append(value)
+        if len(result) == 16:
+            break
+    return result
 
 
 def accepted_lifetime(headers, endpoint):
@@ -290,6 +319,8 @@ class Registrar:
         self.flow = None
         self.server_flow = None
         self.services = None
+        # Only these presentation fields can leave the registrar for the line detail view.
+        self.details = {}
 
     def send(self, data, secure):
         s = self.security
@@ -359,6 +390,9 @@ class Registrar:
             if not result:
                 self.trace.event('timeout')
                 raise ProtocolError('No response to SIP REGISTER. Check the operator session.')
+            if result[0] == 200 and secure:
+                self.details.update(register_transport='TCP' if tcp else 'UDP',
+                                    register_ms=round((monotonic() - tx.started) * 1000))
             return result
         finally:
             tx.log.finish(monotonic() - tx.started, tx.final)
@@ -439,8 +473,10 @@ class Registrar:
             if code >= 200:
                 self.subscription = None
                 self.trace.subscription(code)
+                self.details.update(subscribe_code=code, subscribe_seconds=seconds(headers, 'expires'))
                 if code not in (200, 202):
                     self.ready = False
+                    self.details.update(contact_active=False, contact_until=None)
                     self.event_tag = None
             return
         if not tx:
@@ -560,6 +596,21 @@ class Registrar:
         self.route = reply.get('service-route', self.route)
         if 'p-associated-uri' in reply:
             self.associated = associated_identity(reply['p-associated-uri'])
+            self.details['identities'] = display_addresses(reply['p-associated-uri'])
+        now = datetime.now(UTC)
+        self.details.setdefault('registered_at', now.isoformat())
+        self.details.update(
+            register_code=code, sequence=self.sequence, lifetime=lifetime, confirmed_at=now.isoformat(),
+            expires_at=(now + timedelta(seconds=lifetime)).isoformat(),
+            refresh_at=(now + timedelta(seconds=lifetime - (self.expires - self.refresh))).isoformat(),
+            contact_count=len([s for value in reply.get('contact', []) for s in parse_http_list(value)]),
+            routes=display_addresses(self.route, routes=True),
+            client_port=self.security.client, server_port=self.security.server,
+            proxy_client_port=self.security.pc, proxy_server_port=self.security.ps,
+            ims_cipher='AES-CBC' if self.security.aes else 'NULL',
+            public_identity=(display_addresses([self.associated or p.impu]) or [None])[0],
+            identity_source='P-Associated-URI' if self.associated else 'SIM profile',
+        )
         self.subscribe()
 
     def subscribe(self):
@@ -580,6 +631,8 @@ class Registrar:
         first = self.route[0].split(',', 1)[0] if self.route else ''
         tcp = len(data) > 1300 or bool(re.search(r';transport=tcp(?:;|>|$)', first, re.I))
         self.subscription = branch, tcp
+        self.details.update(subscribe_transport='TCP' if tcp else 'UDP', subscribe_code=None,
+                            subscribe_seconds=None, contact_active=False, contact_until=None, notify_at=None)
         if tcp:
             self.send_tcp(data.replace(b'Via: SIP/2.0/UDP ', b'Via: SIP/2.0/TCP ', 1))
         else:
@@ -625,6 +678,8 @@ class Registrar:
     def update_event(self, headers, body):
         sub = get(headers, 'subscription-state', '')
         self.ready = False
+        now = datetime.now(UTC)
+        self.details.update(contact_active=False, contact_until=None, notify_at=now.isoformat())
         if not sub.startswith('active') or not body or b'<!' in body or b'\0' in body:
             return
         try:
@@ -641,6 +696,9 @@ class Registrar:
                         self.registered = False
                     expires = re.search(r';expires=(\d+)', sub)
                     self.event_until = min(self.expires, monotonic()+int(expires[1])) if expires else self.expires
+                    if self.ready:
+                        remaining = max(0, self.event_until - monotonic())
+                        self.details.update(contact_active=True, contact_until=(now + timedelta(seconds=remaining)).isoformat())
 
     def disconnect(self):
         if self.registered and monotonic() < self.expires:

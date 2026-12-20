@@ -244,6 +244,50 @@ try {
   await page.locator('tr').filter({hasText:'VoWiFi line 1'}).getByText('Waiting',{exact:true}).waitFor();
   assert.equal(await page.locator('[data-wifi="create"],[data-wifi="assign"],[data-wifi="register"],[data-wifi="release"]').count(),0);
   await capture('vowifi');
+  assert.ok(await page.locator('[data-wifi="restart"]').isEnabled());
+  for(const width of [390,1366]){
+    await page.setViewportSize({width,height:768});
+    assert.ok(await page.locator('.ims-lines').evaluate(t=>t.parentElement.scrollWidth<=t.parentElement.clientWidth+1));
+    assert.ok(await page.locator('.ims-lines .head-actions').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    if(width===390)await capture('vowifi-mobile');
+  }
+  await page.getByRole('button',{name:'Open',exact:true}).click();
+  const wifiDetail=page.locator('.ims-line');
+  await wifiDetail.getByText('IMS worker',{exact:true}).waitFor();
+  await wifiDetail.getByText(/Waiting for/).first().waitFor();
+  const detailPath='**/api/v1/vowifi-lines/*/details';
+  await page.route(detailPath,async route=>{
+    const response=await route.fetch(),json=await response.json();
+    const now=Date.parse(json.checked_at),after=n=>new Date(now+n*1000).toISOString();
+    Object.assign(json,{state:'registered',worker:true,available:true,services:true,
+      session:{imsi:'001010000000001',application:'USIM',domain:'ims.example.test',country:'Test',operator:'Fixture',plmn:'00101',
+        access:{epdg:'epdg.epc.mnc001.mcc001.pub.3gppnetwork.org',epdg_ip:'192.0.2.10',profile:'epcNoCert',
+          ipv4:'192.0.2.20',pcscf:['192.0.2.30'],dns:['192.0.2.40'],local_udp_port:4500,
+          eap:'EAP-AKA',initial_group:14,ike_integrity:'SHA-256',esp:'AES-CBC-256',esp_integrity:'SHA-256'},
+        sip:{public_identity:'sip:+15550123@ims.example.test',identity_source:'P-Associated-URI',
+          identities:['tel:+15550123','sip:+15550123@ims.example.test'],routes:['proxy.example.test'],
+          register_code:200,register_transport:'TCP',register_ms:410,registered_at:after(-60),
+          confirmed_at:after(-60),refresh_at:after(10800),expires_at:after(13740),lifetime:13800,
+          contact_count:1,subscribe_code:200,subscribe_transport:'UDP',subscribe_seconds:600000,
+          notify_at:after(-59),contact_active:true,contact_until:after(13740),sequence:2,
+          client_port:5001,server_port:5002,proxy_client_port:6001,proxy_server_port:6002,ims_cipher:'NULL'}}});
+    await route.fulfill({response,json});
+  });
+  await wifiDetail.getByRole('button',{name:'Refresh'}).click();
+  for(const field of ['Contact active','192.0.2.20','3h 50m · 13800 s','SIP 200 · TCP · 410 ms',
+    'sip:+15550123@ims.example.test','proxy.example.test','epcNoCert']){
+    await wifiDetail.getByText(field,{exact:true}).first().waitFor();
+  }
+  await capture('vowifi-card');
+  await page.setViewportSize({width:390,height:740});
+  assert.ok(await wifiDetail.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  await capture('vowifi-card-mobile');
+  await page.setViewportSize({width:1366,height:768});
+  await wifiDetail.getByRole('button',{name:'Restart'}).click();
+  await page.unroute(detailPath);
+  const restartForm=page.locator('#wifi-form');
+  await restartForm.getByRole('button',{name:'Restart VoWiFi line'}).waitFor();
+  await restartForm.getByRole('button',{name:'Cancel'}).click();
   await page.route('**/api/v1/vowifi-lines/*/log',route=>route.fulfill({
     json:{state:'waiting',first:0,last:0,total:0,items:[]}}),{times:1});
   await page.getByRole('button',{name:'IMS Log'}).click();

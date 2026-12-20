@@ -156,6 +156,8 @@ def pause_restored_access(db, version):
         db.execute('DELETE FROM line_pdp_status')
     if version >= 64:
         db.execute('DELETE FROM vowifi_workers')
+        if version >= 76:
+            db.execute("UPDATE vowifi_lines SET restart_pending=FALSE WHERE restart_pending")
         db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,card_snapshot=NULL,state='unknown',"
                    "generation=generation+1,reason='Database restored. Check the operator session.',"
                    "updated_at=clock_timestamp() WHERE owner IS NOT NULL OR state IN ('queued','waiting')")

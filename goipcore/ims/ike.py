@@ -407,19 +407,26 @@ def verify_gateway(items, signed, host, ca_dir=None, trace=None):
         raise ProtocolError('Unsupported ePDG authentication method.')
 
 
-def address(config, tag):
+def configuration_addresses(config):
+    """Keep only assigned IPv4, P-CSCF and resolver addresses from the authenticated CP."""
     require(config[:1] == b'\2')
+    values = {1: [], 3: [], 20: []}
     rest = config[4:]
     while rest:
-        require(len(rest) >= 4)
+        # The previous reader stopped at the first required pair. Optional display
+        # fields after it must not make an otherwise working tunnel fail.
+        if len(rest) < 4 or 4 + int.from_bytes(rest[2:4]) > len(rest):
+            require(values[1] and values[20])
+            break
         number, size = unpack_from('!HH', rest)
-        require(4 + size <= len(rest))
-        if number == tag and size == 4:
+        if number in values and size == 4:
             ip = IPv4Address(rest[4:8])
-            if not (ip.is_multicast or ip.is_unspecified or ip.is_loopback):
-                return ip
+            if not (ip.is_multicast or ip.is_unspecified or ip.is_loopback) and len(values[number]) < 16:
+                if ip not in values[number]:
+                    values[number].append(ip)
         rest = rest[4+size:]
-    raise ProtocolError('The ePDG did not supply an IPv4 address and P-CSCF.')
+    require(values[1] and values[20], 'The ePDG did not supply an IPv4 address and P-CSCF.')
+    return values
 
 
 def allows(selector, ip):
@@ -528,6 +535,7 @@ class Ike:
             cookie = challenge
         require(self.response[8:16] != bytes(8))
         _, suite = selected(one(parsed, SA), group=ke.group)
+        self.initial_group = ke.group
         self.trace.ike_suite(suite, ke.group)
         nr = one(parsed, NONCE)
         require(16 <= len(nr) <= 256)
@@ -645,14 +653,23 @@ class Ike:
         self.trace.event('auth_ok' if verified else 'auth_failed')
         require(verified, 'The final ePDG authentication failed.')
         outgoing, suite = selected(one(reply, SA), child=True)
-        config = one(reply, CP)
-        local, proxy = address(config, 1), address(config, 20)
+        config = configuration_addresses(one(reply, CP))
+        local, proxy = config[1][0], config[20][0]
         allows(one(reply, TSI), local)
         allows(one(reply, TSR), proxy)
         self.probe_at = monotonic() + 60
         self.esp_suite = suite
         self.selectors = one(reply, TSR), one(reply, TSI)  # Order for an ePDG-initiated exchange.
         self.packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite))
+        self.access_info = {
+            'epdg': profile.host, 'epdg_ip': self.link.remote[0], 'local_udp_port': self.link.local[1],
+            'profile': variant.name, 'initial_group': self.initial_group,
+            'ike_integrity': 'SHA-256' if self.keys.suite[2] == 12 else 'SHA-1',
+            'eap': "EAP-AKA'" if peer.method == 50 else 'EAP-AKA',
+            'esp': f"AES-{'GCM' if suite[0] == 20 else 'CBC'}-{suite[1]}",
+            'esp_integrity': {0: 'AEAD', 12: 'HMAC-SHA-256-128', 2: 'HMAC-SHA-1-96'}[suite[2]],
+            'ipv4': str(local), 'pcscf': [str(ip) for ip in config[20]], 'dns': [str(ip) for ip in config[3]],
+        }
         self.trace.tunnel(suite, local, proxy)
         return self.packets
 

@@ -88,6 +88,7 @@ EVENTS = {
     'tcp_fin': ('SIP', 'The P-CSCF closed the IMS TCP connection.'),
     'control_error': ('IKEv2', 'Tunnel control stopped the SIP exchange.'),
     'interrupted': ('IMS', 'Session stopped or interrupted.'),
+    'restart': ('IMS', 'Session stopped for an administrator restart. One registration requested.'),
 }
 
 

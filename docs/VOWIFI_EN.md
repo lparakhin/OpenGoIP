@@ -71,6 +71,29 @@ If the worker reports **Failed**, check the specified stage. Check the slot conn
 
 If the result is **Unknown**, check the operator session before another attempt. The service does not automatically retry an interrupted registration or an uncertain card command. Loss of the card, reader session or worker lease invalidates the session. A restore does not resume a live registration.
 
+## Inspect and restart one line
+
+Select the line name or **Open** in **VoWiFi lines**. The detail view reads the latest worker report from PostgreSQL every five seconds while the view is visible. **Refresh** reads the report immediately. Neither operation sends a request to the SIM or operator.
+
+| Section | What to check |
+|---|---|
+| Overview | **Registered** means that the protected REGISTER succeeded. **Contact active** requires a matching NOTIFY for this contact. The overview shows the tunnel IPv4 address, selected P-CSCF and time left on the registration. |
+| IMS registration | Check the selected public identity and its source, SIP result, transport, response time, registration times, granted lifetime, SUBSCRIBE response and last matching NOTIFY. The subscription and registration can have different lifetimes. |
+| SIM and subscription | Check the SIM source, worker, card access, ICCID and the IMSI used for registration. A different inventory IMSI appears separately. The home network comes from the IMSI and the local PLMN directory. |
+| Wi-Fi access and IPsec | Check the ePDG name and address, selected profile, local UDP port, EAP method, initial IKE group, tunnel protection, DNS and other P-CSCF addresses supplied by the network. |
+| SIP routing and protection | Check the public SIP and TEL identities, Service-Route hosts in order, client and server ports and IMS IPsec protection. The view omits routing tokens and private authentication data. |
+| Line services | Check the configured service mode, SMS service centre and gateway. The operator controls access to each service. |
+
+When a line has no current registration, the view shows the SIM, worker, status and available diagnostic information. **Worker online** means that a worker for the SIM source has reported recently. It cannot confirm that a particular tunnel is still open. A 20-second timeout means that the worker stopped reporting for this line. A 60-second timeout means that a queued request did not start. Check **IMS Log** for the last completed step.
+
+1. If a line stops responding, check its SIM and service mode. A previous operator registration can remain until it expires. End any call or USSD session first if possible.
+2. Select **Restart** in the list or in the detail view. Confirm **Restart VoWiFi line** once. This interrupts active operations on the selected line. It keeps the SIM assignment, service mode and IMS log. It does not reboot the bank, gateway or other lines.
+3. If the previous worker still owns the line, the server waits for it to stop or for its lease to expire. It then requests one registration. It does not repeat interrupted SMS, USSD or call operations.
+4. If the line shows **Waiting**, check the worker and the assigned slot in **SIM Bank slots**. The bank can reconnect. The worker checks the slot, credential generation and known card identifiers before it starts. A replacement card requires a new assignment. For PC/SC, connect the agent and identify the current card first.
+5. Check the result in **Open**. Use **Cancel start** to cancel a waiting request. **Release SIM** removes the automatic line and its log.
+
+API clients can read `GET /api/v1/vowifi-lines/{id}/details` over HTTPS as an administrator. The `session` field is null without a current registration. Use the line ID and generation from the response to send `{"action":"restart","id":"<line ID>","generation":3}` to `POST /api/v1/vowifi-lines`. Include the CSRF token and a unique idempotency key. A successful response confirms the request. Read the line again to check the registration result.
+
 ## Use SMS, USSD and calls
 
 Use an HTTPS administrator session. For an existing assignment, select **Disconnect** in **VoWiFi lines** and wait for the worker to stop. Select **Register**, keep **Enable SMS, USSD and outgoing calls** selected and confirm. Keep the SIM assigned during this procedure. The worker advertises SMS over IP and the multimedia telephony service in the REGISTER Contact. Operator provisioning determines which services work.

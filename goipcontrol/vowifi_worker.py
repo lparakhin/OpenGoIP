@@ -24,7 +24,7 @@ from . import physical_sim
 from .database import Connection, SchemaError, require_current_schema
 from .network_store import encoded, fingerprint
 from .settings import Settings
-from .vowifi import confirmed_mnc_length, expire, matches_request, registration_card
+from .vowifi import bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, registration_card
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 from .vowifi_services import Store
 
@@ -51,7 +51,10 @@ def claim(db, kinds, *, readers=None):
                               "WHERE state IN ('queued','waiting') "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
             card = registration_card(db, row['sim_id'])
-            if not matches_request(row, card):
+            matches = matches_request(row, card)
+            if matches and not card['available'] and bank_waiting_for_report(db, card):
+                continue
+            if not matches or not card['available']:
                 db.execute("UPDATE vowifi_lines SET state='failed',reason='SIM changed before registration.',"
                            "updated_at=clock_timestamp(),generation=generation+1 WHERE id=?", (row['id'],))
                 continue
@@ -82,16 +85,20 @@ def append_events(db, line):
 
 
 def checkpoint(settings, line, state, reason=None):
+    session = encoded(line['ims_session']) if state == 'registered' and line.get('ims_session') else None
+    changed = session != line.get('published_session')
     with Connection(settings) as db, db.raw.transaction():
         current(db, line)
         db.execute(f'UPDATE vowifi_lines SET lease_until={LEASE},updated_at=CASE WHEN state<>? OR '
-                   'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=? '
-                   'WHERE id=? AND owner=?', (state, reason, state, reason, line['id'], line['owner']))
+                   'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=?,'
+                   'ims_session=CASE WHEN ? THEN ?::jsonb ELSE ims_session END '
+                   'WHERE id=? AND owner=?', (state, reason, state, reason, changed, session, line['id'], line['owner']))
         if state == 'registered' and line.get('services'):
             line['service_pending'] = bool(db.execute(
                 "SELECT 1 FROM vowifi_operations WHERE line_id=? AND generation=? AND phase='queued'",
                 (line['id'], line['generation'])).fetchone())
         append_events(db, line)
+    line['published_session'] = session
     line['trace'].events.clear()
 
 
@@ -145,12 +152,15 @@ def finish(settings, line, outcome, reason, *, stage=None, elapsed=0):
     with Connection(settings) as db, db.raw.transaction():
         # An expired worker must leave the line and its log to the expiry handler.
         updated = db.execute("UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),"
-                             "state=CASE WHEN state='stopping' THEN 'idle' ELSE ? END,"
+                             "state=CASE WHEN restart_pending THEN 'waiting' WHEN state='stopping' THEN 'idle' ELSE ? END,"
+                             "restart_pending=FALSE,"
                              "reason=CASE WHEN state='stopping' THEN NULL ELSE ? END,generation=generation+1 "
                              "WHERE id=? AND owner=? AND lease_until>clock_timestamp() RETURNING state",
                              (outcome, reason, line['id'], line['owner'])).fetchone()
         if updated:
-            if updated['state'] == 'idle':
+            if updated['state'] == 'waiting':
+                line['trace'].event('restart')
+            elif updated['state'] == 'idle':
                 line['trace'].event('interrupted')
             elif stage:
                 if stage == 'card' and line['card']['kind'] == 'dbl_sim_bank' and not line.get('usim_observed'):
@@ -304,6 +314,13 @@ class Registration:
                 if self.line.get('services'):
                     sip.services = Services(sip, Store(self.settings, self.line))
                 sip.register()
+                # The registrar updates this small, allowlisted dictionary on refresh and NOTIFY.
+                # Never serialize the profile, security associations, packet stream or headers.
+                self.line['ims_session'] = {
+                    'imsi': profile.imsi, 'iccid': profile.iccid, 'plmn': profile.imsi[:3 + profile.digits],
+                    'domain': profile.domain, 'application': 'ISIM' if uicc.isim else 'USIM',
+                    'access': ike.access_info, 'sip': sip.details,
+                }
                 with Connection(self.settings) as db, db.raw.transaction():
                     current(db, self.line)
                     self.preference = save_profile(db, profile.host, variant)

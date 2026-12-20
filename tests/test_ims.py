@@ -274,6 +274,18 @@ class Network:
 
 
 class NativeTests(unittest.TestCase):
+    def test_tunnel_details_keep_the_selected_proxy_first_and_only_usable_addresses(self):
+        config = b'\x02\0\0\0'
+        for tag, address in [(1, '192.0.2.1'), (20, '192.0.2.2'), (3, '192.0.2.3'), (20, '192.0.2.4'),
+                             (3, '192.0.2.3'), (3, '127.0.0.1'), (20, '0.0.0.0'), (9, '192.0.2.5')]:
+            config += bytes([0, tag, 0, 4]) + IPv4Address(address).packed
+        result = ike.configuration_addresses(config)
+        self.assertEqual({tag: list(map(str, ips)) for tag, ips in result.items()},
+                         {1: ['192.0.2.1'], 3: ['192.0.2.3'], 20: ['192.0.2.2', '192.0.2.4']})
+        self.assertEqual(ike.configuration_addresses(config + b'\x00\x03\x00\x04'), result)
+        with self.assertRaises(ProtocolError):
+            ike.configuration_addresses(config[:12])
+
     def test_step18_folded_sip_challenge_and_udp_boundary(self):
         # SelfTest's folded 401 with synthetic values and excess bytes after Content-Length.
         data = (b'SIP/2.0 401 Unauthorized\r\nv: SIP/2.0/UDP 192.0.2.1:5060\r\ni: call\r\n'

@@ -92,6 +92,13 @@ class ProtectedRegister(unittest.TestCase):
 
         peer.protected_reply = accepted
         registrar.register()
+        details = registrar.details
+        self.assertEqual(details['identities'], ['tel:+15550000', 'sip:+15550123@ims.example.test',
+                                                 'sip:other@ims.example.test'])
+        self.assertEqual(details['public_identity'], 'sip:+15550123@ims.example.test')
+        self.assertEqual(details['routes'], ['proxy.test'])
+        self.assertEqual((details['register_code'], details['lifetime']), (200, 13800))
+        started = details['registered_at']
         start, headers = peer.subscription_request
         self.assertEqual(start, f'SUBSCRIBE {identity} SIP/2.0')
         self.assertEqual(headers['from'], [f'<{identity}>;tag={registrar.event_tag}'])
@@ -110,6 +117,9 @@ class ProtectedRegister(unittest.TestCase):
 
         peer.protected_reply = respond
         registrar.register(refresh=True)
+        self.assertEqual(details['registered_at'], started)
+        self.assertEqual(details['routes'], ['proxy.test'])
+        self.assertEqual(details['identity_source'], 'P-Associated-URI')
         self.assertEqual(peer.subscription_request[0], start)
         self.assertEqual(peer.subscription_request[1]['route'], [route])
         self.assertNotEqual(peer.subscription_request[1]['call-id'], headers['call-id'])
@@ -119,6 +129,14 @@ class ProtectedRegister(unittest.TestCase):
         peer.protected_reply = lambda reply: respond([*reply, 'P-Associated-URI: <tel:+15550123>'])
         registrar.register(refresh=True)
         self.assertEqual(peer.subscription_request[0], f'SUBSCRIBE {PROFILE.impu} SIP/2.0')
+        self.assertEqual(details['identities'], ['tel:+15550123'])
+        self.assertEqual(details['identity_source'], 'SIM profile')
+
+    def test_details_discard_route_userinfo_and_private_uri_parameters(self):
+        routes = ['<sip:opaque@proxy.example.test:5061;lr;token=private>, <sip:[2001:db8::1];lr>']
+        self.assertEqual(sip.display_addresses(routes, routes=True), ['proxy.example.test:5061', '[2001:db8::1]'])
+        self.assertEqual(sip.display_addresses(['<sip:user:password@example.test>', '<tel:+123;ext=private>',
+                                                '<sip:user@example.test?header=private>', 'bad data']), ['tel:+123'])
 
     def test_associated_identity_does_not_copy_header_syntax_into_request(self):
         for invalid in ('<tel:+123>', '<sips:a@example.test>', '<sip:bad address@example.test>',
@@ -148,6 +166,8 @@ class ProtectedRegister(unittest.TestCase):
                                   'Call-ID: ' + registrar.events, 'CSeq: 1 SUBSCRIBE'])
         registrar.dispatch(response, False, None)
         self.assertIn('SUBSCRIBE returned SIP 200.', self.log())
+        self.assertEqual(registrar.details['subscribe_code'], 200)
+        self.assertFalse(registrar.details['contact_active'])
         self.assertFalse(registrar.ready)
         body = (f'<reginfo><registration state="active"><contact state="active">'
                 f'<uri>sip:{LOCAL}:{peer.port}</uri></contact></registration></reginfo>').encode()
@@ -159,10 +179,13 @@ class ProtectedRegister(unittest.TestCase):
                 registrar.incoming('NOTIFY sip:test SIP/2.0', notify, body)
                 self.assertTrue(send.call_args.args[0].startswith(b'SIP/2.0 481 '))
                 self.assertFalse(registrar.ready)
+                self.assertIsNone(registrar.details['notify_at'])
             notify['to'] = headers['from']
             registrar.incoming('NOTIFY sip:test SIP/2.0', notify, body)
             self.assertTrue(send.call_args.args[0].startswith(b'SIP/2.0 200 '))
         self.assertTrue(registrar.ready)
+        self.assertTrue(registrar.details['contact_active'])
+        self.assertLess(registrar.details['notify_at'], registrar.details['contact_until'])
         self.assertIn('NOTIFY confirmed the active contact.', self.log())
 
     def test_protected_register_at_and_above_1300_octets(self):

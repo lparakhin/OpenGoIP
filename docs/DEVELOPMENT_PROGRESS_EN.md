@@ -1,5 +1,9 @@
 # Development progress
 
+## Inspect and restart one VoWiFi line
+
+SIM-04, SIM-06, SIM-07, SSIM-07 and UI-02. [Migration 076](../goipcontrol/migrations/076_vowifi_session.sql) stores the current IMS report and a pending restart request. The [line view](VOWIFI_EN.md#inspect-and-restart-one-line) separates operator confirmations from SIM inventory and service settings. The [stage report](stage_reports/15_RESULT_EN.md#inspect-and-restart-one-vowifi-line) records the source evidence, commands and checks for restart, data expiry, PostgreSQL and Chromium. A live operator test remains open.
+
 ## Show the last direct USIM read when the bank omits the IMSI
 
 SIM-04, SIM-06, SIM-07 and UI-02. The [slot and card views](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory), SIM summary and Telegram slot reports use the same physical card evidence. The [stage report](stage_reports/15_RESULT_EN.md#show-the-last-direct-usim-read-when-the-bank-omits-the-imsi) records the source checks, replacement tests and remaining hardware check.
