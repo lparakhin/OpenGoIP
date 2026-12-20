@@ -413,14 +413,14 @@ class GatewayRegistrationTests(PostgresCase):
                                + registration + off)['operations'][0]
             write(path, edit, expected=409)
             switch = dict(target='pdp', action='apply', cid=2, snapshot=changed['id'], mode='activate')
-            result = exchange(switch, off + [(b'AT+CGACT=1,2', b'OK')] + registration + on
+            result = exchange(switch, off + registration[::-1] + [(b'AT+CGACT=1,2', b'OK')] + registration + on
                               + [(b'AT+CGPADDR=2', b'+CGPADDR: 2,"10.0.0.1"\r\nOK')] + capabilities)['operations'][0]
             self.assertEqual(result['observation']['contexts'][0]['addresses'], ['10.0.0.1'])
             write(path, dict(edit, snapshot=result['id']), expected=409)
             inactive = exchange(dict(switch, snapshot=result['id'], mode='deactivate'), on
                                 + [(b'AT+CGACT=0,2', b'NO CARRIER')] + registration + off + capabilities)['operations'][0]
             self.assertFalse(inactive['observation']['contexts'][0]['active'])
-            mismatch = exchange(dict(switch, snapshot=inactive['id']), off
+            mismatch = exchange(dict(switch, snapshot=inactive['id']), off + registration[::-1]
                                 + [(b'AT+CGACT=1,2', b'OK')] + registration + off * 2 + capabilities, 'unknown')['operations'][0]
             write(path, dict(switch, snapshot=mismatch['id']), expected=409)
 
@@ -560,7 +560,8 @@ class GatewayRegistrationTests(PostgresCase):
             switch = dict(target='pdp', action='apply', cid=1, snapshot=read['id'], mode='activate')
             write(path, dict(switch, mode='configure', pdp_type='IPV6', apn='test'), expected=409)
             reject = [(b'AT+CGREG?', b'+CGREG: 3,3,,,,,0,14\r\nOK'), registration[1]]
-            result = exchange(switch, caps + current + [(b'AT+CGACT=1,1', b'+CME ERROR: 149')]
+            ready = [(b'AT+CGATT?', b'+CGATT: 1\r\nOK'), registration[0]]
+            result = exchange(switch, caps + current + ready + [(b'AT+CGACT=1,1', b'+CME ERROR: 149')]
                               + reject + current, 'failed')['operations'][0]
             self.assertIn('149', result['reason'])
             self.assertIn('PDP authentication failure', result['reason'])
@@ -587,6 +588,64 @@ class GatewayRegistrationTests(PostgresCase):
                 b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output, peer)
         self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
         worker.receive(b'STOP ' + session + b' OK', peer)
+
+    def test_pdp_g610_cme_148_and_packet_loss_before_manual_activation(self):
+        contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
+        settings = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')] + contexts
+        attached = (b'AT+CGATT?', b'+CGATT: 1\r\nOK')
+        offline = (b'AT+CGREG?', b'+CGREG: 002,000\r\nOK')
+        with self.client() as admin:
+            line, peer, worker, _, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
+            url = f'/api/v1/lines/{line}'
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            self.automatic_exchange(worker, peer, settings + [
+                attached, (b'AT+CGREG?', b'+CGREG: 002,001\r\nOK'),
+                (b'AT+CGACT=1,1', b'+CME ERROR: 148'), offline, (b'AT+CGATT?', b'+CGATT: 0\r\nOK'),
+            ] + contexts)
+            reason = admin.get(url + '/radio').json()['pdp_defaults']['reason']
+            self.assertIn('CME ERROR 148', reason)
+            self.assertIn('CGREG 0, CGATT 0', reason)
+            status = admin.get(url).json()
+            self.assertIs(status['packet_attached'], False)
+            self.assertFalse(status['pdp_addresses'])
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            read = exchange({'action': 'read'}, [offline, attached] + settings)['operations'][0]
+            switch = dict(target='pdp', action='apply', cid=1, snapshot=read['id'], mode='activate')
+            result = exchange(switch, settings + [attached, offline] * 2, 'failed')['operations'][0]
+            self.assertIn('No PDP activation was sent', result['reason'])
+            self.assertEqual(result['observation']['packet_registration'], 0)
+            self.assertTrue(result['observation']['attached'])
+            self.assertFalse(result['observation']['contexts'][0]['active'])
+
+    def test_pdp_rebind_waits_for_current_sim_and_new_registration_check(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe)
+            # A new assignment can reuse the same SMS endpoint and remain on the same operator.
+            with Connection(self.settings) as db:
+                db.execute('UPDATE bindings SET generation=generation+1,created_at=clock_timestamp()::text '
+                           'WHERE line_id=?', (line,))
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            login = b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
+            worker.receive(login, peer)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGATT?', b'+CGATT: 1\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,1\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,1\r\nOK'),
+                (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.1.2.3\r\nOK'),
+            ])
+            self.assertTrue(admin.get(f'/api/v1/lines/{line}').json()['pdp_active'])
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
 
     def test_pdp_auto_home_once_keep_apn_and_remember_manual_off(self):
         caps = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
@@ -753,11 +812,11 @@ class GatewayRegistrationTests(PostgresCase):
                     session = start.split()[1]
                     [cmd] = worker.receive(b'ATSTART ' + session + b' OK', peer)
                     if stage in ('verification', 'readback_gap'):
-                        cmd = answer(cmd, settings)
+                        cmd = answer(cmd, settings + registration[::-1])
                         self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
-                        [cmd] = receive(4, b'write:AT+CGACT=1,1\r\nOK')
+                        [cmd] = receive(6, b'write:AT+CGACT=1,1\r\nOK')
                         self.assertEqual(cmd.split()[2], b'AT+CGREG?')
-                        self.assertEqual(receive(6, b'OK'), ())
+                        self.assertEqual(receive(8, b'OK'), ())
                     elif stage == 'lost_final':
                         self.assertEqual(receive(1, b'write:AT+CGDCONT=?\r\n+CGDCONT: (1-3),"IP"\r\n'), ())
                     else:
@@ -782,12 +841,12 @@ class GatewayRegistrationTests(PostgresCase):
                             cmd = answer(cmd, registration + settings + settings[1:])
                         elif stage == 'preflight':
                             # No write had been sent. A complete new preflight permits exactly one.
-                            cmd = answer(cmd, settings)
+                            cmd = answer(cmd, settings + registration[::-1])
                             self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
-                            [cmd] = receive(4, b'write:AT+CGACT=1,1\r\nOK')
+                            [cmd] = receive(6, b'write:AT+CGACT=1,1\r\nOK')
                             for count, (expected, output) in enumerate(registration + [
                                 settings[1], (b'AT+CGACT?', b'+CGACT: 1,1'), (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.0.0.2')
-                            ], 5):
+                            ], 7):
                                 self.assertEqual(cmd.split()[2], expected)
                                 [cmd] = receive(count, b'write:' + expected + b'\r\n' + output + b'\r\nOK')
                         else:

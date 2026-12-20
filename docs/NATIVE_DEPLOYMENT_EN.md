@@ -190,6 +190,8 @@ Keep the settings of devices already registered over TCP. You can save the assig
 
 On a GHSFVT-1.1-68-2 GoIP-1 line with **Long Command**, a new assignment restarts the modem with C40. If the gateway has started the peer type exchange, the server forwards A200 and the selected slot's A201, then sends C40. Otherwise, it sends C91 followed by C40. After the restart, the gateway can send A50 without repeating A200. The server selects this sequence from the firmware in inventory or from a successful GHSFVT SoftSIM bench test on the same line if the firmware field is empty.
 
+When the [same physical assignment reconnects](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment), check **Device connections** for `binding_ready_sent` without `modem_restart_for_binding`. Check the gateway **Uptime** if you suspect a device restart. A Remote SIM disconnect alone cannot confirm a reboot. On GoIP-1, also check **Configurations → Preferences → Auto Reboot** and **Reboot Time**.
+
 The server uses the configured transport for each Remote SIM endpoint. A SIM Bank can use TCP with RC4 on port 56212 while the gateway uses TCP on port 56012. Configure the same SIM Bank transport and key in OpenGoIP and on the bank. TCP with RC4 has a frame length field. Ordinary TCP uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
 
 ## Admit SMS and USSD

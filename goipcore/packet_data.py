@@ -317,10 +317,16 @@ class Exchange:
         self.commands.extend((DEFINITIONS, STATES))
         return True
 
-    def check_service(self):
+    def check_service(self, *, readback=False):
         for field in ('attached', 'packet_registration', 'cause_type', 'reject_cause'):
             self.report.pop(field, None)
-        self.commands.extend((ATTACH, REGISTRATION))
+        self.commands.extend((REGISTRATION, ATTACH) if readback else (ATTACH, REGISTRATION))
+
+    def service_detail(self):
+        stat = self.report.get('packet_registration', 'unknown')
+        attached = self.report.get('attached')
+        attach = 'unknown' if attached is None else int(attached)
+        return f'CGREG {stat}, CGATT {attach}'
 
     def service_result(self):
         # Automatic sessions have a fresh voice registration and permission
@@ -331,9 +337,9 @@ class Exchange:
             cause = self.report.get('reject_cause')
             suffix = '' if cause is None else f' Cause {cause}.'
             return 'failed', 'The network denied packet registration.' + suffix
-        if stat == 5 and not self.roaming:
+        if self.automatic and stat == 5 and not self.roaming:
             return 'failed', 'Automatic IPv4 activation while roaming is off.'
-        if attached is False and stat in (0, 1, 5) and self.write is None:
+        if self.automatic and attached is False and stat in (0, 1, 5) and self.write is None:
             self.write = ATTACH_GPRS
             self.commands.append(self.write)
             return None
@@ -342,18 +348,18 @@ class Exchange:
             # result once without another write or a periodic modem poll.
             after_attach = (self.write == ATTACH_GPRS and self.check_attach_first
                             and attached is not None and stat in (0, 1, 2, 5))
-            if not self.attach_rechecked and (after_attach or (self.m26 and attached is True and stat in (0, 2))):
+            if not self.attach_rechecked and (after_attach or (attached is True and stat in (0, 2))):
                 self.attach_rechecked = True
                 self.check_service()
                 return None
-            login = 'unknown' if stat is None else stat
-            attach = 'unknown' if attached is None else int(attached)
-            detail = f'Packet service unconfirmed (CGREG {login}, CGATT {attach}).'
+            detail = f'Packet service unconfirmed ({self.service_detail()}). No PDP activation was sent.'
             if self.report['warnings']:
                 detail += ' ' + ', '.join(self.report['warnings'])
             if stat == 0 and attached is False:
                 detail += ' Check GPRS Registration on the GoIP.'
             return 'failed', detail
+        if self.preflight:
+            return self.prepare(service_checked=True)
         if self.check_attach_first:
             self.check_attach_first = False
             self.read_contexts()
@@ -372,7 +378,7 @@ class Exchange:
 
     def default_ipv4(self, command):
         if self.rejection:
-            return 'failed', self.rejection
+            return self.finish()
         if command == REGISTRATION:
             return self.service_result()
         if not self.report['contexts_complete']:
@@ -440,13 +446,18 @@ class Exchange:
         self.commands.clear()
         return self.finish()
 
-    def prepare(self):
+    def prepare(self, *, service_checked=False):
         cid = self.request['cid']
         if issue := change_issue(self.request, self.report):
             return 'failed', issue
         if identity(context(self.previous, cid)) != identity(context(self.report, cid)):
             return 'failed', 'The PDP context changed. Refresh packet data before trying again.'
         mode = self.request['mode']
+        if mode == 'activate' and not service_checked:
+            # A saved snapshot can predate a packet detach. Check the modem
+            # after validating the context, before authorizing CGACT.
+            self.check_service()
+            return None
         self.write = (definition(self.request) if mode == 'configure'
                       else f'AT+CGACT={int(mode == "activate")},{cid}')
         self.commands.append(self.write)
@@ -455,7 +466,7 @@ class Exchange:
 
     def finish(self):
         if self.rejection:
-            return 'failed', self.rejection
+            return 'failed', f'{self.rejection} After the request · {self.service_detail()}.'
         if self.verify:
             return self.verify.confirm_change(self.report)
         if self.automatic:
@@ -504,8 +515,9 @@ class Exchange:
             deactivated = self.m26 and command.startswith('AT+CGACT=0,') and error == 'NO CARRIER'
             if error is not None and not deactivated:
                 code = re.fullmatch(r'\+CME ERROR:\s*([0-9]{1,5})', error)
+                name = command.partition('=')[0]
                 self.rejection = ('The modem rejected the GPRS attach request.' if command == ATTACH_GPRS
-                                  else 'The modem rejected the PDP command.')
+                                  else f'The modem rejected {name}.')
                 if code:
                     number = int(code[1])
                     self.rejection += f' +CME ERROR {number}.'
@@ -524,8 +536,9 @@ class Exchange:
                 self.attach_rechecked = False
                 self.check_service()
                 return None
-            if not self.automatic:
-                self.commands.extend((REGISTRATION, ATTACH))
+            if not self.automatic or self.rejection:
+                # Do not publish the preflight CGATT/CGREG after a rejection.
+                self.check_service(readback=True)
             self.commands.extend((DEFINITIONS, STATES))
             return None
         if error is not None:
@@ -545,6 +558,8 @@ class Exchange:
         if self.automatic:
             return self.default_ipv4(command)
         if self.preflight:
+            if command == REGISTRATION:
+                return self.service_result()
             return self.prepare()
         if (self.m26 and self.report['contexts_complete'] and not self.report['supported']
                 and not self.verify and not self.rejection):

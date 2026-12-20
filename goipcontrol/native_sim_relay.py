@@ -227,7 +227,8 @@ def slot_matches(pair):
     return matches_card(pair, pair['bank_iccid'], pair['bank_imsi'])
 
 
-def needs_modem_restart(db, pair):
+def restart_before_reset(db, pair):
+    """Profiles that need C40 even when A50 or A200 opens a new assignment."""
     if 'bank_wire' not in pair:
         return pair['ghsfvt']
     if pair['capacity'] != 1 or pair['data_format'] != 'long':
@@ -542,7 +543,11 @@ class NativeRelay:
                               if session.registered_at is not None and session.registered_at < pair['requested_at'])
                 if stale and jobs.snapshot_matches(db, job['id']):
                     return None, False, stale
-            return job['id'], needs_modem_restart(db, pair), ()
+            # C40 starts a new physical assignment. A reconnect can requeue
+            # the same job, even when its previous attempt was interrupted.
+            restart_modem = route.bank is None or bool(new_assignment)
+            route.restart_after_peer = restart_modem and restart_before_reset(db, pair)
+            return job['id'], restart_modem, ()
 
     def resume(self, route):
         with self.connect(self.settings) as db, db.write_transaction():
@@ -575,8 +580,8 @@ class NativeRelay:
             if route.bank:
                 route.bank_identity_fields = self.bank_identity_fields(pair)
             route.trace.items.extend(previous['apdu_trace'])
-            route.restart_after_peer = (needs_modem_restart(db, pair) or
-                                        (route.local is not None and previous['profile_id'] == jobs.ENROLLED_SIM_PROFILE))
+            route.restart_after_peer = route.local is not None and (
+                restart_before_reset(db, pair) or previous['profile_id'] == jobs.ENROLLED_SIM_PROFILE)
             return True
 
     def start(self, lease, route):
@@ -651,6 +656,7 @@ class NativeRelay:
                 continue
             plan = await asyncio.to_thread(self.plan, route)
             checked_at = monotonic()
+            restart_modem = False
             if plan:
                 job_id, restart_modem, stale = plan
                 if stale:
@@ -663,7 +669,6 @@ class NativeRelay:
                 )
                 if not lease or not await asyncio.to_thread(self.start, lease, route):
                     continue
-                route.restart_after_peer = restart_modem
             elif not await asyncio.to_thread(self.resume, route):
                 continue
             self.routes[line.connection_id] = route
@@ -678,27 +683,25 @@ class NativeRelay:
                 continue
             if route.restart_after_peer:
                 route.restart_after_peer = False
-                if not line.send(wire.ControlFrame(line.wire_id, 91, 1).encode(),
-                                 wire.ControlFrame(line.wire_id, 40).encode()):
-                    await self.close_route(line)
-                else:
-                    await asyncio.to_thread(self.control_event, line, 91, 'binding_ready_sent')
-                    await asyncio.to_thread(self.control_event, line, 40, 'modem_restart_for_binding')
+                await self.binding_ready(line, restart=True)
                 return True
             if command == 50:
                 # GHSFVT plain TCP does not recognize 201 as a split point.
                 # A control immediately before the reply can hide it.
                 continue
-            controls = [wire.ControlFrame(line.wire_id, 91, 1).encode()]
-            if plan:
-                controls.append(wire.ControlFrame(line.wire_id, 40).encode())
-            if not line.send(*controls):
-                await self.close_route(line)
-            else:
-                await asyncio.to_thread(self.control_event, line, 91, 'binding_ready_sent')
-                if plan:
-                    await asyncio.to_thread(self.control_event, line, 40, 'modem_restart_for_binding')
+            await self.binding_ready(line, restart=restart_modem)
         return False
+
+    async def binding_ready(self, line, *, restart=False):
+        controls = [wire.ControlFrame(line.wire_id, 91, 1).encode()]
+        if restart:
+            controls.append(wire.ControlFrame(line.wire_id, 40).encode())
+        if not line.send(*controls):
+            await self.close_route(line)
+            return
+        await asyncio.to_thread(self.control_event, line, 91, 'binding_ready_sent')
+        if restart:
+            await asyncio.to_thread(self.control_event, line, 40, 'modem_restart_for_binding')
 
     def expects_bank_atr(self, session):
         if session and session.vowifi is not None:
@@ -726,7 +729,8 @@ class NativeRelay:
         if route and frame.command in wire.RELAY_COMMANDS:
             await self.handle_physical(route, session, frame, peer)
             return
-        if route and frame.command in wire.REGISTER and self.live_physical_route(route, session):
+        # A3 is module startup. Validate the existing pair before confirming it again.
+        if route and frame.command in wire.REGISTER and frame.command != 3 and self.live_physical_route(route, session):
             session.last_received_at = monotonic()
             if session is route.bank and route.bank_wait_since is not None:
                 route.bank_wait_since = session.last_received_at
@@ -772,6 +776,11 @@ class NativeRelay:
                 if state is None:
                     await self.close_route(session)
                     route = None
+                elif route.bank and session is route.line and frame.command == 3:
+                    if (self.live_physical_route(route, session) and not route.bank.bank_update
+                            and monotonic() - route.bank.last_received_at < BANK_TCP_IDLE_SECONDS):
+                        await self.binding_ready(session)
+                    return
             if not route:
                 handshake_started = frame.command in (50, 200)
                 if handshake_started or frame.command in ROUTE_DISCOVERY:

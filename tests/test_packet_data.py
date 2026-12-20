@@ -180,7 +180,7 @@ class PacketDataTests(unittest.TestCase):
         previous, _ = self.exchange(read + self.off)
         change = pdp.Exchange(dict(target='pdp', action='apply', mode='activate', snapshot='a' * 32,
                                    cid=1), previous)
-        self.assertIsNone(self.feed(change, self.caps + self.off + self.activate))
+        self.assertIsNone(self.feed(change, self.caps + self.off + self.home + self.activate))
         verify = change.recovery('Missing packets.')
         other = [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","other"']), self.on[1]]
         self.assertEqual(self.feed(verify, read + other + self.address)[0], 'unknown')
@@ -295,9 +295,52 @@ class PacketDataTests(unittest.TestCase):
         self.assertEqual(result[0], 'unknown')
         self.assertIn('AT+CGACT? (+CME ERROR: 4)', result[1])
 
+    def test_manual_activation_checks_current_packet_service_without_reattaching(self):
+        request = dict(target='pdp', action='apply', mode='activate', snapshot='a' * 32, cid=1)
+        previous, _ = self.exchange(self.home[::-1] + self.caps + self.off)
+        transition = [self.home[0], self.detached[1]]
+        for m26 in (False, True):
+            settings = ([] if m26 else self.caps) + self.off
+            for replies, message in (
+                (transition * 2, 'CGREG 0, CGATT 1'),
+                (transition + self.detached, 'CGREG 0, CGATT 0'),
+                (self.detached, 'CGREG 0, CGATT 0'),
+                ([self.home[0], (pdp.REGISTRATION, [], 'ERROR')], 'CGREG unknown'),
+                ([(pdp.ATTACH, [], 'ERROR'), self.home[1]], 'CGATT unknown'),
+                ([self.home[0], (pdp.REGISTRATION, ['+CGREG: 3,3,,,,,0,14'])], 'Cause 14'),
+            ):
+                change = pdp.Exchange(request, previous, m26=m26)
+                state, reason = self.feed(change, settings + replies)
+                self.assertEqual(state, 'failed')
+                self.assertIn(message, reason)
+                self.assertIsNone(change.write)
+                self.assertFalse(change.commands)
+            change = pdp.Exchange(request, previous, m26=m26)
+            self.assertIsNone(self.feed(change, settings + transition + self.visited))
+            self.assertEqual(list(change.commands), ['AT+CGACT=1,1'])
+
+    def test_g610_auto_activation_uses_new_evidence_after_cme_148(self):
+        transition = [self.home[0], self.detached[1]]
+        reject = [('AT+CGACT=1,1', [], '+CME ERROR: 148')]
+        for service, expected in ((self.detached[::-1], 'CGREG 0, CGATT 0'),
+                                  ([(pdp.REGISTRATION, [], 'ERROR'), (pdp.ATTACH, [], 'ERROR')],
+                                   'CGREG unknown, CGATT unknown')):
+            report, (status, reason) = self.exchange(
+                self.caps + self.off + transition + self.visited + reject + service + self.off,
+                automatic=True, roaming=True)
+            self.assertEqual(status, 'failed')
+            self.assertIn('AT+CGACT', reason)
+            self.assertIn('CME ERROR 148', reason)
+            self.assertIn(expected, reason)
+            self.assertNotEqual(report.get('packet_registration'), 5)
+            self.assertIsNot(report.get('attached'), True)
+        _, result = self.exchange(self.caps + self.off + transition + self.visited, automatic=True)
+        self.assertIn('roaming is off', result[1])
+
     def test_automatic_rejection_and_uncertain_activation_never_replay(self):
         steps = self.caps + self.off + self.home
-        _, result = self.exchange(steps + [('AT+CGACT=1,1', [], '+CME ERROR: 127')] + self.off, automatic=True)
+        _, result = self.exchange(steps + [('AT+CGACT=1,1', [], '+CME ERROR: 127')] + self.home[::-1] + self.off,
+                                  automatic=True)
         self.assertIn('Missing or unknown APN', result[1])
         _, result = self.exchange(steps + self.activate + self.off * 2, automatic=True)
         self.assertEqual(result[0], 'unknown')

@@ -1123,7 +1123,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             await send_bank(77, 12, b'8912345678901234567F')
             registration = await send_bank(1, 13)
             self.assertEqual(await bank_packet(), registration.encode())
-            self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode())
+            self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 1).encode())
             # Only the gateway can start the reset after the new session opens.
             with self.assertRaises(TimeoutError):
                 await asyncio.wait_for(bank_reader.read(1), 0.1)
@@ -1228,7 +1228,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             await send_bank(77, 20, b'8912345678901234567F')
             registration = await send_bank(1, 21)
             self.assertEqual(await bank_packet(), registration.encode())
-            self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode())
+            self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 1).encode())
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
             physical_atr = bytes.fromhex('3B9F96803FC3A08031E073FE211B640740770082900075')
@@ -1433,7 +1433,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             await send_bank(77, 12, b'8912345678901234567F')
             registration = await send_bank(1, 13)
             self.assertEqual(await bank_packet(), registration.encode())
-            self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() + wire.ControlFrame(ID, 40).encode())
+            self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 1).encode())
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
             async with asyncio.timeout(3):
@@ -1989,7 +1989,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                           bank_report(77, 21, (iccid + 'F').encode()))
                         await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 22)
                         self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
-                        self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                        # No C40 on recovery. The next reply must belong to the card exchange.
                         self.assertEqual(client.get(binding_path).json()['desired_state'], 'bound')
                         with Connection(self.settings) as db:
                             attempts = db.execute('SELECT phase FROM job_attempts WHERE job_id=? ORDER BY fence',
@@ -2028,7 +2028,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     module_reader, module_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.4', 0))
                     await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 31)
                     self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
-                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                    # No C40 on recovery. The next reply must belong to the card exchange.
                     self.assertIs(relay.sessions[wire.BANK, bank_id], bank_session)
                     await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
                     bank_writer.write(bank_report(0, 31, b'\x90\x00'))
@@ -2098,6 +2098,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                 module_reader, module_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.4', 0))
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 19)
                 self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                # Scheduler 1.21 confirms an existing pair on A3. A1 only
+                # renews the session. Neither can restart a physical modem.
+                await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 20)
+                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                await exchange(module_writer, module_reader, ID, wire.MODULE, 1, ID)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)

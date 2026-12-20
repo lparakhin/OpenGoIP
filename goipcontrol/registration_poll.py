@@ -26,7 +26,8 @@ def due(db, admissions):
     )
     entries = db.execute(
         'SELECT * FROM (SELECT a.*,'
-        '(r.epoch IS DISTINCT FROM s.epoch OR r.started_at<g.registration_since OR n.card_at>r.started_at) AS creg_due,'
+        '(r.epoch IS DISTINCT FROM s.epoch OR r.started_at<g.registration_since OR n.card_at>r.started_at '
+        'OR (b.id IS NOT NULL AND (r.binding_id,r.binding_generation) IS DISTINCT FROM (b.id,b.generation))) AS creg_due,'
         '(b.id IS NOT NULL AND COALESCE(v.enabled,TRUE) AND '
         '(v.started_at IS NULL OR v.epoch<>s.epoch OR v.started_at<g.registration_since OR n.card_at>v.started_at)) '
         'AS pdp_due,COALESCE(v.roaming,FALSE) AS allow_roaming, r.started_at AS checked_at '
@@ -96,9 +97,12 @@ def current(db, run):
         return False
     line = run.admission.line_id
     report = binding_reports(db, [line], include_local_card=True)[line]
+    # Replacing a binding need not change the SMS endpoint, operator or IMSI.
+    # Never carry a registration check or a PDP write across that change.
+    if (valid['binding_id'], valid['binding_generation']) != (report['binding_id'], report['generation']):
+        return False
     if run.pdp:
-        return (valid['binding_id'] == report['binding_id'] and valid['binding_generation'] == report['generation']
-                and pdp_defaults.admitted(report, run.pdp.roaming))
+        return pdp_defaults.admitted(report, run.pdp.roaming)
     return registered(report)
 
 
