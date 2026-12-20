@@ -325,6 +325,8 @@ class NativeRelay:
         async with self.lock:
             previous = self.sessions.get(key)
             if previous is not None:
+                if previous.vowifi is not None:
+                    previous.vowifi.interrupt()
                 previous.writer.close()
                 await self.close_route(previous)
             self.sessions[key] = session
@@ -360,6 +362,8 @@ class NativeRelay:
             session.discovery_task = None
 
     async def disconnect(self, session, peer, reason):
+        if session.vowifi is not None:
+            session.vowifi.interrupt()
         async with self.lock:
             key = session.role, session.wire_id
             if self.sessions.get(key) is session:

@@ -176,14 +176,21 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                 (slot, entry['generation'], *peer, connection_id, iccid, imsi, iccid_sequence, imsi_sequence,
                  identities.get('atr')),
             )
-            # A11/A93 and a startup ATR can precede A1. They start a new
-            # card cycle just as they do on an established connection. A1
-            # alone must never reissue an interrupted reset or APDU.
-            if (identities.get('card_initialization') or 'atr' in identities
-                    or replaced_after_interruption(db, slot, state, iccid)):
+            # A11/A93 or a replacement identifies a new card cycle. A new
+            # TCP session alone permits only one fresh discovery after the
+            # report grace period. The reader rechecks ownership at dispatch.
+            if state and (identities.get('card_initialization') or (iccid and imsi)
+                          or state['generation'] != entry['generation'] or state['presence'] != 'present'
+                          or replaced_after_interruption(db, slot, state, iccid)):
                 db.execute(
-                    "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL "
-                    "WHERE slot_id=? AND identity_read='interrupted'", (slot,),
+                    "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
+                    "identity_recovery_used=FALSE WHERE slot_id=?", (slot,),
+                )
+            elif connection_id and state and state['connection_id'] != connection_id:
+                db.execute(
+                    "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
+                    "identity_recovery_used=TRUE WHERE slot_id=? AND identity_read='interrupted' "
+                    "AND NOT identity_recovery_used", (slot,),
                 )
             if 'atr' in identities:
                 card_diagnostics.save_slot_atr(db, slot, connection_id, identities['atr'], 'startup',
@@ -199,14 +206,14 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
         # Firmware sends this report for both power-off and no-card detection.
         db.execute(
             "UPDATE simbank_native_slots SET presence='unknown',power='unknown',iccid=NULL,imsi=NULL,"
-            'identity_read=NULL,identity_note=NULL,identity_read_at=NULL,'
+            'identity_read=NULL,identity_note=NULL,identity_read_at=NULL,identity_recovery_used=FALSE,'
             'startup_atr=NULL,observed_at=clock_timestamp() WHERE slot_id=?', (slot,),
         )
         cards.detach_card(db, slot)
     elif frame.command == 93:
         db.execute(
             'UPDATE simbank_native_slots SET iccid=NULL,imsi=NULL,startup_atr=NULL,'
-            'identity_read=NULL,identity_note=NULL,identity_read_at=NULL,'
+            'identity_read=NULL,identity_note=NULL,identity_read_at=NULL,identity_recovery_used=FALSE,'
             "identity_due_at=clock_timestamp()+interval '30 seconds',"
             'slot_atr=NULL,slot_atr_at=NULL,slot_atr_source=NULL,'
             'observed_at=clock_timestamp() WHERE slot_id=?',
@@ -242,6 +249,7 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
             if other_value or changed or replaced:
                 db.execute(
                     "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
+                    "identity_recovery_used=FALSE,"
                     "identity_due_at=clock_timestamp()+interval '30 seconds' "
                     "WHERE slot_id=? AND (identity_read IS DISTINCT FROM 'reading' OR ?)", (slot, changed or replaced),
                 )

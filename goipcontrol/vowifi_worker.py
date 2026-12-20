@@ -11,7 +11,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.x509.verification import VerificationError
 
 from goipcore.ims import ProtocolError
-from goipcore.ims.access import Access, NetworkUnavailable
+from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
 from goipcore.ims.initial_auth import profile_order
@@ -27,6 +27,7 @@ from .settings import Settings
 from .vowifi import (append_events, bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, recovery_key,
                      registration_card)
 from .vowifi_cards import Interrupted, Unavailable, channel, current
+from .vowifi_bank import BankTimeout
 from .vowifi_services import Store
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
@@ -167,7 +168,19 @@ def observe_usim(settings, line, iccid, imsi):
         current(db, line)
         bank = trace_bank_report(db, line) if card['kind'] == 'dbl_sim_bank' else None
         at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
-        physical_sim.remember(db, card['id'], iccid, imsi, at, 'usim')
+        saved = physical_sim.remember(db, card['id'], iccid, imsi, at, 'usim')
+        # A76 may be the only report after reconnect. The direct EF_ICCID
+        # read is current evidence on this connection, never an inventory fallback.
+        if saved and card['kind'] == 'dbl_sim_bank' and bank in (card['imsi'], imsi):
+            db.execute("""
+                UPDATE simbank_native_slots n SET iccid=?,observed_at=?,
+                    identity_read='confirmed',identity_read_at=?,identity_recovery_used=FALSE,
+                    identity_note='VoWiFi verified the ICCID and read the IMSI directly from the USIM.'
+                FROM simbank_card_observations o WHERE n.slot_id=? AND n.generation=? AND n.connection_id=?
+                  AND n.presence='present' AND n.power='on' AND n.iccid IS NULL AND n.imsi=?
+                  AND o.slot_id=n.slot_id AND o.observed_at=n.observed_at
+                  AND n.identity_read IS DISTINCT FROM 'reading'
+            """, (iccid, at, at, card['slot_id'], card['slot_generation'], card['connection_id'], bank))
         length = (card.get('confirmed_length') if imsi == card['imsi']
                   else confirmed_mnc_length(db, card['id'], iccid, imsi))
         append_events(db, line)
@@ -343,12 +356,21 @@ class Registration:
         uicc.prepare_eap()
         trace.dns(profile.host)
         with Access(profile.host, self.heartbeat, trace) as link:
-            trace.endpoint(link.remote[0])
-            ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir,
-                      responder_auth_mode=self.settings.ims_responder_auth_mode)
-            sip = None
+            sip = ike = None
             try:
-                packets = ike.connect(profile, uicc, self.stage, variant)
+                while True:
+                    trace.endpoint(link.remote[0])
+                    ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir,
+                              responder_auth_mode=self.settings.ims_responder_auth_mode)
+                    try:
+                        packets = ike.connect(profile, uicc, self.stage, variant)
+                        break
+                    except InitUnreachable:
+                        # Rebuild the initial SA and NAT detection for the new IP.
+                        # Never change endpoints after starting authentication.
+                        if self.state != 'ike' or hasattr(ike, 'keys'):
+                            raise
+                        link.next_endpoint()
                 link.control = ike.control
                 self.stage('registering')
                 sip = Registrar(profile, uicc, packets, link, trace)
@@ -373,8 +395,9 @@ class Registration:
                         sip.disconnect()
                 raise
             finally:
-                with suppress(OSError):
-                    ike.close()
+                if ike is not None:
+                    with suppress(OSError):
+                        ike.close()
 
 
 class RegistrationEnded(ProtocolError):
@@ -404,6 +427,10 @@ def run(settings, line, broker, bank):
         reason = 'The ePDG certificate or signature could not be verified.'
     except (RegistrationEnded, RecoveryLimit) as error:
         reason = str(error)
+    except BankTimeout as error:
+        reason = str(error)
+        if session and session.state in ('aka', 'registering', 'registered'):
+            outcome = 'unknown'
     except (ProtocolError, Unavailable) as error:
         reason = str(error)
         network_unavailable = isinstance(error, NetworkUnavailable)

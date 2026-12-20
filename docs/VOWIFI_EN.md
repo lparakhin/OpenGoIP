@@ -188,12 +188,14 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 | Stage | What to check |
 |---|---|
 | SIM | Check the profile type and status words. SW 9000 confirms that the card processed the command. The network can still reject registration. |
-| DNS | Check the home ePDG name and the selected IPv4 address. |
+| DNS | Check the home ePDG name and the index and address of each public IPv4 candidate. |
 | IKE_SA_INIT | Check the response, negotiated algorithms and completion of IKE key derivation. Notify 17 can request another key exchange group. If key derivation succeeds, check the following IKE_AUTH exchange. The peer identity is still unverified at this stage. |
 | IKE_AUTH and EAP | Check reply integrity, the authentication mode, the EAP challenge MAC, SIM resynchronization and final ePDG authentication. A Notify event shows its number and a known name when available. See [RFC 7296, section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10). An unknown code retains its number. |
 | CREATE_CHILD_SA | Check which SA the ePDG replaced. A rejected proposal leaves the current SA in service. |
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
+
+If the ePDG does not answer IKE_SA_INIT, check the send count for each address. On UDP port 500 the worker waits 1, 2 and 4 seconds after the three transmissions of the same request. It stops retransmitting on a matching response. After a timeout or a network reachability error, it tries the next distinct public IPv4 address from DNS with a new socket and a new IKE exchange. The registration deadline still applies. This procedure ends before IKE_AUTH. It cannot repeat a SIM authentication. A timeout alone does not establish an operator rejection.
 
 Look for `Auto profile 1/9` and the payload order. The first profile is the saved profile for the ePDG or `repoReference` if no preference applies. Notify 17 can precede a successful key exchange. Notify 7 (INVALID_SYNTAX) does not identify a field. Check the first response payload types, the Notify protocol ID and the lengths of the SPI and data. The log shows when Auto selects the next profile or stops. A valid integrity check alone does not verify the ePDG certificate. After SIP registration succeeds, `Selected profile` identifies the profile to use first on the next registration.
 
@@ -239,9 +241,11 @@ If SUBSCRIBE returns SIP 403 after REGISTER returns SIP 200, the registration st
 
 1. Find the run number, source and slot. The **SIM** entries show reset time, file operations, card status words and response lengths. `SW 61xx` requests GET RESPONSE. Check its final status. A successful read can still return a different identity.
 2. Check the ICCID read from EF_ICCID against the assignment. For a SIM Bank or PC/SC card, an exact match lets the worker use the valid IMSI read from EF_IMSI automatically. A different IMSI needs no confirmation. The worker records the observation in the physical card history and keeps the inventory value unchanged.
-3. Check **IMSI** for that run. **Assignment** shows the saved value. **SIM Bank** shows the last report on the same connection. **Not reported** means that the bank omitted the IMSI. PC/SC has no bank report. **USIM · Selected for IMS** shows the value used for registration. **Saved in inventory** in **SIM Bank slots** can supply a missing display value, but cannot confirm the card.
+3. Check **IMSI** for that run. **Assignment** shows the saved value. **SIM Bank** shows the last report on the same connection. **Not reported** means that the bank omitted the IMSI. PC/SC has no bank report. **USIM · Selected for IMS** shows the value used for registration. If the bank sent only a matching IMSI, the worker can fill the missing ICCID from the verified EF_ICCID read on that connection. A slot disconnect invalidates the report.
 4. A changed ICCID, an invalid IMSI or a change of slot connection or reader session stops registration. A conflicting bank IMSI without a matching ICCID in the same report still blocks the slot. SoftSIM retains its configured identity checks. Previous IMSIs in the history cannot authorize registration.
 5. If the worker cannot confirm the MNC length, check EF_AD and the subscription data for the current IMSI. A confirmed length for a previous IMSI does not apply. An error before DNS gives no information about the operator's access policy.
+
+For a SIM Bank, the worker allows 12 seconds for a reset or a card command. On a timeout it closes that slot connection to discard late replies. Check the SIM step and TCP acknowledgment in the log. A TCP acknowledgment does not confirm that the card answered. If the slot connection has changed, the worker cannot compare the old read with reports from the new connection.
 
 An upgrade preserves a failed assignment. Select **Register** once in **VoWiFi lines** to retry it. Earlier runs have no IMSI comparison.
 

@@ -50,6 +50,21 @@ class PhysicalSimCase(PostgresCase):
 
 
 class UpgradeTests(PhysicalSimCase):
+    def test_from_84_interrupted_slot_waits_for_a_new_tcp_connection(self):
+        migrate(self.settings, target=84)
+        self.native(1, 1)
+        self.db.execute("UPDATE simbank_native_slots SET identity_read='interrupted',identity_read_at=now(),"
+                        "identity_note='Interrupted'")
+        migrate(self.settings)
+        query = "SELECT identity_read,identity_recovery_used FROM simbank_native_slots"
+        self.native(1, 2)
+        self.assertEqual(self.db.execute(query).fetchone(), dict(identity_read='interrupted', identity_recovery_used=False))
+        self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+        self.native(1, 3)
+        self.assertEqual(self.db.execute(query).fetchone(), dict(identity_read=None, identity_recovery_used=True))
+        self.assertTrue(self.db.execute("SELECT identity_due_at>clock_timestamp()+interval '25 seconds' AS waiting "
+                                       "FROM simbank_native_slots").fetchone()['waiting'])
+
     def test_from_82_only_live_bank_reports_identify_a_slot(self):
         migrate(self.settings, target=82)
         self.report(1, A)
@@ -332,6 +347,7 @@ class PhysicalSimTests(PhysicalSimCase):
         self.native(1, 1, startup={'iccid': (ICCID, 2)})
         for before_registration, old, new in ((True, ICCID, OTHER), (False, OTHER, ICCID)):
             self.db.execute("UPDATE simbank_native_slots SET identity_read='reading',identity_read_at=now(),"
+                            "identity_recovery_used=TRUE,"
                             "identity_note='Read in progress'")
             self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
             self.native(1, 1, startup={'iccid': (old, 2)})

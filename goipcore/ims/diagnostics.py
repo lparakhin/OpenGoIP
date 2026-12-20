@@ -30,12 +30,14 @@ EVENTS = {
     'profile_saved': ('IKE_AUTH', 'Try the saved profile for this ePDG first.'),
     'profile_rejected': ('IKE_AUTH', 'The ePDG rejected the saved profile.'),
     'card': ('SIM', 'Worker started. Read the SIM profile.'),
-    'no_bank_report': ('SIM Bank', 'No report for the assigned slot connection.'),
+    'no_bank_report': ('SIM Bank', 'The original slot connection is no longer current.'),
     'usim': ('SIM', 'Verified the card identity. Use the USIM profile.'),
     'isim': ('SIM', 'Verified the card identity. Use the USIM and ISIM profiles.'),
     'dns_error': ('DNS', 'The ePDG lookup failed.'),
     'no_address': ('DNS', 'No public IPv4 address for the home ePDG.'),
     'ike_timeout': ('IKEv2', 'No matching ePDG response within 12 seconds.'),
+    'init_timeout': ('IKE_SA_INIT', 'No matching response from this ePDG address on UDP port 500.'),
+    'init_unreachable': ('IKE_SA_INIT', 'The network reported that this ePDG address is unreachable.'),
     'init': ('IKE_SA_INIT', 'Send request. The peer identity is not yet verified.'),
     'init_reply': ('IKE_SA_INIT', 'Received response.'),
     'ike_keys': ('IKE_SA_INIT', 'Derived the IKE session keys.'),
@@ -215,6 +217,13 @@ class Trace:
 
     def endpoint(self, remote):
         self._record('DNS', f'Selected ePDG {IPv4Address(remote)} on UDP port 500.')
+
+    def candidate(self, number, total, remote):
+        self._record('DNS', f'ePDG address {number:d}/{total:d} · {IPv4Address(remote)} · UDP port 500.')
+
+    def init_send(self, number, total, seconds):
+        kind = 'Send' if number == 1 else 'Retransmit identical request'
+        self._record('IKE_SA_INIT', f'{kind} · {number:d}/{total:d} · Wait {seconds:d} s.')
 
     def notify(self, stage, code, *, protocol=None, spi_size=0, data_size=0):
         detail = notify_label(code)

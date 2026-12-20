@@ -2,14 +2,14 @@
 import asyncio
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from goipcore import sim_transport as wire
 from goipcore.ims import ProtocolError
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.uicc import ISIM, USIM, Uicc
 from goipcontrol.native_sim_relay import NativeRelay, Session
-from goipcontrol.vowifi_bank import Slot
+from goipcontrol.vowifi_bank import BankTimeout, Slot
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, Unavailable
 
 
@@ -146,6 +146,69 @@ class VirtualSlot(unittest.IsolatedAsyncioTestCase):
         await self.reply('3b00')
         self.assertEqual(await task, b'\x3b\x00')
         self.assertFalse(self.relay.expects_bank_atr(self.bank))
+
+    async def test_timeout_marks_reset_and_closes_without_replay(self):
+        with patch('goipcontrol.vowifi_bank.RESPONSE_SECONDS', 0.1), \
+                patch.object(self.bank, 'tcp_acknowledged', return_value=True) as acknowledged:
+            task = asyncio.create_task(asyncio.to_thread(self.slot.reset))
+            self.assertEqual((await self.next_frame()).command, 50)
+            with self.assertRaisesRegex(BankTimeout, 'reset .*TCP acknowledged'):
+                await task
+            acknowledged.assert_called_once_with(self.bank.bytes_written)
+        self.assertEqual(self.bank.response_timeout, 'bank_slot_reset_timeout')
+        self.assertTrue(self.bank.reset_tcp_acknowledged)
+        await self.reply('3b00')
+        await self.slot.release()
+        self.bank.writer.close.assert_called_once()
+        self.assertEqual(len(self.sent), 1)
+
+    async def test_timeout_checks_tcp_delivery_of_last_fragment(self):
+        await self.reset()
+        with patch('goipcontrol.vowifi_bank.RESPONSE_SECONDS', 0.1), \
+                patch.object(self.bank, 'tcp_acknowledged', return_value=False) as acknowledged:
+            task = asyncio.create_task(self.slot.exchange(bytes.fromhex('00a40004022f00')))
+            await self.next_frame()
+            await self.reply('a4')
+            self.assertEqual((await self.next_frame()).payload.hex(), '2f00')
+            with self.assertRaisesRegex(BankTimeout, 'card command .*pending'):
+                await task
+            acknowledged.assert_called_once_with(self.bank.bytes_written)
+        self.assertEqual(self.bank.response_timeout, 'bank_slot_response_timeout')
+        self.assertFalse(self.bank.card_tcp_acknowledged)
+        self.assertEqual(len(self.sent), 3)
+        await self.slot.release()
+
+    async def test_interruption_wakes_pending_read_before_timeout(self):
+        task = asyncio.create_task(self.slot.exchange(None))
+        await self.next_frame()
+        self.slot.receive(SimpleNamespace(command=11))
+        with self.assertRaises(Interrupted):
+            await asyncio.wait_for(task, 1)
+        self.assertIsNone(self.bank.response_timeout)
+        await self.slot.release()
+
+    async def test_initialization_alongside_atr_invalidates_queued_reply(self):
+        task = asyncio.create_task(self.slot.exchange(None))
+        await self.next_frame()
+        await self.reply('3b00')
+        update = self.bank.bank_update = asyncio.Event()
+        await asyncio.sleep(0)
+        self.assertFalse(task.done())
+        self.slot.receive(SimpleNamespace(command=93))
+        self.bank.bank_update = None
+        update.set()
+        with self.assertRaises(Interrupted):
+            await asyncio.wait_for(task, 1)
+        self.assertEqual(len(self.sent), 1)
+        await self.slot.release()
+
+    async def test_pending_report_cannot_delay_then_release_an_authentication(self):
+        await self.reset()
+        self.bank.bank_update = asyncio.Event()
+        with self.assertRaises(Interrupted):
+            await asyncio.wait_for(self.slot.exchange(bytes.fromhex('0088008122') + bytes(35)), 1)
+        self.assertEqual(len(self.sent), 1)
+        await self.slot.release()
 
     async def test_t0_fragmented_select_and_read(self):
         await self.reset()
