@@ -383,3 +383,27 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
     padding:3px 0;max-width:none;white-space:normal;border:none}
   .gateway-uptime td::before{content:attr(data-label);color:var(--muted)}
 }
+
+.call-history{margin-bottom:18px;font-variant-numeric:tabular-nums}
+.call-history .toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
+.call-history label{display:grid;gap:5px;margin:0;min-width:0;flex:1 1 130px;max-width:280px;color:var(--muted)}
+.call-history label:nth-child(2){flex:2 1 230px;max-width:370px}
+.call-history select,.call-history input,.call-history .toolbar button{height:40px;box-sizing:border-box}
+.call-history select,.call-history input{width:100%;min-width:0}
+.call-history .error:empty{display:none}
+.call-history .error{margin:8px 18px}
+.call-history td{white-space:normal;overflow-wrap:anywhere;max-width:220px}
+.call-history th,.call-history td{padding:10px 12px;border-color:var(--line)}
+.call-history td:first-child,.call-history td:nth-child(6){white-space:nowrap}
+.call-history td:last-child,.call-history th:last-child{text-align:right}
+.call-history td button{font-size:12px;padding:5px 10px}
+@media(max-width:780px){
+  .call-history .toolbar label{flex:1 1 100%;max-width:none}
+  .call-history .toolbar button{width:100%}
+  .call-history thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .call-history table,.call-history tbody,.call-history tr{display:block;width:100%;min-width:0}
+  .call-history tr{border-top:1px solid var(--line);padding:10px 0}
+  .call-history td{display:flex;justify-content:space-between;align-items:center;text-align:right;gap:12px;max-width:none;
+    padding:5px 14px;min-height:0;border:none;white-space:normal}
+  .call-history td::before{content:attr(data-label);color:var(--muted);flex-shrink:0}
+}

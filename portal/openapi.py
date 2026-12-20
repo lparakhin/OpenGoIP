@@ -1049,6 +1049,32 @@ schemas['DialTest'] = request({
     'duration_seconds': {'type': 'integer', 'minimum': 1, 'maximum': 60, 'default': 5},
 }, ('line_id', 'destination'))
 schemas['DialTest']['additionalProperties'] = False
+history_route = '/api/v1/call-history'
+operation('get', history_route, 'List calls reported by GoIP gateways',
+          description='GSM call reports over SMS Server. Group scope applies. Viewers cannot read or search numbers '
+                      'or read hangup causes. Times indicate receipt at the server. Missing details remain unknown.',
+          params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
+              ('line_id', string()), ('direction', {'enum': ['incoming', 'outgoing', 'unknown']}),
+              ('q', string('Part of the telephone number.', 128)),
+              ('limit', {'type': 'integer', 'default': 25, 'minimum': 1, 'maximum': 100}),
+              ('offset', {'type': 'integer', 'default': 0, 'minimum': 0, 'maximum': 2147483647}),
+          )))
+schemas['GatewayCall'] = request({
+    'id': string(), 'line_id': string(), 'sim_id': refid(),
+    'direction': {'enum': ['incoming', 'outgoing', 'unknown']},
+    'number': {'type': ['string', 'null'], 'maxLength': 128},
+    'cause': {'type': ['string', 'null'], 'maxLength': 256},
+    'duration_seconds': {'type': ['integer', 'null'], 'minimum': 0},
+    'first_at': string(format='date-time'), 'updated_at': string(format='date-time'),
+    **{field: {'type': ['string', 'null'], 'format': 'date-time'}
+       for field in ('alerting_at', 'connected_at', 'ended_at')},
+}, ('id', 'line_id', 'direction', 'first_at', 'updated_at'))
+paths[history_route]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'items': {'type': 'array', 'items': {'$ref': '#/components/schemas/GatewayCall'}},
+    'total': {'type': 'integer'}, 'offset': {'type': 'integer'}, 'limit': {'type': 'integer'},
+    'disabled_line_ids': {'type': 'array', 'items': string()},
+}, ('items', 'total', 'offset', 'limit', 'disabled_line_ids'))
+
 operation('get', '/api/v1/calls', 'List native dial tests', read='list', params=query,
           description='Group scope applies. An acknowledgment confirms the gateway accepted the request.')
 operation('get', '/api/v1/calls/{id}', 'Get a native dial test')

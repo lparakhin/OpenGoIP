@@ -2,6 +2,28 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Record GoIP calls through SMS Server
+
+INV-01, SMS-01, G1-01, SEC-04 and UI-02. The [SMS Server listener](../../goipcontrol/gateway_listener.py) accepts authenticated GSM call reports on the existing UDP socket. [Schema 81](../../goipcontrol/migrations/081_gateway_call_history.sql) keeps these observations separate from outbound dial requests. This change requires no SIP service.
+
+### Protocol evidence
+
+* The GHSFVT-1.1-68-2 and 68-9 images contain the same four report formats in `usr/bin/ata`. The [GoIP-1 code](../../research/firmware_analysis/results/g1_ata/annotated/) shows the send functions at `0x32ab4` (STATE), `0x32bc8` (RECORD), `0x32c78` (EXPIRY) and `0x32de4` (HANGUP). The last function separates the number and cause with a comma. The incoming path at `0x1efe8` uses direction 1. The outgoing path at `0x282f0` uses direction 2. The code at `0x33c44` sends the duration in seconds. The dispatcher at `0x36978` checks acknowledgments by sequence.
+* In [GoIP Server 1.30.1](../../research/original_software/goip_install-v1.30.1.tar.gz), `goip_install/goip/en/goip_record.php` identifies the same directions and duration field. In the [server functions](../../research/server_analysis/GoIP_Reverse_Analysis/results/goip_install-v1.30.1__goip_install__goip__inc__goipcron/functions/), `0804960e_do_state.c` reads the GSM state. The code in `0804ab2d_do_record.c` saves a record and uses the last record ID for duration. The dispatcher in `0804d444_do_select.c` also passes HANGUP to that handler. The review used static files only.
+
+### Call history and limits
+
+The [decoder](../../goipcore/sms_wire.py) checks the [packet formats](../SMS_WIRE_PROTOCOL_SPEC_EN.md#gsm-call-reports). The listener checks the source, ID and password. It commits the call and duplicate key before it sends the acknowledgment. A repeat within ten minutes gets another acknowledgment. The [history service](../../goipcontrol/gateway_calls.py) uses the line, credential generation, source address and port. It checks the number and confirmed SIM when available. It uses a 15-second window for late reports and the order of the decreasing notification counter for rapid redials.
+
+The gateway supplies no common call ID. Lost packets, long delays and overlapping calls can leave incomplete or ambiguous records. The portal shows the server receipt times, the reported seconds and the supplied cause. A dash in the table identifies a missing value. Only a confirmed SIM at the first event can identify the card. The [portal](../NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) limits access to authorized groups. Viewers cannot see the number or cause or search for a number. The cleanup job applies `retention_days` to each record.
+
+### Verification
+
+* `python tools/check_dev.py` passed 332 application tests and 60 reference checks. `python tools/build_openapi.py --check` checked 165 paths and 214 operations.
+* With a disposable PostgreSQL database and `PYTHONPATH=tests_postgres:tests:.`, run `python -m unittest -v test_gateway_calls test_telegram_sms test_gateway_registration test_sms_worker test_foundation test_native_remote_web test_gateway_uptime test_inventory_jobs test_vowifi`. All 216 distinct tests passed across the runs. The portal asset check passed again after the script stopped changing. The [call tests](../../tests_postgres/test_gateway_calls.py) cover the upgrade from schema 80, duplicate and reordered packets, two lines, rapid redial, access control, confirmed SIMs, cleanup and transaction failure before acknowledgment.
+* `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. Chromium checked synthetic calls, filters and details at desktop and mobile widths.
+* No command went to a physical gateway or production server. On a test line with reports enabled, compare an answered call and a rejected call with their entries in **Calls**. Confirm that the gateway sends the number, direction, duration and hangup cause.
+
 ## Monitor GoIP-1 uptime
 
 INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. The supplied Remote SIM records show gaps on two gateways. The last reports before consecutive gaps were 1 h 58 min 56 s to 2 h 04 min 14 s apart. The database groups reports by minute. Those intervals do not establish boot times. The M26 status page shows one Linux boot at approximately 20:44:18 UTC+03. The supplied job history shows no whole-device restart command for this event.

@@ -99,6 +99,7 @@ MIGRATIONS = (
     Migration(78, '078_slot_atr.sql'),
     Migration(79, '079_ims_sms.sql'),
     Migration(80, '080_gateway_uptime.sql'),
+    Migration(81, '081_gateway_call_history.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

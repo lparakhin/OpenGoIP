@@ -22,7 +22,7 @@ const specs={
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
- calls:{title:'Calls',desc:'GoIP and VoWiFi dial tests and scheduled call activity.',icon:'clock'},
+ calls:{title:'Calls',desc:'GoIP call history, dial tests and scheduled calls.',icon:'clock'},
  remotes:{title:'Remote access',desc:'Open the device web interface through Remote Control.',table:'remotes',create:'Request access',icon:'link',cols:['device_id','status','created_at','expires_at']},
  configs:{title:'Configurations',desc:'Configuration versions and redacted previews.',table:'configs',create:'Import preview',icon:'file',cols:['name','device_id','source','created_at']},
  schedules:{title:'Schedules',desc:'Assignment schedules for SIM. New rules are saved as disabled.',table:'schedules',create:'Create rule',icon:'clock',cols:['name','group_id','timezone','interval_minutes','enabled']},
@@ -219,7 +219,7 @@ function cell(key,value,record=null){
   if(['packet_attached','ussd_ready','assignment_available'].includes(key))return value==null?'—':value?'Yes':'No';
 if(key.endsWith('_at')||key==='last_seen')return date(value);if(key==='enabled')return `<span class="badge ${value?'good':''}">${value?'Yes':'No'}</span>`;if(['status','transport_state','gsm_state','gateway_sim_state','presence','desired_state','observed_state','binding_state','registration_state','delivery_state','direction'].includes(key))return badge(value);const ref={device_id:'devices',sim_id:'sims',line_id:'lines',slot_id:'slots',group_id:'groups'}[key];if(ref)return esc(entityName(ref,value));return esc(value==null||value===''?'—':value);}
 const notice=()=>summaryEnabled?'':`<div class="notice"><span>◉</span><div><strong>Development mode.</strong> Inventory and jobs are stored on this server. Device adapters are not connected. No commands are sent to gateways. Device status is not simulated.</div></div>`;
-function pageHead(s){return `<div class="page-head"><div><span class="eyebrow teal">GOIP CONTROL</span><h1>${s.title}</h1><p>${s.desc}</p></div><div class="head-actions"><button data-action="refresh">Refresh</button>${s.create&&editable(s.table)?`<button class="primary" data-action="create">＋ ${s.create}</button>`:''}</div></div>`;}
+function pageHead(s,actions=''){return `<div class="page-head"><div><span class="eyebrow teal">GOIP CONTROL</span><h1>${s.title}</h1><p>${s.desc}</p></div><div class="head-actions"><button data-action="refresh">Refresh</button>${actions}${s.create&&editable(s.table)?`<button class="primary" data-action="create">＋ ${s.create}</button>`:''}</div></div>`;}
 async function load(){
   if(!me)return;
   const ticket=++requestSerial,key=route(),s=specs[key]||specs.dashboard;
@@ -582,6 +582,7 @@ async function connectionPage(spec,ticket){
     sms_registration_invalid:'SMS Server credentials or registration format did not match',
     credential_unreadable:'Cannot decrypt the saved SMS Server credential. Check GOIP_GATEWAY_WRAPPING_KEY.',
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',
+    call_state:'Call state received',call_record:'Call record received',call_hangup:'Hangup report received',call_expiry:'Call duration received',
     sms_received:'Incoming SMS saved',sms_parts_repeated:'Repeated SMS parts of a saved message ignored',ussd_notification:'USSD notification saved'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
@@ -1465,6 +1466,105 @@ function trafficToolbar(spec,query){
   </form></section>`;
 }
 
+const callDirections={incoming:'Incoming',outgoing:'Outgoing',unknown:'Unknown'};
+function callHistoryPanel(){
+  return `<section class="panel call-history" aria-labelledby="call-history-title">
+    <div class="panel-title"><h2 id="call-history-title">GoIP call history</h2>
+      <span class="count" data-call-count></span></div>
+    <form class="toolbar" id="call-history-filters">
+      <label>Direction<select name="direction"><option value="">All directions</option>
+        ${Object.entries(callDirections).map(([v,name])=>`<option value="${v}">${name}</option>`).join('')}</select></label>
+      <label>GoIP line<select name="line_id"><option value="">All lines</option>
+        ${Object.values(cache.lines||{}).map(line=>`<option value="${esc(line.id)}">${esc(entityName('lines',line.id))}</option>`).join('')}</select></label>
+      ${me.role==='viewer'?'':'<label>Number<input name="q" type="search" placeholder="Search number" maxlength="128" autocomplete="off"></label>'}
+      <button type="submit">Apply filters</button>
+    </form>
+    <p class="error" role="alert" data-call-error></p>
+    <div data-call-results></div>
+  </section>`;
+}
+function showGatewayCall(item){
+  const fields=[
+    ['GoIP line',entityName('lines',item.line_id)],
+    ['SIM at first report',item.sim_id?entityName('sims',item.sim_id):'Not confirmed'],
+    ['Direction',callDirections[item.direction]],
+    ...(me.role==='viewer'?[]:[['Number',item.number||'Not reported']]),
+    ['First report',date(item.first_at,true)],['Alerting',date(item.alerting_at,true)],
+    ['Connected',date(item.connected_at,true)],['Ended',date(item.ended_at,true)],
+    ['Duration',item.duration_seconds==null?'Not reported':item.duration_seconds+' s'],
+    ...(me.role==='viewer'?[]:[['Hangup cause',item.cause||'Not reported']]),
+    ['Last report',date(item.updated_at,true)]
+  ];
+  modal('GoIP call details',`<dl class="operation-details">${fields.map(([name,value])=>
+    `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
+    <p class="field-hint">Times show when the SMS Server received each report (MSK). The gateway reports the duration separately.</p>`);
+}
+function gatewayHistory(data){
+  const {items,total,offset,limit}=data;
+  const warnings=data.disabled_line_ids.map(id=>esc(entityName('lines',id)));
+  const headers=['First report · MSK','GoIP line','Direction','Number','Last event','Duration','Hangup cause','Details'];
+  return (warnings.length?`<p class="operation-note">Call reports are off for ${warnings.join(', ')}.</p>`:'')+
+    (items.length?`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
+      <tbody>${items.map((item,index)=>{
+        const event=item.ended_at?'Ended':item.connected_at?'Connected':item.alerting_at?'Alerting':'Reported';
+        const cells=[date(item.first_at,true),esc(entityName('lines',item.line_id)),
+          `<span class="badge ${item.direction==='incoming'?'good':''}">${callDirections[item.direction]}</span>`,
+          me.role==='viewer'?'Hidden':esc(item.number||'—'),event,
+          item.duration_seconds==null?'—':item.duration_seconds+' s',
+          me.role==='viewer'?'Hidden':esc(item.cause||'—'),
+          `<button data-gateway-call="${index}">Open</button>`];
+        return `<tr>${cells.map((value,i)=>`<td data-label="${headers[i]}"><span>${value}</span></td>`).join('')}</tr>`;
+      }).join('')}</tbody></table></div>`:
+      '<p class="integration-empty">No matching call reports. Gateways send these events through SMS Server.</p>')+
+    (total>limit||offset?`<div class="pager"><span>${offset+1}–${offset+items.length} of ${total}</span>
+      <button data-call-offset="${offset-limit}" ${offset?'':'disabled'}>Previous</button>
+      <button data-call-offset="${offset+limit}" ${offset+limit>=total?'disabled':''}>Next</button></div>`:'');
+}
+function watchGatewayCalls(ticket){
+  const panel=$('.call-history'),form=$('#call-history-filters'),results=panel.querySelector('[data-call-results]');
+  let filters=new URLSearchParams(),serial=0,timer,previous;
+  const active=()=>me&&ticket===requestSerial&&panel.isConnected;
+  async function update(from){
+    clearTimeout(timer);
+    const current=++serial;
+    const params=new URLSearchParams(filters);
+    params.set('offset',from);
+    params.set('limit',20);
+    const error=panel.querySelector('[data-call-error]');
+    try{
+      const data=await api('call-history?'+params,{cache:'no-store'});
+      if(!active()||current!==serial)return;
+      error.textContent='';
+      panel.querySelector('[data-call-count]').textContent='Total '+data.total;
+      const snapshot=JSON.stringify(data);
+      if(previous!==snapshot){
+        previous=snapshot;
+        results.innerHTML=gatewayHistory(data);
+        results.onclick=e=>{
+          const button=e.target.closest('button');
+          if(button?.dataset.gatewayCall!==undefined)showGatewayCall(data.items[button.dataset.gatewayCall]);
+          if(button?.dataset.callOffset!==undefined)void update(Number(button.dataset.callOffset));
+        };
+      }
+    }catch(err){
+      if(active()&&current===serial)error.textContent='Could not refresh call history. '+err.message;
+    }
+    function refresh(){
+      if(!active())return;
+      if(document.hidden||$('#modal').open){timer=setTimeout(refresh,5000);return;}
+      void update(0);
+    }
+    if(!from&&active()&&current===serial)timer=setTimeout(refresh,5000);
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    filters=new URLSearchParams(new FormData(form));
+    void update(0);
+  };
+  void update(0);
+}
+
 async function callsPage(spec,ticket){
   const [manual,{items,total}]=await Promise.all([
     api('calls?limit=20'),api('sim-activity-runs?kind=call&limit=50&offset='+offset)
@@ -1475,9 +1575,9 @@ async function callsPage(spec,ticket){
     accepted:['Accepted by gateway','good'],rejected:['Rejected','bad'],unknown:['Outcome unknown',''],
     cancelled:['Cancelled','']
   };
-  $('#content').innerHTML=pageHead(spec)+`<section class="panel">
-    <div class="panel-title"><h2>Dial tests</h2>
-      ${me.role!=='viewer'?'<button class="primary" data-dial-test>New call</button>':''}</div>
+  const dial=me.role!=='viewer'?'<button class="primary" data-dial-test>New call</button>':'';
+  $('#content').innerHTML=pageHead(spec,dial)+callHistoryPanel()+`<section class="panel">
+    <div class="panel-title"><h2>Dial tests</h2></div>
     ${manual.items.length?`<div class="table-wrap"><table><thead><tr>
       ${['Created','Line','Destination','Duration','Result'].map(name=>`<th scope="col">${name}</th>`).join('')}
       </tr></thead><tbody>${manual.items.map(item=>{
@@ -1501,6 +1601,7 @@ async function callsPage(spec,ticket){
     <div class="pager"><button data-page="prev" ${offset===0?'disabled':''}>Previous</button>
       <button data-page="next" ${offset+50>=total?'disabled':''}>Next</button></div>
   </section>`;
+  watchGatewayCalls(ticket);
   if(manual.items.some(item=>item.vowifi_id&&['queued','waiting'].includes(item.status))){
     setTimeout(()=>{if(ticket===requestSerial&&route()==='calls'&&!$('#modal').open)void load();},2000);
   }

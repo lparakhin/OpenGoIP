@@ -30,14 +30,16 @@ def record(db, credential, event, peer):
     if not re.fullmatch(r'LAC:[0-9A-Fa-f]{1,8}, *CELL ID:[0-9A-Fa-f]{1,8}', cell_info):
         cell_info = None
     packet_attached = {'Y': True, 'N': False, '1': True, '0': False}.get(fields.get('CGATT'))
+    disabled = {'1': True, '0': False}.get(fields.get('disable_status'))
     saved = db.execute(
         'INSERT INTO gateway_sim_observations (line_id,generation,peer_ip,peer_port,sequence,'
-        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,registration_since) '
-        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp() FROM lines l WHERE l.device_id=? AND l.ordinal=? '
+        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,call_reports_disabled,registration_since) '
+        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp() FROM lines l WHERE l.device_id=? AND l.ordinal=? '
         'ON CONFLICT (line_id) DO UPDATE SET generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,'
         'peer_port=EXCLUDED.peer_port,sequence=EXCLUDED.sequence,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,'
         'msisdn=EXCLUDED.msisdn,serving_operator=EXCLUDED.serving_operator,registration=EXCLUDED.registration,'
         'rssi=EXCLUDED.rssi,cell_info=EXCLUDED.cell_info,packet_attached=EXCLUDED.packet_attached,'
+        'call_reports_disabled=EXCLUDED.call_reports_disabled,'
         'registration_since=CASE WHEN (gateway_sim_observations.generation,gateway_sim_observations.peer_ip,'
         'gateway_sim_observations.peer_port,gateway_sim_observations.registration,gateway_sim_observations.imsi,'
         'gateway_sim_observations.iccid,gateway_sim_observations.serving_operator) IS DISTINCT FROM '
@@ -52,7 +54,7 @@ def record(db, credential, event, peer):
         "OR gateway_sim_observations.observed_at<=clock_timestamp()-interval '60 seconds' "
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
         'RETURNING line_id,observed_at',
-        (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached,
+        (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached, disabled,
          credential['device_id'], credential['line']),
     ).fetchone()
     if not saved:

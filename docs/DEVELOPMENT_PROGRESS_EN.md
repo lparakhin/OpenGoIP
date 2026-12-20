@@ -1,5 +1,9 @@
 # Development progress
 
+## Record GoIP calls through SMS Server
+
+INV-01, SMS-01, G1-01, SEC-04 and UI-02. [Schema 81](../goipcontrol/migrations/081_gateway_call_history.sql) stores GoIP call reports separately from dial requests. The [listener](../goipcontrol/native_sms.py) saves authenticated reports before it sends an acknowledgment. [Calls](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) shows direction, number, line, confirmed SIM, connection time, duration and hangup cause. The [stage report](stage_reports/15_RESULT_EN.md#record-goip-calls-through-sms-server) lists the firmware and server evidence, test commands and results. Offline, PostgreSQL and Chromium tests passed. A live call is still necessary to confirm which reports each gateway sends.
+
 ## Monitor GoIP-1 uptime
 
 INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. [Schema 80](../goipcontrol/migrations/080_gateway_uptime.sql) stores the latest counter and the last 32 boot events for one RADMIN registration. The [monitor](../goipcontrol/gateway_uptime.py) reads the gateway status page. A connection loss alone creates no event. The [stage report](stage_reports/15_RESULT_EN.md#monitor-goip-1-uptime) lists the timer evidence and test commands. The offline checks, PostgreSQL tests and Chromium checks passed. The cause of the recurring connection gaps still requires live uptime measurements.
