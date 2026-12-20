@@ -16,6 +16,7 @@ from .database import Connection
 
 CHECK_SECONDS = 10
 GOIP_OFFLINE_SECONDS = 120
+GSM_OFFLINE_SECONDS = 180
 BANK_OFFLINE_SECONDS = 30
 COMMAND = re.compile(r'/(status|monitor|slot|line|help|start)(?:@([A-Za-z0-9_]{5,32}))?(?: (all|[A-Za-z0-9_.:-]{1,80}))?')
 HELP = ('OpenGoIP · Read-only monitor\n/status — SIM banks and GoIP gateways\n'
@@ -52,12 +53,15 @@ def observations(devices):
                 state = 'ONLINE' if port['confirmed'] and port['gsm'] == 'registered' else (
                     'OFFLINE' if port['confirmed'] and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
                 yield ('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
-                       label + ' · SIM ' + fleet.field(port['slot']) + ' · GSM', state, delay)
+                       label + ' · SIM ' + fleet.field(port['slot']) + ' · GSM', state, GSM_OFFLINE_SECONDS)
 
 
-def transitions(previous, devices, now):
+def transitions(previous, devices, now, next_check=None):
     """Baseline silently. Suppress dependent alarms while a parent is unreachable."""
     stamp = now.timestamp()
+    # A stopped monitor cannot confirm continuous loss. Keep existing incident IDs
+    # but restart pending timers if more than three check intervals passed.
+    missed = next_check is not None and now - next_check > timedelta(seconds=2 * CHECK_SECONDS)
     states, blocked, alerts = {}, set(), []
     for key, parent, label, current, delay in observations(devices):
         before = previous.get(key)
@@ -75,7 +79,7 @@ def transitions(previous, devices, now):
             if before and before.get('incident'):
                 states[key]['incident'] = before['incident']
             continue
-        since = before.get('since', stamp)
+        since = stamp if missed else before.get('since', stamp)
         if current == 'OFFLINE' and stamp - since < delay:
             states[key] = {**before, 'since': since}
             continue
@@ -155,7 +159,7 @@ def check_availability(settings, now=None):
             devices = fleet.inventory(db, now, details=False)
             stamp = fleet.stamp(db, now)
         for channel in channels:
-            states, alerts = transitions(channel['states'], devices, now)
+            states, alerts = transitions(channel['states'], devices, now, channel['next_check'])
             with db.write_transaction():
                 save_sample(db, settings, channel, states, alerts, now, stamp, now + timedelta(seconds=CHECK_SECONDS))
 

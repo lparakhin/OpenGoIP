@@ -88,10 +88,13 @@ The monitor checks the inventory every 10 seconds. It starts a timer when it fir
 
 | Monitored service | Continuous loss before **OFFLINE** |
 |---|---|
-| GoIP gateway, GoIP channel or GSM registration on the channel | 2 minutes |
+| GSM registration of the assigned SIM on an online GoIP channel | 3 minutes |
+| GoIP gateway or GoIP channel connection | 2 minutes |
 | SIM Bank or SIM Bank slot | 30 seconds |
 
-If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. For an open incident, the first confirmed online observation triggers **RECOVERED** with the same ID. The monitor suppresses dependent alerts while a parent is down. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status` or SMS forwarding.
+The time in **OFFLINE** is the time of the check that opened the incident. For example, if the monitor first sees a loss of GSM registration at 15:06:00, it can open an incident at 15:09:00 or later. A card reset alone does not start the timer. The gateway must report loss of registration for the confirmed assignment.
+
+If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. Open incidents keep their IDs. The first confirmed online observation triggers **RECOVERED** with the same ID. The monitor suppresses dependent alerts while a parent is down. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status` or SMS forwarding.
 
 When an SMS arrives, the server checks the latest authenticated report for the receiving line. If the gateway has already confirmed registration for the assigned SIM, the server queues any pending GSM recovery before the SMS. The SMS itself does not establish registration. If the report is missing or stale, the server forwards the SMS without waiting for the next check. A failure to queue the alert also leaves SMS forwarding available.
 

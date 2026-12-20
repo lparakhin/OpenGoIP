@@ -61,6 +61,20 @@ class MonitorTests(TestCase):
         self.assertEqual(self.check(372), [])
         self.assertEqual(self.states['sim:a:l'], {'state': 'ONLINE'})
 
+    def test_gsm_interruptions_from_december_20_do_not_send_three_pairs(self):
+        # Replay from the old 120-second delay plus time to recovery, then
+        # from the earlier card resets. A reset alone does not prove GSM loss.
+        for intervals in (((10, 149), (478, 147), (949, 144)), ((10, 172), (483, 165), (955, 161))):
+            self.states = {}
+            self.check(0)
+            for start, duration in intervals:
+                self.line['gsm'] = 'not_registered'
+                for elapsed in range(0, duration, 10):
+                    self.assertEqual(self.check(start + elapsed), [])
+                self.line['gsm'] = 'registered'
+                self.assertEqual(self.check(start + duration), [])
+            self.assertEqual(self.states['sim:a:l'], {'state': 'ONLINE'})
+
     def test_unknown_resets_pending_gsm_outage(self):
         self.check(0)
         self.line['gsm'] = 'not_registered'
@@ -68,8 +82,8 @@ class MonitorTests(TestCase):
         self.line['confirmed'] = False
         self.assertEqual(self.check(120), [])
         self.line['confirmed'] = True
-        self.assertEqual(self.check(130) + self.check(249), [])
-        alert, = self.check(250)
+        self.assertEqual(self.check(130) + self.check(309), [])
+        alert, = self.check(310)
         self.assertIn('SIM 101 · GSM', alert)
 
     def test_individual_slot_and_confirmed_sim_lose_service(self):
@@ -82,16 +96,16 @@ class MonitorTests(TestCase):
         self.assertEqual(self.check(100), [])
         slot, = self.check(130)
         self.assertIn('SIM Slot 101', slot)
-        self.assertEqual(self.check(219), [])
-        gsm, = self.check(220)
+        self.assertEqual(self.check(279), [])
+        gsm, = self.check(280)
         self.assertIn('Channel 2001 · SIM 101 · GSM', gsm)
-        self.assertEqual(self.check(230), [])
+        self.assertEqual(self.check(290), [])
         self.slot['card'] = 'ONLINE'
         self.line.update(gsm='registered', confirmed=False)
-        self.assertEqual(self.check(231), [slot.replace('OFFLINE', 'RECOVERED')])
+        self.assertEqual(self.check(291), [slot.replace('OFFLINE', 'RECOVERED')])
         self.line.update(confirmed=True)
-        self.assertEqual(self.check(232), [gsm.replace('OFFLINE', 'RECOVERED')])
-        self.assertEqual(self.check(233), [])
+        self.assertEqual(self.check(292), [gsm.replace('OFFLINE', 'RECOVERED')])
+        self.assertEqual(self.check(293), [])
 
     def test_existing_recovery_timer_and_silent_offline_baseline(self):
         self.line['gsm'] = 'not_registered'
@@ -101,6 +115,22 @@ class MonitorTests(TestCase):
         self.states['sim:a:l'] = {'state': 'OFFLINE', 'incident': 'abc', 'since': NOW.timestamp()}
         self.assertEqual(self.check(2), ['RECOVERED · GoIP 20 · West · Channel 2001 · SIM 101 · GSM · #abc'])
         self.assertEqual(self.check(3), [])
+
+    def test_long_monitor_pause_keeps_open_incidents_and_resets_only_pending_losses(self):
+        self.check(0)
+        self.line['gsm'] = 'not_registered'
+        self.slot['card'] = 'OFFLINE'
+        self.check(10)
+        slot, = self.check(40)
+        after = NOW + timedelta(minutes=5)
+        self.states, alarms = monitor.transitions(self.states, [self.bank, self.gateway], after,
+                                                  NOW + timedelta(seconds=50))
+        self.assertEqual(alarms, [])
+        self.assertEqual(self.states['sim:a:l']['since'], after.timestamp())
+        self.slot['card'] = 'ONLINE'
+        self.line['gsm'] = 'registered'
+        self.assertEqual(self.check(310), [slot.replace('OFFLINE', 'RECOVERED')])
+        self.assertEqual(self.check(320), [])
 
     def test_status_accepts_only_configured_human_and_topic(self):
         c = dict(activated_at=NOW, destination={'chat_id': '-10', 'thread_id': '5'},

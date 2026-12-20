@@ -603,13 +603,13 @@ class ForwardingTests(PostgresCase):
             db.execute('UPDATE telegram_monitors SET next_check=?', (baseline,))
         telegram_monitor.check_availability(self.settings, baseline)
         self.report_gsm(13, 'LOGOUT')
-        telegram_monitor.check_availability(self.settings, offline_at)
-        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=14))
+        for elapsed in range(0, seconds - 4, 10):
+            telegram_monitor.check_availability(self.settings, offline_at + timedelta(seconds=elapsed))
         self.assertFalse(self.worker.tick())
         return now
 
     def test_short_gsm_outage_forwards_only_the_sms(self):
-        now = self.pending_gsm_outage(72)
+        now = self.pending_gsm_outage(149)
         self.report_gsm(14, 'LOGIN')
         self.receive(body='Welcome')
         self.assertTrue(self.worker.tick())
@@ -621,8 +621,22 @@ class ForwardingTests(PostgresCase):
             states = db.execute('SELECT states FROM telegram_monitors').fetchone()['states']
             self.assertEqual([v for k, v in states.items() if k.startswith('sim:')], [{'state': 'ONLINE'}])
 
+    def test_monitor_downtime_does_not_count_as_continuous_loss(self):
+        now = self.pending_gsm_outage(44)
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT states,next_check FROM telegram_monitors').fetchone()
+            key, = [k for k in row['states'] if k.startswith('sim:')]
+            # Simulate a long deployment pause with a previously pending GSM loss.
+            row['states'][key]['since'] -= 300
+            db.execute("UPDATE telegram_monitors SET states=?::jsonb,next_check=next_check-interval '300 seconds'",
+                       (json.dumps(row['states']),))
+            telegram_monitor.check_availability(self.settings, now)
+            state = db.execute('SELECT states FROM telegram_monitors').fetchone()['states'][key]
+            self.assertEqual(state, {'state': 'ONLINE', 'since': now.timestamp()})
+        self.assertFalse(self.worker.tick())
+
     def open_gsm_incident(self):
-        now = self.pending_gsm_outage(124)
+        now = self.pending_gsm_outage(telegram_monitor.GSM_OFFLINE_SECONDS + 4)
         telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
         self.assertTrue(self.worker.tick())
         offline = json.loads(self.bot.call_args.args[2])['text'].splitlines()[1]
@@ -732,7 +746,7 @@ class ForwardingTests(PostgresCase):
             db.execute("UPDATE gateway_credentials SET last_seen=? WHERE protocol='sms'", (now,))
         telegram_monitor.check_availability(self.settings, now)
         # The first line expires at 60 seconds. Keep the second line online.
-        for seconds in (60, 90, 130, 170, 180, 190):
+        for seconds in range(60, 191, 10):
             sample = now + timedelta(seconds=seconds)
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_credentials SET last_seen=? WHERE line=2", (sample,))
@@ -803,7 +817,7 @@ class ForwardingTests(PostgresCase):
         telegram_monitor.check_availability(self.settings, now)
         with Connection(self.settings) as db:
             db.execute("UPDATE simbank_native_slots SET presence='unknown',power='unknown',imsi=NULL,iccid=NULL")
-        for seconds in (11, 42):
+        for seconds in (11, 21, 31, 42):
             telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
         self.assertTrue(self.worker.tick(now + timedelta(seconds=43)))
         self.assertIn('OFFLINE · SIM Bank 1 · SMB Test · SIM Slot 101', json.loads(self.bot.call_args.args[2])['text'])
