@@ -96,7 +96,8 @@ def receipt_header(db, row, message, at, *, call=False):
         *([] if call else [f"SMSC Number: {field(message['smsc'], 32)}"]),
         f"Registered network (MCC/MNC): {field(row.get('network'))}",
         f"Caller: {field(message['sender'], 128)}" if call else f"Source Number: {field(message['sender'], 64)}",
-        *(['Receive VoWiFi: IMS'] if message.get('vowifi_id') else [
+        *([f"VoWiFi line {message['vowifi_number']} · IMS" if call else 'Receive VoWiFi: IMS']
+          if message.get('vowifi_id') else [
             f"Receive GoIP: {field(row['gateway'], 64)}",
             f"GoIP Channel: {field(row['channel'], 40)} · Line {message['ordinal']}"]),
         f"SIM Slot: {field(row['slot'], 50)} · {field(row['label'], 40)}",

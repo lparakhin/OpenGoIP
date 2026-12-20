@@ -223,7 +223,8 @@ def authorized_event(db,channel,event):
         # The SMS recipient also receives incoming calls. Group feeds and reply routes do not.
         return (channel['telegram_token'] is not None and 'sms.received' in channel['event_types']
                 and event['group_id'] is None and channel['group_id'] is None
-                and event['resource_type'] == 'gateway_call' and event['line_id'] is not None)
+                and event['resource_type'] == 'gateway_call'
+                and (event['line_id'] is not None or event['sim_id'] is not None))
     if event and event['event_type'] in ('telegram.status', 'telegram.availability'):
         option = 'monitor_status' if event['event_type'] == 'telegram.status' else 'offline_alerts'
         return (channel['telegram_token'] is not None and channel['telegram_options'].get(option)

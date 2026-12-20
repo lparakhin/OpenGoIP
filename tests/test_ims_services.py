@@ -244,6 +244,167 @@ class ServicesTest(unittest.TestCase):
         self.assertIsNone(self.service.dialog)
         self.assertIsNone(ussi_text(USSI,b'<!DOCTYPE x><ussd-data/>'))
 
+    def voice(self, method='INVITE', *, seq=1, cid='incoming', branch='voice', to='', extra=(),
+              origin='<sip:101@ims.test>', body=b'', tcp=False, server=False, tx=None):
+        data = sip.serialize([f'{method} sip:{LOCAL} SIP/2.0',
+                              f'Via: SIP/2.0/{"TCP" if tcp else "UDP"} proxy;branch=z9hG4bK{branch}',
+                              'Call-ID: '+cid, 'From: '+origin+';tag=peer', 'To: '+(to or '<sip:ue@ims.test>'),
+                              f'CSeq: {seq} {method}', *extra], body)
+        self.reg.dispatch(data, tcp, tx, server=server)
+
+    def test_incoming_voice_waits_for_network_even_after_sip_timers(self):
+        extra = ['P-Asserted-Identity: <sip:alias@ims.test>, <tel:+1-202-555-0123;phone-context=example>',
+                 'Record-Route: <sip:proxy.test;lr>', 'Supported: 100rel', 'Content-Type: application/sdp']
+        body = b'v=0\r\nm=audio 49000 RTP/AVP 8\r\n'
+        self.voice(extra=extra,body=body)
+        self.store.incoming_call.assert_called_once_with('incoming','peer','+12025550123',ringing=True,cause=None)
+        self.assertEqual([x.split()[1] for x,_ in self.sent], [b'100',b'180'])
+        _, headers, content = self.last()
+        self.assertEqual(headers['record-route'],['<sip:proxy.test;lr>'])
+        self.assertNotIn('rseq',headers)
+        self.assertIn(';tag=',headers['to'][0])
+        self.assertEqual(content,b'')
+        self.assertIsNone(self.service.dialog)
+        for seconds in (30,32,90,600,3600):
+            self.service.tick(monotonic()+seconds, True)
+        self.assertEqual(len(self.sent),2)
+        self.store.end_call.assert_not_called()
+        self.voice(extra=extra,body=body)
+        self.assertEqual(self.sent[1], self.sent[2])
+        self.store.incoming_call.assert_called_once()
+        self.incoming('MESSAGE','application/vnd.3gpp.sms',deliver('hello'))
+        self.store.received.assert_called_once()
+        self.voice('CANCEL', branch='foreign')
+        self.assertIn('481',self.last()[0])
+        self.assertTrue(self.service.calls.busy)
+        self.voice('CANCEL',extra=['Reason: Q.850;cause=16;text="private"'])
+        self.assertEqual([x.split()[1] for x,_ in self.sent[-2:]], [b'200',b'487'])
+        self.assertEqual(self.last()[1]['to'], headers['to'])
+        self.assertEqual(self.last()[1]['cseq'],['1 INVITE'])
+        self.assertEqual(sip.parse(self.sent[-2][0])[1]['cseq'],['1 CANCEL'])
+        self.store.end_call.assert_called_once_with(self.store.incoming_call.return_value,
+                                                     'Caller cancelled · Q.850 16 · SIP 487')
+        self.assertFalse(self.service.calls.busy)
+        self.voice('CANCEL')
+        self.assertIn('200',self.last()[0])
+        self.voice()
+        self.assertIn('487',self.last()[0])
+        self.service.tick(monotonic()+1,False)
+        self.assertEqual(self.sent[-2],self.sent[-1])
+        count = len(self.sent)
+        self.voice('ACK',to=headers['to'][0])
+        self.service.tick(monotonic()+10,False)
+        self.assertEqual(len(self.sent),count)
+        self.store.end_call.assert_called_once()
+        self.assertNotIn('12025550123',str(self.reg.trace.events))
+
+    def test_voice_prack_and_cancel_on_protected_server_tcp(self):
+        stream = self.reg.server_flow = Mock(closed=False)
+        def request(*args, **kw):
+            self.voice(*args,tcp=True,server=True,**kw)
+            return sip.parse(stream.write.call_args.args[0])
+        start, h, _ = request(extra=['Require: sec-agree, 100rel','Privacy: id','P-Asserted-Identity: <tel:+123>'])
+        self.assertIn('180',start)
+        self.assertEqual(h['require'],['100rel'])
+        self.assertIsNone(self.store.incoming_call.call_args.args[2])
+        self.service.tick(monotonic()+.6,False)
+        self.assertEqual(stream.write.call_args_list[1].args[0],stream.write.call_args_list[2].args[0])
+        dialog = dict(to=h['to'][0],seq=2,branch='prack')
+        self.assertIn('481',request('PRACK',extra=['RAck: 0 1 INVITE'],**dialog)[0])
+        dialog['branch'] = 'prack2'
+        for _ in range(2):
+            self.assertIn('200',request('PRACK',extra=['RAck: '+h['rseq'][0]+' 1 INVITE'],**dialog)[0])
+        count = stream.write.call_count
+        for seconds in (3,40,120):
+            self.service.tick(monotonic()+seconds,False)
+        self.assertEqual(stream.write.call_count,count)
+        self.assertIn('487',request('CANCEL')[0])
+        self.assertEqual(stream.write.call_count,count+2)
+        self.assertFalse(self.sent)
+
+    def test_voice_preconditions_wait_for_prack_and_update(self):
+        offer = (b'v=0\r\nm=audio 41000 RTP/AVP 99 101\r\na=rtpmap:99 AMR/8000/1\r\n'
+                 b'a=curr:qos local none\r\na=des:qos mandatory local sendrecv\r\n')
+        sdp = ['Content-Type: application/sdp']
+        self.voice(body=offer,extra=sdp)
+        start,h,body = self.last()
+        self.assertIn('183',start)
+        self.assertIn(b'a=conf:qos remote sendrecv',body)
+        self.assertNotIn(b'sendrecv\r\na=curr:',body)
+        self.assertFalse(self.store.incoming_call.call_args.kwargs['ringing'])
+        to = h['to'][0]
+        self.voice('PRACK',to=to,seq=2,branch='prack',extra=['RAck: '+h['rseq'][0]+' 1 INVITE'])
+        self.assertIn('200',self.last()[0])
+        self.store.ringing.assert_not_called()
+        self.voice('UPDATE',to=to,seq=3,branch='update',body=offer.replace(b'local none',b'local sendrecv'),extra=sdp)
+        self.store.ringing.assert_called_once_with(self.store.incoming_call.return_value)
+        self.assertEqual([x.split()[1] for x,_ in self.sent], [b'100',b'183',b'200',b'200',b'180'])
+        self.assertEqual(int(self.last()[1]['rseq'][0]),int(h['rseq'][0])+1)
+        self.service.tick(monotonic()+100,False)
+        self.store.end_call.assert_not_called()
+        self.voice('BYE',to=to,seq=4,branch='bye')
+        self.assertIn('487',self.last()[0])
+        self.store.end_call.assert_called_once()
+
+    def test_voice_isolation_busy_privacy_unsupported_and_stale_calls(self):
+        self.assertRaises(Discard,self.voice,tx=Mock(secure=False))
+        self.voice(extra=['Content-Type: application/sdp'],body=b'v=0\r\nm=video 5000 RTP/AVP 99\r\n')
+        self.assertIn('488',self.last()[0])
+        self.voice(extra=['Content-Type: '+USSI],body=xml('prompt'))
+        self.voice(to='<sip:user@ims.test>;tag=unrelated')
+        self.store.incoming_call.assert_not_called()
+        self.voice(origin='"Anonymous" <sip:anonymous@anonymous.invalid>',extra=['P-Asserted-Identity: <tel:+123>'])
+        self.assertIsNone(self.store.incoming_call.call_args.args[2])
+        self.voice(cid='second',branch='second')
+        self.assertIn('486',self.last()[0])
+        self.assertEqual(self.store.incoming_call.call_args.kwargs['cause'],'SIP 486 Busy Here')
+        self.assertTrue(self.service.calls.busy)
+        self.voice('CANCEL')
+        self.service.tick(monotonic()+60,False)
+        self.assertFalse(self.service.calls.invites)
+        self.store.incoming_call.return_value = None
+        self.voice()
+        self.assertIn('482',self.last()[0])
+        self.assertFalse(self.service.calls.busy)
+        self.store.incoming_call.side_effect = RuntimeError('database unavailable')
+        sent = len(self.sent)
+        self.assertRaises(RuntimeError,self.voice)
+        self.assertEqual(sent,len(self.sent))
+
+    def test_preconditions_do_not_claim_local_qos_or_leak_restricted_numbers(self):
+        offer = (b'v=0\r\nm=audio 41000 RTP/AVP 8\r\na=des:qos mandatory remote sendrecv\r\n')
+        self.voice(extra=['Content-Type: application/sdp','Privacy: user;id',
+                          'P-Asserted-Identity: <sip:%2B12025550129@example.test>'],body=offer)
+        self.assertIn('580',self.last()[0])
+        self.store.incoming_call.assert_called_once_with('incoming','peer',None,ringing=False,
+                                                          cause='SIP 580 Precondition Failure')
+        self.assertFalse(self.service.calls.busy)
+        self.assertNotIn('12025550129',str(self.reg.trace.events))
+
+    def test_simultaneous_invite_does_not_replace_a_dial_test(self):
+        job = dict(action='dial',destination='+12345',duration_seconds=3,target_id='v')
+        self.service.start(job,monotonic())
+        outgoing = self.service.dialog
+        self.voice()
+        self.assertIn('486',self.last()[0])
+        self.assertIs(self.service.dialog,outgoing)
+
+    def test_waiting_call_blocks_dial_and_does_not_follow_an_unrelated_tcp_stream(self):
+        job = dict(action='dial',destination='+12345',duration_seconds=3,target_id='v')
+        first = self.reg.server_flow = Mock(closed=False)
+        self.voice(cid='other',tcp=True,server=True,extra=['Require: 100rel'])
+        self.assertEqual(first.write.call_count,2)
+        replacement = self.reg.server_flow = Mock(closed=False)
+        self.service.tick(monotonic()+1,False)
+        replacement.write.assert_not_called()
+        self.service.start(job,monotonic())
+        self.store.update.assert_called_once_with(job,'failed','Another operation is active.')
+        self.voice(cid='other',tcp=True,server=True,extra=['Require: 100rel'])
+        self.assertEqual(replacement.write.call_args.args[0],first.write.call_args.args[0])
+        self.voice('CANCEL',cid='other',tcp=True,server=True)
+        self.assertEqual(replacement.write.call_count,3)
+        self.assertFalse(self.service.calls.busy)
+
     def test_call_progress_and_timed_hangup(self):
         self.service.start(dict(action='dial',destination='+12345',duration_seconds=3,target_id='v'), monotonic())
         start, headers, body = self.last()

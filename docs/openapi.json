@@ -14063,7 +14063,7 @@
                       },
                       "services": {
                         "type": "boolean",
-                        "description": "Advertise SMS over IMS and MMTEL for this registration."
+                        "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
                       }
                     },
                     "required": [
@@ -14164,7 +14164,7 @@
                       },
                       "services": {
                         "type": "boolean",
-                        "description": "Advertise SMS over IMS and MMTEL for this registration."
+                        "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
                       }
                     },
                     "required": [
@@ -28715,7 +28715,7 @@
                       "forward_sms": {
                         "type": "boolean",
                         "const": true,
-                        "description": "Forward incoming SMS from every line and incoming GoIP call alerts to this chat and topic."
+                        "description": "Forward incoming SMS from every line and incoming GoIP and VoWiFi call alerts to this chat and topic."
                       },
                       "destination": {
                         "type": "object",
@@ -28749,7 +28749,7 @@
                       },
                       "detailed_sms": {
                         "type": "boolean",
-                        "description": "Include SIM, network and line details in MT SMS and incoming GoIP call alerts."
+                        "description": "Include SIM, network and line details in MT SMS and incoming GoIP and VoWiFi call alerts."
                       },
                       "monitor_status": {
                         "type": "boolean",
@@ -28770,7 +28770,7 @@
                       },
                       "confirm_full_sms": {
                         "type": "boolean",
-                        "description": "Required and true when enabling full SMS and incoming GoIP caller numbers for this chat."
+                        "description": "Required and true when enabling full SMS and incoming GoIP and VoWiFi caller numbers for this chat."
                       }
                     },
                     "required": [
@@ -29176,7 +29176,7 @@
                   "forward_sms": {
                     "type": "boolean",
                     "const": true,
-                    "description": "Forward incoming SMS from every line and incoming GoIP call alerts to this chat and topic."
+                    "description": "Forward incoming SMS from every line and incoming GoIP and VoWiFi call alerts to this chat and topic."
                   },
                   "bot_token": {
                     "type": "string",
@@ -29187,7 +29187,7 @@
                   },
                   "detailed_sms": {
                     "type": "boolean",
-                    "description": "Include SIM, network and line details in MT SMS and incoming GoIP call alerts."
+                    "description": "Include SIM, network and line details in MT SMS and incoming GoIP and VoWiFi call alerts."
                   },
                   "monitor_status": {
                     "type": "boolean",
@@ -29208,7 +29208,7 @@
                   },
                   "confirm_full_sms": {
                     "type": "boolean",
-                    "description": "Required and true when enabling full SMS and incoming GoIP caller numbers for this chat."
+                    "description": "Required and true when enabling full SMS and incoming GoIP and VoWiFi caller numbers for this chat."
                   },
                   "expected_revision": {
                     "type": "integer",
@@ -32831,8 +32831,8 @@
     },
     "/api/v1/call-history": {
       "get": {
-        "summary": "List calls reported by GoIP gateways",
-        "description": "GSM call reports over SMS Server. Group scope applies. Viewers cannot read or search numbers or read hangup causes. Times indicate receipt at the server. Missing details remain unknown.",
+        "summary": "List GoIP calls and incoming VoWiFi calls",
+        "description": "GSM call reports over SMS Server and incoming IMS voice calls. Group scope applies. Viewers cannot read or search numbers or read hangup causes. Times indicate receipt at the server. Missing details remain unknown.",
         "responses": {
           "200": {
             "description": "Success",
@@ -32979,7 +32979,7 @@
             "schema": {
               "type": "string",
               "maxLength": 256,
-              "description": ""
+              "description": "GoIP line ID or wifi: followed by the VoWiFi line ID."
             }
           },
           {
@@ -39379,8 +39379,7 @@
           },
           "line_id": {
             "type": "string",
-            "maxLength": 256,
-            "description": "",
+            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship.",
             "minLength": 1
           },
           "sim_id": {
@@ -39389,6 +39388,21 @@
               "null"
             ],
             "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+          },
+          "vowifi_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship."
+          },
+          "vowifi_number": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "VoWiFi line number at receipt."
           },
           "direction": {
             "enum": [

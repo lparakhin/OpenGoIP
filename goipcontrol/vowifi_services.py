@@ -11,6 +11,7 @@ from portal.resources import APIError, audit
 
 from . import integrations
 from .database import Connection
+from .gateway_calls import IncomingCall
 from .network_store import fingerprint
 from .vowifi import append_events
 from .vowifi_cards import current
@@ -90,6 +91,9 @@ def queue(db, user, line_id, body, idem):
             db.execute("UPDATE vowifi_operations SET phase='answered' WHERE seq=?", (active['seq'],))
         elif active:
             raise APIError(409, 'This VoWiFi line already has an active request.')
+        if action == 'dial' and db.execute(
+                'SELECT 1 FROM gateway_call_history WHERE vowifi_id=? AND ended_at IS NULL', (line_id,)).fetchone():
+            raise APIError(409, 'An incoming call is active on this VoWiFi line.')
         if action == 'sms':
             db.execute("INSERT INTO messages(id,direction,vowifi_id,sim_id,recipient,text,smsc,status,created_at) "
                        "VALUES(?,'outgoing',?,?,?,?,?,'queued',clock_timestamp()::text)",
@@ -247,6 +251,51 @@ class Store:
             status = {'ringing': 'waiting', 'stopping': 'waiting', 'ended': 'closed'}.get(state, state)
             db.execute('UPDATE ussd SET status=?,response=coalesce(?,response),interactive=? WHERE id=?',
                        (status, text, state == 'interactive', target))
+
+    def incoming_call(self, call_id, from_tag, number, *, ringing, cause=None):
+        """Commit the first INVITE and its outbox entries under the current line lease."""
+        ident, sim = self.line['id'], self.line['sim_id']
+        with Connection(self.settings) as db, db.raw.transaction():
+            current(db, self.line)
+            # Match the portal order at receipt. Releasing another SIM can change the label later.
+            row = db.execute("""
+                INSERT INTO gateway_call_history
+                    (id,vowifi_id,vowifi_number,sim_id,direction,number,ims_receipt,first_at,updated_at,
+                     alerting_at,ended_at,duration_seconds,cause)
+                SELECT ?,id,ordinal,sim_id,'incoming',?,?,statement_timestamp(),statement_timestamp(),
+                    CASE WHEN ? THEN statement_timestamp() END, CASE WHEN ? THEN statement_timestamp() END,?,?
+                FROM (SELECT id,sim_id,row_number() OVER (ORDER BY state='idle',binding_number,name,id) AS ordinal
+                      FROM vowifi_lines WHERE sim_id IS NOT NULL) AS assigned
+                WHERE id=? AND sim_id=?
+                ON CONFLICT DO NOTHING RETURNING id,first_at
+            """, (uid(), number, fingerprint([call_id, from_tag]), ringing, cause is not None,
+                  0 if cause else None, cause, ident, sim)).fetchone()
+            if not row:
+                return None
+            try:
+                with db.raw.transaction():
+                    failed = integrations.queue_call(db, self.settings, None,
+                                                     IncomingCall(row['id'], sim, None, row['first_at']))
+            except Exception:
+                failed = True
+            if failed:
+                self.line['trace'].service('call', 'Could not queue all incoming call alerts.')
+            return row['id']
+
+    def ringing(self, call):
+        with Connection(self.settings) as db, db.raw.transaction():
+            current(db, self.line)
+            db.execute('UPDATE gateway_call_history SET alerting_at=statement_timestamp(),'
+                       'updated_at=statement_timestamp() WHERE id=? AND vowifi_id=? AND sim_id=? '
+                       'AND alerting_at IS NULL AND ended_at IS NULL', (call, self.line['id'], self.line['sim_id']))
+
+    def end_call(self, call, cause):
+        with Connection(self.settings) as db, db.raw.transaction():
+            current(db, self.line)
+            db.execute('UPDATE gateway_call_history SET ended_at=statement_timestamp(),'
+                       'updated_at=statement_timestamp(),duration_seconds=0,cause=? '
+                       'WHERE id=? AND vowifi_id=? AND sim_id=? AND ended_at IS NULL',
+                       (cause, call, self.line['id'], self.line['sim_id']))
 
     def received(self, report, call_id, cseq):
         """Commit each MT receipt before SIP 200 and RP-ACK. Forward only a complete text."""

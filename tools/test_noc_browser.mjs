@@ -1011,7 +1011,7 @@ try {
     {action:'ussd',command:'*111#',generation:8},
     {action:'reply',id:'ims-ussd',step_id:12,command:'1',generation:8}
   ]);
-  for(const pattern of [imsList,imsService,imsTranscript])await page.unroute(pattern);
+  for(const pattern of [imsService,imsTranscript])await page.unroute(pattern);
   await page.goto(new URL('#messages',fixture.url).href);
   await page.getByRole('link',{name:'Inbox',exact:true}).click();
   await page.waitForURL(/direction=incoming/);
@@ -1030,6 +1030,8 @@ try {
   await form.getByRole('button',{name:'Cancel',exact:true}).click();
   const historyList='**/api/v1/call-history?*';
   const historyRows=[
+    {id:'call-c',line_id:null,sim_id:'SIM 03',vowifi_id:'ims-test',vowifi_number:1,direction:'incoming',number:'+12025550125',
+     first_at:'2026-12-20T11:07:14Z',alerting_at:'2026-12-20T11:07:14Z',updated_at:'2026-12-20T11:07:14Z'},
     {id:'call-a',line_id:carrierLineId,direction:'incoming',number:'+12025550123',first_at:'2026-12-20T11:04:13Z',
      connected_at:'2026-12-20T11:04:18Z',ended_at:'2026-12-20T11:05:20Z',updated_at:'2026-12-20T11:05:21Z',
      duration_seconds:62,cause:'Normal call clearing'},
@@ -1039,6 +1041,7 @@ try {
   await page.route(historyList,route=>{
     const params=new URL(route.request().url()).searchParams;
     const items=historyRows.filter(item=>(!params.get('direction')||params.get('direction')===item.direction)&&
+      (!params.get('line_id')||params.get('line_id')===(item.vowifi_id?'wifi:'+item.vowifi_id:item.line_id))&&
       item.number.includes(params.get('q')||''));
     return route.fulfill({json:{items,total:items.length,offset:0,limit:20,disabled_line_ids:[]}});
   });
@@ -1056,15 +1059,28 @@ try {
   assert.ok(await historyPanel.locator('.table-wrap').evaluate(table=>table.scrollWidth<=table.clientWidth+1));
   await capture('gateway-call-history-mobile');
   await page.setViewportSize(callsViewport);
+  await historyPanel.locator('select[name=line_id]').selectOption('wifi:ims-test');
+  await historyPanel.getByRole('button',{name:'Apply filters'}).click();
+  await historyPanel.getByText('Total 1',{exact:true}).waitFor();
+  await historyPanel.getByText('Ringing',{exact:true}).waitFor();
+  Object.assign(historyRows[0],{ended_at:'2026-12-20T11:08:19Z',updated_at:'2026-12-20T11:08:19Z',duration_seconds:0,cause:'Caller cancelled · SIP 487'});
+  await historyPanel.getByRole('button',{name:'Apply filters'}).click();
+  await historyPanel.getByText('Caller cancelled · SIP 487',{exact:true}).waitFor();
+  await historyPanel.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText('65 s',{exact:true}).waitFor();
+  await capture('ims-call-details');
+  await page.locator('#modal [data-close]').first().click();
+  await historyPanel.locator('select[name=line_id]').selectOption('');
   await historyPanel.getByLabel('Direction').selectOption('incoming');
   await historyPanel.getByLabel('Number',{exact:true}).fill('50123');
   await historyPanel.getByRole('button',{name:'Apply filters'}).click();
-  await historyPanel.getByText('Total 1',{exact:true}).waitFor();
+  await historyPanel.getByText('Normal call clearing').waitFor();
   await historyPanel.getByRole('button',{name:'Open',exact:true}).click();
   await page.locator('#modal').getByText('20/12, 14:04:18',{exact:true}).waitFor();
   await capture('gateway-call-details');
   await page.locator('#modal [data-close]').first().click();
   await page.unroute(historyList);
+  await page.unroute(imsList);
   await page.getByRole('button',{name:'New call',exact:true}).click();
   await page.locator('#modal').getByRole('heading',{name:'New call',exact:true}).waitFor();
   assert.ok(await form.locator('select[name="line_id"] option').count()>1);
@@ -1122,7 +1138,7 @@ try {
   await capture('integrations');
   await page.getByRole('button',{name:'Forward SMS to Telegram'}).click();
   await connectionForm.getByText(/3 minutes without GSM registration.+2 minutes without a GoIP gateway or channel.+30 seconds without a SIM Bank or slot.+first confirmed online status/).waitFor();
-  await connectionForm.getByText(/one alert per incoming GoIP call/).waitFor();
+  await connectionForm.getByText(/one alert per incoming GoIP or VoWiFi call/).waitFor();
   assert.ok(await connectionForm.getByLabel('Include SIM and network details in MT SMS and call alerts').isChecked());
   const botToken=connectionForm.getByLabel('Bot token',{exact:true});
   await botToken.fill('123456:browser_fixture_only');
@@ -1143,7 +1159,7 @@ try {
   assert.equal(await connectionForm.getByLabel('Enable forwarding').isChecked(),false);
   await connectionForm.getByRole('button',{name:'Save connection'}).click();
   const smsChannel=page.locator('.integration-row').filter({hasText:'All incoming SMS'});
-  await smsChannel.getByText(/Full SMS and incoming GoIP calls · All lines · Delivery paused/).waitFor();
+  await smsChannel.getByText(/Full SMS and call alerts · GoIP and VoWiFi · All lines · Delivery paused/).waitFor();
   await page.route('**/api/v1/integration-deliveries/*',route=>route.fulfill({json:{status:'acknowledged'}}),{times:1});
   await smsChannel.getByRole('button',{name:'Queue test'}).click();
   await page.locator('.module-row').filter({hasText:'All incoming SMS'}).filter({hasText:'pending'}).waitFor();
@@ -1192,7 +1208,7 @@ try {
   await checkViewport(390,768);
   await capture('telegram-sms-forwarding');
   await connectionForm.getByRole('button',{name:'Save connection'}).click();
-  await smsChannel.getByText(/Full SMS and incoming GoIP calls · All lines · Delivery enabled/).waitFor();
+  await smsChannel.getByText(/Full SMS and call alerts · GoIP and VoWiFi · All lines · Delivery enabled/).waitFor();
   await smsChannel.getByText(/MT SMS details · \/status · Offline alerts/).waitFor();
   assert.equal(await page.getByText('123456:browser_fixture_only').count(),0);
   await page.setViewportSize({width:1366,height:768});

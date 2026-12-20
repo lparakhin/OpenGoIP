@@ -258,13 +258,15 @@ OpenGoIP sends the request once. If the job shows **Unknown**, the server did no
 
 Schema 81 starts a call history for GoIP lines that send reports to **SMS Server**. The listener uses the existing per-line SMS Server ID and password. It needs no SIP account. Installation does not change gateway settings. The history starts when the listener receives reports after the upgrade.
 
-1. Open **Calls** → **GoIP call history**. Select **Incoming**, **Outgoing** or **Unknown**. Select a line or enter part of a number. Select **Apply filters**. The first page refreshes every five seconds while the page is visible and no dialog is open.
+1. Open **Calls** → **Call history**. Select **Incoming**, **Outgoing** or **Unknown**. Select a line or enter part of a number. Select **Apply filters**. The first page refreshes every five seconds while the page is visible and no dialog is open.
 2. Select **Open** to see the line, confirmed SIM if available, number, direction, alerting, connection and end times, duration and hangup cause. Times show receipt at the server in Moscow time (UTC+03). The gateway reports duration in seconds. A dash means no value was received. A duration of zero alone cannot prove that the user missed the call.
-3. If the history is empty, check the line's SMS Server registration. A warning identifies lines that report `disable_status:1`. Administrators can inspect **Device connections** for authenticated call events. The portal does not send a command to enable reports.
+3. If a GoIP line has no reports, check its SMS Server registration. A warning identifies lines that report `disable_status:1`. Administrators can inspect **Device connections** for authenticated call events. The portal does not send a command to enable reports.
 
-All enabled SMS forwarding chats and topics automatically receive [incoming GoIP call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts), including caller numbers when available. Check the recipients in **Integrations** before the upgrade. The service uses the existing Telegram worker and schema 81.
+Schema 82 adds [incoming VoWiFi calls](VOWIFI_EN.md#incoming-ims-calls) to the same history. Check that the VoWiFi line is registered with services. The worker waits for the network to end a ringing call. The portal shows the line number at receipt and records the end of the IMS session if the connection fails.
 
-The listener records events only. It cannot answer or route calls, record audio or retrieve earlier calls. VoWiFi and scheduled dial requests keep their existing panels. A gateway can omit events or send them out of order. An incomplete report can appear with an unknown direction. The portal hides numbers and hangup causes from viewers. The normal cleanup job applies `retention_days` to the last update of each call.
+All enabled SMS forwarding chats and topics automatically receive [incoming GoIP and VoWiFi call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts), including caller numbers when available. Check the recipients in **Integrations** before the upgrade. The service uses the existing Telegram worker.
+
+The listener records events only. It cannot answer or route calls, record audio or retrieve earlier calls. Dial tests and scheduled dial requests keep their existing panels. A gateway can omit events or send them out of order. An incomplete report can appear with an unknown direction. The portal hides numbers and hangup causes from viewers. The normal cleanup job applies `retention_days` to the last update of each call.
 
 ## Send a dial test
 
@@ -392,7 +394,7 @@ Run these steps as root on the VPS in a maintenance window. The installer restar
 
    Schema 72 adds the [USIM identity comparison](VOWIFI_EN.md#check-the-sim-identity-before-dns) to new VoWiFi runs. A failed line keeps its assignment. Use **Register** to start a new attempt.
 
-   On schema 81, every enabled SMS forwarding chat and topic also receives [incoming GoIP call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts). This change needs no new migration.
+   Schema 82 keeps the GoIP history and adds incoming VoWiFi calls. All enabled SMS forwarding chats and topics receive [incoming call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts) for both sources.
 
 5. Follow [Verify the installation](#verify-the-installation). In **Device connections**, check a new **Accepted** event for the selected gateway line and the selected SIM Bank slot. In **SIM bindings**, check **Remote SIM path** and **Cellular registration**.
 
@@ -417,7 +419,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":81}` for the release with gateway call history. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":82}` for the release with shared GoIP and VoWiFi call history. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

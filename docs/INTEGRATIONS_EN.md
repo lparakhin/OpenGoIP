@@ -48,7 +48,7 @@ Events start after migration 015. This release keeps event history in PostgreSQL
 
 ## Forward all incoming SMS to Telegram
 
-Only administrators can configure this connection. Forwarding starts off. Each enabled connection sends the full text of every new incoming SMS and alerts for [incoming GoIP calls](#incoming-goip-call-alerts). This includes lines without a group. Choose a private chat or a group whose members may read sensitive messages, verification codes and caller numbers. Deleting a message in OpenGoIP leaves the Telegram copy in the chat.
+Only administrators can configure this connection. Forwarding starts off. Each enabled connection sends the full text of every new incoming SMS and alerts for [incoming GoIP and VoWiFi calls](#incoming-goip-call-alerts). This includes lines without a group. Choose a private chat or a group whose members may read sensitive messages, verification codes and caller numbers. Deleting a message in OpenGoIP leaves the Telegram copy in the chat.
 
 1. Create a bot with [@BotFather](https://t.me/BotFather). Start the bot in the destination chat or add it to the group with permission to send messages.
 2. In the HTTPS portal, open **Integrations → Forward SMS to Telegram**. Enter the bot token. For an existing connection, select **Edit**. Leave the token blank to keep it. The eye button shows the saved token for up to 30 seconds. Select the eye again or switch tabs to hide it.
@@ -72,11 +72,13 @@ For API setup, use `POST /api/v1/integrations` with `provider` set to `telegram`
 
 All enabled **Forward SMS to Telegram** connections receive alerts automatically. Each connection uses its existing bot, chat and optional topic. No additional setting, token or command reader is necessary. A paused connection receives no new alerts. A group integration that receives only event metadata does not receive caller numbers. The server does not send alerts for earlier calls.
 
-The first authenticated `STATE` report with `INCOMING` or `RECORD` with `dir:1` identifies an incoming call. OpenGoIP queues one alert for that [GoIP call history](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) entry. An outgoing call or a report with unknown direction does not trigger an alert. If a later report establishes that the call was incoming, the server queues the alert then.
+On a GoIP line, the first authenticated `STATE` report with `INCOMING` or `RECORD` with `dir:1` identifies an incoming call. OpenGoIP queues one alert for that [GoIP call history](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) entry. An outgoing call or a report with unknown direction does not trigger an alert. If a later report establishes that the call was incoming, the server queues the alert then.
 
-The alert shows the caller number when available, the gateway, the line, the confirmed SIM label and the time of the first report in the server time zone. Detailed SMS recipients also receive the network, channel, slot and SIM details when available. The worker reads the latest number from the call entry before it sends the alert. If the gateway has already reported the duration or hangup cause, the alert includes those values. The worker does not wait for hangup or send another alert at hangup. For later reports, open **Calls → GoIP call history**.
+On a [VoWiFi line with services enabled](VOWIFI_EN.md#incoming-ims-calls), the protected IMS voice `INVITE` starts the alert. The notification identifies the VoWiFi line at receipt and its SIM. It omits a withheld number. A retransmission, a provisional response or a cancellation does not trigger a second alert.
 
-Check **Integrations → Delivery history** for delivery results. If a delivery cannot enter the queue, **Device connections** shows a warning for the line. The call stays in the history. A missing call entry suspends delivery. As with SMS, an explicit replay can send a duplicate.
+The alert shows the caller number when available, the gateway or IMS source, the line, the confirmed SIM label and the time of the first report in the server time zone. Detailed SMS recipients also receive the network, channel, slot and SIM details when available. The worker reads the latest number from the call entry before it sends the alert. If the gateway has already reported the duration or hangup cause, the alert includes those values. The worker does not wait for hangup or send another alert at hangup. For later reports, open **Calls → Call history**.
+
+Check **Integrations → Delivery history** for delivery results. For a queue failure, check **Device connections** for GoIP or **IMS Log** for VoWiFi. The call stays in the history. A missing call entry suspends delivery. As with SMS, an explicit replay can send a duplicate.
 
 ### Integration history
 

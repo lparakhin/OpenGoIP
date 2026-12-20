@@ -260,7 +260,7 @@ for action in ('bind', 'create', 'assign', 'release', 'register', 'restart', 'di
         args['sim_id'] = string()
     required = tuple(args)
     if action in ('bind','register'):
-        args['services'] = {'type':'boolean','description':'Advertise SMS over IMS and MMTEL for this registration.'}
+        args['services'] = {'type':'boolean','description':'Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration.'}
     wifi_ops.append({**request(args, required), 'additionalProperties': False})
 operation('get', wifi, 'List virtual lines, free SIMs and IMS workers',
           description='HTTPS administrators only. Lists free SIMs from all banks, enabled SoftSIM profiles and '
@@ -894,16 +894,16 @@ channel_fields = {'name':string(limit=100),'group_id':string(limit=64),
 channel_required = ('name','group_id','provider','destination','secret_ref','key_id','event_types')
 telegram_sms_fields = {
     'name': string(limit=100), 'provider': {'type':'string','enum':['telegram']},
-    'forward_sms': {'type':'boolean','const':True,'description':'Forward incoming SMS from every line and incoming GoIP call alerts to this chat and topic.'},
+    'forward_sms': {'type':'boolean','const':True,'description':'Forward incoming SMS from every line and incoming GoIP and VoWiFi call alerts to this chat and topic.'},
     'destination': channel_fields['destination']['oneOf'][1],
     'bot_token': string('Telegram Bot API token. Omit on edit to retain the stored token. Only the administrator reveal action returns it.',limit=128,writeOnly=True),
     'enabled': {'type':'boolean','default':False},
-    'detailed_sms': {'type':'boolean','description':'Include SIM, network and line details in MT SMS and incoming GoIP call alerts.'},
+    'detailed_sms': {'type':'boolean','description':'Include SIM, network and line details in MT SMS and incoming GoIP and VoWiFi call alerts.'},
     'monitor_status': {'type':'boolean','description':'Read status requests from this recipient using getUpdates.'},
     'status_user_id': string('Telegram user ID allowed to request status in a group.',limit=19),
     'offline_alerts': {'type':'boolean','description':'Report outages and recovery.'},
     'confirm_monitor': {'type':'boolean','description':'Required when enabling access to SIM and fleet data.'},
-    'confirm_full_sms': {'type':'boolean','description':'Required and true when enabling full SMS and incoming GoIP caller numbers for this chat.'},
+    'confirm_full_sms': {'type':'boolean','description':'Required and true when enabling full SMS and incoming GoIP and VoWiFi caller numbers for this chat.'},
 }
 telegram_sms_create = request(telegram_sms_fields, ('name','provider','forward_sms','destination','bot_token'))
 telegram_sms_create['additionalProperties']=False
@@ -1050,17 +1050,18 @@ schemas['DialTest'] = request({
 }, ('line_id', 'destination'))
 schemas['DialTest']['additionalProperties'] = False
 history_route = '/api/v1/call-history'
-operation('get', history_route, 'List calls reported by GoIP gateways',
-          description='GSM call reports over SMS Server. Group scope applies. Viewers cannot read or search numbers '
+operation('get', history_route, 'List GoIP calls and incoming VoWiFi calls',
+          description='GSM call reports over SMS Server and incoming IMS voice calls. Group scope applies. Viewers cannot read or search numbers '
                       'or read hangup causes. Times indicate receipt at the server. Missing details remain unknown.',
           params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
-              ('line_id', string()), ('direction', {'enum': ['incoming', 'outgoing', 'unknown']}),
+              ('line_id', string('GoIP line ID or wifi: followed by the VoWiFi line ID.')), ('direction', {'enum': ['incoming', 'outgoing', 'unknown']}),
               ('q', string('Part of the telephone number.', 128)),
               ('limit', {'type': 'integer', 'default': 25, 'minimum': 1, 'maximum': 100}),
               ('offset', {'type': 'integer', 'default': 0, 'minimum': 0, 'maximum': 2147483647}),
           )))
 schemas['GatewayCall'] = request({
-    'id': string(), 'line_id': string(), 'sim_id': refid(),
+    'id': string(), 'line_id': refid(), 'sim_id': refid(), 'vowifi_id': refid(),
+    'vowifi_number': {'type': ['integer', 'null'], 'minimum': 1, 'description': 'VoWiFi line number at receipt.'},
     'direction': {'enum': ['incoming', 'outgoing', 'unknown']},
     'number': {'type': ['string', 'null'], 'maxLength': 128},
     'cause': {'type': ['string', 'null'], 'maxLength': 256},

@@ -99,6 +99,12 @@ def get(headers, name, default=None):
     return headers[name][0]
 
 
+def tag(address):
+    match = re.search(r'(?:^|;)\s*tag\s*=\s*(' + TOKEN + r')(?=\s*(?:;|$))',
+                      address.rsplit('>', 1)[-1], re.I)
+    return match[1] if match else ''
+
+
 def serialize(lines, body=b''):
     return ('\r\n'.join([*lines, f'Content-Length: {len(body)}', '', ''])).encode() + body
 
@@ -642,7 +648,7 @@ class Registrar:
 
     def incoming(self, start, headers, body, tcp=False, server=False):
         method = start.split()[0].upper()
-        if method == 'ACK':
+        if method == 'ACK' and not (self.services and self.registered):
             return
         check(headers.get('via') and all(len(headers.get(k, [])) == 1 for k in ('from', 'to', 'call-id', 'cseq')),
               'Invalid SIP request headers.')
@@ -650,6 +656,11 @@ class Registrar:
               'Duplicate event headers.')
         sequence = re.fullmatch(r'([0-9]{1,10})[ \t]+' + re.escape(method), get(headers, 'cseq'), re.I)
         check(sequence, 'Invalid SIP request CSeq.')
+        if self.services and self.registered and method in ('INVITE', 'CANCEL', 'PRACK', 'ACK', 'UPDATE', 'BYE'):
+            dialog = self.services.dialog
+            if self.services.calls.handle(method, start.split()[1], headers, body, tcp, server,
+                                          bool(dialog and dialog.audio)):
+                return
         if self.services and self.registered and method in ('MESSAGE', 'INFO', 'BYE'):
             self.services.incoming(method, headers, body, tcp, server)
             return

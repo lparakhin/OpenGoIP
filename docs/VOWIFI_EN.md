@@ -2,7 +2,7 @@
 
 Use the HTTPS portal with an administrator account on the PostgreSQL installation. A VoWiFi line is a virtual user equipment (UE) instance. It uses the network connection of the server. It does not use a GoIP modem, a PDP context or a gateway port.
 
-**Use an authorized test subscription with Wi-Fi Calling provisioned by the operator.** Registration can change where the operator sends calls and SMS. The portal enables SMS, USSD and outgoing dial tests for new assignments. The operator can charge for these services. Incoming voice calls, emergency calling and two-way audio are outside this release.
+**Use an authorized test subscription with Wi-Fi Calling provisioned by the operator.** Registration can change where the operator sends calls and SMS. The portal enables SMS, USSD, incoming call alerts and dial tests for new assignments. The operator can charge for these services. The worker signals incoming calls without answering them. Emergency calling and two-way audio are outside this release.
 
 ## Prepare the server
 
@@ -96,7 +96,7 @@ API clients can read `GET /api/v1/vowifi-lines/{id}/details` over HTTPS as an ad
 
 ## Use SMS, USSD and calls
 
-Use an HTTPS administrator session. For an existing assignment, select **Disconnect** in **VoWiFi lines** and wait for the worker to stop. Select **Register**, keep **Enable SMS, USSD and outgoing calls** selected and confirm. Keep the SIM assigned during this procedure. The worker advertises SMS over IP and the multimedia telephony service in the REGISTER Contact. Operator provisioning determines which services work.
+Use an HTTPS administrator session. If an existing assignment shows **Registration only**, select **Disconnect** in **VoWiFi lines** and wait for the worker to stop. Select **Register**, keep **Enable SMS, USSD, incoming call alerts and dial tests** selected and confirm. Keep the SIM assigned during this procedure. The worker advertises SMS over IP and the multimedia telephony service in the REGISTER Contact. Operator provisioning determines which services work.
 
 Use the same pages and **Line** selectors as for GoIP. A disabled VoWiFi option indicates that the line, SIM or worker is unavailable, or that the registration does not include services.
 
@@ -105,11 +105,28 @@ Use the same pages and **Line** selectors as for GoIP. A disabled VoWiFi option 
 | **SMS → Compose SMS** | Select the line and enter the recipient and text. Check **IMS routing** if the SIM has no SMS centre or the operator requires a specific gateway URI. | **Outbox** shows submission and delivery separately. SIP acceptance alone leaves the result pending. **Submitted** requires an RP-ACK for each part. **Delivered** requires an unambiguous delivery report for each part. |
 | **SMS → Inbox** | The worker saves each incoming SMS or part before it acknowledges receipt. | A complete text appears once in the inbox. [Incoming SMS](#incoming-ims-sms) explains assembly and decoding errors. |
 | **USSD → New request** | Enter a dial string. If the network sends a prompt, select **Send reply** or **End session**. | The session shows each request and response. The reply window is at most 120 seconds. The network can close it earlier. |
+| **Calls → Call history** | Select **Incoming** and a VoWiFi line. Select **Apply filters**. | [Incoming calls](#incoming-ims-calls) stay in the history after the network ends the call. |
 | **Calls → New call** | Enter the destination and a duration from 1 to 60 seconds. Use **Hang up** to stop early. | The timer starts when the destination answers. The test sends silent media inside the tunnel. It does not use a microphone or play audio in the browser. |
 
 The worker reads EF_PSISMSC and EF_SMSP in DF_TELECOM on physical cards when available. It uses the SMS centre in the SoftSIM profile for software cards. A saved override applies to the current assignment. The gateway URI identifies the IMS service, the SMS centre number identifies the RP destination and the recipient identifies the TP destination. Keep the URI blank to use the SMS centre as a tel URI.
 
 Only one outgoing operation can use the line at a time. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
+
+### Incoming IMS calls
+
+Open **Calls → Call history**. The first page updates every five seconds when it is visible and no dialog is open. Select **Open** to see the SIM, the line number at receipt, the times and the cause of release. The line number can change after another SIM is released. The history keeps the original number.
+
+| Last event | Meaning |
+| --- | --- |
+| **Setting up** | The operator requires a provisional response and confirmation of network resources. The worker waits for the required SIP signalling. |
+| **Ringing** | The worker sent SIP `180 Ringing`. The network controls the tone that the caller hears. There is no local time limit for an unanswered call. |
+| **Ended** | The network ended the call, the line was busy, setup failed or the IMS session ended. Check **Hangup cause**. Ringing time and talk time are separate. |
+
+The worker accepts voice requests over the protected SIP connection. It sends `100 Trying` and then `180 Ringing` for a normal call. For supported SDP preconditions it sends a reliable `183 Session Progress` first. It checks `PRACK` and waits for an `UPDATE` if the caller still needs to confirm resources. It cannot reserve mandatory local access resources. The worker reports SIP `580` in that case.
+
+The caller or operator can send `CANCEL`. The worker confirms the cancellation with `200 OK` and closes the original request with `487 Request Terminated`. This does not answer the call. The worker also handles a remote `BYE` in the early dialog. A second voice call on a busy line receives `486 Busy Here`. Incoming SMS can still arrive. The worker does not start audio or an outgoing dial test while the line rings.
+
+The first incoming voice request queues one [Telegram alert](INTEGRATIONS_EN.md#incoming-goip-call-alerts) for each enabled SMS forwarding chat or topic. The worker omits a restricted caller number. Repeated requests and hangup do not create more alerts. Use **VoWiFi lines → IMS Log** for SIP status codes. Use **Integrations → Delivery history** for delivery results.
 
 ### Outgoing IMS SMS
 

@@ -22,7 +22,7 @@ const specs={
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
- calls:{title:'Calls',desc:'GoIP call history, dial tests and scheduled calls.',icon:'clock'},
+ calls:{title:'Calls',desc:'GoIP and VoWiFi call history, dial tests and scheduled calls.',icon:'clock'},
  remotes:{title:'Remote access',desc:'Open the device web interface through Remote Control.',table:'remotes',create:'Request access',icon:'link',cols:['device_id','status','created_at','expires_at']},
  configs:{title:'Configurations',desc:'Configuration versions and redacted previews.',table:'configs',create:'Import preview',icon:'file',cols:['name','device_id','source','created_at']},
  schedules:{title:'Schedules',desc:'Assignment schedules for SIM. New rules are saved as disabled.',table:'schedules',create:'Create rule',icon:'clock',cols:['name','group_id','timezone','interval_minutes','enabled']},
@@ -1470,13 +1470,13 @@ function trafficToolbar(spec,query){
 const callDirections={incoming:'Incoming',outgoing:'Outgoing',unknown:'Unknown'};
 function callHistoryPanel(){
   return `<section class="panel call-history" aria-labelledby="call-history-title">
-    <div class="panel-title"><h2 id="call-history-title">GoIP call history</h2>
+    <div class="panel-title"><h2 id="call-history-title">Call history</h2>
       <span class="count" data-call-count></span></div>
     <form class="toolbar" id="call-history-filters">
       <label>Direction<select name="direction"><option value="">All directions</option>
         ${Object.entries(callDirections).map(([v,name])=>`<option value="${v}">${name}</option>`).join('')}</select></label>
-      <label>GoIP line<select name="line_id"><option value="">All lines</option>
-        ${Object.values(cache.lines||{}).map(line=>`<option value="${esc(line.id)}">${esc(entityName('lines',line.id))}</option>`).join('')}</select></label>
+      <label>Line<select name="line_id"><option value="">All lines</option>
+        ${Object.values(cache.lines||{}).map(line=>`<option value="${esc(line.id)}">${esc(entityName('lines',line.id))}</option>`).join('')}${wifiOptions('',true)}</select></label>
       ${me.role==='viewer'?'':'<label>Number<input name="q" type="search" placeholder="Search number" maxlength="128" autocomplete="off"></label>'}
       <button type="submit">Apply filters</button>
     </form>
@@ -1484,31 +1484,45 @@ function callHistoryPanel(){
     <div data-call-results></div>
   </section>`;
 }
+function callSource(item){
+  return item.vowifi_id?'VoWiFi line '+item.vowifi_number:entityName('lines',item.line_id);
+}
+function callEvent(item){
+  if(item.ended_at)return 'Ended';
+  if(item.connected_at)return 'Connected';
+  if(item.vowifi_id)return item.alerting_at?'Ringing':'Setting up';
+  return item.alerting_at?'Alerting':'Reported';
+}
 function showGatewayCall(item){
   const fields=[
-    ['GoIP line',entityName('lines',item.line_id)],
+    ['Line',callSource(item)],['Last event',callEvent(item)],
     ['SIM at first report',item.sim_id?entityName('sims',item.sim_id):'Not confirmed'],
     ['Direction',callDirections[item.direction]],
     ...(me.role==='viewer'?[]:[['Number',item.number||'Not reported']]),
     ['First report',date(item.first_at,true)],['Alerting',date(item.alerting_at,true)],
     ['Connected',date(item.connected_at,true)],['Ended',date(item.ended_at,true)],
-    ['Duration',item.duration_seconds==null?'Not reported':item.duration_seconds+' s'],
+    ...(item.vowifi_id&&item.ended_at&&item.alerting_at?
+      [['Ringing time',Math.max(0,Math.round((Date.parse(item.ended_at)-Date.parse(item.alerting_at))/1000))+' s']]:[]),
+    [item.vowifi_id?'Talk time':'Duration',item.duration_seconds==null?'Not reported':item.duration_seconds+' s'],
     ...(me.role==='viewer'?[]:[['Hangup cause',item.cause||'Not reported']]),
     ['Last report',date(item.updated_at,true)]
   ];
-  modal('GoIP call details',`<dl class="operation-details">${fields.map(([name,value])=>
+  modal('Call details',`<dl class="operation-details">${fields.map(([name,value])=>
     `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
-    <p class="field-hint">Times show when the SMS Server received each report (MSK). The gateway reports the duration separately.</p>`);
+    <p class="field-hint">${item.vowifi_id?
+      'Times use MSK. The line number applies at the time of the call. Ringing time does not count as talk time.':
+      'Times show when the SMS Server received each report (MSK). The gateway reports the duration separately.'}</p>`);
 }
 function gatewayHistory(data){
   const {items,total,offset,limit}=data;
   const warnings=data.disabled_line_ids.map(id=>esc(entityName('lines',id)));
-  const headers=['First report · MSK','GoIP line','Direction','Number','Last event','Duration','Hangup cause','Details'];
+  const headers=['First report · MSK','Line','Direction','Number','Last event','Duration','Hangup cause','Details'];
   return (warnings.length?`<p class="operation-note">Call reports are off for ${warnings.join(', ')}.</p>`:'')+
     (items.length?`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
       <tbody>${items.map((item,index)=>{
-        const event=item.ended_at?'Ended':item.connected_at?'Connected':item.alerting_at?'Alerting':'Reported';
-        const cells=[date(item.first_at,true),esc(entityName('lines',item.line_id)),
+        const event=item.vowifi_id&&!item.ended_at?
+          `<span class="badge warn">${callEvent(item)}</span>`:callEvent(item);
+        const cells=[date(item.first_at,true),esc(callSource(item)),
           `<span class="badge ${item.direction==='incoming'?'good':''}">${callDirections[item.direction]}</span>`,
           me.role==='viewer'?'Hidden':esc(item.number||'—'),event,
           item.duration_seconds==null?'—':item.duration_seconds+' s',
@@ -1516,7 +1530,7 @@ function gatewayHistory(data){
           `<button data-gateway-call="${index}">Open</button>`];
         return `<tr>${cells.map((value,i)=>`<td data-label="${headers[i]}"><span>${value}</span></td>`).join('')}</tr>`;
       }).join('')}</tbody></table></div>`:
-      '<p class="integration-empty">No matching call reports. Gateways send these events through SMS Server.</p>')+
+      '<p class="integration-empty">No matching GoIP or VoWiFi calls.</p>')+
     (total>limit||offset?`<div class="pager"><span>${offset+1}–${offset+items.length} of ${total}</span>
       <button data-call-offset="${offset-limit}" ${offset?'':'disabled'}>Previous</button>
       <button data-call-offset="${offset+limit}" ${offset+limit>=total?'disabled':''}>Next</button></div>`:'');
@@ -1868,7 +1882,7 @@ function imsLineView(item){
     session&&['IMS application',session.application],session&&['Home network',home],
   ]);
   const services=section('Line services',[
-    ['Mode',item.services?'SMS · USSD · Outgoing test calls':'Registration only'],
+    ['Mode',item.services?'SMS · USSD · Call alerts · Dial tests':'Registration only'],
     item.services&&['SMS service centre',item.smsc],item.services&&['SMS gateway',item.sms_gateway],
   ]);
   const status=`<div class="ims-overview">
@@ -2101,7 +2115,7 @@ async function wifiPage(spec,ticket,bindingPanel=null){
       return `<tr data-index="${index}"><td>${title}</td>
         <td>${esc(bindingPanel&&cache.sims?.[line.sim_id]?entityName('sims',line.sim_id):line.label||'Unassigned')}<br><small class="muted">${esc(wifiSourceLabel(line))}</small></td>
         <td>${badge(stage,wifiStates[line.state])}
-          ${line.state==='registered'?(line.services?'<small>SMS · USSD · Outgoing test calls</small>':'<small>Registration only</small>'):''}
+          ${line.state==='registered'?(line.services?'<small>SMS · USSD · Call alerts · Dial tests</small>':'<small>Registration only</small>'):''}
           <br><small class="muted">${esc([line.reason,info].filter(Boolean).join(' '))}</small></td><td><span class="ims-updated">Updated </span>${date(line.updated_at,true)}</td>
         <td><div class="head-actions">${controls}</div></td></tr>`;
     }).join('');
@@ -2128,14 +2142,14 @@ async function wifiPage(spec,ticket,bindingPanel=null){
         register:'Register with IMS',disconnect:cancel?'Cancel start':'Disconnect'};
       const hints={
         restart:'Stop this IMS session and request one new registration with the same SIM and services. This interrupts active calls and USSD. Pending operations will not be sent again. If the bank is offline, the line waits for the assigned slot.',
-        register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. SMS, USSD and outbound test calls are available after registration.',
+        register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. Incoming calls ring until the network ends the call. OpenGoIP does not answer them.',
         disconnect:cancel?'Cancel the registration request and keep the SIM assigned.':'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
         release:line.automatic?'This cancels any pending start, releases the SIM and removes this VoWiFi line.':'This makes the SIM available to other lines.',
         delete:'This removes the empty virtual line.'};
       modal(titles[action],`<form id="wifi-form">
         <p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}<br>${esc(wifiSourceLabel(line))}</p>
         <p class="muted">${hints[action]}</p>
-        ${action==='register'?'<label><input name="services" type="checkbox" checked> Enable SMS, USSD and outgoing calls</label>':''}
+        ${action==='register'?'<label><input name="services" type="checkbox" checked> Enable SMS, USSD, incoming call alerts and dial tests</label>':''}
         <p class="error" role="alert"></p><div class="modal-actions"><button type="button" data-close>Cancel</button>
         <button class="primary">${titles[action]}</button></div></form>`);
       const form=$('#wifi-form');
@@ -2193,7 +2207,7 @@ async function integrationsPage(spec,ticket){
     const {host,address,chat_id,thread_id}=channel.destination||{};
     const destination=host||address||(chat_id?`Chat ${chat_id}${thread_id?` · Topic ${thread_id}`:''}`:'');
     const details=[integrationProviders[channel.provider],destination];
-    if(administrative)details.push(channel.forward_sms?'Full SMS and incoming GoIP calls · All lines':entityName('groups',channel.group_id),channel.enabled?'Delivery enabled':'Delivery paused');
+    if(administrative)details.push(channel.forward_sms?'Full SMS and call alerts · GoIP and VoWiFi · All lines':entityName('groups',channel.group_id),channel.enabled?'Delivery enabled':'Delivery paused');
     if(channel.detailed_sms)details.push('MT SMS details');
     if(channel.monitor_status)details.push('/status');
     if(channel.offline_alerts)details.push('Offline alerts');
@@ -2230,7 +2244,7 @@ function telegramSmsEditor(channel=null){
   modal('Forward SMS to Telegram',`<form id="integration-connection-form" data-id="${esc(channel?.id||'')}"
     data-revision="${channel?.revision||0}" data-telegram-sms data-integration-sensitive autocomplete="off"
     data-bot-id="${esc(channel?.bot_id||'')}" data-was-enabled="${!!channel?.enabled}">
-    <p>This chat receives the full text of incoming SMS on all lines and one alert per incoming GoIP call. This includes lines without a group.</p>
+    <p>This chat receives the full text of incoming SMS on all lines and one alert per incoming GoIP or VoWiFi call. This includes lines without a group.</p>
     <label>Name<input name="name" maxlength="100" required value="${esc(channel?.name||'All incoming SMS')}"></label>
     ${credentialInput('bot_token','Bot token',128,{required:!channel,saved:channel?{protocol:'telegram',line:0}:null})}
     <small class="muted">${channel?'Use the eye to view the saved token for 30 seconds. Leave blank to keep it.':'Create a bot with @BotFather and enter its token.'}</small>
@@ -2259,7 +2273,7 @@ function telegramSmsEditor(channel=null){
     </fieldset>
     <div class="integration-options">
       <label><input type="checkbox" name="enabled" ${channel?.enabled?'checked':''}>Enable forwarding</label>
-      <label data-chat-confirm><input type="checkbox" name="confirm_full_sms">I authorize everyone in this chat to receive full incoming SMS, including verification codes, and incoming GoIP caller numbers.</label>
+      <label data-chat-confirm><input type="checkbox" name="confirm_full_sms">I authorize everyone in this chat to receive full incoming SMS, including verification codes, and incoming GoIP and VoWiFi caller numbers.</label>
       <label data-monitor-confirm><input type="checkbox" name="confirm_monitor">I authorize this chat to receive the selected fleet data. Detailed SMS, call alerts and status reports show full SIM and device identifiers.</label>
     </div>
     <p class="error" role="alert"></p>
@@ -3347,7 +3361,7 @@ function setupAssignmentForm(form){
     if(useWifi&&!cards)notes.push('Could not load the VoWiFi SIM list. Close this form and try again.');
     else if(sim.options.length<2)notes.push('No SIM cards available for this line. Check the SIM inventory or release an assignment.');
     else if(useWifi){
-      notes.push('OpenGoIP registers the VoWiFi line for SMS, USSD and outgoing test calls. This can change where calls and messages arrive.');
+      notes.push('OpenGoIP registers the VoWiFi line for SMS, USSD, incoming call alerts and dial tests. Incoming calls ring until the network ends the call. This can change where calls and messages arrive.');
       if(!cache.wifiChoices.workers.length)notes.push('Registration waits for the VoWiFi worker.');
     }else if(freeLines)notes.push(goipHint);
     if(wifi.disabled)notes.push('VoWiFi requires an administrator session over HTTPS.');

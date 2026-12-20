@@ -29,6 +29,24 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_81_preserves_goip_calls(self):
+        from portal.api import dispatch
+        migrate(self.settings, target=81)
+        actor = dict(id=self.seed_user(), role='admin', username='admin')
+        with Connection(self.settings) as db:
+            dispatch(db, actor, 'POST', '/api/v1/devices',
+                     {'name':'Test','kind':'gateway','capacity':1}, idem='gateway')
+            db.execute("""INSERT INTO gateway_call_history
+                          (id,line_id,credential_generation,peer_ip,peer_port,direction,first_at,updated_at)
+                          SELECT 'old',id,'gen','127.0.0.1',5000,'incoming',now(),now() FROM lines""")
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT * FROM gateway_call_history').fetchone()
+            self.assertEqual(row['id'],'old')
+            self.assertTrue(row['line_id'])
+            self.assertIsNone(row['vowifi_id'])
+
     def test_from_78_keeps_inbox_and_does_not_forward_old_segments(self):
         migrate(self.settings, target=78)
         with Connection(self.settings) as db:
@@ -950,6 +968,113 @@ class Lines(SimFixture):
                        (bytes(64),))
         return session, Store(self.settings, session.line)
 
+    def test_incoming_call_history_and_enabled_telegram_chats(self):
+        import json
+        from pydantic import SecretStr
+        from goipcontrol import integrations, integration_transport, gateway_calls
+        from test_telegram_sms import TOKEN, ACK
+
+        self.settings.integration_wrapping_key = SecretStr('e1' * 32)
+        session = self.start(services=True)
+        session.stage('registered')
+        store = Store(self.settings, session.line)
+        for chat in ('111', '222', '333'):
+            self.post('integrations', dict(name='Test ' + chat, provider='telegram', forward_sms=True,
+                      destination={'chat_id': chat}, bot_token=TOKEN, enabled=chat != '333',
+                      confirm_full_sms=True, detailed_sms=chat == '222', confirm_monitor=True))
+        path = '/api/v1/call-history'
+        key = 'private-call-id', 'remote', '+12025550129'
+        call = store.incoming_call(*key, ringing=True)
+        self.assertTrue(call)
+        self.post(f'vowifi-lines/{self.ident}/services',dict(action='dial',destination='+123456',
+                  duration_seconds=10,generation=session.line['generation']),status=409)
+        self.assertIsNone(Store(self.settings, session.line).incoming_call(*key, ringing=True))
+        history = self.http.get(path, params={'line_id': 'wifi:' + self.ident, 'direction': 'incoming'})
+        self.assertEqual(history.status_code, 200, history.text)
+        item, = history.json()['items']
+        self.assertEqual((item['id'],item['vowifi_id'],item['vowifi_number'],item['sim_id']),
+                         (call,self.ident,1,session.line['sim_id']))
+        self.assertEqual(item['number'], key[-1])
+        self.assertTrue(item['alerting_at'])
+        self.assertIsNone(item['ended_at'])
+        self.assertIsNone(item['line_id'])
+        self.assertNotIn('private-call-id', history.text)
+        self.assertNotIn('ims_receipt', history.text)
+        self.assertEqual(self.http.get(path,params={'line_id':'wifi:unknown'}).json()['total'],0)
+        with Connection(self.settings) as db:
+            user = dict(role='operator', id='unrelated')
+            self.assertEqual(gateway_calls.read(db,user,{})['total'],0)
+            self.assertNotIn('private-call-id',str(db.execute('SELECT * FROM gateway_call_history').fetchone()))
+            self.assertIsNone(db.execute('SELECT 1 FROM messages').fetchone())
+        viewer = self.seed_user('viewer', 'viewer')
+        with self.client() as client:
+            self.login(client, 'viewer')
+            self.assertEqual(client.get(path).json()['total'],0)
+            with Connection(self.settings) as db:
+                db.execute('INSERT INTO group_memberships(group_id,user_id) VALUES(?,?)', (self.group,viewer))
+            hidden, = client.get(path).json()['items']
+            self.assertNotIn('number',hidden)
+            self.assertNotIn('cause',hidden)
+            self.assertEqual(client.get(path+'?q=50129').status_code,403)
+        with patch.object(integration_transport, 'http_post', return_value=ACK) as bot:
+            outbox = integrations.Worker(self.settings, forwarding_only=True)
+            self.assertTrue(outbox.tick())
+            self.assertTrue(outbox.tick())
+            store.end_call(call, 'Caller cancelled')
+            store.end_call(call, 'Duplicate')
+            self.assertFalse(outbox.tick())
+            sent = {p['chat_id']: p['text'] for p in (json.loads(c.args[2]) for c in bot.call_args_list)}
+            self.assertEqual(set(sent), {'111','222'})
+            for text in sent.values():
+                for field in ('Incoming call', 'VoWiFi line 1 · IMS', 'Caller: +12025550129'):
+                    self.assertIn(field,text)
+                self.assertNotIn('private-call-id',text)
+                self.assertNotIn('Receive GoIP',text)
+            self.assertIn('ICCID:',sent['222'])
+            self.assertNotIn('ICCID:',sent['111'])
+        item, = self.http.get(path).json()['items']
+        self.assertEqual((item['cause'], item['duration_seconds']), ('Caller cancelled',0))
+        self.assertTrue(item['ended_at'])
+        self.assertIsNone(item['connected_at'])
+
+    def test_ims_call_survives_release_and_retention_only_prunes_closed_calls(self):
+        session = self.start(services=True)
+        session.stage('registered')
+        store = Store(self.settings,session.line)
+        call = store.incoming_call('id','remote',None,ringing=True)
+        path = '/api/v1/call-history'
+        for active in (True,False):
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_call_history SET updated_at=now()-interval '91 days'")
+            prune(self.settings)
+            self.assertEqual(self.http.get(path).json()['total'],int(active))
+            if active:
+                self.action('disconnect')
+                worker.finish(self.settings,session.line,'idle','Stopped')
+                self.action('release')
+                self.assertEqual(self.page()['items'],[])
+                item, = self.http.get(path).json()['items']
+                self.assertEqual((item['id'],item['vowifi_id'],item['vowifi_number']), (call,self.ident,1))
+                self.assertTrue(item['ended_at'])
+                self.assertEqual(item['cause'],'IMS session ended')
+
+    def test_ringing_session_fence_and_queue_failure(self):
+        session, store = self.receiving_sms()
+        with patch('goipcontrol.integrations.queue_call', side_effect=RuntimeError('test')):
+            call = store.incoming_call('id', 'tag', None, ringing=False)
+        store.ringing(call)
+        session.stage('registered', 'Refreshing')
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT ended_at FROM gateway_call_history').fetchone()['ended_at'])
+            db.execute("UPDATE vowifi_lines SET state='stopping' WHERE id=?", (self.ident,))
+            row = db.execute('SELECT * FROM gateway_call_history').fetchone()
+            self.assertTrue(row['alerting_at'] and row['ended_at'])
+            self.assertEqual(row['cause'], 'IMS session ended')
+            self.assertIsNone(row['number'])
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_events').fetchone())
+        self.assertRaises(Interrupted, store.end_call,call,'stale')
+        self.assertRaises(Interrupted, store.incoming_call,'new','tag',None,ringing=True)
+
     def test_multipart_inbox_commits_each_part_and_queues_one_delivery(self):
         session, store = self.receiving_sms()
         def part(n, value, ref='01'):
@@ -1106,6 +1231,59 @@ class Lines(SimFixture):
             self.assertIn(';+g.3gpp.smsip;',contact)
             self.assertIn('3gpp-service.ims.icsi.mmtel";audio',contact)
 
+    def test_registered_worker_records_authenticated_invite_before_ringing(self):
+        session = self.start(services=True)
+        network = TcpPeer(self)
+        original, receive = network.request_data, network.receive_esp
+        replies = []
+        steps = iter(('INVITE','INVITE','CANCEL','ACK'))
+        tags = []
+
+        def capture(src, dst, data, protected):
+            start, headers, _ = sip.parse(data)
+            if start.startswith('SIP/') and headers.get('call-id') == ['test-incoming-id']:
+                self.assertTrue(protected)
+                self.assertEqual((src, dst), (network.client, 6102))
+                code = int(start.split()[1])
+                replies.append((code, sip.get(headers, 'cseq')))
+                if code != 100:
+                    tags.append(sip.get(headers,'to'))
+                if code == 180:
+                    item, = self.http.get('/api/v1/call-history').json()['items']
+                    self.assertTrue(item['alerting_at'])
+                    self.assertIsNone(item['ended_at'])
+                    self.assertEqual(item['number'],'+12025550129')
+            original(src,dst,data,protected)
+
+        def poll(until):
+            if network.pending:
+                return receive(until)
+            method = next(steps,None)
+            if not method:
+                self.action('disconnect')
+                session.heartbeat(True)
+                self.fail('Expected a clean disconnect')
+            to = tags[0] if method == 'ACK' else '<sip:ue@example.test>'
+            request = sip.serialize([method+' sip:ue@example.test SIP/2.0',
+                                     'Via: SIP/2.0/UDP proxy;branch=z9hG4bKphone',
+                                     'Call-ID: test-incoming-id','CSeq: 91 '+method,
+                                     'From: <sip:+12025550129@ims.example.test>;tag=a','To: '+to])
+            network.pending.extend(network.packets.send(request,6102,network.client,network.alternate))
+            return receive(until)
+
+        network.request_data, network.receive_esp = capture, poll
+        self.simulate(session,network)
+        self.assertEqual(replies, [(100,'91 INVITE'),(180,'91 INVITE'),(180,'91 INVITE'),
+                                   (200,'91 CANCEL'),(487,'91 INVITE')])
+        self.assertEqual(len(set(tags)),1)
+        item, = self.http.get('/api/v1/call-history').json()['items']
+        self.assertEqual(item['cause'],'Caller cancelled · SIP 487')
+        log = self.download()
+        self.assertIn('180 Ringing',log)
+        self.assertIn('487 Request Terminated',log)
+        self.assertNotIn('test-incoming-id',log)
+        self.assertNotIn('12025550129',log)
+
     def test_registered_worker_sends_one_sms_on_the_existing_tunnel(self):
         session = self.start(services=True)
         network = TcpPeer(self)
@@ -1226,6 +1404,7 @@ class Lines(SimFixture):
         second.tunnel_vector, second.registration_vector = vector2(2), vector2(3)
         self.close_registered_tunnel(first)
         self.close_registered_tunnel(second, child=True)
+        # Use the same clock for the worker deadline and the SIP receive loop.
         now = worker.monotonic()
         delays = []
 
@@ -1234,7 +1413,8 @@ class Lines(SimFixture):
 
         with patch.object(worker, 'Access', side_effect=[first, second]) as access, \
                 patch.object(ike, 'system_roots', side_effect=[first.roots, second.roots]), \
-                patch.object(worker, 'monotonic', side_effect=lambda: now + sum(delays)), \
+                patch.object(worker, 'monotonic', new=lambda: now + sum(delays)), \
+                patch.object(sip, 'monotonic', new=worker.monotonic), \
                 patch.object(worker, 'sleep', side_effect=advance):
             worker.run(self.settings, session.line, None, None)
         self.assertEqual(sum(delays), 10)
@@ -1267,7 +1447,8 @@ class Lines(SimFixture):
                 self.action('disconnect')
 
         with patch.object(worker, 'sleep', side_effect=stop), \
-                patch.object(worker, 'monotonic', side_effect=lambda: now + sum(delays)):
+                patch.object(worker, 'monotonic', new=lambda: now + sum(delays)), \
+                patch.object(sip, 'monotonic', new=worker.monotonic):
             self.simulate(session, network)
         self.assertEqual(self.page()['items'][0]['state'], 'idle')
         self.assertLess(sum(delays), 10)
@@ -1321,7 +1502,8 @@ class Lines(SimFixture):
                                (self.ident,))
 
         with patch.object(worker, 'sleep', side_effect=expire), \
-                patch.object(worker, 'monotonic', side_effect=lambda: now + sum(delays)):
+                patch.object(worker, 'monotonic', new=lambda: now + sum(delays)), \
+                patch.object(sip, 'monotonic', new=worker.monotonic):
             self.simulate(session, network)
         self.assertEqual(sum(delays), 10)
         self.assertEqual(self.page()['items'][0]['state'], 'unknown')
