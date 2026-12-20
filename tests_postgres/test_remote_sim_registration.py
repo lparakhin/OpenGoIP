@@ -895,8 +895,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertTrue(any(event['reason'] == 'gateway_sim_idle_timeout' for event in events))
                             reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
                             self.assertEqual(await send(3, 10), await receive(32))
-                            self.assertEqual(await receive(24), wire.ControlFrame(ID, 91, 1).encode() +
-                                             wire.ControlFrame(ID, 40).encode())
+                            # The next frame must be the peer reply, with no C40 before or after it.
+                            self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 1).encode())
                             await send(200, 11)
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
                             await send(50, ID)
@@ -936,7 +936,6 @@ class RemoteSimRegistrationTests(PostgresCase):
                                       {'model': 'GoIP-1 with G610', 'firmware': 'GHSFVT-1.1-68-2'})
                             await new_session(2000)
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
-                            self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
                             with Connection(self.settings) as db:
                                 reasons = {e['reason'] for e in db.execute(
                                     "SELECT reason FROM device_connections WHERE service='sim' AND wire_id=?", (ID,)
@@ -1109,6 +1108,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             bank = next(source for source in offline['source_summary'] if source['type'] == 'dbl_sim_bank')
             self.assertEqual((bank['ready'], bank['connected_slots']), (0, 0))
             self.assertEqual(offline['lines'][0]['remote_sim_path'], 'bank_sim_registration_missing')
+            self.assertIsNone(offline['lines'][0]['sim_id'])
             self.assertTrue(any(event['kind'] == 'bank_slot_reset_timeout' for event in offline['events']))
             gateway_events = admin.get('/api/v1/device-connections', params={'device_id': self.gateway}).json()['items']
             self.assertEqual(sum(event['count'] for event in gateway_events
@@ -2250,13 +2250,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(slot['wire_id'], 101)
                     self.assertTrue(slot['last_seen'])
                     self.assertEqual(slot['last_command'], 1)
-                    inventory = admin.get('/api/v1/sims').json()
-                    self.assertEqual(inventory['total'], 1)
-                    current, = inventory['items']
-                    self.assertTrue(current['slot_id'])
-                    self.assertEqual(current['iccid'], '891234567890123468')
-                    self.assertEqual(current['imsi'], '250020987654321')
-                    self.assertTrue(current['auto_discovered'])
+                    # The last socket closed before A1. It cannot confirm
+                    # that the card still occupies this slot.
+                    self.assertEqual(admin.get('/api/v1/sims').json()['total'], 0)
                     observations = admin.get('/api/v1/device-connections', params={
                         'device_id': self.bank, 'result': 'observed',
                     }).json()['items']
@@ -2753,6 +2749,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                         if replacement:
                             break
                         await asyncio.sleep(0.02)
+                self.assertEqual(len(cards), 1)
+                self.assertEqual(replacement['imsi'], '250020987654321')
+                self.assertTrue(replacement['auto_discovered'])
                 previous_atr = '3B0102' if mode == 'tcp_rc4' else None
                 self.assertNotIn('slot_atr', client.get(slot_path).json())
                 self.assertEqual(client.get(f"/api/v1/sims/{replacement['id']}/atr").json()['atr'], previous_atr)
@@ -2818,8 +2817,9 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(inventory()[0]['slot_id'], old['slot_id'])
             slot = admin.get('/api/v1/slots/' + old['slot_id']).json()
             self.assertEqual(slot['remote_sim_status'], 'recent_udp')
-            self.assertEqual(slot['iccid'], old['iccid'])
-            self.assertEqual(slot['saved_identifiers'], ['iccid'])
+            self.assertIsNone(slot['iccid'])
+            self.assertEqual(slot['saved_identifiers'], [])
+            self.assertEqual(inventory()[0]['iccid'], '')
 
             send(93)
             send(76, 45, b'250020999999999')

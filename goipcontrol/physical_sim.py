@@ -53,7 +53,8 @@ def bank_usim_reads(db, sim_ids):
     rows = db.execute(
         """SELECT s.id,s.slot_id,s.iccid,h.imsi,h.last_seen
            FROM sims s JOIN current_sim_inventory inv ON inv.id=s.id
-           JOIN physical_sim_imsis h ON h.sim_id=s.id AND h.iccid=s.iccid
+           JOIN current_slot_reports o ON o.slot_id=s.slot_id AND o.presence='present' AND o.power='on'
+           JOIN physical_sim_imsis h ON h.sim_id=s.id AND h.iccid=s.iccid AND h.last_seen>=o.observed_at
                AND h.group_id IS NOT DISTINCT FROM s.group_id
            LEFT JOIN sim_sources p ON p.id=s.source_id
            WHERE s.id=ANY(?) AND inv.bank_iccid=s.iccid AND inv.bank_imsi IS NULL

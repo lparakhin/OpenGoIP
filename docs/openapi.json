@@ -16151,6 +16151,10 @@
                               ],
                               "minLength": 1
                             },
+                            "packet_attached": {
+                              "type": "boolean",
+                              "description": "GPRS attachment from this gateway report. This value does not confirm packet registration or an active context."
+                            },
                             "creg_stat": {
                               "type": "integer",
                               "enum": [
@@ -38021,18 +38025,14 @@
           },
           "saved_identifiers": {
             "type": "array",
-            "items": {
-              "enum": [
-                "iccid",
-                "imsi",
-                "phone"
-              ]
-            }
+            "maxItems": 0,
+            "deprecated": true,
+            "description": "Always empty. Missing slot identifiers stay null."
           },
           "usim_read_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Time of the direct EF_IMSI read used to fill a missing bank IMSI."
+            "description": "Time of a direct EF_IMSI read for this ICCID since the current slot report."
           },
           "remote_sim_seen_at": {
             "type": [

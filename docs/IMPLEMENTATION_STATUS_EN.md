@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 83 shows [current SIM Bank reports](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) on the slot, card, summary and Telegram views. A partial report leaves the other identifier blank until the bank or a direct read confirms it. Confirmed SoftSIM assignments resume without an automatic modem restart. The line dialog distinguishes a new attachment report from the previous PDP check. Hardware acceptance remains open.
+
 Schema 82 adds [incoming VoWiFi calls](VOWIFI_EN.md#incoming-ims-calls) to **Calls → Call history** and the existing Telegram SMS destinations. The worker signals ringing until the network ends the call or the session closes. It handles retransmissions and cancellation without a second alert. The tests use simulated IMS and Telegram services. Operator acceptance remains open.
 
 [Incoming GoIP call alerts](INTEGRATIONS_EN.md#incoming-goip-call-alerts) use every enabled full SMS forwarding chat and topic. The first report that confirms the incoming direction queues the alert. The change uses the existing schema 81. Tests used a simulated gateway and Telegram API.

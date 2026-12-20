@@ -2,6 +2,39 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Current SIM Bank identifiers and line recovery
+
+SIM-04, SIM-06, SIM-07, SIMOV-01, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, TG-01 and UI-02. In the field report, one active slot had sent only IMSI. Two free slots still showed interrupted reads after reconnect. The line log showed a G610 modem rejection followed by a new attachment report. The log also showed automatic C40 requests on an existing SoftSIM assignment.
+
+### Scheduler 1.21 and SMBT32 evidence
+
+* The [server dispatcher](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08057e9e_handle_net_msg.c#L53-L69) handles A76, A77, A10, A11 and A93 separately. [A76](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805add6_handle_sim_imsi.c) replaces the IMSI and sends a [manager report](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08050bcd_send_sim_imsi.c). [A77](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805ae9a_handle_sim_iccid.c) sends CCID through the system state channel. The manager updates [IMSI](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__xchanged/functions/0804d2bb_handle_bottom_msg.c#L399-L430) and [ICCID](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__xchanged/functions/0804d2bb_handle_bottom_msg.c#L998-L1003) by slot number in separate statements. Neither statement clears the other column.
+* [A11](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805a19e_handle_sim_state.c#L11-L74) expires the client. [A93](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805b1ca_handle_dev_enable.c) enables the device. It does not identify a SIM. The firmware [detects an IMSI change](../../research/firmware_analysis/results/smb_sim/annotated/0000d420_FUN_0000d420.c#L48-L53) and can send A93 [before A1](../../research/firmware_analysis/results/smb_sim/annotated/0000b440_FUN_0000b440.c#L42-L52). The bank can send [A10 after both identifiers](../../research/firmware_analysis/results/smb_sim/annotated/0000dd48_FUN_0000dd48.c#L15-L34). Clearing identifiers on A10 would discard the fresh pair. [A76](../../research/firmware_analysis/results/smb_sim/annotated/0000a508_FUN_0000a508.c#L32-L36) and [A77](../../research/firmware_analysis/results/smb_sim/annotated/0000a500_FUN_0000a500.c#L32-L36) use one sequence counter.
+
+### Changes
+
+* [Schema 83](../../goipcontrol/migrations/083_current_slot_reports.sql) separates evidence for pending assignments from current slot reports. TCP loss or UDP expiry hides the native identifiers. A newer web report still applies. [Slots and cards](../../portal/inventory.py), [SIM summary](../../goipcontrol/subscription_api.py) and [Telegram](../../goipcontrol/telegram_inventory.py) leave missing fields blank. A direct USIM reading must match the ICCID and be at least as recent as the slot report. [Dashboard incidents](../../goipcontrol/dashboard.py) retain the authorized path for a disconnected bank.
+* The [listener](../../goipcontrol/native_simbank.py) invalidates the other identifier on a change and rejects late reports across the change. The [file reader](../../goipcontrol/slot_identity.py) has a separate time budget after the reset. A bare A1 cannot replay a command with an unknown result. A new initialization or a different ICCID starts a new check for an idle slot. The [relay](../../goipcontrol/native_sim_relay.py) restores confirmed SoftSIM routes without C40. New assignments and manual restarts retain their procedures.
+* The [PDP exchange](../../goipcore/packet_data.py) reports CGREG and CGATT before and after a rejected activation. A later change of attachment invalidates the old controls and IP in the [line dialog](../../portal/app.js). Error 148 alone does not establish a cause.
+
+### Local verification
+
+The local tests use simulated peers. The field equipment and the operator network remain untested. To check a deployed bank, compare the slot and SIM lists after a card move. A free slot that still shows **Read interrupted** after a bare reconnect needs an explicit **Restart**. Leave assigned slots alone.
+
+* `python tools/check_dev.py` passed 339 application tests and 60 protocol checks. `python tools/build_openapi.py --check` passed.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. Chromium checked the interrupted read, the open slot dialog, the table update and a newer GPRS report. The initial browser test caught a hidden status message. The updated dialog shows it.
+* `uv build --wheel` passed. The packaged migration, listener and portal script matched the source files. `python tools/repository_manifest.py`, `python tools/repository_checks.py --verify-manifest` and `git diff --cached --check` passed.
+
+The PostgreSQL tests use `PYTHONPATH=tests_postgres:tests:.` and disposable databases. Concurrent runs in one database competed for the application write lock. The startup, Telegram lock and PDP timeout checks passed in separate databases without changing the timing limits. All 184 distinct tests in the following groups passed.
+
+```bash
+python -m unittest -v test_physical_sim test_slot_restart test_dashboard test_telegram_monitor
+python -m unittest -v test_remote_sim_registration test_native_remote_web
+python -m unittest -v -k pdp test_gateway_registration
+python -m unittest -v test_subscription_activity test_foundation
+python -m unittest -v test_telegram_sms test_simbank test_vowifi.Lines.test_inventory_across_banks_and_softsim_without_a_slot_list test_vowifi.Lines.test_bank_with_only_iccid_displays_usim_read_after_release
+```
+
 ## Record incoming VoWiFi calls and wait for network release
 
 INV-01, ACT-11, FWD-01, FWD-06, TG-01, TG-02, TG-04, SEC-04 and UI-02. The administrator requested the same history and Telegram destinations as GoIP. The final request specifies no local time limit for an unanswered call.

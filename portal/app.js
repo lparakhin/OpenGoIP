@@ -14,7 +14,7 @@ const specs={
  connections:{title:'Device connections',desc:'Registration results and source IP addresses observed by the listeners.',icon:'lines'},
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
  vowifi:{title:'VoWiFi lines',desc:'Check IMS registration and manage sessions. Use SIM bindings to assign or release a SIM.',icon:'lines'},
- slots:{title:'SIM Bank slots',desc:'Cards marked available for assignment appear in the Assign SIM list.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
+ slots:{title:'SIM Bank slots',desc:'Only current card reports supply the identifiers. Open a slot to check an incomplete read.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
  sims:{title:'SIM cards',desc:'Current SIM Bank cards and other configured SIMs.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Each virtual card supports both SIM and USIM.',icon:'sim'},
@@ -36,7 +36,7 @@ const specs={
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
 };
 const captions={multi_imsi:'Card type',observed_imsis:'Observed IMSIs (most recent first)',gateway_report_phase:'Gateway report timing',bank_iccid:'ICCID reported by SIM Bank',bank_imsi:'IMSI reported by SIM Bank',bank_card_reported_at:'Last SIM Bank card report',transport_state:'Connection',peer_ip:'Last source IP',gsm_state:'GSM',ordinal:'№',presence:'Card presence',power:'Power',observed_at:'Last read',identified:'Card identifiers read',enabled:'Enabled',created_at:'Created',expires_at:'Expires',desired_state:'Requested',observed_state:'Observed',binding_state:'Binding status',registration_state:'Cellular registration',gateway_observed_at:'Last gateway report',registration:'Service registrations',last_seen:'Last seen',generation:'Version',direction:'Direction',status:'Result',delivery_state:'Delivery',source:'Source',response:'Response',reason:'Reason',actor:'User',action:'Action',entity_id:'Object'};
-Object.assign(captions,{observed_at:'Card data updated',remote_sim_status:'Remote SIM connection',remote_sim_seen_at:'Last Remote SIM check-in',observation_source:'Report source'});
+Object.assign(captions,{card_identification:'Card identification',observed_at:'Card data updated',remote_sim_status:'Remote SIM connection',remote_sim_seen_at:'Last Remote SIM check-in',observation_source:'Report source'});
 Object.assign(captions,{assignment_available:'Can queue assignment',bank_sim_status:'SIM Bank slot connection',
   bank_sim_seen_at:'Last SIM Bank slot check-in',bank_card_updated_at:'Card data updated',bank_card_source:'Card report source',
   bank_card_reported_at:'Identity reported on the current slot connection'});
@@ -183,18 +183,22 @@ function lineRegistration(record){
   return record.gsm_state;
 }
 
-function savedIdentifier(record,key){
-  return ['iccid','imsi','phone'].includes(key)&&record?.saved_identifiers?.includes(key);
+function slotIdentity(record){
+  if(record.presence!=='present')return '—';
+  if(record.identity_read==='reading')return 'Reading…';
+  if(record.identity_read==='interrupted')return 'Read interrupted';
+  if(record.identity_read==='failed')return 'Read failed';
+  if(record.iccid&&record.imsi)return 'ICCID and IMSI';
+  return record.iccid?'ICCID only':record.imsi?'IMSI only':'Not reported';
 }
 function imsiNote(record){
   return 'Last USIM read · '+date(record.usim_read_at);
 }
 function cell(key,value,record=null){
   if(key==='line_id'&&record?.vowifi_id)return esc(entityName('lines','wifi:'+record.vowifi_id));
-  if(savedIdentifier(record,key))return esc(value)+'<br><small>Saved in inventory</small>';
   if(key==='imsi'&&record?.usim_read_at)return esc(value)+'<br><small>'+esc(imsiNote(record))+'</small>';
-  if(key==='identified'&&Array.isArray(record?.saved_identifiers)){
-    const read=['iccid','imsi'].filter(field=>record[field]&&!savedIdentifier(record,field)&&!(field==='imsi'&&record.usim_read_at));
+  if(key==='identified'&&record&&'iccid' in record){
+    const read=['iccid','imsi'].filter(field=>record[field]&&!(field==='imsi'&&record.usim_read_at));
     return read.length===2?'ICCID and IMSI':read.length?read[0].toUpperCase()+' only':'None';
   }
   if(key==='forward_failed'&&value)return '<span class="badge bad">Could not queue forwarding to one or more Telegram chats.</span>';
@@ -1313,7 +1317,10 @@ function watchInventory(spec,ticket,params,previous,renderRows){
         if(active()&&slot.isConnected&&$('#modal').open&&fresh.id===slot.dataset.slotSummary){
           slot.innerHTML=slotSummary(fresh);
           const index=currentRows.findIndex(row=>row.id===fresh.id);
-          if(index>=0)currentRows[index]=fresh;
+          if(index>=0){
+            currentRows[index]=fresh;
+            if(renderRows)closeRecords.update(renderRows(currentRows));
+          }
         }
       }catch{/* Keep the last snapshot on a transient connection error. */}
     }else if(visible()&&!(spec===specs.gateways&&document.querySelector('.row-select:checked'))){
@@ -1338,7 +1345,7 @@ function watchInventory(spec,ticket,params,previous,renderRows){
       }catch{/* Keep the last snapshot on a transient connection error. */}
     }
     if(active())watchInventory(spec,ticket,params,previous,renderRows);
-  },spec.table==='lines'?30000:10000);
+  },spec.table==='lines'?30000:spec.table==='slots'?5000:10000);
 }
 function watchInbox(spec,ticket,params,previous){
   clearTimeout(inboxTimer);
@@ -1389,7 +1396,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
   if(ticket!==requestSerial)return;
   closeRecords?.();closeRecords=null;currentRows=data.items;
   const selection=s.table==='devices', canCreate=s.create&&editable(s.table);
-  const slotColumns=['power',...(me.role==='viewer'?[]:['iccid','imsi','phone']),'observed_at','remote_sim_status','assignment_available','remote_sim_seen_at'];
+  const slotColumns=['power',...(me.role==='viewer'?[]:['iccid','imsi','phone','card_identification']),'observed_at','remote_sim_status','assignment_available','remote_sim_seen_at'];
   const names=summaryEnabled&&s.table==='lines'?lineColumns:summaryEnabled&&s.table==='slots'?[...s.cols,...slotColumns]:
     s.cols.filter(name=>(summaryEnabled||!['home_country','home_operator','binding_state','registration_state','gateway_observed_at','reported_imei','remote_sim_path'].includes(name))
       &&(me.role!=='viewer'||!['iccid','imsi','phone','reported_imei'].includes(name)));
@@ -1434,7 +1441,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       col.name==='gateway_boot'?date(record.uptime?.boot_at,true):
       col.name==='line_id'&&record.vowifi_id?'wifi:'+record.vowifi_id:
       col.name==='gsm_state'?lineRegistration(record):
-      savedIdentifier(record,col.name)?record[col.name]+' · Saved in inventory':
+      col.name==='card_identification'?slotIdentity(record):
       col.name==='imsi'&&(record.usim_read_at||record.multi_imsi)?[record.imsi||'—',
         record.usim_read_at&&imsiNote(record),record.multi_imsi&&'Multi-IMSI ('+record.observed_imsis.length+')'].filter(Boolean).join(' · '):
       selection&&col.name==='transport_state'?deviceConnection(record):
@@ -3738,6 +3745,7 @@ function lineRadioPanel(id){
           <small>Automatic activation can request GPRS attachment once per registration. Switching off context 1 disables it for this SIM assignment. Operator charges may apply.</small>
           <small data-pdp-auto-result></small>
         </div>
+        <p data-pdp-update role="status" hidden></p>
         <div data-pdp-results></div>
       </div>
     </details>
@@ -3769,7 +3777,7 @@ function pdpOptions(types,current){
   return types.map(type=>`<option value="${esc(type)}" ${current===type?'selected':''}>${esc(pdpNames[type])}</option>`).join('');
 }
 
-function pdpResults(report,editable){
+function pdpResults(report,editable,activationFailed){
   const {packet_registration:stat,attached,contexts,supported,warnings}=report;
   const registration=({0:'Not registered',1:'Registered · Home',2:'Searching',3:'Registration denied',
     5:'Registered · Roaming (R)',8:'Emergency only'})[stat]||'Unknown';
@@ -3781,7 +3789,8 @@ function pdpResults(report,editable){
     <div><small>GPRS login</small><strong>${registration}</strong>${cause?`<div>${esc(cause)}</div>`:''}</div>
     <div><small>GPRS attach</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
     </div>
-    ${attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
+    ${activationFailed?'<p role="status">Check the APN and packet service with the SIM provider. Select Refresh before another change.</p>':
+      attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
     ${report.transport_note?`<p class="muted" role="status">${esc(report.transport_note)}</p>`:''}
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
     ${!report.contexts_complete?`<p role="status">${attached===true?'GPRS is attached. The modem did not confirm the PDP state.':'Incomplete PDP report.'} Select Refresh before you change a context.</p>`:
@@ -3821,6 +3830,17 @@ function showPacketData(section,state,busy){
   const waiting=state.reads.has('pdp');
   const available=data?.available&&!loadError;
   const output=card.querySelector('[data-pdp-results]');
+  const update=card.querySelector('[data-pdp-update]');
+  const gateway=data?.gateway_report;
+  const later=available&&latest?.observation&&Date.parse(gateway?.observed_at)>Date.parse(latest.observed_at);
+  const changed=later&&gateway.packet_attached!=null&&gateway.packet_attached!==latest.observation.attached;
+  if(changed)pdp.invalidated=latest.id;
+  const stale=latest&&pdp.invalidated===latest.id;
+  const newer=stale&&later&&gateway.packet_attached!=null?
+    `Gateway · ${date(gateway.observed_at,true)} · GPRS ${gateway.packet_attached?'attached':'detached'}. `:'';
+  update.hidden=!(available&&stale&&!pending&&!waiting);
+  setRadioText(update,!update.hidden?
+    newer+'Packet service changed after the modem check. Select Refresh to check the current PDP state.':'');
   const message=card.querySelector('[data-pdp-status]');
   const policy=data?.pdp_defaults;
   const controls=card.querySelector('[data-pdp-policy]');
@@ -3834,7 +3854,6 @@ function showPacketData(section,state,busy){
     roaming.disabled=enabled.disabled||!policy.enabled;
     let status=policy.reason?['Last automatic check',policy.started_at&&date(policy.started_at,true),policy.reason].filter(Boolean).join(' · '):'';
     if(policy.enabled&&!policy.started_at&&!policy.busy){
-      const gateway=data.gateway_report;
       if(gateway?.registration==='not_registered')status='Waiting for GSM registration.';
       else if(gateway?.creg_stat===5&&!policy.roaming)status='Automatic activation is off while roaming.';
       else if(!gateway?.creg_stat)status='Waiting for the modem to confirm home or roaming registration.';
@@ -3861,10 +3880,11 @@ function showPacketData(section,state,busy){
     return;
   }
   if(pending?.action==='apply'&&available)return;
-  const report=available&&!pdp.error&&!waiting&&!pending&&latest?.observation;
+  const report=available&&!pdp.error&&!waiting&&!pending&&!stale&&latest?.observation;
   const key=report?latest.id:null;
   if(key!==pdp.rendered){
-    output.innerHTML=report?pdpResults(report,latest.status==='succeeded'):'';
+    output.innerHTML=report?pdpResults(report,latest.status==='succeeded',
+      latest.status==='failed'&&latest.request.mode==='activate'):'';
     pdp.rendered=key;
     for(const input of output.querySelectorAll('[data-unknown]'))input.indeterminate=true;
   }
@@ -4104,6 +4124,8 @@ async function loadLineRadio(section){
       state.reads.add('pdp');
     }
     const refresh=state.data&&(data.binding_id!==state.data.binding_id||data.binding_generation!==state.data.binding_generation||
+      data.operations?.find(x=>x.request.target==='pdp')?.observed_at!==state.data.operations?.find(x=>x.request.target==='pdp')?.observed_at||
+      data.gateway_report?.packet_attached!==state.data.gateway_report?.packet_attached||
       data.gateway_report?.creg_stat!==state.data.gateway_report?.creg_stat||
       data.observed?.find(x=>x.target==='operator')?.observed_at!==state.data.observed?.find(x=>x.target==='operator')?.observed_at||
       data.registration_reject?.observed_at!==state.data.registration_reject?.observed_at||
@@ -4493,7 +4515,9 @@ function slotSummary(r){
   const atr=r.slot_atr?atrDetails(r.slot_atr,r.slot_atr_source,r.slot_atr_at):
     '<p class="muted">No ATR received for the current slot connection.</p>';
   const result=r.identity_note?'<h3>Card identification</h3><p>'+esc(r.identity_note)+
-    '</p><p class="muted">'+esc(date(r.identity_read_at,true))+'</p>':'';
+    '</p><p class="muted">'+esc(date(r.identity_read_at,true))+'</p>'+
+    (r.identity_read==='interrupted'&&r.presence==='present'&&me.role==='admin'?
+      '<p>If the slot is free, select Restart in the slot list to read the current card once.</p>':''):'';
   return '<section class="card-diagnostics"><h3>ATR · Answer to reset</h3>'+atr+result+
     '</section><div class="detail-grid">'+detailFields(r,false)+'</div>';
 }

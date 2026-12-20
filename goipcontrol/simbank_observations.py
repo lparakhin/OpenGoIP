@@ -81,6 +81,16 @@ def store(db, device_id, generation, observed_at, observations):
         if saved:
             changed.append(saved['slot_id'])
     if changed:
+        # Keep conflicting native IDs as an assignment guard until the
+        # next native report. Explicit removal invalidates both immediately.
+        db.execute(
+            "UPDATE simbank_native_slots n SET presence='unknown',iccid=NULL,imsi=NULL,"
+            "identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
+            "identity_due_at=clock_timestamp()+interval '30 seconds' "
+            "FROM simbank_observations o WHERE n.slot_id=o.slot_id AND o.slot_id=ANY(?) "
+            "AND o.observed_at>=n.observed_at AND (o.presence='absent' OR o.power='off')",
+            (changed,),
+        )
         db.execute(
             "UPDATE simbank_native_slots n SET startup_atr=NULL,slot_atr=NULL,slot_atr_at=NULL,slot_atr_source=NULL "
             "FROM simbank_observations o WHERE n.slot_id=o.slot_id AND o.slot_id=ANY(?) "

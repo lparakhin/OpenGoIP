@@ -555,7 +555,7 @@ class NativeRelay:
             if not self.valid_pair(pair, route):
                 return False
             previous = db.execute(
-                'SELECT r.job_id,r.apdu_trace,p.profile_id FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
+                'SELECT r.job_id,r.apdu_trace FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
                 'WHERE r.binding_id=? AND r.generation=? AND r.slot_id IS NOT DISTINCT FROM ? AND r.closed_at IS NOT NULL '
                 "AND a.id=r.attempt_id AND a.phase='succeeded' AND p.job_id=r.job_id "
                 f'AND d.id=p.device_id AND f.id=p.profile_id AND {jobs.SIM_ROUTE_PROFILE}',
@@ -580,8 +580,8 @@ class NativeRelay:
             if route.bank:
                 route.bank_identity_fields = self.bank_identity_fields(pair)
             route.trace.items.extend(previous['apdu_trace'])
-            route.restart_after_peer = route.local is not None and (
-                restart_before_reset(db, pair) or previous['profile_id'] == jobs.ENROLLED_SIM_PROFILE)
+            # A confirmed assignment survives a TCP reconnect, including a
+            # SoftSIM provider restart. Only plan() can request a binding C40.
             return True
 
     def start(self, lease, route):

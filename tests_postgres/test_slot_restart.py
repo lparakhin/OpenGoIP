@@ -272,6 +272,26 @@ class SlotRestarts(PostgresCase):
         await slot_identity.discover(self.relay, self.slot)
         await self.echo(102)
 
+        # A93 can precede A1 on the replacement connection. This is a new
+        # card cycle, even though the previous exchange was interrupted.
+        writer.close()
+        await writer.wait_closed()
+        await asyncio.wait_for(reader.read(), 4)
+        reader, writer = await asyncio.open_connection(*self.address)
+        self.peers[102] = reader, writer
+        writer.write(self.packet(102, 93) + self.packet(102))
+        self.assertEqual(await asyncio.wait_for(reader.readexactly(len(reply)), 4), reply)
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        self.due()
+        self.assertIn(self.slot, slot_identity.pending(self.relay))
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.identity_exchange()
+        await asyncio.wait_for(task, 4)
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        slot = self.admin.get(self.path.removesuffix('/restart')).json()
+        self.assertEqual((slot['identity_read'], slot['iccid'], slot['imsi']),
+                         ('confirmed', '8901234567890123456', '250011234567890'))
+
     def test_one_machine_restart_for_whole_bank(self):
         self.path = '/api/v1/devices/' + self.bank + '/restart'
         for mode in ('tcp', 'tcp_rc4'):

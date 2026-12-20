@@ -938,7 +938,7 @@ class ForwardingTests(PostgresCase):
                        " FROM slots")
             return db.execute('SELECT id FROM slots').fetchone()['id']
 
-    def test_bank_summary_fills_missing_identity_only_for_a_matching_card(self):
+    def test_bank_summary_uses_only_current_card_identifiers(self):
         self.create(monitor_status=True, confirm_monitor=True, destination={'chat_id': '456'})
         slot_id = self.create_bank_slot()
         with Connection(self.settings) as db:
@@ -948,8 +948,9 @@ class ForwardingTests(PostgresCase):
         iccid, imsi = '8912345678901234567', '270020123456789'
         updates = []
         for reported, expected in (
-            ((None, imsi), (iccid, imsi)),
-            ((iccid, None), (iccid, imsi)),
+            ((iccid, imsi), (iccid, imsi)),
+            ((None, imsi), ('—', imsi)),
+            ((iccid, None), (iccid, '—')),
             ((None, '250010123456789'), ('—', '250010123456789')),
             (('8912345678901234568', None), ('8912345678901234568', '—')),
             ((None, None), ('—', '—')),

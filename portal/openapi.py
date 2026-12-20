@@ -427,6 +427,8 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'registration_reject': {'anyOf': [{'$ref': '#/components/schemas/RegistrationReject'}, {'type': 'null'}]},
     'gateway_report': {'anyOf': [request({
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
+        'packet_attached': {'type': 'boolean', 'description': 'GPRS attachment from this gateway report. '
+                            'This value does not confirm packet registration or an active context.'},
         'creg_stat': {'type': 'integer', 'enum': [1, 5],
                       'description': 'Current CREG confirmation of home (1) or roaming (5) registration.'},
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
@@ -551,9 +553,10 @@ schemas['SIMBankSlotState'] = request({
     'multi_imsi': {'const': True, 'description': 'Multiple IMSIs observed for the same physical card.'},
     'observed_imsis': {'type': 'array', 'minItems': 2, 'uniqueItems': True,
                        'items': string(pattern='^[0-9]{6,15}$'), 'description': 'Most recent observation first.'},
-    'saved_identifiers': {'type': 'array', 'items': {'enum': ['iccid', 'imsi', 'phone']}},
+    'saved_identifiers': {'type': 'array', 'maxItems': 0, 'deprecated': True,
+                          'description': 'Always empty. Missing slot identifiers stay null.'},
     'usim_read_at': {'type': 'string', 'format': 'date-time',
-                     'description': 'Time of the direct EF_IMSI read used to fill a missing bank IMSI.'},
+                     'description': 'Time of a direct EF_IMSI read for this ICCID since the current slot report.'},
     'remote_sim_seen_at': {'type': ['string', 'null'], 'format': 'date-time'},
     'remote_sim_status': {'enum': ['not_configured', 'waiting_registration', 'online', 'recent_udp', 'offline']},
 }, ('slot_id', 'synthetic', 'identified', 'presence', 'power'))

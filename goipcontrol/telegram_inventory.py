@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from goipcore.sim_identity import home_plmn, reference, single
 
-from . import gateway_sim, network_store, physical_sim, simbank_observations
+from . import gateway_sim, network_store, physical_sim
 
 
 def stamp(db, at):
@@ -199,13 +199,13 @@ def inventory(db, now, *, details=True):
     slots = db.execute(
         'SELECT sl.id,sl.device_id,sl.ordinal,c.wire_id,c.last_seen,c.transport,'
         'n.connection_id IS NOT NULL AS connected,o.presence,o.power,o.iccid,o.imsi,'
-        's.id AS sim_id,s.iccid AS saved_iccid,s.imsi AS saved_imsi,'
+        's.id AS sim_id,s.iccid AS saved_iccid,'
         "(n.observed_at=o.observed_at AND n.presence='unknown') AS power_or_card_lost "
         'FROM slots sl JOIN devices d ON d.id=sl.device_id '
         'LEFT JOIN sims s ON s.slot_id=sl.id AND s.group_id IS NOT DISTINCT FROM d.group_id '
         'LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1 '
         'LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation '
-        'LEFT JOIN simbank_card_observations o ON o.slot_id=sl.id ORDER BY sl.ordinal'
+        'LEFT JOIN current_slot_reports o ON o.slot_id=sl.id ORDER BY sl.ordinal'
     ).fetchall()
     histories = physical_sim.detected(db, [port['sim_id'] for port in lines + slots if port['sim_id']])
     reads = physical_sim.bank_usim_reads(db, [s['sim_id'] for s in slots if s['sim_id'] and s['iccid'] and not s['imsi']])
@@ -214,14 +214,9 @@ def inventory(db, now, *, details=True):
             line['observed_imsis'] = histories.get(line['sim_id'])
     for slot in slots:
         device = devices[slot['device_id']]
-        # A slot can hold a different card after reconnect. Require a matching ID before filling gaps.
-        if slot['presence'] == 'present' and simbank_observations.matches_card(
-                slot, slot['saved_iccid'], slot['saved_imsi']):
+        if slot['presence'] == 'present' and slot['iccid'] and slot['iccid'] == slot['saved_iccid']:
             if read := reads.get((slot['sim_id'], slot['id'], slot['iccid'])):
                 slot.update(imsi=read['imsi'], usim_read_at=read['last_seen'])
-            slot['iccid'] = slot['iccid'] or slot['saved_iccid']
-            slot['imsi'] = slot['imsi'] or slot['saved_imsi']
-        if slot['presence'] == 'present' and slot['iccid'] and slot['iccid'] == slot['saved_iccid']:
             slot['observed_imsis'] = histories.get(slot['sim_id'])
         slot['wire'] = str(slot['wire_id'] or f"{device['wire']}-{slot['ordinal']}")
         online = (slot['connected'] if slot['transport'] in ('tcp', 'tcp_rc4') else
