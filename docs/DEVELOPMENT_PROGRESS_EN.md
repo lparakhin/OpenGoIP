@@ -1,5 +1,9 @@
 # Development progress
 
+## Record GSM call reports from GoIP gateways
+
+ACT-11, UI-02 and COMP-P0-03/04. The [wire parser](../goipcore/sms_wire.py) and the [call journal](../goipcontrol/gateway_calls.py) acknowledge `RECORD`, `STATE`, `EXPIRY` and `HANGUP` only after they are saved. [Schema 79](../goipcontrol/migrations/079_gateway_calls.sql) keeps raw reports apart from the derived call state. A repeated report does not change the call. The portal Calls page and `GET /api/v1/gateway-calls` show the log. The [stage report](stage_reports/15_RESULT_EN.md#record-gsm-call-reports-from-goip-gateways) lists the GHSFVT-1.1-68-9 evidence, checks and the remaining gateway capture.
+
 ## Restore the physical SIM path and check packet service
 
 SIM-04, SIM-06, SIM-07, COMP-P0-03/04, ATREF-002, ATREF-004, ATREF-006, ATREF-007 and ROAM-01 to ROAM-05. The [relay](../goipcontrol/native_sim_relay.py) confirms an existing pair on A3 without C40. A new assignment requires its own [registration check](../goipcontrol/registration_poll.py). [PDP control](../goipcore/packet_data.py) checks service before activation and reads it again after a rejected context change. `python tools/check_dev.py` and 118 distinct PostgreSQL tests passed. The [stage report](stage_reports/15_RESULT_EN.md#restore-the-physical-sim-path-and-check-packet-service) records the Scheduler 1.21 comparison, commands, results and remaining device checks.

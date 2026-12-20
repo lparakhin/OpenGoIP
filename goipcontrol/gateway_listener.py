@@ -12,7 +12,7 @@ from portal.db import uid
 
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
-from . import device_connections, device_restart, gateway_registration as registration, gateway_sim, native_sms
+from . import device_connections, device_restart, gateway_calls, gateway_registration as registration, gateway_sim, native_sms
 from .native_remote_web import NativeBroker, TcpStream, create_app as create_remote_app, device_host
 from .remote_lease import NATIVE_LOOPBACK_PORT, native_config
 from .sms_live import NativeSms
@@ -21,7 +21,7 @@ from .tcp_admission import TcpAdmission
 
 LOG = logging.getLogger(__name__)
 SMS_PROFILE = sms_wire.Profile('gateway-registration')
-SMS_EVENTS = (b'req:', b'RECEIVE:', b'USSN:')
+SMS_EVENTS = (b'req:', b'RECEIVE:', b'USSN:', b'RECORD:', b'STATE:', b'EXPIRY:', b'HANGUP:')
 PENDING_LIMIT = 32
 PENDING_PER_SOURCE = 8
 REGISTERED_LIMIT = 256
@@ -43,7 +43,10 @@ def sms_registration(settings, key, packet, source, port=None):
         ).fetchone()
         if credential is not None and event.authenticated(registration.decrypt(key, credential)):
             with db.write_transaction():
-                if event.kind != 'req':
+                if event.kind in sms_wire.CALL_REPORTS:
+                    if gateway_calls.receive(db, credential, event, (source, port)):
+                        return sms_wire.acknowledge(event)
+                elif event.kind != 'req':
                     if native_sms.receive(db, key, credential, event, (source, port), settings):
                         return sms_wire.acknowledge(event)
                 elif registration.record(db, credential['generation'], (source, port)):

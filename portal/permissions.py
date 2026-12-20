@@ -37,6 +37,7 @@ PARENTS = {
     'messages': (('sim_id', 'sims', True), ('line_id', 'lines', True)),
     'ussd': (('line_id', 'lines', False),),
     'calls': (('line_id', 'lines', False),),
+    'gateway_calls': (('line_id', 'lines', False),),
     'remotes': (('device_id', 'devices', False),),
     'configs': (('device_id', 'devices', False),),
 }

@@ -22,7 +22,7 @@ const specs={
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
- calls:{title:'Calls',desc:'GoIP and VoWiFi dial tests and scheduled call activity.',icon:'clock'},
+ calls:{title:'Calls',desc:'GoIP and VoWiFi dial tests, GSM calls reported by gateways, and scheduled call activity.',icon:'clock'},
  remotes:{title:'Remote access',desc:'Open the device web interface through Remote Control.',table:'remotes',create:'Request access',icon:'link',cols:['device_id','status','created_at','expires_at']},
  configs:{title:'Configurations',desc:'Configuration versions and redacted previews.',table:'configs',create:'Import preview',icon:'file',cols:['name','device_id','source','created_at']},
  schedules:{title:'Schedules',desc:'Assignment schedules for SIM. New rules are saved as disabled.',table:'schedules',create:'Create rule',icon:'clock',cols:['name','group_id','timezone','interval_minutes','enabled']},
@@ -1451,9 +1451,29 @@ function trafficToolbar(spec,query){
   </form></section>`;
 }
 
+function gatewayCallsPanel(reported){
+  const phases={
+    ringing:['Ringing','warn'],dialing:['Dialing','warn'],alerting:['Alerting','warn'],connected:['Connected','good'],
+    ended:['Ended',''],unknown:['End not reported','']
+  };
+  const directions={incoming:'Incoming',outgoing:'Outgoing',unknown:'Unknown'};
+  return `<section class="panel">
+    <div class="panel-title"><h2>Gateway call log</h2><span class="count">Total ${reported.total}</span></div>
+    <p class="operation-note">GSM calls that gateways report to the SMS Server. A report shows the GSM side only. It does not show that a SIP call reached a server.</p>
+    ${reported.items.length?`<div class="table-wrap"><table><thead><tr>
+      ${['Started','Line','Direction','Number','State','Reported duration','End cause'].map(name=>`<th scope="col">${name}</th>`).join('')}
+      </tr></thead><tbody>${reported.items.map(item=>{
+        const [label,style]=phases[item.phase]||['Unknown',''];
+        return `<tr><td>${date(item.started_at)}</td><td>${esc(entityName('lines',item.line_id))}</td>
+        <td>${directions[item.direction]||'Unknown'}</td><td>${esc(item.number||'—')}</td>
+        <td><span class="badge ${style}">${label}</span>${item.gsm_state?`<small class="muted"> ${esc(item.gsm_state)}</small>`:''}</td>
+        <td>${item.reported_seconds==null?'—':item.reported_seconds+' s'}</td><td>${esc(item.hangup_cause||'—')}</td></tr>`;
+      }).join('')}</tbody></table></div>`:'<div class="empty"><p>No reported calls</p></div>'}
+  </section>`;
+}
 async function callsPage(spec,ticket){
-  const [manual,{items,total}]=await Promise.all([
-    api('calls?limit=20'),api('sim-activity-runs?kind=call&limit=50&offset='+offset)
+  const [manual,{items,total},reported]=await Promise.all([
+    api('calls?limit=20'),api('sim-activity-runs?kind=call&limit=50&offset='+offset),api('gateway-calls?limit=50')
   ]);
   if(ticket!==requestSerial)return;
   const replies={
@@ -1475,7 +1495,7 @@ async function callsPage(spec,ticket){
         <td><span class="badge ${style}">${item.vowifi_id?esc(item.reason||label):label}</span> ${hangup}${!item.vowifi_id&&item.reason&&item.status!=='accepted'?`<small class="muted"> ${esc(item.reason)}</small>`:''}</td></tr>`;
       }).join('')}
       </tbody></table></div>`:'<div class="empty"><p>No dial requests</p></div>'}
-  </section><section class="panel">
+  </section>${gatewayCallsPanel(reported)}<section class="panel">
     <div class="toolbar">${me.role==='admin'?'<button class="primary" data-subscription="policies">Activity policies</button><button data-subscription="free-numbers">Free call numbers</button>':''}
       <span class="count">Total ${total}</span></div>
     <p class="operation-note">Scheduled call policies use the laboratory adapter.</p>

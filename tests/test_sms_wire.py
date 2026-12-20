@@ -33,6 +33,39 @@ class SmsWireTests(unittest.TestCase):
             with self.subTest(packet=bad[:48]), self.assertRaises(ValueError):
                 wire.parse_event(bad, profile)
 
+    def test_gsm_call_reports_match_ghsfvt_builders(self):
+        profile = wire.Profile('fixture')
+        auth = b'id:line;password:key;'
+        cases = {
+            b'RECORD:-2;' + auth + b'dir:1;num:+79001234567':
+                {'dir': 1, 'direction': 'incoming', 'num': '+79001234567'},
+            b'RECORD:-3;' + auth + b'dir:7;num:':
+                {'dir': 7, 'direction': 'unknown', 'num': None},
+            b'STATE:-4;' + auth + b'gsm_remain_state:INCOMING:Bank 900\r\n':
+                {'field': 'gsm_remain_state', 'state': 'INCOMING', 'num': 'Bank 900'},
+            b'STATE:-5;' + auth + b'gsm_remain_state:CLINE FAIL':
+                {'field': 'gsm_remain_state', 'state': 'CLINE FAIL', 'num': None},
+            b'EXPIRY:-6;' + auth + b'exp:42': {'exp': 42},
+            b'HANGUP:-7;' + auth + b'num:+7900,cause:GSM module unavailable':
+                {'num': '+7900', 'cause': 'GSM module unavailable'},
+        }
+        for raw, metadata in cases.items():
+            event = wire.parse_event(raw, profile)
+            self.assertEqual(event.metadata, metadata)
+            self.assertTrue(event.authenticated(b'key'))
+            self.assertEqual(wire.acknowledge(event), f'{event.kind} {event.sequence} OK'.encode())
+        for raw in (
+            b'RECORD:1;' + auth + b'num:1',
+            b'RECORD:1;' + auth + b'dir:x;num:1',
+            b'RECORD:1;' + auth + b'dir:1;num:1;extra:2',
+            b'HANGUP:1;' + auth + b'num:1',
+            b'STATE:1;' + auth + b'gsm_remain_state:idle',
+            b'EXPIRY:1;' + auth + b'exp:',
+            b'RECORD:1;id:line;dir:1;num:1',
+        ):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                wire.parse_event(raw, profile)
+
     def test_exact_builders_and_replies(self):
         profile = wire.Profile('cp', wire_encoding='cp1251')
         self.assertEqual(wire.announce(12, 'Тест', profile), b'MSG 12 4 ' + 'Тест'.encode('cp1251') + b'\n')

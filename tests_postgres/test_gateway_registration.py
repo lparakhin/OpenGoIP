@@ -12,7 +12,7 @@ from goipcontrol.sms_live import NativeSms
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH, GHSFVT_SMS_BENCH
 from goipcore.remote import RC4
 from goipcore.telemetry import EC25, modem_observation
-from portal.api import dispatch
+from portal.api import dispatch, redact
 
 from test_foundation import PostgresCase
 
@@ -208,6 +208,58 @@ class GatewayRegistrationTests(PostgresCase):
             gateway_listener.close_radmin(self.settings, credential, (own, 1600), connection)
             self.assertFalse(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.2'))
             self.assertTrue(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.3'))
+
+    def test_gsm_call_reports_build_one_journal_entry_and_survive_retransmission(self):
+        key = bytes.fromhex('a1' * 32)
+        auth = b'id:fixture-line;password:fixture-sms-key;'
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.configure(admin, headers, 'sms', 'fixture-sms-key')
+
+            def report(packet):
+                return gateway_listener.sms_registration(self.settings, key, packet, '127.0.0.1', 1600)
+
+            # GHSFVT-1.1-68-9 ata 0001efe8 sends STATE INCOMING, then RECORD dir:1 for the same ring.
+            sequence = [
+                (b'STATE:-1;' + auth + b'gsm_remain_state:INCOMING:+79001234567', b'STATE -1 OK'),
+                (b'RECORD:-2;' + auth + b'dir:1;num:+79001234567', b'RECORD -2 OK'),
+                (b'STATE:-3;' + auth + b'gsm_remain_state:CONNECTED', b'STATE -3 OK'),
+                (b'STATE:-4;' + auth + b'gsm_remain_state:IDLE', b'STATE -4 OK'),
+                (b'EXPIRY:-5;' + auth + b'exp:42', b'EXPIRY -5 OK'),
+                (b'HANGUP:-6;' + auth + b'num:+79001234567,cause:normal', b'HANGUP -6 OK'),
+            ]
+            for packet, ack in sequence:
+                self.assertEqual(report(packet), ack)
+            # A lost ACK makes the gateway send the same report again. It gets the ACK and changes nothing.
+            self.assertEqual(report(sequence[1][0]), b'RECORD -2 OK')
+            self.assertIsNone(report(b'RECORD:-7;id:fixture-line;password:wrong;dir:1;num:1'))
+            calls = admin.get('/api/v1/gateway-calls').json()['items']
+            self.assertEqual(len(calls), 1)
+            call = calls[0]
+            self.assertEqual((call['direction'], call['number'], call['phase'], call['gsm_state']),
+                             ('incoming', '+79001234567', 'ended', 'IDLE'))
+            self.assertEqual((call['reported_seconds'], call['hangup_cause']), (42, 'normal'))
+            self.assertTrue(call['connected_at'] and call['ended_at'])
+            self.assertNotIn('session_key', call)
+
+            # A new ring without an end report for the previous call leaves that call unknown.
+            self.assertEqual(report(b'STATE:-8;' + auth + b'gsm_remain_state:INCOMING:+79007654321'), b'STATE -8 OK')
+            self.assertEqual(report(b'STATE:-9;' + auth + b'gsm_remain_state:INCOMING:+79005550000'), b'STATE -9 OK')
+            phases = [item['phase'] for item in admin.get('/api/v1/gateway-calls').json()['items']]
+            self.assertEqual(phases, ['ringing', 'unknown', 'ended'])
+            rejected = admin.post('/api/v1/gateway-calls', json={}, headers={**headers, 'Idempotency-Key': uuid4().hex})
+            self.assertEqual(rejected.status_code, 405)
+        with self.client() as viewer:
+            self.login(viewer, 'viewer')
+            # The viewer is in no group, so the line and its calls are out of scope.
+            self.assertEqual(viewer.get('/api/v1/gateway-calls').json()['items'], [])
+        with Connection(self.settings) as db:
+            stored = db.execute('SELECT * FROM gateway_calls LIMIT 1').fetchone()
+            self.assertNotIn('number', redact(db, {'role': 'viewer'}, 'gateway_calls', dict(stored)))
+            events = db.execute('SELECT kind,collision,call_id FROM gateway_call_events ORDER BY id').fetchall()
+        self.assertEqual(len(events), 8)
+        self.assertFalse(any(event['collision'] for event in events))
+        self.assertNotIn('fixture-sms-key', repr(events))
 
     def test_line_status_uses_current_authenticated_gateway_report(self):
         with self.client() as admin:
