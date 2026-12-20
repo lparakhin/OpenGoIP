@@ -79,9 +79,11 @@ def validate(db, device, job, mode):
         "AND j.status IN ('queued','claimed','dispatching') UNION ALL "
         "SELECT 1 FROM slots p JOIN simbank_card_leases a ON a.slot_id=p.id WHERE p.device_id=? "
         "AND a.ended_at IS NULL AND a.expires_at>clock_timestamp() UNION ALL "
+        "SELECT 1 FROM slots p JOIN simbank_native_slots n ON n.slot_id=p.id WHERE p.device_id=? "
+        "AND n.identity_read='reading' UNION ALL "
         "SELECT 1 FROM slots p JOIN sims s ON s.slot_id=p.id JOIN vowifi_lines v ON v.sim_id=s.id "
         "WHERE p.device_id=? AND v.state NOT IN ('idle','failed') LIMIT 1",
-        (ident, job['id'], ident, ident),
+        (ident, job['id'], ident, ident, ident),
     ).fetchone() or lines_busy(db, ident, job['id'], whole=True):
         raise jobs.QueueError('The device is busy. Check Jobs, calls and VoWiFi sessions before you try again.')
     if json.loads(job['payload']).get('snapshot') != snapshot(db, ident):

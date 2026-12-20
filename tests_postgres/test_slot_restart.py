@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import line_restart, remote_sim_listener, slot_restart
+from goipcontrol import line_restart, remote_sim_listener, slot_identity, slot_restart
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcore import sim_transport as wire
@@ -118,6 +118,160 @@ class SlotRestarts(PostgresCase):
         frame = wire.SignedFrame.decode(data)
         self.assertEqual((frame.wire_id, frame.source_role, frame.command, frame.payload), (102, wire.MODULE, 50, b''))
 
+    def due(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE simbank_native_slots SET identity_due_at=clock_timestamp() WHERE slot_id=?", (self.slot,))
+
+    async def card_data(self, command, response):
+        reader, writer = self.peers[102]
+        command = bytes.fromhex(command)
+        length = len(command) + (36 if self.mode == 'tcp_rc4' else 32)
+        raw = await asyncio.wait_for(reader.readexactly(length), 4)
+        if self.mode == 'tcp_rc4':
+            raw, = wire.EncryptedFrames(CIPHER).feed(raw)
+        frame = wire.SignedFrame.decode(raw)
+        self.assertEqual((frame.wire_id, frame.source_role, frame.command, frame.payload),
+                         (102, wire.MODULE, 0, command))
+        writer.write(self.packet(102, 0, bytes.fromhex(response)))
+
+    async def identity_exchange(self, *, locked=False):
+        await self.read_reset()
+        self.peers[102][1].write(self.packet(102, 0, ATR))
+        for request, response in (
+            ('00a4000c02', 'a4'), ('3f00', '9000'),
+            ('00a4000402', 'a4'), ('2fe2', '6105'), ('00c0000005', 'c0620380010a9000'),
+            ('00b000000a', 'b0981032547698103254f69000'),
+            ('00a4000402', 'a4'), ('2f00', '6109'), ('00c0000009', 'c0620782054200000b019000'),
+            ('00b201040b', 'b261094f07a00000008710029000'),
+            ('00a4040c07', 'a4'), ('a0000000871002', '9000'),
+            ('00a4000402', 'a4'), ('6f07', '6982' if locked else '6105'),
+        ):
+            await self.card_data(request, response)
+        if not locked:
+            await self.card_data('00c0000005', 'c062038001099000')
+            await self.card_data('00b0000009', 'b00829051021436587099000')
+
+    def test_idle_slot_reads_once_and_restart_uses_one_reset(self):
+        self.exercise('tcp', self.auto_read)
+        self.exercise('tcp_rc4', self.manual_read)
+
+    async def auto_read(self):
+        # A76 alone is not a complete identification, even if the inventory has an ICCID.
+        self.peers[102][1].write(self.packet(102, 76, b'250011234567890'))
+        await self.echo(102)
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        self.due()
+        self.assertIn(self.slot, slot_identity.pending(self.relay))
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.identity_exchange()
+        await asyncio.wait_for(task, 4)
+        slot = self.admin.get(self.path.removesuffix('restart') + 'card').json()
+        self.assertEqual((slot['iccid'], slot['imsi']), ('8901234567890123456', '250011234567890'))
+        self.assertEqual((slot['slot_atr_source'], slot['identity_read']), ('slot_read', 'confirmed'))
+        with Connection(self.settings) as db:
+            saved = db.execute("SELECT iccid,imsi,last_source FROM physical_sim_imsis WHERE sim_id='sample'").fetchone()
+            self.assertEqual(saved, dict(iccid=slot['iccid'], imsi=slot['imsi'], last_source='usim'))
+        self.due()
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        await slot_identity.discover(self.relay, self.slot)
+        await self.echo(102)
+
+    def test_skip_complete_reports_and_reserved_goip_slot(self):
+        self.exercise('tcp', self.reserved)
+
+    async def reserved(self):
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('gw','GoIP','gateway',1,now()::text)")
+            db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES('l','gw',1,'gw.1')")
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('b','sample','l',now()::text)")
+            self.due()
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            await slot_identity.discover(self.relay, self.slot)
+            await self.echo(102)
+            db.execute("UPDATE bindings SET desired_state='released' WHERE id='b'")
+            self.assertIn(self.slot, slot_identity.pending(self.relay))
+            self.peers[102][1].write(self.packet(102, 76, b'250011234567890') +
+                                     self.packet(102, 77, b'8901234567890123456F'))
+            await self.echo(102)
+            self.due()
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            await slot_identity.discover(self.relay, self.slot)
+            await self.echo(102)
+
+    def test_ims_atr_without_identifiers(self):
+        self.exercise('tcp', self.ims_reset)
+
+    async def ims_reset(self):
+        card = slot_identity.candidate(self.relay, self.slot)
+        reader = slot_identity.Slot(card, loop=asyncio.get_running_loop(), relay=self.relay)
+        try:
+            task = asyncio.create_task(asyncio.to_thread(reader.reset))
+            await self.read_reset()
+            self.peers[102][1].write(self.packet(102, 0, ATR))
+            self.assertEqual(await asyncio.wait_for(task, 4), ATR)
+            slot = self.admin.get(self.path.removesuffix('/restart')).json()
+            self.assertEqual((slot['slot_atr_source'], slot['slot_atr']), ('ims_reset', '3B00'))
+            self.assertFalse(slot['identified'])
+        finally:
+            await reader.release()
+
+    async def manual_read(self):
+        key = uuid4().hex
+        response = self.admin.post(self.path, json={'confirm': True, 'read_identifiers': True},
+                                   headers={**self.headers, 'Idempotency-Key': key})
+        self.assertEqual(response.status_code, 202, response.text)
+        self.restart(409, idem=key)
+        task = asyncio.create_task(slot_restart.reset(self.relay, *slot_restart.next_reset(self.relay)))
+        await self.identity_exchange()
+        await asyncio.wait_for(task, 4)
+        self.assertIn('IMSI', self.check(response.json()['job_id'], 'succeeded'))
+        slot = self.admin.get(self.path.removesuffix('/restart')).json()
+        self.assertEqual((slot['slot_atr_source'], slot['imsi']), ('slot_restart', '250011234567890'))
+        await self.echo(102)
+
+    def test_no_repeat_on_pin_error_or_interrupted_reset(self):
+        self.exercise('tcp_rc4', self.locked)
+        self.exercise('tcp', self.interrupted)
+
+    async def locked(self):
+        self.due()
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.identity_exchange(locked=True)
+        await asyncio.wait_for(task, 4)
+        slot = self.admin.get(self.path.removesuffix('/restart')).json()
+        self.assertEqual((slot['identity_read'], slot['slot_atr'], slot['iccid']),
+                         ('failed', '3B00', '8901234567890123456'))
+        self.assertIn('6982', slot['identity_note'])
+        self.assertFalse(slot['imsi'])
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        await self.echo(102)
+
+    async def interrupted(self):
+        self.due()
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.read_reset()
+        self.restart(409)
+        self.peers[102][1].write(self.packet(102, 0, b'\x00\x00'))
+        await asyncio.wait_for(task, 4)
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        with Connection(self.settings) as db:
+            record = db.execute("SELECT identity_read FROM simbank_native_slots WHERE slot_id=?", (self.slot,)).fetchone()
+            self.assertEqual(record['identity_read'], 'interrupted')
+        # A fresh socket with no A76/A77 must not replay a reset of unknown outcome.
+        old_reader, old_writer = self.peers[102]
+        old_writer.close()
+        await old_writer.wait_closed()
+        await asyncio.wait_for(old_reader.read(), 4)
+        reader, writer = await asyncio.open_connection(*self.address)
+        self.peers[102] = reader, writer
+        writer.write(self.packet(102))
+        reply = wire.ControlFrame(102, 92).encode() + self.packet(102)
+        self.assertEqual(await asyncio.wait_for(reader.readexactly(len(reply)), 4), reply)
+        self.due()
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        await slot_identity.discover(self.relay, self.slot)
+        await self.echo(102)
+
     def test_one_machine_restart_for_whole_bank(self):
         self.path = '/api/v1/devices/' + self.bank + '/restart'
         for mode in ('tcp', 'tcp_rc4'):
@@ -200,6 +354,10 @@ class SlotRestarts(PostgresCase):
                 if self.admin.get('/api/v1/jobs/' + ident).json()['status'] != 'dispatching':
                     break
             self.assertIn('ATR', self.check(ident, 'succeeded'))
+            slot = self.admin.get('/api/v1/slots/' + self.slot + '/card').json()
+            self.assertFalse(slot['identified'])
+            self.assertEqual((slot['slot_atr'], slot['slot_atr_source']), ('3B00', 'slot_restart'))
+            self.assertTrue(slot['slot_atr_at'])
             self.assertEqual(self.restart(idem=key), ident)
             self.assertIsNone(slot_restart.next_reset(self.relay))
             await self.echo(102)
@@ -236,6 +394,9 @@ class SlotRestarts(PostgresCase):
         with Connection(self.settings) as db:
             db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state) VALUES('line','IMS','sample','failed')")
             before = db.execute("SELECT sim_id,generation,state FROM vowifi_lines WHERE id='line'").fetchone()
+            self.due()
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            await slot_identity.discover(self.relay, self.slot)
             ident = self.restart()
             task = asyncio.create_task(slot_restart.reset(self.relay, *slot_restart.next_reset(self.relay)))
             await self.read_reset()

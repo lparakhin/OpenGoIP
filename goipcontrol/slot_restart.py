@@ -18,20 +18,24 @@ LOG = logging.getLogger(__name__)
 CHANGED = 'The card or slot connection changed. No reset was sent.'
 
 
-def endpoint(db, slot_id, *, exclude=''):
+def endpoint(db, slot_id, *, exclude='', reading=False):
     card = db.execute(
         "SELECT p.id AS slot_id,p.device_id,d.model,d.firmware,d.profile_id,c.wire_id,"
         "c.generation AS slot_generation,n.connection_id,n.iccid,n.imsi,s.id AS sim_id,s.source_id,"
-        "v.id AS ims_line,v.generation AS ims_generation,v.state AS ims_state "
+        "v.id AS ims_line,v.generation AS ims_generation,v.state AS ims_state,"
+        "o.observed_at::text AS observation,n.observed_at::text AS native_observation "
         "FROM slots p JOIN devices d ON d.id=p.device_id AND d.enabled=1 AND d.kind='simbank' "
         "LEFT JOIN device_profiles f ON f.id=d.profile_id "
         "JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=p.ordinal AND c.role=1 "
         "JOIN simbank_native_slots n ON n.slot_id=p.id AND n.generation=c.generation "
+        "JOIN simbank_card_observations o ON o.slot_id=p.id "
         "LEFT JOIN sims s ON s.slot_id=p.id LEFT JOIN vowifi_lines v ON v.sim_id=s.id "
         "WHERE p.id=? AND p.ordinal BETWEEN 1 AND d.capacity AND c.transport IN ('tcp','tcp_rc4') "
         "AND n.connection_id IS NOT NULL AND n.presence='present' AND n.power='on' "
+        "AND o.presence='present' AND o.power='on' "
+        "AND (? OR n.identity_read IS DISTINCT FROM 'reading') "
         "AND f.evidence_kind IS DISTINCT FROM 'synthetic' AND device_source_allowed(d.id,c.source_ip,host(n.peer_ip))",
-        (slot_id,),
+        (slot_id, reading),
     ).fetchone()
     if not card:
         raise jobs.QueueError('This slot needs a powered card and an active Remote SIM TCP connection.')
@@ -47,9 +51,10 @@ def endpoint(db, slot_id, *, exclude=''):
         raise jobs.QueueError('Release the GoIP assignment before you restart this slot.')
     if db.execute(
         "SELECT 1 FROM simbank_card_leases WHERE slot_id=? AND ended_at IS NULL AND expires_at>clock_timestamp() "
-        "UNION ALL SELECT 1 FROM jobs WHERE target_id=? AND kind='slot.restart' AND id<>? "
+        "UNION ALL SELECT 1 FROM jobs WHERE ((target_id=? AND kind='slot.restart') "
+        "OR (target_id=? AND kind='device.restart')) AND id<>? "
         "AND status IN ('queued','claimed','dispatching')",
-        (slot_id, slot_id, exclude),
+        (slot_id, slot_id, card['device_id'], exclude),
     ).fetchone():
         raise jobs.QueueError('The slot is busy. Check Jobs before you try again.')
     return card
@@ -60,9 +65,9 @@ def snapshot(card):
     return fingerprint(card)
 
 
-def enqueue(db, actor, slot_id):
+def enqueue(db, actor, slot_id, *, read_identifiers=False):
     card = endpoint(db, slot_id)
-    ident = job(db, actor, 'slot.restart', slot_id, {'snapshot': snapshot(card)})
+    ident = job(db, actor, 'slot.restart', slot_id, {'snapshot': snapshot(card), 'read_identifiers': read_identifiers})
     jobs.queue_in_transaction(db, ident, 'sim_native')
     audit(db, actor, 'slot.restart', slot_id, 'sim_native')
     return ident
@@ -71,11 +76,12 @@ def enqueue(db, actor, slot_id):
 def next_reset(relay):
     with relay.connect(relay.settings) as db:
         item = db.execute(
-            "SELECT j.id,j.target_id FROM jobs j JOIN job_plans p ON p.job_id=j.id "
+            "SELECT j.id,j.target_id,j.payload::jsonb->>'read_identifiers' AS read_ids "
+            "FROM jobs j JOIN job_plans p ON p.job_id=j.id "
             "WHERE j.kind='slot.restart' AND j.status='queued' AND p.execution_mode='sim_native' "
             "ORDER BY j._row_order LIMIT 1"
         ).fetchone()
-    if not item or not (lease := relay.queue.claim(relay.worker, 30, job_id=item['id'], mode='sim_native')):
+    if not item or not (lease := relay.queue.claim(relay.worker, 45, job_id=item['id'], mode='sim_native')):
         return None
     with relay.connect(relay.settings) as db, db.write_transaction():
         jobs.active_attempt(db, lease, ('claimed',))
@@ -85,6 +91,8 @@ def next_reset(relay):
             jobs.close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
             jobs.change_status(db, lease.job_id, 'failed', str(error))
             return None
+        if item['read_ids'] == 'true':
+            card['read_identifiers'] = True
         return lease, card
 
 
@@ -116,7 +124,8 @@ def finish(relay, lease, card, status, reason, atr=None):
                     card[k] and current[k] != card[k] for k in ('sim_id', 'iccid', 'imsi')):
                 status, reason = 'unknown', 'The slot or card changed during the reset. Check the slot.'
             else:
-                native_simbank.observe_startup_atr(db, card['slot_generation'], card['connection_id'], atr)
+                native_simbank.observe_startup_atr(db, card['slot_generation'], card['connection_id'], atr,
+                                                   source='slot_restart')
         jobs.close_attempt(db, lease.attempt_id, status, require_lease=True)
         jobs.change_status(db, lease.job_id, status, reason)
 
@@ -137,6 +146,12 @@ async def reset(relay, lease, card):
         if (not reader.valid() or not reader.session.smbt32
                 or monotonic() - reader.session.last_received_at >= BANK_TCP_IDLE_SECONDS):
             await asyncio.to_thread(finish, relay, lease, card, 'failed', CHANGED)
+            return
+        if card.get('read_identifiers'):
+            from . import slot_identity
+
+            status, reason = await slot_identity.identify(reader, job_id=lease.job_id)
+            await asyncio.to_thread(finish, relay, lease, card, status, reason)
             return
         try:
             atr = await reader.exchange_reserved(None, require_t0=False)

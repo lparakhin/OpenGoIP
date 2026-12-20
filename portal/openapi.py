@@ -392,9 +392,11 @@ paths[restart_path]['post']['responses']['202'] = {
 }
 slot_restart = '/api/v1/slots/{id}/restart'
 operation('post', slot_restart, 'Restart the card in one SIM Bank slot',
-          {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
+          {**request({'confirm': {'const': True}, 'read_identifiers': {'type': 'boolean', 'default': False}},
+                     ('confirm',)), 'additionalProperties': False},
           description='HTTPS administrators only. Requires an idle SMBT32 slot and an authenticated Remote SIM TCP '
-                      'connection. Sends a single card reset. Follow the job for an answer to reset (ATR).')
+                      'connection. Sends a single card reset. Set read_identifiers to read ICCID and IMSI after '
+                      'the ATR on the same connection. Follow the job for the result.')
 paths[slot_restart]['post']['responses']['202'] = {
     'description': 'The SIM Bank slot restart is queued.',
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
@@ -534,6 +536,12 @@ paths['/api/v1/bindings/{id}/sim-lab']['get']['responses']['200']['content']['ap
 }
 schemas['SIMBankSlotState'] = request({
     'slot_id': string(), 'synthetic': {'type': 'boolean'}, 'identified': {'type': 'boolean'},
+    'slot_atr': string(pattern='^3B(?:[0-9A-F]{2}){1,32}$'),
+    'slot_atr_at': {'type': 'string', 'format': 'date-time'},
+    'slot_atr_source': {'enum': ['startup', 'goip_reset', 'slot_restart', 'slot_read', 'ims_reset']},
+    'identity_read': {'enum': ['reading', 'confirmed', 'failed', 'interrupted']},
+    'identity_note': string(),
+    'identity_read_at': {'type': 'string', 'format': 'date-time'},
     'presence': {'type': 'string', 'enum': ['present', 'absent', 'unknown']},
     'power': {'type': 'string', 'enum': ['on', 'off', 'unknown']},
     'source_epoch': {'type': 'integer', 'minimum': 1}, 'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
@@ -549,12 +557,13 @@ schemas['SIMBankSlotState'] = request({
     'remote_sim_status': {'enum': ['not_configured', 'waiting_registration', 'online', 'recent_udp', 'offline']},
 }, ('slot_id', 'synthetic', 'identified', 'presence', 'power'))
 operation('get','/api/v1/slots/{id}/card','Inspect card presence and power',
-          description='Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI or ICCID.')
+          description='Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI, ICCID or ATR.')
 for path in ('/api/v1/slots', '/api/v1/slots/{id}'):
     paths[path]['get']['description'] += (
         ' An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields.'
         ' For a slot with an inventory card, assignment_available uses the same rule as the SIM list.'
-        ' Saved identifiers are marked for authorized users.'
+        ' Saved identifiers are marked for authorized users. For the current connection, slot_atr is the latest'
+        ' validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source.'
     )
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
     '$ref': '#/components/schemas/SIMBankSlotState',

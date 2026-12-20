@@ -18,6 +18,12 @@ if __name__ == '__main__':
         path = f'/api/v1/{collection}/{{id}}/restart'
         if '202' not in paths[path]['post']['responses']:
             parser.exit(1, f'{path} must document the queued job response.\n')
+    slot = document['components']['schemas']['SIMBankSlotState']['properties']
+    if not {'slot_atr', 'slot_atr_at', 'slot_atr_source', 'identity_read', 'identity_note', 'identity_read_at'} <= slot.keys():
+        parser.exit(1, 'Document the answer to reset for the current SIM Bank slot.\n')
+    restart = paths['/api/v1/slots/{id}/restart']['post']['requestBody']['content']['application/json']['schema']
+    if restart['properties']['read_identifiers']['default'] is not False:
+        parser.exit(1, 'Keep the reset-only API default for the slot restart.\n')
     wifi = '/api/v1/vowifi-lines'
     if 'get' not in paths.get(wifi + '/{id}/details', {}):
         parser.exit(1, 'Document the VoWiFi line details.\n')

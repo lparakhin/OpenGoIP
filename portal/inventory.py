@@ -208,6 +208,9 @@ def bank_slot_observations(db, user, slot_ids):
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
         "COALESCE(o.iccid,NULLIF(c.iccid,'')) AS iccid,COALESCE(o.imsi,NULLIF(c.imsi,'')) AS imsi,"
         "physical.id AS physical_id,"
+        "CASE WHEN ns.connection_id IS NOT NULL AND ns.generation=r.generation AND o.presence='present' "
+        "AND o.power='on' THEN upper(encode(ns.slot_atr,'hex')) END AS slot_atr,"
+        "ns.slot_atr_at,ns.slot_atr_source,ns.identity_read,ns.identity_note,ns.identity_read_at,"
         "COALESCE(o.msisdn,NULLIF(c.phone,'')) AS phone,o.observed_at,"
         f'{slot_report_source("o", "ns")} AS observation_source,'
         "ARRAY_REMOVE(ARRAY[CASE WHEN o.iccid IS NULL AND c.iccid<>'' THEN 'iccid' END,"
@@ -243,6 +246,16 @@ def bank_slot_observations(db, user, slot_ids):
     for item in rows:
         slot_id = item.pop('slot_id')
         physical_id = item.pop('physical_id')
+        if user['role'] == 'viewer' or not item['slot_atr']:
+            for key in ('slot_atr', 'slot_atr_at', 'slot_atr_source'):
+                item.pop(key)
+        else:
+            item['slot_atr_at'] = item['slot_atr_at'].isoformat()
+        if user['role'] == 'viewer' or not item['identity_read'] or item['presence'] != 'present':
+            for key in ('identity_read', 'identity_note', 'identity_read_at'):
+                item.pop(key)
+        else:
+            item['identity_read_at'] = item['identity_read_at'].isoformat()
         if read := reads.get((physical_id, slot_id, item['iccid'])):
             item.update(imsi=read['imsi'], usim_read_at=read['last_seen'].isoformat())
             item['saved_identifiers'] = [k for k in item['saved_identifiers'] if k != 'imsi']

@@ -89,7 +89,9 @@ def write(db, user, resource, target_id, body, idem):
     from . import slot_restart
 
     require_admin(user)
-    if set(body) != {'confirm'} or body['confirm'] is not True:
+    allowed = {'confirm', 'read_identifiers'} if resource == 'slots' else {'confirm'}
+    if (set(body) - allowed or body.get('confirm') is not True
+            or not isinstance(body.get('read_identifiers', False), bool)):
         raise APIError(422, 'Confirm the restart.')
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
@@ -99,13 +101,15 @@ def write(db, user, resource, target_id, body, idem):
         if not actor or actor['role'] != 'admin':
             raise APIError(403, 'Administrator permissions are required')
         row(db, resource, target_id, actor)
-        saved = db.execute('SELECT response FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+        saved = db.execute('SELECT response,fingerprint FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
                            (actor['id'], scope, idem)).fetchone()
         if saved:
+            if saved['fingerprint'] != fingerprint(body):
+                raise APIError(409, 'This idempotency key belongs to a different restart request.')
             return json.loads(saved['response'])
         try:
             if resource == 'slots':
-                ident = slot_restart.enqueue(db, actor, target_id)
+                ident = slot_restart.enqueue(db, actor, target_id, read_identifiers=body.get('read_identifiers', False))
             else:
                 ident = queue_restart(db, actor, target_id, whole=resource == 'devices')
         except jobs.QueueError as error:

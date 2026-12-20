@@ -1166,6 +1166,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertTrue(reported['bank_card_reported_at'])
             stored = admin.get(f"/api/v1/sims/{card['id']}/atr").json()
             self.assertEqual((stored['atr'], stored['source']), (atr.payload.hex().upper(), 'sim_bank'))
+            slot = admin.get(f"/api/v1/slots/{card['slot_id']}/card").json()
+            self.assertEqual((slot['slot_atr'], slot['slot_atr_source']), (stored['atr'], 'goip_reset'))
             self.assertTrue(stored['observed_at'])
             pps = wire.SignedFrame.decode(await send(0, 5, bytes.fromhex('ff00ff')))
             self.assertEqual(await bank_packet(35), pps.relay(bank_id))
@@ -2717,6 +2719,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 slots = client.get('/api/v1/slots', params={'device_id': self.bank}).json()['items']
                 self.assertEqual(slots[0]['remote_sim_status'], 'online')
                 self.assertEqual(slots[0]['observation_source'], 'remote_sim')
+                self.assertEqual((slots[0]['slot_atr'], slots[0]['slot_atr_source']), ('3B00', 'startup'))
                 self.assertTrue(slots[0]['remote_sim_seen_at'])
                 self.assertEqual(slots[1]['remote_sim_status'], 'waiting_registration')
                 self.assertIsNone(slots[1]['observed_at'])
@@ -2730,8 +2733,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
                 self.assertEqual(client.get(f"/api/v1/sims/{card['id']}/atr").json()['atr'], '3B0101')
-                writer.write(packet(11) + packet(1) + packet(76, sequence=503, body=b'250020987654321')
-                             + packet(77, sequence=504, body=replacement_iccid + b'FF'))
+                slot_path = f"/api/v1/slots/{slots[0]['id']}"
+                self.assertEqual(client.get(slot_path).json()['slot_atr'], '3B0101')
+                # The replacement can send its identifiers before A1 on the old socket.
+                writer.write(packet(11) + packet(76, sequence=503, body=b'250020987654321')
+                             + packet(77, sequence=504, body=replacement_iccid + b'FF') + packet(1))
                 await writer.drain()
                 self.assertEqual(await asyncio.wait_for(reader.readexactly(len(keepalive)), 5), keepalive)
                 async with asyncio.timeout(3):
@@ -2743,6 +2749,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             break
                         await asyncio.sleep(0.02)
                 previous_atr = '3B0102' if mode == 'tcp_rc4' else None
+                self.assertNotIn('slot_atr', client.get(slot_path).json())
                 self.assertEqual(client.get(f"/api/v1/sims/{replacement['id']}/atr").json()['atr'], previous_atr)
                 writer.write(packet(1, wire_id=102, sequence=102))
                 await writer.drain()

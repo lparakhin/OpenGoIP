@@ -50,6 +50,44 @@ class PhysicalSimCase(PostgresCase):
 
 
 class UpgradeTests(PhysicalSimCase):
+    def test_from_77_no_invented_slot_atr_and_clear_on_card_change(self):
+        from portal.inventory import bank_slot_observations
+        migrate(self.settings, target=77)
+        self.db.execute(
+            "INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,peer_port,connection_id,presence,power,startup_atr) "
+            "VALUES('slot','native','127.0.0.1',1234,'native-tcp','present','on',decode('3B00','hex'))"
+        )
+        migrate(self.settings)
+
+        def slot(role='admin'):
+            return bank_slot_observations(self.db, {'role': role}, ['slot'])['slot']
+
+        def receive(connection='native-tcp', raw=b'\x3b\0'):
+            native_simbank.observe_startup_atr(self.db, 'native', connection, raw)
+
+        receive('old')
+        receive(raw=b'\x3b\x01')
+        self.assertNotIn('slot_atr', slot())
+        receive()
+        self.assertFalse(slot()['identified'])
+        self.assertEqual(slot()['slot_atr'], '3B00')
+        self.assertNotIn('slot_atr', slot('viewer'))
+        self.native(93, 2)
+        self.assertNotIn('slot_atr', slot())
+        receive()
+        self.native(77, 3, ICCID)
+        self.assertEqual(slot()['slot_atr'], '3B00')
+        self.native(77, 4, OTHER)
+        self.assertNotIn('slot_atr', slot())
+        receive()
+        self.native(11, 5)
+        self.assertNotIn('slot_atr', slot())
+        self.native(1, 6)
+        receive()
+        self.assertIn('slot_atr', slot())
+        self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+        self.assertNotIn('slot_atr', slot())
+
     def test_from_72_counts_only_four_bank_cards_and_the_software_source(self):
         migrate(self.settings, target=72)
         self.db.execute("UPDATE devices SET capacity=32 WHERE id='bank'")

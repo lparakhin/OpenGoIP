@@ -1,12 +1,14 @@
 """T=0 provider for a virtual UE on an authenticated Remote SIM bank slot."""
 
 import asyncio
+import logging
 from secrets import randbelow, token_hex
 
 from goipcore import sim_transport as wire
 from goipcore.card_transport import ATR, response_apdu
 
 from .vowifi_cards import Interrupted, Unavailable
+from .card_diagnostics import save_slot_atr
 
 
 class Slot:
@@ -31,7 +33,14 @@ class Slot:
             raise Interrupted() from None
 
     def reset(self):
-        return self.call(self.exchange(None))
+        raw = self.call(self.exchange(None))
+        # This synchronous entry point belongs to IMS. Slot jobs already own the reader.
+        try:
+            with self.relay.connect(self.relay.settings) as db, db.write_transaction():
+                save_slot_atr(db, self.card['slot_id'], self.card['connection_id'], raw, 'ims_reset')
+        except Exception as error:
+            logging.getLogger(__name__).warning('Cannot save the IMS slot ATR (%s)', type(error).__name__)
+        return raw
 
     def transmit(self, apdu):
         return self.call(self.exchange(apdu))

@@ -1487,6 +1487,8 @@ class NativeRelay:
         if updated and startup.atr is not None:
             pair = self.current_pair(db, route)
             if self.valid_pair(pair, route):
+                card_diagnostics.save_slot_atr(db, updated['slot_id'], route.bank.connection_id, startup.atr,
+                                               'goip_reset', startup.atr_at)
                 card_diagnostics.observe_bank_atr(db, updated['slot_id'], route.bank.connection_id, startup.atr,
                                                   sim_id=pair['sim_id'])
         return updated is not None

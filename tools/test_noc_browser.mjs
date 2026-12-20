@@ -1260,7 +1260,7 @@ try {
   await currentSettings.getByLabel('Remote Server Key',{exact:true}).waitFor();
   await currentSettings.getByRole('button',{name:'Close',exact:true}).click();
   const bankRow=page.getByRole('row').filter({hasText:'14501'});
-  await bankRow.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
+  assert.equal(await bankRow.getByRole('button',{name:'Read SIM cards',exact:true}).count(),0);
   const restartBank=bankRow.getByRole('button',{name:'Restart',exact:true});
   const restartBankId=await restartBank.getAttribute('data-id');
   await restartBank.click();
@@ -1287,7 +1287,8 @@ try {
     const response=await route.fetch(),json=await response.json();
     Object.assign(json.items[0],{iccid:'8901000000000000801',imsi:'001010000000801',identified:true,
       presence:'present',power:'on',remote_sim_status:'online',assignment_available:false,
-      observation_source:'remote_sim',saved_identifiers:['iccid']});
+      observation_source:'remote_sim',saved_identifiers:['iccid'],
+      slot_atr:'3B0101',slot_atr_source:'goip_reset',slot_atr_at:'2026-03-19T10:02:15Z'});
     await route.fulfill({response,json});
   },{times:1});
   await page.getByRole('link',{name:/Open slots in the inventory/}).click();
@@ -1297,7 +1298,7 @@ try {
   await page.getByRole('columnheader',{name:'Can queue assignment',exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'Last Remote SIM check-in',exact:true}).waitFor();
   await page.getByText('Waiting for registration',{exact:true}).first().waitFor();
-  await page.getByRole('button',{name:'Read SIM cards',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Read SIM cards',exact:true}).count(),0);
   const savedSlot=page.getByRole('row').filter({hasText:'8901000000000000801 · Saved in inventory'});
   assert.equal(await page.locator('#records-table [data-op="restart-slot"]').count(),
     await page.locator('#records-table tbody tr').count());
@@ -1314,13 +1315,27 @@ try {
   assert.equal(await page.locator('#modal').getByText('Saved in inventory',{exact:true}).count(),1);
   await page.locator('#modal').getByText('001010000000801',{exact:true}).waitFor();
   await page.locator('#modal').getByText('IMSI only',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('3B 01 01',{exact:true}).waitFor();
+  await page.locator('#modal').getByText(/^GoIP reset · /).waitFor();
+  assert.doesNotMatch(await page.locator('#modal').innerText(),/slot_atr/);
   await capture('slot-saved-iccid');
+  await page.route('**/api/v1/slots/'+restartSlotId,async route=>{
+    assert.equal(route.request().method(),'GET');
+    const response=await route.fetch(),json=await response.json();
+    Object.assign(json,{slot_atr:'3B0102',slot_atr_source:'slot_read',slot_atr_at:'2026-03-19T10:02:24Z',
+      identity_read:'confirmed',identity_read_at:'2026-03-19T10:02:22Z',
+      identity_note:'The SIM returned an ATR. Read ICCID and IMSI from the card.'});
+    await route.fulfill({response,json});
+  },{times:1});
+  await page.locator('#modal').getByText('3B 01 02',{exact:true}).waitFor({timeout:20000});
+  await page.locator('#modal').getByText('Card identification',{exact:true}).waitFor();
+  assert.equal(await page.locator('#modal').getByText('3B 01 01',{exact:true}).count(),0);
   await page.locator('#modal [data-close]').first().click();
   await page.route('**/api/v1/slots/*/restart',async route=>{
     const request=route.request();
     assert.equal(new URL(request.url()).pathname,'/api/v1/slots/'+restartSlotId+'/restart');
     assert.equal(request.method(),'POST');
-    assert.deepEqual(request.postDataJSON(),{confirm:true});
+    assert.deepEqual(request.postDataJSON(),{confirm:true,read_identifiers:true});
     assert.ok(request.headers()['idempotency-key']);
     await route.fulfill({status:202,json:{job_id:'fixture-slot-restart'}});
   },{times:1});

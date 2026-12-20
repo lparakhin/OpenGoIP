@@ -152,21 +152,19 @@ The session lasts up to five minutes. Use **Close session** in **Remote access**
 
 Configure the bank for the external SIM Server and register it over Remote SIM. Open **SIM cards** after the bank reports an ICCID or IMSI. The portal creates the card record and shows its slot. It adds the second identifier when the bank reports it. If the bank reports a removal or power-down, the portal clears the automatically discovered card's slot and keeps its history. Check live registration in **Device connections**. [Remote SIM settings](REMOTE_SIM_REGISTRATION_EN.md)
 
-You can also request a read through RADMIN.
+Open **SIM Bank slots**. **Last Remote SIM check-in** gives the time of the last registration. **Card data updated** gives the time of the last card report. **Refresh** reads the server data. The slot list and the open slot dialog refresh every 10 seconds. These requests send no command to the card.
 
-1. In **SIM Bank**, find the bank and select **Read SIM cards**. The action also appears in **SIM Bank slots** when the list shows one bank.
-2. If the device prompts for credentials, sign in with its web credentials. The result shows the number of present, empty, and unknown slots. It also shows how many ICCIDs, IMSIs, and MSISDNs the bank returned.
-3. Return to **SIM Bank slots** and select **Refresh**. **Card data updated** shows the time of the last card observation. Open the slot details to see its report source. **Remote SIM connection** shows the current slot connection state. **Last Remote SIM check-in** shows when the server last accepted the slot's registration.
+Schema 78 waits 30 seconds for the bank to report both identifiers. If one or both are missing, the Remote SIM listener can reset the card in a free SMBT32 slot once and read its files. The listener processes one slot at a time. It skips GoIP and VoWiFi assignments, pending restarts, live routes and leased cards. The worker needs an authenticated TCP or TCP with RC4 connection. It does not restart a gateway, a modem or the bank.
 
-The action requests `/default/en_US/sim_status.xml` through RADMIN. **Refresh** reads data from the server. A slot with power off has unknown presence. A status report can add a card to inventory when the bank supplies an ICCID or IMSI. The table can show identifiers from the matching inventory record. The observation time applies to the slot report. Each identifier can have a different reporting time.
+Select **Open** to see the last valid answer to reset (ATR), the source and the time. The ATR can arrive before the identifiers. It cannot identify a card. **Card identification** shows the result of a direct read. If access to EF_IMSI is restricted, the portal can show the ICCID and the status word from the card. The worker does not submit a PIN. Check the card and the connection before you use **Restart** after an interruption.
 
-If the bank reports only the ICCID, check the IMSI label. **Last USIM read** gives the time when the [VoWiFi worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) read EF_IMSI directly from that card. This time can precede **Card data updated**. The portal uses this value only if the ICCID identifies one card in the group and the direct read is the latest unambiguous observation. **Saved in inventory** identifies an inventory value. Neither label confirms a new read by the bank. A bank report that includes an IMSI takes priority.
+If the bank reports only the ICCID, check the IMSI label. **Last USIM read** gives the time when the slot reader or the [VoWiFi worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) read EF_IMSI directly from that card. This time can precede **Card data updated**. The portal uses this value only if the ICCID identifies one card in the group and the direct read is the latest unambiguous observation. **Saved in inventory** identifies an inventory value. Neither label confirms a new read by the bank. A bank report that includes an IMSI takes priority.
 
 On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send these reports before A1 or after the server replies to A1. An A1 keepalive does not contain card identifiers. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
 ## Check the current SIM Bank inventory
 
-Run `bash deploy/install-native.sh` during the normal upgrade. Keep `--local-cert` if you use the local certificate. Migration 073 checks the latest stored bank reports once. It requires no card reset. If a bank has yet to report a physical change, use **SIM Bank → Read SIM cards** to request a fresh snapshot through RADMIN.
+Run `bash deploy/install-native.sh` during the normal upgrade. Keep `--local-cert` if you use the local certificate. Migration 073 checks the latest stored bank reports once. It requires no card reset. After an upgrade, wait for the bank to reconnect. The listener checks free slots for missing reports automatically.
 
 Compare **SIM Bank slots**, **SIM cards** and **SIM summary**. The first page lists physical slots, including empty ones. The other two list current cards and include configured sources such as SoftSIM. They check the server every 10 seconds while visible. This check sends no command to a bank. The summary identifies a physical card by bank and slot. The dashboard and CSV export use the same inventory.
 
@@ -177,7 +175,7 @@ An empty or powered-off slot drops its previous card from the list. A replacemen
 1. Sign in as an administrator over HTTPS. In **SIM Bank slots**, select **Restart** in the row for the card.
 2. Check the bank name and physical slot number. The SMBT32 must have a powered card and an authenticated Remote SIM TCP connection. Both plain TCP and TCP with RC4 are supported.
 3. If a GoIP assignment uses the slot, release the assignment first. Stop a running or pending VoWiFi session before a reset. A VoWiFi assignment in **Idle** or **Failed** can stay in place.
-4. Confirm **Restart**. The bank resets the selected SIM. The portal keeps the other slots in service. No IMS registration starts as a result of the reset.
+4. Confirm **Restart**. The bank resets the selected SIM once. The server uses this reset to read the ICCID and USIM IMSI. The other slots stay in service. No IMS registration starts as a result of the reset.
 5. Check the dialog or the `slot.restart` entry in **Jobs**. A valid answer to reset (ATR) confirms that the card answered. If the result is **Unknown**, check the slot connection before another request. The server does not repeat the reset.
 
 ## Assign a card from an SMBT32
@@ -283,6 +281,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
+
+Schema 78 adds [automatic SIM Bank identification](#discover-cards-from-an-smbt32). If identifiers are missing after registration, a free SMBT32 slot can receive one reset and a file read. The installer does not reset a bank or a gateway. Allow the devices to reconnect before you check the card list.
 
 Schema 77 adds [automatic IMS recovery](VOWIFI_EN.md#automatic-recovery-after-a-restart). Leave registered VoWiFi lines connected and keep their SIMs assigned. Select **Disconnect** only for lines that must stay idle. If you have a separate PC/SC broker, upgrade that service too and identify the cards after it reconnects. After startup, check **VoWiFi lines** for the scheduled time and registration result. Use [IMS Log and Restart](VOWIFI_EN.md#inspect-and-restart-one-line) if recovery stops.
 

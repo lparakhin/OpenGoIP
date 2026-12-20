@@ -1,5 +1,9 @@
 # Development progress
 
+## Identify idle SIM Bank cards and show the current ATR
+
+SIM-04, SIM-06, SIM-07, INV-01, UI-02 and COMP-P0-03/04. [Schema 78](../goipcontrol/migrations/078_slot_atr.sql) keeps the last validated answer for the current slot connection. [Remote SIM](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot) accepts reports after A11 and before A1. The [slot reader](../goipcontrol/slot_identity.py) waits 30 seconds for the SMBT32 reports and checks that the slot is free before one reset. The portal shows the source, time and result. The [stage report](stage_reports/15_RESULT_EN.md#identify-idle-smbt32-cards) lists the evidence, local checks and remaining hardware test.
+
 ## Filter short losses of GSM registration in Telegram
 
 ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) waits 3 minutes for GSM registration, 2 minutes for GoIP connections and 30 seconds for SIM Banks and slots. A gap of more than 30 seconds between checks restarts pending timers. The [stage report](stage_reports/15_RESULT_EN.md#filter-short-losses-of-gsm-registration-in-telegram) records the observed reset times, replay, checks and limits of the field evidence.
