@@ -46,6 +46,30 @@ def gateway_report(db, report, iccid, imsi):
         remember(db, card['id'], iccid, imsi, report['observed_at'], 'gateway')
 
 
+def bank_usim_reads(db, sim_ids):
+    """Fill an IMSI gap for display only. Match both the current slot and the card."""
+    if not sim_ids:
+        return {}
+    rows = db.execute(
+        """SELECT s.id,s.slot_id,s.iccid,h.imsi,h.last_seen
+           FROM sims s JOIN current_sim_inventory inv ON inv.id=s.id
+           JOIN physical_sim_imsis h ON h.sim_id=s.id AND h.iccid=s.iccid
+               AND h.group_id IS NOT DISTINCT FROM s.group_id
+           LEFT JOIN sim_sources p ON p.id=s.source_id
+           WHERE s.id=ANY(?) AND inv.bank_iccid=s.iccid AND inv.bank_imsi IS NULL
+             AND (p.kind='dbl_sim_bank' OR s.source_id IS NULL) AND h.last_source='usim'
+             AND NOT EXISTS (SELECT 1 FROM softsim_profiles soft WHERE soft.sim_id=s.id)
+             AND NOT EXISTS (SELECT 1 FROM sims x WHERE x.id<>s.id AND x.iccid=s.iccid
+                             AND x.group_id IS NOT DISTINCT FROM s.group_id)
+             AND NOT EXISTS (SELECT 1 FROM physical_sim_imsis other
+                             WHERE other.sim_id=s.id AND other.iccid=s.iccid
+                               AND other.group_id IS NOT DISTINCT FROM s.group_id
+                               AND other.imsi<>h.imsi AND other.last_seen>=h.last_seen)""",
+        (sim_ids,),
+    )
+    return {(r['id'], r['slot_id'], r['iccid']): r for r in rows}
+
+
 def detected(db, sim_ids):
     """Return distinct reported IMSIs for visible cards, newest observation first."""
     if not sim_ids:

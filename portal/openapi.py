@@ -504,6 +504,8 @@ schemas['SIMBankSlotState'] = request({
     'observed_imsis': {'type': 'array', 'minItems': 2, 'uniqueItems': True,
                        'items': string(pattern='^[0-9]{6,15}$'), 'description': 'Most recent observation first.'},
     'saved_identifiers': {'type': 'array', 'items': {'enum': ['iccid', 'imsi', 'phone']}},
+    'usim_read_at': {'type': 'string', 'format': 'date-time',
+                     'description': 'Time of the direct EF_IMSI read used to fill a missing bank IMSI.'},
     'remote_sim_seen_at': {'type': ['string', 'null'], 'format': 'date-time'},
     'remote_sim_status': {'enum': ['not_configured', 'waiting_registration', 'online', 'recent_udp', 'offline']},
 }, ('slot_id', 'synthetic', 'identified', 'presence', 'power'))
@@ -1029,6 +1031,8 @@ for path in ('/api/v1/sims', '/api/v1/sims/{id}', '/api/v1/slots', '/api/v1/slot
     paths[path]['get']['description'] += (
         ' For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more '
         'distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access.'
+        ' If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI '
+        'for this card. The bank report time is separate.'
     )
 for path in ('/api/v1/lines', '/api/v1/lines/{id}'):
     paths[path]['get']['description'] += (

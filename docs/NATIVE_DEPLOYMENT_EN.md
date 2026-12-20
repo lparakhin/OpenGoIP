@@ -160,6 +160,8 @@ You can also request a read through RADMIN.
 
 The action requests `/default/en_US/sim_status.xml` through RADMIN. **Refresh** reads data from the server. A slot with power off has unknown presence. A status report can add a card to inventory when the bank supplies an ICCID or IMSI. The table can show identifiers from the matching inventory record. The observation time applies to the slot report. Each identifier can have a different reporting time.
 
+If the bank reports only the ICCID, check the IMSI label. **Last USIM read** gives the time when the [VoWiFi worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) read EF_IMSI directly from that card. This time can precede **Card data updated**. The portal uses this value only if the ICCID identifies one card in the group and the direct read is the latest unambiguous observation. **Saved in inventory** identifies an inventory value. Neither label confirms a new read by the bank. A bank report that includes an IMSI takes priority.
+
 On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send these reports before A1 or after the server replies to A1. An A1 keepalive does not contain card identifiers. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
 ## Check the current SIM Bank inventory

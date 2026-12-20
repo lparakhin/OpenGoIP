@@ -202,7 +202,7 @@ def bank_slot_observations(db, user, slot_ids):
     if not slot_ids:
         return {}
     from goipcontrol.native_simbank import ASSIGNMENT_AVAILABILITY, slot_connection_status, slot_report_source
-    from goipcontrol.physical_sim import detected
+    from goipcontrol.physical_sim import bank_usim_reads, detected
 
     rows = db.execute(
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
@@ -234,11 +234,19 @@ def bank_slot_observations(db, user, slot_ids):
         'AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL OR a.slot_id IS NOT NULL)', (slot_ids, slot_ids),
     )
     rows = rows.fetchall()
-    histories = detected(db, [r['physical_id'] for r in rows if r['physical_id']]) if user['role'] != 'viewer' else {}
+    histories, reads = {}, {}
+    if user['role'] != 'viewer':
+        histories = detected(db, [r['physical_id'] for r in rows if r['physical_id']])
+        reads = bank_usim_reads(db, [r['physical_id'] for r in rows if r['physical_id']
+                                     and (not r['imsi'] or 'imsi' in r['saved_identifiers'])])
     values = {}
     for item in rows:
         slot_id = item.pop('slot_id')
-        if imsis := histories.get(item.pop('physical_id')):
+        physical_id = item.pop('physical_id')
+        if read := reads.get((physical_id, slot_id, item['iccid'])):
+            item.update(imsi=read['imsi'], usim_read_at=read['last_seen'].isoformat())
+            item['saved_identifiers'] = [k for k in item['saved_identifiers'] if k != 'imsi']
+        if imsis := histories.get(physical_id):
             item.update(multi_imsi=True, observed_imsis=imsis)
         for key in ('observed_at', 'remote_sim_seen_at'):
             if item[key] is not None:
@@ -350,6 +358,8 @@ def inventory_status(db, user, collection, items):
             slot = bank_slots.get(item.get('slot_id'))
             if slot and slot.get('iccid') and slot['iccid'] == item['iccid']:
                 item['imsi'] = slot.get('imsi') or item['imsi']
+                if 'usim_read_at' in slot:
+                    item['usim_read_at'] = slot['usim_read_at']
                 item['phone'] = slot.get('phone') or item['phone']
         sim_identity(db, items)
         # A hidden gateway still reserves the SIM. Return its line ID only within the operator's scope.

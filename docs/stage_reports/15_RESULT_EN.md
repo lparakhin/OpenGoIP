@@ -2,6 +2,17 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Show the last direct USIM read when the bank omits the IMSI
+
+SIM-04, SIM-06, SIM-07 and UI-02. The supplied slot screenshot marked the IMSI as **Saved in inventory**. In `ims-log-20261219T214918Z.txt`, the worker read EF_IMSI successfully. The ICCID matched the assignment, the IMSI differed and the bank had omitted the IMSI. A later database extract confirmed that the latest direct read for the same card identified MTS. The focused test `test_iccid_only_report_uses_direct_usim_read_without_changing_the_assignment` also passed with synthetic numbers for both networks and a check of the displayed home operator.
+
+The [display query](../../goipcontrol/physical_sim.py) checks the current slot, card ID, ICCID, group and latest observation. The [portal](../../portal/inventory.py) and [Telegram](../../goipcontrol/telegram_inventory.py) distinguish the time of the direct read from the bank report. The [SIM summary](../../goipcontrol/subscription_api.py) uses the same IMSI suffix. This change issues no card commands and does not change binding checks or stored identifiers.
+
+* `python -m unittest test_physical_sim test_vowifi_bank test_telegram_monitor test_native_remote_web test_subscription_activity` with four identity tests from `test_vowifi.Lines` and two bank tests from `test_remote_sim_registration.RemoteSimRegistrationTests` passed 62 tests on PostgreSQL 17. The [inventory tests](../../tests_postgres/test_physical_sim.py) cover moves, replacement, competing evidence, permissions and pinned assignments. The [worker test](../../tests_postgres/test_vowifi.py) checks the result after release.
+* `python tools/check_dev.py` passed 322 application tests and 60 analysis tests. `python tools/build_openapi.py --check` passed for 162 paths and 211 operations.
+* `npm ci`, `npm run check:portal`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checks the time in the updated row and the **ICCID only** bank report in the details.
+* `python tools/repository_manifest.py` and `python tools/repository_checks.py --verify-manifest` check the delivery. Verification of the current SIM on the live bank remains open.
+
 ## Use the same portal forms for GoIP and VoWiFi
 
 SIM-04, SIM-06, SIM-07, SSIM-07, SMS-01, SMS-03 to SMS-06, USSD-01, USSD-02, ACT-11 and UI-02. [Migration 075](../../goipcontrol/migrations/075_vowifi_services.sql) keeps the physical line references intact. The [service queue](../../goipcontrol/vowifi_services.py) shares the messages, USSD and calls collections. It checks the current line generation and worker lease. Disconnect and SIM replacement invalidate pending work. An unknown result never authorizes a replay. See the [operator procedure](../VOWIFI_EN.md#use-sms-ussd-and-calls).

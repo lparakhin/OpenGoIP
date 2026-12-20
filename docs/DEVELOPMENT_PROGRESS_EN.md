@@ -1,5 +1,9 @@
 # Development progress
 
+## Show the last direct USIM read when the bank omits the IMSI
+
+SIM-04, SIM-06, SIM-07 and UI-02. The [slot and card views](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory), SIM summary and Telegram slot reports use the same physical card evidence. The [stage report](stage_reports/15_RESULT_EN.md#show-the-last-direct-usim-read-when-the-bank-omits-the-imsi) records the source checks, replacement tests and remaining hardware check.
+
 ## Use the same portal forms for GoIP and VoWiFi
 
 SIM-04, SIM-06, SIM-07, SSIM-07, SMS-01, SMS-03 to SMS-06, USSD-01, USSD-02, ACT-11 and UI-02. [Schema 75](../goipcontrol/migrations/075_vowifi_services.sql) enables [IMS messaging, menu replies and outgoing dial tests](VOWIFI_EN.md#use-sms-ussd-and-calls) in the shared portal. The [stage report](stage_reports/15_RESULT_EN.md#use-the-same-portal-forms-for-goip-and-vowifi) lists the evidence, commands and results from the offline, PostgreSQL and Chromium tests. Verification with a live operator remains open.

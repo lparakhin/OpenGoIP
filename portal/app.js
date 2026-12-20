@@ -185,11 +185,15 @@ function lineRegistration(record){
 function savedIdentifier(record,key){
   return ['iccid','imsi','phone'].includes(key)&&record?.saved_identifiers?.includes(key);
 }
+function imsiNote(record){
+  return 'Last USIM read · '+date(record.usim_read_at);
+}
 function cell(key,value,record=null){
   if(key==='line_id'&&record?.vowifi_id)return esc(entityName('lines','wifi:'+record.vowifi_id));
   if(savedIdentifier(record,key))return esc(value)+'<br><small>Saved in inventory</small>';
+  if(key==='imsi'&&record?.usim_read_at)return esc(value)+'<br><small>'+esc(imsiNote(record))+'</small>';
   if(key==='identified'&&Array.isArray(record?.saved_identifiers)){
-    const read=['iccid','imsi'].filter(field=>record[field]&&!savedIdentifier(record,field));
+    const read=['iccid','imsi'].filter(field=>record[field]&&!savedIdentifier(record,field)&&!(field==='imsi'&&record.usim_read_at));
     return read.length===2?'ICCID and IMSI':read.length?read[0].toUpperCase()+' only':'None';
   }
   if(key==='forward_failed'&&value)return '<span class="badge bad">Could not queue forwarding to one or more Telegram chats.</span>';
@@ -1408,7 +1412,8 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       col.name==='line_id'&&record.vowifi_id?'wifi:'+record.vowifi_id:
       col.name==='gsm_state'?lineRegistration(record):
       savedIdentifier(record,col.name)?record[col.name]+' · Saved in inventory':
-      col.name==='imsi'&&record.multi_imsi?(record.imsi||'—')+' · Multi-IMSI ('+record.observed_imsis.length+')':
+      col.name==='imsi'&&(record.usim_read_at||record.multi_imsi)?[record.imsi||'—',
+        record.usim_read_at&&imsiNote(record),record.multi_imsi&&'Multi-IMSI ('+record.observed_imsis.length+')'].filter(Boolean).join(' · '):
       selection&&col.name==='transport_state'?deviceConnection(record):
       selection&&record['reported_'+col.name]?record['reported_'+col.name]:
       col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:recordActions(s,record)}));
@@ -3955,7 +3960,7 @@ async function watchRestart(form,jobId){
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
-      'assignment_eligible','saved_identifiers','registration_reject'].includes(key));
+      'assignment_eligible','saved_identifiers','usim_read_at','registration_reject'].includes(key));
   return fields.map(key=>`<div><small>${esc((line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
 

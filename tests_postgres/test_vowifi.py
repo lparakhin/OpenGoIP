@@ -417,6 +417,23 @@ class Lines(SimFixture):
         self.post('vowifi-lines', dict(action='release', id=self.ident, generation=job['generation']+1))
         self.log(404)
 
+    def test_bank_with_only_iccid_displays_usim_read_after_release(self):
+        job = self.live_bank_job()
+        slot = job['card']['slot_id']
+        with Connection(self.settings) as db:
+            db.execute("UPDATE simbank_native_slots SET imsi=NULL,iccid=? WHERE slot_id=?", (PROFILE.iccid, slot))
+        worker.observe_usim(self.settings, job, PROFILE.iccid, PROFILE.imsi)
+        self.assertIsNone(self.log()['imsis']['bank'])
+        worker.finish(self.settings, job, 'idle', None)
+        self.post('vowifi-lines', dict(action='release', id=self.ident, generation=job['generation']+1))
+        self.log(404)
+        for path in ('slots/' + slot, 'sims/' + job['sim_id']):
+            card = self.http.get('/api/v1/' + path).json()
+            self.assertEqual(card['imsi'], PROFILE.imsi)
+            self.assertIn('usim_read_at', card)
+        with Connection(self.settings) as db:
+            self.assertEqual(registration_card(db, job['sim_id'])['imsi'], job['card']['imsi'])
+
     def test_three_distinct_imsis_and_no_reuse_of_another_subscribers_mnc_length(self):
         job = self.live_bank_job(report_iccid=True)
         self.assertIsNone(worker.observe_usim(self.settings, job, PROFILE.iccid, PROFILE.imsi))

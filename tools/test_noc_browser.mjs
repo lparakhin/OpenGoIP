@@ -1283,11 +1283,17 @@ try {
   await page.route('**/api/v1/slots?*device_id=*',async route=>{
     const response=await route.fetch(),json=await response.json();
     const slot=json.items.find(item=>item.id===restartSlotId);
-    Object.assign(slot,{iccid:'8901000000000000802',imsi:'001010000000802',presence:'present',power:'on'});
+    Object.assign(slot,{iccid:'8901000000000000802',imsi:'001010000000802',presence:'present',power:'on',
+      usim_read_at:'2026-03-01T10:15:00Z',identified:true,saved_identifiers:[]});
     await route.fulfill({response,json});
   },{times:1});
   await page.getByText('8901000000000000802',{exact:true}).waitFor({timeout:20000});
   assert.equal(await savedSlot.count(),0);
+  const usimSlot=page.getByRole('row').filter({hasText:'001010000000802 · Last USIM read · 01/03, 13:15'});
+  await usimSlot.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText('Last USIM read · 01/03, 13:15',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('ICCID only',{exact:true}).waitFor();
+  await page.locator('#modal [data-close]').first().click();
 
   await page.goto(new URL('#softsim',fixture.url).href);
   await page.getByRole('button',{name:'Add SoftSIM',exact:true}).click();
