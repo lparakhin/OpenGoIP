@@ -186,6 +186,7 @@ function lineRegistration(record){
 function slotIdentity(record){
   if(record.presence!=='present')return '—';
   if(record.identity_read==='reading')return 'Reading…';
+  if(record.slot_in_use&&(!record.iccid||!record.imsi))return (record.iccid?'ICCID only':record.imsi?'IMSI only':'Not reported')+' · In use';
   if(record.identity_read==='interrupted')return 'Read interrupted';
   if(record.identity_read==='failed')return 'Read failed';
   if(record.iccid&&record.imsi)return 'ICCID and IMSI';
@@ -550,6 +551,8 @@ async function connectionPage(spec,ticket){
     bank_binding_lost_sent:'Sent binding loss to GoIP',
     bank_unbound_sent:'Sent unbound state to GoIP after SIM Bank path loss',
     bank_slot_disconnected:'SIM Bank slot TCP session closed',
+    bank_slot_listener_restart:'The Remote SIM listener restarted and cleared the previous slot session',
+    sim_listener_processing_error:'The Remote SIM listener closed the session after an internal error',
     bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
     bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
@@ -1433,6 +1436,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
     const renderRows=items=>items.map(record=>({id:record.id,name:record.name,forwardFailed:record.forward_failed===true,roaming:roamingIndicator(record),
+      bank:record.bank_sim_status?{state:record.bank_sim_status,label:slotConnectionNames[record.bank_sim_status]}:undefined,
       packet:s.table==='lines'?{attached:record.packet_attached,active:record.pdp_active,
         checked:record.pdp_observed_at?date(record.pdp_observed_at,true):null}:undefined,
       values:columns.map(col=>
@@ -1501,7 +1505,16 @@ function callEvent(item){
   if(item.vowifi_id)return item.alerting_at?'Ringing':'Setting up';
   return item.alerting_at?'Alerting':'Reported';
 }
-function showGatewayCall(item){
+function showGatewayCall(item,unmatched=false){
+  if(unmatched){
+    const reason=item.duration_seconds==null?'End report':'Duration report · 0 s';
+    modal('Unmatched gateway report',`<dl class="operation-details">
+      <dt>Line</dt><dd>${esc(callSource(item))}</dd><dt>Received · MSK</dt><dd>${date(item.first_at,true)}</dd>
+      <dt>Report</dt><dd>${reason}</dd>
+      ${item.cause?`<dt>Cause</dt><dd>${esc(item.cause)}</dd>`:''}</dl>
+      <p class="field-hint">The gateway sent no matching call start, number or connection report. This event does not confirm a call.</p>`);
+    return;
+  }
   const fields=[
     ['Line',callSource(item)],['Last event',callEvent(item)],
     ['SIM at first report',item.sim_id?entityName('sims',item.sim_id):'Not confirmed'],
@@ -1521,14 +1534,17 @@ function showGatewayCall(item){
       'Times use MSK. The line number applies at the time of the call. Ringing time does not count as talk time.':
       'Times show when the SMS Server received each report (MSK). The gateway reports the duration separately.'}</p>`);
 }
-function gatewayHistory(data){
+function gatewayHistory(data,unmatched=false){
   const {items,total,offset,limit}=data;
   const warnings=data.disabled_line_ids.map(id=>esc(entityName('lines',id)));
   const headers=['First report · MSK','Line','Direction','Number','Last event','Duration','Hangup cause','Details'];
-  return (warnings.length?`<p class="operation-note">Call reports are off for ${warnings.join(', ')}.</p>`:'')+
+  const notice=data.unmatched_total||unmatched?
+    `<p class="operation-note">${unmatched?'End reports without a matching call.':'Excluded end reports without a matching call · '+data.unmatched_total}
+      <button type="button" data-call-view="${unmatched?'calls':'unmatched'}">${unmatched?'Back to calls':'View reports'}</button></p>`:'';
+  return notice+(warnings.length?`<p class="operation-note">Call reports are off for ${warnings.join(', ')}.</p>`:'')+
     (items.length?`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
       <tbody>${items.map((item,index)=>{
-        const event=item.vowifi_id&&!item.ended_at?
+        const event=unmatched?'Unmatched end report':item.vowifi_id&&!item.ended_at?
           `<span class="badge warn">${callEvent(item)}</span>`:callEvent(item);
         const cells=[date(item.first_at,true),esc(callSource(item)),
           `<span class="badge ${item.direction==='incoming'?'good':''}">${callDirections[item.direction]}</span>`,
@@ -1558,14 +1574,19 @@ function watchGatewayCalls(ticket){
       const data=await api('call-history?'+params,{cache:'no-store'});
       if(!active()||current!==serial)return;
       error.textContent='';
-      panel.querySelector('[data-call-count]').textContent='Total '+data.total;
-      const snapshot=JSON.stringify(data);
+      const unmatched=params.get('view')==='unmatched';
+      panel.querySelector('[data-call-count]').textContent=(unmatched?'Reports ':'Total ')+data.total;
+      const snapshot=JSON.stringify([unmatched,data]);
       if(previous!==snapshot){
         previous=snapshot;
-        results.innerHTML=gatewayHistory(data);
+        results.innerHTML=gatewayHistory(data,unmatched);
         results.onclick=e=>{
           const button=e.target.closest('button');
-          if(button?.dataset.gatewayCall!==undefined)showGatewayCall(data.items[button.dataset.gatewayCall]);
+          if(button?.dataset.callView){
+            filters.set('view',button.dataset.callView);
+            void update(0);
+          }
+          if(button?.dataset.gatewayCall!==undefined)showGatewayCall(data.items[button.dataset.gatewayCall],unmatched);
           if(button?.dataset.callOffset!==undefined)void update(Number(button.dataset.callOffset));
         };
       }
@@ -1595,14 +1616,15 @@ async function callsPage(spec,ticket){
   if(ticket!==requestSerial)return;
   const replies={
     queued:['Queued','warn'],checking:['Checking line state','warn'],waiting:['Awaiting gateway reply','warn'],
-    accepted:['Accepted by gateway','good'],rejected:['Rejected','bad'],unknown:['Outcome unknown',''],
+    accepted:['Dial request accepted',''],rejected:['Rejected','bad'],unknown:['Outcome unknown',''],
     cancelled:['Cancelled','']
   };
   const dial=me.role!=='viewer'?'<button class="primary" data-dial-test>New call</button>':'';
   $('#content').innerHTML=pageHead(spec,dial)+callHistoryPanel()+`<section class="panel">
     <div class="panel-title"><h2>Dial tests</h2></div>
+    <p class="operation-note">GoIP confirms receipt of the dial request. Check Call history for a connection report and talk time.</p>
     ${manual.items.length?`<div class="table-wrap"><table><thead><tr>
-      ${['Created','Line','Destination','Duration','Result'].map(name=>`<th scope="col">${name}</th>`).join('')}
+      ${['Created','Line','Destination','Time limit','Request status'].map(name=>`<th scope="col">${name}</th>`).join('')}
       </tr></thead><tbody>${manual.items.map(item=>{
         const [label,style]=replies[item.status]||['Unknown',''];
         const wifi=item.vowifi_id&&cache.ims?.['wifi:'+item.vowifi_id];
@@ -3719,7 +3741,10 @@ const radioPanels=new WeakMap();
 
 function lineRadioPanel(id){
   return `<section class="line-radio card-diagnostics" data-line-radio="${esc(id)}">
-    <h3>Radio selection</h3><p class="muted" data-radio-availability role="status">Checking SMS Server…</p>
+    <h3>Radio selection</h3>
+    <p data-radio-paused hidden>Automatic reads are paused while the gateway has no GSM registration.
+      <button type="button" data-radio-read>Read radio settings</button></p>
+    <p class="muted" data-radio-availability role="status">Checking SMS Server…</p>
     <div class="line-radio-grid">${Object.entries(radioTargets).map(([target,label])=>`
       <fieldset data-radio-target="${target}" disabled>
         <legend>${label}</legend>
@@ -3861,7 +3886,11 @@ function showPacketData(section,state,busy){
       else if(!gateway?.creg_stat)status='Waiting for the modem to confirm home or roaming registration.';
       else status='Waiting for an idle line to check packet service.';
     }
-    setRadioText(controls.querySelector('[data-pdp-auto-result]'),status);
+    if(policy.enabled&&!policy.busy){
+      if(gateway?.registration==='not_registered')status='Waiting for GSM registration. '+(policy.reason?status:'');
+      else if(policy.wait_for_attach)status='Waiting for a new GPRS attachment report before checking context 1. '+status;
+    }
+    setRadioText(controls.querySelector('[data-pdp-auto-result]'),status.trim());
     setRadioText(controls.querySelector('[data-pdp-recovery]'),policy.enabled&&policy.recovery_pending&&!policy.busy?
       'Recovery after CME 148 · Waiting for two GPRS attachment reports at least one minute apart. The server can try activation once if context 1 is unchanged.':'');
   }
@@ -3913,6 +3942,7 @@ document.addEventListener('toggle',event=>{
     card.querySelector('[data-pdp-results]').replaceChildren();
     return;
   }
+  if(state.data?.gateway_report?.registration==='not_registered')return;
   state.pdp.onOpen=true;
   state.reads.add('pdp');
   if(!state.sending)void loadLineRadio(section);
@@ -4015,6 +4045,8 @@ function showRadioState(section,state){
   const job=pendingRadio(data);
   const busy=sending||job?.request;
   setRadioText(section.querySelector('[data-radio-availability]'),loadError||data?.reason||(data?'':'Checking SMS Server…'));
+  section.querySelector('[data-radio-paused]').hidden=!data?.available||data.gateway_report?.registration!=='not_registered';
+  section.querySelector('[data-radio-read]').disabled=Boolean(busy)||state.reads.size>0;
   for(const card of section.querySelectorAll('[data-radio-target]')){
     const target=card.dataset.radioTarget;
     const panel=state[target];
@@ -4106,8 +4138,23 @@ function nextRadioRead(state){
   if(state.data.available)return state.reads.values().next().value;
 }
 
+function queueRadioSettings(state,data){
+  state.reads.add('operator');
+  if(data.bcch_supported!==false)state.reads.add('bcch');
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-radio-read]');
+  if(!button||button.disabled)return;
+  const section=button.closest('[data-line-radio]');
+  const state=radioPanels.get(section);
+  if(!state?.data?.available||state.sending||pendingRadio(state.data))return;
+  state.explicitRead=true;
+  queueRadioSettings(state,state.data);
+  void loadLineRadio(section);
+});
+
 async function loadLineRadio(section){
-  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},pdp:{},ticket:0,reads:new Set(Object.keys(radioTargets))});
+  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},pdp:{},ticket:0,reads:new Set()});
   const state=radioPanels.get(section);
   clearTimeout(state.timer);
   const ticket=++state.ticket;
@@ -4115,15 +4162,19 @@ async function loadLineRadio(section){
   try{
     const data=await api('lines/'+encodeURIComponent(section.dataset.lineRadio)+'/radio',{cache:'no-store'});
     if(ticket!==state.ticket||!section.isConnected||!$('#modal').open)return;
+    const paused=data.gateway_report?.registration==='not_registered';
     // Discard searches and read only settings supported by the current profile.
     if(!data.available||!state.data?.available||data.binding_id!==state.data.binding_id||
         data.binding_generation!==state.data.binding_generation||data.bcch_supported!==state.data.bcch_supported){
       for(const target of Object.keys(radioTargets))state[target]={};
-      state.reads=new Set(data.available?Object.keys(radioTargets):[]);
-      if(data.bcch_supported===false)state.reads.delete('bcch');
+      state.explicitRead=false;
+      state.reads.clear();
+      if(data.available&&!paused)queueRadioSettings(state,data);
       state.pdp={onOpen:section.querySelector('[data-pdp]').open};
-      if(data.available&&state.pdp.onOpen)state.reads.add('pdp');
-    }else if(section.querySelector('[data-pdp]').open&&data.pdp_defaults?.started_at&&
+      if(data.available&&!paused&&state.pdp.onOpen)state.reads.add('pdp');
+    }else if(paused&&!state.explicitRead){
+      state.reads.clear();
+    }else if(!paused&&section.querySelector('[data-pdp]').open&&data.pdp_defaults?.started_at&&
         data.pdp_defaults.started_at!==state.data.pdp_defaults?.started_at){
       state.reads.add('pdp');
     }
@@ -4139,6 +4190,7 @@ async function loadLineRadio(section){
     if(pendingRadio(data)?.request.target==='pdp')state.pdp.onOpen=false;
     if(refresh)void refreshLineStatus();
     const target=nextRadioRead(state);
+    if(!state.reads.size)state.explicitRead=false;
     if(target)return submitLineRadio(section.querySelector(target==='pdp'?'[data-pdp]':`[data-radio-target="${target}"]`),{action:'read'});
     showRadioState(section,state);
     if(pendingRadio(data))delay=1500;
@@ -4335,7 +4387,7 @@ function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
       'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id',
-      'uptime','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read'].includes(key));
+      'uptime','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
 
@@ -4516,13 +4568,16 @@ function lineCardSections(record){
 }
 
 function slotSummary(r){
+  const notice=r.remote_sim_status==='offline'?
+    'The SIM Bank slot is offline. Check the bank connection and its VPN if configured. A modem restart cannot reconnect the slot.':
+    r.slot_in_use?'This slot is in use. The server waits for card reports and does not reset the SIM to read missing identifiers.':'';
   const atr=r.slot_atr?atrDetails(r.slot_atr,r.slot_atr_source,r.slot_atr_at):
     '<p class="muted">No ATR received for the current slot connection.</p>';
-  const result=r.identity_note?'<h3>Card identification</h3><p>'+esc(r.identity_note)+
+  const result=!notice&&r.identity_note?'<h3>Card identification</h3><p>'+esc(r.identity_note)+
     '</p><p class="muted">'+esc(date(r.identity_read_at,true))+'</p>'+
     (r.identity_read==='interrupted'&&r.presence==='present'&&me.role==='admin'?
       '<p>If the slot is free, select Restart in the slot list to read the current card once.</p>':''):'';
-  return '<section class="card-diagnostics"><h3>ATR · Answer to reset</h3>'+atr+result+
+  return (notice?'<p class="operation-note">'+notice+'</p>':'')+'<section class="card-diagnostics"><h3>ATR · Answer to reset</h3>'+atr+result+
     '</section><div class="detail-grid">'+detailFields(r,false)+'</div>';
 }
 

@@ -15,6 +15,11 @@ REORDER_WINDOW = timedelta(seconds=15)
 MAX_SEQUENCE_DISTANCE = 1024
 MAX_CALL_AGE = timedelta(hours=24)
 START = {'INCOMING': 'incoming', 'DIALING': 'outgoing'}
+# GHSFVT also runs its duration accounting when the line returns to idle.
+# Keep these packets for reordering, without counting an empty close as a call.
+UNMATCHED = """(vowifi_id IS NULL AND direction='unknown' AND number IS NULL
+    AND state_seq IS NULL AND record_seq IS NULL AND connected_at IS NULL
+    AND alerting_at IS NULL AND ended_at IS NOT NULL AND COALESCE(duration_seconds,0)=0)"""
 
 
 @dataclass(frozen=True, repr=False)
@@ -114,8 +119,11 @@ def record(db, line, generation, peer, event) -> IncomingCall | None:
 
 
 def read(db, user, query):
-    if set(query) - {'direction', 'line_id', 'q', 'limit', 'offset'}:
+    if set(query) - {'direction', 'line_id', 'q', 'limit', 'offset', 'view'}:
         raise APIError(422, 'Invalid call history filter')
+    view = query.get('view', 'calls')
+    if view not in ('calls', 'unmatched'):
+        raise APIError(422, 'Invalid call history view')
     try:
         limit, offset = int(query.get('limit', 25)), int(query.get('offset', 0))
     except ValueError as exc:
@@ -146,7 +154,11 @@ def read(db, user, query):
         filters.append('strpos(number,?)>0')
         args.append(search)
     where = ' FROM gateway_call_history WHERE ' + ' AND '.join(filters)
-    total = db.execute('SELECT count(*) AS total' + where, args).fetchone()['total']
+    counts = db.execute(f'SELECT count(*) AS all_rows,count(*) FILTER (WHERE {UNMATCHED}) AS unmatched'
+                        + where, args).fetchone()
+    unmatched = counts['unmatched']
+    total = unmatched if view == 'unmatched' else counts['all_rows'] - unmatched
+    where += ' AND ' + ('' if view == 'unmatched' else 'NOT ') + UNMATCHED
     fields = 'id,line_id,vowifi_id,vowifi_number,sim_id,direction,duration_seconds,first_at,updated_at,alerting_at,connected_at,ended_at'
     if not viewer:
         fields += ',number,cause'
@@ -162,5 +174,5 @@ def read(db, user, query):
         'JOIN gateway_credentials c ON c.generation=g.generation '
         f'WHERE g.call_reports_disabled AND {gateway_sim.LIVE_REPORT} AND {permitted}', params,
     )
-    return {'items': items, 'total': total, 'offset': offset, 'limit': limit,
+    return {'items': items, 'total': total, 'offset': offset, 'limit': limit, 'unmatched_total': unmatched,
             'disabled_line_ids': [r['id'] for r in disabled]}

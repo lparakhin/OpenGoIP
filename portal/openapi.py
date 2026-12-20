@@ -149,6 +149,8 @@ pdp_change = {**pdp_target, **radio_apply, 'cid': pdp_cid,
                                  limit=32, pattern='^[0-9a-f]{32}$')}
 pdp_policy = {'enabled': {'type': 'boolean', 'default': True}, 'roaming': {'type': 'boolean', 'default': False}}
 pdp_defaults = request({**pdp_policy, 'busy': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']},
+                        'wait_for_attach': {'type': 'boolean', 'description':
+                            'A read-only check found CGREG 2 or 4. A later GPRS attachment can resume the check once.'},
                         'recovery_pending': {'type': 'boolean', 'description':
                             'Waiting for two positive GPRS reports at least one minute apart after CME 148.'},
                         'started_at': {'type': ['string', 'null']}}, ('enabled', 'roaming', 'busy'))
@@ -543,6 +545,7 @@ paths['/api/v1/bindings/{id}/sim-lab']['get']['responses']['200']['content']['ap
 }
 schemas['SIMBankSlotState'] = request({
     'slot_id': string(), 'synthetic': {'type': 'boolean'}, 'identified': {'type': 'boolean'},
+    'slot_in_use': {'type': 'boolean', 'description': 'A GoIP or VoWiFi assignment reserves this slot.'},
     'slot_atr': string(pattern='^3B(?:[0-9A-F]{2}){1,32}$'),
     'slot_atr_at': {'type': 'string', 'format': 'date-time'},
     'slot_atr_source': {'enum': ['startup', 'goip_reset', 'slot_restart', 'slot_read', 'ims_reset']},
@@ -570,7 +573,7 @@ for path in ('/api/v1/slots', '/api/v1/slots/{id}'):
     paths[path]['get']['description'] += (
         ' An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields.'
         ' For a slot with an inventory card, assignment_available uses the same rule as the SIM list.'
-        ' Saved identifiers are marked for authorized users. For the current connection, slot_atr is the latest'
+        ' Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest'
         ' validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source.'
     )
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {
@@ -1059,8 +1062,10 @@ schemas['DialTest']['additionalProperties'] = False
 history_route = '/api/v1/call-history'
 operation('get', history_route, 'List GoIP calls and incoming VoWiFi calls',
           description='GSM call reports over SMS Server and incoming IMS voice calls. Group scope applies. Viewers cannot read or search numbers '
-                      'or read hangup causes. Times indicate receipt at the server. Missing details remain unknown.',
+                      'or read hangup causes. Times indicate receipt at the server. The default list excludes isolated '
+                      'end reports without a number, direction, alert, connection or positive duration.',
           params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
+              ('view', {'enum': ['calls', 'unmatched'], 'default': 'calls'}),
               ('line_id', string('GoIP line ID or wifi: followed by the VoWiFi line ID.')), ('direction', {'enum': ['incoming', 'outgoing', 'unknown']}),
               ('q', string('Part of the telephone number.', 128)),
               ('limit', {'type': 'integer', 'default': 25, 'minimum': 1, 'maximum': 100}),
@@ -1081,6 +1086,7 @@ paths[history_route]['get']['responses']['200']['content']['application/json']['
     'items': {'type': 'array', 'items': {'$ref': '#/components/schemas/GatewayCall'}},
     'total': {'type': 'integer'}, 'offset': {'type': 'integer'}, 'limit': {'type': 'integer'},
     'disabled_line_ids': {'type': 'array', 'items': string()},
+    'unmatched_total': {'type': 'integer', 'description': 'Isolated end reports for the same scope and filters.'},
 }, ('items', 'total', 'offset', 'limit', 'disabled_line_ids'))
 
 operation('get', '/api/v1/calls', 'List native dial tests', read='list', params=query,

@@ -15,7 +15,7 @@ from psycopg import Error as DatabaseError
 from goipcore import sim_transport as wire
 from portal.db import uid
 
-from . import card_diagnostics, card_updates, device_connections, jobs, native_simbank, native_softsim, remote_sim_registration
+from . import card_diagnostics, card_updates, device_connections, jobs, long_card, native_simbank, native_softsim, remote_sim_registration
 from .database import Connection
 from .simbank_observations import matches_card
 from .softsim_lab import SoftSimError
@@ -26,6 +26,7 @@ LOG = logging.getLogger(__name__)
 TCP_MODES = ('tcp', 'tcp_rc4')
 TCP_TRANSPORT_TIMEOUT = 'tcp_transport_timeout'
 TCP_PEER_RESET = 'tcp_peer_reset'
+TCP_PROCESSING_ERROR = 'sim_listener_processing_error'
 BANK_SLOT_IDLE_TIMEOUT = 'bank_slot_idle_timeout'
 ASSIGNMENT_RECONNECT = 'sim_assignment_reconnect'
 TCP_ESTABLISHED = b'\x01'
@@ -211,6 +212,8 @@ class Route:
     local: native_softsim.LocalCard | None = field(default=None, repr=False)
     procedure: PendingProcedure | None = None
     ghsfvt_long: bool = False
+    file_exchange: long_card.FileExchange | None = field(default=None, repr=False)
+    slot_iccid: tuple[str, datetime, datetime] | None = field(default=None, repr=False)
     authorized_until: float = 0
     revoked: bool = False
     startup: PhysicalStartup | None = field(default=None, repr=False)
@@ -409,7 +412,8 @@ class NativeRelay:
                     bank_reason = session.response_timeout
                 elif reason == 'gateway_sim_frame_rejected':
                     bank_reason = 'bank_slot_frame_rejected'
-                elif reason in (TCP_TRANSPORT_TIMEOUT, TCP_PEER_RESET, BANK_SLOT_IDLE_TIMEOUT, ASSIGNMENT_RECONNECT):
+                elif reason in (TCP_TRANSPORT_TIMEOUT, TCP_PEER_RESET, TCP_PROCESSING_ERROR,
+                                BANK_SLOT_IDLE_TIMEOUT, ASSIGNMENT_RECONNECT):
                     bank_reason = reason
                 else:
                     bank_reason = 'bank_slot_disconnected'
@@ -719,6 +723,16 @@ class NativeRelay:
             return route
         return None
 
+    def complete_file_frame(self, session, data):
+        route = self.physical_route(session) if session else None
+        if not route or not route.file_exchange or not route.bank_data or route.peer_pending:
+            return False
+        if session is route.line:
+            return (route.trace.phase in ('startup', 'ready') and not route.bank_card_pending
+                    and long_card.file_request(data))
+        return (session is route.bank and route.trace.phase in ('read', 'response')
+                and route.bank_card_pending and route.file_exchange.complete_reply(data))
+
     def bank_get_response_size(self, session):
         route = self.routes.get(session.connection_id) if session else None
         if route and route.bank is session and route.ghsfvt_long and route.pending_get_response:
@@ -951,6 +965,12 @@ class NativeRelay:
             if session is route.line:
                 repeated_pps = (route.ghsfvt_long and route.trace.phase == 'pps' and
                                 frame.payload == native_softsim.DEFAULT_T0_PPS)
+                if route.file_exchange:
+                    if route.trace.phase in ('startup', 'ready'):
+                        route.file_exchange.request(frame.payload)
+                    else:
+                        # Do not interpret split command data as a new SELECT.
+                        route.file_exchange = None
                 route.trace.command(frame.payload)
                 route.bank_card_pending = True
                 if repeated_pps:
@@ -967,6 +987,8 @@ class NativeRelay:
                         route.get_response_repeat_after = monotonic() + GET_RESPONSE_REPEAT_GAP_SECONDS
             else:
                 route.get_response_repeat_after = None
+                if route.file_exchange and (read := route.file_exchange.reply(frame.payload)):
+                    route.slot_iccid = read
                 response_kind = route.trace.response(frame.payload)
                 # The M26 trace is passive. Preserve its original opaque
                 # relay accounting even when a T=0 procedure is recognizable.
@@ -1033,6 +1055,7 @@ class NativeRelay:
         route.get_response_repeat_after = None
         route.completed_get_response = None
         route.startup = startup
+        route.file_exchange = route.slot_iccid = None
         bank.bank_reset_dispatched = True
         route.bank_reset_end = bank.bytes_written if tracked else None
         if route.bank_wait_since is None:
@@ -1069,6 +1092,8 @@ class NativeRelay:
         route.bank_reset_since = None
         route.bank_reset_end = None
         route.trace.atr(frame.payload, decode_t0=route.ghsfvt_long or route.trace.headers_only)
+        if atr and (route.ghsfvt_long or route.trace.headers_only) and route.trace.phase == 'startup':
+            route.file_exchange = long_card.FileExchange()
         at = datetime.now(timezone.utc)
         route.startup = PhysicalStartup(route.startup.reset_at, at, atr)
         if not route.peer_pending:
@@ -1234,7 +1259,17 @@ class NativeRelay:
     def close_previous_sessions(self):
         with self.connect(self.settings) as db, db.write_transaction():
             db.execute('UPDATE remote_sim_credentials SET tcp_connection_id=NULL WHERE tcp_connection_id IS NOT NULL')
-            db.execute('UPDATE simbank_native_slots SET connection_id=NULL WHERE connection_id IS NOT NULL')
+            # The old process cannot report EOF after a service stop. Record
+            # when the new listener clears its state, not a guessed peer reset.
+            previous = db.execute(
+                'UPDATE simbank_native_slots n SET connection_id=NULL FROM remote_sim_credentials c '
+                'WHERE n.connection_id IS NOT NULL AND c.generation=n.generation '
+                'RETURNING c.device_id,c.ordinal,c.transport,c.wire_id,host(n.peer_ip) AS address,n.peer_port'
+            ).fetchall()
+            for slot in previous:
+                device_connections.write(db, 'sim', slot['transport'], 'closed', (slot['address'], slot['peer_port']),
+                                         slot['device_id'], slot['ordinal'], reason='bank_slot_listener_restart',
+                                         wire_id=slot['wire_id'], role=wire.BANK)
             for item in db.execute('SELECT binding_id FROM native_sim_routes WHERE closed_at IS NULL').fetchall():
                 end_route(db, item['binding_id'], reason='The SIM listener restarted before confirmation')
 
@@ -1403,7 +1438,7 @@ class NativeRelay:
                 if sample is not None:
                     pending.acknowledged = sample
         snapshots = [(route, route.trace.snapshot() if route.trace.dirty else None, route.startup, route.card_report,
-                      tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot())
+                      tuple(route.trace.updates), route.trace.file_session, route.trace.access_snapshot(), route.slot_iccid)
                      for route in routes if route.trace.dirty or route.card_report is not None]
         events = tuple(self.card_events)
         self.card_events.clear()
@@ -1414,7 +1449,9 @@ class NativeRelay:
         except DatabaseError:
             self.card_events.extendleft(reversed(events))
             raise
-        for route, snapshot, _, report, updates, _, _ in snapshots:
+        for route, snapshot, _, report, updates, _, _, iccid in snapshots:
+            if route.slot_iccid is iccid:
+                route.slot_iccid = None
             if snapshot and snapshot.items and route.trace.items[-1] is snapshot.items[-1]:
                 route.trace.dirty = False
             if updates:
@@ -1428,15 +1465,17 @@ class NativeRelay:
         with self.connect(self.settings) as db, db.write_transaction():
             for session, peer, command, size, reason, at, result in events:
                 self.write_relay_event(db, session, peer, command, size, reason, at, result)
-            for route, snapshot, startup, report, _, _, _ in snapshots:
+            for route, snapshot, startup, report, _, _, _, iccid in snapshots:
                 if startup is not None:
                     self.write_physical_startup(db, route, startup)
+                    if iccid:
+                        long_card.save_iccid(db, route, startup, iccid)
                 if snapshot:
                     # A queued observation can finish after a new reset on the same pair of sockets.
                     route.trace.persist(db, route, snapshot=snapshot, reset_at=startup.reset_at if startup else None)
                 if report is not None:
                     self.write_physical_card_report(db, route, report)
-        for route, _, _, _, updates, session, access in snapshots:
+        for route, _, _, _, updates, session, access, _ in snapshots:
             self.save_file_diagnostics(route, updates, session, access)
 
     def save_file_diagnostics(self, route, updates, session, access):

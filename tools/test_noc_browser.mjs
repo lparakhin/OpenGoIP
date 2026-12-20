@@ -356,7 +356,7 @@ try {
     const json=await response.json();
     for (const row of json.items) {
       if (row.serving_operator==='Fixture carrier') Object.assign(row,{
-        pdp_active:true,pdp_addresses:['192.0.2.12','2001:db8::1'],pdp_observed_at:row.last_seen,
+        bank_sim_status:'offline',pdp_active:true,pdp_addresses:['192.0.2.12','2001:db8::1'],pdp_observed_at:row.last_seen,
       });
     }
     await route.fulfill({response,json});
@@ -367,6 +367,7 @@ try {
   const carrierLineId=await carrierRow.getByRole('button',{name:'Open',exact:true}).getAttribute('data-detail');
   const liveLine=page.locator('#records-table').getByRole('row').filter({has:page.locator(`[data-detail="${carrierLineId}"]`)});
   await liveLine.getByText('Registered',{exact:true}).waitFor();
+  await liveLine.getByText('Slot · Offline',{exact:true}).waitFor();
   await page.getByRole('columnheader',{name:'IP address',exact:true}).waitFor();
   await liveLine.getByText('GPRS attached',{exact:true}).waitFor();
   await liveLine.getByText('PDP active',{exact:true}).waitFor();
@@ -739,6 +740,13 @@ try {
   const beforeM26=radioRequests.length;
   Object.assign(radioState,{binding_id:'m26-assignment',bcch_supported:true,observed:[],operations:[],
     gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
+  const readSettings=lineDetails.getByRole('button',{name:'Read radio settings'});
+  await readSettings.waitFor();
+  const packetToggle=lineDetails.locator('[data-pdp] summary');
+  await packetToggle.click();
+  await packetToggle.click();
+  assert.equal(radioRequests.length,beforeM26);
+  await readSettings.click();
   await operatorRadio.getByText(/^Gateway · Not registered/).waitFor();
   await bcchRadio.getByText(/^Automatic · /).waitFor();
   assert.ok(await automaticBcch.isDisabled());
@@ -764,6 +772,8 @@ try {
     {target:'operator',action:'apply',mode:'auto'},
   ]);
   const pdp=lineDetails.locator('[data-pdp]');
+  radioState.gateway_report={observed_at:'2026-01-17T10:02:00Z',registration:'registered'};
+  await readSettings.waitFor({state:'hidden'});
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
   await pdp.getByText('Registered · Roaming (R)',{exact:true}).waitFor();
@@ -1053,15 +1063,23 @@ try {
   ];
   await page.route(historyList,route=>{
     const params=new URL(route.request().url()).searchParams;
+    if(params.get('view')==='unmatched')return route.fulfill({json:{total:1,unmatched_total:1,offset:0,limit:20,
+      disabled_line_ids:[],items:[{...historyRows[2],number:null,direction:'unknown',cause:null}]}});
     const items=historyRows.filter(item=>(!params.get('direction')||params.get('direction')===item.direction)&&
       (!params.get('line_id')||params.get('line_id')===(item.vowifi_id?'wifi:'+item.vowifi_id:item.line_id))&&
       item.number.includes(params.get('q')||''));
-    return route.fulfill({json:{items,total:items.length,offset:0,limit:20,disabled_line_ids:[]}});
+    return route.fulfill({json:{items,total:items.length,unmatched_total:1,offset:0,limit:20,disabled_line_ids:[]}});
   });
   await page.goto(new URL('#calls',fixture.url).href);
   await page.getByRole('heading',{name:'Calls',exact:true}).waitFor();
   await page.getByRole('button',{name:'Activity policies',exact:true}).waitFor();
   const historyPanel=page.locator('.call-history');
+  await historyPanel.getByRole('button',{name:'View reports'}).click();
+  await historyPanel.getByText('Unmatched end report',{exact:true}).waitFor();
+  await historyPanel.getByRole('button',{name:'Open',exact:true}).click();
+  await page.locator('#modal').getByText(/This event does not confirm a call/).waitFor();
+  await page.locator('#modal [data-close]').first().click();
+  await historyPanel.getByRole('button',{name:'Back to calls'}).click();
   await historyPanel.getByText('Normal call clearing').waitFor();
   await historyPanel.getByText('0 s',{exact:true}).waitFor();
   await page.locator('#toast').waitFor({state:'hidden'});

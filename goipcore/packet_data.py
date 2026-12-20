@@ -181,7 +181,7 @@ class Exchange:
     """Verify packet service and context changes without repeating a write."""
 
     def __init__(self, request, previous=None, *, automatic=False, roaming=False, detached=False, m26=False,
-                 recovery_apn=None):
+                 recovery_apn=None, resume_attached=False):
         if issue := validate(request):
             raise ValueError(issue)
         self.request = request
@@ -190,6 +190,8 @@ class Exchange:
         self.roaming = roaming
         self.m26 = m26
         self.recovery_apn = recovery_apn
+        self.resume_attached = resume_attached
+        self.wait_for_attach = False
         self.rejected_apn = None
         self.context_errors = set()
         self.recheck = None
@@ -199,7 +201,7 @@ class Exchange:
         self.commands = deque(() if self.preflight or automatic else (REGISTRATION, ATTACH))
         # A detached modem can reject the context queries. Check the current
         # state directly before any attempt to attach it.
-        self.check_attach_first = automatic and (detached or m26)
+        self.check_attach_first = automatic and (detached or m26 or resume_attached)
         self.attach_rechecked = False
         if self.check_attach_first:
             self.commands.extend((ATTACH, REGISTRATION))
@@ -247,7 +249,8 @@ class Exchange:
             # A preflight interruption cannot authorize a change. Check the
             # original snapshot and the modem again, including roaming policy.
             fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming,
-                             detached=self.check_attach_first, m26=self.m26, recovery_apn=self.recovery_apn)
+                             detached=self.check_attach_first, m26=self.m26, recovery_apn=self.recovery_apn,
+                             resume_attached=self.resume_attached)
         fresh.recovered = True
         fresh.report['transport_note'] = ' '.join(filter(None, (
             self.report.get('transport_note'), reason, 'Requested a new session to check the settings.')))
@@ -344,7 +347,7 @@ class Exchange:
         if self.automatic and stat == 5 and not self.roaming:
             return 'failed', 'Automatic IPv4 activation while roaming is off.'
         if (self.automatic and attached is False and stat in (0, 1, 5) and self.write is None
-                and self.recovery_apn is None):
+                and self.recovery_apn is None and not self.resume_attached):
             self.write = ATTACH_GPRS
             self.commands.append(self.write)
             return None
@@ -358,6 +361,9 @@ class Exchange:
                 self.check_service()
                 return None
             detail = f'Packet service unconfirmed ({self.service_detail()}). No PDP activation was sent.'
+            if (self.automatic and self.write is None and self.recovery_apn is None and not self.resume_attached
+                    and attached is False and stat in (2, 4) and not self.report['warnings']):
+                self.wait_for_attach = True
             if self.report['warnings']:
                 detail += ' ' + ', '.join(self.report['warnings'])
             if stat == 0 and attached is False:

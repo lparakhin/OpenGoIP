@@ -80,6 +80,22 @@ class CallHistoryTests(PostgresCase):
         for path in ('calls', 'messages', 'ussd'):
             self.assertEqual(self.portal.get('/api/v1/' + path).json()['total'], 0)
 
+    def test_isolated_end_reports_do_not_count_as_calls_and_can_receive_late_evidence(self):
+        self.configure(2)
+        self.report('EXPIRY:11', 'exp:0')
+        self.report('HANGUP:34', 'num:,cause:Normal call clearing', ordinal=2)
+        history = self.history()
+        self.assertEqual((history['total'], history['unmatched_total']), (0, 2))
+        page = self.history(view='unmatched', limit=1)
+        self.assertEqual((page['total'], len(page['items'])), (2, 1))
+        self.assertEqual(self.history(view='unmatched', line_id=self.first)['total'], 1)
+        self.assertEqual(self.history(direction='incoming')['unmatched_total'], 0)
+        self.assertEqual(self.portal.get(self.path + '?view=bad').status_code, 422)
+        self.report('RECORD:12', 'dir:1;num:777')
+        event, = self.history()['items']
+        self.assertEqual((event['number'], event['duration_seconds']), ('777', 0))
+        self.assertEqual(self.history(view='unmatched')['total'], 1)
+
     def test_reordered_events_redial_and_multiple_lines(self):
         self.configure(2)
         self.report('RECORD:90', 'dir:1;num:555')

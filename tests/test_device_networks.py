@@ -9,6 +9,58 @@ from goipcontrol.device_networks import DeviceNetworks, install_networks, listen
 
 
 class ListenerNetworkTests(unittest.TestCase):
+    def test_update_preserves_only_an_unchanged_active_pptp_server(self):
+        source = Path(__file__).resolve().parents[1]
+        native = source / 'deploy/native'
+        script = (source / 'deploy/install-native.sh').read_text()
+        functions = script[script.index('pptp_unchanged()'):script.index('while (( $# ));')]
+        ports = next(line for line in script.splitlines() if 'restart opengoip-ports.service' in line)
+        start = script.index('systemctl enable opengoip-vowifi.service')
+        steps = """
+systemctl() { echo "$*"; [[ "$*" != "is-active --quiet $inactive" ]]; }
+keep_pptp=false
+if pptp_unchanged "$root"; then keep_pptp=true; fi
+stop_application
+""" + ports + '\n' + script[start:script.index('\n\n', start)]
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ('opengoip-pptp', 'opengoip-ports', 'opengoip-ports.service', 'opengoip-pptp.service',
+                         'opengoip-pptp-control.socket', 'opengoip-pptp-control@.service', 'opengoip-pptp-sync.timer',
+                         'opengoip-pptp.modules-load.conf', 'opengoip-pptp.tmpfiles.conf'):
+                target = root / ('etc/systemd/system' if '.' in name else 'usr/local/libexec') / name
+                if name.endswith('.conf'):
+                    target = root / 'etc' / (name.split('.')[1] + '.d') / 'opengoip-pptp.conf'
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((native / name).read_bytes())
+            for version in ('current', 'candidate'):
+                path = root / version / 'lib/python3.12/site-packages'
+                (path / 'cryptography-1.dist-info').mkdir(parents=True)
+                (path / 'cryptography-1.dist-info/RECORD').touch()
+                for package in ('goipcore', 'goipcontrol'):
+                    (path / package).symlink_to(source / package)
+            (root / 'pptp.env').write_text('GOIP_SERVER_IPV4=192.0.2.1\n')
+            env = dict(os.environ, native=str(native), prefix=folder, root=folder, release=str(root / 'candidate'),
+                       config=folder, with_pptp='true', server_ip='192.0.2.1', backup='', keys='', inactive='',
+                       same_network='true')
+
+            def update(**changes):
+                return subprocess.run(['bash', '-euc', functions + steps], env={**env, **changes},
+                                      capture_output=True, check=True, text=True).stdout
+
+            commands = update()
+            self.assertNotIn('stop opengoip.target', commands)
+            self.assertNotIn('restart opengoip-ports.service', commands)
+            self.assertIn('stop opengoip@*.service', commands)
+            self.assertIn('start opengoip@remote-sim-listen.service', commands)
+            for changes in ({'same_network': 'false'}, {'inactive': 'opengoip-pptp.service'},
+                            {'server_ip': '192.0.2.2'}, {'backup': '/restore'}):
+                with self.subTest(**changes):
+                    commands = update(**changes)
+                    self.assertIn('stop opengoip.target', commands)
+                    self.assertIn('restart opengoip-ports.service', commands)
+            (root / 'usr/local/libexec/opengoip-pptp').write_text('old')
+            self.assertIn('stop opengoip.target', update())
+
     def test_only_the_vowifi_worker_is_optional_at_startup(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / 'deploy/install-native.sh').read_text()

@@ -104,6 +104,7 @@ MIGRATIONS = (
     Migration(83, '083_current_slot_reports.sql'),
     Migration(84, '084_pdp_recovery.sql'),
     Migration(85, '085_slot_read_recovery.sql'),
+    Migration(86, '086_pdp_wait_for_attach.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

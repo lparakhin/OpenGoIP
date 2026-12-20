@@ -50,6 +50,20 @@ class PacketDataTests(unittest.TestCase):
     define = [('AT+CGDCONT=1,"IP",""', [])]
     address = [('AT+CGPADDR=1', ['+CGPADDR: 1,10.0.0.1'])]
 
+    def test_return_of_gprs_requires_fresh_modem_evidence_before_activation(self):
+        for m26 in (True, False):
+            with self.subTest(m26=m26):
+                settings = dict(automatic=True, resume_attached=True, m26=m26)
+                for denied in (self.detached, self.visited):
+                    _, result = self.exchange(denied, **settings)
+                    self.assertEqual(result[0], 'failed')
+                contexts = self.off if m26 else self.caps + self.off
+                report, result = self.exchange(self.home + contexts + self.home + self.activate + self.on + self.address,
+                                               **settings)
+                self.assertEqual(result[0], 'succeeded')
+                self.assertTrue(report['contexts'][0]['active'])
+                self.assertEqual(report['contexts'][0]['apn'], '')
+
     def test_pdp_final_results_and_foreign_commands_do_not_expose_values(self):
         fragment, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, b'', b'+CME ERROR: ')
         self.assertFalse(fragment)

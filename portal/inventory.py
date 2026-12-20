@@ -215,10 +215,10 @@ def bank_slot_observations(db, user, slot_ids):
         f'{slot_report_source("o", "ns")} AS observation_source,'
         "r.last_seen AS remote_sim_seen_at,"
         f'{slot_connection_status("r", "ns")} AS remote_sim_status,'
+        "(EXISTS (SELECT 1 FROM bindings b WHERE b.sim_id=a.id AND b.desired_state<>'released') "
+        "OR EXISTS (SELECT 1 FROM vowifi_lines v WHERE v.sim_id=a.id)) AS slot_in_use,"
         "CASE WHEN o.presence='absent' OR o.power='off' THEN FALSE "
         "WHEN a.slot_id IS NOT NULL OR o.presence='present' THEN COALESCE(a.assignment_available,FALSE) "
-        "AND NOT EXISTS (SELECT 1 FROM bindings b WHERE b.sim_id=a.id AND b.desired_state<>'released') "
-        "AND NOT EXISTS (SELECT 1 FROM vowifi_lines v WHERE v.sim_id=a.id) "
         "END AS assignment_available "
         'FROM slots s JOIN devices d ON d.id=s.device_id '
         'LEFT JOIN current_slot_reports o ON o.slot_id=s.id '
@@ -240,6 +240,10 @@ def bank_slot_observations(db, user, slot_ids):
     for item in rows:
         slot_id = item.pop('slot_id')
         physical_id = item.pop('physical_id')
+        if item['slot_in_use']:
+            item['assignment_available'] = False
+        if user['role'] == 'viewer':
+            item.pop('slot_in_use')
         if user['role'] == 'viewer' or not item['slot_atr']:
             for key in ('slot_atr', 'slot_atr_at', 'slot_atr_source'):
                 item.pop(key)
