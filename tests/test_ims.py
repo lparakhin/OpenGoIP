@@ -916,6 +916,111 @@ class NativeTests(unittest.TestCase):
         self.assertEqual([s.connect.call_args.args[0] for s in sockets], [('192.0.0.9', 500), ('192.0.0.10', 500)])
         self.assertIn('ePDG address 2/2', str(trace.events))
 
+    def test_one_public_address_counts_unmatched_datagrams_and_accepts_a_fresh_exchange(self):
+        from goipcore.ims.access import Access, InitUnreachable
+        from unittest.mock import Mock
+        import socket
+
+        peer = Network(self)
+        first, second = Mock(), Mock()
+        first.getsockname.return_value = ('192.0.2.1', 50332)
+        second.getsockname.return_value = peer.local
+        now = [100]
+        unrelated = [b'?', b'unrelated-datagram-do-not-log']
+
+        def receive(_):
+            if unrelated:
+                return unrelated.pop(0)
+            now[0] += 1
+            raise TimeoutError
+
+        first.recv.side_effect = receive
+        second.recv.side_effect = lambda _: peer.request(second.send.call_args.args[0])
+        addresses = [(socket.AF_INET, socket.SOCK_DGRAM, 17, '', (ip, 500))
+                     for ip in ('192.0.0.9', '127.0.0.1', '192.0.0.9')]
+        trace = Trace(1)
+        with patch.object(socket, 'getaddrinfo', return_value=addresses), \
+                patch.object(socket, 'socket', side_effect=[first, second]), \
+                patch('goipcore.ims.access.monotonic', side_effect=lambda: now[0]), \
+                patch('goipcore.ims.access.sleep') as wait, Access(PROFILE.host, lambda _: None, trace) as link:
+            with self.assertRaises(InitUnreachable):
+                ike.Ike(link, trace).initialize()
+            self.assertEqual(now[0], 107)
+            link.next_endpoint()
+            first.close.assert_called_once()
+            wait.assert_called_once_with(0.5)
+            ike.Ike(link, trace).initialize()
+            self.assertEqual([c.args[0] for c in second.connect.call_args_list],
+                             [('192.0.0.9', 500), ('192.0.0.9', 4500)])
+        self.assertIn('Datagrams received 2 · Matching responses 0', str(trace.events))
+        self.assertNotIn('unrelated-datagram', str(trace.events))
+        self.assertNotIn('No datagrams reached', str(trace.events))
+
+    def test_single_address_retry_checks_line_ownership_after_the_wait(self):
+        from goipcore.ims.access import Access, InitUnreachable
+        from unittest.mock import Mock
+        import socket
+
+        check = Mock()
+
+        def cancel(_):
+            check.side_effect = InterruptedError
+
+        address = (socket.AF_INET, socket.SOCK_DGRAM, 17, '', ('192.0.0.9', 500))
+        with patch.object(socket, 'getaddrinfo', return_value=[address]), patch.object(socket, 'socket') as udp, \
+                patch('goipcore.ims.access.sleep', side_effect=cancel), \
+                Access(PROFILE.host, check) as link, patch.object(link, 'datagram', return_value=None):
+            with self.assertRaises(InitUnreachable):
+                link.request(ike.message(bytes(16), ike.INIT, 8, 0, [ike.notify(16430)]))
+            with self.assertRaises(InterruptedError):
+                link.next_endpoint()
+        udp.assert_called_once()
+        udp.return_value.close.assert_called_once()
+
+    def test_single_address_network_error_does_not_use_the_timeout_retry(self):
+        from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
+        import socket
+        import errno
+
+        address = (socket.AF_INET, socket.SOCK_DGRAM, 17, '', ('192.0.0.9', 500))
+        trace = Trace(1)
+        with patch.object(socket, 'getaddrinfo', return_value=[address]), patch.object(socket, 'socket') as udp, \
+                patch('goipcore.ims.access.sleep') as wait, Access(PROFILE.host, lambda _: None, trace) as link:
+            link.sock.recv.side_effect = OSError(errno.ENETUNREACH, 'private data')
+            with self.assertRaises(InitUnreachable):
+                link.request(ike.message(bytes(16), ike.INIT, 8, 0, [ike.notify(16430)]))
+            with self.assertRaises(NetworkUnavailable):
+                link.next_endpoint()
+        udp.assert_called_once()
+        wait.assert_not_called()
+        self.assertIn('unreachable', str(trace.events))
+        self.assertNotIn('private data', str(trace.events))
+
+    def test_single_address_does_not_restart_after_a_cookie_response(self):
+        from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
+        from unittest.mock import Mock
+        import socket
+
+        sock = Mock()
+        sock.getsockname.return_value = ('192.0.2.1', 50333)
+        address = (socket.AF_INET, socket.SOCK_DGRAM, 17, '', ('192.0.0.9', 500))
+        with patch.object(socket, 'getaddrinfo', return_value=[address]), \
+                patch.object(socket, 'socket', return_value=sock) as udp, patch('goipcore.ims.access.sleep') as wait, \
+                Access(PROFILE.host, lambda _: None) as link:
+
+            def cookie(_):
+                if sock.send.call_count == 1:
+                    spis = sock.send.call_args.args[0][:16]
+                    return ike.message(spis, ike.INIT, 32, 0, [ike.notify(16390, b'cookie')])
+
+            with patch.object(link, 'datagram', side_effect=cookie), self.assertRaises(InitUnreachable):
+                ike.Ike(link).initialize()
+            self.assertEqual(sock.send.call_count, 4)
+            with self.assertRaises(NetworkUnavailable):
+                link.next_endpoint()
+        udp.assert_called_once()
+        wait.assert_not_called()
+
     def test_one_lost_init_packet_does_not_repeat_authentication(self):
         from goipcore.ims.access import Access, NetworkUnavailable
         from unittest.mock import Mock

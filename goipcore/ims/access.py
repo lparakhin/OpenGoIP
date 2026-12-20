@@ -3,7 +3,7 @@
 import errno
 from ipaddress import IPv4Address
 import socket
-from time import monotonic
+from time import monotonic, sleep
 
 from . import ProtocolError
 from .diagnostics import Trace
@@ -19,6 +19,7 @@ class InitUnreachable(NetworkUnavailable):
 
 
 INIT_WAITS = (1, 2, 4)
+INIT_BACKOFF_MS = 500
 UNREACHABLE = (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ECONNREFUSED, errno.ETIMEDOUT)
 
 
@@ -30,6 +31,9 @@ class Access:
         self.marker = b''
         self.keepalive = 0
         self.control = None
+        self.init_received = 0
+        self.single_retry_available = False
+        self.retry_pending = False
 
     def __enter__(self):
         try:
@@ -43,6 +47,8 @@ class Access:
             self.trace.event('no_address')
             raise ProtocolError('No public IPv4 address for the home ePDG.')
         self.index = 0
+        self.single_retry_available = len(self.candidates) == 1
+        self.retry_pending = False
         self.sock = None
         self.next_endpoint()
         return self
@@ -51,6 +57,13 @@ class Access:
         if self.sock:
             self.sock.close()
             self.sock = None
+        if self.retry_pending:
+            # Step18 VowifiSession uses a second transport for a single
+            # address. The worker creates a new IKE exchange on this socket.
+            self.retry_pending = False
+            self.trace.init_retry(INIT_BACKOFF_MS)
+            sleep(INIT_BACKOFF_MS / 1000)
+            self.index = 0
         while self.index < len(self.candidates):
             self.check(True)
             self.remote = self.candidates[self.index]
@@ -68,7 +81,7 @@ class Access:
                 continue
             self.sock = sock
             return
-        raise NetworkUnavailable('No ePDG address answered IKE_SA_INIT on UDP port 500.')
+        raise NetworkUnavailable('No matching IKE_SA_INIT response from the ePDG on UDP port 500.')
 
     def __exit__(self, *_):
         if self.sock:
@@ -77,6 +90,11 @@ class Access:
     def initial_request(self, data):
         # Step18 Transport.exchange and RFC 7296 section 2.1. Keep the SPI,
         # nonce, payload and source socket identical for this destination.
+        # Consume this option on the first request. A COOKIE or a group
+        # negotiation response already proves that the endpoint answered.
+        retry_single = self.single_retry_available
+        self.single_retry_available = False
+        self.init_received = 0
         try:
             for attempt, wait in enumerate(INIT_WAITS, 1):
                 self.check(True)
@@ -90,8 +108,9 @@ class Access:
                 raise
             self.trace.event('init_unreachable')
             raise InitUnreachable('The ePDG address is unreachable.') from None
-        self.trace.event('init_timeout')
-        raise InitUnreachable('The ePDG did not answer IKE_SA_INIT.')
+        self.trace.init_timeout(self.init_received)
+        self.retry_pending = retry_single
+        raise InitUnreachable('No matching IKE_SA_INIT response from this ePDG address.')
 
     def natt(self):
         self.sock.connect((self.remote[0], 4500))
@@ -116,6 +135,10 @@ class Access:
                 raw = self.sock.recv(65535)
             except TimeoutError:
                 continue
+            if not self.marker:
+                # Count even short datagrams from the connected peer. Do not
+                # keep their contents or count packets rejected by the OS.
+                self.init_received += 1
             if len(raw) >= 8:
                 return raw
         return None

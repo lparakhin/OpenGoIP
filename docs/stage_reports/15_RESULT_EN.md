@@ -2,6 +2,25 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Retry IKE_SA_INIT on a single ePDG address
+
+SIM-06, SSIM-07, UI-02 and COMP-P0-03/04.
+
+The supplied `ims-log-20261220T213806Z.txt` shows two registration attempts on slot 117. Both SIM reads succeeded. DNS returned one public IPv4 address for the home ePDG. Each attempt ended after three transmissions on UDP port 500. The earlier log could not distinguish a silent socket from a datagram that did not match the request. Neither attempt reached IKE_AUTH.
+
+The supplied step18 sources show the transmission schedule in `ike/IkeV2.java` (`Transport.exchange`) and the delay in `ike/VowifiSession.java` (`run`). The [transport](../../goipcore/ims/access.py) retains the waits of 1, 2 and 4 seconds. If the first request times out on the only usable address, the [worker](../../goipcontrol/vowifi_worker.py) can start one new exchange after 500 ms. It checks the line lease and uses a new socket and initiator SPI. It keeps the same profile. This change does not extend the registration deadline or change the procedure for multiple addresses.
+
+The [diagnostics](../../goipcore/ims/diagnostics.py) count datagrams that reached the connected socket. [IMS Log](../VOWIFI_EN.md#ims-log) and the TXT file omit packet contents. A timeout does not identify a network fault or establish an operator rejection.
+
+### Local verification
+
+* `python tools/check_dev.py` passed 351 application tests and 60 protocol checks. The [transport tests](../../tests/test_ims.py) cover unmatched datagrams, a response on the second socket, cancellation during the wait, a network error and a COOKIE response. `python tools/build_openapi.py --check` passed.
+* `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_vowifi` passed 84 tests on PostgreSQL 17. The [worker test](../../tests_postgres/test_vowifi.py) checks six transmissions, two sockets, one profile and both timeout records in the TXT file. No SIM authentication or SIP registration occurred during the timeout test.
+* In a separate simulation, the first socket received no datagrams. The second socket reached SIP REGISTER 200 and SUBSCRIBE.
+* `npm ci --prefer-offline --no-audit --no-fund`, `npm run check:portal` and `npm run test:ui` passed. The UI test used a DOM simulator. `uv build --wheel` passed. All three changed Python modules in the wheel matched the source files.
+
+The operator path remains unverified. No live SIM Bank, operator or VPS test ran.
+
 ## Keep device tunnels during upgrades and check GPRS after attachment
 
 DIST-05, SIM-04, SIM-06, SIM-07, COMP-P0-03/04, G1-01, SMS-01, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02.

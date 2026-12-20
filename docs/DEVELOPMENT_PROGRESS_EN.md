@@ -1,5 +1,9 @@
 # Development progress
 
+## Retry IKE_SA_INIT on a single ePDG address
+
+SIM-06, SSIM-07, UI-02 and COMP-P0-03/04. The [IMS transport](../goipcore/ims/access.py) can retry the first exchange once after a timeout. It waits 500 ms, opens a new socket and keeps the same profile. [IMS Log](VOWIFI_EN.md#ims-log) and the TXT file show whether the socket received any datagrams. See the [stage report](stage_reports/15_RESULT_EN.md#retry-ike_sa_init-on-a-single-epdg-address) for the step18 reference, test commands and results. The cause of the timeout on the operator path remains open.
+
 ## Keep device tunnels during upgrades and check GPRS after attachment
 
 DIST-05, SIM-04, SIM-06, SIM-07, COMP-P0-03/04, G1-01, SMS-01, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02. The [installer](../deploy/install-native.sh) can keep the active PPTP service running during an application upgrade. The portal shows both Remote SIM connections and separates unmatched endings from calls. The relay can observe a complete EF ICCID read without a new reset. [Schema 86](../goipcontrol/migrations/086_pdp_wait_for_attach.sql) permits one new packet service check after a confirmed attachment. See the [stage report](stage_reports/15_RESULT_EN.md#keep-device-tunnels-during-upgrades-and-check-gprs-after-attachment) for the field observations, evidence, local tests and limits. Live checks on a VPS and the two modems remain open.

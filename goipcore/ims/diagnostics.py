@@ -36,7 +36,6 @@ EVENTS = {
     'dns_error': ('DNS', 'The ePDG lookup failed.'),
     'no_address': ('DNS', 'No public IPv4 address for the home ePDG.'),
     'ike_timeout': ('IKEv2', 'No matching ePDG response within 12 seconds.'),
-    'init_timeout': ('IKE_SA_INIT', 'No matching response from this ePDG address on UDP port 500.'),
     'init_unreachable': ('IKE_SA_INIT', 'The network reported that this ePDG address is unreachable.'),
     'init': ('IKE_SA_INIT', 'Send request. The peer identity is not yet verified.'),
     'init_reply': ('IKE_SA_INIT', 'Received response.'),
@@ -224,6 +223,15 @@ class Trace:
     def init_send(self, number, total, seconds):
         kind = 'Send' if number == 1 else 'Retransmit identical request'
         self._record('IKE_SA_INIT', f'{kind} · {number:d}/{total:d} · Wait {seconds:d} s.')
+
+    def init_timeout(self, received):
+        detail = (f'UDP 500 · Datagrams received {received:d} · Matching responses 0.' if received else
+                  'UDP 500 · No datagrams reached this socket from the selected ePDG.')
+        self._record('IKE_SA_INIT', detail)
+
+    def init_retry(self, delay_ms):
+        self._record('IKE_SA_INIT', f'One ePDG address. Retry once after {delay_ms:d} ms with a new UDP socket '
+                     'and a new IKE exchange. Keep the same profile.')
 
     def notify(self, stage, code, *, protocol=None, spi_size=0, data_size=0):
         detail = notify_label(code)
