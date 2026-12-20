@@ -11,6 +11,16 @@ from .vowifi_cards import Interrupted, Unavailable
 from .card_diagnostics import save_slot_atr
 
 
+# Allow a delayed TCP response without exhausting the 20 second IMS lease.
+# The synchronous caller must outlive the reader's own timeout.
+RESPONSE_SECONDS = 12
+FILE_COMMANDS = (0xA4, 0xB0, 0xB2, 0xC0)  # SELECT, READ BINARY, READ RECORD, GET RESPONSE
+
+
+class BankTimeout(TimeoutError):
+    """Fixed diagnostic only. Never include a command payload."""
+
+
 class Slot:
     """The reader runs on the listener loop. The synchronous caller is an IMS worker thread."""
 
@@ -23,11 +33,14 @@ class Slot:
         self.pending = False
         self.invalid = False
         self.reply = asyncio.Queue(maxsize=32)
+        self.sent_end = None
 
     def call(self, operation):
         task = asyncio.run_coroutine_threadsafe(operation, self.loop)
         try:
-            return task.result(10)
+            return task.result(RESPONSE_SECONDS + 3)
+        except BankTimeout:
+            raise
         except TimeoutError:
             task.cancel()
             raise Interrupted() from None
@@ -56,9 +69,27 @@ class Slot:
         if not self.valid():
             raise Interrupted()
 
+    async def wait_for_report(self):
+        # A0 and A76/A77 can share one TCP read. The listener already
+        # queued A0, but its database write for the report can still be
+        # in progress. Never wait through an update to send AUTHENTICATE.
+        if self.session and self.session.bank_update is not None:
+            try:
+                async with asyncio.timeout(2):
+                    while not self.invalid and (update := self.session.bank_update) is not None:
+                        await update.wait()
+            except TimeoutError:
+                raise Interrupted() from None
+        await self.check_session()
+
+    def interrupt(self):
+        self.invalid = True
+        if self.pending and not self.reply.full():
+            self.reply.put_nowait(None)
+
     def receive(self, frame):
         if frame.command in (11, 93):
-            self.invalid = True
+            self.interrupt()
         if frame.command == 0:
             if not self.pending or self.reply.full():
                 self.invalid = True
@@ -90,6 +121,25 @@ class Slot:
         frame = wire.SignedFrame.build(self.session.wire_id, command, wire.MODULE, self.sequence, self.key, payload)
         if not self.session.send(frame.encode()):
             raise Interrupted()
+        self.sent_end = self.session.bytes_written
+
+    def timeout(self):
+        session = self.session
+        if self.sent_end is None or session.writer.is_closing():
+            raise Interrupted()
+        ack = session.tcp_acknowledged(self.sent_end)
+        if self.resetting:
+            session.reset_tcp_acknowledged = ack
+            session.response_timeout = 'bank_slot_reset_timeout'
+            operation = 'reset (ATR)'
+        else:
+            session.card_tcp_acknowledged = ack
+            session.response_timeout = 'bank_slot_response_timeout'
+            operation = 'card command'
+        delivery = {True: 'TCP acknowledged the request.', False: 'TCP acknowledgment was pending.',
+                    None: 'TCP acknowledgment status unavailable.'}[ack]
+        raise BankTimeout(f'SIM Bank {operation} timed out after {RESPONSE_SECONDS} seconds. {delivery} '
+                          'OpenGoIP closed the slot connection to discard late replies.') from None
 
     async def reserve(self):
         async with self.relay.lock:
@@ -108,16 +158,23 @@ class Slot:
         return await self.exchange_reserved(apdu, require_t0=True)
 
     async def exchange_reserved(self, apdu, *, require_t0):
+        if apdu is not None and apdu[1] in FILE_COMMANDS:
+            await self.wait_for_report()
         if self.pending or not self.reply.empty() or not self.valid():
             raise Interrupted()
         self.pending = True
         self.resetting = apdu is None
+        self.sent_end = None
         try:
-            async with asyncio.timeout(8):
+            async with asyncio.timeout(RESPONSE_SECONDS):
                 if self.resetting:
                     self.session.bank_reset_dispatched = True
                     self.send(50)
-                    atr = ATR.parse(await self.reply.get())
+                    raw = await self.reply.get()
+                    await self.wait_for_report()
+                    if raw is None:
+                        raise Interrupted()
+                    atr = ATR.parse(raw)
                     if require_t0 and 0 not in atr.protocols:
                         raise Unavailable('This slot needs a T=0 USIM.')
                     result = atr.raw
@@ -126,6 +183,9 @@ class Slot:
                 if not self.valid() or not self.reply.empty():
                     raise Interrupted()
                 return result
+        except TimeoutError:
+            self.invalid = True
+            self.timeout()
         except BaseException:
             self.invalid = True
             raise
@@ -145,6 +205,8 @@ class Slot:
         async def take(count):
             while len(buffer) < count:
                 fragment = await self.reply.get()
+                if ins in FILE_COMMANDS:
+                    await self.wait_for_report()
                 if not self.valid() or not fragment or len(fragment) > 259:
                     raise Interrupted()
                 buffer.extend(fragment)

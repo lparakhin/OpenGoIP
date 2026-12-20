@@ -2,6 +2,30 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Recover an idle SIM Bank slot and reach the home ePDG
+
+SIM-04, SIM-06, SIM-07, INV-01, SSIM-07, UI-02 and COMP-P0-03/04.
+
+### Field evidence
+
+The supplied IMS logs `ims-log-20261220T203524Z.txt` and `ims-log-20261220T204327Z.txt` and the SIMBANK1 report show separate failures. Two resets and a SELECT for EF_DIR each stopped after about eight seconds. The saved connection events show the slot closed 10 to 50 ms after each timeout. The reader closed the connection to discard late replies. A later attempt verified the SIM, resolved the home ePDG and timed out on the first IKE_SA_INIT. The log shows no AKA or SIP rejection. The PostgreSQL report also showed a free slot with no identifiers and an earlier interrupted read.
+
+### Changes
+
+* [Migration 085](../../goipcontrol/migrations/085_slot_read_recovery.sql) preserves old assignments and interruptions. [TCP admission](../../goipcontrol/native_simbank.py) allows one new automatic cycle after an interruption. The [slot worker](../../goipcontrol/slot_identity.py) waits 30 seconds for reports and checks reservations, leases and connection identity before A50. A second interruption blocks automatic recovery. An A76 or A77 that agrees with the current read no longer invalidates it solely because the report time changed. The loopback test reproduced a close when the bank sent an ATR and an IMSI report in one TCP write. The reader now lets the listener finish the report before it processes the answer. A11 and A93 still invalidate the exchange.
+* The [slot reader](../../goipcontrol/vowifi_bank.py) allows 12 seconds per reset or T=0 exchange within the 20-second IMS lease. Connection loss and card removal wake the reader. A timeout records the operation and TCP delivery status when available. The [IMS worker](../../goipcontrol/vowifi_worker.py) can supply a missing ICCID with a direct read on the same connection. It checks the assigned card and the live bank IMSI first.
+* The supplied step18 sources `ike/IkeV2.java` (Transport.exchange) and `ike/VowifiSession.java` (resolveEpdgCandidates and establishIkeSa) show the retransmission intervals and address selection. The [transport](../../goipcore/ims/access.py) sends the same initial request up to three times with waits of 1, 2 and 4 seconds. See [RFC 7296 section 2.1](https://www.rfc-editor.org/rfc/rfc7296#section-2.1). On a reachability failure the worker starts a fresh exchange on the next distinct public IPv4 address. It preserves the registration deadline and cannot switch peers after authentication starts.
+
+### Local verification
+
+* `python tools/check_dev.py` passed 342 application tests and 60 protocol checks. The [IKE tests](../../tests/test_ims.py) check identical retransmissions, new initiator SPIs, address filtering and the authentication boundary. `python tools/build_openapi.py --check` passed.
+* With `PYTHONPATH=tests_postgres:tests:.` and separate PostgreSQL 17 test databases, `python -m unittest -v test_vowifi_bank test_slot_restart test_simbank test_physical_sim` passed 57 checks. The [slot tests](../../tests_postgres/test_slot_restart.py) cover adjacent frames, automatic recovery, an interrupted manual restart and occupied slots. The [upgrade test](../../tests_postgres/test_physical_sim.py) checks the schema 84 interruption and the new report window.
+* `python -m unittest -v test_remote_sim_registration test_foundation` passed 44 checks. `python -m unittest -v test_vowifi` passed 83 checks. The [worker test](../../tests_postgres/test_vowifi.py) simulates an unreachable address followed by successful registration on the second address.
+* `npm ci --prefer-offline --no-audit --no-fund`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed. These checks use a DOM simulator.
+* `uv build --wheel` passed. The packaged migration and changed Python modules match the source files.
+
+Check a free SMBT32 slot and the operator path after deployment. The local peers cannot establish why the bank delayed a response or why the ePDG did not answer. No live gateway, SIM Bank, VPS or operator test ran.
+
 ## Restore packet data after a SoftSIM reconnect
 
 SIM-04, SIM-06, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02.

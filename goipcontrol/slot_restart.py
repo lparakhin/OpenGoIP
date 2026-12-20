@@ -81,7 +81,7 @@ def next_reset(relay):
             "WHERE j.kind='slot.restart' AND j.status='queued' AND p.execution_mode='sim_native' "
             "ORDER BY j._row_order LIMIT 1"
         ).fetchone()
-    if not item or not (lease := relay.queue.claim(relay.worker, 45, job_id=item['id'], mode='sim_native')):
+    if not item or not (lease := relay.queue.claim(relay.worker, 60, job_id=item['id'], mode='sim_native')):
         return None
     with relay.connect(relay.settings) as db, db.write_transaction():
         jobs.active_attempt(db, lease, ('claimed',))

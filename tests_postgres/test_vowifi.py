@@ -456,8 +456,27 @@ class Lines(SimFixture):
             self.assertEqual(job['card']['confirmed_length'], 3)
             return job
 
+    def test_bank_reset_timeout_is_visible_in_the_log_before_dns(self):
+        job = self.live_bank_job()
+        chip = Mock()
+        chip.reset.side_effect = worker.BankTimeout('SIM Bank reset (ATR) timed out. TCP acknowledged the request.')
+        with patch.object(worker, 'Access') as access:
+            worker.run(self.settings, job, None, lambda card: chip)
+        access.assert_not_called()
+        chip.reset.assert_called_once()
+        chip.transmit.assert_not_called()
+        chip.close.assert_called_once()
+        page = self.log()
+        self.assertEqual(page['state'], 'failed')
+        self.assertIn('TCP acknowledged', page['reason'])
+        self.assertIn('TCP acknowledged', page['items'][-1]['detail'])
+        self.assertIn('Timeout', self.download())
+
     def test_live_imsi_drives_the_profile_without_rewriting_the_assignment(self):
         job = self.live_bank_job()
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute("SELECT iccid FROM simbank_native_slots WHERE slot_id=?",
+                                         (job['card']['slot_id'],)).fetchone()['iccid'])
         network = Network(self)
 
         def reply(vector):
@@ -493,6 +512,9 @@ class Lines(SimFixture):
             self.assertNotIn(number, output)
         with Connection(self.settings) as db:
             self.assertEqual(registration_card(db, job['sim_id']), job['card'])
+            slot = db.execute("SELECT iccid,imsi,identity_read FROM simbank_native_slots WHERE slot_id=?",
+                              (job['card']['slot_id'],)).fetchone()
+            self.assertEqual(slot, dict(iccid=PROFILE.iccid, imsi=job['card']['imsi'], identity_read='confirmed'))
             evidence = db.execute('SELECT imsi,iccid,last_source FROM physical_sim_imsis WHERE sim_id=?',
                                   (job['sim_id'],)).fetchall()
             self.assertEqual(evidence, [dict(imsi=PROFILE.imsi, iccid=PROFILE.iccid, last_source='usim')])
@@ -1986,6 +2008,29 @@ class Lines(SimFixture):
                 current = worker.save_profile(other, PROFILE.host, variant)
                 worker.forget_profile(db, PROFILE.host, old)
                 self.assertEqual(worker.saved_profile(db, PROFILE.host), current)
+
+    def test_unreachable_initial_address_uses_fresh_sa_before_authentication(self):
+        session = self.start()
+        network = Network(self)
+        first = network.remote
+        network.next_endpoint = Mock(side_effect=lambda: setattr(network, 'remote', ('192.0.2.3', 500)))
+        request = network.request
+        probes = []
+
+        def drop_first(raw):
+            if ike.header(raw)[1] == ike.INIT:
+                probes.append(raw[:8])
+                if network.remote == first:
+                    raise worker.InitUnreachable('No response.')
+            return request(raw)
+
+        network.request = drop_first
+        with patch.object(worker.Registration, 'maintain', return_value=False) as maintain:
+            self.simulate(session, network)
+        network.next_endpoint.assert_called_once()
+        self.assertNotEqual(probes[0], probes[1])
+        maintain.assert_called_once()
+        self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE'])
 
     def test_auto_does_not_change_profile_on_timeout(self):
         session = self.start()

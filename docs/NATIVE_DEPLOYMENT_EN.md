@@ -175,7 +175,9 @@ Select **Open** to see the last valid answer to reset (ATR), the source and the 
 
 Read **Card identification** in the slot list. A missing identifier stays blank. **Last USIM read** gives the time when the [VoWiFi worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) read EF_IMSI directly from a card with the same ICCID. This value must be at least as recent as the current slot report and identify one card in the group. A reported IMSI takes priority.
 
-If the status stays at **Read interrupted**, check that no line uses the slot. Select **Restart** for that slot to reset and read its card once. A network reconnect alone cannot repeat an interrupted command. A new card initialization starts a new 30-second wait for the bank reports.
+With schema 85, an interrupted automatic read can start one new identification cycle after a new TCP connection. The listener waits 30 seconds for the bank reports. It skips assigned slots and slots that have both identifiers. It checks free slots in sequence. Allow extra time if several slots reconnect together.
+
+If **Read interrupted** persists, open **Device connections**. Check for a reset timeout or a card response timeout. A TCP acknowledgment confirms delivery to the bank TCP stack only. Check the slot and the card before you select **Restart**. The server does not automatically repeat a manual restart.
 
 On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send these reports before A1 or after the server replies to A1. An A1 keepalive does not contain card identifiers. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device)
 
@@ -316,6 +318,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
+
+Schema 85 adds a per-slot limit for [recovery after an interrupted read](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot). The migration preserves assignments and sends no card commands. The listener waits for a new slot connection before it can recover an interrupted read.
 
 Schema 84 enables [one recovery check after CME error 148](GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148). Only new confirmed rejections can start the wait. The upgrade keeps each SIM assignment's activation and roaming preferences. Automatic activation can incur operator charges.
 

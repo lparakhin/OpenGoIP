@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 85 permits one new [free-slot identification cycle](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot) after a TCP reconnect and a 30-second wait for reports. The [IMS worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) reports SIM Bank timeouts and can try another public ePDG address if the first exchange receives no response. Local checks use simulated peers. Hardware and operator acceptance remain open.
+
 Schema 84 restores registration checks after a confirmed SoftSIM reconnect without a reset. A [confirmed GPRS failure](GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148) can permit one extra IPv4 activation after two attachment reports. Verification with a physical gateway and the operator remains open.
 
 Schema 83 shows [current SIM Bank reports](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) on the slot, card, summary and Telegram views. A partial report leaves the other identifier blank until the bank or a direct read confirms it. Confirmed SoftSIM assignments resume without an automatic modem restart. The line dialog distinguishes a new attachment report from the previous PDP check. Hardware acceptance remains open.

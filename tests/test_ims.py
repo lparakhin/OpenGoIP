@@ -882,6 +882,57 @@ class NativeTests(unittest.TestCase):
         self.assertIn('No matching ePDG response', trace.events[-1]['detail'])
         self.assertNotIn('private data', str(trace.events))
 
+    def test_initial_timeout_uses_identical_retransmissions_and_another_public_address(self):
+        from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
+        from unittest.mock import Mock
+        import socket
+
+        sockets = [Mock(), Mock()]
+        endpoints = ['127.0.0.1', '192.0.0.9', '192.0.0.9', '10.0.0.1', '224.1.1.1', '192.0.0.10']
+        addresses = [(socket.AF_INET, socket.SOCK_DGRAM, 17, '', (ip, 500)) for ip in endpoints]
+        for sock in sockets:
+            sock.getsockname.return_value = ('192.0.2.1', 34567)
+        trace = Trace(1)
+        with patch.object(socket, 'getaddrinfo', return_value=addresses), patch.object(
+                socket, 'socket', side_effect=sockets), Access(PROFILE.host, lambda _: None, trace) as link:
+            with patch.object(link, 'datagram', return_value=None) as incoming, patch(
+                    'goipcore.ims.access.monotonic', return_value=100):
+                for index, sock in enumerate(sockets):
+                    with self.assertRaises(InitUnreachable):
+                        ike.Ike(link, trace).initialize()
+                    packets = [c.args[0] for c in sock.send.call_args_list]
+                    self.assertEqual(len(packets), 3)
+                    self.assertEqual(len(set(packets)), 1)
+                    self.assertEqual([c.args[0] for c in incoming.call_args_list], [101, 102, 104])
+                    incoming.reset_mock()
+                    if not index:
+                        first = packets[0]
+                        link.next_endpoint()
+                        sock.close.assert_called_once()
+                    else:
+                        self.assertNotEqual(first[:8], packets[0][:8])
+                with self.assertRaises(NetworkUnavailable):
+                    link.next_endpoint()
+        self.assertEqual([s.connect.call_args.args[0] for s in sockets], [('192.0.0.9', 500), ('192.0.0.10', 500)])
+        self.assertIn('ePDG address 2/2', str(trace.events))
+
+    def test_one_lost_init_packet_does_not_repeat_authentication(self):
+        from goipcore.ims.access import Access, NetworkUnavailable
+        from unittest.mock import Mock
+
+        link = Access(PROFILE.host, lambda _: None)
+        link.sock = Mock()
+        initial = ike.message(bytes(16), ike.INIT, 8, 0, [ike.notify(16430)])
+        answer = ike.message(bytes(16), ike.INIT, 32, 0, [ike.notify(16430)])
+        link.datagram = Mock(side_effect=[None, answer, None])
+        self.assertEqual(link.request(initial), answer)
+        self.assertEqual(link.sock.send.call_count, 2)
+        auth = ike.message(bytes(16), ike.IKE_AUTH, 8, 1, [ike.notify(16430)])
+        link.marker = bytes(4)
+        with self.assertRaises(NetworkUnavailable):
+            link.request(auth)
+        self.assertEqual(link.sock.send.call_count, 3)
+
     def test_udp_encapsulation_and_destination(self):
         from goipcore.ims.access import Access
         from socket import AF_INET, SOCK_DGRAM

@@ -1,5 +1,9 @@
 # Development progress
 
+## Recover an idle SIM Bank slot and reach the home ePDG
+
+SIM-04, SIM-06, SIM-07, INV-01, SSIM-07, UI-02 and COMP-P0-03/04. [Schema 85](../goipcontrol/migrations/085_slot_read_recovery.sql) limits recovery after an interrupted read to one fresh cycle on a new connection. [SIM Bank diagnostics](VOWIFI_EN.md#check-the-sim-identity-before-dns) distinguish reset and file response timeouts. The [IMS transport](../goipcore/ims/access.py) retransmits IKE_SA_INIT and checks the next address before authentication. The [stage report](stage_reports/15_RESULT_EN.md#recover-an-idle-sim-bank-slot-and-reach-the-home-epdg) records the two field traces, step18 source locations, local test commands and results. The cause of the delayed card responses and the UDP timeout remains open.
+
 ## Restore packet data after a SoftSIM reconnect
 
 SIM-04, SIM-06, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02. The [gateway report](../goipcontrol/gateway_sim.py) can confirm a previously successful SoftSIM assignment after a reconnect without a reset. [Schema 84](../goipcontrol/migrations/084_pdp_recovery.sql) tracks [one recovery check](GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148) after a confirmed activation rejection and detach. The [stage report](stage_reports/15_RESULT_EN.md#restore-packet-data-after-a-softsim-reconnect) records the field evidence, test commands and results. Local Python, PostgreSQL and Chromium tests cover matching SIM reports, the upgrade, the recovery limit and manual cancellation. The modem's reason for error 148 and field verification remain open.

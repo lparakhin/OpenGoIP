@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import suppress
+from unittest.mock import patch
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -134,9 +135,17 @@ class SlotRestarts(PostgresCase):
                          (102, wire.MODULE, 0, command))
         writer.write(self.packet(102, 0, bytes.fromhex(response)))
 
-    async def identity_exchange(self, *, locked=False):
+    async def identity_exchange(self, *, locked=False, report=None):
         await self.read_reset()
-        self.peers[102][1].write(self.packet(102, 0, ATR))
+        answer = self.packet(102, 0, ATR)
+        if report:
+            frame = wire.SignedFrame.build(102, 76, wire.BANK, 103, PASSWORD.encode(), b'250011234567890')
+            if report == 'after_atr':
+                answer += self.encode(frame.encode())
+            else:
+                self.peers[102][1].write(self.encode(frame.encode()))
+                await self.echo(102)
+        self.peers[102][1].write(answer)
         for request, response in (
             ('00a4000c02', 'a4'), ('3f00', '9000'),
             ('00a4000402', 'a4'), ('2fe2', '6105'), ('00c0000005', 'c0620380010a9000'),
@@ -163,7 +172,7 @@ class SlotRestarts(PostgresCase):
         self.due()
         self.assertIn(self.slot, slot_identity.pending(self.relay))
         task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
-        await self.identity_exchange()
+        await self.identity_exchange(report='after_atr')
         await asyncio.wait_for(task, 4)
         slot = self.admin.get(self.path.removesuffix('restart') + 'card').json()
         self.assertEqual((slot['iccid'], slot['imsi']), ('8901234567890123456', '250011234567890'))
@@ -178,6 +187,38 @@ class SlotRestarts(PostgresCase):
 
     def test_skip_complete_reports_and_reserved_goip_slot(self):
         self.exercise('tcp', self.reserved)
+
+    def test_first_imsi_arrives_while_reading_an_unidentified_slot(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET slot_id=NULL WHERE id='sample'")
+        self.exercise('tcp', self.first_report)
+
+    async def first_report(self):
+        self.due()
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.identity_exchange(report='before_atr')
+        await asyncio.wait_for(task, 4)
+        slot = self.admin.get(self.path.removesuffix('/restart')).json()
+        self.assertEqual((slot['identity_read'], slot['iccid'], slot['imsi']),
+                         ('confirmed', '8901234567890123456', '250011234567890'))
+
+    def test_missing_reset_answer_records_why_the_server_closed_the_slot(self):
+        self.exercise('tcp', self.lost_reset)
+
+    async def lost_reset(self):
+        self.due()
+        with patch('goipcontrol.vowifi_bank.RESPONSE_SECONDS', 0.3):
+            task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+            await self.read_reset()
+            await asyncio.wait_for(task, 4)
+        self.assertEqual(await asyncio.wait_for(self.peers[102][0].read(), 4), b'')
+        # EOF can reach the peer before the disconnect transaction commits.
+        async with asyncio.timeout(4):
+            with Connection(self.settings) as db:
+                while not (events := db.execute("SELECT reason FROM device_connections "
+                                                "WHERE wire_id=102 AND result='closed'").fetchall()):
+                    await asyncio.sleep(0.02)
+        self.assertEqual(events, [dict(reason='bank_slot_reset_timeout')])
 
     async def reserved(self):
         with Connection(self.settings) as db:
@@ -229,7 +270,7 @@ class SlotRestarts(PostgresCase):
         self.assertEqual((slot['slot_atr_source'], slot['imsi']), ('slot_restart', '250011234567890'))
         await self.echo(102)
 
-    def test_no_repeat_on_pin_error_or_interrupted_reset(self):
+    def test_no_repeat_on_pin_error_and_only_one_new_cycle_after_interruption(self):
         self.exercise('tcp_rc4', self.locked)
         self.exercise('tcp', self.interrupted)
 
@@ -246,6 +287,35 @@ class SlotRestarts(PostgresCase):
         self.assertNotIn(self.slot, slot_identity.pending(self.relay))
         await self.echo(102)
 
+    async def reconnect(self, *, power=False):
+        old_reader, old_writer = self.peers[102]
+        old_writer.close()
+        await old_writer.wait_closed()
+        await asyncio.wait_for(old_reader.read(), 4)
+        reader, writer = await asyncio.open_connection(*self.address)
+        self.peers[102] = reader, writer
+        writer.write((self.packet(102, 93) if power else b'') + self.packet(102))
+        reply = wire.ControlFrame(102, 92).encode() + self.packet(102)
+        self.assertEqual(await asyncio.wait_for(reader.readexactly(len(reply)), 4), reply)
+
+    def test_interrupted_manual_restart_cannot_schedule_another_reset(self):
+        self.exercise('tcp', self.interrupted_manual)
+
+    async def interrupted_manual(self):
+        response = self.admin.post(self.path, json={'confirm': True, 'read_identifiers': True},
+                                   headers={**self.headers, 'Idempotency-Key': uuid4().hex})
+        self.assertEqual(response.status_code, 202, response.text)
+        task = asyncio.create_task(slot_restart.reset(self.relay, *slot_restart.next_reset(self.relay)))
+        await self.read_reset()
+        self.peers[102][1].write(self.packet(102, 0, b'\x00\x00'))
+        await asyncio.wait_for(task, 4)
+        self.check(response.json()['job_id'], 'unknown')
+        await self.reconnect()
+        self.due()
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        await slot_identity.discover(self.relay, self.slot)
+        await self.echo(102)
+
     async def interrupted(self):
         self.due()
         task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
@@ -257,16 +327,19 @@ class SlotRestarts(PostgresCase):
         with Connection(self.settings) as db:
             record = db.execute("SELECT identity_read FROM simbank_native_slots WHERE slot_id=?", (self.slot,)).fetchone()
             self.assertEqual(record['identity_read'], 'interrupted')
-        # A fresh socket with no A76/A77 must not replay a reset of unknown outcome.
-        old_reader, old_writer = self.peers[102]
-        old_writer.close()
-        await old_writer.wait_closed()
-        await asyncio.wait_for(old_reader.read(), 4)
-        reader, writer = await asyncio.open_connection(*self.address)
-        self.peers[102] = reader, writer
-        writer.write(self.packet(102))
-        reply = wire.ControlFrame(102, 92).encode() + self.packet(102)
-        self.assertEqual(await asyncio.wait_for(reader.readexactly(len(reply)), 4), reply)
+
+        # Only a new socket and another full report window allow recovery.
+        self.due()
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        await self.reconnect()
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        self.due()
+        self.assertIn(self.slot, slot_identity.pending(self.relay))
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.read_reset()
+        self.peers[102][1].write(self.packet(102, 0, b'\x00\x00'))
+        await asyncio.wait_for(task, 4)
+        await self.reconnect()
         self.due()
         self.assertNotIn(self.slot, slot_identity.pending(self.relay))
         await slot_identity.discover(self.relay, self.slot)
@@ -274,18 +347,12 @@ class SlotRestarts(PostgresCase):
 
         # A93 can precede A1 on the replacement connection. This is a new
         # card cycle, even though the previous exchange was interrupted.
-        writer.close()
-        await writer.wait_closed()
-        await asyncio.wait_for(reader.read(), 4)
-        reader, writer = await asyncio.open_connection(*self.address)
-        self.peers[102] = reader, writer
-        writer.write(self.packet(102, 93) + self.packet(102))
-        self.assertEqual(await asyncio.wait_for(reader.readexactly(len(reply)), 4), reply)
+        await self.reconnect(power=True)
         self.assertNotIn(self.slot, slot_identity.pending(self.relay))
         self.due()
         self.assertIn(self.slot, slot_identity.pending(self.relay))
         task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
-        await self.identity_exchange()
+        await self.identity_exchange(report='before_atr')
         await asyncio.wait_for(task, 4)
         self.assertNotIn(self.slot, slot_identity.pending(self.relay))
         slot = self.admin.get(self.path.removesuffix('/restart')).json()

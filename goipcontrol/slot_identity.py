@@ -12,7 +12,7 @@ from goipcore.sim_identity import ICCID, IMSI, identity
 
 from . import jobs, native_simbank, simbank_observations, slot_restart
 from .native_sim_relay import BANK_TCP_IDLE_SECONDS
-from .vowifi_bank import Slot
+from .vowifi_bank import BankTimeout, Slot
 from .vowifi_cards import CardChannel, Interrupted, Unavailable
 
 
@@ -53,12 +53,26 @@ def candidate(relay, slot):
             return None
 
 
-def current(db, card, job_id, *, reading=False):
+def current(db, card, job_id, *, reading=False, iccid=None, imsi=None):
     try:
         now = slot_restart.endpoint(db, card['slot_id'], exclude=job_id, reading=reading)
     except jobs.QueueError:
         return False
-    return all(card[k] == value for k, value in now.items()) and (bool(job_id) or not now['ims_line'])
+    if not job_id and now['ims_line']:
+        return False
+    expected = {key: card[key] for key in now}
+    if reading and now['observation'] == now['native_observation']:
+        # A50 can elicit A76/A77 during the file read. Accept repeated
+        # values or independently verified new identifiers on this socket.
+        # A11, A93 and replacements also invalidate the claim in finish().
+        for key in ('observation', 'native_observation'):
+            expected[key] = now[key]
+        for key, value in (('imsi', imsi), ('iccid', iccid)):
+            if not card[key] and value and now[key] == value:
+                expected[key] = value
+                if not job_id and not card['sim_id'] and now['source_id'] == card['device_id']:
+                    expected.update(sim_id=now['sim_id'], source_id=now['source_id'])
+    return expected == now
 
 
 def begin(relay, card, job_id):
@@ -70,8 +84,9 @@ def begin(relay, card, job_id):
             return None
         row = db.execute(
             "UPDATE simbank_native_slots SET identity_read='reading',identity_read_at=clock_timestamp(),"
-            "identity_note='Reading ICCID and IMSI from the card.' WHERE slot_id=? AND connection_id=? "
-            "RETURNING identity_read_at", (card['slot_id'], card['connection_id']),
+            "identity_note='Reading ICCID and IMSI from the card.',identity_recovery_used=identity_recovery_used OR ? "
+            "WHERE slot_id=? AND connection_id=? "
+            "RETURNING identity_read_at", (bool(job_id), card['slot_id'], card['connection_id']),
         ).fetchone()
         return row['identity_read_at']
 
@@ -102,7 +117,7 @@ def read_files(reader, deadline):
 def finish(relay, card, job_id, stamp, state, note, atr, at, iccid, imsi):
     slot, connection = card['slot_id'], card['connection_id']
     with relay.connect(relay.settings) as db, db.write_transaction():
-        if not current(db, card, job_id, reading=True):
+        if not current(db, card, job_id, reading=True, iccid=iccid, imsi=imsi):
             state, note, atr, iccid, imsi = 'interrupted', CHANGED, None, None, None
         updated = db.execute(
             "UPDATE simbank_native_slots SET identity_read=?,identity_note=? WHERE slot_id=? AND connection_id=? "
@@ -111,7 +126,7 @@ def finish(relay, card, job_id, stamp, state, note, atr, at, iccid, imsi):
         if not updated.rowcount:
             return 'unknown', CHANGED
         if iccid:
-            db.execute("UPDATE simbank_native_slots SET iccid=?,imsi=?,startup_atr=NULL,"
+            db.execute("UPDATE simbank_native_slots SET iccid=?,imsi=?,startup_atr=NULL,identity_recovery_used=FALSE,"
                        "observed_at=clock_timestamp() WHERE slot_id=?", (iccid, imsi, slot))
             simbank_observations.reconcile_card(db, slot, source='usim')
         if atr:
@@ -138,11 +153,13 @@ async def identify(reader, *, job_id=''):
         # Give the file reads their own budget after the bank finishes A50.
         stage = 'file selection or read'
         iccid, imsi, note = await asyncio.to_thread(read_files, reader, monotonic() + 22)
-        if not reader.valid():
-            raise Interrupted()
+        await reader.wait_for_report()
         state = 'confirmed' if imsi else 'failed'
     except ProtocolError as error:
         state, note = 'failed', str(error)
+    except BankTimeout as error:
+        iccid = imsi = None
+        state, note = 'interrupted', str(error)
     except (TimeoutError, Interrupted, ValueError, OSError):
         iccid = imsi = None
         state = 'interrupted'
