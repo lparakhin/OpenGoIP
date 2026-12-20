@@ -835,10 +835,16 @@ try {
   radioState.gateway_report=priorGateway;
   packetDetached=false;
   missingPdpTypes=true;
-  Object.assign(radioState.pdp_defaults,{enabled:true,roaming:true,started_at:'2026-01-17T10:00:00Z',
-    reason:'Packet service unconfirmed (CGREG 2, CGATT 1).'});
+  Object.assign(radioState.pdp_defaults,{enabled:true,roaming:true,recovery_pending:true,started_at:'2026-01-17T10:00:00Z',
+    reason:'The modem rejected AT+CGACT. +CME ERROR 148. Unspecified GPRS error.'});
+  await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
+  await pdp.getByText(/CME 148.*two GPRS attachment reports.*try activation once/).waitFor();
+  await pdp.scrollIntoViewIfNeeded();
+  await capture('pdp-recovery');
+  Object.assign(radioState.pdp_defaults,{recovery_pending:false,reason:'Packet service unconfirmed (CGREG 2, CGATT 1).'});
   await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
   await pdp.getByText(/Last automatic check · 17\/01, 13:00:00 · Packet service unconfirmed/).waitFor();
+  await pdp.getByText(/Recovery after CME 148/).waitFor({state:'hidden'});
   await pdp.locator('[data-pdp-status]').filter({hasText:/Modem · 17\/01, 13:00:\d\d/}).waitFor();
   await pdp.getByText(/expected 15, received 16/).waitFor();
   await pdp.getByText(/APN editing is unavailable/).waitFor();

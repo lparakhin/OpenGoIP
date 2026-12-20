@@ -180,7 +180,8 @@ def registration(values):
 class Exchange:
     """Verify packet service and context changes without repeating a write."""
 
-    def __init__(self, request, previous=None, *, automatic=False, roaming=False, detached=False, m26=False):
+    def __init__(self, request, previous=None, *, automatic=False, roaming=False, detached=False, m26=False,
+                 recovery_apn=None):
         if issue := validate(request):
             raise ValueError(issue)
         self.request = request
@@ -188,6 +189,8 @@ class Exchange:
         self.automatic = automatic
         self.roaming = roaming
         self.m26 = m26
+        self.recovery_apn = recovery_apn
+        self.rejected_apn = None
         self.context_errors = set()
         self.recheck = None
         self.created = False
@@ -239,11 +242,12 @@ class Exchange:
             fresh = Exchange({'target': 'pdp', 'action': 'read'}, roaming=self.roaming, m26=self.m26)
             fresh.verify = self
             fresh.rejection = self.rejection
+            fresh.rejected_apn = self.rejected_apn
         else:
             # A preflight interruption cannot authorize a change. Check the
             # original snapshot and the modem again, including roaming policy.
             fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming,
-                             detached=self.check_attach_first, m26=self.m26)
+                             detached=self.check_attach_first, m26=self.m26, recovery_apn=self.recovery_apn)
         fresh.recovered = True
         fresh.report['transport_note'] = ' '.join(filter(None, (
             self.report.get('transport_note'), reason, 'Requested a new session to check the settings.')))
@@ -339,7 +343,8 @@ class Exchange:
             return 'failed', 'The network denied packet registration.' + suffix
         if self.automatic and stat == 5 and not self.roaming:
             return 'failed', 'Automatic IPv4 activation while roaming is off.'
-        if self.automatic and attached is False and stat in (0, 1, 5) and self.write is None:
+        if (self.automatic and attached is False and stat in (0, 1, 5) and self.write is None
+                and self.recovery_apn is None):
             self.write = ATTACH_GPRS
             self.commands.append(self.write)
             return None
@@ -397,6 +402,8 @@ class Exchange:
             self.commands.extend(f"{ADDRESS_QUERY}{c['cid']}" for c in self.report['contexts']
                                  if c['active'] and c['pdp_type'] in TYPES)
             return None if self.commands else self.finish()
+        if self.recovery_apn is not None and identity(item) != ('IP', self.recovery_apn):
+            return 'failed', 'Context 1 changed after the GPRS error. No PDP activation was sent.'
         if item and item['pdp_type'] != 'IP':
             return 'failed', 'Context 1 has a different PDP type.'
         if not item and self.report['contexts']:
@@ -530,6 +537,8 @@ class Exchange:
                     # snapshot. Do not copy APN values into job reasons.
                     cid = 1 if self.automatic else self.request['cid']
                     item = context(self.report, cid)
+                    if code and number == 148 and cid == 1 and item and item['pdp_type'] == 'IP':
+                        self.rejected_apn = item['apn']
                     self.rejection += f' Before activation · {self.service_detail()}.'
                     if item and item['apn'] == '':
                         self.rejection += ' The context used the network default APN.'

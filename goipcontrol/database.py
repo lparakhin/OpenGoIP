@@ -102,6 +102,7 @@ MIGRATIONS = (
     Migration(81, '081_gateway_call_history.sql'),
     Migration(82, '082_ims_call_history.sql'),
     Migration(83, '083_current_slot_reports.sql'),
+    Migration(84, '084_pdp_recovery.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

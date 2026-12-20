@@ -1,4 +1,4 @@
-"""One CS check and one eligible PDP session per registration on idle SMS endpoints."""
+"""Registration checks and bounded PDP recovery on idle SMS endpoints."""
 
 import json
 
@@ -30,7 +30,9 @@ def due(db, admissions):
         'OR (b.id IS NOT NULL AND (r.binding_id,r.binding_generation) IS DISTINCT FROM (b.id,b.generation))) AS creg_due,'
         '(b.id IS NOT NULL AND COALESCE(v.enabled,TRUE) AND '
         '(v.started_at IS NULL OR v.epoch<>s.epoch OR v.started_at<g.registration_since OR n.card_at>v.started_at)) '
-        'AS pdp_due,COALESCE(v.roaming,FALSE) AS allow_roaming, r.started_at AS checked_at '
+        'AS pdp_due,COALESCE(v.roaming,FALSE) AS allow_roaming, r.started_at AS checked_at,'
+        'CASE WHEN v.enabled AND v.epoch=s.epoch AND v.profile_id=a.profile_id AND g.packet_attached '
+        "AND g.observed_at>=v.attached_since+interval '60 seconds' THEN v.recovery_apn END AS recovery_apn "
         f'FROM ({idle}) a JOIN gateway_sim_observations g ON g.line_id=a.line_id AND a.generation=g.generation '
         'JOIN sms_lab_sessions s ON s.line_id=a.line_id AND s.retired_at IS NULL '
         "LEFT JOIN bindings b ON b.line_id=a.line_id AND b.desired_state='bound' "
@@ -41,7 +43,7 @@ def due(db, admissions):
         'AND s.network_valid_until>clock_timestamp() '
         'AND (r.lease_until IS NULL OR r.lease_until<=clock_timestamp()) '
         'AND NOT EXISTS (SELECT 1 FROM line_pdp_defaults x WHERE x.line_id=a.line_id AND x.lease_until>clock_timestamp()) '
-        ') candidates WHERE creg_due OR pdp_due ORDER BY checked_at NULLS FIRST,line_id'
+        ') candidates WHERE creg_due OR pdp_due OR recovery_apn IS NOT NULL ORDER BY checked_at NULLS FIRST,line_id'
     ).fetchall()
     if not entries:
         return
@@ -50,7 +52,8 @@ def due(db, admissions):
         report = reports[entry['line_id']]
         if entry['creg_due'] and registered(report) and not report['line_creg']:
             yield entry, report, False
-        elif entry['pdp_due'] and pdp_defaults.admitted(report, entry['allow_roaming']):
+        elif ((entry['pdp_due'] or entry['recovery_apn'] is not None)
+              and pdp_defaults.admitted(report, entry['allow_roaming'])):
             yield entry, report, True
 
 

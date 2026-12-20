@@ -168,7 +168,7 @@ The portal requests one report when you expand the section. **Refresh** requests
 
 **Auto-activate IPv4 on context 1** is on by default for the current SIM assignment. **Allow automatic activation while roaming** is off by default. Enabling it can incur roaming charges. A new SIM assignment starts with the default preferences. Turning off automatic activation leaves an active connection in place. Switching off context 1 also disables automatic activation. To restore it, select the checkbox again.
 
-The SMS Server waits for an idle G610 or M26 line, a confirmed SIM assignment and a current voice registration result. It starts one automatic check per eligible registration, including the first eligible registration after upgrade. The browser can stay closed. If the gateway reports **Detached**, the server checks `AT+CGATT?` and `AT+CGREG?` before it reads the PDP contexts.
+The SMS Server waits for an idle G610 or M26 line, a confirmed SIM assignment and a current voice registration result. It starts an initial automatic check for each eligible registration. A [confirmed SoftSIM reconnect](REMOTE_SIM_REGISTRATION_EN.md#softsim-reconnect-without-a-reset) can make a pending check eligible. The browser can stay closed. If the gateway reports **Detached**, the server checks `AT+CGATT?` and `AT+CGREG?` before it reads the PDP contexts.
 
 If the modem confirms that it is detached, the server can send `AT+CGATT=1` once. It requires a confirmed home voice registration or permission to roam. A packet status of 0 means no registration and no search in progress. This status permits an attach request. A search, a denial or an unknown status blocks the request. Packet roaming also requires permission. The server never sends `AT+CGATT=0`.
 
@@ -179,6 +179,16 @@ On M26 the automatic check starts with `AT+CGATT?` and `AT+CGREG?` even if the g
 If **GPRS login** shows **Not registered** and **GPRS attach** shows **Detached**, check **Configurations → SIM → GPRS Registration** on the GoIP. On the reviewed GoIP-1 firmware, **Disable** can detach the modem at startup. OpenGoIP does not change this gateway setting. **Registration denied** requires an explicit registration status of 3. A missing context report does not establish a denial or an empty list.
 
 The server leaves any active context alone. It uses context 1 only when the modem supports IPv4. It preserves the configured APN. If two complete reads show no contexts, it defines context 1 with the network default APN and verifies the definition before activation. A different PDP type or a list containing only other context IDs requires manual selection. Check **Last automatic check** for the result. If activation fails, check the APN and use **Refresh** before making a manual change.
+
+#### Recovery after CME error 148
+
+`+CME ERROR 148` means an unspecified GPRS error. It does not identify a faulty APN. An empty APN selects the network default. Compare the attachment and registration results before and after the activation request.
+
+If the modem rejects IPv4 activation on context 1 with code 148, the server reads the packet status and contexts again. Recovery requires a confirmed detach, a complete list of inactive contexts and the original definition of context 1. The line must have automatic activation enabled for this SIM assignment. Roaming requires separate permission.
+
+In **Packet data / GPRS**, a message below **Last automatic check** shows when the server waits for recovery. The gateway must report attachment twice, at least 60 seconds apart, during the same registration. A missing attachment value or a detach starts the wait again. Elapsed time alone cannot start activation.
+
+The server can start one extra check. It verifies the SIM, registration, attachment, permission to roam and context settings again. It can send `AT+CGACT=1,1` once if the original IPv4 context is still inactive and no other context is active. This check cannot request GPRS attachment, create a context or change the APN. A manual PDP change or a change to the activation preferences cancels the pending check. The server does not repeat a command with an unknown result. Check **Recovery after CME 148** for the result.
 
 #### Read and change contexts
 

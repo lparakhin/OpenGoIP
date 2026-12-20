@@ -21,6 +21,7 @@ from goipcontrol import (
 )
 from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
+from goipcontrol.sms_live import NativeSms
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH
 from goipcore import sim_transport as wire
 from goipcore.softsim import ATR as SOFTSIM_ATR
@@ -829,7 +830,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                             ):
                                 await send(0, seq, bytes.fromhex(request))
                                 await data(bytes.fromhex(reply))
-                        gateway_report(17 + revision, imsi, 'LOGIN')
+                        gateway_report(10 if bench else 17 + revision, imsi, 'LOGIN')
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'assigned_card_reported')
                         self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
                         await send(0, 121, bytes.fromhex('a0a40000027f10'))
@@ -899,9 +900,48 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 1).encode())
                             await send(200, 11)
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 201))
+                            # The modem may remain registered without A50 after C91.
+                            self.assertEqual(admin.get(path).json()['observed_state'], 'unknown')
+                            for seq, identity, status, serial in (
+                                (13, imsi, 'LOGIN', None),
+                                (14, imsi, 'LOGIN', '89010000000000000002'),
+                                (15, '270020000000009', 'LOGIN', '89010000000000000001'),
+                                (16, imsi, 'LOGOUT', '89010000000000000001'),
+                            ):
+                                gateway_report(seq, identity, status, reported_iccid=serial)
+                                self.assertNotEqual(admin.get(path).json()['observed_state'], 'bound')
+                            gateway_report(17, imsi, 'LOGIN', reported_iccid='89010000000000000001')
+                            resumed = admin.get(path).json()
+                            self.assertEqual(resumed['gateway_report_phase'], 'after_reconnect')
+                            self.assertEqual((resumed['observed_state'], resumed['registration_state']), ('bound', 'registered'))
+                            with Connection(self.settings) as db:
+                                route = db.execute('SELECT reset_at,card_at FROM native_sim_routes WHERE binding_id=?',
+                                                   (binding['id'],)).fetchone()
+                                self.assertEqual(route, {'reset_at': None, 'card_at': None})
+                            sms = NativeSms(self.settings, WRAPPING_KEY)
+                            peer = ('127.0.0.1', 1234)
+                            sms.receive((f'req:17;id:bench-sms;pass:fixture-bench-sms;imsi:{imsi};'
+                                         'iccid:89010000000000000001;gsm_status:LOGIN;CGATT:Y;').encode(), peer)
+                            sms.check_at = 0
+                            [(probe, _)] = sms.poll()
+                            session = probe.split()[1]
+                            [query] = sms.receive(b'ATSTART ' + session + b' OK', peer)
+                            self.assertEqual(query.split()[2], b'AT+CREG?')
+                            [stop] = sms.receive(b'AT:' + session + b';count:1;id:bench-sms;password:fixture-bench-sms;'
+                                                 b'receive:write:AT+CREG?\r\n+CREG: 0,1\r\nOK', peer)
+                            self.assertEqual(stop.split()[0], b'ATSTOP')
+                            sms.receive(b'STOP ' + session + b' OK', peer)
+                            sms.check_at = 0
+                            [(start, _)] = sms.poll()
+                            self.assertTrue(sms.radio.runs[int(start.split()[1])].pdp.automatic)
                             await send(50, ID)
                             await data(SOFTSIM_ATR)
+                            async with asyncio.timeout(3):
+                                while admin.get(path).json()['remote_sim_path'] != 'softsim_atr_sent':
+                                    await asyncio.sleep(0.02)
+                            gateway_report(18, imsi, 'LOGIN', reported_iccid='89010000000000000001')
                             self.assertEqual(admin.get(path).json()['gateway_report_phase'], 'before_exchange')
+                            self.assertEqual(sms.receive(b'ATSTART ' + start.split()[1] + b' OK', peer), ())
                             await send(0, 12, bytes.fromhex('a0a4000002'))
                             await data(b'\xa4')
                             await send(0, 13, bytes.fromhex('2fe2'))
