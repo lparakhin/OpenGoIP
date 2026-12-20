@@ -100,6 +100,13 @@ def redact(db,user,collection,item):
                 item[field]=item[field].isoformat()
         if user['role']=='viewer':
             item.pop('destination',None)
+    if collection=='gateway_calls':
+        item.pop('session_key',None)
+        for field in ('started_at','connected_at','ended_at','updated_at'):
+            if item.get(field):
+                item[field]=item[field].isoformat()
+        if user['role']=='viewer':
+            item.pop('number',None)
     if collection=='messages':
         if user['role']!='admin' or not item.get('forward_failed'):
             item.pop('forward_failed',None)
@@ -356,7 +363,7 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
     tail=parts[2:]
     scoped = getattr(db,'group_scopes',False)
     if scoped and tail:
-        tail[0] = {'device-profiles':'device_profiles','sim-sources':'sim_sources'}.get(tail[0],tail[0])
+        tail[0] = {'device-profiles':'device_profiles','sim-sources':'sim_sources','gateway-calls':'gateway_calls'}.get(tail[0],tail[0])
     if method=='GET':
         if tail==['dashboard']:
             counts={x:scoped_count(db,user,x) for x in ('devices','lines','sims','bindings','messages','jobs')}

@@ -109,6 +109,8 @@ R: AT lease has TTL, owner, allowlisted operations and exclusive arbitration for
 
 GS total ACK branch lists RECEIVE, REMAIN, STATE, RECORD, EXPIRY, CELLS, CELLINFO, CGATT, BCCH, HANGUP, USSN, DELIVER. This proves ACK recognition, but not the existence of the same body for all events. Not to be confused with `CELLINFO` event with `CELLINFO` registration field or `CELLS`. BCCH/CUR_BST not universal Cell ID. Network data model must contain raw source, modem revision, timestamp, RAT, serving/home PLMN, LAC/TAC, CID/ECI/NCI width, RSSI/RSRP/RSRQ/SINR if available. Missing fields remain unknown.
 
+Call reports on GHSFVT-1.1-68-9: `STATE:<n>;id;password;gsm_remain_state:<STATE>[:num]`, `RECORD:<n>;id;password;dir:<1 incoming|2 outgoing>;num:<caller>`, `EXPIRY:<n>;id;password;exp:<timer value>` and `HANGUP:<n>;id;password;num:<caller>,cause:<text>`. The server stores each report before it sends `<KIND> <n> OK`. A report is call progress evidence only. It does not prove that a call was answered by a person or billed. See [Stage 15](stage_reports/15_RESULT_EN.md#record-gsm-call-reports-from-goip-gateways).
+
 All literals and parser formats GS dispatcher are saved in evidence/gs_sms_dispatcher_literals.json with address and line, and the full dispatcher is saved in C extract.. This is the source for maintenance variants: reboot/module control, disable_sim, set/reset_num, status_flag and others. Operations that change modem/SIM identity, settings or call call, do not automatically turn on only on the presence of keyword. For each tolerance, exact arguments, read-back and capability profile. are required. Total ACK grammar does not replace body specification.
 
 ## 8. Repeats, backpressure and recovery

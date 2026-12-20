@@ -1053,6 +1053,12 @@ operation('get', '/api/v1/calls', 'List native dial tests', read='list', params=
 operation('get', '/api/v1/calls/{id}', 'Get a native dial test')
 operation('post', '/api/v1/calls', 'Queue a native dial test', 'DialTest',
           description='Requires a confirmed registered SIM and a built-in GoIP-1 profile for GHSFVT-1.1-68-2 or GHSFVT-1.1-68-9. The gateway applies the duration.')
+operation('get', '/api/v1/gateway-calls', 'List GSM calls reported by gateways', read='list', params=query,
+          description='Group scope applies. Built from RECORD, STATE, EXPIRY and HANGUP reports on the SMS Server '
+                      'channel. A report shows the GSM side of a call. It does not show that a SIP call reached a server. '
+                      'phase unknown means that the gateway did not report the end of the call. reported_seconds is the '
+                      'duration that the gateway reported. The number is hidden from viewer.')
+operation('get', '/api/v1/gateway-calls/{id}', 'Get a GSM call reported by a gateway')
 paths['/api/v1/calls']['post']['responses']['202'] = {
     'description': 'Queued the dial request',
     'content': {'application/json': {'schema': {'$ref': '#/components/schemas/ObjectResult'}}},

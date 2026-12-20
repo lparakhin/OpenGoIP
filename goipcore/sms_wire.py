@@ -17,6 +17,10 @@ GSM_BASIC = frozenset(
 )
 GSM_EXTENSION = frozenset('\f^{}\\[~]|€')
 NETWORK_REPORTS = ('CELLINFO', 'CGATT', 'BCCH')
+# GSM call reports. GHSFVT-1.1-68-9 ata: RECORD 00032bc8, STATE 00032ab4, EXPIRY 00032c78, HANGUP 00032de4.
+CALL_REPORTS = ('RECORD', 'STATE', 'EXPIRY', 'HANGUP')
+CALL_DIRECTIONS = {1: 'incoming', 2: 'outgoing'}
+GSM_STATE = rb'[A-Z][A-Z_ ]{0,31}'
 
 
 @dataclass(frozen=True)
@@ -113,11 +117,12 @@ def phone(value: str) -> str:
 def parse_event(raw: bytes, profile: Profile) -> Event:
     bounded(raw)
     header, sep, rest = raw.partition(b';')
-    match = re.fullmatch(rb'(req|RECEIVE|DELIVER|USSN|CELLINFO|CGATT|BCCH):(' + SEQUENCE + rb')', header)
+    match = re.fullmatch(
+        rb'(req|RECEIVE|DELIVER|USSN|CELLINFO|CGATT|BCCH|RECORD|STATE|EXPIRY|HANGUP):(' + SEQUENCE + rb')', header)
     if not sep or not match:
         raise ValueError('Unknown event')
     kind, sequence = match[1].decode('ascii'), integer(match[2])
-    if kind in ('req', 'DELIVER', *NETWORK_REPORTS):
+    if kind in ('req', 'DELIVER', *NETWORK_REPORTS, *CALL_REPORTS):
         rest = rest.rstrip(b'\r\n')
     fields = {}
     text = None
@@ -148,6 +153,8 @@ def parse_event(raw: bytes, profile: Profile) -> Event:
         if len(data) != 1:
             raise ValueError('Invalid network report fields')
         metadata[kind] = data[0].decode(profile.wire_encoding)[:256]
+    elif kind in CALL_REPORTS:
+        metadata = call_report(kind, {name: value for name, value in fields.items() if name not in (b'id', key_name)})
     elif kind == 'DELIVER':
         if not {b'sms_no', b'state', b'num'} <= fields.keys():
             raise ValueError('Incomplete delivery report')
@@ -170,6 +177,49 @@ def parse_event(raw: bytes, profile: Profile) -> Event:
     content = sorted((name, value) for name, value in fields.items() if name != key_name)
     digest = hashlib.sha256(repr((content, text)).encode('utf-8')).hexdigest()
     return Event(kind, sequence, wire_id, key, metadata, text, digest)
+
+
+def caller(raw: bytes) -> str | None:
+    """Keep a reported number as text. GSM can report an empty, hidden or alphanumeric caller."""
+    value = raw.decode('ascii', errors='strict').strip()
+    if len(value) > 64 or not value.isprintable():
+        raise ValueError('Invalid call number')
+    return value or None
+
+
+def call_report(kind: str, fields: dict[bytes, bytes]) -> dict[str, str | int | None]:
+    """Decode the body of one call report. Builders: RECORD dir/num, STATE gsm_remain_state, EXPIRY exp, HANGUP num,cause."""
+    if kind == 'RECORD':
+        if fields.keys() != {b'dir', b'num'}:
+            raise ValueError('Invalid call record fields')
+        code = integer(fields[b'dir'])
+        return {'dir': code, 'direction': CALL_DIRECTIONS.get(code, 'unknown'), 'num': caller(fields[b'num'])}
+    if kind == 'EXPIRY':
+        if fields.keys() != {b'exp'}:
+            raise ValueError('Invalid call duration fields')
+        return {'exp': integer(fields[b'exp'])}
+    if kind == 'HANGUP':
+        # The firmware separates num and cause with a comma: num:%s,cause:%s.
+        if fields.keys() != {b'num'}:
+            raise ValueError('Invalid hangup fields')
+        number, marker, cause = fields[b'num'].partition(b',cause:')
+        if not marker:
+            raise ValueError('Missing hangup cause')
+        text = cause.decode('ascii', errors='strict').strip()
+        if len(text) > 128 or not text.isprintable():
+            raise ValueError('Invalid hangup cause')
+        return {'num': caller(number), 'cause': text or None}
+    if len(fields) != 1:
+        raise ValueError('Invalid state report fields')
+    (name, value), = fields.items()
+    if not re.fullmatch(rb'[a-z_]{1,32}', name):
+        raise ValueError('Invalid state field')
+    if name != b'gsm_remain_state':
+        return {'field': name.decode('ascii'), 'value': caller(value)}
+    state, _, number = value.partition(b':')
+    if not re.fullmatch(GSM_STATE, state):
+        raise ValueError('Invalid GSM call state')
+    return {'field': 'gsm_remain_state', 'state': state.decode('ascii'), 'num': caller(number)}
 
 
 def acknowledge(event: Event) -> bytes:

@@ -2385,3 +2385,36 @@ SIM-04, SIM-06, SIM-07 and SSIM-07. Two field attempts ended during the initial 
 `PYTHONPATH=tests_postgres:. python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_native_remote_web.NativeRemoteWebTests.test_read_simbank_over_native_socket_updates_scoped_slots test_remote_sim_registration.RemoteSimRegistrationTests.test_simbank_discovery_fences_sources_removal_and_duplicates` passed 71 tests on PostgreSQL 17. `npm run test:browser` passed in Chromium. The [browser checks](../../tools/test_noc_browser.mjs) cover a failure without events, TXT download, paging and a slot with only an IMSI in its report.
 
 No schema change is necessary. No live SIM Bank, operator or VPS participated. The cause of the original identifier discrepancy requires a new trace.
+
+## Record GSM call reports from GoIP gateways
+
+ACT-11, UI-02 and COMP-P0-03/04. Before this stage, the server did not acknowledge `RECORD`, `STATE`, `EXPIRY` and `HANGUP` from the GoIP SMS-server client. The gateway retransmitted them and the call information was lost. This stage stores the reports and builds a read-only call log. It does not add SIP, RTP or media handling. Those items stay in phase 2 (rule 25 in AGENTS.md).
+
+Evidence (GHSFVT-1.1-68-9, `ata`; locate the files through [research/INDEX_EN.md](../../research/INDEX_EN.md)):
+
+| Report | Builder | Format | Caller |
+|---|---|---|---|
+| `STATE` | FUN_00032ab4 | `STATE:%d;id:%s;password:%s;gsm_remain_state:<STATE>[:num]` | GSM state machine. States: INCOMING, DIALING, ALERTING, CONNECTED, ACTIVE, IDLE, CLINE FAIL |
+| `RECORD` | FUN_00032bc8 | `RECORD:%d;id:%s;password:%s;dir:%d;num:%s` | 0001efe8 sends `dir:1` (incoming), 000282f0 sends `dir:2` (outgoing) |
+| `EXPIRY` | FUN_00032c78 | `EXPIRY:%d;id:%s;password:%s;exp:%d` | call timer at the end of a call |
+| `HANGUP` | FUN_00032de4 | `HANGUP:%d;id:%s;password:%s;num:%s,cause:%s` | the cause follows a comma, not a semicolon |
+
+The ACK parser FUN_00036978 (`%64s %d %64s`) accepts `RECORD n OK`, `STATE n OK`, `EXPIRY n OK` and `HANGUP n OK`. The original goipcron `do_record` sends the same replies.
+
+* The [wire parser](../../goipcore/sms_wire.py) validates each body. `RECORD` requires `dir` and `num`. `STATE` requires exactly one field. `HANGUP` requires `,cause:`. A malformed body gets no ACK, so the gateway repeats it.
+* [Schema 79](../../goipcontrol/migrations/079_gateway_calls.sql) adds `gateway_calls` and `gateway_call_events`. The [call journal](../../goipcontrol/gateway_calls.py) saves each report before the ACK. The same report body within 10 minutes is a retransmission. The gateway restarts its sequence counter, so a different body with a known sequence number is stored as a collision and does not change the call. Reports update `phase` (ringing, dialing, alerting, connected, ended, unknown), `connected_at`, `ended_at`, `reported_seconds` and `hangup_cause`. A new call on the same line marks an open call `unknown`; the server does not assume that it ended.
+* The production [gateway listener](../../goipcontrol/gateway_listener.py) and the [lab ledger](../../goipcontrol/sms_lab.py) both accept the reports. The session key separates credential generations and lab epochs.
+* `GET /api/v1/gateway-calls` and `/{id}` are read-only and use the line scope. Viewers do not see the number. The [Calls page](../../portal/app.js) shows the gateway call log below the dial tests.
+
+Commands and results:
+
+| Command | Result |
+|---|---|
+| `python3 tools/check_dev.py` | passed |
+| `uv run python -m unittest tests.test_sms_wire` | 5 tests passed |
+| `PYTHONPATH=tests_postgres uv run python -m unittest test_gateway_registration test_sms_worker` | passed on PostgreSQL 16 |
+| `uv run python -m unittest discover -s tests_postgres` | 420 tests passed on PostgreSQL 16 |
+| `python3 tools/build_openapi.py --check` | passed |
+| `npm ci`, `npm run check:portal`, `npm run test:ui` | passed |
+
+Remaining gaps: no gateway took part. Real report timing, `EXPIRY` units and the `CLINE FAIL` sequence need a lab capture with an authorized profile. Other GoIP firmware may use other bodies. Answering calls through SIP is not part of this stage.

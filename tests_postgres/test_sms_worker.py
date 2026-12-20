@@ -124,6 +124,30 @@ class SmsWorkerTests(PostgresCase):
             self.assertEqual(len(self.fetch('SELECT * FROM sms_lab_outbox')), 3)
         asyncio.run(exercise())
 
+    def test_call_reports_are_saved_before_ack_and_a_collision_does_not_change_the_call(self):
+        async def exercise():
+            worker = self.worker()
+            await self.register(worker)
+            record = self.event(b'RECORD', -2, b'dir:2;num:+12025550123')
+            self.assertEqual(await self.send(worker, record), (b'RECORD -2 OK',))
+            self.assertEqual(await self.send(worker, record), (b'RECORD -2 OK',))
+            self.assertEqual(await self.send(worker, self.event(b'STATE', -3, b'gsm_remain_state:ALERTING')),
+                             (b'STATE -3 OK',))
+            # The same sequence with another body is kept as evidence but does not end the call.
+            self.assertEqual(await self.send(worker, self.event(b'STATE', -3, b'gsm_remain_state:IDLE')),
+                             (b'STATE -3 OK',))
+            self.assertEqual(await self.send(worker, self.event(b'HANGUP', -4, b'num:+12025550123')), ())
+            calls = self.fetch('SELECT direction,number,phase,session_key FROM gateway_calls')
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(calls[0]['direction'], 'outgoing')
+            self.assertEqual(calls[0]['phase'], 'alerting')
+            self.assertTrue(calls[0]['session_key'].startswith('sms:'))
+            events = self.fetch('SELECT kind,collision FROM gateway_call_events ORDER BY id')
+            self.assertEqual([(e['kind'], e['collision']) for e in events],
+                             [('RECORD', False), ('STATE', False), ('STATE', True)])
+            self.assertEqual(self.fetch('SELECT * FROM sms_lab_outbox'), [])
+        asyncio.run(exercise())
+
     def test_sms_timeout_uses_same_handshake_id_and_never_repeats_send(self):
         async def exercise():
             worker = self.worker()

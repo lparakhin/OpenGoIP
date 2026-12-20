@@ -7,7 +7,7 @@ from goipcore import sms_wire as wire
 from goipcore import telemetry
 from portal.resources import APIError, row
 
-from . import activity, balance, free_calls, gateway_sim, network_store, sms_profiles
+from . import activity, balance, free_calls, gateway_calls, gateway_sim, network_store, sms_profiles
 from .database import Connection
 from .external_auth import dispatch_allowed
 from .integration_events import add_inbound_event
@@ -426,7 +426,8 @@ class SmsLedger:
     def receive(self, peer, packet):
         admission = self.admission
         try:
-            if packet.startswith((b'req:', b'RECEIVE:', b'DELIVER:', b'USSN:', b'CELLINFO:', b'CGATT:', b'BCCH:')):
+            if packet.startswith((b'req:', b'RECEIVE:', b'DELIVER:', b'USSN:', b'CELLINFO:', b'CGATT:', b'BCCH:',
+                                  b'RECORD:', b'STATE:', b'EXPIRY:', b'HANGUP:')):
                 event = wire.parse_event(packet, admission.profile)
                 return self.event(peer, event)
             reply = wire.parse_reply(packet, admission.profile)
@@ -463,6 +464,10 @@ class SmsLedger:
                     context = network_store.line_context(db, admission.line_id)
                     network_store.record(db, context, epoch, observation, seconds=admission.profile.keepalive_seconds,
                                          sequence=event.sequence)
+                return (wire.acknowledge(event),)
+            if event.kind in wire.CALL_REPORTS:
+                # Save before the ACK. A retransmission gets the same ACK without a second call update.
+                gateway_calls.store(db, admission.line_id, f'sms:{epoch}', event)
                 return (wire.acknowledge(event),)
             context = network_store.line_context(db, admission.line_id)
             inserted = record_event(db, epoch, event, context['stamp'] if context else None)
