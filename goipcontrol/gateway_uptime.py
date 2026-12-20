@@ -1,0 +1,243 @@
+"""Measure GoIP Linux uptime through the authenticated status page."""
+import asyncio
+from base64 import b64encode
+from datetime import timedelta
+import hmac
+import json
+import logging
+import os
+import re
+
+import h11
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from portal.resources import APIError, audit
+
+from . import device_identity, gateway_registration as registration
+from .database import Connection
+
+
+LOG = logging.getLogger(__name__)
+POLL_SECONDS = 120
+TOLERANCE = timedelta(seconds=6)
+# The standard GHSFVT status page includes frame.html, which runs getuptime.
+UPTIME = re.compile(rb'\bvar\s+uptime_s\s*=\s*(["\'])([0-9]{1,10})(?:\.[0-9]{1,6})?\1\s*;')
+SUPPORTED = (
+    "d.kind='gateway' AND d.capacity=1 AND d.firmware IN "
+    "('GHSFVT-1.1-68-2','GHSFVT-1.1-68-9','GHSFVT-1.1-68-10','GHSFVT-1.1-68-11') "
+    "AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id "
+    "AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=d.firmware)) "
+    "AND NOT EXISTS (SELECT 1 FROM device_identity_reports i WHERE i.device_id=d.id AND "
+    "((i.firmware<>'' AND i.firmware<>d.firmware) OR (d.serial<>'' AND i.serial<>'' AND i.serial<>d.serial)))"
+)
+
+
+def parse(payload):
+    if len(payload) > 256 * 1024:
+        return None
+    values = UPTIME.findall(payload)
+    if len(values) != 1 or int(values[0][1]) > 4294967295:
+        return None
+    return int(values[0][1])
+
+
+def aad(generation):
+    return b'gateway-uptime/' + generation.encode('ascii')
+
+
+def configure(db, settings, user, ident, body, idem):
+    registration.device(db, user, ident)
+    if not idem or len(idem) > 200:
+        raise APIError(400, 'Required: Idempotency-Key')
+    enabled = body.get('enabled')
+    if type(enabled) is not bool or body.keys() != ({'enabled', 'username', 'password'} if enabled else {'enabled'}):
+        raise APIError(422, 'Select uptime monitoring and supply the gateway web login to enable it.')
+    key = registration.wrapping_key(settings)
+    if enabled:
+        name, password = body['username'], body['password']
+        if (not isinstance(name, str) or not re.fullmatch(r'[!-~]{1,64}', name) or ':' in name
+                or not isinstance(password, str) or not re.fullmatch(r'[ -~]{1,128}', password)):
+            raise APIError(422, 'Enter the gateway web username and password in printable ASCII.')
+    scope = f'POST/api/v1/devices/{ident}/uptime'
+    fingerprint = hmac.digest(key, b'uptime-settings/' + json.dumps(body, sort_keys=True).encode(), 'sha256').hex()
+    with db.write_transaction():
+        live = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (user['id'],)).fetchone()
+        if not live:
+            raise APIError(403, 'Administrator permissions are required')
+        device = registration.device(db, live, ident)
+        previous = db.execute('SELECT fingerprint FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+                              (live['id'], scope, idem)).fetchone()
+        if previous:
+            if not hmac.compare_digest(previous['fingerprint'], fingerprint):
+                raise APIError(409, 'Idempotency-Key was used with different content')
+            return {'ok': True}
+        entry = db.execute(
+            f"SELECT c.generation,({SUPPORTED}) AS supported FROM devices d "
+            "JOIN gateway_credentials c ON d.id=c.device_id AND c.protocol='radmin' WHERE d.id=?", (ident,),
+        ).fetchone()
+        if not entry or device['kind'] != 'gateway':
+            raise APIError(409, 'Configure RADMIN for this GoIP gateway first.')
+        if enabled and not (entry['supported'] and device['enabled'] and settings.server_ipv4 and settings.secure_cookie):
+            raise APIError(409, 'Check the GoIP-1 firmware, device identity and native HTTPS remote web settings.')
+        generation = entry['generation']
+        nonce = ciphertext = None
+        if enabled:
+            nonce = os.urandom(12)
+            ciphertext = AESGCM(key).encrypt(nonce, f'{name}:{password}'.encode('ascii'), aad(generation))
+        db.execute(
+            'INSERT INTO gateway_uptime(generation,nonce,ciphertext) VALUES(?,?,?) ON CONFLICT (generation) '
+            'DO UPDATE SET nonce=excluded.nonce,ciphertext=excluded.ciphertext,result=NULL,checked_at=NULL',
+            (generation, nonce, ciphertext),
+        )
+        audit(db, live, 'gateway.uptime.enabled' if enabled else 'gateway.uptime.disabled', ident)
+        db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (live['id'], scope, idem, fingerprint, '{"ok":true}'))
+    return {'ok': True}
+
+
+def observe(db, generation, at, seconds):
+    """Keep the original boot estimate within the measurement error. Ignore late responses."""
+    previous = db.execute('SELECT * FROM gateway_uptime WHERE generation=? FOR UPDATE', (generation,)).fetchone()
+    boot = at - timedelta(seconds=seconds)
+    history = previous['history'] if previous else []
+    if previous and (last := previous['observed_at']):
+        if at <= last:
+            return
+        old = previous['boot_at']
+        if abs(boot - old) <= TOLERANCE:
+            boot = old
+        elif boot >= last - TOLERANCE and boot > old:
+            # After a long gap uptime can exceed the old reading, even after a boot.
+            event = {'boot_at': boot.isoformat(), 'observed_at': at.isoformat(),
+                     'previous_at': last.isoformat(), 'previous_seconds': previous['uptime_seconds'],
+                     'seconds': seconds, 'interval_seconds': round((boot - old).total_seconds()),
+                     'basis': 'drop' if seconds < previous['uptime_seconds'] else 'gap'}
+            history = [event, *history[:31]]
+        # An inconsistent clock change before the last observation establishes a new baseline only.
+    db.execute(
+        'INSERT INTO gateway_uptime(generation,observed_at,uptime_seconds,boot_at,history) '
+        'VALUES(?,?,?,?,?::jsonb) ON CONFLICT (generation) DO UPDATE SET observed_at=excluded.observed_at,'
+        'uptime_seconds=excluded.uptime_seconds,boot_at=excluded.boot_at,history=excluded.history',
+        (generation, at, seconds, boot, json.dumps(history)),
+    )
+
+
+DUE = (
+    "u.ciphertext IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable') "
+    "AND (u.checked_at IS NULL OR u.checked_at<clock_timestamp()-?*interval '1 second')"
+)
+
+
+def due(settings, generations):
+    with Connection(settings) as db:
+        return db.execute(
+            "SELECT c.device_id,u.generation FROM gateway_uptime u JOIN gateway_credentials c USING(generation) "
+            f"WHERE u.generation=ANY(?) AND {DUE} ORDER BY u.checked_at NULLS FIRST",
+            (generations, POLL_SECONDS),
+        ).fetchall()
+
+
+def claim(settings, identity):
+    # A status GET uses one idle registration. Leave active and pending browser leases alone.
+    with Connection(settings) as db:
+        return db.execute(
+            "UPDATE gateway_uptime u SET checked_at=clock_timestamp() "
+            "FROM gateway_credentials c JOIN devices d ON d.id=c.device_id "
+            "WHERE d.id=? AND c.generation=? AND c.protocol='radmin' AND c.generation=u.generation "
+            f"AND c.radmin_connection_id IS NOT NULL AND d.enabled=1 AND {SUPPORTED} AND {DUE} "
+            "AND NOT EXISTS (SELECT 1 FROM remote_lab_leases l WHERE l.radmin_generation=u.generation "
+            "AND l.state IN ('issued','ready','active') AND l.expires_at>clock_timestamp() "
+            "AND l.last_activity+l.idle_seconds*interval '1 second'>clock_timestamp()) "
+            "RETURNING u.generation,u.nonce,u.ciphertext,u.checked_at,d.firmware,d.serial",
+            (*identity, POLL_SECONDS),
+        ).fetchone()
+
+
+def finish(settings, check, status, seconds=None):
+    with Connection(settings) as db, db.write_transaction():
+        saved = db.execute(
+            'UPDATE gateway_uptime SET result=? WHERE generation=? AND nonce=? AND checked_at=?',
+            (status, check['generation'], check['nonce'], check['checked_at']),
+        )
+        if saved.rowcount and seconds is not None:
+            observe(db, check['generation'], check['checked_at'], seconds)
+
+
+def measurement(check, status, payload):
+    if status in (401, 403):
+        return 'denied', None
+    if status != 200:
+        return ('unavailable' if status >= 500 else 'invalid'), None
+    seconds = parse(payload)
+    if seconds is None:
+        return 'invalid', None
+    try:
+        fields = device_identity.parse('gateway', payload, html=True)
+    except ValueError:
+        return 'invalid', None
+    if any(check.get(k) and v != check[k] for k, v in fields.items() if k in ('serial', 'firmware')):
+        return 'identity_changed', None
+    return 'ok', seconds
+
+
+async def poll(settings, key, broker, identity):
+    from .native_remote_web import Endpoint
+    from . import remote_http
+
+    ident, generation = identity
+    lock = broker.device_locks.setdefault(ident, asyncio.Lock())
+    if lock.locked():
+        return
+    async with lock:
+        entry = broker.idle.get(ident)
+        if not entry or entry[0] != identity or not entry[1].transport.online():
+            return
+        check = await asyncio.to_thread(claim, settings, identity)
+        if not check or broker.idle.get(ident) is not entry:
+            return
+        try:
+            login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], aad(generation))
+        except InvalidTag:
+            await asyncio.to_thread(finish, settings, check, 'credential_error')
+            return
+        _, stream, host = broker.idle.pop(ident)
+        broker.active.add(stream)
+        try:
+            async with asyncio.timeout(5):
+                status, _, payload = await remote_http.exchange(
+                    stream, Endpoint(host, b'Basic ' + b64encode(login)), 'GET', device_identity.STATUS_HTML,
+                    b'', '', remote_http.DeviceCookies(),
+                )
+            result = measurement(check, status, payload)
+        except (OSError, ValueError, h11.ProtocolError):
+            result = ('unavailable', None)
+        finally:
+            broker.active.discard(stream)
+            await stream.close()
+        await asyncio.to_thread(finish, settings, check, *result)
+
+
+async def run(settings, key, broker):
+    while True:
+        try:
+            generations = [entry[0][1] for entry in broker.idle.values()]
+            if generations:
+                for row in await asyncio.to_thread(due, settings, generations):
+                    await poll(settings, key, broker, (row['device_id'], row['generation']))
+        except Exception as exc:
+            LOG.warning('Gateway uptime check failed (%s)', type(exc).__name__)
+        await asyncio.sleep(5)
+
+
+def reports(db, device_ids):
+    rows = db.execute(
+        f"SELECT d.id,({SUPPORTED}) AS supported,u.ciphertext IS NOT NULL AS enabled,"
+        "u.checked_at::text AS checked_at,u.result,u.observed_at::text AS observed_at,u.uptime_seconds AS seconds,"
+        "u.boot_at::text AS boot_at,COALESCE(u.history,'[]'::jsonb) AS history,"
+        "COALESCE(u.observed_at>=clock_timestamp()-interval '5 minutes',false) AS fresh,"
+        "c.radmin_connection_id IS NOT NULL AS connected "
+        "FROM devices d JOIN gateway_credentials c ON d.id=c.device_id AND c.protocol='radmin' "
+        "LEFT JOIN gateway_uptime u USING(generation) WHERE d.kind='gateway' AND d.id=ANY(?)", (device_ids,),
+    )
+    return {entry.pop('id'): entry for entry in rows}

@@ -16,7 +16,7 @@ from starlette.responses import PlainTextResponse, RedirectResponse
 
 from portal.resources import APIError
 
-from . import device_identity
+from . import device_identity, gateway_uptime
 from . import remote_http as http
 from .remote_lease import LeaseAuthority, lease_path
 from .remote_web import body_bytes, only_header
@@ -367,8 +367,9 @@ def create_app(settings, config, broker):
                         values = device_identity.parse(kind, payload, html=html_status)
                     except ValueError:
                         values = {}
-                    if values:
-                        await authorize(identity_report=(observed_at, values))
+                    seconds = gateway_uptime.parse(payload) if html_status and kind == 'gateway' else None
+                    if values or seconds is not None:
+                        await authorize(identity_report=(observed_at, values), uptime=seconds)
             headers.update(POLICY)
             if 'Location' in headers:
                 headers['Location'] = prefix + headers['Location'].lstrip('/')

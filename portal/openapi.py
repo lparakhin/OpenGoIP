@@ -1238,11 +1238,32 @@ device_action['description'] += ' Only an administrator can delete a device. Del
 operation('delete', gateway_registration_route, 'Revoke device registration credentials',
           request(revocation_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
 
+operation('post', '/api/v1/devices/{id}/uptime', 'Configure automatic gateway uptime checks',
+          {'oneOf': [
+              request({'enabled': {'const': True}, 'username': string(limit=64, writeOnly=True),
+                       'password': string(limit=128, writeOnly=True)}, ('enabled', 'username', 'password')),
+              request({'enabled': {'const': False}}, ('enabled',)),
+          ]}, description='HTTPS administrators only. Use a separate device web login. Disable to remove it.')
+uptime_event = request({
+    'boot_at': string(format='date-time'), 'observed_at': string(format='date-time'),
+    'previous_at': string(format='date-time'), 'previous_seconds': {'type': 'integer'},
+    'seconds': {'type': 'integer'}, 'interval_seconds': {'type': 'integer'},
+    'basis': {'enum': ['drop', 'gap']},
+})
+uptime_report = request({
+    'enabled': {'type': 'boolean'}, 'supported': {'type': 'boolean'}, 'connected': {'type': 'boolean'},
+    'fresh': {'type': 'boolean'}, 'seconds': {'type': ['integer','null']},
+    'boot_at': {'type': ['string','null'], 'format': 'date-time'},
+    'observed_at': {'type': ['string','null'], 'format': 'date-time'},
+    'checked_at': {'type': ['string','null'], 'format': 'date-time'},
+    'result': {'enum': [None, 'ok', 'unavailable', 'denied', 'invalid', 'credential_error', 'identity_changed']},
+    'history': {'type': 'array', 'maxItems': 32, 'items': uptime_event},
+})
 setup_route = '/api/v1/devices/{id}/setup'
 setup_secret = string('Leave empty to keep the saved credential.', 128, minLength=0, writeOnly=True)
 setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
 for resource, properties in (
-    ('devices', {'reported_serial': string(limit=64), 'reported_model': string(limit=96),
+    ('devices', {'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
                  'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time')}),
     ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
                                       limit=15, pattern='^[0-9]{15}$'),

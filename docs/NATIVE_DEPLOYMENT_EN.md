@@ -148,6 +148,21 @@ The browser connects to the same OpenGoIP IP address on HTTPS port 8443. The dev
 
 The session lasts up to five minutes. Use **Close session** in **Remote access** to end the latest session that you opened for the device. **Device connections** shows registration diagnostics. **Audit log** shows access events.
 
+## Monitor gateway uptime
+
+Use **GoIP gateways** to check when Linux last started on a GoIP-1. Automatic checks support GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11. The upgrade to schema 80 leaves automatic checks off. Set up each gateway separately.
+
+1. Check that the gateway has an active RADMIN connection. Check its serial number and firmware in the inventory. If these values are missing, use **Read device details**.
+2. Sign in to the HTTPS portal as an administrator. Select **GoIP gateways** → **Open** → **Set up monitoring**.
+3. Enter the username and password for the gateway web interface. Use an account that can read the status page. Keep the device connection on a trusted network or VPN. Keep these credentials separate from the portal login and the Remote Server Key.
+4. Select **Enable checks**. Wait for the first reading. The server normally reads the status page every two minutes. An open remote web session has priority. The server waits if the gateway has no free RADMIN connection.
+
+The **Uptime** column shows the value at the last measurement. The server subtracts this value from the measurement time to estimate **Last boot**. The portal shows times in Moscow time (UTC+03). The first reading sets the reference time. A reading more than five minutes old is stale. An interruption to SMS, Remote SIM or RADMIN alone cannot add a reboot to the history.
+
+Select **Open** to see the last 32 detected boots and the interval between boot times. **Uptime decreased** indicates a drop in the Linux counter. **Estimated after a gap** means the calculated boot time is later than the previous reading, but the counter has already reached or exceeded its previous value. The history cannot identify the cause of a reboot or count multiple starts during a gap. Keep the server clock synchronized.
+
+If the gateway rejects the login, checks stop. Correct the credentials in **Monitoring settings** and select **Update login**. **Turn off checks** deletes the encrypted login and keeps the readings. When you open the gateway status page through an authorized remote web session, the server can also save a reading without a stored login. A database restore removes the login. Replacement or removal of the RADMIN registration clears both the login and the readings.
+
 ## Discover cards from an SMBT32
 
 Configure the bank for the external SIM Server and register it over Remote SIM. Open **SIM cards** after the bank reports an ICCID or IMSI. The portal creates the card record and shows its slot. It adds the second identifier when the bank reports it. If the bank reports a removal or power-down, the portal clears the automatically discovered card's slot and keeps its history. Check live registration in **Device connections**. [Remote SIM settings](REMOTE_SIM_REGISTRATION_EN.md)
@@ -388,7 +403,7 @@ systemctl is-active opengoip.target opengoip@serve.service \
 
 If the VPS uses a local certificate, add `--cacert /etc/opengoip/tls/fullchain.pem` to each `curl` command.
 
-The portal returns `{"database":"ok","schema_version":77}` for the release with automatic IMS recovery. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
+The portal returns `{"database":"ok","schema_version":80}` for the release with gateway uptime monitoring. A later release can report a higher schema version. The RADMIN web broker returns `RADMIN ready`. Each service reports `active`.
 
 If HTTPS returns `502`, check the local portal.
 

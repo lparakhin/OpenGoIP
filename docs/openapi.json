@@ -859,6 +859,105 @@
                           "items": {
                             "type": "object",
                             "properties": {
+                              "uptime": {
+                                "type": "object",
+                                "properties": {
+                                  "enabled": {
+                                    "type": "boolean"
+                                  },
+                                  "supported": {
+                                    "type": "boolean"
+                                  },
+                                  "connected": {
+                                    "type": "boolean"
+                                  },
+                                  "fresh": {
+                                    "type": "boolean"
+                                  },
+                                  "seconds": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "boot_at": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "date-time"
+                                  },
+                                  "observed_at": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "date-time"
+                                  },
+                                  "checked_at": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "date-time"
+                                  },
+                                  "result": {
+                                    "enum": [
+                                      null,
+                                      "ok",
+                                      "unavailable",
+                                      "denied",
+                                      "invalid",
+                                      "credential_error",
+                                      "identity_changed"
+                                    ]
+                                  },
+                                  "history": {
+                                    "type": "array",
+                                    "maxItems": 32,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "boot_at": {
+                                          "type": "string",
+                                          "maxLength": 256,
+                                          "description": "",
+                                          "format": "date-time"
+                                        },
+                                        "observed_at": {
+                                          "type": "string",
+                                          "maxLength": 256,
+                                          "description": "",
+                                          "format": "date-time"
+                                        },
+                                        "previous_at": {
+                                          "type": "string",
+                                          "maxLength": 256,
+                                          "description": "",
+                                          "format": "date-time"
+                                        },
+                                        "previous_seconds": {
+                                          "type": "integer"
+                                        },
+                                        "seconds": {
+                                          "type": "integer"
+                                        },
+                                        "interval_seconds": {
+                                          "type": "integer"
+                                        },
+                                        "basis": {
+                                          "enum": [
+                                            "drop",
+                                            "gap"
+                                          ]
+                                        }
+                                      },
+                                      "required": []
+                                    }
+                                  }
+                                },
+                                "required": []
+                              },
                               "reported_serial": {
                                 "type": "string",
                                 "maxLength": 64,
@@ -1265,6 +1364,105 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "uptime": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "supported": {
+                          "type": "boolean"
+                        },
+                        "connected": {
+                          "type": "boolean"
+                        },
+                        "fresh": {
+                          "type": "boolean"
+                        },
+                        "seconds": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "boot_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "observed_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "checked_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "result": {
+                          "enum": [
+                            null,
+                            "ok",
+                            "unavailable",
+                            "denied",
+                            "invalid",
+                            "credential_error",
+                            "identity_changed"
+                          ]
+                        },
+                        "history": {
+                          "type": "array",
+                          "maxItems": 32,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "boot_at": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "format": "date-time"
+                              },
+                              "observed_at": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "format": "date-time"
+                              },
+                              "previous_at": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "format": "date-time"
+                              },
+                              "previous_seconds": {
+                                "type": "integer"
+                              },
+                              "seconds": {
+                                "type": "integer"
+                              },
+                              "interval_seconds": {
+                                "type": "integer"
+                              },
+                              "basis": {
+                                "enum": [
+                                  "drop",
+                                  "gap"
+                                ]
+                              }
+                            },
+                            "required": []
+                          }
+                        }
+                      },
+                      "required": []
+                    },
                     "reported_serial": {
                       "type": "string",
                       "maxLength": 64,
@@ -34373,6 +34571,196 @@
                   "protocol",
                   "line",
                   "field"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{id}/uptime": {
+      "post": {
+        "summary": "Configure automatic gateway uptime checks",
+        "description": "HTTPS administrators only. Use a separate device web login. Disable to remove it.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      },
+                      "username": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 1
+                      },
+                      "password": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "username",
+                      "password"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "const": false
+                      }
+                    },
+                    "required": [
+                      "enabled"
+                    ]
+                  }
                 ]
               }
             }

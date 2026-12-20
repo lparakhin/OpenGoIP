@@ -2,6 +2,30 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Monitor GoIP-1 uptime
+
+INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. The supplied Remote SIM records show gaps on two gateways. The last reports before consecutive gaps were 1 h 58 min 56 s to 2 h 04 min 14 s apart. The database groups reports by minute. Those intervals do not establish boot times. The M26 status page shows one Linux boot at approximately 20:44:18 UTC+03. The supplied job history shows no whole-device restart command for this event.
+
+### Timer checks
+
+* In GHSFVT-1.1-68-2 and 68-9, the [reboot time](#goip-1-reboot-time) setting with a colon specifies a time of day. A daily 04:00 setting on a gateway at UTC+00 corresponds to 07:00 at UTC+03. The `svcd` service normally feeds the watchdog every 500 ms. The default `wd.ko` limit corresponds to approximately 20 seconds without service. The available records contain no watchdog reset reason.
+* The literal 7200 in `bin/udhcpd` is the default `auto_time` for the DHCP server. The timer at 0x93f8 calls the lease writer at 0xaba8. The [server script](../../research/firmware_analysis/extracted/goip1_root/bin/start_udhcpd) selects the lease file on the second interface. The timer saves the lease records to `/tmp/udhcpd.leases`.
+* The [client](../../research/firmware_analysis/extracted/goip1_root/bin/start_udhcpc) on the LAN interface has separate timers. In `bin/udhcpc`, 0xa128 to 0xa144 set renewal at half the lease and rebinding at seven eighths. A router entry with over 22 hours of lease time remaining is inconsistent with a four-hour lease for that client. [Renewal](../../research/firmware_analysis/extracted/goip1_root/usr/share/udhcpc/default.renew) can update network settings. [Loss of the lease](../../research/firmware_analysis/extracted/goip1_root/usr/share/udhcpc/default.deconfig) removes the address. Neither branch requests a reboot.
+* [Remote SIM](../../goipcontrol/remote_sim_listener.py) uses a 60-second gateway idle timeout. [RADMIN](../../goipcontrol/native_remote_web.py) closes an idle stream after 1800 seconds. [PPTP](../../goipcontrol/pptp_server.py) checks the control connection. The 7200-second limit in [the dashboard](../../goipcontrol/dashboard_api.py) applies to wallboard access. No two-hour gateway restart path was found in these checks.
+
+### Measurements and controls
+
+The firmware [getuptime script](../../research/firmware_analysis/extracted/goip1_root/httpd_bin/getuptime) reads `/proc/uptime`. The [status frame](../../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/frame.html) sets `uptime_s` before browser updates start. The [monitor](../../goipcontrol/gateway_uptime.py) reads the initial value without running page scripts. It uses one fixed GET over a free RADMIN connection. The normal interval is 120 seconds. It skips active web leases. A rejected login stops the checks. No modem or SIM command is necessary.
+
+[Migration 080](../../goipcontrol/migrations/080_gateway_uptime.sql) binds the encrypted web login and observations to the RADMIN generation. The [API](../../goipcontrol/app.py) requires an HTTPS administrator session, CSRF and an idempotency key. A restore clears the login. The [portal](../../portal/app.js) displays the last reading, its age status, boot time and the last 32 events. The first reading sets the baseline. The server ignores older samples and allows six seconds of measurement error. It distinguishes a decrease in uptime from a boot inferred after a measurement gap.
+
+### Verification
+
+* `python tools/check_dev.py` passed 330 application tests and 60 reference checks.
+* With a disposable PostgreSQL database and `PYTHONPATH=tests_postgres:tests:.`, `python -m unittest -v test_gateway_uptime test_native_remote_web test_foundation` passed 18 tests. They cover migration from version 79, idle and leased connections, login rejection, rotation, stale data, out-of-order observations, the history limit and restore. `python -m unittest -v test_device_setup test_gateway_registration test_inventory_jobs test_line_restart test_operations test_remote_lab` passed 95 tests.
+* `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. Chromium checked the table and the setup form on desktop and mobile layouts. The parser extracted 1182 seconds from each of four static GHSFVT page templates with synthetic status values.
+* No command went to a physical gateway or production server. Compare the next connection gap with the boot counter for each device. A boot counter alone cannot identify a power interruption, watchdog reset or software restart.
+
 ## Assemble incoming IMS SMS and select the outgoing alphabet
 
 SMS-01, SMS-03 to SMS-06, FWD-01, TG-01 and UI-02. The administrator reported separate Telegram messages for each SMS part, missing records for unsupported text and a 70-character limit for Latin text. The previous decoder skipped the user data header and rejected an unsupported TP-DCS before storage. The sender always used TP-DCS 8.
