@@ -176,6 +176,11 @@ def write(db, settings, user, line_id, body, idem):
             if validated.get('cid') == 1 and validated.get('mode') == 'deactivate':
                 # Persist the operator's intent even if the modem reply is lost.
                 pdp_defaults.save(db, line_id, report, False, False)
+            elif validated['target'] == 'pdp' and validated['action'] == 'apply':
+                # An explicit change supersedes a pending automatic recovery,
+                # even if this command later has an unknown outcome.
+                db.execute('UPDATE line_pdp_defaults SET recovery_apn=NULL,attached_since=NULL WHERE line_id=?',
+                           (line_id,))
             response = {'job_id': ident}
         db.execute('INSERT INTO idempotency(actor_id,scope,idem,fingerprint,response) VALUES(?,?,?,?,?)',
                    (actor['id'], scope, idem, mark, json.dumps(response)))

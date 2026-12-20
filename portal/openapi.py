@@ -149,6 +149,8 @@ pdp_change = {**pdp_target, **radio_apply, 'cid': pdp_cid,
                                  limit=32, pattern='^[0-9a-f]{32}$')}
 pdp_policy = {'enabled': {'type': 'boolean', 'default': True}, 'roaming': {'type': 'boolean', 'default': False}}
 pdp_defaults = request({**pdp_policy, 'busy': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']},
+                        'recovery_pending': {'type': 'boolean', 'description':
+                            'Waiting for two positive GPRS reports at least one minute apart after CME 148.'},
                         'started_at': {'type': ['string', 'null']}}, ('enabled', 'roaming', 'busy'))
 radio_request = [
     request({**pdp_target, 'action': {'const': 'defaults'}, **pdp_policy,
@@ -415,7 +417,9 @@ operation('post', radio_path, 'Queue a GoIP-1 radio operation or save IPv4 prefe
                       'The defaults action stores the policy for the current SIM assignment. Context 1 defaults to '
                       'automatic IPv4 activation at home. This can request GPRS attachment once per registration '
                       'when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 '
-                      'also disables automatic activation. Saving preferences does not disconnect active contexts. '
+                      'also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS '
+                      'reports at least one minute apart permit one recovery check of the unchanged IPv4 context. '
+                      'Saving preferences does not disconnect active contexts. '
                       'Activation can incur operator charges. The server verifies each change with new queries. '
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')

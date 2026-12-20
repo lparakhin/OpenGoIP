@@ -131,6 +131,14 @@ The trace with both devices shows the ATR and three card responses for the selec
 
 [Installation and test procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32) · [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-sim-assignment-over-tcp)
 
+### SoftSIM reconnect without a reset
+
+A GoIP can keep its GSM registration when the Remote SIM connection changes. On a previously confirmed SoftSIM assignment, the relay can restore the route with C91. The gateway can continue without an A50 reset.
+
+Open **SIM bindings** and check **Gateway report timing**. A confirmation after reconnect requires a new SMS Server `LOGIN` report with both the assigned IMSI and ICCID. The report must follow the new route. The current TCP connection, SIM assignment and SoftSIM session must still be valid. This lets the server complete any pending registration and [packet data checks](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation).
+
+A50 ends this exception. Subsequent confirmation requires the normal card exchange. The server does not record an ATR or a card read from a `LOGIN` report.
+
 ## Auto-provision in the reviewed firmware
 
 The GoIP-1, GST, and SMBT32 firmware scripts download configuration when Auto-provision is enabled. At startup they use the configured Provision Server address. If this field is empty, they check the DHCP-provided address. DHCP option 166 is `cfgsvr`. In the GST and SMBT32 scripts, it takes precedence over the DHCP TFTP server value if both are present. Set Auto-provision and give the device a reachable first server address before it can download its profile. [GoIP-1 startup](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/autocfg.start) · [GST DHCP option](../research/firmware_analysis/extracted/gst_base/etc/dhcp.options) · [GST DHCP handling](../research/firmware_analysis/extracted/gst_base/etc/udhcpc/default.bound#L47-L57) · [SMBT32 startup](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/autocfg.start)

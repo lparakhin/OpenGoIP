@@ -140,6 +140,7 @@
 .pdp-policy input[type=checkbox]{width:16px;height:16px;flex-shrink:0;margin:0;accent-color:var(--teal)}
 .pdp-policy small{display:block;line-height:1.45}
 .pdp-policy [data-pdp-auto-result]:not(:empty){margin-top:5px;color:var(--ink)}
+.pdp-policy [data-pdp-recovery]:not(:empty){margin-top:6px;color:var(--teal)}
 .pdp-content [data-pdp-status],.pdp-content small{color:var(--muted);font-size:13px}
 .pdp-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px 16px}
 .pdp-summary small{display:block;margin-bottom:2px}

@@ -317,6 +317,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 84 enables [one recovery check after CME error 148](GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148). Only new confirmed rejections can start the wait. The upgrade keeps each SIM assignment's activation and roaming preferences. Automatic activation can incur operator charges.
+
 Schema 79 adds [incoming IMS SMS assembly](VOWIFI_EN.md#incoming-ims-sms) and keeps undecoded messages. The change applies to new receipts. It leaves existing SMS and Telegram deliveries unchanged.
 
 Schema 78 adds [automatic SIM Bank identification](#discover-cards-from-an-smbt32). If identifiers are missing after registration, a free SMBT32 slot can receive one reset and a file read. The installer does not reset a bank or a gateway. Allow the devices to reconnect before you check the card list.

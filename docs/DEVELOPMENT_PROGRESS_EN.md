@@ -1,5 +1,9 @@
 # Development progress
 
+## Restore packet data after a SoftSIM reconnect
+
+SIM-04, SIM-06, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02. The [gateway report](../goipcontrol/gateway_sim.py) can confirm a previously successful SoftSIM assignment after a reconnect without a reset. [Schema 84](../goipcontrol/migrations/084_pdp_recovery.sql) tracks [one recovery check](GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148) after a confirmed activation rejection and detach. The [stage report](stage_reports/15_RESULT_EN.md#restore-packet-data-after-a-softsim-reconnect) records the field evidence, test commands and results. Local Python, PostgreSQL and Chromium tests cover matching SIM reports, the upgrade, the recovery limit and manual cancellation. The modem's reason for error 148 and field verification remain open.
+
 ## Current SIM Bank identifiers and line recovery
 
 SIM-04, SIM-06, SIM-07, SIMOV-01, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, TG-01 and UI-02. [Schema 83](../goipcontrol/migrations/083_current_slot_reports.sql) and the [slot view](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) use the latest bank reports. The relay restores confirmed SoftSIM assignments without C40. A newer attachment state invalidates the old PDP controls. The [stage report](stage_reports/15_RESULT_EN.md#current-sim-bank-identifiers-and-line-recovery) lists the Scheduler 1.21 evidence, regression checks and remaining field tests.

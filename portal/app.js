@@ -216,7 +216,8 @@ function cell(key,value,record=null){
   if(key==='imei_report_source')return ({sim:'Remote SIM',sms:'SMS Server'})[value]||'—';
   if(key==='registration')return Object.entries(value||{}).map(([service,time])=>esc(({radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM'})[service]||service)+' · '+(time?date(time):'Awaiting registration')).join('<br>')||'—';
   if(key==='desired_state'&&value==='bound')return 'Assign SIM';
-  if(key==='gateway_report_phase')return ({before_exchange:'Before the current card exchange',current_exchange:'After the current card exchange'})[value]||'—';
+  if(key==='gateway_report_phase')return ({before_exchange:'Before the current card exchange',current_exchange:'After the current card exchange',
+    after_reconnect:'Gateway confirmed both SoftSIM identifiers after reconnect without a reset'})[value]||'—';
   if(key==='remote_sim_path')return esc(simPaths[value]||'—');
   if(key==='remote_sim_status'||key==='bank_sim_status')return esc(slotConnectionNames[value]||'—');
   if(key==='observation_source'||key==='bank_card_source')return esc(slotReportSources[value]||'—');
@@ -3744,6 +3745,7 @@ function lineRadioPanel(id){
           <label><input type="checkbox" data-pdp-roaming> Allow automatic activation while roaming</label>
           <small>Automatic activation can request GPRS attachment once per registration. Switching off context 1 disables it for this SIM assignment. Operator charges may apply.</small>
           <small data-pdp-auto-result></small>
+          <small data-pdp-recovery role="status"></small>
         </div>
         <p data-pdp-update role="status" hidden></p>
         <div data-pdp-results></div>
@@ -3860,6 +3862,8 @@ function showPacketData(section,state,busy){
       else status='Waiting for an idle line to check packet service.';
     }
     setRadioText(controls.querySelector('[data-pdp-auto-result]'),status);
+    setRadioText(controls.querySelector('[data-pdp-recovery]'),policy.enabled&&policy.recovery_pending&&!policy.busy?
+      'Recovery after CME 148 · Waiting for two GPRS attachment reports at least one minute apart. The server can try activation once if context 1 is unchanged.':'');
   }
   card.querySelector('[data-pdp-refresh]').disabled=!available||Boolean(busy)||state.reads.size>0;
   const progress=({activate:'Activating PDP…',deactivate:'Deactivating PDP…',configure:'Saving APN…'})[pending?.mode];

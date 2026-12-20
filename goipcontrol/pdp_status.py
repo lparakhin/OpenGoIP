@@ -17,6 +17,18 @@ def start(db, run, *, after_attach=False):
     )
 
 
+def activation_current(db, run):
+    """A detach or a new registration invalidates an in-flight preflight."""
+    return db.execute(
+        'SELECT 1 FROM line_pdp_status p JOIN gateway_sim_observations g USING(line_id) '
+        'LEFT JOIN native_sim_routes n ON n.binding_id=p.binding_id AND n.generation=p.binding_generation '
+        'WHERE p.line_id=? AND p.session_id=? AND p.epoch=? AND (NOT ? OR g.packet_attached IS TRUE) '
+        'AND (g.registration_since IS NULL OR p.started_at>=g.registration_since) '
+        'AND (n.reset_at IS NULL OR p.started_at>=n.reset_at) AND (n.card_at IS NULL OR p.started_at>=n.card_at)',
+        (run.admission.line_id, run.session_id, run.epoch, run.pdp.recovery_apn is not None),
+    ).fetchone() is not None
+
+
 def record(db, run):
     """Keep only confirmed context states and addresses from scoped CGPADDR replies."""
     report = run.observation

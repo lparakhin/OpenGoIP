@@ -144,7 +144,8 @@ class NativeSms:
                 continue
             ledger, key, peer = endpoint
             packet = self.radio.check_registration(db, ledger.admission, key, peer, entry['profile_id'], report,
-                                                   automatic=automatic, roaming=entry['allow_roaming'])
+                                                   automatic=automatic, roaming=entry['allow_roaming'],
+                                                   recovery_apn=None if entry['pdp_due'] else entry['recovery_apn'])
             if packet:
                 outgoing.append((packet, peer))
             if len(outgoing) >= registration_poll.BATCH_SIZE:

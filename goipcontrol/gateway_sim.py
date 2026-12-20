@@ -5,12 +5,33 @@ from .simbank_observations import matches_card
 from .native_sim_relay import INTERRUPTED_EXCHANGE, observe_gateway
 from .native_simbank import slot_connection_status, slot_report_source
 from .device_identity import save_imei
-from . import jobs, line_restart, physical_sim, sms_profiles
+from . import jobs, line_restart, pdp_defaults, physical_sim, sms_profiles
 
 
 LIVE_REPORT = (
     "g.observed_at > clock_timestamp()-interval '60 seconds' AND "
     "c.last_seen > clock_timestamp()-interval '60 seconds' AND c.peer_ip=g.peer_ip AND c.peer_port=g.peer_port"
+)
+
+
+# A confirmed SoftSIM can stay registered while its TCP connection is
+# replaced. C91 does not imply a reset or an identity read. Require a later
+# LOGIN with both identifiers and the current provider grant instead. A50
+# ends this exception immediately, even before the next identity read.
+RESUMED_SOFTSIM = (
+    "src.kind='software_sim' AND b.desired_state='bound' AND attempt.phase='succeeded' AND job.status='succeeded' "
+    'AND s.group_id IS NOT DISTINCT FROM d.group_id AND s.slot_id IS NULL AND route.slot_id IS NULL '
+    'AND route.bank_session IS NULL AND route.closed_at IS NULL AND route.reset_at IS NULL '
+    'AND route.card_at IS NULL AND route.card_started_at IS NULL AND route.atr_at IS NULL '
+    'AND module_sim.role=2 AND module_sim.tcp_connection_id=route.line_session '
+    "AND g.registration='registered' AND g.observed_at>route.observed_at "
+    "AND g.imsi=NULLIF(s.imsi,'') AND g.iccid=NULLIF(s.iccid,'') "
+    'AND EXISTS (SELECT 1 FROM softsim_sessions ss JOIN softsim_profiles sp ON sp.sim_id=ss.sim_id '
+    'AND sp.source_id=src.id AND sp.enabled AND sp.removed_at IS NULL '
+    'AND sp.revision=ss.profile_revision AND sp.credential_version=ss.credential_version '
+    'WHERE ss.fence=route.softsim_fence AND ss.job_id=route.job_id AND ss.line_id=l.id AND ss.sim_id=s.id '
+    'AND ss.binding_id=b.id AND ss.binding_generation=b.generation '
+    'AND ss.ended_at IS NULL AND ss.expires_at>clock_timestamp())'
 )
 
 
@@ -53,12 +74,13 @@ def record(db, credential, event, peer):
         'OR gateway_sim_observations.peer_port IS DISTINCT FROM EXCLUDED.peer_port '
         "OR gateway_sim_observations.observed_at<=clock_timestamp()-interval '60 seconds' "
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
-        'RETURNING line_id,observed_at',
+        'RETURNING line_id,observed_at,registration_since',
         (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached, disabled,
          credential['device_id'], credential['line']),
     ).fetchone()
     if not saved:
         return
+    pdp_defaults.observe_attachment(db, saved, state == 'registered' and packet_attached is True)
     if state != 'unknown':
         line_restart.observe(db, credential['generation'], 'up' if state == 'registered' else 'down')
     if packet_attached is False:
@@ -130,6 +152,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         "WHERE p.sim_id=other.id)))) AS matches, "
         "COALESCE(g.iccid<>NULLIF(s.iccid,''),FALSE) OR COALESCE(g.imsi<>NULLIF(s.imsi,''),FALSE) AS mismatch, "
         "COALESCE(g.observed_at>=b.created_at::timestamptz,FALSE) AS after_assignment, "
+        f'COALESCE({RESUMED_SOFTSIM},FALSE) AS resumed_softsim, '
         "COALESCE(route.closed_at IS NULL AND route.slot_id IS NOT DISTINCT FROM s.slot_id AND g.observed_at>=route.card_at "
         'AND module_sim.tcp_connection_id=route.line_session '
         'AND (route.bank_session IS NULL OR bank_native.connection_id=route.bank_session),FALSE) AS after_relay '
@@ -179,8 +202,10 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         active = report['sim_enabled'] and report['source_enabled'] != 0 and report['present']
         requires_exchange = (report['source_kind'] == 'software_sim' or report['relay_binding'] is not None or
                              bool(report['gateway_sim_wire_id'] and report['bank_sim_wire_id']))
+        resumed = active and fresh and report['resumed_softsim']
         current_exchange = not requires_exchange or report['after_relay']
-        matched = fresh and current_exchange and report['matches'] and not report['mismatch']
+        current_card = current_exchange or resumed
+        matched = fresh and current_card and report['matches'] and not report['mismatch']
         observed = 'unknown'
         if fresh and current_exchange and report['mismatch']:
             observed = 'different_sim'
@@ -209,7 +234,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         operator = report['serving_operator']
         if not operator and creg and creg['fresh']:
             operator = report['radio_result'].get('operator_name') or report['radio_result'].get('value')
-        report_matches_assignment = active and report['after_assignment'] and current_exchange and (
+        report_matches_assignment = active and report['after_assignment'] and current_card and (
             report['matches'] and not report['mismatch']
         )
         awaiting_sim = report['desired_state'] == 'bound' and not report_matches_assignment
@@ -228,7 +253,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
             'gateway_msisdn': report['msisdn'] if show_card else None,
             'gateway_iccid': report['gateway_iccid'] if show_card else None,
             'gateway_imsi': report['gateway_imsi'] if show_card else None,
-            'gateway_report_phase': ('current_exchange' if current_exchange else 'before_exchange')
+            'gateway_report_phase': ('after_reconnect' if resumed else 'current_exchange' if current_exchange else 'before_exchange')
             if fresh and requires_exchange else None,
             'remote_sim_path': remote_sim_path(report, matched),
             'gateway_sim_wire_id': report['gateway_sim_wire_id'],

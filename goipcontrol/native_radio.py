@@ -70,8 +70,8 @@ def current_session(db, job_id):
         'JOIN sms_lab_sessions s ON s.line_id=p.line_id AND s.retired_at IS NULL '
         'LEFT JOIN native_sim_routes route ON route.binding_id=p.binding_id AND route.generation=p.binding_generation '
         "WHERE r.job_id=? AND r.observation->>'_sms_epoch'=s.epoch::text "
-        'AND (route.card_at IS NULL OR EXISTS (SELECT 1 FROM job_attempts a WHERE a.job_id=r.job_id '
-        'AND a.dispatch_started_at>=route.card_at))', (job_id,),
+        'AND (route.binding_id IS NULL OR EXISTS (SELECT 1 FROM job_attempts a WHERE a.job_id=r.job_id '
+        'AND a.dispatch_started_at>=COALESCE(route.card_at,route.observed_at)))', (job_id,),
     ).fetchone() is not None
 
 
@@ -159,14 +159,15 @@ class NativeRadio:
         # All methods that touch runs use the native worker write transaction.
         self.runs = {}
 
-    def check_registration(self, db, admission, session_key, peer, profile, report, *, automatic, roaming):
+    def check_registration(self, db, admission, session_key, peer, profile, report, *, automatic, roaming,
+                           recovery_apn=None):
         session = admitted_session(db, admission, session_key)
         if not session or len(admission.key) > 64:
             return None
         now = monotonic()
         if automatic:
             request = {'target': 'pdp', 'action': 'read'}
-            pdp = packet_data.Exchange(request, automatic=True, roaming=roaming,
+            pdp = packet_data.Exchange(request, automatic=True, roaming=roaming, recovery_apn=recovery_apn,
                                        m26=profile == sms_profiles.GHSFVT_M26_BENCH,
                                        detached=report['line_packet_attached'] is False)
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
@@ -396,6 +397,9 @@ class NativeRadio:
                 return self.close(run, 'unknown' if run.change_accepted else 'failed', issue)
         if run.phase == 'starting' and run.pdp:
             pdp_status.start(db, run)
+        if run.pdp and run.remaining[0].startswith('AT+CGACT=1,') and not pdp_status.activation_current(db, run):
+            return self.close(run, 'failed', 'Packet service changed during the check. '
+                              'No PDP activation was sent. Refresh packet data.')
         run.phase = 'command'
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
@@ -552,6 +556,8 @@ class NativeRadio:
                             run.pdp_interruption = 'AT+CGDCONT? and AT+CGACT? both returned ERROR.'
                         run.observation = {**run.pdp.report, '_sms_epoch': run.epoch}
                         pdp_status.record(db, run)
+                        if outcome[0] == 'failed' and run.pdp.rejected_apn is not None:
+                            pdp_defaults.consider_recovery(db, run)
                         return self.close(run, *outcome)
                     return self.step(db, run)
                 elif kind == 'error':

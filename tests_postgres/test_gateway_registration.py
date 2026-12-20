@@ -595,7 +595,7 @@ class GatewayRegistrationTests(PostgresCase):
         attached = (b'AT+CGATT?', b'+CGATT: 1\r\nOK')
         offline = (b'AT+CGREG?', b'+CGREG: 002,000\r\nOK')
         with self.client() as admin:
-            line, peer, worker, _, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
             url = f'/api/v1/lines/{line}'
             worker.check_at = 0
             [(probe, _)] = worker.poll()
@@ -604,7 +604,9 @@ class GatewayRegistrationTests(PostgresCase):
                 attached, (b'AT+CGREG?', b'+CGREG: 002,001\r\nOK'),
                 (b'AT+CGACT=1,1', b'+CME ERROR: 148'), offline, (b'AT+CGATT?', b'+CGATT: 0\r\nOK'),
             ] + contexts)
-            reason = admin.get(url + '/radio').json()['pdp_defaults']['reason']
+            policy = admin.get(url + '/radio').json()['pdp_defaults']
+            self.assertTrue(policy['recovery_pending'])
+            reason = policy['reason']
             self.assertIn('CME ERROR 148', reason)
             self.assertIn('Before activation · CGREG 1, CGATT 1', reason)
             self.assertIn('network default APN', reason)
@@ -626,10 +628,106 @@ class GatewayRegistrationTests(PostgresCase):
             read = exchange({'action': 'read'}, [offline, attached] + settings)['operations'][0]
             switch = dict(target='pdp', action='apply', cid=1, snapshot=read['id'], mode='activate')
             result = exchange(switch, settings + [attached, offline] * 2, 'failed')['operations'][0]
+            self.assertFalse(admin.get(url + '/radio').json()['pdp_defaults']['recovery_pending'])
             self.assertIn('No PDP activation was sent', result['reason'])
             self.assertEqual(result['observation']['packet_registration'], 0)
             self.assertTrue(result['observation']['attached'])
             self.assertFalse(result['observation']['contexts'][0]['active'])
+
+            # A confirmed manual failure can start a new wait. Turning off
+            # automatic activation must cancel it even across a worker restart.
+            home = (b'AT+CGREG?', b'+CGREG: 002,001\r\nOK')
+            read = exchange({'action': 'read'}, [home, attached] + settings)['operations'][0]
+            view = exchange(dict(switch, snapshot=read['id']), settings + [attached, home,
+                            (b'AT+CGACT=1,1', b'+CME ERROR: 148'), home,
+                            (b'AT+CGATT?', b'+CGATT: 0\r\nOK')] + contexts, 'failed')
+            self.assertTrue(view['pdp_defaults']['recovery_pending'])
+            write(f'lines/{line}/radio', dict(target='pdp', action='defaults', enabled=False, roaming=False,
+                  binding_id=view['binding_id'], binding_generation=view['binding_generation']), expected=200)
+            self.assertFalse(admin.get(url + '/radio').json()['pdp_defaults']['recovery_pending'])
+            other = NativeSms(self.settings, worker.key)
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+
+    def test_pdp_148_recovery_requires_two_new_reports_and_survives_worker_restart(self):
+        contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
+        settings = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')] + contexts
+        roaming = (b'AT+CGREG?', b'+CGREG: 002,005\r\nOK')
+        reject = settings + [(b'AT+CGATT?', b'+CGATT: 1\r\nOK'), roaming,
+                             (b'AT+CGACT=1,1', b'+CME ERROR: 148'), roaming,
+                             (b'AT+CGATT?', b'+CGATT: 0\r\nOK')] + contexts
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, None)
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe)
+            view = admin.get(url).json()
+            write(path, dict(target='pdp', action='defaults', enabled=True, roaming=True,
+                             binding_id=view['binding_id'], binding_generation=view['binding_generation']), expected=200)
+            self.automatic_exchange(worker, peer, reject)
+            self.assertTrue(admin.get(url).json()['pdp_defaults']['recovery_pending'])
+
+            def heartbeat(seq, attached):
+                packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                          f'gsm_status:LOGIN;CGATT:{attached};').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+                worker.receive(packet, peer)
+
+            def idle():
+                worker.check_at = 0
+                self.assertEqual(worker.poll(), [])
+
+            idle()
+            heartbeat(72, 'Y')
+            heartbeat(73, 'Y')
+            idle()
+            heartbeat(74, 'N')
+            with Connection(self.settings) as db:
+                self.assertIsNone(db.execute('SELECT attached_since FROM line_pdp_defaults').fetchone()['attached_since'])
+            heartbeat(75, 'Y')
+            idle()
+            # Move the first confirmation back while the most recent report
+            # still falls short of a minute. A timer alone must not dispatch.
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_pdp_defaults SET attached_since=clock_timestamp()-interval '61 seconds'")
+                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '10 seconds'")
+            worker = NativeSms(self.settings, worker.key)
+            idle()
+            heartbeat(76, 'Y')
+            self.automatic_exchange(worker, peer, reject)
+            policy = admin.get(url).json()['pdp_defaults']
+            self.assertFalse(policy['recovery_pending'])
+            self.assertIn('Recovery after CME 148', policy['reason'])
+            self.assertIn('CME ERROR 148', policy['reason'])
+            heartbeat(77, 'Y')
+            with Connection(self.settings) as db:
+                row = db.execute('SELECT recovery_apn,attached_since,recovery_used FROM line_pdp_defaults').fetchone()
+                self.assertEqual(row, dict(recovery_apn=None, attached_since=None, recovery_used=True))
+            idle()
+
+    def test_pdp_g610_detach_during_preflight_cancels_activation_even_after_reattach(self):
+        state = [(b'AT+CGREG?', b'+CGREG: 2,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK')]
+        settings = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK'),
+                    (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
+        with self.client() as admin:
+            _, peer, worker, _, exchange = self.m26_radio(admin, 'pdp', 'GHSFVT-1.1-68-2')
+            read = exchange({'action': 'read'}, state + settings)['operations'][0]
+
+            def interrupted():
+                yield from settings
+                yield state[1]
+                for seq, attached in ((72, 'N'), (73, 'Y')):
+                    packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                              f'gsm_status:LOGIN;CGATT:{attached};').encode()
+                    self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+                    worker.receive(packet, peer)
+                yield state[0]
+
+            switch = dict(action='apply', cid=1, snapshot=read['id'], mode='activate')
+            result = exchange(switch, interrupted(), 'failed')['operations'][0]
+            self.assertIn('No PDP activation was sent', result['reason'])
 
     def test_pdp_rebind_waits_for_current_sim_and_new_registration_check(self):
         with self.client() as admin:
@@ -2478,6 +2576,23 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_pdp_upgrade_83_does_not_retry_historical_rejections(self):
+        migrate(self.settings, target=83)
+        actor = self.seed_user()
+        with Connection(self.settings) as db:
+            dispatch(db, {'id': actor, 'role': 'admin', 'username': 'admin'}, 'POST', '/api/v1/devices',
+                     {'name': 'Legacy gateway', 'kind': 'gateway', 'capacity': 1}, idem='pre-upgrade')
+            line = db.execute('SELECT id FROM lines').fetchone()['id']
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('sim','sample',clock_timestamp()::text)")
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('b','sim',?,clock_timestamp()::text)",
+                       (line,))
+            db.execute("INSERT INTO line_pdp_defaults(line_id,binding_id,binding_generation,enabled,roaming,reason) "
+                       "VALUES(?,'b',1,true,true,'+CME ERROR 148')", (line,))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT roaming,recovery_apn,attached_since,recovery_used FROM line_pdp_defaults').fetchone()
+            self.assertEqual(row, dict(roaming=True, recovery_apn=None, attached_since=None, recovery_used=False))
+
     def test_pdp_upgrade_64_starts_without_stale_addresses(self):
         migrate(self.settings, target=64)
         migrate(self.settings)

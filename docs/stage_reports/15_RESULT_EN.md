@@ -2,6 +2,41 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restore packet data after a SoftSIM reconnect
+
+SIM-04, SIM-06, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05 and UI-02.
+
+### Field evidence and limits
+
+The LINE31 reports and the saved PostgreSQL results show two separate problems on a G610.
+
+* Context 1 was active with an empty APN in an earlier read. During a later activation check, the server expected packet 17 and received 20 for `AT+CGREG?`. The gap occurred before the change. The new session received `+CME ERROR 148` for `AT+CGACT`. The next read showed `CGREG 5`, `CGATT 0` and an inactive context. The connection log showed no reset during that attempt. TS 27.007 section 9.2 defines 148 as an unspecified GPRS error. The log does not establish a cause.
+* After another GSM registration, the gateway received C91 for an existing SoftSIM assignment. The new route had no reset, ATR or card response. A subsequent registered report matched both identifiers. The last automatic `CREG` check still preceded that registration. The previous condition required a card exchange on the new route.
+
+### Implementation
+
+* The [gateway report](../../goipcontrol/gateway_sim.py) accepts a [SoftSIM reconnect](../REMOTE_SIM_REGISTRATION_EN.md#softsim-reconnect-without-a-reset) only after a successful assignment. It checks the current TCP connection, provider session, profile revision and a later registered report with both identifiers. A50 restores the normal exchange requirement. Confirmation leaves the card timestamps empty.
+* [Migration 084](../../goipcontrol/migrations/084_pdp_recovery.sql) adds the pending APN, first attachment time and recovery limit. It does not interpret historical error text. The [policy](../../goipcontrol/pdp_defaults.py) requires a confirmed rejection of context 1, a detach and an unchanged inactive IPv4 definition. A blank APN is valid. Two accepted attachment reports at least 60 seconds apart can make [one extra check](../../goipcontrol/registration_poll.py) due. The worker reserves it before dispatch.
+* The [exchange](../../goipcore/packet_data.py) checks the modem and roaming policy again. Recovery cannot define a context, request attachment or change the APN. [The worker](../../goipcontrol/native_radio.py) checks [current packet status](../../goipcontrol/pdp_status.py) before activation. A detach during the check invalidates the pending activation. The [API](../../goipcontrol/radio_api.py) cancels recovery on a manual change. The [portal](../../portal/app.js) displays the wait separately from the previous result. See the [operator instructions](../GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148).
+
+### Local verification
+
+* `python tools/check_dev.py` passed 340 application tests and 60 protocol checks, including the [packet data tests](../../tests/test_packet_data.py). `python tools/build_openapi.py --check` passed.
+* All 63 [gateway tests](../../tests_postgres/test_gateway_registration.py) and five selected [relay tests](../../tests_postgres/test_remote_sim_registration.py) passed in separate disposable PostgreSQL databases. They covered the upgrade from schema 83, a reconnect without reset, missing or different identifiers, interrupted attachment, manual cancellation and the limit after a worker restart.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the recovery message and its removal.
+* `uv build --wheel` passed. The packaged migration, policy, gateway report, packet exchange, portal script and style sheet matched the source files. `python tools/repository_manifest.py`, `python tools/repository_checks.py --verify-manifest` and `git diff --cached --check` passed.
+
+Run the database checks with `PYTHONPATH=tests_postgres:tests:.` and a test database for each command.
+
+```bash
+python -m unittest -v test_gateway_registration
+python -m unittest -v -k ghsfvt_switch -k native_softsim -k softsim_restarts test_remote_sim_registration
+```
+
+In a separate simulation, the worker stopped after it sent the extra activation and before it received a reply. After lease expiry, the new worker processed four more attachment reports without sending another activation.
+
+The tests used simulated gateways. Field verification remains open. On the next reconnect, compare **Gateway report timing** and **Last automatic check** with the new registration time. After a new confirmed error 148 and detach, check for a single recovery result. Only a current positive context report confirms activation.
+
 ## Current SIM Bank identifiers and line recovery
 
 SIM-04, SIM-06, SIM-07, SIMOV-01, SSIM-11, ATREF-002, ATREF-004, ATREF-006, ATREF-007, TG-01 and UI-02. In the field report, one active slot had sent only IMSI. Two free slots still showed interrupted reads after reconnect. The line log showed a G610 modem rejection followed by a new attachment report. The log also showed automatic C40 requests on an existing SoftSIM assignment.

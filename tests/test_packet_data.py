@@ -344,6 +344,26 @@ class PacketDataTests(unittest.TestCase):
         _, result = self.exchange(self.caps + self.off + transition + self.visited, automatic=True)
         self.assertIn('roaming is off', result[1])
 
+    def test_148_recovery_only_activates_the_same_inactive_ipv4_after_fresh_checks(self):
+        changed = [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","other.example"']), self.off[1]]
+        for steps, reason in (
+            (self.empty * 2, 'changed'),
+            (changed, 'changed'),
+            (self.off + self.detached, 'No PDP activation'),
+            (self.off + self.visited, 'roaming is off'),
+            (self.on + self.address, 'left unchanged'),
+            (self.off + self.home + self.activate + self.on + self.address, 'confirmed active IPv4'),
+        ):
+            _, (_, result) = self.exchange(self.caps + steps, automatic=True, recovery_apn='')
+            self.assertIn(reason, result)
+        first = pdp.Exchange({'action': 'read', 'target': 'pdp'}, automatic=True, recovery_apn='',
+                             roaming=True, m26=True)
+        fresh = first.recovery('Preflight gap.')
+        self.assertIn('changed', self.feed(fresh, self.visited + changed)[1])
+        self.assertFalse(fresh.commands)
+        _, result = self.exchange(self.detached, automatic=True, m26=True, recovery_apn='')
+        self.assertIn('No PDP activation', result[1])
+
     def test_automatic_rejection_and_uncertain_activation_never_replay(self):
         steps = self.caps + self.off + self.home
         _, result = self.exchange(steps + [('AT+CGACT=1,1', [], '+CME ERROR: 127')] + self.home[::-1] + self.off,
