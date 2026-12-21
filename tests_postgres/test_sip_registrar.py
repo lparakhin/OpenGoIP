@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import itertools
 import re
 from uuid import uuid4
 
@@ -15,9 +16,12 @@ from test_foundation import PostgresCase
 
 PEER = ('127.0.0.1', 5060)
 
+SEQUENCE = itertools.count(1)
 
-def request(method, branch, *, auth=None, from_user='goip-1', expires=60, call_id='reg@127.0.0.1', cseq=1):
+
+def request(method, branch, *, auth=None, from_user='goip-1', expires=60, call_id='reg@127.0.0.1', cseq=None):
     uri = 'sip:127.0.0.1' if method == 'REGISTER' else 'sip:200@127.0.0.1'
+    cseq = next(SEQUENCE) if cseq is None else cseq
     to = '<sip:goip-1@127.0.0.1>' if method == 'REGISTER' else f'<{uri}>'
     lines = [f'{method} {uri} SIP/2.0', f'Via: SIP/2.0/UDP 127.0.0.1:5060;rport;branch=z9hG4bK{branch}',
              f'From: <sip:{from_user}@127.0.0.1>;tag=gw', f'To: {to}', f'Call-ID: {call_id}',
@@ -73,7 +77,7 @@ class SipRegistrarTests(PostgresCase):
         return self.server.handle(data, peer, self.now)
 
     def authorized(self, method, branch, password='sip;secret', peer=PEER, **options):
-        challenge = parse_datagram(self.send(request(method, 'c' + branch, **options), peer)[0][0])
+        challenge = parse_datagram(self.send(request(method, 'c' + branch, **{**options, 'cseq': None}), peer)[0][0])
         self.assertEqual(challenge.status, 401)
         if method == 'INVITE':
             self.send(request('ACK', 'c' + branch), peer)
@@ -147,9 +151,10 @@ class SipRegistrarTests(PostgresCase):
             rejected = db.execute("SELECT reason FROM device_connections WHERE service='sip' AND result='rejected'").fetchall()
         self.assertEqual(rejected, [{'reason': 'sip_auth_failed'}])
         self.assertEqual(parse_datagram(self.authorized('REGISTER', 'u1')[0][0]).status, 200)
-        self.assertEqual(parse_datagram(self.authorized('REGISTER', 'u2', expires=0, cseq=2)[0][0]).status, 200)
+        self.assertEqual(parse_datagram(self.authorized('REGISTER', 'u2', expires=0)[0][0]).status, 200)
         self.assertEqual(self.bindings(), [])
-        self.authorized('REGISTER', 'u3', call_id='later@x')
+        self.assertEqual(parse_datagram(self.authorized('REGISTER', 'u3', call_id='later@x', cseq=100)[0][0]).status, 200)
+        self.assertEqual(parse_datagram(self.authorized('REGISTER', 'u4', call_id='later@x', cseq=90)[0][0]).status, 400)
         with Connection(self.settings) as db:
             db.execute("UPDATE sip_bindings SET expires_at=clock_timestamp()-interval '1 second'")
         device_connections.prune(self.settings)

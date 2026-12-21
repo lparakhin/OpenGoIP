@@ -1,4 +1,5 @@
 import hashlib
+import itertools
 import re
 import unittest
 
@@ -21,6 +22,8 @@ class Directory:
         return self.credentials.get(name)
 
     def register(self, credential, peer, call_id, sequence, bindings):
+        if any(r[2] == call_id and r[3] > sequence for r in self.registers):
+            return 'out_of_order'
         self.registers.append((credential.generation, peer, call_id, sequence, bindings))
         for binding in bindings:
             if binding.contact == '*':
@@ -34,10 +37,13 @@ class Directory:
     def invite(self, credential, peer, invite):
         self.invites.append((credential.line_id, peer, invite))
 
+SEQUENCE = itertools.count(1)
 
-def request(method, *, branch='z9hG4bK-1', cseq=1, call_id='c1@10.243.84.10', auth=None, uri=None,
+
+def request(method, *, branch='z9hG4bK-1', cseq=None, call_id='c1@10.243.84.10', auth=None, uri=None,
             contact='<sip:goip1@10.243.84.10:5060>', expires=None, from_user='goip1', extra=()):
     uri = uri or ('sip:10.243.84.1' if method == 'REGISTER' else 'sip:200@10.243.84.1')
+    cseq = next(SEQUENCE) if cseq is None else cseq
     lines = [f'{method} {uri} SIP/2.0',
              f'Via: SIP/2.0/UDP 10.243.84.10:5060;rport;branch={branch}',
              f'From: <sip:{from_user}@10.243.84.1>;tag=gw', 'To: <sip:goip1@10.243.84.1>' if method == 'REGISTER'
@@ -77,7 +83,7 @@ class VoiceSipTests(unittest.TestCase):
     def setUp(self):
         self.directory = Directory()
         self.server = sip.SipServer(self.directory, SECRET, REALM)
-        self.now, self.wall = 100.0, 1_800_000_000
+        self.now, self.wall = 100.0, 1_800_000_000  # 2027-01-15 08:00:00 UTC
 
     def send(self, data, peer=GATEWAY):
         return self.server.handle(data, peer, self.now, self.wall)
@@ -205,12 +211,43 @@ class VoiceSipTests(unittest.TestCase):
         cancel = self.send(request('CANCEL', branch='z9hG4bK-ci'))
         self.assertEqual([status(d) for d, _ in cancel], [200])
 
+    def test_rules_shared_with_kamailio_re_and_asterisk(self):
+        challenge = self.challenge()
+        first = answer(challenge, 'REGISTER', 'sip:10.243.84.1')
+        ok = parse_datagram(self.send(request('REGISTER', branch='z9hG4bK-k1', cseq=50, call_id='k@x', auth=first))[0][0])
+        # Asterisk adds Date to a successful REGISTER (RFC 3261 section 10.3 step 8).
+        self.assertEqual((ok.status, ok.headers['date']), (200, ['Fri, 15 Jan 2027 08:00:00 GMT']))
+        # Kamailio rejects an older CSeq from the same Call-ID with 400 (section 10.3 step 7).
+        older = answer(challenge, 'REGISTER', 'sip:10.243.84.1', nc='00000002')
+        self.assertEqual(status(self.send(request('REGISTER', branch='z9hG4bK-k2', cseq=49, call_id='k@x',
+                                                  auth=older))[0][0]), 400)
+        # re and sofia-sip reject a merged request: same Call-ID, From tag and CSeq on a new branch.
+        options = request('OPTIONS', branch='z9hG4bK-m1', cseq=7, call_id='m@x')
+        self.assertEqual(status(self.send(options)[0][0]), 200)
+        merged = self.send(options.replace(b'z9hG4bK-m1', b'z9hG4bK-m2'))
+        self.assertEqual(status(merged[0][0]), 482)
+        self.assertEqual(self.send(options)[0][0][:15], b'SIP/2.0 200 OK\r')
+        self.now += TIMER_J
+        self.server.tick(self.now)
+        self.assertEqual(status(self.send(options.replace(b'z9hG4bK-m1', b'z9hG4bK-m3'))[0][0]), 200)
+
+    def test_full_transaction_table_answers_503(self):
+        from goipcore.voice import transaction
+        original, transaction.LIMIT = transaction.LIMIT, 2
+        try:
+            for index in range(2):
+                self.send(request('OPTIONS', branch=f'z9hG4bK-f{index}'))
+            reply = parse_datagram(self.send(request('OPTIONS', branch='z9hG4bK-f2'))[0][0])
+            self.assertEqual((reply.status, reply.headers['retry-after']), (503, ['5']))
+        finally:
+            transaction.LIMIT = original
+
     def test_malformed_datagrams_get_no_reply_or_400(self):
         self.assertEqual(self.send(b'garbage'), [])
         self.assertEqual(self.send(b'X' * 9000), [])
         old = request('OPTIONS', branch='1234')
         self.assertEqual(status(self.send(old)[0][0]), 400)
-        mismatch = request('OPTIONS', branch='z9hG4bK-m').replace(b'CSeq: 1 OPTIONS', b'CSeq: 1 INVITE')
+        mismatch = request('OPTIONS', branch='z9hG4bK-m', cseq=1).replace(b'CSeq: 1 OPTIONS', b'CSeq: 1 INVITE')
         self.assertEqual(self.send(mismatch), [])
         self.assertEqual(self.send(request('ACK', branch='z9hG4bK-stray')), [])
 
