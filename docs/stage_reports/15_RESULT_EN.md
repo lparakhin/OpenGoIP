@@ -32,6 +32,24 @@ INV-01, G1-01, SEC-04 and UI-02. This is stage 2 of the voice plan. The [SIP cor
 The [PostgreSQL tests](../../tests_postgres/test_sip_registrar.py) cover the upgrade from schema 86 with an existing SMS credential, field validation, password reveal, registration, INVITE logging, access control, rotation, revocation, a source address restriction, unregistration, cleanup and the UDP worker with Timer G.
 
 No gateway took part. A lab gateway must confirm registration through the PPTP tunnel, the Contact address, the caller ID in From and the reaction to `486 Busy Here`. This release does not claim compatibility with other firmware.
+## Separate GSM registration from gateway and channel alerts
+
+ALERT-01 to ALERT-03, FWD-01 and TG-01. The administrator supplied a Telegram screenshot from 21 December 2026. All three complete incidents showed a GSM label after the SIM reference. Each alert started with the same word as a gateway outage. The screenshot does not establish why the SIMs lost registration.
+
+The [monitor](../../goipcontrol/telegram_monitor.py) now names the affected service at the start of each GoIP event. The [status commands](../../goipcontrol/telegram_inventory.py) report the gateway connection, channel connection and GSM registration separately. An offline channel shows **GSM UNKNOWN**. The [portal](../../portal/app.js) and [operating guide](../INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) describe the separate conditions.
+
+The check interval remains 10 seconds. Loss of GSM registration still requires 180 seconds. The GoIP gateway and channel thresholds remain 120 seconds. SIM Banks and slots retain the 30-second delay. The change preserves pending timers, incident IDs, chat permissions and delivery order. It requires no database migration.
+
+### Local verification
+
+* The [monitor tests](../../tests_postgres/test_telegram_monitor.py) cover the 179-second and 180-second boundaries, independent incident IDs and the return of a gateway before SIM registration. A replay of the 14-second interval between the last two messages produced **GSM REGISTRATION LOST** followed by **GSM REGISTRATION RESTORED** with the same ID.
+* `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_telegram_monitor test_telegram_sms test_external_integrations test_foundation` passed 83 tests with PostgreSQL 17. The [delivery tests](../../tests_postgres/test_telegram_sms.py) used a simulated Bot API. A gateway outage produced only one gateway alert. The gateway returned while the modem still reported no registration.
+* `npm ci --prefer-offline --no-audit --no-fund`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed.
+* `npm run test:browser` passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the explanation of the three delays and the recovery condition in the Telegram form.
+* `python tools/check_dev.py` passed 351 application tests and 60 protocol checks. `python tools/build_openapi.py --check` passed.
+* `uv build --offline --wheel` passed. The monitor, inventory and portal files in the wheel matched the source files.
+
+No live Telegram, gateway or VPS test ran.
 
 ## Retry IKE_SA_INIT on a single ePDG address
 

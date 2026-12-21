@@ -248,7 +248,9 @@ def inventory(db, now, *, details=True):
 def gsm(line):
     if not line:
         return '—'
-    return {'registered': 'ONLINE', 'not_registered': 'OFFLINE', 'denied': 'DENIED',
+    if line['login'] != 'ONLINE':
+        return 'UNKNOWN'
+    return {'registered': 'REGISTERED', 'not_registered': 'NOT REGISTERED', 'denied': 'DENIED',
             'observation_stale': 'STALE', 'awaiting_sim_report': 'WAITING FOR SIM'}.get(line['gsm'], 'UNKNOWN')
 
 
@@ -258,14 +260,15 @@ def port_details(device, port):
         card = port
         header = [f"SIM Slot · {field(device['name'])}", f"Slot ID: {port['wire']}",
                   f"Line Status: {port['login']} · SIM: {port['card']}",
-                  f"GSM Status: {gsm(line) if line and line['confirmed'] else '—'}",
+                  f"GSM registration: {gsm(line) if line and line['confirmed'] else '—'}",
                   f"Bind Channel: {field(line['wire'] if line else None)}"]
         operator = line['home'] if line and line['confirmed'] and line['imsi'] == port['imsi'] else home(port['imsi'])
     else:
         line = port
         card = line
         header = [f"GoIP Channel · {field(device['name'])}", f"Line ID: {field(line['wire'])}",
-                  f"Login: {line['login']} · GSM Status: {gsm(line)}",
+                  f"Gateway: {device['state']} · Channel: {line['login']}",
+                  f"GSM registration: {gsm(line)}",
                   f"Operator: {line['network']}", f"Cell & LAC: {field(line['cell'])}",
                   f"Signal (CSQ): {field(line['signal'])}", f"SIM Bind: {field(line['slot'])}",
                   f"Card confirmed: {'Yes' if line['confirmed'] else 'No'}"]
@@ -281,8 +284,9 @@ def port_details(device, port):
 
 
 def port_summary(lookup, port):
-    state = 'SIM ' + port['card'] if lookup == 'slot' else 'GSM ' + gsm(port)
-    row = f"/{lookup} {field(port['wire'])} · {port['login']} · {state}"
+    state = (f"{port['login']} · SIM {port['card']}" if lookup == 'slot' else
+             f"Channel {port['login']} · GSM {gsm(port)}")
+    row = f"/{lookup} {field(port['wire'])} · {state}"
     # Keep both identifiers on the port row when Telegram splits a large bank across messages.
     if port['iccid'] or port['imsi'] or port.get('card') == 'ONLINE' or port.get('confirmed'):
         row += f" · ICCID: {field(port['iccid'])} · IMSI: {field(port['imsi'])}"
@@ -306,7 +310,8 @@ def status(db, now, command):
             if summary:
                 ports = device['ports']
                 model = device['model'] or ('SMB' if kind == 'simbank' else 'GoIPx') + str(device['capacity'])
-                text = [f"{name} ID: {device['wire']} · {device['state']}",
+                state = 'Gateway ' + device['state'] if kind == 'gateway' else device['state']
+                text = [f"{name} ID: {device['wire']} · {state}",
                         f"{name} Name: {field(device['name'])} · Type: {field(model)}"]
                 text.extend(port_summary(lookup, port) for port in ports)
                 blocks.append('\n'.join(text))

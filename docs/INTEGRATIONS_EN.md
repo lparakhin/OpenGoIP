@@ -98,15 +98,18 @@ Schema 55 keeps existing chats on their original format. To extend a connection,
 
 The monitor checks the inventory every 10 seconds. It starts a timer when it first observes a loss of service. The timer starts after the applicable connection or registration check reports the loss. It can therefore start later than the actual interruption.
 
-| Monitored service | Continuous loss before **OFFLINE** |
-|---|---|
-| GSM registration of the assigned SIM on an online GoIP channel | 3 minutes |
-| GoIP gateway or GoIP channel connection | 2 minutes |
-| SIM Bank or SIM Bank slot | 30 seconds |
+| Monitored service | Continuous loss before alert | Alert | Recovery |
+|---|---|---|---|
+| GSM registration of the assigned SIM on an online GoIP channel | 3 minutes | **GSM REGISTRATION LOST** | **GSM REGISTRATION RESTORED** |
+| GoIP gateway connection | 2 minutes | **GATEWAY OFFLINE** | **GATEWAY RECOVERED** |
+| Individual channel on an online GoIP gateway | 2 minutes | **CHANNEL OFFLINE** | **CHANNEL RECOVERED** |
+| SIM Bank or SIM Bank slot | 30 seconds | **OFFLINE** | **RECOVERED** |
 
-The time in **OFFLINE** is the time of the check that opened the incident. For example, if the monitor first sees a loss of GSM registration at 15:06:00, it can open an incident at 15:09:00 or later. A card reset alone does not start the timer. The gateway must report loss of registration for the confirmed assignment.
+The alert time is the time of the check that opened the incident. For example, if the monitor first sees a loss of GSM registration at 15:06:00, it can open an incident at 15:09:00 or later. A card reset alone does not start the timer. The gateway must report loss of registration for the confirmed assignment.
 
-If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. Open incidents keep their IDs. The first confirmed online observation triggers **RECOVERED** with the same ID. The monitor suppresses dependent alerts while a parent is down. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status`, SMS forwarding or incoming call alerts.
+The gateway is online if its RADMIN connection or at least one channel is online. A channel can use an authenticated SMS Server or Remote SIM connection. A GSM alert includes **Gateway online**, the channel ID and the SIM reference. If the gateway goes offline, the monitor suppresses channel and GSM alerts. If only a channel goes offline, the monitor suppresses GSM alerts for that channel.
+
+If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. Each recovery message has the ID of the corresponding incident. A gateway recovery alone cannot close a GSM incident. The monitor must also confirm registration of the assigned SIM. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status`, SMS forwarding or incoming call alerts.
 
 When an SMS or incoming call arrives, the server checks the latest authenticated report for the receiving line. If the gateway has already confirmed registration for the assigned SIM, the server queues any pending GSM recovery first. The SMS or call alone cannot establish registration. A missing or stale report or a failure to queue the recovery does not delay the incoming notification.
 
@@ -114,9 +117,11 @@ When an SMS or incoming call arrives, the server checks the latest authenticated
 |---|---|
 | `/status` or `/monitor` | Bank and gateway IDs, names, types, line and slot states, and full ICCID and IMSI for each identified card |
 | `/slot 101` | Slot connection, card, bound channel, GSM, identities and home operator |
-| `/line 9011301` | Channel login, GSM, operator, cell and LAC, CSQ, binding, identifiers and home operator |
+| `/line 9011301` | Gateway connection, channel connection, GSM registration, operator, cell and LAC, CSQ, binding, identifiers and home operator |
 | `/status all` | Details for all slots and lines in numbered messages when needed |
 | `/start` or `/help` | Command list |
+
+In `/status`, **Channel ONLINE · GSM NOT REGISTERED** means that the channel is available but the modem has no GSM registration. **Channel OFFLINE · GSM UNKNOWN** means that the monitor cannot confirm registration while the channel is offline.
 
 Use the IDs in `/status`. Device and port numbers come from Remote SIM when configured. Other lines use the SMS or inventory ID. A local card can report its identity without a remote binding. Each slot or line keeps its identifiers on the same row, even in a multipart reply. If a bank reports one identifier, OpenGoIP can supply the other from a matching inventory card in that slot. A dash indicates a missing value. A pending assignment alone does not establish which SIM the gateway sees.
 

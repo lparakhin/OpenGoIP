@@ -1,5 +1,7 @@
 # Development stage status
 
+[Telegram monitoring](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) identifies the affected service in GoIP alerts, recovery messages and status reports. GSM registration loss still requires 3 minutes of continuous observation. Gateway and channel connections retain the 2-minute delay. SIM Banks and slots retain the 30-second delay.
+
 The [IMS worker](VOWIFI_EN.md#ims-log) can start one new IKE_SA_INIT exchange after a timeout on the only usable ePDG address. The log distinguishes a silent socket from datagrams that did not match the request. This change requires no migration. A live test with the operator remains open.
 
 Schema 86 adds [one check after GPRS attachment](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation). [Native upgrades](NATIVE_DEPLOYMENT_EN.md#upgrade-a-native-installation) preserve an unchanged active PPTP service. The portal separates gateway and slot connections and lists unmatched call endings separately. The relay can use [an existing ICCID read](REMOTE_SIM_REGISTRATION_EN.md#read-an-iccid-on-an-assigned-slot) on a busy slot. Local tests cover the changes. Live gateway and VPN checks remain open.
