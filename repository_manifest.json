@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-20",
+  "generated_on": "2026-12-21",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -305,8 +305,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 87805,
-      "sha256": "ac74936a55f1614ab94d76ee58385f4b93b51159cd8c155418260caeb359b041"
+      "bytes": 88397,
+      "sha256": "92740e9052f10b677fd8c54b1715e6c82b9b9615671c9319f8688026e339bbe2"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -385,13 +385,13 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 52126,
-      "sha256": "2806e9035c3d85947bfbc3342a8350c9a6383f72f575903562ab8d200a496f7d"
+      "bytes": 52469,
+      "sha256": "f048017fa40c7251680c9e6ae739cd12c141a21790c7d3868ffbd28f03a36963"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
-      "bytes": 25736,
-      "sha256": "db75fab821c902271556da9eb52e96721fb25cbf5c12252fc6a917bed31cbdba"
+      "bytes": 26661,
+      "sha256": "22acf667da98349b95939e704122238171433e77f915ad12b74d0f042ed353c7"
     },
     {
       "path": "docs/INVENTORY_AND_JOBS_EN.md",
@@ -750,8 +750,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 439427,
-      "sha256": "cee7ca9c6fdffbfacb4f9039e1f8592ade3b1dc992774552cc1ed30c0d2b16d7"
+      "bytes": 441966,
+      "sha256": "a70404d8f24a5462ed53cadd2e8e20d6bc5d910234e1ada49737fce781e845f0"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1600,13 +1600,13 @@
     },
     {
       "path": "goipcontrol/telegram_inventory.py",
-      "bytes": 17005,
-      "sha256": "318c3ace5798d863eabca5ad9c378bd129ecedc4a3b399aab54c5f71d54efa62"
+      "bytes": 17265,
+      "sha256": "d42bd4b2e308fcd81467fb95d6e8c45366bc85d9459756717ce67ff75dc20933"
     },
     {
       "path": "goipcontrol/telegram_monitor.py",
-      "bytes": 16385,
-      "sha256": "e9ebcbb156c692ea16a7dc5a8beeaedbeab3bea94349ba98af2d3837d90cf405"
+      "bytes": 16756,
+      "sha256": "c9fcb37f4eb57a1537e972969999c2728b62786d70276dc98bc682e528dd1247"
     },
     {
       "path": "goipcontrol/telegram_sms.py",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 330676,
-      "sha256": "630ce0958eb2074f6b7a5c136420a2c02390e549adb0f2726aa7d8cad7546e3b"
+      "bytes": 330718,
+      "sha256": "20573d3dc3323248f9d23a326f349fd98400ab1d870c4c01888ab6049900e205"
     },
     {
       "path": "portal/auth.py",
@@ -131825,13 +131825,13 @@
     },
     {
       "path": "tests_postgres/test_telegram_monitor.py",
-      "bytes": 11627,
-      "sha256": "381a57e11318a3c68cefb51d052eff96f6e65af5b0f708d3d100f1267d80094f"
+      "bytes": 14362,
+      "sha256": "c79aadc103636e13fdb8fc2d921ad1fca4815946a9a9ac3495131dfcabf43fe5"
     },
     {
       "path": "tests_postgres/test_telegram_sms.py",
-      "bytes": 62579,
-      "sha256": "9eed87d00cc88243f28df5d2e53b656b6fd32018ef67c59b18a68f627f2bfbaa"
+      "bytes": 64444,
+      "sha256": "1ade40fc7898c2c49f10a867b1cc9b0c31392a5a1e5d946289a5b4f891b772fe"
     },
     {
       "path": "tests_postgres/test_vowifi.py",
@@ -132010,8 +132010,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 124594,
-      "sha256": "92e49ccf1fdf806095c5e711cf70eb995addcefcb47311e9ea1fc6fe35321a22"
+      "bytes": 124632,
+      "sha256": "374efbf63832298fe8a946eed131d93c6ecb3d7d6c6838747fcb66d614038b30"
     },
     {
       "path": "tools/test_postgres.sh",

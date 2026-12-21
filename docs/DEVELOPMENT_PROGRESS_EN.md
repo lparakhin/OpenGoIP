@@ -1,5 +1,9 @@
 # Development progress
 
+## Separate GSM registration from gateway and channel alerts
+
+ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) identifies the affected service in each GoIP alert and recovery. The [status commands](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show gateway availability, channel availability and GSM registration separately. The [stage report](stage_reports/15_RESULT_EN.md#separate-gsm-registration-from-gateway-and-channel-alerts) records the unchanged timers, simulated incidents and verification results. Live checks remain open.
+
 ## Retry IKE_SA_INIT on a single ePDG address
 
 SIM-06, SSIM-07, UI-02 and COMP-P0-03/04. The [IMS transport](../goipcore/ims/access.py) can retry the first exchange once after a timeout. It waits 500 ms, opens a new socket and keeps the same profile. [IMS Log](VOWIFI_EN.md#ims-log) and the TXT file show whether the socket received any datagrams. See the [stage report](stage_reports/15_RESULT_EN.md#retry-ike_sa_init-on-a-single-epdg-address) for the step18 reference, test commands and results. The cause of the timeout on the operator path remains open.
