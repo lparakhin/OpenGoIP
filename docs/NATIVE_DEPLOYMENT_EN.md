@@ -327,6 +327,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 87 stores the last authenticated Remote SIM logout for each gateway line. It starts with no recorded logout. The upgrade keeps the SIM assignments, APNs and automatic PDP preferences. See [Automatic IPv4 activation](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) for the checks after a logout.
+
 Schema 85 adds a per-slot limit for [recovery after an interrupted read](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot). The migration preserves assignments and sends no card commands. The listener waits for a new slot connection before it can recover an interrupted read.
 
 Schema 84 enables [one recovery check after CME error 148](GS_AND_MODEM_AT_REFERENCE_EN.md#recovery-after-cme-error-148). Only new confirmed rejections can start the wait. The upgrade keeps each SIM assignment's activation and roaming preferences. Automatic activation can incur operator charges.

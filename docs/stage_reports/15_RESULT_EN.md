@@ -2,6 +2,26 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Stop automatic checks after a Remote SIM logout
+
+SIM-04, SIM-06, ATREF-002, ATREF-004, ATREF-006 and ATREF-007. The administrator supplied event times from 21 December 2026. In two G610 sequences, logout followed login by 18.415 and 16.642 seconds. The gateway requested a card reset 882 and 733 milliseconds after logout. The SIM Bank answered both requests. For the M26 the available events do not establish this order. A later slot timeout interrupted its route. The logs do not establish that a PDP command caused either gateway to lose registration.
+
+The original [Scheduler module handler](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08059dd1_handle_module_login_state.c) processes module login and logout. Its [message handler](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805af3e_handle_msg.c) relays card resets. The [SMS Server record handler](../../research/server_analysis/GoIP_Reverse_Analysis/results/goip_install-v1.30.1__goip_install__goip__inc__goipcron/functions/0804ab2d_do_record.c) records packet attachment. The [GoIP firmware timer](../../research/firmware_analysis/results/g1_smb_module/annotated/0000e66c_FUN_0000e66c.c) can initiate recovery when the module has no registration. An A200 request alone does not identify the trigger.
+
+In a local replay on revision `f213471a`, a Remote SIM logout between the final `AT+CGREG?` and its reply left the earlier SMS Server LOGIN valid for automatic activation. Both profiles prepared `AT+CGACT=1,1`. No packets went to equipment.
+
+[Migration 087](../../goipcontrol/migrations/087_module_logout.sql) adds a nullable timestamp to each Remote SIM credential. The [listener](../../goipcontrol/remote_sim_listener.py) accepts the logout for this check only from the registered peer. It also clears the continuous attachment interval for pending error 148 recovery. The [worker](../../goipcontrol/registration_poll.py) checks the timestamp before starting a session and before processing replies and timers. A newer LOGIN cannot revive an earlier session. The worker requires new home or roaming evidence. A30 alone does not renew the PDP attempt. The change preserves manual controls, bindings, APNs, roaming preferences and the 30-second delay for physical cards.
+
+### Local verification
+
+The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover migration from schema 86, a startup report, a duplicate LOGIN, worker restart, interruption during preflight, a timer without a modem reply, attachment continuity and recovery without a duplicate activation. Live validation of the first loss of GSM registration remains open.
+
+* `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_gateway_registration -k remote_logout` passed five regression tests on PostgreSQL 17.
+* `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_gateway_registration test_packet_data test_remote_sim_registration` passed 137 tests. After adding the timer test and the A30 diagnostic, the rerun of `test_gateway_registration test_packet_data` passed all 102 tests. The two runs covered 138 distinct cases.
+* In separate local simulations of both physical routes, the worker sent no command at 16.642, 18.415 or 29.999 seconds. At 30 seconds the worker requested `AT+CREG?`. An A30 before the last packet registration reply blocked both the attach and activation scenarios. A stale TCP connection and a different UDP port could not set the logout timestamp.
+* `python tools/check_dev.py` passed 351 application tests, 60 protocol checks and the portal syntax check. `python tools/build_openapi.py --check` passed.
+* `uv build --offline --wheel` passed. The wheel contained exact copies of migration 087 and all four changed Python modules.
+
 ## Separate GSM registration from gateway and channel alerts
 
 ALERT-01 to ALERT-03, FWD-01 and TG-01. The administrator supplied a Telegram screenshot from 21 December 2026. All three complete incidents showed a GSM label after the SIM reference. Each alert started with the same word as a gateway outage. The screenshot does not establish why the SIMs lost registration.

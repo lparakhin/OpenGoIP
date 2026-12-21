@@ -1,5 +1,9 @@
 # Development progress
 
+## Stop automatic checks after a Remote SIM logout
+
+SIM-04, SIM-06, ATREF-002, ATREF-004, ATREF-006 and ATREF-007. The [Remote SIM listener](../goipcontrol/remote_sim_listener.py) records A30 from the registered module. The [SMS worker](../goipcontrol/registration_poll.py) stops automatic checks that started before the logout. The [stage report](stage_reports/15_RESULT_EN.md#stop-automatic-checks-after-a-remote-sim-logout) compares the original Scheduler with the current worker and lists the test commands and results. The cause of the initial registration loss remains open.
+
 ## Separate GSM registration from gateway and channel alerts
 
 ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) identifies the affected service in each GoIP alert and recovery. The [status commands](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show gateway availability, channel availability and GSM registration separately. The [stage report](stage_reports/15_RESULT_EN.md#separate-gsm-registration-from-gateway-and-channel-alerts) records the unchanged timers, simulated incidents and verification results. Live checks remain open.

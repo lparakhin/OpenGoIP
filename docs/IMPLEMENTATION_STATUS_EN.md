@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 87 stops [automatic registration and PDP checks](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) when a registered Remote SIM endpoint reports a logout. Local tests cover G610 and M26. The [stage report](stage_reports/15_RESULT_EN.md#stop-automatic-checks-after-a-remote-sim-logout) records the remaining investigation into loss of registration.
+
 [Telegram monitoring](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) identifies the affected service in GoIP alerts, recovery messages and status reports. GSM registration loss still requires 3 minutes of continuous observation. Gateway and channel connections retain the 2-minute delay. SIM Banks and slots retain the 30-second delay.
 
 The [IMS worker](VOWIFI_EN.md#ims-log) can start one new IKE_SA_INIT exchange after a timeout on the only usable ePDG address. The log distinguishes a silent socket from datagrams that did not match the request. This change requires no migration. A live test with the operator remains open.

@@ -5,11 +5,12 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import device_identity, gateway_listener, network_store
+from goipcontrol import device_identity, gateway_listener, network_store, remote_sim_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.sms_live import NativeSms
 from goipcontrol.sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH, GHSFVT_SMS_BENCH
+from goipcore import sim_transport
 from goipcore.remote import RC4
 from goipcore.telemetry import EC25, modem_observation
 from portal.api import dispatch
@@ -706,6 +707,121 @@ class GatewayRegistrationTests(PostgresCase):
                 row = db.execute('SELECT recovery_apn,attached_since,recovery_used FROM line_pdp_defaults').fetchone()
                 self.assertEqual(row, dict(recovery_apn=None, attached_since=None, recovery_used=True))
             idle()
+
+    def module_bench(self, admin, firmware):
+        line, peer, worker, _ = self.native_bench(admin, None, firmware=firmware)
+        with Connection(self.settings) as db:
+            entry = db.execute(
+                'INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,'
+                'data_format,generation,nonce,ciphertext,last_seen,last_command,tcp_connection_id) '
+                "VALUES(?,1,2,90001,9000101,'127.0.0.1','tcp','long','module',repeat('1',12)::bytea,"
+                "'placeholder',now(),1,'gateway') RETURNING *", (self.device,),
+            ).fetchone()
+
+        def module(command, established=True):
+            key = b'fixture-key'
+            frame = sim_transport.SignedFrame.build(9000101, command, sim_transport.MODULE, 9000101, key, b'')
+            with Connection(self.settings) as db:
+                result = remote_sim_listener.accepted(db, frame, entry, key, b'', 'tcp', 'module',
+                                                      ('127.0.0.1', 24005), 'gateway', established, ())
+                self.assertIsInstance(result, remote_sim_listener.Admitted)
+
+        def login(seq):
+            packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                      'gsm_status:LOGIN;CGATT:Y;').encode()
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+            worker.receive(packet, peer)
+
+        login(72)
+        worker.check_at = 0
+        return line, peer, worker, module, login
+
+    def test_remote_logout_blocks_checks_until_new_sms_login(self):
+        with self.client() as admin:
+            line, peer, worker, module, login = self.module_bench(admin, 'GHSFVT-1.1-68-9')
+            module(30, established=False)  # A signed startup report cannot invalidate the active peer.
+            [(probe, _)] = worker.poll()
+            module(30)
+            self.assertEqual(worker.receive(b'ATSTART ' + probe.split()[1] + b' OK', peer), ())
+            other = NativeSms(self.settings, worker.key)
+            module(31)
+            login(72)  # A duplicate SMS sequence must not refresh the earlier LOGIN.
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+            login(73)
+            other.check_at = 0
+            [(probe, _)] = other.poll()
+            self.finish_check(other, peer, probe)
+            self.assertEqual(admin.get('/api/v1/lines/' + line).json()['roaming_badge'], 'current')
+
+    def test_remote_logout_breaks_pending_recovery_attachment(self):
+        with self.client() as admin:
+            line, _, _, module, _ = self.module_bench(admin, 'GHSFVT-1.1-68-2')
+            with Connection(self.settings) as db:
+                db.execute(
+                    'INSERT INTO line_pdp_defaults(line_id,binding_id,binding_generation,recovery_apn,attached_since) '
+                    "SELECT line_id,id,generation,'',now()-interval '61 seconds' FROM bindings WHERE line_id=?", (line,),
+                )
+            module(30)
+            with Connection(self.settings) as db:
+                state = db.execute('SELECT recovery_apn,attached_since,recovery_used FROM line_pdp_defaults').fetchone()
+                self.assertEqual(state, dict(recovery_apn='', attached_since=None, recovery_used=False))
+
+    def test_remote_logout_stops_automatic_session_without_a_modem_reply(self):
+        with self.client() as admin:
+            line, peer, worker, module, _ = self.module_bench(admin, 'GHSFVT-1.1-68-2')
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            worker.check_at = 0
+            [(packet, _)] = worker.poll()
+            session = packet.split()[1]
+            worker.receive(b'ATSTART ' + session + b' OK', peer)
+            module(30)
+            worker.radio.runs[int(session)].keepalive = 0
+            self.assertEqual(worker.poll(), [])
+            self.assertFalse(worker.radio.runs)
+            policy = admin.get('/api/v1/lines/' + line + '/radio').json()['pdp_defaults']
+            self.assertIn('Remote SIM (A30)', policy['reason'])
+
+    def test_g610_remote_logout_before_activation(self):
+        self.check_remote_logout_before_activation('GHSFVT-1.1-68-2')
+
+    def test_m26_remote_logout_before_activation(self):
+        self.check_remote_logout_before_activation('GHSFVT-1.1-68-9')
+
+    def check_remote_logout_before_activation(self, firmware):
+        with self.client() as admin:
+            line, peer, worker, module, login = self.module_bench(admin, firmware)
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            worker.check_at = 0
+            [(packet, _)] = worker.poll()
+            session = packet.split()[1]
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            service = [(b'AT+CGATT?', b'+CGATT: 1\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,1\r\nOK')]
+            start = service if firmware.endswith('-9') else [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
+            steps = start + [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')] + service
+            for count, (expected, output) in enumerate(steps, 1):
+                self.assertEqual(command.split()[2], expected)
+                event = (b'AT:' + session + b';count:' + str(count).encode() +
+                         b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output)
+                if count == len(steps):
+                    module(30)
+                    if firmware.endswith('-9'):
+                        module(31)
+                        login(73)  # Even a new LOGIN cannot resume the interrupted exchange.
+                    self.assertEqual(worker.receive(event, peer), ())
+                else:
+                    [command] = worker.receive(event, peer)
+            policy = admin.get('/api/v1/lines/' + line + '/radio').json()['pdp_defaults']
+            self.assertFalse(policy['busy'])
+            self.assertIn('Remote SIM (A30)', policy['reason'])
+            login(74)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])  # No repeat of this registration's PDP attempt.
 
     def test_pdp_g610_detach_during_preflight_cancels_activation_even_after_reattach(self):
         state = [(b'AT+CGREG?', b'+CGREG: 2,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK')]
@@ -2613,6 +2729,20 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_upgrade_86_preserves_module_without_assuming_logout(self):
+        migrate(self.settings, target=86)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('gw','gw','gateway',1,now()::text)")
+            db.execute(
+                'INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,'
+                'data_format,generation,nonce,ciphertext,module_busy) '
+                "VALUES('gw',1,2,90001,9000101,'127.0.0.1','tcp','long','module',repeat('1',12)::bytea,'placeholder',true)"
+            )
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT module_busy,module_logout_at FROM remote_sim_credentials').fetchone()
+            self.assertEqual(row, dict(module_busy=True, module_logout_at=None))
+
     def test_pdp_upgrade_83_does_not_retry_historical_rejections(self):
         migrate(self.settings, target=83)
         actor = self.seed_user()

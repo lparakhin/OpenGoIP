@@ -305,8 +305,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 88397,
-      "sha256": "92740e9052f10b677fd8c54b1715e6c82b9b9615671c9319f8688026e339bbe2"
+      "bytes": 88979,
+      "sha256": "30f6d64ca72b4f3d09e295e9fec400eac2190c670104740a155b05c971be3819"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -365,8 +365,8 @@
     },
     {
       "path": "docs/GS_AND_MODEM_AT_REFERENCE_EN.md",
-      "bytes": 36651,
-      "sha256": "2a25ac105c56dd6992cfdf9632616c61ba5db07891850cfd461b25a44b680e30"
+      "bytes": 37287,
+      "sha256": "17a8efca6530b03ac95c369778933223bfdd2b7a055b1eeee3c5b7af558e7345"
     },
     {
       "path": "docs/GoIP_Control_Technical_Requirements_v0_4_EN.md",
@@ -385,8 +385,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 52469,
-      "sha256": "f048017fa40c7251680c9e6ae739cd12c141a21790c7d3868ffbd28f03a36963"
+      "bytes": 52834,
+      "sha256": "a4c99f6605431faea85463dcdba86a8189f9ad3345827a4a29f2b8fe6e557f67"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -410,8 +410,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 62134,
-      "sha256": "a9066ed50ceaa7987ef594f8750b73ab1953151b06683a0cc04cb18036069a6d"
+      "bytes": 62448,
+      "sha256": "dafa2b5885cb9dda40388d08987db3d88c6f92d80998dfde5b034c4435a19810"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -750,8 +750,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 441966,
-      "sha256": "a70404d8f24a5462ed53cadd2e8e20d6bc5d910234e1ada49737fce781e845f0"
+      "bytes": 445911,
+      "sha256": "75c5dcf68c31cb1d385c847a2f1bb77a2c44b9aa352255c26020bd5b8149400a"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -835,8 +835,8 @@
     },
     {
       "path": "goipcontrol/database.py",
-      "bytes": 7948,
-      "sha256": "0a91573a05e163dae86bdf33c4b5aac982a835cd2cfaae4c94f4a34d022b3b39"
+      "bytes": 7992,
+      "sha256": "c0fa50c33dd5abc9a4307415f93129d23590f2755c1230f1e5ba805eac692153"
     },
     {
       "path": "goipcontrol/device_connections.py",
@@ -1379,14 +1379,19 @@
       "sha256": "7a1de333add50e504e20c511b8255f85229a7900bf192ea837063745ebc4a336"
     },
     {
+      "path": "goipcontrol/migrations/087_module_logout.sql",
+      "bytes": 218,
+      "sha256": "c9691ec2eec5ee13c432b27bce24dfd93ddf038e5e0962d1541061776bc6b5ce"
+    },
+    {
       "path": "goipcontrol/native_call.py",
       "bytes": 8840,
       "sha256": "3dd55e6c016d92140c44b273dc13728b06394ed309217888861da0e5e1b0aa26"
     },
     {
       "path": "goipcontrol/native_radio.py",
-      "bytes": 34763,
-      "sha256": "eb602a4d9853847b9dac61da894e86119630789fe66cb198ae63318a571274e5"
+      "bytes": 34775,
+      "sha256": "b87bbb1a83abeb6a0f36cad4950db9e3e3775aea2d8696e9709063c459302a5a"
     },
     {
       "path": "goipcontrol/native_remote_web.py",
@@ -1490,8 +1495,8 @@
     },
     {
       "path": "goipcontrol/registration_poll.py",
-      "bytes": 7644,
-      "sha256": "6d166dc8f804f62c0e9bf074e12c895420468a0cf1f2733f4892da3ffc311951"
+      "bytes": 8553,
+      "sha256": "7f6234e753be4279dc877e33cc0742f5522f88600d2dc5a775838a6d5ff4344b"
     },
     {
       "path": "goipcontrol/remote_http.py",
@@ -1505,8 +1510,8 @@
     },
     {
       "path": "goipcontrol/remote_sim_listener.py",
-      "bytes": 44589,
-      "sha256": "84c6b53d1306b2ce4110973787f7a4ff7ac6205a28bdf138e42cbee319beaba6"
+      "bytes": 45279,
+      "sha256": "312e702809dc2181f01c959b7e544d0c4e5134b22251a421fd0396ff2d1feab0"
     },
     {
       "path": "goipcontrol/remote_sim_registration.py",
@@ -131730,8 +131735,8 @@
     },
     {
       "path": "tests_postgres/test_gateway_registration.py",
-      "bytes": 172372,
-      "sha256": "e8e781b0147cfb2ee73ca6e3a7ba08c9ea15273326d68d667bcd6a75feb4e90e"
+      "bytes": 179794,
+      "sha256": "f38aa125d5423a2aad831e6423a59fd9f2ab04a5adba58a7aecfb4e5b90d3905"
     },
     {
       "path": "tests_postgres/test_gateway_uptime.py",
