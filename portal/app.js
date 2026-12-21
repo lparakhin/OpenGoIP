@@ -2299,7 +2299,7 @@ function telegramSmsEditor(channel=null){
       <small data-status-help class="muted">Use a dedicated bot without a webhook. Send /status for IDs, /slot ID or /line ID for details, or /status all for the fleet. Only the configured chat and topic can request status.</small>
       <label data-status-user>Telegram user ID allowed to request status<input name="status_user_id" inputmode="numeric" pattern="[1-9][0-9]{0,18}" maxlength="19" value="${esc(channel?.status_user_id||'')}"></label>
       <label><input type="checkbox" name="offline_alerts" ${channel?.offline_alerts?'checked':''}>Send offline and recovery alerts</label>
-      <small class="muted">Monitoring starts with forwarding. The bot alerts you after 3 minutes without GSM registration, 2 minutes without a GoIP gateway or channel, or 30 seconds without a SIM Bank or slot. The first confirmed online status closes the alert.</small>
+      <small class="muted">Monitoring starts with forwarding. The bot alerts you after 3 minutes without GSM registration on an online channel, 2 minutes without a GoIP gateway or channel, or 30 seconds without a SIM Bank or slot. The first confirmed online status for each service closes its own alert.</small>
     </fieldset>
     <div class="integration-options">
       <label><input type="checkbox" name="enabled" ${channel?.enabled?'checked':''}>Enable forwarding</label>

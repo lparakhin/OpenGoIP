@@ -38,13 +38,62 @@ class MonitorTests(TestCase):
         self.assertIn('OFFLINE · SIM Bank 1', bank)
         self.assertEqual(self.check(151), [])
         gateway, = self.check(152)
-        self.assertIn('OFFLINE · GoIP 20', gateway)
+        self.assertIn('GATEWAY OFFLINE · GoIP 20', gateway)
         self.assertNotIn('Channel', gateway)
         self.assertEqual(self.check(180), [])
         self.bank['state'] = self.gateway['state'] = self.line['login'] = self.slot['card'] = 'ONLINE'
         self.line['gsm'] = 'registered'
         self.assertEqual(self.check(181), [x.replace('OFFLINE', 'RECOVERED') for x in (bank, gateway)])
         self.assertEqual(self.check(182), [])
+
+    def test_gateway_recovery_does_not_close_a_gsm_incident(self):
+        self.check(0)
+        self.line['gsm'] = 'not_registered'
+        self.check(10)
+        due = 10 + monitor.GSM_OFFLINE_SECONDS
+        gsm, = self.check(due)
+        self.assertTrue(gsm.startswith('GSM REGISTRATION LOST · '))
+        self.assertNotIn('OFFLINE', gsm)
+        self.gateway['state'] = self.line['login'] = 'OFFLINE'
+        self.assertEqual(self.check(due + 10), [])
+        gateway, = self.check(due + 130)
+        self.assertTrue(gateway.startswith('GATEWAY OFFLINE · '))
+        self.assertNotEqual(gsm.split('#')[-1], gateway.split('#')[-1])
+        self.line['gsm'] = 'registered'
+        self.assertEqual(self.check(due + 140), [])
+        self.gateway['state'] = self.line['login'] = 'ONLINE'
+        self.line['confirmed'] = False
+        self.assertEqual(self.check(due + 150), [gateway.replace('OFFLINE', 'RECOVERED')])
+        self.line['confirmed'] = True
+        self.assertEqual(self.check(due + 160), [gsm.replace('LOST', 'RESTORED')])
+        self.assertEqual(self.check(due + 170), [])
+
+    def test_registration_loss_still_opens_after_three_minutes_on_an_online_gateway(self):
+        self.check(0)
+        self.line['gsm'] = 'not_registered'
+        for elapsed in range(0, 180, 10):
+            self.assertEqual(self.check(10 + elapsed), [])
+        self.assertEqual(self.check(189), [])
+        alert, = self.check(190)
+        self.assertRegex(alert, r'^GSM REGISTRATION LOST · GoIP 20 · West · Channel 2001 · SIM 101 · Gateway online · #[0-9a-f]{10}$')
+        self.line['gsm'] = 'registered'
+        self.assertEqual(self.check(204), [alert.replace('LOST', 'RESTORED')])
+
+    def test_channel_outage_cancels_pending_gsm_alert(self):
+        self.check(0)
+        self.line['gsm'] = 'not_registered'
+        self.check(10)
+        self.line['login'] = 'OFFLINE'
+        self.check(20)
+        channel, = self.check(140)
+        self.assertTrue(channel.startswith('CHANNEL OFFLINE · GoIP 20 · West · Channel 2001'))
+        self.assertEqual(self.check(140 + monitor.GSM_OFFLINE_SECONDS), [])
+        self.line['login'] = 'ONLINE'
+        back = 150 + monitor.GSM_OFFLINE_SECONDS
+        self.assertEqual(self.check(back), [channel.replace('OFFLINE', 'RECOVERED')])
+        self.assertEqual(self.check(back + monitor.GSM_OFFLINE_SECONDS - 1), [])
+        self.line['gsm'] = 'registered'
+        self.assertEqual(self.check(back + monitor.GSM_OFFLINE_SECONDS), [])
 
     def test_short_goip_outages_are_silent_and_do_not_accumulate(self):
         self.check(0)
@@ -84,7 +133,7 @@ class MonitorTests(TestCase):
         self.line['confirmed'] = True
         self.assertEqual(self.check(130) + self.check(309), [])
         alert, = self.check(310)
-        self.assertIn('SIM 101 · GSM', alert)
+        self.assertIn('GSM REGISTRATION LOST', alert)
 
     def test_individual_slot_and_confirmed_sim_lose_service(self):
         self.check(0)
@@ -98,13 +147,13 @@ class MonitorTests(TestCase):
         self.assertIn('SIM Slot 101', slot)
         self.assertEqual(self.check(279), [])
         gsm, = self.check(280)
-        self.assertIn('Channel 2001 · SIM 101 · GSM', gsm)
+        self.assertIn('Channel 2001 · SIM 101 · Gateway online', gsm)
         self.assertEqual(self.check(290), [])
         self.slot['card'] = 'ONLINE'
         self.line.update(gsm='registered', confirmed=False)
         self.assertEqual(self.check(291), [slot.replace('OFFLINE', 'RECOVERED')])
         self.line.update(confirmed=True)
-        self.assertEqual(self.check(292), [gsm.replace('OFFLINE', 'RECOVERED')])
+        self.assertEqual(self.check(292), [gsm.replace('LOST', 'RESTORED')])
         self.assertEqual(self.check(293), [])
 
     def test_existing_recovery_timer_and_silent_offline_baseline(self):
@@ -113,7 +162,8 @@ class MonitorTests(TestCase):
         self.line['gsm'] = 'registered'
         self.assertEqual(self.check(1), [])
         self.states['sim:a:l'] = {'state': 'OFFLINE', 'incident': 'abc', 'since': NOW.timestamp()}
-        self.assertEqual(self.check(2), ['RECOVERED · GoIP 20 · West · Channel 2001 · SIM 101 · GSM · #abc'])
+        self.assertEqual(self.check(2), [
+            'GSM REGISTRATION RESTORED · GoIP 20 · West · Channel 2001 · SIM 101 · Gateway online · #abc'])
         self.assertEqual(self.check(3), [])
 
     def test_long_monitor_pause_keeps_open_incidents_and_resets_only_pending_losses(self):
@@ -159,7 +209,7 @@ class MonitorTests(TestCase):
         rows = [row for part in parts for row in part.splitlines() if row.startswith('/slot ')]
         self.assertEqual(rows, [f"/slot {s['wire']} · ONLINE · SIM ONLINE · ICCID: {s['iccid']} · IMSI: {s['imsi']}"
                                 for s in slots])
-        self.assertIn('/line 2001 · ONLINE · GSM ONLINE · ICCID: 8901234567890123456 · IMSI: 001010123456789', summary)
+        self.assertIn('/line 2001 · Channel ONLINE · GSM REGISTERED · ICCID: 8901234567890123456 · IMSI: 001010123456789', summary)
 
     def test_summary_missing_and_partial_identity(self):
         slot = dict(self.slot, iccid=None, imsi='001010123456789')
@@ -167,7 +217,9 @@ class MonitorTests(TestCase):
         slot.update(imsi=None, login='UNKNOWN', card='UNKNOWN')
         self.assertEqual(fleet.port_summary('slot', slot), '/slot 101 · UNKNOWN · SIM UNKNOWN')
         line = dict(self.line, confirmed=False, gsm='awaiting_sim_report', iccid=None, imsi=None)
-        self.assertEqual(fleet.port_summary('line', line), '/line 2001 · ONLINE · GSM WAITING FOR SIM')
+        self.assertEqual(fleet.port_summary('line', line), '/line 2001 · Channel ONLINE · GSM WAITING FOR SIM')
+        line.update(login='OFFLINE', gsm='not_registered')
+        self.assertEqual(fleet.port_summary('line', line), '/line 2001 · Channel OFFLINE · GSM UNKNOWN')
 
     def test_large_fleet_report_splits_at_record_boundaries(self):
         blocks = [f'SIM Slot · {n}\n' + '📡' * 200 for n in range(99)]
