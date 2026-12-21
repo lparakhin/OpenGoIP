@@ -1,5 +1,11 @@
 # Development progress
 
+## Renew a TCP slot on bank traffic
+
+SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04 and SEC-04. The [listener](../goipcontrol/remote_sim_listener.py) and [relay](../goipcontrol/native_sim_relay.py) use the last valid frame from the same TCP slot for connection expiry. The [trace](../goipcontrol/card_timing.py) preserves the elapsed wait across A1. See the [stage report](stage_reports/15_RESULT_EN.md#renew-a-tcp-slot-on-bank-traffic) for the Scheduler evidence, replay, commands and remaining hardware checks.
+
+`python tools/check_dev.py` passed 373 offline tests and 60 reference checks. Eight PostgreSQL suites passed 139 tests. All four simulated slot waits continued across A1. Verify the next card response and GSM registration on the equipment.
+
 ## IMS group negotiation and slot reconnection
 
 SIM-04, SIM-06, SIM-07, SSIM-07, SEC-04 and UI-02. [Schema 93](../goipcontrol/migrations/093_ims_atr_reconnect.sql) links a failed IMS reset to the next authenticated registration of the slot. The [IMS log](VOWIFI_EN.md#ims-log) compares the saved, bank and USIM home networks. The IKEv2 initiator handles a valid Notify 17 with accompanying status or Vendor ID payloads. See the [stage report](stage_reports/15_RESULT_EN.md#ims-group-negotiation-and-slot-reconnection) for test evidence and the limits of the field log.

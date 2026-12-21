@@ -125,7 +125,7 @@ class RemoteSimRegistrationTests(PostgresCase):
         })
         self.assertEqual(result.status_code, 200, result.text)
 
-    def test_m26_and_g610_keepalives_and_type_replies_cannot_answer_a_reset_or_card_request(self):
+    def test_m26_and_g610_bank_keepalives_renew_tcp_without_answering_a_reset_or_card_request(self):
         peer = ('127.0.0.1', 12345)
 
         def session(ident, role):
@@ -139,7 +139,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             return wire.SignedFrame.build(source.wire_id, cmd, source.role, seq or source.wire_id,
                                           PASSWORD.encode(), payload)
 
-        async def exercise(g610, reset):
+        async def exercise(g610, reset, outcome):
             relay = native_sim_relay.NativeRelay(self.settings)
             line, bank = session(ID, wire.MODULE), session(101, wire.BANK)
             route = native_sim_relay.Route('binding', 1, line, bank, ghsfvt_long=g610, card_started=True)
@@ -164,21 +164,68 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual(bank.last_received_at, 40)
                 self.assertEqual(route.trace.timing.since, 10)
                 self.assertEqual(route.trace.timing.waiting_for, 'atr' if reset else 'card')
-                relay.check_bank_wait(route, 44.999)
+                # The slot can keep sending A1 well past the original 35 s
+                # request deadline. The wait still starts at the first request.
+                for now in (60, 80, 100):
+                    clock.return_value = now
+                    self.assertFalse(relay.check_bank_wait(route, now))
+                    self.assertTrue(relay.keepalive(bank, packet(bank, 1), peer))
+                    self.assertEqual(route.trace.timing.since, 10)
+                    self.assertIsNone(route.card_timeout)
+                self.assertFalse(relay.check_bank_wait(route, 134.999))
                 bank.writer.transport.abort.assert_not_called()
+                clock.return_value = 134.999
+                if outcome == 'new_reset':
+                    if reset and g610:
+                        # Even an old A50 remains a duplicate until the
+                        # gateway starts another type exchange.
+                        writes = bank.writer.write.call_count
+                        relay.handle_reset(route, line, packet(line, 50), peer)
+                        self.assertEqual(bank.writer.write.call_count, writes)
+                    await relay.forward_physical(route, line, packet(line, 200), peer)
+                    await relay.forward_physical(route, bank, packet(bank, 201), peer)
+                    self.assertEqual(route.trace.timing.since, 10)
+                    fresh = packet(line, 50)
+                    await relay.forward_physical(route, line, fresh, peer)
+                    bank.writer.write.assert_called_with(fresh.relay(bank.wire_id))
+                    self.assertEqual(route.trace.timing.since, clock.return_value)
+                    self.assertFalse(route.bank_reset_repeated)
+                    before = line.writer.write.call_count
+                    await relay.forward_physical(route, bank, packet(bank, 0, bytes.fromhex('9000')), peer)
+                    self.assertEqual(line.writer.write.call_count, before)
+                    self.assertEqual(route.trace.timing.waiting_for, 'atr')
+                    atr = packet(bank, 0, bytes.fromhex('3b00'))
+                    await relay.forward_physical(route, bank, atr, peer)
+                    line.writer.write.assert_called_with(atr.relay(ID))
+                    self.assertIsNone(route.trace.timing.since)
+                    return
+                if outcome == 'late_reply':
+                    reply = packet(bank, 0, bytes.fromhex('3b00' if reset else '9000'))
+                    writes = bank.writer.write.call_count
+                    before = line.writer.write.call_count
+                    await relay.forward_physical(route, bank, reply, peer)
+                    line.writer.write.assert_called_with(reply.relay(ID))
+                    self.assertEqual(line.writer.write.call_count, before + 1)
+                    self.assertEqual(bank.writer.write.call_count, writes)
+                    self.assertEqual(route.trace.timing.state['reply_ms'], 124999)
+                    self.assertIsNone(route.trace.timing.since)
+                    return
+                # Traffic from the gateway cannot extend the bank deadline.
+                self.assertTrue(relay.keepalive(line, packet(line, 1), peer))
                 writes = bank.writer.write.call_count
-                relay.check_bank_wait(route, 45)
+                self.assertTrue(relay.check_bank_wait(route, 135))
                 bank.writer.transport.abort.assert_called_once()
                 self.assertEqual(bank.writer.write.call_count, writes)
                 line.writer.transport.abort.assert_not_called()
                 self.assertEqual(bank.response_timeout, 'bank_slot_reset_timeout' if reset else 'bank_slot_response_timeout')
                 self.assertTrue(route.card_timeout['tcp_acknowledged'])
-                self.assertEqual(route.card_timeout['elapsed_ms'], 35000)
+                self.assertEqual(route.card_timeout['elapsed_ms'], 125000)
 
         for g610 in (False, True):
             for reset in (True, False):
-                with self.subTest(g610=g610, reset=reset):
-                    asyncio.run(exercise(g610, reset))
+                for outcome in ('idle', 'late_reply', 'new_reset'):
+                    with self.subTest(g610=g610, reset=reset, outcome=outcome):
+                        asyncio.run(exercise(g610, reset, outcome))
 
     def test_reset_timing_stays_with_latest_event_in_bucket(self):
         relay = native_sim_relay.NativeRelay(self.settings)
@@ -1252,22 +1299,20 @@ class RemoteSimRegistrationTests(PostgresCase):
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] != 'relay_reset':
                     await asyncio.sleep(0.02)
-            # A1 can continue while the reader is silent. It does not answer A50.
-            with patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6):
+            # Keep the ATR pending across a maintenance pass, then stop A1.
+            with (patch.object(native_sim_relay.Session, 'bank_idle_seconds', 0.8),
+                  patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6)):
                 async with asyncio.timeout(5):
-                    while True:
-                        await send(50, ID)
-                        try:
-                            keepalive = await send_bank(1, bank_id)
-                            self.assertEqual(await bank_reader.readexactly(32), keepalive.encode())
-                        except (ConnectionError, asyncio.IncompleteReadError):
-                            break
+                    until = monotonic() + 2.8
+                    while monotonic() < until:
+                        keepalive = await send_bank(1, bank_id)
+                        self.assertEqual(await bank_reader.readexactly(32), keepalive.encode())
                         await asyncio.sleep(0.1)
+                    self.assertEqual(admin.get(path).json()['remote_sim_path'], 'relay_reset')
+                    self.assertEqual(await bank_reader.read(1), b'')
                     while admin.get(path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
                         await asyncio.sleep(0.02)
             bank_writer.close()
-            # The listener deliberately aborts the expired slot. The final A1
-            # can still be in flight, so asyncio can report the same reset at close.
             with suppress(ConnectionResetError):
                 await bank_writer.wait_closed()
             self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 0).encode())
@@ -2433,9 +2478,16 @@ class RemoteSimRegistrationTests(PostgresCase):
                                          headers={**headers, 'Idempotency-Key': uuid4().hex})
                     self.assertEqual(active.status_code, 409)
                     # The bank responds to the first card command and then stops responding.
-                    with patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6):
+                    with (patch.object(native_sim_relay.Session, 'bank_idle_seconds', 0.9),
+                          patch('goipcontrol.native_sim_relay.BANK_RESPONSE_SILENCE_SECONDS', 0.6)):
                         await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 18,
                                        b'\xa0\xb0\x00\x00\x0a', destination=bank_id)
+                        # Reproduce the slot 117 trace on encrypted TCP.
+                        # A1 renews the session and no APDU is replayed.
+                        for seq in range(20, 27):
+                            await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, seq)
+                            await asyncio.sleep(0.4)
+                        self.assertEqual(client.get(binding_path).json()['remote_sim_path'], 'relay_confirming')
                         async with asyncio.timeout(5):
                             self.assertEqual(await bank_reader.read(1), b'')
                             while client.get(binding_path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
@@ -3108,6 +3160,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                         with patch('goipcontrol.native_sim_relay.Session.tcp_acknowledged', return_value=False):
                             with self.assertRaises(ConnectionResetError):
                                 await reader.read(1)
+                    elif mode == 'tcp_rc4':
+                        # The second valid A1 left about 0.6 s on the clock.
+                        # The framed stream can discard a rejected A1 and read
+                        # again, but it must not grant a new 1.5 s interval.
+                        writer.write(self.packet(101, 1, wire.BANK, mode, password='wrong-fixture'))
+                        await writer.drain()
+                        self.assertEqual(await asyncio.wait_for(reader.read(1), 1.2), b'')
                     else:
                         self.assertEqual(await reader.read(1), b'')
                     await finished.wait()
