@@ -474,12 +474,12 @@ table inet {TABLE} {{
     chain prerouting {{
         type nat hook prerouting priority dstnat; policy accept;
         iif . ip saddr @peers ip daddr {LOCAL} tcp dport {{ 1920, 3977, 56012, 56212 }} dnat ip to {public}
-        iif . ip saddr @peers ip daddr {LOCAL} udp dport {{ 44444, 56011, 56211 }} dnat ip to {public}
+        iif . ip saddr @peers ip daddr {LOCAL} udp dport {{ 5060, 44444, 56011, 56211 }} dnat ip to {public}
     }}
     chain input {{
         type filter hook input priority filter - 10; policy accept;
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} tcp dport {{ 1920, 3977, 56012, 56212 }} accept
-        iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 44444, 56011, 56211 }} accept
+        iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 5060, 44444, 56011, 56211 }} accept
         # GoIP pppmon checks its PPP peer with 192-byte ICMP echo requests.
         iif . ip saddr @peers ip daddr {LOCAL} ip length <= 256 icmp type echo-request icmp code 0 update @pptp_echo_rate {{ ip saddr limit rate 2/second burst 6 packets }} counter accept
         iifname "ogpptp*" drop

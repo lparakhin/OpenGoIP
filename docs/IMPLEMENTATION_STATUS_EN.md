@@ -18,6 +18,8 @@ Schema 82 adds [incoming VoWiFi calls](VOWIFI_EN.md#incoming-ims-calls) to **Cal
 
 Schema 81 adds [GoIP call history](NATIVE_DEPLOYMENT_EN.md#read-the-goip-call-history) to **Calls**. The SMS Server listener saves authenticated GSM call reports. The portal shows direction, number, timing and hangup cause when available. Hardware verification remains open.
 
+Schema 87 adds an optional [SIP registrar for GoIP lines](NATIVE_DEPLOYMENT_EN.md#accept-sip-from-goip-lines). It accepts MD5 digest registration and logs each INVITE, then rejects the call with 486 Busy Here. Media and answered calls are not implemented. Hardware verification remains open.
+
 Schema 80 adds [GoIP-1 uptime monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-uptime). The gateway list shows the latest counter and estimated boot time. The gateway details show the last 32 detected boots and the evidence for each event. Administrators can enable a read-only status check over RADMIN for each gateway. Verification on physical gateways remains open.
 
 Schema 79 adds [IMS SMS assembly and decoding diagnostics](VOWIFI_EN.md#incoming-ims-sms). The worker saves the parts of an incoming text before it acknowledges them. It queues Telegram forwarding after assembly. Outgoing SMS uses GSM-7 when possible. The portal shows the encoding and part count. Live operator checks remain open.

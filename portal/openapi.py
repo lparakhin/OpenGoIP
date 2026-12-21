@@ -1089,6 +1089,27 @@ paths[history_route]['get']['responses']['200']['content']['application/json']['
     'unmatched_total': {'type': 'integer', 'description': 'Isolated end reports for the same scope and filters.'},
 }, ('items', 'total', 'offset', 'limit', 'disabled_line_ids'))
 
+sip_invites_route = '/api/v1/sip-invites'
+operation('get', sip_invites_route, 'List SIP calls from GoIP lines',
+          description='Authenticated INVITE requests that GoIP lines sent to the SIP listener. Group scope applies. '
+                      'The server does not answer calls yet and rejects each one with 486 Busy Here. Viewers cannot read the caller.',
+          params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
+              ('line_id', string('GoIP line ID.')),
+              ('limit', {'type': 'integer', 'default': 25, 'minimum': 1, 'maximum': 100}),
+              ('offset', {'type': 'integer', 'default': 0, 'minimum': 0, 'maximum': 2147483647}),
+          )))
+schemas['SipInvite'] = request({
+    'id': string(), 'line_id': refid(),
+    'caller': {'type': ['string', 'null'], 'maxLength': 33, 'description': 'From user part when it is a telephone number.'},
+    'called': {'type': ['string', 'null'], 'maxLength': 64, 'description': 'Request-URI user part.'},
+    'status': {'type': 'integer', 'minimum': 100, 'maximum': 699, 'description': 'Final response sent by the server.'},
+    'received_at': string(format='date-time'),
+}, ('id', 'line_id', 'status', 'received_at'))
+paths[sip_invites_route]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'items': {'type': 'array', 'items': {'$ref': '#/components/schemas/SipInvite'}},
+    'total': {'type': 'integer'}, 'offset': {'type': 'integer'}, 'limit': {'type': 'integer'},
+}, ('items', 'total', 'offset', 'limit'))
+
 operation('get', '/api/v1/calls', 'List native dial tests', read='list', params=query,
           description='Group scope applies. An acknowledgment confirms the gateway accepted the request.')
 operation('get', '/api/v1/calls/{id}', 'Get a native dial test')
@@ -1171,7 +1192,7 @@ connection_route = '/api/v1/device-connections'
 operation('get', connection_route, 'Read recent device connection events',
           description='Administrator access. Shows the socket address and port and Remote SIM diagnostics. Rejected packets can contain unverified wire IDs.',
           params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
-              ('device_id', string()), ('service', {'enum': ['radmin', 'sms', 'sim', 'provision']}),
+              ('device_id', string()), ('service', {'enum': ['radmin', 'sms', 'sim', 'provision', 'sip']}),
               ('result', {'enum': ['accepted', 'rejected', 'closed', 'pending', 'observed']}),
           )))
 paths[connection_route]['get']['responses']['200']['content']['application/json']['schema'] = {
@@ -1210,9 +1231,9 @@ paths[radmin_devices_route]['get']['responses']['200']['content']['application/j
 }
 sim_transports = ['udp', 'tcp', 'udp_rc4', 'tcp_rc4']
 sim_formats = ['long', 'short', '']
-gateway_transport = {'protocol': {'type': 'string', 'enum': ['sms', 'radmin']},
+gateway_transport = {'protocol': {'type': 'string', 'enum': ['sms', 'radmin', 'sip']},
                      'line': {'type': 'integer', 'minimum': 0, 'maximum': 256,
-                              'description': 'Physical line for SMS. Use 0 for RADMIN.'}}
+                              'description': 'Physical line for SMS or SIP. Use 0 for RADMIN.'}}
 operation('get', gateway_registration_route, 'Read device registration metadata',
           description='Administrator access. The response omits credentials.')
 registration_time = {'type': ['string', 'null'], 'description': 'Last accepted registration, if available.'}
@@ -1228,6 +1249,7 @@ registration_metadata = {
         'items': {'type': 'array', 'items': {'type': 'object', 'properties': {
             **gateway_transport, 'wire_id': string(limit=128), 'source_ip': source_restriction,
             'last_seen': registration_time,
+            'registered_until': {'type': ['string', 'null'], 'description': 'End of the latest current SIP binding.'},
         }}},
         'sim': {'type': 'array', 'items': {'type': 'object', 'properties': {
             'ordinal': {'type': 'integer', 'description': 'Physical line or slot number.'},
@@ -1259,8 +1281,8 @@ operation('post', gateway_registration_route, 'Configure device registration',
           {'oneOf': [gateway_credentials, remote_sim_credentials]},
           description='Administrator access over HTTPS. Remote SIM provisions all lines or slots of the device.')
 revocation_transport = {
-    'protocol': {'type': 'string', 'enum': ['sms', 'radmin', 'sim']},
-    'line': {**gateway_transport['line'], 'description': 'Physical line for SMS. Use 0 for RADMIN or Remote SIM.'},
+    'protocol': {'type': 'string', 'enum': ['sms', 'radmin', 'sim', 'sip']},
+    'line': {**gateway_transport['line'], 'description': 'Physical line for SMS or SIP. Use 0 for RADMIN or Remote SIM.'},
 }
 reveal_route = '/api/v1/devices/{id}/registration/reveal'
 operation('post', reveal_route, 'Show one saved device credential',
