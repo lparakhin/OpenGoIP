@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 
+from goipcore.ims.sip import tag
+
 from goipcore.ims.sip import T1, T2
 
 T4 = 5.0
@@ -22,6 +24,7 @@ class Transaction:
     resend_at: float | None = None
     expires_at: float | None = None
     context: dict = field(default_factory=dict)
+    merge: tuple | None = None
 
 
 def key(message):
@@ -34,9 +37,18 @@ def key(message):
     return branch, host, port, method
 
 
+def merge_key(message):
+    """RFC 3261 section 8.2.2.2: the same request that arrived by another path has a new branch."""
+    if tag(message.one('to')):
+        return None
+    sequence, method = message.cseq()
+    return message.one('call-id'), tag(message.one('from')), sequence, method, message.uri
+
+
 class Transactions:
     def __init__(self):
         self.table = {}
+        self.merges = {}
 
     def __len__(self):
         return len(self.table)
@@ -50,7 +62,8 @@ class Transactions:
         return self.table.get((branch, host, port, 'INVITE'))
 
     def receive(self, message, peer, now):
-        """Return ('new', tx), ('retransmit', bytes or None), ('ack', tx) or ('stray', None)."""
+        """Return ('new', tx), ('retransmit', bytes or None), ('ack', tx), ('merged', None),
+        ('overload', None) or ('stray', None)."""
         k = key(message)
         if k is None:
             return 'stray', None
@@ -63,12 +76,17 @@ class Transactions:
             return 'ack', tx
         if tx is not None:
             return 'retransmit', tx.last
+        merge = merge_key(message)
+        if merge is not None and self.merges.get(merge, k) != k:
+            return 'merged', None
         if len(self.table) >= LIMIT:
             self.expire(now)
             if len(self.table) >= LIMIT:
-                return 'stray', None
+                return 'overload', None
         # A transaction without a final response must not stay forever.
-        tx = self.table[k] = Transaction(k, message.method, peer, expires_at=now + 180)
+        tx = self.table[k] = Transaction(k, message.method, peer, expires_at=now + 180, merge=merge)
+        if merge is not None:
+            self.merges[merge] = k
         return 'new', tx
 
     def respond(self, tx, status, data, now):
@@ -103,3 +121,5 @@ class Transactions:
         for k, tx in list(self.table.items()):
             if tx.expires_at is not None and now >= tx.expires_at:
                 del self.table[k]
+                if tx.merge is not None and self.merges.get(tx.merge) == k:
+                    del self.merges[tx.merge]

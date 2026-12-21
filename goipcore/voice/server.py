@@ -6,6 +6,7 @@ The directory object keeps all persistent state (see goipcontrol.sip_listener).
 """
 
 from dataclasses import dataclass
+from email.utils import formatdate
 import re
 import secrets
 from urllib.request import parse_http_list
@@ -19,7 +20,7 @@ MIN_EXPIRES, MAX_EXPIRES, DEFAULT_EXPIRES = 30, 3600, 3600
 MAX_CONTACTS = 4
 SERVER = 'Server: OpenGoIP'
 REASONS = {100: 'Trying', 200: 'OK', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
-           423: 'Interval Too Brief', 481: 'Call/Transaction Does Not Exist', 486: 'Busy Here',
+           423: 'Interval Too Brief', 482: 'Loop Detected', 503: 'Service Unavailable', 481: 'Call/Transaction Does Not Exist', 486: 'Busy Here',
            487: 'Request Terminated', 500: 'Server Internal Error', 501: 'Not Implemented'}
 
 
@@ -72,7 +73,12 @@ class SipServer:
         kind, tx = self.transactions.receive(message, peer, now)
         if kind == 'retransmit':
             return [(tx, peer)] if tx else []
-        if kind in ('ack', 'stray'):
+        if kind in ('merged', 'overload') and message.method != 'ACK':
+            status, extra = (482, ()) if kind == 'merged' else (503, ('Retry-After: 5',))
+            # Stateless reply: no transaction is created for this request.
+            return [(response(message, peer, status, REASONS[status], to_tag=secrets.token_hex(8),
+                              extra=(SERVER, *extra)), peer)]
+        if kind in ('ack', 'stray', 'merged', 'overload'):
             if kind == 'stray' and message.method != 'ACK' and message.branch() is None:
                 raise Invalid('RFC 2543 branches are not supported.')
             return []
@@ -109,7 +115,7 @@ class SipServer:
             values = self.digest.challenge(peer[0], stale=state == 'stale', now=wall)
             return send(401, extra=tuple('WWW-Authenticate: ' + v for v in values))
         if method == 'REGISTER':
-            return self._register(message, credential, peer, send)
+            return self._register(message, credential, peer, send, wall)
         return self._invite(message, credential, peer, tx, send, now)
 
     def _authenticate(self, message, peer, wall):
@@ -126,7 +132,7 @@ class SipServer:
                                    peer[0], wall)
         return (credential, state) if state == 'ok' else (None, state)
 
-    def _register(self, message, credential, peer, send):
+    def _register(self, message, credential, peer, send, wall):
         sequence, _ = message.cseq()
         bindings = contacts(message)
         if bindings is None:
@@ -137,7 +143,11 @@ class SipServer:
         result = self.directory.register(credential, peer, message.one('call-id'), sequence, bindings)
         if result is None:
             return send(500, extra=('Retry-After: 5',))
-        return send(200, extra=tuple(f'Contact: <{b.contact}>;expires={b.expires}' for b in result))
+        if result == 'out_of_order':
+            # RFC 3261 section 10.3 step 7. Kamailio answers 400 in the same case.
+            return send(400)
+        date = formatdate(wall, usegmt=True)
+        return send(200, extra=(f'Date: {date}', *(f'Contact: <{b.contact}>;expires={b.expires}' for b in result)))
 
     def _invite(self, message, credential, peer, tx, send, now):
         tx.context['request'] = message

@@ -10,7 +10,8 @@ INV-01, G1-01, SEC-04 and UI-02. This is stage 2 of the voice plan. The [SIP cor
 
 * GHSFVT-1.1-68-9 `usr/bin/sipcli` in `research/firmware_analysis/extracted/goip1_root/` contains `SIP/2.0/UDP %s;rport;branch=z9hG4bK%u`, `WWW-Authenticate:`, `Proxy-Authenticate:`, `qop=` and the algorithm `MD5`. It contains no SHA-256 name. `usr/bin/start_sip` starts `sipcli` with `--gateway 1` or `--syscfg`. The review used static strings only. No firmware ran.
 * The server offers only an MD5 challenge with `qop="auth"`. It also verifies SHA-256 (RFC 8760) and requests without `qop`. The nonce carries its issue time and an HMAC over the time, realm and source address. A reused nonce count for the same nonce and client nonce is rejected.
-* The design follows RFC 3261 sections 10.3, 17.2 and 22 and RFC 3581. Sippy B2BUA (BSD-2) and baresip/re (BSD-3) were the main references for structure. No code was copied from GPL or LGPL projects.
+* The design follows RFC 3261 sections 8.2.2.2, 10.3, 17.2 and 22 and RFC 3581. The server transactions were compared with PJSIP `sip_transaction.c` (Asterisk), Kamailio `tm/t_lookup.c`, sofia-sip `nta.c` (FreeSWITCH), baresip/re `sip/strans.c` and Sippy B2BUA. The registrar was compared with Asterisk `res_pjsip_registrar.c` and Kamailio `registrar/save.c` and `usrloc/urecord.c`. All code is original.
+* Kamailio, sofia-sip and re match a request by branch, sent-by and method, as this server does. PJSIP omits sent-by. The timer values match the PJSIP defaults. After the comparison the server also rejects a merged request with `482 Loop Detected` (re, sofia-sip), rejects an older CSeq on the same Call-ID with `400` (Kamailio), adds `Date` to a successful REGISTER (Asterisk) and answers `503` with `Retry-After` when the transaction table is full. Requests without the RFC 3261 branch cookie get `400`; PJSIP and sofia-sip accept them, but GHSFVT always sends the cookie.
 
 ### Implementation
 
@@ -23,7 +24,7 @@ INV-01, G1-01, SEC-04 and UI-02. This is stage 2 of the voice plan. The [SIP cor
 
 | Command | Result |
 |---|---|
-| `uv run python tools/check_dev.py` | passed, including 9 new [SIP core tests](../../tests/test_voice_sip.py) |
+| `uv run python tools/check_dev.py` | passed, including 11 new [SIP core tests](../../tests/test_voice_sip.py) |
 | `PYTHONPATH=tests_postgres uv run python -m unittest test_sip_registrar` | 4 tests passed on PostgreSQL 16 |
 | `uv run python -m unittest discover -s tests_postgres` | 470 tests passed on PostgreSQL 16 |
 | `python3 tools/build_openapi.py --check` | 166 paths, 215 operations |

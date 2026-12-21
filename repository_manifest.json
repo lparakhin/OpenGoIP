@@ -750,8 +750,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 445800,
-      "sha256": "3e6d8dc2d2b94ab120ba10ceb5a3fd30dc1a2dcfc8bc7538141d4d79ae1fdb22"
+      "bytes": 446581,
+      "sha256": "c50d72abfeaa96085706b682cf65bd0efe7e99749390729f6e26ec7ff866222f"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "goipcontrol/sip_registrar.py",
-      "bytes": 8362,
-      "sha256": "0a84ce0b47cff5804eaed5453d005126758c8bc79908023d511738258d1bf260"
+      "bytes": 8611,
+      "sha256": "bd6ea4c8276127eed0ac0fd22419b551c3e056202cead1185c2340ccd43ef2dc"
     },
     {
       "path": "goipcontrol/slot_identity.py",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "goipcore/voice/server.py",
-      "bytes": 7607,
-      "sha256": "150d7048a39ebf510de26e4d211687dbacc6f65a7e6f9c78eabb662a5e7feeba"
+      "bytes": 8332,
+      "sha256": "b2aaf6f64d28e97d25473d03356ba859c20fa318fdf2ed80945c985684be71b4"
     },
     {
       "path": "goipcore/voice/sip_msg.py",
@@ -1920,8 +1920,8 @@
     },
     {
       "path": "goipcore/voice/transaction.py",
-      "bytes": 3690,
-      "sha256": "23448977a8cdcd7b4895678e472448b16f2f66e9cf0b4f18753378512194f34c"
+      "bytes": 4469,
+      "sha256": "5d6d486608340b1c070a78a4cc2a2bb9528b4ae847a26544ad3761fc9ed7508a"
     },
     {
       "path": "package-lock.json",
@@ -131740,8 +131740,8 @@
     },
     {
       "path": "tests/test_voice_sip.py",
-      "bytes": 11249,
-      "sha256": "56469f17dd19aa965a9ec2f6a5aa9007fa81fafb7bc81e618cb0bcf315eb9357"
+      "bytes": 13469,
+      "sha256": "fe3c62298578d3dbfbcf47a7f84b2c599a0de313494ce7c8dbd8a7b0596a8342"
     },
     {
       "path": "tests_postgres/test_dashboard.py",
@@ -131845,8 +131845,8 @@
     },
     {
       "path": "tests_postgres/test_sip_registrar.py",
-      "bytes": 10597,
-      "sha256": "213afb52801ea848ed22c09442e23f20258907e0bb4f9f7b94dcbe17e271bbb9"
+      "bytes": 10894,
+      "sha256": "072d0428a870e812e1c229855870e524d144e6756ff6782eb9a9f9c51fd53f01"
     },
     {
       "path": "tests_postgres/test_slot_restart.py",

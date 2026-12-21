@@ -65,6 +65,9 @@ class Directory:
             if not registration.record(db, credential.generation, peer):
                 return None     # The credential changed after authentication.
             now = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
+            if db.execute('SELECT 1 FROM sip_bindings WHERE generation=? AND call_id=? AND sequence>? '
+                          'AND expires_at>?', (credential.generation, call_id, sequence, now)).fetchone():
+                return 'out_of_order'
             db.execute('DELETE FROM sip_bindings WHERE generation=? AND expires_at<=?', (credential.generation, now))
             for binding in bindings:
                 if binding.contact == '*':
