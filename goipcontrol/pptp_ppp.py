@@ -20,6 +20,8 @@ from time import monotonic, time
 
 from goipcore import pptp, pptp_crypto
 
+from .pptp_ntp import DeviceTimeServer
+
 
 LOG = logging.getLogger('opengoip.pptp')
 USERNAME = re.compile('[A-Za-z0-9][A-Za-z0-9_-]{0,63}')
@@ -133,9 +135,10 @@ class SessionStatus:
             self.devices.setdefault(device_id, {})['failure'] = failure
         self.changed()
 
-    def connected(self, device_id, source, transmit, receive):
+    def connected(self, device_id, source, transmit, receive, ntp_listening):
         self.devices.setdefault(device_id, {})['session'] = {
             'connected_at': int(time()), 'disconnected_at': None, 'peer_ip': source,
+            'ntp_listening': ntp_listening,
             'tx_bits': 40 if transmit == MPPE_40 else 128,
             'rx_bits': 40 if receive == MPPE_40 else 128,
         }
@@ -143,6 +146,11 @@ class SessionStatus:
 
     def disconnected(self, device_id):
         self.devices[device_id]['session']['disconnected_at'] = int(time())
+        self.devices[device_id]['session']['ntp_listening'] = False
+        self.changed()
+
+    def ntp_request(self, device_id, observed):
+        self.devices[device_id]['last_ntp_at'] = observed
         self.changed()
 
 
@@ -245,6 +253,15 @@ class Tun:
         self.mru = mru
         self.fd = None
         self.peer_rule_started = False
+        self.ntp = None
+
+    def start_ntp(self, on_request):
+        try:
+            self.ntp = DeviceTimeServer(self.name, LOCAL, self.address, on_request)
+            return True
+        except OSError as error:
+            LOG.warning('PPTP NTP unavailable on %s: %s', self.name, error)
+            return False
 
     async def open(self):
         self.fd = os.open(TUN_DEVICE, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
@@ -281,6 +298,9 @@ class Tun:
     async def close(self):
         if self.fd is None:
             return
+        if self.ntp is not None:
+            self.ntp.close()
+            self.ntp = None
         self.loop.remove_reader(self.fd)
         try:
             if self.peer_rule_started:
@@ -450,7 +470,10 @@ class PppSession:
             await link.open()
             if not self.done.is_set():
                 self.link = link
-                self.accounts.status.connected(self.device_id, self.peer, self.peer_options[CCP], self.receive_mppe_option)
+                status = self.accounts.status
+                device_id = self.device_id
+                listening = link.start_ntp(lambda observed: status.ntp_request(device_id, observed))
+                status.connected(device_id, self.peer, self.peer_options[CCP], self.receive_mppe_option, listening)
                 while self.early_packets:
                     link.send(self.early_packets.popleft())
                 self.timer.cancel()

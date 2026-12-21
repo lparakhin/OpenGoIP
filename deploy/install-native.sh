@@ -60,7 +60,7 @@ pptp_unchanged() {
     [[ $with_pptp == true && ! $backup && ! $keys && $same_network == true ]] || return 1
     [[ ${#current[@]} == 1 && ${#candidate[@]} == 1 ]] || return 1
     [[ ${current[0]#*/lib/} == "${candidate[0]#*/lib/}" ]] || return 1
-    for name in goipcontrol/{__init__,pptp_server,pptp_ppp}.py goipcore/{__init__,pptp,pptp_crypto,remote}.py; do
+    for name in goipcontrol/{__init__,pptp_server,pptp_ppp,pptp_ntp}.py goipcore/{__init__,pptp,pptp_crypto,remote}.py; do
         cmp -s "$current/$name" "$candidate/$name" || return 1
     done
     cmp -s "$current"/cryptography-*.dist-info/RECORD "$candidate"/cryptography-*.dist-info/RECORD || return 1

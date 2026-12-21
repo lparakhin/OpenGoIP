@@ -23,7 +23,7 @@ STATUS = ROOT + '/status'
 PEER = re.compile(ROOT + r'/peers/([0-9a-f]{32})')
 SOCKET_PATH = '/run/opengoip-pptp-control.sock'
 MAX_RESPONSE = 256 * 1024
-SESSION_FIELDS = ('connected_at', 'disconnected_at', 'peer_ip', 'tx_bits', 'rx_bits')
+SESSION_FIELDS = ('connected_at', 'disconnected_at', 'peer_ip', 'tx_bits', 'rx_bits', 'ntp_listening')
 FAILURE_FIELDS = ('observed_at', 'peer_ip', 'reason')
 RADMIN_SERIAL = {
     'gateway': re.compile(r'GOIP[A-Z0-9]*[0-9]{6,}'),
@@ -50,7 +50,7 @@ def service(request):
 
 
 def public_event(event, fields):
-    return {key: event[key] for key in fields} if event else None
+    return {key: event[key] for key in fields if key in event} if event else None
 
 
 def decode_reply(reply):
@@ -74,9 +74,11 @@ def decode_reply(reply):
             'startup_error': result.get('startup_error'),
             'sim_listener': {'listening': [mode for mode in sim.get('listening', []) if mode in TRANSPORTS],
                              'error': sim.get('error', 'The Remote SIM listener status is unavailable.')},
-            'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre', 'source_guard')},
+            'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre', 'source_guard', 'ntp')},
+            'ntp_synchronized': result.get('ntp_synchronized'),
             'device_status': {
                 ident: {'session': public_event(record.get('session'), SESSION_FIELDS),
+                        'last_ntp_at': record.get('last_ntp_at'),
                         'failure': public_event(record.get('failure'), FAILURE_FIELDS)}
                 for ident, record in result.get('device_status', {}).items() if ident in devices
             },

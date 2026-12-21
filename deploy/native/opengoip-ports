@@ -7,6 +7,7 @@ tcp=(80 443 8443 "${device_tcp[@]}")
 udp=(44444 56011 56211)
 pptp_source_table=opengoip_pptp_source
 pptp_network=10.243.84.0/24
+pptp_local=10.243.84.1
 pptp_interfaces='ogpptp*'
 pptp_source_priority=-11
 mode=${1:-native}
@@ -48,6 +49,9 @@ allow_ufw() {
 manage_pptp_firewalld() {
     local zones zone rule query_status
     local prefix="rule priority=\"-70\" family=\"ipv4\" destination address=\"$address/32\""
+    # Dynamic PPP interfaces use the default zone. The VPN table also checks
+    # the exact interface and assigned peer address before this rule can apply.
+    local ntp="rule priority=\"-70\" family=\"ipv4\" source address=\"$pptp_network\" destination address=\"$pptp_local/32\" port port=\"123\" protocol=\"udp\" accept"
     local rules=(
         "$prefix port port=\"1723\" protocol=\"tcp\" accept"
         "$prefix protocol value=\"gre\" accept"
@@ -58,14 +62,16 @@ manage_pptp_firewalld() {
         for rule in "${rules[@]}"; do
             states+=("$(rule_status firewall-cmd --zone="$zone" --query-rich-rule="$rule")")
         done
+        states+=("$(rule_status firewall-cmd --query-rich-rule="$ntp")")
         manage_nft firewalld "${states[@]}"
     elif [[ $mode == pptp-open ]]; then
         zone=$(uplink_zone)
         for rule in "${rules[@]}"; do firewall-cmd --zone="$zone" --add-rich-rule="$rule"; done
+        firewall-cmd --add-rich-rule="$ntp"
     else
         zones=$(firewall-cmd --get-zones)
         for zone in $zones; do
-            for rule in "${rules[@]}"; do
+            for rule in "${rules[@]}" "$ntp"; do
                 if firewall-cmd --zone="$zone" --query-rich-rule="$rule" >/dev/null; then
                     firewall-cmd --zone="$zone" --remove-rich-rule="$rule"
                 else
@@ -81,9 +87,12 @@ manage_pptp_ufw() {
     local proto
     local -a rule states=()
     iptables -w 5 -S ufw-before-input >/dev/null
-    for proto in tcp gre; do
+    for proto in tcp gre ntp; do
         rule=(-d "$address" -p "$proto")
         if [[ $proto == tcp ]]; then rule+=(--dport 1723); fi
+        if [[ $proto == ntp ]]; then
+            rule=(-i ogpptp+ -s "$pptp_network" -d "$pptp_local" -p udp --dport 123)
+        fi
         rule+=(-m comment --comment "opengoip-pptp-$proto" -j ACCEPT)
         if [[ $mode == pptp-status ]]; then
             states+=("$(rule_status iptables -w 5 -C ufw-before-input "${rule[@]}")")
@@ -132,7 +141,7 @@ import sys
 
 mode, address, tcp, udp, device_tcp, guard_table, network, interfaces, priority, *ingress_status = sys.argv[1:]
 address = str(ipaddress.IPv4Address(address))
-reported_ingress = dict(zip(('backend', 'tcp_1723', 'gre'), ingress_status))
+reported_ingress = dict(zip(('backend', 'tcp_1723', 'gre', 'ntp'), ingress_status))
 try:
     objects = json.loads(subprocess.check_output(['nft', '-j', '-a', 'list', 'ruleset']))['nftables']
 except (OSError, ValueError, subprocess.SubprocessError):
@@ -149,10 +158,16 @@ def match(protocol, field, value):
 pptp_rules = {
     'opengoip-vpn-pptp-tcp': match('tcp', 'dport', 1723),
     'opengoip-vpn-pptp-gre': match('ip', 'protocol', 47),
+    'opengoip-vpn-ntp': match('udp', 'dport', 123),
 }
 
 
 def ingress_expression(condition):
+    if condition == pptp_rules['opengoip-vpn-ntp']:
+        subnet = ipaddress.IPv4Network(network)
+        return [{'match': {'left': {'meta': {'key': 'iifname'}}, 'op': '==', 'right': interfaces}},
+                match('ip', 'saddr', {'prefix': {'addr': str(subnet.network_address), 'len': subnet.prefixlen}}),
+                match('ip', 'daddr', str(subnet[1])), condition, {'accept': None}]
     return [match('ip', 'daddr', address), condition, {'accept': None}]
 
 
@@ -214,7 +229,7 @@ if mode == 'pptp-status':
         result = reported_ingress
     else:
         result = {'backend': 'nftables'}
-        for label, (tag, condition) in zip(('tcp_1723', 'gre'), pptp_rules.items()):
+        for label, (tag, condition) in zip(('tcp_1723', 'gre', 'ntp'), pptp_rules.items()):
             covered = {
                 (rule['family'], rule['table'], rule['chain'])
                 for item in objects if (rule := item.get('rule')) and managed_ingress(rule, tag, condition)

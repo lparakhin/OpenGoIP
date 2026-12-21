@@ -2,6 +2,23 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Time service for PPTP devices
+
+DIST-05, OPS-03, OPS-05 and UI-02. The operator reported a connected SIM Bank with a date in 1970. Both the [SMBT32](../../research/firmware_analysis/extracted/smb_base_lzma/bin/start_ntp) and [GoIP](../../research/firmware_analysis/extracted/goip1_root/bin/start_ntp) startup scripts use the configured time server, a local UDP port of 3900 and an interval of 1800 seconds. The observation alone does not establish a DNS failure.
+
+The [PPP service](../../goipcontrol/pptp_ppp.py) opens one [NTP socket](../../goipcontrol/pptp_ntp.py) per authenticated interface on 10.243.84.1 UDP 123. A failed bind leaves the VPN available. The [controller](../../deploy/native/opengoip-pptp) samples the VPS synchronization state with `timedatectl`. The time server answers basic client requests only with recent confirmation. It leaves the host synchronization service and clock settings unchanged. The [firewall check](../../deploy/native/opengoip-firewall-check) checks the authenticated peer rule, the fallback drop rule and [host input rules](../../deploy/native/opengoip-ports). No public port or internet forwarding was added.
+
+The [administrator API](../../goipcontrol/pptp_api.py) and [portal](../../portal/app.js) report the clock state and the last request per device. The listener retains that time across a tunnel reconnect until the service stops. A timestamp confirms receipt only. See the [device settings](../NATIVE_DEPLOYMENT_EN.md#set-the-time-on-pptp-devices).
+
+Local checks passed.
+
+- `python3 tools/check_dev.py` ran 367 offline tests and 60 protocol reference checks. `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_pptp_ntp test_native_pptp test_native_firewall test_device_networks test_pptp` ran 72 tests, including PostgreSQL 17. The [time tests](../../tests/test_pptp_ntp.py) cover client packet validation, timestamps, rate limits, clock status and bind errors. The [host tests](../../tests_postgres/test_pptp.py) cover the expiry of a clock check, API permissions and the device records.
+- `bash tools/check_pptp_systemd.sh` passed in an isolated Debian 13 container. `bash -n deploy/install-native.sh`, `bash -n deploy/native/opengoip-ports` and `python tools/build_openapi.py --check` passed.
+- Isolated Linux tests used virtual interfaces, a default drop policy, simulated systemd state and a simulated clock check. NTP v3 and v4 requests from UDP 3900 on separate interfaces received 48-byte replies from 10.243.84.1 UDP 123. The tests verified origin timestamps and separate request records. Traffic outside the tunnel and invalid modes got no response. A valid request with an unsynchronized clock updated only its device record. `python3 -I /usr/local/libexec/opengoip-firewall-check` restored each deleted NTP rule and retained the active peer. Direct and VPN Remote SIM traffic still reached UDP 56011 and 56211. UFW added and removed the scoped rule. The [firewall tests](../../tests/test_native_firewall.py) used command fixtures for firewalld.
+- `npm ci --offline --ignore-scripts`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed. The [portal test](../../tools/smoke_english_ui.mjs) checked the transition from no requests to a timestamp, a paused clock and a disconnected tunnel. Chromium rendered the cards without horizontal overflow at six widths from 320 to 1600 pixels.
+
+Live device clock adjustment, the production VPS clock and service restart, and a running firewalld daemon remain unverified.
+
 ## PPTP device cards
 
 UI-02, UI-03, OPS-05 and DIST-05. The operator reported two connected gateways and a disconnected SIM Bank behind one router. The bank connected after a restart. The previous account table could not show the connection time, MPPE strength or a refused sign-in.

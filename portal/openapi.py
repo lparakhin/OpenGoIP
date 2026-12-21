@@ -1004,7 +1004,7 @@ schemas['PptpServerUpdate'] = {**request({'enabled': {'type': 'boolean'}}, ['ena
                               'additionalProperties': False}
 operation('get', '/api/v1/server/pptp', 'Read native PPTP service and device status',
           description='HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, '
-                      'automatic RADMIN enrollment status, startup diagnostics, and the VPS rules for TCP 1723, GRE, and the tunnel source guard. '
+                      'automatic RADMIN enrollment status, startup diagnostics and VPS rules for TCP 1723, GRE, NTP and the tunnel source guard. '
                       'SIM settings include per-device base IDs and transports, firmware base ports, and listener ports. '
                       'Recent session_replacements include the username, previous_ip, new_ip, throttled flag, and observed_at in Unix seconds.')
 operation('get', '/api/v1/server/pptp/status', 'Read live PPTP and Remote SIM listener status',
@@ -1028,6 +1028,7 @@ schemas['PptpSession'] = {
         'disconnected_at': {'type': ['integer', 'null'], 'description': 'Time the session ended in Unix seconds.'},
         'tx_bits': {'type': 'integer', 'enum': [40, 128], 'description': 'MPPE from the server to the device.'},
         'rx_bits': {'type': 'integer', 'enum': [40, 128], 'description': 'MPPE from the device to the server.'},
+        'ntp_listening': {'type': 'boolean', 'description': 'A UDP time socket is open on this tunnel.'},
     }, ['peer_ip', 'connected_at', 'disconnected_at', 'tx_bits', 'rx_bits']),
     'type': ['object', 'null'], 'additionalProperties': False,
 }
@@ -1035,9 +1036,14 @@ for endpoint in ('/api/v1/server/pptp', '/api/v1/server/pptp/status'):
     response = paths[endpoint]['get']['responses']['200']['content']['application/json']['schema']
     response['properties'] = {
         'observed_at': {'type': ['integer', 'null'], 'description': 'Status time on the VPS in Unix seconds.'},
+        'ntp_synchronized': {'type': ['boolean', 'null'], 'description': 'VPS clock synchronization. Null if unavailable or stale.'},
+        'firewall': {'type': 'object', 'properties': {
+            'ntp': {'type': 'string', 'description': 'Host input rule for 10.243.84.1 UDP 123 through PPTP only.'}}},
         'device_status': {'type': 'object', 'description': 'Last session and refusal by device ID since listener startup.',
                           'additionalProperties': request({
                               'session': {'$ref': '#/components/schemas/PptpSession'},
+                              'last_ntp_at': {'type': ['integer', 'null'],
+                                              'description': 'Last valid client request in Unix seconds. Device clock adjustment is unconfirmed.'},
                               'failure': {'$ref': '#/components/schemas/PptpFailure'},
                           }, ['session', 'failure'])},
         'unmatched_failure': {'$ref': '#/components/schemas/PptpFailure',

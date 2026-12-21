@@ -1,5 +1,9 @@
 # Development progress
 
+## Time service for PPTP devices
+
+DIST-05, OPS-03, OPS-05 and UI-02. The [time server](../goipcontrol/pptp_ntp.py) uses the existing VPS clock and each authenticated PPP interface. The [firewall check](../deploy/native/opengoip-firewall-check) restores the private rules. The [device cards](../portal/app.js) show the last valid request. `python3 tools/check_dev.py`, the PostgreSQL tests and `npm run test:ui` passed. The [stage report](stage_reports/15_RESULT_EN.md#time-service-for-pptp-devices) records the network tests and the remaining firmware checks.
+
 ## PPTP device cards
 
 UI-02, UI-03, OPS-05 and DIST-05. The [PPP listener](../goipcontrol/pptp_ppp.py) reports the last session and sign-in refusal for each device. The [portal](../portal/app.js) shows unmatched sign-ins separately. `python3 tools/check_dev.py` and 51 PPTP tests passed, including the PostgreSQL checks. The [stage report](stage_reports/15_RESULT_EN.md#pptp-device-cards) records the UI tests and the remaining checks on a live VPS. A listener restart clears the session details.

@@ -387,6 +387,10 @@ class MemoryTun:
     async def open(self):
         pass
 
+    def start_ntp(self, on_request):
+        self.on_ntp = on_request
+        return True
+
     def send(self, packet):
         self.packets.append(packet)
 
@@ -495,18 +499,23 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status['unmatched'], {'reason': 'unknown_login', 'peer_ip': source, 'observed_at': 1001})
         self.assertEqual(status['devices'], {'id': {
             'session': {'connected_at': 1000, 'disconnected_at': None, 'peer_ip': source,
-                        'tx_bits': 128, 'rx_bits': 128},
+                        'tx_bits': 128, 'rx_bits': 128, 'ntp_listening': True},
             'failure': {'reason': 'password_mismatch', 'observed_at': 1001, 'peer_ip': source}}})
         self.assertFalse(session.done.is_set())
+        session.link.on_ntp(1020)
         with patch.object(pptp_ppp, 'time', return_value=1050):
             await session.close()
         self.assertEqual(self.accounts.status.devices['id']['session']['disconnected_at'], 1050)
+        self.assertFalse(self.accounts.status.devices['id']['session']['ntp_listening'])
         replacement, sent, response = self.session(peer='192.0.2.56')
         replacement.deliver(response)
         await self.open_link(replacement, sent)
         self.assertEqual(self.accounts.status.devices['id']['session']['peer_ip'], '192.0.2.56')
         self.assertIsNone(self.accounts.status.devices['id']['session']['disconnected_at'])
         self.assertEqual(self.accounts.status.devices['id']['failure']['reason'], 'password_mismatch')
+        self.assertEqual(self.accounts.status.devices['id']['last_ntp_at'], 1020)
+        replacement.link.on_ntp(1080)
+        self.assertEqual(self.accounts.status.devices['id']['last_ntp_at'], 1080)
 
     async def test_wrong_login_never_changes_authentication_or_guesses_an_account_by_ip(self):
         for login, reason in ((b'user', 'login_case'), (b'tyPo', 'unknown_login'), (b'!bad', 'invalid_login'),

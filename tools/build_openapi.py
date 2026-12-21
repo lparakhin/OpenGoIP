@@ -32,8 +32,10 @@ if __name__ == '__main__':
         parser.exit(1, 'Keep the reset-only API default for the slot restart.\n')
     for path in ('/api/v1/server/pptp', '/api/v1/server/pptp/status'):
         fields = paths[path]['get']['responses']['200']['content']['application/json']['schema']['properties']
-        if not {'device_status', 'unmatched_failure', 'observed_at'} <= fields.keys():
+        if not {'device_status', 'unmatched_failure', 'observed_at', 'ntp_synchronized'} <= fields.keys():
             parser.exit(1, 'Document the PPTP session and sign-in diagnostics.\n')
+        if 'last_ntp_at' not in fields['device_status']['additionalProperties']['properties']:
+            parser.exit(1, 'Document the last NTP request for each PPTP device.\n')
     wifi = '/api/v1/vowifi-lines'
     if 'get' not in paths.get(wifi + '/{id}/details', {}):
         parser.exit(1, 'Document the VoWiFi line details.\n')
