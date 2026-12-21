@@ -2,6 +2,37 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Accept SIP registration and calls from GoIP lines
+
+INV-01, G1-01, SEC-04 and UI-02. This is stage 2 of the voice plan. The [SIP core](../../goipcore/voice/) accepts REGISTER, OPTIONS, INVITE, CANCEL and ACK over UDP. The [registrar](../../goipcontrol/sip_registrar.py) stores contacts and records each authenticated INVITE. Every INVITE gets `100 Trying` and then `486 Busy Here`. Media, answered calls and matching with the GSM call history are stage 3. Broad SIP and RTP analytics remain phase 2.
+
+### Protocol evidence
+
+* GHSFVT-1.1-68-9 `usr/bin/sipcli` in `research/firmware_analysis/extracted/goip1_root/` contains `SIP/2.0/UDP %s;rport;branch=z9hG4bK%u`, `WWW-Authenticate:`, `Proxy-Authenticate:`, `qop=` and the algorithm `MD5`. It contains no SHA-256 name. `usr/bin/start_sip` starts `sipcli` with `--gateway 1` or `--syscfg`. The review used static strings only. No firmware ran.
+* The server offers only an MD5 challenge with `qop="auth"`. It also verifies SHA-256 (RFC 8760) and requests without `qop`. The nonce carries its issue time and an HMAC over the time, realm and source address. A reused nonce count for the same nonce and client nonce is rejected.
+* The design follows RFC 3261 sections 10.3, 17.2 and 22 and RFC 3581. Sippy B2BUA (BSD-2) and baresip/re (BSD-3) were the main references for structure. No code was copied from GPL or LGPL projects.
+
+### Implementation
+
+* The [message parser](../../goipcore/voice/sip_msg.py) reuses the IMS header parser. It limits a datagram to 8192 bytes and accepts one top Via over UDP. Responses add `received` and fill `rport`, and go to the source address and port.
+* [Server transactions](../../goipcore/voice/transaction.py) match the branch, sent-by and method. They answer retransmissions from memory, repeat a final INVITE response with Timer G until ACK or Timer H, and keep non-INVITE responses for Timer J.
+* [Schema 87](../../goipcontrol/migrations/087_sip_registrar.sql) allows `sip` line credentials in `gateway_credentials` and a `sip` service in the connection log. It adds `sip_bindings` and `sip_invites`. A credential rotation or revocation removes the bindings. Registration accepts 30 to 3600 seconds, `*` with `Expires: 0`, and up to four contacts. An older CSeq from the same Call-ID does not replace a binding.
+* `gateway-listen --sip-port 5060` or `GOIP_SIP_PORT=5060` enables the listener. The PPTP tunnel rules forward UDP 5060. The public firewall does not open it. `GET /api/v1/sip-invites` lists calls with group scope. Viewers cannot see the caller. The portal adds a **SIP** tab in device setup and a **SIP calls from gateways** panel in **Calls**. The [procedure](../NATIVE_DEPLOYMENT_EN.md#accept-sip-from-goip-lines) describes the gateway settings.
+
+### Verification
+
+| Command | Result |
+|---|---|
+| `uv run python tools/check_dev.py` | passed, including 9 new [SIP core tests](../../tests/test_voice_sip.py) |
+| `PYTHONPATH=tests_postgres uv run python -m unittest test_sip_registrar` | 4 tests passed on PostgreSQL 16 |
+| `uv run python -m unittest discover -s tests_postgres` | 470 tests passed on PostgreSQL 16 |
+| `python3 tools/build_openapi.py --check` | 166 paths, 215 operations |
+| `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` | passed |
+
+The [PostgreSQL tests](../../tests_postgres/test_sip_registrar.py) cover the upgrade from schema 86 with an existing SMS credential, field validation, password reveal, registration, INVITE logging, access control, rotation, revocation, a source address restriction, unregistration, cleanup and the UDP worker with Timer G.
+
+No gateway took part. A lab gateway must confirm registration through the PPTP tunnel, the Contact address, the caller ID in From and the reaction to `486 Busy Here`. This release does not claim compatibility with other firmware.
+
 ## Retry IKE_SA_INIT on a single ePDG address
 
 SIM-06, SSIM-07, UI-02 and COMP-P0-03/04.

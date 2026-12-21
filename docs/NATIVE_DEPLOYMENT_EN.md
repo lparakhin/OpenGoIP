@@ -280,6 +280,18 @@ All enabled SMS forwarding chats and topics automatically receive [incoming GoIP
 
 The listener records events only. It cannot answer or route calls, record audio or retrieve earlier calls. Dial tests and scheduled dial requests keep their existing panels. A gateway can omit events or send them out of order. An incomplete report can appear with an unknown direction. The portal hides numbers and hangup causes from viewers. The normal cleanup job applies `retention_days` to the last update of each call.
 
+## Accept SIP from GoIP lines
+
+Schema 87 adds a SIP registrar for GoIP lines. The SIP listener is off by default. In this release it records each incoming call and rejects it with `486 Busy Here`. It does not answer calls, carry audio or route calls to another system.
+
+1. Set `GOIP_SIP_PORT=5060` in the environment of `opengoip@gateway-listen.service`, or start `gateway-listen` with `--sip-port 5060`. Restart the service. The listener accepts datagrams only from the [device source networks](#device-source-networks).
+2. With the PPTP device VPN, the tunnel rules forward UDP 5060 from connected gateways. The public firewall does not open UDP 5060. For a direct connection, open the port only to the gateway addresses.
+3. In **Devices**, open **Setup** for the gateway and select **SIP**. Select the line. Enter a **SIP Authenticate ID** of 1 to 64 characters and a **SIP password**. The password cannot contain quotation marks or backslashes. Select **Save credentials**.
+4. On the GoIP web page, open **Configurations → Basic VoIP**. Select **Single Server** mode. Enter the server tunnel address, such as `10.243.84.1`, as the SIP registrar and proxy. Enter the same Authenticate ID and password. Keep the registration period at 60 seconds or more. In **Media**, keep only `alaw` and `ulaw` for the next stage.
+5. The **SIP** tab shows the last accepted request and the end of the current registration. In **Calls**, **SIP calls from gateways** lists each authenticated INVITE with the line, caller, called number and response.
+
+The server uses digest authentication with MD5, because GHSFVT `sipcli` offers no other algorithm. The nonce is bound to the source address and expires after 5 minutes. A new SIP password removes the current registration. **Revoke credentials** removes the credential and its registration. The cleanup job removes expired registrations and applies `retention_days` to the SIP call list. Viewers cannot see the caller.
+
 ## Send a dial test
 
 1. Use the automatic configuration for the GoIP-1 with a G610 modem and firmware GHSFVT-1.1-68-2, or with an M26 modem and firmware GHSFVT-1.1-68-9. For the M26, the model field can be empty, `GoIP`, `GoIP-1`, `M26` or `GoIP-1 with M26`. Wait for the next SMS Server keepalive.

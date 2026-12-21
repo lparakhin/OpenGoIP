@@ -48,6 +48,9 @@ def main():
     listener.add_argument('--allow-network', help=source_help)
     listener.add_argument('--sms-port', type=int, default=44444)
     listener.add_argument('--radmin-port', type=int, default=1920)
+    listener.add_argument('--sip-port', type=int, default=int(os.environ.get('GOIP_SIP_PORT') or 0),
+                          help='Accept SIP registration and calls from GoIP lines on this UDP port. '
+                               'The default is GOIP_SIP_PORT, or 0 to disable SIP.')
     sim_listener = commands.add_parser('remote-sim-listen', help='Accept native Remote SIM registration')
     sim_listener.add_argument('--host')
     sim_listener.add_argument('--allow-network', help=source_help)
@@ -125,7 +128,7 @@ def main():
             if settings.gateway_wrapping_key is None:
                 raise ValueError('Set GOIP_GATEWAY_WRAPPING_KEY before starting the gateway listener.')
             logging.basicConfig(format='%(message)s', level=logging.INFO)
-            asyncio.run(listen(settings, args.host, args.sms_port, args.radmin_port, args.allow_network))
+            asyncio.run(listen(settings, args.host, args.sms_port, args.radmin_port, args.allow_network, args.sip_port))
         elif args.command == 'remote-sim-listen':
             import asyncio
             from .remote_sim_listener import listen

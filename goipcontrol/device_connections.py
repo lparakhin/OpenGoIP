@@ -9,7 +9,7 @@ from portal.resources import APIError, row
 from .database import Connection
 
 
-SERVICES = ('radmin', 'sms', 'sim', 'provision')
+SERVICES = ('radmin', 'sms', 'sim', 'provision', 'sip')
 RESULTS = ('accepted', 'rejected', 'closed', 'pending', 'observed')
 REJECTION_LIMIT = 60
 _rejections = {True: deque(), False: deque()}
@@ -88,6 +88,8 @@ def prune(settings):
         db.execute("DELETE FROM vowifi_sms_fragments WHERE expires_at <= clock_timestamp()")
         db.execute('DELETE FROM gateway_call_history WHERE updated_at < ? '
                    'AND (vowifi_id IS NULL OR ended_at IS NOT NULL)', (retention_cutoff(db),))
+        db.execute('DELETE FROM sip_invites WHERE received_at < ?', (retention_cutoff(db),))
+        db.execute('DELETE FROM sip_bindings WHERE expires_at <= clock_timestamp()')
         prune_integrations(db)
         if settings.ims_use_retention:
             prune_ims_history(db)

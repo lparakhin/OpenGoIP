@@ -1,5 +1,9 @@
 # Development progress
 
+## Accept SIP registration and calls from GoIP lines
+
+INV-01, G1-01, SEC-04 and UI-02. The [SIP core](../goipcore/voice/) and the [registrar](../goipcontrol/sip_registrar.py) accept REGISTER with MD5 digest and log each INVITE from a GoIP line. The server replies `486 Busy Here` until media handling exists. [Schema 87](../goipcontrol/migrations/087_sip_registrar.sql) adds SIP line credentials, registered contacts and the SIP call list. The listener is off until `GOIP_SIP_PORT` is set. See the [procedure](NATIVE_DEPLOYMENT_EN.md#accept-sip-from-goip-lines) and the [stage report](stage_reports/15_RESULT_EN.md#accept-sip-registration-and-calls-from-goip-lines). A lab gateway test remains open.
+
 ## Retry IKE_SA_INIT on a single ePDG address
 
 SIM-06, SSIM-07, UI-02 and COMP-P0-03/04. The [IMS transport](../goipcore/ims/access.py) can retry the first exchange once after a timeout. It waits 500 ms, opens a new socket and keeps the same profile. [IMS Log](VOWIFI_EN.md#ims-log) and the TXT file show whether the socket received any datagrams. See the [stage report](stage_reports/15_RESULT_EN.md#retry-ike_sa_init-on-a-single-epdg-address) for the step18 reference, test commands and results. The cause of the timeout on the operator path remains open.
