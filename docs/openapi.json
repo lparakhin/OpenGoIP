@@ -15317,7 +15317,7 @@
     "/api/v1/vowifi-lines/{id}/log": {
       "get": {
         "summary": "Read the IMS log for the current VoWiFi assignment",
-        "description": "HTTPS administrators only. Returns the latest 100 events in chronological order. Use before=first for older events or after=last for newer events. Use one cursor per request. The first and last numbers are zero for an empty page. Cleanup preserves event numbers. Skipped counts removed events. Total counts retained events. The attempt identifies the line generation at registration start. For a matching physical ICCID, imsis compares the assignment, bank report and live USIM for the last run on this page. The TXT file omits these numbers. Reading this log does not start a registration or contact the SIM.",
+        "description": "HTTPS administrators only. Returns the latest 100 events in chronological order. Use before=first for older events or after=last for newer events. Use one cursor per request. The first and last numbers are zero for an empty page. Cleanup preserves event numbers. Skipped counts removed events. Total counts retained events. The attempt identifies the line generation at registration start. For a matching physical ICCID, imsis compares the assignment, bank report and live USIM for the last run on this page. imsi_networks gives home network references per source. An ambiguous prefix without a confirmed MNC length has no PLMN. The TXT file omits the IMSIs. Reading this log does not start a registration or contact the SIM.",
         "responses": {
           "200": {
             "description": "Success",
@@ -15374,6 +15374,91 @@
                           "detail"
                         ]
                       }
+                    },
+                    "imsi_networks": {
+                      "type": "object",
+                      "properties": {
+                        "assignment": {
+                          "type": "object",
+                          "properties": {
+                            "plmn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[0-9]{5,6}$"
+                            },
+                            "operator": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": []
+                        },
+                        "bank": {
+                          "type": "object",
+                          "properties": {
+                            "plmn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[0-9]{5,6}$"
+                            },
+                            "operator": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": []
+                        },
+                        "usim": {
+                          "type": "object",
+                          "properties": {
+                            "plmn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[0-9]{5,6}$"
+                            },
+                            "operator": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": []
+                        }
+                      },
+                      "required": []
+                    },
+                    "watch_slot": {
+                      "type": "boolean",
+                      "description": "Refresh the latest log for up to two minutes after an ATR timeout to see a slot reconnection. This does not start IMS."
                     },
                     "imsis": {
                       "type": "object",

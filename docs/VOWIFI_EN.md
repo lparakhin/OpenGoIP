@@ -177,7 +177,7 @@ The worker stops this reconnect procedure after a timeout, an authentication err
 
 Open **VoWiFi lines** and select **IMS Log** on the assigned line. By default, the server keeps all saved events for that assignment until you release the SIM. The window shows the latest 100 events in receipt order. Use **Older** and **Newer** to change pages. **Latest** returns to the end of the log. Each run number is the line generation when the worker started. The number can skip values. Times are in UTC with milliseconds.
 
-The window checks for new events every four seconds while a request waits, starts or stops. Scrolling up or opening an earlier page pauses automatic updates. Select **Refresh** or **Latest** to resume. These controls read saved data without contacting the SIM or the operator.
+The window checks for new events every four seconds while a request waits, starts or stops. After an ATR timeout, the latest page also checks for a slot reconnection for up to two minutes. Scrolling up or opening an earlier page pauses automatic updates. Select **Refresh** or **Latest** to resume. These controls read saved data without contacting the SIM or the operator.
 
 Select **Download TXT** on any page to download the complete history available when the download starts. Save the file before you release the SIM. Keep it private because it contains network addresses. Monitor PostgreSQL disk space for long assignments. The server applies no event count limit.
 
@@ -194,6 +194,12 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 | CREATE_CHILD_SA | Check which SA the ePDG replaced. A rejected proposal leaves the current SA in service. |
 | IPsec and P-CSCF | Check the ESP tunnel, assigned IPv4 address, selected proxy and installation of IMS transport keys. |
 | SIP | A 401 response can start IMS AKA. Check the subsequent REGISTER result and accepted lifetime. SIP 403 means the registrar refused the request. |
+
+### Check an IKE_SA_INIT reply
+
+The worker records the offered key exchange group, the received payload types in order and each notification. For Notify 17 (`INVALID_KE_PAYLOAD`), compare the requested group with the next **Send request** entry. Check the negotiated group and **Derived the IKE session keys** before you examine IKE_AUTH. The initial reply is unauthenticated. It cannot establish a subscriber rejection.
+
+The worker starts with group 19. A valid request for a different supported group changes the key exchange and preserves the full proposal. A Vendor ID or a status notification can accompany the request. With an empty SPI, the worker ignores the Protocol ID. An invalid data length, a nonempty SPI, conflicting requests or an unsupported or repeated group stops the exchange. No card challenge or SIP REGISTER is necessary for this decision. The log gives the sizes in bytes and omits the SPI, cookie and raw notification data.
 
 If IKE_SA_INIT times out on UDP port 500, check the result for each socket in **IMS Log** or the TXT file.
 
@@ -253,7 +259,11 @@ If SUBSCRIBE returns SIP 403 after REGISTER returns SIP 200, the registration st
 4. A changed ICCID, an invalid IMSI or a change of slot connection or reader session stops registration. A conflicting bank IMSI without a matching ICCID in the same report still blocks the slot. SoftSIM retains its configured identity checks. Previous IMSIs in the history cannot authorize registration.
 5. If the worker cannot confirm the MNC length, check EF_AD and the subscription data for the current IMSI. A confirmed length for a previous IMSI does not apply. An error before DNS gives no information about the operator's access policy.
 
+The administrator comparison shows the home operator, country and PLMN for each available IMSI. **Differs from USIM** identifies a different subscriber number even if the two operators are the same. The lookup uses the local catalog. A confirmed USIM prefix applies only to the same IMSI. If multiple prefixes match and the length is unknown, the operator can remain unknown. The reference does not identify a visited network. The TXT file omits all three IMSIs.
+
 For a SIM Bank, the worker allows 12 seconds for a reset or a card command. On a timeout it closes that slot connection to discard late replies. Check the SIM step and TCP acknowledgment in the log. A TCP acknowledgment does not confirm that the card answered. If the slot connection has changed, the worker cannot compare the old read with reports from the new connection.
+
+After an ATR timeout, check the slot state and the time since the last slot traffic. A keepalive can arrive without an ATR. If the same slot reconnects while this run is still the latest failed run, **Slot reconnected** gives the elapsed time from the failed RESET. This event confirms the slot connection only. It does not confirm the card identity, repeat a SIM command or start IMS. Select **Refresh** to see a later reconnection.
 
 An upgrade preserves a failed assignment. Select **Register** once in **VoWiFi lines** to retry it. Earlier runs have no IMSI comparison.
 

@@ -357,14 +357,20 @@ operation('get', wifi_log, 'Read the IMS log for the current VoWiFi assignment',
                       'Skipped counts removed events. Total counts retained events. '
                       'The attempt identifies the line generation at registration start. '
                       'For a matching physical ICCID, imsis compares the assignment, bank report and live USIM '
-                      'for the last run on this page. The TXT file omits these numbers. '
+                      'for the last run on this page. imsi_networks gives home network references per source. '
+                      'An ambiguous prefix without a confirmed MNC length has no PLMN. The TXT file omits the IMSIs. '
                       'Reading this log does not start a registration or contact the SIM.')
 wifi_event = request({'at': string(format='date-time'), 'attempt': {'type': 'integer', 'minimum': 1},
                       'stage': string(), 'detail': string()}, ('at', 'attempt', 'stage', 'detail'))
+wifi_network = request({'plmn': {'type': ['string', 'null'], 'pattern': '^[0-9]{5,6}$'},
+                        'operator': {'type': ['string', 'null']}, 'country': {'type': ['string', 'null']}})
 paths[wifi_log]['get']['responses']['200']['content']['application/json']['schema'] = request(
     {'state': string(), 'reason': {'type': ['string', 'null'],
                                    'description': 'Current failure or unknown outcome, independent of the page.'},
      'items': {'type': 'array', 'maxItems': 100, 'items': wifi_event},
+     'imsi_networks': request({source: wifi_network for source in ('assignment', 'bank', 'usim')}),
+     'watch_slot': {'type': 'boolean', 'description': 'Refresh the latest log for up to two minutes after '
+                    'an ATR timeout to see a slot reconnection. This does not start IMS.'},
      'imsis': request({'attempt': {'type': 'integer', 'minimum': 1},
                        'assignment': {'type': ['string', 'null']}, 'bank': {'type': ['string', 'null']},
                        'usim': string(pattern='^[0-9]{6,15}$')}, ('attempt', 'assignment', 'bank', 'usim')),

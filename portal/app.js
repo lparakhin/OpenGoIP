@@ -2211,9 +2211,9 @@ function imsLog(line){
     <section class="ims-identities" hidden>
       <strong>IMSI · Run <span data-attempt></span></strong>
       <dl>
-        <div><dt>Assignment</dt><dd data-assigned-imsi></dd></div>
-        <div data-bank-source><dt>SIM Bank</dt><dd data-bank-imsi></dd></div>
-        <div><dt>USIM · Selected for IMS</dt><dd data-usim-imsi></dd></div>
+        <div><dt>Assignment</dt><dd data-assigned-imsi></dd><dd data-network></dd><dd data-match></dd></div>
+        <div data-bank-source><dt>SIM Bank</dt><dd data-bank-imsi></dd><dd data-network></dd><dd data-match></dd></div>
+        <div><dt>USIM · Selected for IMS</dt><dd data-usim-imsi></dd><dd data-network></dd></div>
       </dl>
     </section>
     <div class="ims-pages">
@@ -2249,13 +2249,23 @@ function imsLog(line){
     try{
       const page=await api(path+cursor,{cache:'no-store'});
       if(!root.isConnected||!dialog.open)return;
-      const {items,state,total,reason,imsis,skipped=0}=page;
+      const {items,state,total,reason,imsis,imsi_networks={},skipped=0}=page;
       identities.hidden=!imsis;
       identities.querySelector('[data-attempt]').textContent=imsis?.attempt??'';
-      identities.querySelector('[data-assigned-imsi]').textContent=imsis?.assignment||'Not recorded';
       identities.querySelector('[data-bank-source]').hidden=line.kind==='pcsc_reader';
-      identities.querySelector('[data-bank-imsi]').textContent=imsis?.bank||'Not reported';
-      identities.querySelector('[data-usim-imsi]').textContent=imsis?.usim||'';
+      for(const source of ['assignment','bank','usim']){
+        const field=identities.querySelector('[data-'+(source==='assignment'?'assigned':source)+'-imsi]');
+        const value=imsis?.[source], network=imsi_networks[source];
+        field.textContent=value||(source==='bank'?'Not reported':'Not recorded');
+        const info=field.parentElement.querySelector('[data-network]');
+        info.textContent=value?[network?.operator||'Unknown operator',network?.country,network?.plmn].filter(Boolean).join(' · '):'';
+        const match=field.parentElement.querySelector('[data-match]');
+        if(match){
+          const differs=value&&value!==imsis.usim;
+          match.textContent=value?(differs?'Differs from USIM':'Matches USIM'):'';
+          match.className=differs?'differs':'muted';
+        }
+      }
       const status=wifiStates[state]||'Unknown';
       root.querySelector('[data-state]').innerHTML=badge(state,status);
       issue.hidden=!reason;
@@ -2280,7 +2290,7 @@ function imsLog(line){
       older.parentElement.hidden=older.disabled&&newer.disabled;
       refresh.textContent=cursor?'Latest':'Refresh';
       download.disabled=!total&&!reason;
-      if(!cursor&&['queued','card','ike','aka','registering','stopping','waiting'].includes(state)){
+      if(!cursor&&(page.watch_slot||['queued','card','ike','aka','registering','stopping','waiting'].includes(state))){
         timer=setTimeout(()=>{
           if(events.scrollHeight-events.clientHeight-events.scrollTop<20)loadLog('',true);
         },4000);

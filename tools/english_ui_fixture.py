@@ -146,7 +146,7 @@ def postgres_fixture(password, credentials, tls_dir=None):
                             (NEW.id,807,'2026-12-19 09:57:40.600+00',1,'IMS','Registration failed.');
                         UPDATE vowifi_ims_events
                         SET imsis=jsonb_build_object('assignment','001010000000801','bank','001010000000802',
-                                                     'usim','001020000000803')
+                                                     'usim','655100000000803')
                         WHERE line_id=NEW.id AND seq=501;
                         RETURN NEW;
                     END $$;

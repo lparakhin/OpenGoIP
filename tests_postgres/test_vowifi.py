@@ -11,13 +11,15 @@ from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_connections import prune, prune_ims_history
 from goipcontrol.network_store import identity_stamp
-from goipcontrol.vowifi import log_snapshot, log_text, registration_card, seed_recovery
+from goipcontrol.remote_sim_listener import Admitted, register
+from goipcontrol.vowifi import bank_reconnected, log_snapshot, log_text, registration_card, seed_recovery
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcontrol.vowifi_services import Store
 from goipcore.ims.sms import Report, parse as parse_sms
 from tests.test_ims_services import deliver
 from goipcore.ims import ike, sip
 from goipcore.ims.uicc import USIM, Uicc
+from goipcore import sim_transport as wire
 from goipcore.softsim import bcd, imsi_file
 from tests.test_ims import Network, PROFILE, vector2
 from tests.test_ims_rekey import delete
@@ -29,6 +31,18 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_92_has_no_pending_atr_for_old_failures(self):
+        migrate(self.settings, target=92)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state) VALUES('old','Line','reserved','failed')")
+            db.execute("INSERT INTO vowifi_ims_events VALUES('old',1,now(),1,'SIM','ATR timeout')")
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT detail,atr_wait_generation FROM vowifi_ims_events').fetchone(),
+                             dict(detail='ATR timeout', atr_wait_generation=None))
+
     def test_from_81_preserves_goip_calls(self):
         from portal.api import dispatch
         migrate(self.settings, target=81)
@@ -431,7 +445,7 @@ class Lines(SimFixture):
         for private in (saved_imsi, other_iccid, PROFILE.imsi, PROFILE.iccid, USIM.hex(), 'AUTHENTICATE'):
             self.assertNotIn(private, output)
 
-    def live_bank_job(self, *, report_iccid=False):
+    def live_bank_job(self, *, report_iccid=False, bank_imsi='001010000000802'):
         slot, line = self.waiting_bank()
         self.ident = line['id']
         with Connection(self.settings) as db:
@@ -444,7 +458,7 @@ class Lines(SimFixture):
             db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi,iccid) "
                        "SELECT ?,generation,'127.0.0.1','connection','present','on',?,? "
                        "FROM remote_sim_credentials WHERE role=1 AND wire_id=801",
-                       (slot, '001010000000802' if report_iccid else card['imsi'], PROFILE.iccid if report_iccid else None))
+                       (slot, bank_imsi if report_iccid else card['imsi'], PROFILE.iccid if report_iccid else None))
             if report_iccid:
                 db.execute("UPDATE sims SET auto_discovered=TRUE WHERE id=?", (line['sim_id'],))
                 simbank_observations.reconcile_card(db, slot)
@@ -459,7 +473,8 @@ class Lines(SimFixture):
     def test_bank_reset_timeout_is_visible_in_the_log_before_dns(self):
         job = self.live_bank_job()
         chip = Mock()
-        chip.reset.side_effect = worker.BankTimeout('SIM Bank reset (ATR) timed out. TCP acknowledged the request.')
+        chip.reset.side_effect = worker.BankTimeout('SIM Bank reset (ATR) timed out. TCP acknowledged the request.',
+                                                   reset=True, quiet_ms=357)
         with patch.object(worker, 'Access') as access:
             worker.run(self.settings, job, None, lambda card: chip)
         access.assert_not_called()
@@ -471,6 +486,60 @@ class Lines(SimFixture):
         self.assertIn('TCP acknowledged', page['reason'])
         self.assertIn('TCP acknowledged', page['items'][-1]['detail'])
         self.assertIn('Timeout', self.download())
+        self.assertIn('Slot 801 · ATR timeout', self.download())
+        self.assertTrue(page['watch_slot'])
+        self.assertIn('Last slot traffic 357 ms', self.download())
+        generation = job['card']['slot_generation']
+        with Connection(self.settings) as db, db.write_transaction():
+            event = db.execute("SELECT at+interval '10.3 seconds' AS seen FROM vowifi_ims_events "
+                               "WHERE atr_wait_generation=?", (generation,)).fetchone()
+            db.execute("UPDATE simbank_native_slots SET connection_id='replacement' WHERE generation=?", (generation,))
+            bank_reconnected(db, 'another-slot', 'replacement', event['seen'])
+            bank_reconnected(db, generation, 'stale-connection', event['seen'])
+            self.assertIsNotNone(db.execute('SELECT 1 FROM vowifi_ims_events WHERE atr_wait_generation=?',
+                                            (generation,)).fetchone())
+            bank_reconnected(db, generation, 'replacement', event['seen'])
+            bank_reconnected(db, generation, 'replacement', event['seen'])
+        new = self.log()
+        self.assertEqual(new['state'], 'failed')
+        self.assertEqual(len(new['items']), len(page['items'])+1)
+        self.assertEqual(new['items'][-1]['attempt'], job['generation'])
+        self.assertIn('Slot reconnected 10300 ms', new['items'][-1]['detail'])
+        self.assertNotIn('watch_slot', new)
+        self.assertNotIn(generation, self.download())
+        self.assertNotIn('replacement', self.download())
+        chip.reset.assert_called_once()
+
+    def test_only_authenticated_slot_registration_finishes_atr_watch(self):
+        job = self.live_bank_job()
+        chip = Mock()
+        def disconnected():
+            with Connection(self.settings) as db:
+                db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+            raise worker.BankTimeout('ATR timeout', reset=True)
+        chip.reset.side_effect = disconnected
+        worker.run(self.settings, job, None, lambda card: chip)
+        self.assertIn('Slot disconnected', self.download())
+        for secret, valid in ((b'other', False), (b'fixture', True)):
+            packet = wire.SignedFrame.build(801, 1, wire.BANK, 1, secret).encode()
+            result = register(self.settings, bytes(32), packet, '127.0.0.1', 'tcp',
+                              port=50801, connection_id='new')
+            self.assertEqual(isinstance(result, Admitted), valid)
+            self.assertEqual('Slot reconnected' in self.download(), valid)
+        self.assertEqual(self.log()['state'], 'failed')
+        chip.reset.assert_called_once()
+
+    def test_atr_wait_does_not_follow_a_new_run_or_replaced_session(self):
+        job = self.live_bank_job()
+        chip = Mock()
+        chip.reset.side_effect = worker.BankTimeout('ATR timeout', reset=True)
+        worker.run(self.settings, job, None, lambda card: chip)
+        before = self.log()['total']
+        with Connection(self.settings) as db, db.write_transaction():
+            db.execute("UPDATE vowifi_lines SET generation=generation+1 WHERE id=?", (self.ident,))
+            db.execute("UPDATE simbank_native_slots SET connection_id='new'")
+            bank_reconnected(db, job['card']['slot_generation'], 'new', db.execute('SELECT now() AS t').fetchone()['t'])
+        self.assertEqual(self.log()['total'], before)
 
     def test_live_imsi_drives_the_profile_without_rewriting_the_assignment(self):
         job = self.live_bank_job()
@@ -506,6 +575,8 @@ class Lines(SimFixture):
         page = self.log()
         saved = '001010000000801'
         self.assertEqual(page['imsis'], dict(assignment=saved, bank=saved, usim=PROFILE.imsi, attempt=job['generation']))
+        self.assertEqual(page['imsi_networks']['usim']['plmn'], '00101')
+        self.assertEqual(page['imsi_networks']['assignment'], page['imsi_networks']['bank'])
         self.assertIn('Using the IMSI read directly from the USIM', self.download())
         output = str(page['items']) + self.download() + str(self.page())
         for number in (PROFILE.imsi, PROFILE.iccid, saved):
@@ -548,6 +619,16 @@ class Lines(SimFixture):
         with Connection(self.settings) as db:
             self.assertEqual(physical_sim.detected(db, [job['sim_id']]),
                              {job['sim_id']: [PROFILE.imsi, '001010000000802']})
+
+    def test_each_imsi_has_its_own_home_network_in_admin_log_only(self):
+        job = self.live_bank_job(report_iccid=True, bank_imsi='250010000000001')
+        worker.observe_usim(self.settings, job, PROFILE.iccid, '655100000000803')
+        page = self.log()
+        self.assertEqual(page['imsi_networks']['usim'], dict(operator='MTN', country='South Africa', plmn='65510'))
+        self.assertEqual(page['imsi_networks']['bank']['operator'], 'MTS')
+        self.assertNotEqual(page['imsi_networks']['assignment']['operator'], 'MTN')
+        for value in ('250010000000001', '655100000000803'):
+            self.assertNotIn(value, self.download())
 
     def test_replaced_connection_cannot_record_a_live_identity(self):
         job = self.live_bank_job()
@@ -1783,7 +1864,11 @@ class Lines(SimFixture):
         def reject(raw):
             _, exchange, _, mid = ike.header(raw)
             if exchange == ike.INIT:
-                return initial(raw)
+                response = initial(raw)
+                if network.offered == [19]:
+                    return ike.message(raw[:16], ike.INIT, 32, 0, [
+                        (43, b'test-vendor'), (ike.NOTIFY, bytes.fromhex('01000011000e')), ike.notify(16430)])
+                return response
             self.assertIn(ike.CERTREQ, network.derived.unprotect(0, raw))
             notices = [ike.notify(16396), (ike.NOTIFY, b'\x01\x08\0\7test-spiopaque'), (43, b'test-vendor')]
             return network.derived.protect(1, ike.IKE_AUTH, 32, mid, notices)
@@ -1808,6 +1893,10 @@ class Lines(SimFixture):
         with Connection(self.settings) as db:
             self.assertEqual(worker.saved_profile(db, PROFILE.host)['profile'], second.variant.name)
         report = self.download()
+        self.assertIn('Payload types · Vendor ID, Notify, Notify', report)
+        self.assertIn('Protocol ID 1, SPI 0 bytes, data 2 bytes. Requested DH group 14.', report)
+        self.assertEqual(network.offered, [19, 14])
+        self.assertEqual(second.offered, [19, 14])
         self.assertLess(report.index('INVALID_KE_PAYLOAD'), report.index('DH group 14'))
         self.assertLess(report.index('IDi, IDr, CERTREQ, SA, TSi, TSr, CP'), report.index('INVALID_SYNTAX'))
         self.assertLess(report.index('INVALID_SYNTAX'), report.index('Auto profile 2/9 · repoReferenceNoCert'))

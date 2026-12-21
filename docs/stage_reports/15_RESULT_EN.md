@@ -2,6 +2,31 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## IMS group negotiation and slot reconnection
+
+SIM-04, SIM-06, SIM-07, SSIM-07, SEC-04 and UI-02. The field TXT contained two separate failure stages. A SIM Bank reset timed out before the card returned an ATR. In another exchange the ePDG sent Notify 17 during IKE_SA_INIT. The old log did not retain the requested group or the other payload types. It cannot establish the exact response format or an authentication failure.
+
+### Step18 and IKEv2
+
+- The supplied Step18 Java 17 v2.13.83 JAR matched its release checksum (SHA-256 `102d7cbe164656bb5b6da30fb962910d7133653629401496f2da7e7f82de3da2`). In the compiled `VowifiSession` and the matching source at lines 395–414, a missing SA, KE or nonce starts a search for the first error or COOKIE among all notifications. `IkeV2.parseInvalidKePreferredDh` reads a two-byte group. A change to group 2 or 14 can start a fresh IKE SA with a different proposal set. This comparison used static inspection only.
+- [RFC 7296 section 1.2](https://www.rfc-editor.org/rfc/rfc7296#section-1.2) requires the corrected key exchange and the full set of acceptable suites. [Section 2.6.1](https://www.rfc-editor.org/rfc/rfc7296#section-2.6.1) describes a cookie change after a group change. [Section 3.10](https://www.rfc-editor.org/rfc/rfc7296#section-3.10) requires the receiver to ignore the Protocol ID when there is no SPI. [Section 3.12](https://www.rfc-editor.org/rfc/rfc7296#section-3.12) covers Vendor IDs. [RFC 8247 section 2.4](https://www.rfc-editor.org/rfc/rfc8247#section-2.4) specifies MUST for group 14 and SHOULD NOT for group 2.
+- The [initiator](../../goipcore/ims/ike.py) keeps the initiator SPI, nonce, endpoint and full proposal. It starts with group 19 and can switch to each other offered group (20 or 14) once. It accepts one cookie challenge per group. It stops on conflicting actions, malformed data or a repeated or unsupported group. No retry at this stage sends an AKA challenge to the SIM or a SIP REGISTER. The [trace](../../goipcore/ims/diagnostics.py) records the groups, payload order, Notify code, Protocol ID and lengths. It omits the raw packet, cookie and SPI.
+
+### SIM Bank and operator evidence
+
+Step18 uses the Java smart card interface in `UiccService.connect` and `readProfile` (lines 79 and 120). After a successful reader connection, an ATR validation warning is diagnostic. The client can read EF_IMSI and EF_AD from the card. This path has no Remote SIM slot or TCP acknowledgement. The 12-second response limit belongs to the [OpenGoIP bank adapter](../../goipcontrol/vowifi_bank.py). In the field log the next reset succeeded in 1,696 ms. The bank IMSI matched the assignment and differed from the USIM. This difference alone cannot explain Notify 17, which preceded the subscriber authentication exchange.
+
+The [IMS worker](../../goipcontrol/vowifi_worker.py) records slot state, TCP acknowledgement evidence and elapsed time since the last slot traffic on a reset timeout. [Migration 093](../../goipcontrol/migrations/093_ims_atr_reconnect.sql) links this event to the slot generation. The [listener](../../goipcontrol/remote_sim_listener.py) reports the next authenticated session for that slot once if the failed run is still current. The event leaves IMS in the failed state. A TCP acknowledgement cannot confirm an ATR.
+
+The [administrator log](../../goipcontrol/vowifi.py) compares the assignment, bank and USIM identities and shows home operator, country and PLMN for each available source. Only identical subscriber numbers share the confirmed USIM prefix. The TXT export omits the numbers. See the [operator checks](../VOWIFI_EN.md#check-an-ike_sa_init-reply).
+
+### Verification
+
+- `python tools/check_dev.py` passed 373 offline tests and 60 reference checks. [IKE tests](../../tests/test_ims.py) cover accompanying payloads, conflicting and malformed replies, repeated groups and cookie changes.
+- `python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation test_remote_sim_registration test_slot_restart` passed 187 tests with PostgreSQL 16. [IMS integration tests](../../tests_postgres/test_vowifi.py) cover the upgrade from schema 92, group 14 with a synthetic ePDG, source-specific IMSIs and authenticated slot recovery. [Bank tests](../../tests_postgres/test_vowifi_bank.py) check reset timeout evidence.
+- `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser`, `python tools/build_openapi.py --check` and `uv build --wheel --offline` passed. Checks included the [desktop and mobile log in Chromium](../../tools/test_noc_browser.mjs), 166 API paths and the migration in the wheel.
+- Live SIM Bank recovery and operator registration remain unverified. For an authorized test, compare the requested and next offered groups, the selected group, IKE_AUTH and the final registration result in a new log.
+
 ## Shared gateway monitoring login
 
 INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. [Deployment instructions](../NATIVE_DEPLOYMENT_EN.md#monitor-simtest)

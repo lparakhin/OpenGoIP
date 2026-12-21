@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from secrets import randbelow, token_hex
+from time import monotonic
 
 from goipcore import sim_transport as wire
 from goipcore.card_transport import ATR, response_apdu
@@ -19,6 +20,11 @@ FILE_COMMANDS = (0xA4, 0xB0, 0xB2, 0xC0)  # SELECT, READ BINARY, READ RECORD, GE
 
 class BankTimeout(TimeoutError):
     """Fixed diagnostic only. Never include a command payload."""
+
+    def __init__(self, message, *, reset=False, quiet_ms=None):
+        super().__init__(message)
+        self.reset = reset
+        self.quiet_ms = quiet_ms
 
 
 class Slot:
@@ -140,8 +146,10 @@ class Slot:
                     None: 'TCP acknowledgment status unavailable.'}[ack]
         if session.mode.startswith('udp'):
             delivery = 'UDP delivery is unconfirmed.'
+        quiet_ms = max(0, round(1000 * (monotonic() - session.last_received_at)))
         raise BankTimeout(f'SIM Bank {operation} timed out after {RESPONSE_SECONDS} seconds. {delivery} '
-                          'OpenGoIP closed the slot connection to discard late replies.') from None
+                          'OpenGoIP closed the slot connection to discard late replies.',
+                          reset=self.resetting, quiet_ms=quiet_ms) from None
 
     async def reserve(self):
         async with self.relay.lock:

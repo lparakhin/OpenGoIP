@@ -122,6 +122,11 @@ def checkpoint(settings, line, state, reason=None):
         line.pop('stable_since', None)
     with Connection(settings) as db, db.raw.transaction():
         current(db, line)
+        if selected := line.get('usim_plmn'):
+            db.execute("UPDATE vowifi_ims_events SET imsis=imsis||jsonb_build_object('usim_plmn',?::text) "
+                       "WHERE line_id=? AND attempt=? AND imsis IS NOT NULL",
+                       (selected, line['id'], line['generation']))
+            line.pop('usim_plmn')
         db.execute(f'UPDATE vowifi_lines SET lease_until={LEASE},updated_at=CASE WHEN state<>? OR '
                    'reason IS DISTINCT FROM ? THEN clock_timestamp() ELSE updated_at END,state=?,reason=?,'
                    'ims_session=CASE WHEN ? THEN ?::jsonb ELSE ims_session END,recovery_key=?,recovery_tries=? '
@@ -196,8 +201,25 @@ def observe_usim(settings, line, iccid, imsi):
     return length
 
 
-def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_unavailable=False):
-    with Connection(settings) as db, db.raw.transaction():
+def trace_atr_timeout(db, line, timeout):
+    # Uicc.command has just recorded the failed RESET. Measure from that
+    # event, before the provider closes or the worker waits for the lock.
+    reset_event = line['trace'].events[-1]
+    card = line['card']
+    slot = db.execute('SELECT connection_id FROM simbank_native_slots WHERE slot_id=? AND generation=?',
+                      (card['slot_id'], card['slot_generation'])).fetchone()
+    connection = slot and slot['connection_id']
+    replaced = connection and connection != card['connection_id']
+    state = ('A new slot connection is already present' if replaced else
+             'The original connection is still recorded' if connection else 'Slot disconnected')
+    line['trace'].atr_timeout(card['wire_id'], state, timeout.quiet_ms)
+    if not replaced:
+        reset_event['atr_wait_generation'] = card['slot_generation']
+
+
+def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_unavailable=False, atr_timeout=None):
+    # Serialize the timeout marker with admission of the next slot connection.
+    with Connection(settings) as db, (db.write_transaction() if atr_timeout else db.raw.transaction()):
         # An expired worker must leave the line and its log to the expiry handler.
         # A fresh recovery may lose DNS or the network before it reaches EAP. Never repeat an uncertain AKA.
         retry = line.get('recovery_key') if network_unavailable and stage == 'ike' else None
@@ -216,6 +238,8 @@ def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_un
                 line['trace'].event('interrupted')
             elif stage:
                 if stage == 'card' and line['card']['kind'] == 'dbl_sim_bank' and not line.get('usim_observed'):
+                    if atr_timeout:
+                        trace_atr_timeout(db, line, atr_timeout)
                     trace_bank_report(db, line)
                 line['trace'].stopped(stage, outcome, reason, elapsed)
             append_events(db, line)
@@ -317,6 +341,8 @@ class Registration:
         trace = self.line['trace']
         uicc = Uicc(self.card, self.heartbeat, trace)
         profile = uicc.profile(self.line['card'], observe_usim=partial(observe_usim, self.settings, self.line))
+        if self.line.get('usim_observed'):
+            self.line['usim_plmn'] = profile.imsi[:3 + profile.digits]
         if self.line.get('services'):
             Store(self.settings, self.line).sms_defaults(uicc)
         self.stage('ike')
@@ -413,6 +439,7 @@ def run(settings, line, broker, bank):
     session = None
     outcome = 'failed'
     network_unavailable = False
+    atr_timeout = None
     trace = line['trace']
     trace.event('card')
     try:
@@ -429,6 +456,8 @@ def run(settings, line, broker, bank):
         reason = str(error)
     except BankTimeout as error:
         reason = str(error)
+        if error.reset:
+            atr_timeout = error
         if session and session.state in ('aka', 'registering', 'registered'):
             outcome = 'unknown'
     except (ProtocolError, Unavailable) as error:
@@ -446,7 +475,7 @@ def run(settings, line, broker, bank):
         if isinstance(error, Interrupted):
             reason = 'The session stopped. Check the SIM source, reservation and worker lease.'
     finish(settings, line, outcome, reason, stage=session.state if session else 'card',
-           elapsed=monotonic_ns() - started, network_unavailable=network_unavailable)
+           elapsed=monotonic_ns() - started, network_unavailable=network_unavailable, atr_timeout=atr_timeout)
 
 
 def serve(settings, broker=None, bank=None, *, stop=None):

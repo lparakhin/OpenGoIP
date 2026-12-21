@@ -24,6 +24,7 @@ from .database import CONNECTION_OPTIONS, Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
 from .tcp_admission import TcpAdmission
+from .vowifi import bank_reconnected
 from . import device_connections, device_identity, line_restart, native_sim_relay, native_simbank, remote_sim_registration as records
 from . import device_restart, slot_identity, slot_restart
 
@@ -215,6 +216,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
                 if not udp:
                     device_restart.observe(db, current, tcp=True)
                 if frame.source_role == wire.BANK:
+                    bank_reconnected(db, entry['generation'], connection_id, seen)
                     smbt32 = db.execute(native_simbank.SMBT32, (entry['device_id'],)).fetchone() is not None
             if udp and current['last_seen'] and (seen - current['last_seen']).total_seconds() >= 60:
                 device_restart.observe(db, current)
