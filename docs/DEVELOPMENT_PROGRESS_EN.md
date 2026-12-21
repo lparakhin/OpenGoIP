@@ -1,5 +1,11 @@
 # Development progress
 
+## Physical SIM response timing
+
+SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04, UI-02 and REM-01. [Schema 91](../goipcontrol/migrations/091_card_timing.sql) adds physical route diagnostics. The [relay](../goipcontrol/native_sim_relay.py) checks ATR and card waits independently of keepalives on M26 and G610. The [portal](../portal/app.js) shows delays in the line and slot dialogs. SIMTEST checks respect pending card replies. See the [stage report](stage_reports/15_RESULT_EN.md#separate-card-responses-from-bank-keepalives) for the original scheduler, the SMBT32 timer, test evidence and pending equipment checks.
+
+Local checks passed. `python3 tools/check_dev.py` ran 370 offline tests and 60 reference tests. `PYTHONPATH=tests_postgres:tests:. python3 -m unittest -v test_remote_sim_registration test_slot_restart test_simbank test_sim_control test_foundation test_physical_sim test_vowifi_bank test_simtest test_line_restart test_native_remote_web` passed 146 PostgreSQL and loopback tests. Five targeted relay checks also passed after the passive decoder update. `python3 tools/build_openapi.py --check`, `npm ci --offline`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed.
+
 ## Per-device SIMTEST monitoring
 
 INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. [Schema 90](../goipcontrol/migrations/090_device_simtest.sql) adds independent, opt-in checks for each supported gateway and SIM Bank. The [worker](../goipcontrol/simtest_worker.py) reads the device form through RADMIN. Automatic activation requires separate permission and two off readings. See the [stage report](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form) for evidence and pending equipment checks.

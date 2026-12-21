@@ -238,7 +238,7 @@ def send_remote(relay, entry, packet):
     for peer in sessions:
         route = relay.routes.get(peer.connection_id)
         if peer.vowifi or peer.bank_update or (route and (
-                route.bank_card_pending or route.peer_pending or route.bank_reset_since is not None
+                route.bank_card_pending or route.peer_pending or route.trace.timing.since is not None
                 or route.restart_after_peer or (route.reset_task and not route.reset_task.done()))):
             return 'The SIM is busy. No restart was sent.'
     return None if session.send(packet) else CHANGED

@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 91 separates [bank keepalives and card response times](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response). The line and slot dialogs show pending replies. The [stage report](stage_reports/15_RESULT_EN.md#separate-card-responses-from-bank-keepalives) lists the evidence and remaining equipment checks.
+
 Schema 90 adds [SIMTEST monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-simtest) for supported GoIP-1 gateways and SMBT32 banks. Automatic activation is off by default for each device. The [stage report](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form) describes the firmware timers and the pending hardware checks.
 
 Schema 89 adds [Remote SIM timing and slot diagnostics](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot). The physical relay allows a bank reconnect before it sends C90. The idle slot reader uses new bank reports to avoid extra file commands. Live registration stability still needs equipment verification.

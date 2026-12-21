@@ -200,6 +200,8 @@ This setting applies to one device. The upgrade starts no checks and enables no 
 
 **Enabled** reports the device checkbox. Verify cellular registration on **GoIP lines**. The test stops after 30 minutes on the gateway, after two hours on the bank, or at reboot. The estimate requires an observed change from off to on. The server cannot determine the start time of a test that was already on at the first check.
 
+On the reviewed SMBT32, saving an already selected checkbox does not renew the two-hour timer. The server reads the checkbox more often near the estimated end and for up to 30 seconds after it. An outstanding card request also delays automatic activation.
+
 **Warning** — Saving the test form can interrupt gateway service or all the slots on a bank. To permit automatic activation, select **Auto-enable SIMTEST** and save the settings for that device. This also applies if the first check finds the test off or you later clear the checkbox on the equipment. To leave it off, turn off automatic activation in OpenGoIP first.
 
 The server requires two recent off readings. It defers activation during detected calls, card traffic and other busy periods. After one submission, it reads the device again. If the device still reports off, automatic activation pauses. Check the device before you save the switch off and then on again. If a login fails, update the web login. For an unexpected page or identity, verify the equipment and firmware before you select **Check now**.
@@ -371,6 +373,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
+
+Schema 91 adds [card response timing](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response) to physical SIM assignments. The upgrade keeps the current assignments and SIMTEST settings. Timing starts with new exchanges.
 
 Schema 88 keeps the credentials for each GoIP gateway and SIM Bank. Select TCP or UDP on the equipment. The server detects the transport on the next authenticated registration. OpenGoIP configures both UDP ports on the host. Devices without an Encryption Key use 56011/UDP. Devices with a key use 56211/UDP. See [Remote SIM setup](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device).
 

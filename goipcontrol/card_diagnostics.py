@@ -11,7 +11,7 @@ from goipcore.softsim import TEMPLATES
 from portal.permissions import visibility
 from portal.resources import APIError, row
 
-from . import card_files, card_updates
+from . import card_files, card_timing, card_updates
 from .simbank_observations import matches_card
 from .toolkit_trace import ToolkitTrace
 
@@ -105,7 +105,8 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
     if binding:
         row(db, 'sims', binding['sim_id'], user)
         route = db.execute(
-            'SELECT r.apdu_trace AS items, r.softsim_startup_trace AS startup, r.terminal_profile, r.closed_at IS NULL '
+            'SELECT r.apdu_trace AS items, r.softsim_startup_trace AS startup, r.terminal_profile, '
+            'r.card_timing,r.card_timeout,r.closed_at IS NULL '
             'AND EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=? AND c.ordinal=? '
             'AND c.role=2 AND c.line_session_id=r.line_session) '
             'AND (r.bank_session IS NULL OR EXISTS (SELECT 1 FROM simbank_native_slots n '
@@ -114,6 +115,11 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
             (line['device_id'], line['ordinal'], binding['id'], binding['generation']),
         ).fetchone()
         if route:
+            timeout = route.pop('card_timeout')
+            timing = card_timing.summary(route.pop('card_timing'), timeout if user['role'] == 'admin' else None,
+                                         route['connected'])
+            if timing:
+                route['card_timing'] = timing
             if route['terminal_profile'] is None:
                 del route['terminal_profile']
             startup = route.pop('startup')
@@ -187,16 +193,100 @@ class ProfileDownload:
             }
 
 
+class AuthenticationTrace:
+    """Follow T=0 boundaries without retaining bodies or changing relay framing."""
+
+    # These sets affect passive decoding only. In particular FETCH and
+    # TERMINAL RESPONSE can occur between a profile and authentication.
+    reads = READ | {0x12}
+    writes = WRITE | {0x10, 0x14, 0xC2, 0x20, 0x2C}
+
+    def __init__(self):
+        self.phase = 'header'
+        self.prefix = b''
+        self.remaining = 0
+        self.ins = None
+
+    def command(self, data):
+        if self.phase == 'write':
+            self.remaining -= len(data)
+            if self.remaining <= 0:
+                self.phase = 'status' if not self.remaining else 'opaque'
+            return
+        if self.phase in ('header', 'pps') and not self.prefix and data == DEFAULT_PPS:
+            self.phase = 'pps'
+            return
+        if self.phase != 'header':
+            self.phase = 'opaque'
+            return
+        need = 5 - len(self.prefix)
+        header = self.prefix + data[:need]
+        if len(header) < 5:
+            self.prefix = header
+            return
+        self.prefix = b''
+        extra = len(data) - need
+        self.ins, size = header[1], header[4]
+        self.phase = 'opaque'
+        if header[0] not in (0x00, 0x01, 0x02, 0x03, 0x80, 0xA0):
+            return
+        if self.ins in (0x10, 0x12, 0x14) and (header[0] not in (0x80, 0xA0) or header[2:4] != bytes(2)):
+            return
+        if not extra and (self.ins in self.reads or header[1:] == b'\x70\x00\x00\x01'):
+            self.remaining = size or 256
+            self.phase = 'read'
+        elif not extra and not size and (self.ins in (0x20, 0x2C) or header[1:3] == b'\x70\x80'):
+            self.phase = 'status'
+        elif self.ins in self.writes and size and extra <= size:
+            self.remaining = size - extra
+            self.phase = 'write' if self.remaining else 'status'
+            if (header == b'\xa0\x88\x00\x00\x10' or
+                    (header[0] <= 3 and header[1:] in (b'\x88\x00\x80\x11', b'\x88\x00\x81\x22'))):
+                return header
+
+    def response(self, data):
+        if self.phase == 'pps' and data == DEFAULT_PPS[1:]:
+            self.phase = 'header'
+            return
+        for index, value in enumerate(data):
+            if self.phase == 'payload':
+                self.remaining -= 1
+                if not self.remaining:
+                    self.phase = 'status'
+            elif self.phase == 'sw2':
+                self.phase = 'header'
+            elif self.phase not in ('read', 'write', 'status'):
+                self.phase = 'opaque'
+                return
+            elif value == 0x60:
+                continue
+            elif value >> 4 in (6, 9):
+                self.phase = 'sw2'
+            elif value == self.ins and self.phase == 'read':
+                self.phase = 'payload'
+            elif value == self.ins and self.phase == 'write' and index == len(data) - 1:
+                return
+            elif value == self.ins and self.phase == 'status' and self.ins in self.writes:
+                # A bank can return INS and the final status together.
+                self.ins = None
+            else:
+                self.phase = 'opaque'
+                return
+
+
 class TraceSnapshot(NamedTuple):
     items: tuple
     startup: tuple
     profile: dict | None
     toolkit: dict | None
+    timing: dict | None
 
 
 class Trace:
     def __init__(self, *, headers_only=False):
         self.headers_only = headers_only
+        self.authentication = None
+        self.timing = card_timing.RelayTiming()
         self.profile = ProfileDownload()
         self.toolkit = ToolkitTrace()
         self.items = deque(maxlen=TRACE_LIMIT)
@@ -236,7 +326,11 @@ class Trace:
             self.softsim_startup.append({**event, 'file_path': file_path} if file_path is not None else event)
         self.dirty = True
 
+    def forwarded(self, now, *, more=False):
+        self.timing.forwarded(self.items[-1], now, more=more)
+
     def reset(self, *, local=False):
+        self.authentication = None
         self.profile = ProfileDownload()
         self.toolkit = ToolkitTrace()
         self.phase = 'opaque'
@@ -265,8 +359,15 @@ class Trace:
         self.add('from_card', 'atr', len(raw), wire_data=raw)
         if decode_t0 and parsed.protocols - {15} == {0}:
             self.phase = 'startup'
+            self.authentication = AuthenticationTrace()
 
     def command(self, data):
+        header = self.authentication.command(data) if self.authentication else None
+        self._command(data)
+        if header:
+            self.items[-1].update(authentication=True, kind='command', code=hex_bytes(header))
+
+    def _command(self, data):
         self.toolkit.command(data)
         self.profile.command(data, boundary=self.phase in ('startup', 'ready'))
         if self.phase in ('startup', 'pps') and data == DEFAULT_PPS:
@@ -319,6 +420,8 @@ class Trace:
         return True
 
     def response(self, data):
+        if self.authentication:
+            self.authentication.response(data)
         previous = self.profile.accepted
         self.profile.response(data)
         if self.profile.accepted is not previous:
@@ -415,16 +518,18 @@ class Trace:
                 self.add('from_card', 'fragment', len(reply))
 
     def snapshot(self):
-        return TraceSnapshot(tuple(self.items), tuple(self.softsim_startup), self.profile.accepted, self.toolkit.state)
+        return TraceSnapshot(tuple(self.items), tuple(self.softsim_startup), self.profile.accepted,
+                             self.toolkit.state, dict(self.timing.state) or None)
 
     def persist(self, db, route, *, snapshot=None, reset_at=None):
-        items, startup, profile, toolkit = self.snapshot() if snapshot is None else snapshot
+        items, startup, profile, toolkit, timing = self.snapshot() if snapshot is None else snapshot
         db.execute(
             'UPDATE native_sim_routes SET apdu_trace=?::jsonb,softsim_startup_trace=?::jsonb,'
-            'terminal_profile=?::jsonb,toolkit=?::jsonb WHERE binding_id=? AND generation=? '
+            'card_timing=?::jsonb,terminal_profile=?::jsonb,toolkit=?::jsonb WHERE binding_id=? AND generation=? '
             'AND line_session=? AND bank_session IS NOT DISTINCT FROM ? AND closed_at IS NULL '
             'AND (?::timestamptz IS NULL OR reset_at=?)',
-            (json.dumps(items), json.dumps(startup), json.dumps(profile) if profile else None,
+            (json.dumps(items), json.dumps(startup), json.dumps(timing) if timing else None,
+             json.dumps(profile) if profile else None,
              json.dumps(toolkit) if toolkit else None, route.binding_id, route.generation,
              route.line.connection_id, route.bank.connection_id if route.bank else None, reset_at, reset_at),
         )

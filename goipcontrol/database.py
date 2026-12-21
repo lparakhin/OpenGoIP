@@ -109,6 +109,7 @@ MIGRATIONS = (
     Migration(88, '088_remote_sim_udp.sql'),
     Migration(89, '089_sim_exchange_diagnostics.sql'),
     Migration(90, '090_device_simtest.sql'),
+    Migration(91, '091_card_timing.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

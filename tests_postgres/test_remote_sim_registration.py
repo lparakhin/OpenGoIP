@@ -125,6 +125,61 @@ class RemoteSimRegistrationTests(PostgresCase):
         })
         self.assertEqual(result.status_code, 200, result.text)
 
+    def test_m26_and_g610_keepalives_and_type_replies_cannot_answer_a_reset_or_card_request(self):
+        peer = ('127.0.0.1', 12345)
+
+        def session(ident, role):
+            writer = Mock()
+            writer.is_closing.return_value = False
+            writer.transport.get_write_buffer_size.return_value = 0
+            name = str(ident)
+            return native_sim_relay.Session(name, name, ident, role, name, 1, 'tcp', b'', writer)
+
+        def packet(source, cmd, payload=b'', seq=None):
+            return wire.SignedFrame.build(source.wire_id, cmd, source.role, seq or source.wire_id,
+                                          PASSWORD.encode(), payload)
+
+        async def exercise(g610, reset):
+            relay = native_sim_relay.NativeRelay(self.settings)
+            line, bank = session(ID, wire.MODULE), session(101, wire.BANK)
+            route = native_sim_relay.Route('binding', 1, line, bank, ghsfvt_long=g610, card_started=True)
+            route.trace = card_diagnostics.Trace(headers_only=not g610)
+            for obj in (line, bank):
+                relay.sessions[obj.role, obj.wire_id] = obj
+                relay.routes[obj.connection_id] = route
+            bank.tcp_acknowledged = Mock(return_value=True)
+            with patch.object(native_sim_relay, 'monotonic', return_value=10) as clock:
+                relay.handle_reset(route, line, packet(line, 50, seq=ID if g610 else 21), peer)
+                if reset:
+                    clock.return_value = 16
+                    relay.handle_reset(route, line, packet(line, 50, seq=ID if g610 else 22), peer)
+                else:
+                    relay.forward_bank_atr(route, packet(bank, 0, bytes.fromhex('3b00')), peer)
+                    self.assertIsNone(route.trace.timing.since)
+                    await relay.forward_physical(route, line, packet(line, 0, bytes.fromhex('a088000010') + bytes(16)), peer)
+                clock.return_value = 40
+                self.assertTrue(relay.keepalive(bank, packet(bank, 1), peer))
+                await relay.forward_physical(route, line, packet(line, 200), peer)
+                await relay.forward_physical(route, bank, packet(bank, 201), peer)
+                self.assertEqual(bank.last_received_at, 40)
+                self.assertEqual(route.trace.timing.since, 10)
+                self.assertEqual(route.trace.timing.waiting_for, 'atr' if reset else 'card')
+                relay.check_bank_wait(route, 44.999)
+                bank.writer.transport.abort.assert_not_called()
+                writes = bank.writer.write.call_count
+                relay.check_bank_wait(route, 45)
+                bank.writer.transport.abort.assert_called_once()
+                self.assertEqual(bank.writer.write.call_count, writes)
+                line.writer.transport.abort.assert_not_called()
+                self.assertEqual(bank.response_timeout, 'bank_slot_reset_timeout' if reset else 'bank_slot_response_timeout')
+                self.assertTrue(route.card_timeout['tcp_acknowledged'])
+                self.assertEqual(route.card_timeout['elapsed_ms'], 35000)
+
+        for g610 in (False, True):
+            for reset in (True, False):
+                with self.subTest(g610=g610, reset=reset):
+                    asyncio.run(exercise(g610, reset))
+
     def test_reset_timing_stays_with_latest_event_in_bucket(self):
         relay = native_sim_relay.NativeRelay(self.settings)
         session = native_sim_relay.Session('line', 'generation', ID, wire.MODULE, self.gateway, 1, 'tcp', b'', Mock())
@@ -132,7 +187,7 @@ class RemoteSimRegistrationTests(PostgresCase):
         frame = wire.SignedFrame.build(ID, 50, wire.MODULE, ID, PASSWORD.encode())
         peer = ('127.0.0.1', 12345)
         with patch('goipcontrol.native_sim_relay.monotonic', return_value=60):
-            relay.send_reset(route, session, frame, peer, Mock(), False, False)
+            relay.send_reset(route, session, frame, peer, Mock(), False)
         self.assertEqual(route.card_ages_ms(), (None, None))
         event, = relay.card_events
         at = datetime.now(timezone.utc).replace(second=30, microsecond=0)
@@ -2332,6 +2387,25 @@ class RemoteSimRegistrationTests(PostgresCase):
                     timing = next(item for item in events if item['reason'] == 'peer_type_relay')
                     self.assertTrue(50000 <= timing['sim_tx_age_ms'] < 52000, timing)
                     self.assertTrue(49000 <= timing['sim_rx_age_ms'] < 51000, timing)
+                    trace = client.get(f"/api/v1/lines/{line['id']}/apdu").json()
+                    slot = client.get(f"/api/v1/slots/{sim['slot_id']}").json()
+                    self.assertEqual(trace['card_timing'], slot['card_timing'])
+                    self.assertNotIn('waiting_for', trace['card_timing'])
+                    self.assertEqual(trace['items'][-1]['reply_ms'], trace['card_timing']['reply_ms'])
+                    self.assertGreaterEqual(trace['items'][-2]['gap_ms'], 0)
+                    from goipcontrol import simtest_worker
+                    from portal.inventory import bank_slot_observations
+                    with Connection(self.settings) as db, db.raw.transaction(force_rollback=True):
+                        slot_id = sim['slot_id']
+                        self.assertNotIn('card_timing', bank_slot_observations(
+                            db, {'role': 'viewer'}, [slot_id])[slot_id])
+                        db.execute("UPDATE native_sim_routes SET reset_at=clock_timestamp()-interval '20 seconds',"
+                                   "apdu_trace='[]',card_timing=?::jsonb WHERE binding_id=?",
+                                   (json.dumps({'waiting_for': 'card', 'waiting_since': trace['items'][-1]['at']}),
+                                    assignment['id']))
+                        with patch.object(simtest_worker.device_restart, 'whole_device_busy', return_value=False):
+                            self.assertTrue(simtest_worker.busy(db, self.bank))
+                            self.assertTrue(simtest_worker.busy(db, self.gateway))
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 16, b'\xa0\xa4\x00\x00\x02', destination=bank_id)
                 # M26 already answered TERMINAL PROFILE and STATUS before the lock.
                 # That first response may have reached the database in the meantime.
@@ -2386,6 +2460,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                     previous_trace = client.get(apdu_path).json()
                     self.assertTrue(previous_trace['items'])
                     self.assertFalse(previous_trace['connected'])
+                    last = previous_trace['card_timing']['last_timeout']
+                    self.assertEqual(last['waiting_for'], 'card')
+                    self.assertGreaterEqual(last['elapsed_ms'], 600)
+                    slot = client.get(f"/api/v1/slots/{sim['slot_id']}").json()
+                    self.assertEqual(slot['card_timing'], {'last_timeout': last})
                     for recoveries in range(1, 4):
                         bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
                         bank_writer.write(bank_report(76, 20, imsi.encode()) +

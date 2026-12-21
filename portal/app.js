@@ -1345,6 +1345,33 @@ function cardDiagnosticsSection(id,{apdu=false,simId=''}={}){
       <div data-diagnostics-output aria-live="polite"><p class="muted">Loading…</p></div></section>`;
 }
 
+function cardTimingDetails(t){
+    if(!t)return '';
+    const replies=[];
+    const stamp=at=>esc(date(at,true));
+    const target=kind=>kind==='atr'?'ATR':'card reply';
+    const duration=ms=>ms<1000?ms+' ms':(ms/1000).toFixed(2)+' s';
+    if(t.waiting_for){
+        const label='Waiting for '+target(t.waiting_for)+' · '+duration(t.elapsed_ms);
+        replies.push('<p><strong>'+esc(label)+'</strong> · Since '+stamp(t.waiting_since)+'</p>');
+        if(t.elapsed_ms>=5000)replies.push('<p class="operation-note">The reply is delayed. A bank keepalive cannot confirm a card response.</p>');
+    }
+    const last=[];
+    if(t.sent_at)last.push('Sent to bank '+stamp(t.sent_at));
+    if(t.received_at)last.push('Received from bank '+stamp(t.received_at));
+    if(t.reply_ms!=null)last.push('Last reply in '+esc(duration(t.reply_ms)));
+    if(last.length)replies.push('<p>'+last.join(' · ')+'</p>');
+    if(t.authentication_at)replies.push('<p>Last authentication request · '+stamp(t.authentication_at)+'</p>');
+    if(t.last_timeout){
+        const failure=t.last_timeout;
+        const ack=failure.tcp_acknowledged==null?'':failure.tcp_acknowledged?
+            ' TCP acknowledged the request.':' TCP acknowledgment was pending.';
+        replies.push('<p class="operation-note">Last timeout · '+stamp(failure.at)+' · No '+target(failure.waiting_for)+
+            ' for '+esc(duration(failure.elapsed_ms))+'.'+ack+'</p>');
+    }
+    return replies.length?'<section class="card-timing"><h3>SIM Bank response</h3>'+replies.join('')+'</section>':'';
+}
+
 function cardExchangeTable(items,newestFirst){
     const descriptions=describeCardExchange(items);
     // Pair complete events in wire order before reversing the line view.
@@ -1361,8 +1388,10 @@ function cardExchangeTable(items,newestFirst){
     const rows=items.map((item,index)=>{
         const [label,meaning,update]=descriptions[index];
         const hex=item.wire_hex||item.code;
+        const gap=item.gap_ms==null?'':'<small>Gap '+esc(item.gap_ms)+' ms</small>';
+        const reply=item.reply_ms==null?'':'<small>Reply '+esc(item.reply_ms)+' ms</small>';
         return `<tr role="row"><td role="cell"><time datetime="${esc(item.at)}">${esc(cardExchangeTime.format(new Date(item.at)))}</time>
-            <small>${item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP'}</small></td>
+            <small>${item.direction==='to_card'?'GoIP → SIM':'SIM → GoIP'}</small>${gap}${reply}</td>
             <td role="cell"><strong>${esc(label)}</strong>${meaning?`<span class="card-exchange-meaning">${esc(meaning)}</span>`:''}${findings.get(index)||''}</td>
             <td role="cell">${hex?`<code>${esc(hex)}</code>`:'—'}<small>${esc(item.bytes)} ${item.bytes===1?'byte':'bytes'}</small>
             ${update?efUpdateDetails(update):''}</td></tr>`;
@@ -1388,7 +1417,11 @@ async function showCardDiagnostics(pane){
     const output=pane.querySelector('[data-diagnostics-output]');
     const refresh=pane.querySelector('[data-card-diagnostics-refresh]');
     const profile=pane.querySelector('[data-terminal-profile]');
-    if(refresh)refresh.disabled=true;
+    if(refresh){
+        if(refresh.disabled)return;
+        clearTimeout(pane.cardTimer);
+        refresh.disabled=true;
+    }
     try{
         const path=encodeURIComponent(pane.dataset.cardDiagnostics);
         const simId=pane.dataset.assignedSim;
@@ -1401,9 +1434,14 @@ async function showCardDiagnostics(pane){
         }
         profile.innerHTML=terminalProfileDetails(result.terminal_profile,result.connected);
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
-        output.innerHTML=softsimStartup(result.startup)+(result.items.length?
+        output.innerHTML=cardTimingDetails(result.card_timing)+softsimStartup(result.startup)+(result.items.length?
             '<p class="muted">'+pathState+' · Newest first</p>'+cardExchangeTable(result.items,true):
             '<p class="muted">No APDU exchange has been recorded for this assignment.</p>');
+        if(result.connected&&result.card_timing?.waiting_for){
+            pane.cardTimer=setTimeout(()=>{
+                if(pane.isConnected&&$('#modal').open&&!document.hidden)void showCardDiagnostics(pane);
+            },5000);
+        }
     }catch(error){
         if(profile)profile.textContent='';
         if(pane.isConnected)output.textContent=error.status===404?
@@ -4618,7 +4656,7 @@ function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>!['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
       'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id',
-      'uptime','simtest','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
+      'uptime','simtest','card_timing','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
 
@@ -4808,7 +4846,7 @@ function slotSummary(r){
     '</p><p class="muted">'+esc(date(r.identity_read_at,true))+'</p>'+
     (!notice&&r.identity_read==='interrupted'&&r.presence==='present'&&me.role==='admin'?
       '<p>If the slot is free, select Restart in the slot list to read the current card once.</p>':''):'';
-  return (notice?'<p class="operation-note">'+notice+'</p>':'')+'<section class="card-diagnostics"><h3>ATR · Answer to reset</h3>'+atr+result+
+  return (notice?'<p class="operation-note">'+notice+'</p>':'')+cardTimingDetails(r.card_timing)+'<section class="card-diagnostics"><h3>ATR · Answer to reset</h3>'+atr+result+
     '</section><div class="detail-grid">'+detailFields(r,false)+'</div>';
 }
 

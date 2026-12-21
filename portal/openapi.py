@@ -543,7 +543,24 @@ operation('get','/api/v1/bindings/{id}/sim-lab','Inspect the synthetic SIM bindi
 paths['/api/v1/bindings/{id}/sim-lab']['get']['responses']['200']['content']['application/json']['schema'] = {
     '$ref': '#/components/schemas/SIMLabStatus',
 }
+card_instant = {'type': 'string', 'format': 'date-time'}
+card_delay = {'type': 'integer', 'minimum': 0}
+card_wait = {'enum': ['atr', 'card']}
+schemas['CardTiming'] = request({
+    'sent_at': card_instant, 'received_at': card_instant, 'authentication_at': card_instant,
+    'reply_ms': card_delay, 'waiting_since': card_instant, 'waiting_for': card_wait, 'elapsed_ms': card_delay,
+    'last_timeout': request({
+        'at': card_instant, 'waiting_for': card_wait, 'elapsed_ms': card_delay,
+        'tcp_acknowledged': {'type': ['boolean', 'null']},
+    }, ('at', 'waiting_for', 'elapsed_ms', 'tcp_acknowledged')),
+}, ())
+schemas['CardTiming']['description'] = (
+    'Physical SIM relay timing for an operator with access to the assignment. A reply is a bank frame. '
+    'It can contain a partial response. Waiting times apply only to the current route. Administrators can also '
+    'see the last response timeout on this assignment. A null TCP acknowledgment means no sample is available.'
+)
 schemas['SIMBankSlotState'] = request({
+    'card_timing': {'$ref': '#/components/schemas/CardTiming'},
     'slot_id': string(), 'synthetic': {'type': 'boolean'}, 'identified': {'type': 'boolean'},
     'slot_in_use': {'type': 'boolean', 'description': 'A GoIP or VoWiFi assignment reserves this slot.'},
     'slot_atr': string(pattern='^3B(?:[0-9A-F]{2}){1,32}$'),
@@ -1468,6 +1485,7 @@ apdu_file_fields = {
 }
 paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['application/json']['schema'] = request({
     'connected': {'type': 'boolean'},
+    'card_timing': {'$ref': '#/components/schemas/CardTiming'},
     'terminal_profile': request({
         'at': {'type': 'string', 'format': 'date-time'},
         'cla': {'type': 'string', 'enum': ['A0', '80']},
@@ -1481,6 +1499,9 @@ paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['applicat
                 'items': request({**apdu_fields, **apdu_file_fields}, apdu_fields)},
     'items': {'type': 'array', 'maxItems': 24, 'items': request({
         **apdu_fields, **apdu_file_fields, 'wire_hex': {'type': 'string', 'maxLength': 776},
+        'authentication': {'const': True, 'description': 'A complete GSM or USIM authentication header was observed.'},
+        'gap_ms': {**card_delay, 'description': 'Time since the previous forwarded frame in either direction.'},
+        'reply_ms': {**card_delay, 'description': 'Time since the first outstanding request or last procedure wait.'},
         'update_id': string(limit=32), 'ef_update': {'$ref': '#/components/schemas/EFUpdate'},
     }, apdu_fields)},
 }, ('connected', 'items'))
