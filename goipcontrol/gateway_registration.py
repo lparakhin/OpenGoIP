@@ -18,6 +18,8 @@ from .device_networks import parse_ipv4
 
 ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration')
 REVEAL_ROUTE = re.compile(r'/api/v1/devices/([^/]+)/registration/reveal')
+SIP_USER = re.compile(r"[A-Za-z0-9_.!~*'()+-]{1,64}")
+SIP_PASSWORD = re.compile(r'[ !#-\[\]-~]{1,128}')
 CREDENTIALS = (
     "SELECT c.*,d.host AS device_host,c.last_seen<clock_timestamp()-interval '60 seconds' AS was_offline "
     'FROM gateway_credentials c JOIN devices d ON d.id=c.device_id '
@@ -51,8 +53,10 @@ def device(db, user, device_id):
 def read(db, settings, user, device_id):
     inventory = device(db, user, device_id)
     items = db.execute(
-        'SELECT protocol,line,wire_id,source_ip,last_seen::text AS last_seen '
-        'FROM gateway_credentials WHERE device_id=? ORDER BY protocol,line', (device_id,),
+        'SELECT protocol,line,wire_id,source_ip,last_seen::text AS last_seen,'
+        "(SELECT max(expires_at)::text FROM sip_bindings b WHERE b.generation=c.generation "
+        "AND b.expires_at>clock_timestamp()) AS registered_until "
+        'FROM gateway_credentials c WHERE device_id=? ORDER BY protocol,line', (device_id,),
     ).fetchall()
     return {'items': items, 'kind': inventory['kind'], 'sim': remote_sim_registration.metadata(db, device_id),
             'credential_store_ready': settings.gateway_wrapping_key is not None}
@@ -60,7 +64,7 @@ def read(db, settings, user, device_id):
 
 def target(body):
     protocol = body.get('protocol')
-    if protocol == 'sms':
+    if protocol in ('sms', 'sip'):
         return protocol, integer(body, 'line', None, 1, 256)
     if protocol in ('radmin', 'sim') and type(body.get('line')) is int and body['line'] == 0:
         return protocol, 0
@@ -120,6 +124,14 @@ def material(body, protocol, line):
     if protocol == 'sms':
         sms_credential(wire_id, 'SMS Client ID', line)
         return wire_id, sms_credential(secret, 'SMS password', line), source_ip
+    if protocol == 'sip':
+        if not isinstance(wire_id, str) or not SIP_USER.fullmatch(wire_id):
+            raise APIError(422, f'The SIP Authenticate ID for line {line} must use 1 to 64 letters, digits '
+                                "or the characters _ . ! ~ * ' ( ) + -")
+        if not isinstance(secret, str) or not SIP_PASSWORD.fullmatch(secret):
+            raise APIError(422, f'The SIP password for line {line} must use 1 to 128 printable ASCII characters '
+                                'without quotation marks or backslashes')
+        return wire_id, secret.encode('ascii'), source_ip
     if not isinstance(wire_id, str) or not remote.WIRE_ID.fullmatch(wire_id):
         raise APIError(422, 'Enter a Remote Server ID with 1 to 128 printable ASCII characters and no spaces')
     if not isinstance(secret, str) or not re.fullmatch(r'[ -~]{1,128}', secret):
@@ -152,8 +164,8 @@ def write(db, settings, user, device_id, method, body, idem, https):
             if live is None:
                 raise APIError(403, 'Administrator permissions are required')
             inventory = device(db, live, device_id)
-            if protocol == 'sms' and inventory['kind'] != 'gateway':
-                raise APIError(422, 'Select a gateway for native SMS')
+            if protocol in ('sms', 'sip') and inventory['kind'] != 'gateway':
+                raise APIError(422, 'Select a gateway for native SMS' if protocol == 'sms' else 'Select a gateway for SIP')
             scope = f'{method}/api/v1/devices/{device_id}/registration'
             encoded = json.dumps(body, sort_keys=True).encode()
             if method == 'POST':
@@ -205,7 +217,7 @@ def write(db, settings, user, device_id, method, body, idem, https):
 
 
 def configure(db, user, device_id, protocol, line, key, body):
-    if protocol == 'sms' and db.execute(
+    if protocol in ('sms', 'sip') and db.execute(
         'SELECT 1 FROM lines WHERE device_id=? AND ordinal=?', (device_id, line),
     ).fetchone() is None:
         raise APIError(422, 'Select a physical line on this gateway')

@@ -217,7 +217,7 @@ class RadminConnections:
                     LOG.error('RADMIN connection close could not be recorded')
 
 
-async def listen(settings, host, sms_port, radmin_port, network):
+async def listen(settings, host, sms_port, radmin_port, network, sip_port=0):
     host = str(IPv4Address(host))
     allowed = DeviceNetworks(network)
     key = registration.wrapping_key(settings)
@@ -232,6 +232,13 @@ async def listen(settings, host, sms_port, radmin_port, network):
         transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
             lambda: incoming, local_addr=(host, sms_port), family=socket.AF_INET,
         )
+        sip_transport = sip = None
+        if sip_port:
+            from .sip_registrar import SipDatagrams
+            sip = SipDatagrams(settings, key, allowed)
+            sip_transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
+                lambda: sip, local_addr=(host, sip_port), family=socket.AF_INET,
+            )
         try:
             with Connection(settings) as db:
                 db.execute('UPDATE gateway_credentials SET radmin_connection_id=NULL WHERE radmin_connection_id IS NOT NULL')
@@ -241,6 +248,8 @@ async def listen(settings, host, sms_port, radmin_port, network):
                 async with asyncio.TaskGroup() as tasks:
                     tasks.create_task(incoming.run())
                     tasks.create_task(incoming.live.run(transport.sendto))
+                    if sip:
+                        tasks.create_task(sip.run())
                 return
             from uvicorn import Config, Server
 
@@ -249,7 +258,7 @@ async def listen(settings, host, sms_port, radmin_port, network):
                                    forwarded_allow_ips='127.0.0.1', limit_concurrency=64))
             tasks = [asyncio.create_task(task) for task in (
                 incoming.run(), incoming.live.run(transport.sendto), server.serve(),
-                gateway_uptime.run(settings, key, broker),
+                gateway_uptime.run(settings, key, broker), *((sip.run(),) if sip else ()),
             )]
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -262,3 +271,5 @@ async def listen(settings, host, sms_port, radmin_port, network):
                 await broker.close()
         finally:
             transport.close()
+            if sip_transport:
+                sip_transport.close()

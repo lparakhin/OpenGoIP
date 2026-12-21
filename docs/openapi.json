@@ -33060,6 +33060,173 @@
         ]
       }
     },
+    "/api/v1/sip-invites": {
+      "get": {
+        "summary": "List SIP calls from GoIP lines",
+        "description": "Authenticated INVITE requests that GoIP lines sent to the SIP listener. Group scope applies. The server does not answer calls yet and rejects each one with 486 Busy Here. Viewers cannot read the caller.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SipInvite"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "offset",
+                    "limit"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "line_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "description": "GoIP line ID."
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 25,
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/calls": {
       "get": {
         "summary": "List native dial tests",
@@ -33692,7 +33859,8 @@
                 "radmin",
                 "sms",
                 "sim",
-                "provision"
+                "provision",
+                "sip"
               ]
             }
           },
@@ -33961,7 +34129,8 @@
                             "type": "string",
                             "enum": [
                               "sms",
-                              "radmin"
+                              "radmin",
+                              "sip"
                             ],
                             "minLength": 1
                           },
@@ -33969,7 +34138,7 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 256,
-                            "description": "Physical line for SMS. Use 0 for RADMIN."
+                            "description": "Physical line for SMS or SIP. Use 0 for RADMIN."
                           },
                           "wire_id": {
                             "type": "string",
@@ -33990,6 +34159,13 @@
                               "null"
                             ],
                             "description": "Last accepted registration, if available."
+                          },
+                          "registered_until": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "End of the latest current SIP binding."
                           }
                         }
                       }
@@ -34327,7 +34503,8 @@
                         "type": "string",
                         "enum": [
                           "sms",
-                          "radmin"
+                          "radmin",
+                          "sip"
                         ],
                         "minLength": 1
                       },
@@ -34335,7 +34512,7 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 256,
-                        "description": "Physical line for SMS. Use 0 for RADMIN."
+                        "description": "Physical line for SMS or SIP. Use 0 for RADMIN."
                       },
                       "wire_id": {
                         "type": "string",
@@ -34609,7 +34786,8 @@
                     "enum": [
                       "sms",
                       "radmin",
-                      "sim"
+                      "sim",
+                      "sip"
                     ],
                     "minLength": 1
                   },
@@ -34617,7 +34795,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 256,
-                    "description": "Physical line for SMS. Use 0 for RADMIN or Remote SIM."
+                    "description": "Physical line for SMS or SIP. Use 0 for RADMIN or Remote SIM."
                   }
                 },
                 "required": [
@@ -34779,7 +34957,8 @@
                     "enum": [
                       "sms",
                       "radmin",
-                      "sim"
+                      "sim",
+                      "sip"
                     ],
                     "minLength": 1
                   },
@@ -34787,7 +34966,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 256,
-                    "description": "Physical line for SMS. Use 0 for RADMIN or Remote SIM."
+                    "description": "Physical line for SMS or SIP. Use 0 for RADMIN or Remote SIM."
                   },
                   "field": {
                     "type": "string",
@@ -35030,7 +35209,8 @@
                             "type": "string",
                             "enum": [
                               "sms",
-                              "radmin"
+                              "radmin",
+                              "sip"
                             ],
                             "minLength": 1
                           },
@@ -35038,7 +35218,7 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 256,
-                            "description": "Physical line for SMS. Use 0 for RADMIN."
+                            "description": "Physical line for SMS or SIP. Use 0 for RADMIN."
                           },
                           "wire_id": {
                             "type": "string",
@@ -35059,6 +35239,13 @@
                               "null"
                             ],
                             "description": "Last accepted registration, if available."
+                          },
+                          "registered_until": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "End of the latest current SIP binding."
                           }
                         }
                       }
@@ -39509,6 +39696,57 @@
           "direction",
           "first_at",
           "updated_at"
+        ]
+      },
+      "SipInvite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "",
+            "minLength": 1
+          },
+          "line_id": {
+            "type": "string",
+            "description": "Internal inventory ID. An empty value is allowed only for an optional relationship.",
+            "minLength": 1
+          },
+          "caller": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 33,
+            "description": "From user part when it is a telephone number."
+          },
+          "called": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64,
+            "description": "Request-URI user part."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 699,
+            "description": "Final response sent by the server."
+          },
+          "received_at": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "",
+            "format": "date-time",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "line_id",
+          "status",
+          "received_at"
         ]
       },
       "DeviceSetup": {

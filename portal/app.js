@@ -215,7 +215,7 @@ function cell(key,value,record=null){
     return badge(value)+'<small>'+esc(registrationDiagnostic(record.registration_reject))+'</small>';
   }
   if(key==='imei_report_source')return ({sim:'Remote SIM',sms:'SMS Server'})[value]||'—';
-  if(key==='registration')return Object.entries(value||{}).map(([service,time])=>esc(({radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM'})[service]||service)+' · '+(time?date(time):'Awaiting registration')).join('<br>')||'—';
+  if(key==='registration')return Object.entries(value||{}).map(([service,time])=>esc(({radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM',sip:'SIP'})[service]||service)+' · '+(time?date(time):'Awaiting registration')).join('<br>')||'—';
   if(key==='desired_state'&&value==='bound')return 'Assign SIM';
   if(key==='gateway_report_phase')return ({before_exchange:'Before the current card exchange',current_exchange:'After the current card exchange',
     after_reconnect:'Gateway confirmed both SoftSIM identifiers after reconnect without a reset'})[value]||'—';
@@ -519,7 +519,7 @@ async function connectionPage(spec,ticket){
   const {items}=await api('device-connections?'+query);
   if(ticket!==requestSerial)return;
   const option=(value,label,key)=>`<option value="${value}" ${query.get(key)===value?'selected':''}>${label}</option>`;
-  const services={radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM',provision:'Auto-provision'};
+  const services={radmin:'RADMIN',sms:'SMS Server',sim:'Remote SIM',provision:'Auto-provision',sip:'SIP'};
   const results={accepted:'Accepted',rejected:'Rejected',closed:'Closed',pending:'Awaiting SIM path',observed:'Observed'};
   const reasons={...bankTimeoutLabels,invalid_frame:'Invalid packet format',incomplete_frame:'Incomplete packet',
     tcp_frame_timeout:'Timed out while reading a TCP frame',
@@ -1609,9 +1609,26 @@ function watchGatewayCalls(ticket){
   void update(0);
 }
 
+function sipInvitesPanel(data){
+  if(!data)return '';
+  const headers=['Received · MSK','Line','Caller','Called','Response'];
+  return `<section class="panel sip-invites"><div class="panel-title"><h2>SIP calls from gateways</h2>
+      <span class="count">Total ${data.total}</span></div>
+    <p class="operation-note">Calls that GoIP lines forward over SIP. The server logs each call and replies Busy (486) until call handling is available.</p>
+    ${data.items.length?`<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
+      <tbody>${data.items.map(item=>{
+        const cells=[date(item.received_at,true),esc(entityName('lines',item.line_id)),
+          me.role==='viewer'?'Hidden':esc(item.caller||'Not reported'),esc(item.called||'—'),
+          `<span class="badge">${item.status===486?'Busy (486)':item.status}</span>`];
+        return `<tr>${cells.map((value,i)=>`<td data-label="${headers[i]}"><span>${value}</span></td>`).join('')}</tr>`;
+      }).join('')}</tbody></table></div>`:'<p class="integration-empty">No SIP calls from gateways.</p>'}
+  </section>`;
+}
+
 async function callsPage(spec,ticket){
-  const [manual,{items,total}]=await Promise.all([
-    api('calls?limit=20'),api('sim-activity-runs?kind=call&limit=50&offset='+offset)
+  const [manual,{items,total},sipInvites]=await Promise.all([
+    api('calls?limit=20'),api('sim-activity-runs?kind=call&limit=50&offset='+offset),
+    api('sip-invites?limit=20').catch(()=>null)
   ]);
   if(ticket!==requestSerial)return;
   const replies={
@@ -1620,7 +1637,7 @@ async function callsPage(spec,ticket){
     cancelled:['Cancelled','']
   };
   const dial=me.role!=='viewer'?'<button class="primary" data-dial-test>New call</button>':'';
-  $('#content').innerHTML=pageHead(spec,dial)+callHistoryPanel()+`<section class="panel">
+  $('#content').innerHTML=pageHead(spec,dial)+callHistoryPanel()+sipInvitesPanel(sipInvites)+`<section class="panel">
     <div class="panel-title"><h2>Dial tests</h2></div>
     <p class="operation-note">GoIP confirms receipt of the dial request. Check Call history for a connection report and talk time.</p>
     ${manual.items.length?`<div class="table-wrap"><table><thead><tr>
@@ -3541,7 +3558,7 @@ function deviceSettingsForm(id,pane,body,actions){
 }
 
 function credentialPane(data,id,protocol,line){
-  const sms=protocol==='sms',sim=protocol==='sim',bank=data.kind==='simbank';
+  const sip=protocol==='sip',sms=protocol==='sms'||sip,sim=protocol==='sim',bank=data.kind==='simbank';
   const entries=sim?data.sim:data.items.filter(item=>item.protocol===protocol);
   const entry=sms?entries.find(item=>item.line===line):entries[0];
   const saved=entry?{protocol,line:sms?line:0}:null;
@@ -3553,7 +3570,7 @@ function credentialPane(data,id,protocol,line){
   const last=sim?entries.reduce((latest,item)=>(item.last_seen||'')>(latest?.last_seen||'')?item:latest,entry):entry;
   const idField=sim?`<label>Remote SIM base ID<input name="base_id" type="number" min="1" max="42949672"
       value="${esc(entry?.base_id??'')}" required></label>`:
-    `<label>${sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="128"
+    `<label>${sip?'SIP Authenticate ID':sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="${sip?64:128}"
       value="${esc(entry?.wire_id??'')}"></label>`;
   const options=sim?`<label>Net protocol<select name="transport" data-saved-transport="${esc(entry?.transport??'')}">
       ${transportOptions(entry?.transport)}</select></label>
@@ -3562,10 +3579,12 @@ function credentialPane(data,id,protocol,line){
     ${bank?'<input name="data_format" type="hidden" value="">':
       `<label>SIM Data Format<select name="data_format"><option value="long">Long Command</option>
         <option value="short" ${entry?.data_format==='short'?'selected':''}>Short Command</option></select></label>`}`:'';
+  const sipHint=sip?`<p class="field-hint">UDP 5060 · Single Server mode. ${entry?.registered_until?
+    'Registered until '+date(entry.registered_until):'No current SIP registration'}. Incoming calls are logged and rejected with Busy until call handling is available.</p>`:'';
   const body=`${lineInput}<p class="field-hint">${acceptedRegistration(last)}</p>${endpointList}
-    ${sim?'':`<p class="field-hint">${sms?'UDP 44444':'TCP 1920'}</p>`}
+    ${sim||sip?sipHint:`<p class="field-hint">${sms?'UDP 44444':'TCP 1920'}</p>`}
     ${idField}
-    ${credentialInput('secret',sim?'SIM password':sms?'SMS password':'Remote Server Key',sim?63:128,{required:!entry,saved})}
+    ${credentialInput('secret',sim?'SIM password':sip?'SIP password':sms?'SMS password':'Remote Server Key',sim?63:128,{required:!entry,saved})}
     ${options}
     <details ${entry?.source_ip?'open':''}><summary>Source address restriction</summary>
       ${sourceAddressField('source_ip',entry?.source_ip)}
@@ -3635,7 +3654,7 @@ function bindDeviceSetupPane(form,data,id){
     syncRegistrationCipher(form);
     form.elements.transport.addEventListener('change',()=>syncRegistrationCipher(form));
   }
-  if(protocol==='sms')form.elements.line.addEventListener('change',()=>{
+  if(protocol==='sms'||protocol==='sip')form.elements.line.addEventListener('change',()=>{
     const replacement=replaceDeviceSetupPane(form,data,id,Number(form.elements.line.value));
     replacement.elements.line.focus();
   });
@@ -3672,10 +3691,11 @@ async function showDeviceSetup(id){
     return;
   }
   const services=Object.entries(deviceServices).filter(([name])=>name!=='sms'||data.kind==='gateway');
+  if(data.kind==='gateway')services.push(['sip','SIP']);
   const tabs=[...services,['general','Device & Auto-provision']].map(([name,label])=>
     `<button type="button" data-setup-tab="${name}">${label}</button>`).join('');
   const forms=services.map(([protocol])=>credentialPane(data,id,protocol,
-    data.items.find(item=>item.protocol==='sms')?.line??1)).join('');
+    data.items.find(item=>item.protocol===(protocol==='sip'?'sip':'sms'))?.line??1)).join('');
   modal('Device setup',`<div class="device-settings">${address}
     <div class="device-settings-tabs" role="group" aria-label="Device settings">${tabs}</div>
     ${forms}${preferencesPane(data,id)}</div>`);
@@ -4813,7 +4833,7 @@ if(form.id==='traffic-filters'){
       await load();await showHardwareProfile(id);toast('Hardware profile saved.');return;
     }if(form.dataset.gatewayId){
       const {gatewayId:id,protocol}=form.dataset;
-      const body={...data,source_ip:data.source_ip.trim()||null,protocol,line:protocol==='sms'?Number(data.line):0};
+      const body={...data,source_ip:data.source_ip.trim()||null,protocol,line:protocol==='sms'||protocol==='sip'?Number(data.line):0};
       if(protocol==='sim')body.base_id=Number(data.base_id);
       await api('devices/'+encodeURIComponent(id)+'/registration',{method:'POST',body:JSON.stringify(body)});
       for(const input of form.querySelectorAll('[data-credential],[data-revealed]'))input.value='';

@@ -291,6 +291,9 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             return response(softsim_api.read(db, user, path, query))
         if method == 'GET' and path == '/api/v1/call-history':
             return response(gateway_calls.read(db, user, query))
+        if method == 'GET' and path == '/api/v1/sip-invites':
+            from .sip_registrar import read_invites
+            return response(read_invites(db, user, query))
         if path == '/api/v1/device-connections':
             return response(device_connections.read(db, user, query))
         if method == 'GET' and path == '/api/v1/radmin-devices':
