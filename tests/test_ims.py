@@ -20,6 +20,7 @@ from cryptography.x509.verification import Store, VerificationError
 
 from goipcore.ims import ProtocolError, eap, ike, sip
 from goipcore.ims.diagnostics import Trace
+from goipcore.ims.equipment import EquipmentIdentity, requested_type
 from goipcore.ims.esp import Esp, Packets
 from goipcore.ims.initial_auth import AUTO, profile_order
 from goipcore.ims.uicc import Profile, Vector
@@ -30,6 +31,11 @@ PROFILE = Profile('001010123456789', '89010000000000000001', 2, '001010123456789
                   'sip:001010123456789@ims.mnc001.mcc001.3gppnetwork.org', 'ims.mnc001.mcc001.3gppnetwork.org')
 SIM = Vector(RES, CK, IK)
 LOCAL, PROXY = IPv4Address('10.0.0.2'), IPv4Address('10.0.0.3')
+
+
+def device_request(kind=2):
+    # Protocol ID 1, empty SPI, declared length 1 and no identity value (TS 24.302 table 8.2.9.2-1).
+    return ike.NOTIFY, bytes.fromhex('01 00 a0 8d 00 01') + bytes([kind])
 
 
 def initial_auth_replies():
@@ -55,6 +61,10 @@ def initial_auth_replies():
         ('failure_9000', [failure, ike.notify(9000)], 'NEXT'),
         ('failure_9001', [ike.notify(9001), failure], 'NEXT'),
         ('failure_status', [status, failure], 'NEXT'),
+        ('failure_device_request', [device_request(), failure], 'NEXT'),
+        ('device_request', [device_request(), identity], 'KEEP'),
+        ('reserved_identity', [device_request(3), identity], 'STOP'),
+        ('duplicate_identity', [device_request(), device_request(), identity], 'STOP'),
         ('empty', [], 'NEXT'),
         ('error_only', [ike.notify(9001)], 'STOP'),
         ('error_identity', [identity, ike.notify(9000)], 'STOP'),
@@ -133,6 +143,10 @@ class Network:
         self.reject = False
         self.closed = False
         self.denied_identity = False
+        self.device_request = None
+        self.identity_round = False
+        self.auth_requests = []
+        self.contacts = []
 
     def __enter__(self):
         return self
@@ -178,6 +192,7 @@ class Network:
         self.case.assertEqual(self.mode, 'natt')
         k = self.derived
         items = k.unprotect(0, raw)
+        self.auth_requests.append(items)
         if mid == 1:
             # Check the ordered payload chain decoded by the peer, including the CP position.
             order = [35] + ([36] if self.variant.idr else []) + ([38] if self.variant.certreq else [])
@@ -203,10 +218,17 @@ class Network:
             elif self.early_auth:
                 result.extend([(ike.CERT, b'\4'+self.cert), (ike.AUTH, b'\x0e\0\0\0'+alg+sig)])
             extra = eap.attribute(23, b'\0\4WLAN') + eap.attribute(24, b'\0\1') if prime else b''
-            result.append((ike.EAP, challenge(self.mac, 50 if prime else 23, extra=extra, rand=rand, autn=autn)))
+            if self.device_request:
+                result.append(device_request(self.device_request))
+            self.challenge = (ike.EAP, challenge(self.mac, 50 if prime else 23, extra=extra, rand=rand, autn=autn))
+            result.append((ike.EAP, b'\x01\x03\0\5\x01') if self.identity_round else self.challenge)
             if self.denied_identity:
                 result.append(ike.notify(41101))
-        elif mid == 2:
+        elif mid == 2 and self.identity_round:
+            self.case.assertEqual(list(items), [ike.EAP])
+            self.case.assertEqual(ike.one(items, ike.EAP)[4], 1)
+            result = [self.challenge]
+        elif mid == 2 + self.identity_round:
             packet = ike.one(items, 48)
             self.case.assertEqual(packet[12:20], self.tunnel_vector[2].res)
             digest = 'sha256' if self.variant.prime else 'sha1'
@@ -230,6 +252,8 @@ class Network:
     def request_data(self, src, dst, data, protected):
         start, headers, _ = sip.parse(data)
         method = start.split()[0]
+        if method in ('REGISTER', 'SUBSCRIBE'):
+            self.contacts.append(sip.get(headers, 'contact'))
         self.requests.append(method)
         if method == 'SUBSCRIBE':
             self.case.assertTrue(protected)
@@ -274,6 +298,112 @@ class Network:
 
 
 class NativeTests(unittest.TestCase):
+    def test_equipment_encoding_and_step18_instance(self):
+        for digits, wire in (('123456789012345', '00090121436587092143f0'),
+                             ('1234567890123456', '0009022143658709214365')):
+            identity = EquipmentIdentity(digits)
+            self.assertEqual(identity.notification_data().hex(), wire)
+            self.assertEqual(identity.contact_parameter(), ';+sip.instance="<urn:gsma:imei:12345678-901234-0>"')
+            self.assertNotIn(digits, repr(identity))
+        for invalid in ('1'*14, '1'*17, '1'*14+'x', '１'*15):
+            with self.assertRaises(ProtocolError):
+                EquipmentIdentity(invalid)
+        for invalid in (b'', b'\0\0\1', b'\0\2\1', b'\0\1\0', b'\0\1\3', b'\0\1\2\0'):
+            with self.assertRaises(ProtocolError):
+                requested_type(invalid)
+
+    def test_41101_after_verified_challenge_and_sip_instance(self):
+        from tests.test_ims_sip import TcpPeer
+        for variant, kind, ask, digits in ((AUTO[2], 2, False, '1234567890123456'),
+                                           (AUTO[2], 1, True, '123456789012345'),
+                                           (AUTO[4], 1, True, '1234567890123456')):
+            with self.subTest(variant=variant, kind=kind):
+                identity = EquipmentIdentity(digits)
+                network = TcpPeer(self)
+                network.variant, network.early_auth = variant, False
+                network.device_request, network.identity_round = kind, ask
+                trace = Trace(1)
+                client = ike.Ike(network, trace, equipment=identity)
+                stages = []
+                packets = client.connect(PROFILE, LabCard(), stages.append, variant)
+                self.assertEqual(stages, ['aka'])
+                self.assertEqual(list(network.auth_requests[-2]), [ike.EAP, ike.NOTIFY])
+                self.assertEqual(network.auth_requests[-2][ike.NOTIFY],
+                                 [ike.notify(41101, identity.notification_data())[1]])
+                self.assertEqual(list(network.auth_requests[-1]), [ike.AUTH])
+                self.assertEqual(ask, 'Wait for AKA' in str(trace.events))
+                registrar = sip.Registrar(PROFILE, LabCard(), packets, network, trace, equipment=identity)
+                registrar.register()
+                registrar.register(True)
+                registrar.disconnect()
+                self.assertIn('SUBSCRIBE', network.requests)
+                self.assertGreaterEqual(len(network.contacts), 4)
+                for contact in network.contacts:
+                    self.assertIn(identity.contact_parameter(), contact)
+                self.assertNotIn(digits, str(trace.events))
+                self.assertNotIn('urn:gsma:imei', str(trace.events))
+
+    def test_41101_invalid_authentication_missing_identity_and_no_request(self):
+        identity = EquipmentIdentity('123456789012345')
+        for mode, reason in [('strict', 'Certificate authentication'), ('missing', 'Set the equipment'),
+                             ('mac', 'network authentication failed'), ('unrequested', None)]:
+            with self.subTest(mode=mode):
+                network = Network(self, early_auth=False)
+                network.device_request = None if mode == 'unrequested' else 1
+                client = ike.Ike(network, equipment=None if mode == 'missing' else identity,
+                                 responder_auth_mode='strict' if mode == 'strict' else 'interop')
+                if mode == 'mac':
+                    real = challenge
+                    def broken(*args, **kw):
+                        data = real(*args, **kw)
+                        return data[:-1] + bytes([data[-1] ^ 1])
+                    with patch(__name__+'.challenge', broken), self.assertRaisesRegex(ProtocolError, reason):
+                        client.connect(PROFILE, LabCard(), lambda _: None)
+                elif reason:
+                    with self.assertRaisesRegex(ProtocolError, reason):
+                        client.connect(PROFILE, LabCard(), lambda _: None)
+                else:
+                    client.connect(PROFILE, LabCard(), lambda _: None)
+                self.assertEqual(len(network.auth_requests), 1 if reason else 3)
+                self.assertFalse(any(ike.NOTIFY in items for items in network.auth_requests))
+
+    def test_41101_after_tunnel_establishment_and_duplicate(self):
+        identity = EquipmentIdentity('1234567890123456')
+        network = Network(self, early_auth=False)
+        client = ike.Ike(network, equipment=identity)
+        client.connect(PROFILE, LabCard(), lambda _: None)
+        packet = network.derived.protect(1, ike.INFO, 0, 0, [device_request()])
+        sent = []
+        network.send_ike = sent.append
+        client.control(packet)
+        client.control(packet)
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(*sent)
+        self.assertEqual(network.derived.unprotect(0, sent[0]),
+                         {ike.NOTIFY: [ike.notify(41101, identity.notification_data())[1]]})
+
+    def test_device_request_cannot_recover_terminal_failure_after_identity(self):
+        for result_id, expected in ((3, ike.ProfileRejected), (8, ProtocolError)):
+            network = Network(self, early_auth=False)
+            network.device_request, network.identity_round = 1, True
+            client = ike.Ike(network, Trace(1), equipment=EquipmentIdentity('123456789012345'))
+            exchange = network.request
+
+            def reject_after_identity(packet):
+                reply = exchange(packet)
+                if ike.header(packet)[3] != 2:
+                    return reply
+                failure = (ike.EAP, bytes([4, result_id, 0, 4]))
+                return network.derived.protect(1, ike.IKE_AUTH, 32, 2, [ike.notify(9001), device_request(1), failure])
+
+            stages = []
+            with patch.object(network, 'request', reject_after_identity), self.assertRaises(ProtocolError) as caught:
+                client.connect(PROFILE, LabCard(), stages.append)
+            self.assertIs(type(caught.exception), expected)
+            self.assertEqual(stages, [])
+            self.assertEqual(list(network.auth_requests[1]), [ike.EAP])
+            self.assertNotIn('Include IMEI', str(client.trace.events))
+
     def test_tunnel_details_keep_the_selected_proxy_first_and_only_usable_addresses(self):
         config = b'\x02\0\0\0'
         for tag, address in [(1, '192.0.2.1'), (20, '192.0.2.2'), (3, '192.0.2.3'), (20, '192.0.2.4'),

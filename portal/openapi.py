@@ -254,7 +254,7 @@ paths[toolkit_path]['post']['responses']['202'] = {
 
 wifi = '/api/v1/vowifi-lines'
 wifi_ops = []
-for action in ('bind', 'create', 'assign', 'release', 'register', 'restart', 'disconnect', 'delete'):
+for action in ('bind', 'create', 'assign', 'release', 'register', 'restart', 'disconnect', 'delete', 'equipment'):
     args = {'action': {'const': action}}
     if action == 'create':
         args['name'] = string(limit=64)
@@ -263,6 +263,12 @@ for action in ('bind', 'create', 'assign', 'release', 'register', 'restart', 'di
     if action in ('bind', 'assign'):
         args['sim_id'] = string()
     required = tuple(args)
+    if action in ('bind', 'register', 'restart', 'equipment'):
+        args['equipment_identity'] = {
+            'type': 'string', 'pattern': '^(?:[0-9]{15,16})?$', 'writeOnly': True,
+            'description': 'IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it.'}
+        if action == 'equipment':
+            required = tuple(args)
     if action in ('bind','register'):
         args['services'] = {'type':'boolean','description':'Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration.'}
     wifi_ops.append({**request(args, required), 'additionalProperties': False})
@@ -275,11 +281,13 @@ operation('post', wifi, 'Manage a VoWiFi line or request IMS registration', {'on
                       'Legacy assign only reserves a SIM on a named line. Use register to start it. '
                       'Disconnect stops the local tunnel. Restart keeps the SIM and service mode and requests one '
                       'new registration after the old owner stops. It can wait for the bank or worker. '
+                      'Use equipment to update a stopped or pending line without starting another registration. '
                       'Refresh the list to check the operator result.')
 wifi_source_label = {'type': ['string', 'null'], 'description': 'Bank and slot or PC/SC agent and reader.'}
 wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label': wifi_source_label,
              'identified': {'type': 'boolean'}}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
+             'equipment_type': {'enum': ['IMEI', 'IMEISV', None], 'description': 'Saved equipment identity type only.'},
              'restart_pending': {'type': 'boolean'},
              'recovery_at': {'type': ['string', 'null'], 'format': 'date-time',
                              'description': 'Earliest automatic restart time. The assigned card and worker must be ready.'},
@@ -342,7 +350,7 @@ wifi_session = request({
 }, ('imsi', 'plmn', 'domain', 'access', 'sip'))
 paths[wifi_details]['get']['responses']['200']['content']['application/json']['schema'] = request({
     **{k: deepcopy(wifi_line[k]) for k in ('id', 'sim_id', 'generation', 'state', 'reason', 'updated_at', 'services', 'restart_pending',
-                                'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker', 'recovery_at')},
+                                'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker', 'recovery_at', 'equipment_type')},
     **{k: wifi_optional for k in ('source_name', 'bank_name', 'phone', 'inventory_iccid', 'inventory_imsi')},
     'checked_at': string(format='date-time'), 'wire_id': {'type': ['integer', 'null']},
     'ordinal': {'type': ['integer', 'null']}, 'session': {'oneOf': [wifi_session, {'type': 'null'}]},

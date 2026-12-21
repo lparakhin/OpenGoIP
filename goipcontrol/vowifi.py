@@ -1,8 +1,15 @@
 """Administrative virtual lines and atomic SIM binding with one IMS start request."""
 
 from datetime import UTC, datetime
+import hmac
 import json
+from secrets import token_bytes
 
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from goipcore.ims import ProtocolError
+from goipcore.ims.equipment import EquipmentIdentity
 from goipcore.sim_identity import home_plmn, home_reference
 from portal.db import uid
 from portal.inventory import require_admin
@@ -10,6 +17,7 @@ from portal.resources import APIError, audit
 
 from .binding_management import require_available_sim
 from .database import Connection
+from .gateway_registration import wrapping_key
 from .native_simbank import assignment_availability
 from .network_store import encoded, fingerprint, identity_stamp
 from .pcsc_store import RECENT
@@ -22,7 +30,9 @@ QUEUE_TIMEOUT = 'The worker did not start registration within 60 seconds. Check 
 LEASE_TIMEOUT = 'The line worker stopped reporting for 20 seconds. Check the operator session before restarting.'
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
 ACTIONS = {'bind': {'sim_id'}, 'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
-           'restart': set(), 'disconnect': set(), 'delete': set()}
+           'restart': set(), 'disconnect': set(), 'delete': set(), 'equipment': {'equipment_identity'}}
+EQUIPMENT_TYPE = """CASE octet_length(equipment_ciphertext) WHEN 43 THEN 'IMEI' WHEN 44 THEN 'IMEISV' END
+                    AS equipment_type"""
 CARD = f"""
 SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discovered,
        COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
@@ -54,6 +64,31 @@ CARD_SESSIONS = ' UNION ALL '.join(
     f'SELECT sim_id FROM {table} WHERE ended_at IS NULL AND expires_at>clock_timestamp()'
     for table in ('pcsc_leases', 'simbank_card_leases', 'softsim_sessions')
 )
+
+
+def save_equipment(db, key, ident, digits):
+    encrypted = None
+    if digits:
+        try:
+            identity = EquipmentIdentity(digits)
+        except ProtocolError as error:
+            raise APIError(422, str(error)) from None
+        nonce = token_bytes(12)
+        encrypted = nonce + AESGCM(key).encrypt(nonce, identity.digits.encode('ascii'),
+                                                 b'ims-equipment/' + ident.encode())
+    db.execute('UPDATE vowifi_lines SET equipment_ciphertext=? WHERE id=?', (encrypted, ident))
+
+
+def load_equipment(settings, line):
+    encrypted = line.get('equipment_ciphertext')
+    if encrypted is None:
+        return None
+    try:
+        raw = AESGCM(wrapping_key(settings)).decrypt(encrypted[:12], encrypted[12:],
+                                                      b'ims-equipment/' + line['id'].encode())
+        return EquipmentIdentity(raw.decode('ascii'))
+    except (APIError, InvalidTag, UnicodeError):
+        raise ProtocolError('Cannot read the equipment identity. Check the credential store and line settings.') from None
 
 
 def source_label(card):
@@ -153,7 +188,7 @@ def details(db, user, ident):
     """Project one assignment in one statement. No SIM, SIP or gateway requests."""
     require_admin(user)
     line = db.execute(f"""
-        SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,
+        SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,{EQUIPMENT_TYPE},
                l.expired,l.restart_pending,l.recovery_at,l.ims_session,clock_timestamp() AS checked_at,s.label,s.phone,
                s.iccid AS inventory_iccid,s.imsi AS inventory_imsi,d.name AS bank_name,sl.ordinal,c.wire_id,
                COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
@@ -323,7 +358,7 @@ def read(db, user):
     # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
     for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,restart_pending,'
                            'recovery_at,binding_number IS NOT NULL AS automatic,'
-                           f'{EXPIRED} AS expired FROM vowifi_lines '
+                           f'{EQUIPMENT_TYPE},{EXPIRED} AS expired FROM vowifi_lines '
                            "ORDER BY sim_id IS NULL,state='idle',binding_number,name,id"):
         card = cards.get(line['sim_id'], {})
         busy.add(line['sim_id'])
@@ -479,6 +514,10 @@ def change(db, body):
             state = 'stopping'
         elif not pending:
             raise APIError(409, 'No active session.')
+    elif action == 'equipment' and sim and not line['owner']:
+        # A waiting worker takes the same row lock. Keep its card snapshot and deadline intact.
+        db.execute('UPDATE vowifi_lines SET generation=generation+1 WHERE id=?', (ident,))
+        return ident
     elif line['owner'] or pending:
         raise APIError(409, 'Stop the session first.')
     elif action == 'delete':
@@ -494,6 +533,7 @@ def change(db, body):
     elif not sim:
         raise APIError(409, 'Assign a SIM first.')
     elif action == 'release':
+        db.execute('UPDATE vowifi_lines SET equipment_ciphertext=NULL WHERE id=?', (ident,))
         sim = None
     elif action == 'register':
         state, snapshot = registration_request(db, sim)
@@ -506,7 +546,7 @@ def change(db, body):
     return ident
 
 
-def write(db, user, body, idem):
+def write(db, settings, user, body, idem):
     require_admin(user)
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
@@ -515,11 +555,18 @@ def write(db, user, body, idem):
         raise APIError(422, 'Invalid VoWiFi operation.')
     keys = ACTIONS[action] | (set() if action in ('create', 'bind') else {'id', 'generation'})
     optional = {'services'} if action in ('bind','register') and type(body.get('services')) is bool else set()
+    if action in ('bind', 'register', 'restart') and isinstance(body.get('equipment_identity'), str):
+        optional.add('equipment_identity')
     if set(body) != keys | {'action'} | optional or any(not isinstance(body[k], str) for k in keys - {'generation'}) or (
             'generation' in keys and type(body['generation']) is not int):
         raise APIError(422, 'Invalid VoWiFi fields.')
     key = (user['id'], 'POST' + ROOT, idem)
-    mark = fingerprint(body)
+    secret = wrapping_key(settings) if body.get('equipment_identity') else None
+    if secret:
+        fingerprint_key = hmac.digest(secret, b'ims-equipment/idempotency', 'sha256')
+        mark = hmac.digest(fingerprint_key, encoded(body).encode(), 'sha256').hex()
+    else:
+        mark = fingerprint(body)
     with db.write_transaction():
         actor = db.execute("SELECT id,username FROM users WHERE id=? AND enabled=1 AND role='admin'",
                            (user['id'],)).fetchone()
@@ -533,7 +580,9 @@ def write(db, user, body, idem):
             return json.loads(saved['response'])
         expire(db)
         ident = change(db, body)
-        if optional:
+        if 'equipment_identity' in body:
+            save_equipment(db, secret, ident, body['equipment_identity'])
+        if 'services' in optional:
             db.execute('UPDATE vowifi_lines SET services=? WHERE id=?', (body['services'], ident))
         audit(db, actor, 'vowifi.' + action, ident)
         result = {'id': ident, 'action': action}

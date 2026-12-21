@@ -55,7 +55,12 @@ if __name__ == '__main__':
             fields = fields['items']['items']['properties']
         if fields.get('recovery_at', {}).get('format') != 'date-time':
             parser.exit(1, f'{path} must document the automatic IMS recovery time.\n')
+        if 'equipment_type' not in fields or 'equipment_identity' in fields:
+            parser.exit(1, f'{path} must return only the equipment identity type.\n')
     actions = paths[wifi]['post']['requestBody']['content']['application/json']['schema']['oneOf']
+    if {op['properties']['action']['const'] for op in actions
+            if op['properties'].get('equipment_identity', {}).get('writeOnly')} != {'bind', 'equipment', 'register', 'restart'}:
+        parser.exit(1, 'Document write-only VoWiFi equipment identities.\n')
     if not any(item['properties']['action'].get('const') == 'restart'
                and set(item['required']) == {'action', 'id', 'generation'} for item in actions):
         parser.exit(1, 'Document restart for an assigned VoWiFi line.\n')

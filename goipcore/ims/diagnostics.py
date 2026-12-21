@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from ipaddress import IPv4Address
 import re
 
+from .equipment import TYPES as EQUIPMENT_TYPES
 from .initial_auth import AUTO
 
 # RFC 7296 sections 3.10.1 and 3.10.2, RFC 7383, RFC 7427 and 3GPP TS 24.302.
@@ -51,6 +52,8 @@ EVENTS = {
     'verified': ('IKE_AUTH', 'Verified the ePDG certificate and signature.'),
     'missing_pre_auth': ('IKE_AUTH', 'Received IDr and EAP without CERT or AUTH. Certificate authentication requires both before EAP.'),
     'deferred_auth': ('IKE_AUTH', 'INTEROP_DEFERRED_EAP_MSK · Received IDr and EAP. Final ePDG AUTH pending.'),
+    'identity_deferred': ('IKE_AUTH', 'Wait for AKA network authentication before sending the device identity.'),
+    'identity_rejected': ('IKE_AUTH', 'EAP Failure after Identity. No AKA challenge or device identity response.'),
     'deferred_method2': ('IKE_AUTH', 'INTEROP_DEFERRED_EAP_MSK · Early AUTH method 2 is unverified. Final ePDG AUTH pending.'),
     'missing_final_auth': ('IKE_AUTH', 'The ePDG did not send the mandatory final AUTH after EAP Success.'),
     'changed_idr': ('IKE_AUTH', 'The ePDG changed its responder identity during IKE_AUTH.'),
@@ -257,6 +260,11 @@ class Trace:
         if group is not None:
             detail += f' Requested DH group {group:d}.'
         self._record(stage, detail)
+
+    def equipment(self, stage, kind, *, response=False):
+        message = (f'Include {EQUIPMENT_TYPES[kind]} in the authenticated response.' if response else
+                   f'The ePDG requested {EQUIPMENT_TYPES[kind]} (DEVICE_IDENTITY).')
+        self._record(stage, message)
 
     def natt(self, port):
         self._record('IKEv2', f'NAT-T uses local UDP port {port:d} and ePDG port 4500.')

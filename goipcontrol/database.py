@@ -112,6 +112,7 @@ MIGRATIONS = (
     Migration(91, '091_card_timing.sql'),
     Migration(92, '092_gateway_monitor_login.sql'),
     Migration(93, '093_ims_atr_reconnect.sql'),
+    Migration(94, '094_ims_equipment.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

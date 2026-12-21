@@ -2108,6 +2108,7 @@ function imsLineView(item){
     session&&['IMS application',session.application],session&&['Home network',home],
   ]);
   const services=section('Line services',[
+    ['Equipment identity',item.equipment_type?item.equipment_type+' saved':'Not set'],
     ['Mode',item.services?'SMS · USSD · Call alerts · Dial tests':'Registration only'],
     item.services&&['SMS service centre',item.smsc],item.services&&['SMS gateway',item.sms_gateway],
   ]);
@@ -2156,15 +2157,34 @@ function imsLineView(item){
     <div>${registration}${services}</div><div>${card}${tunnel}${routing}</div></div>`;
 }
 
-function imsLineDetails(line,restart){
+function imsEquipmentField(kind){
+  return `<div data-equipment>
+    <label>IMEI or IMEISV<input name="equipment_identity" inputmode="numeric" autocomplete="off"
+      pattern="[0-9]{15,16}" title="Enter 15 or 16 digits" placeholder="${kind?'Keep saved '+esc(kind):'Optional'}"></label>
+    <small class="muted">Use the equipment assigned to this line. Enter 15 digits for IMEI or 16 for IMEISV.
+      OpenGoIP encrypts the number and uses it for IMS registration.</small>
+    ${kind?`<label class="ims-remove"><input type="checkbox" name="clear_equipment"> Remove saved ${esc(kind)}</label>`:''}
+  </div>`;
+}
+
+function imsEquipmentInput(form){
+  const input=form.elements.equipment_identity;
+  if(!input)return {};
+  if(form.elements.clear_equipment?.checked)return {equipment_identity:''};
+  return input.value?{equipment_identity:input.value}:{};
+}
+
+function imsLineDetails(line,promptAction){
   modal(line.name,`<section class="ims-line">
     <div class="ims-tools"><small class="muted" role="status">Reading line details…</small>
       <div class="head-actions"><button type="button" data-refresh>Refresh</button>
+        <button type="button" data-equipment-settings disabled>Settings</button>
         <button type="button" data-restart disabled>Restart</button>
         <button type="button" data-log>IMS Log</button></div>
     </div><div data-details></div></section>`);
   const root=$('.ims-line'),dialog=$('#modal'),refresh=root.querySelector('[data-refresh]');
   const restartButton=root.querySelector('[data-restart]');
+  const settingsButton=root.querySelector('[data-equipment-settings]');
   const status=root.querySelector('[role=status]'),content=root.querySelector('[data-details]');
   const visible=()=>root.isConnected&&dialog.open;
   let timer;
@@ -2177,7 +2197,7 @@ function imsLineDetails(line,restart){
     try{
       const data=await api('vowifi-lines/'+encodeURIComponent(line.id)+'/details',{cache:'no-store'});
       if(!visible())return;
-      restartButton.disabled=true;
+      settingsButton.disabled=restartButton.disabled=true;
       if(data.sim_id!==line.sim_id){
         content.replaceChildren();status.textContent='The SIM assignment changed. Open the line again.';
         root.querySelector('[data-log]').disabled=true;
@@ -2185,11 +2205,16 @@ function imsLineDetails(line,restart){
       }
       content.innerHTML=imsLineView(data);
       status.textContent='Updated '+date(data.checked_at,true)+' · MSK';
-      restartButton.disabled=data.restart_pending;
-      restartButton.onclick=()=>{clearTimeout(timer);restart({...line,generation:data.generation,state:data.state});};
+      settingsButton.disabled=restartButton.disabled=data.restart_pending;
+      const open=action=>{
+        clearTimeout(timer);
+        promptAction(action,{...line,generation:data.generation,state:data.state,equipment_type:data.equipment_type});
+      };
+      restartButton.onclick=()=>open('restart');
+      settingsButton.onclick=()=>open('equipment');
     }catch(error){
       if(!visible())return;
-      content.replaceChildren();restartButton.disabled=true;status.textContent=error.message;
+      content.replaceChildren();settingsButton.disabled=restartButton.disabled=true;status.textContent=error.message;
       if([401,403,404].includes(error.status)){root.querySelector('[data-log]').disabled=true;return;}
     }
     refresh.disabled=false;
@@ -2367,40 +2392,56 @@ async function wifiPage(spec,ticket,bindingPanel=null){
     for(const control of root.querySelectorAll('[data-wifi]'))control.onclick=()=>{
       const action=control.dataset.wifi;
       const line=lines[control.closest('tr').dataset.index];
-      if(action==='details'){imsLineDetails(line,fresh=>promptAction('restart',fresh));return;}
+      if(action==='details'){imsLineDetails(line,promptAction);return;}
       if(action==='log'){imsLog(line);return;}
       promptAction(action,line);
     };
     function promptAction(action,line){
       const cancel=['queued','waiting'].includes(line.state);
+      const settings=action==='equipment';
+      if(settings&&!cancel&&!['idle','failed','unknown'].includes(line.state))action='restart';
       const titles={release:'Release SIM',delete:'Delete line',
+        equipment:'Save settings',
         restart:'Restart VoWiFi line',
         register:'Register with IMS',disconnect:cancel?'Cancel start':'Disconnect'};
       const hints={
+        equipment:cancel?'The pending registration will use this setting.':'Save the equipment identity for the next registration. This keeps the line stopped.',
         restart:'Stop this IMS session and request one new registration with the same SIM and services. This interrupts active calls and USSD. Pending operations will not be sent again. If the bank is offline, the line waits for the assigned slot.',
         register:'Only use a subscription authorized for Wi-Fi Calling. This can change where calls and messages arrive. Incoming calls ring until the network ends the call. OpenGoIP does not answer them.',
         disconnect:cancel?'Cancel the registration request and keep the SIM assigned.':'OpenGoIP requests deregistration and closes the IPsec tunnel. The operator registration can remain until it expires.',
         release:line.automatic?'This cancels any pending start, releases the SIM and removes this VoWiFi line.':'This makes the SIM available to other lines.',
         delete:'This removes the empty virtual line.'};
-      modal(titles[action],`<form id="wifi-form">
+      modal(settings?'VoWiFi line settings':titles[action],`<form id="wifi-form">
         <p><strong>${esc(line.name)}</strong> ${esc(line.label||'')}<br>${esc(wifiSourceLabel(line))}</p>
+        ${settings||action==='register'||action==='restart'?imsEquipmentField(line.equipment_type):''}
         <p class="muted">${hints[action]}</p>
         ${action==='register'?'<label><input name="services" type="checkbox" checked> Enable SMS, USSD, incoming call alerts and dial tests</label>':''}
         <p class="error" role="alert"></p><div class="modal-actions"><button type="button" data-close>Cancel</button>
-        <button class="primary">${titles[action]}</button></div></form>`);
+        <button class="primary">${settings&&action==='restart'?'Save and restart':titles[action]}</button></div></form>`);
       const form=$('#wifi-form');
+      const clear=form.elements.clear_equipment,input=form.elements.equipment_identity;
+      if(input){
+        const update=()=>{
+          input.disabled=Boolean(clear?.checked);
+          if(settings)form.querySelector('button.primary').disabled=!input.value&&!clear?.checked;
+        };
+        input.oninput=update;
+        if(clear)clear.onchange=update;
+        update();
+      }
       form.onsubmit=async event=>{
         event.preventDefault();event.stopPropagation();
         if(pending||stopped)return;
         pending=true;
         const submit=form.querySelector('button.primary');
         submit.disabled=true;
-        const body={action,id:line.id,generation:line.generation};
+        const body={action,id:line.id,generation:line.generation,...imsEquipmentInput(form)};
         if(action==='register')body.services=form.elements.services.checked;
         try{
           await api('vowifi-lines',{method:'POST',body:JSON.stringify(body)});
           if(form.isConnected)$('#modal').close();
           if(action==='restart')toast('Restart requested for '+line.name+'. Check IMS status for the result.');
+          if(action==='equipment')toast('Settings saved for '+line.name+'.');
           if(!stopped)await load();
         }catch(error){form.querySelector('.error').textContent=error.message;submit.disabled=false;}
         finally{pending=false;}
@@ -3584,12 +3625,16 @@ function setupAssignmentForm(form){
   const hint=form.querySelector('.field-hint'),goipHint=hint.textContent;
   const goipOptions=sim.innerHTML,freeLines=line.options.length>1;
   const wifi=new Option('VoWiFi line','vowifi');
+  hint.insertAdjacentHTML('beforebegin',imsEquipmentField());
+  const equipment=form.querySelector('[data-equipment]');
   line.add(wifi);
   wifi.disabled=!wifiManagement();
   const cards=cache.wifiChoices?.cards.filter(card=>card.identified&&cache.sims[card.id]?.assignment_available);
   if(!freeLines&&!wifi.disabled)line.value='vowifi';
   const update=()=>{
     const previous=sim.value,useWifi=line.value==='vowifi';
+    equipment.hidden=!useWifi;
+    form.elements.equipment_identity.disabled=!useWifi;
     if(useWifi){
       sim.replaceChildren(new Option('Select...',''));
       for(const card of cards||[])sim.add(new Option(wifiSourceLabel(card)+' · '+entityName('sims',card.id),card.id));
@@ -5109,7 +5154,7 @@ if(form.id==='traffic-filters'){
       await api('calls',{method:'POST',body:JSON.stringify({...data,duration_seconds:Number(data.duration_seconds)})});
       $('#modal').close();await load();toast('Dial request queued.');return;
     }if(form.id==='entity-form'&&route()==='bindings'&&data.line_id==='vowifi'){
-      await api('vowifi-lines',{method:'POST',body:JSON.stringify({action:'bind',sim_id:data.sim_id,services:true})});
+      await api('vowifi-lines',{method:'POST',body:JSON.stringify({action:'bind',sim_id:data.sim_id,services:true,...imsEquipmentInput(form)})});
       $('#modal').close();
       if(location.hash!=='#bindings')location.hash='#bindings';
       else await load();

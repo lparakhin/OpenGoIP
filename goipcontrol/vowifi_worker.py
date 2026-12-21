@@ -25,7 +25,7 @@ from .database import Connection, SchemaError, require_current_schema
 from .network_store import encoded, fingerprint
 from .settings import Settings
 from .vowifi import (append_events, bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, recovery_key,
-                     registration_card)
+                     load_equipment, registration_card)
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 from .vowifi_bank import BankTimeout
 from .vowifi_services import Store
@@ -72,7 +72,8 @@ def claim(db, kinds, *, readers=None):
         for kind in kinds:
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
-        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services,recovery_key,recovery_tries "
+        for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services,recovery_key,recovery_tries,"
+                              "equipment_ciphertext "
                               "FROM vowifi_lines WHERE state IN ('queued','waiting') "
                               "AND (recovery_at IS NULL OR recovery_at<=clock_timestamp()) "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
@@ -379,6 +380,7 @@ class Registration:
 
     def connect(self, profile, uicc, variant):
         trace = self.line['trace']
+        equipment = load_equipment(self.settings, self.line)
         uicc.prepare_eap()
         trace.dns(profile.host)
         with Access(profile.host, self.heartbeat, trace) as link:
@@ -386,7 +388,7 @@ class Registration:
             try:
                 while True:
                     trace.endpoint(link.remote[0])
-                    ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir,
+                    ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir, equipment=equipment,
                               responder_auth_mode=self.settings.ims_responder_auth_mode)
                     try:
                         packets = ike.connect(profile, uicc, self.stage, variant)
@@ -399,7 +401,7 @@ class Registration:
                         link.next_endpoint()
                 link.control = ike.control
                 self.stage('registering')
-                sip = Registrar(profile, uicc, packets, link, trace)
+                sip = Registrar(profile, uicc, packets, link, trace, equipment=equipment)
                 if self.line.get('services'):
                     sip.services = Services(sip, Store(self.settings, self.line))
                 sip.register()

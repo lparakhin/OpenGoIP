@@ -67,9 +67,24 @@ Both pages number the current assignments from 1. After **Disconnect**, the idle
 
 For API clients, send `{"action":"bind","sim_id":"<SIM ID>","services":true}` to `POST /api/v1/vowifi-lines` with an idempotency key and the CSRF token. Use the same key if you need to repeat the HTTP request. A successful response identifies the line. Check `GET /api/v1/vowifi-lines` for the IMS result. The legacy `assign` operation on a named line still requires a separate `register` request.
 
-If the worker reports **Failed**, check the specified stage. Check the slot connection, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. If the operator requires an equipment identity (IMEI or IMEISV), registration stops. A virtual line has no equipment identity.
+If the worker reports **Failed**, check the specified stage. Check the slot connection, reader identity, PIN state, DNS, operator entitlement and certificate trust as applicable. For Notify 41101, check the [equipment identity](#set-the-equipment-identity).
 
 If the result is **Unknown**, check **IMS Log**. A worker can [recover a previously registered line](#automatic-recovery-after-a-restart). If the line stays **Unknown**, check the status of the operator session before you select **Restart**.
+
+## Set the equipment identity
+
+1. Select **VoWiFi lines → Open → Settings**. Check the SIM and source. You can also enter the number when you assign a SIM, register or restart a line.
+2. Enter the IMEI (15 digits) or IMEISV (16 digits) for this equipment. Use digits only. OpenGoIP does not read the number from a SIM or a GoIP port.
+3. Select **Save settings** on a stopped or pending line. A pending request keeps its place. On a stopped line, select **Register** when ready. On an active line, **Save and restart** interrupts the session and requests a new registration.
+4. To keep the saved number on restart, leave the input empty. To clear it, select **Remove saved IMEI** or **Remove saved IMEISV**. Release of the SIM clears the number.
+
+The portal shows only the saved type. The number is encrypted with the gateway credential key and bound to the line ID. Protect the key when you back up or restore the database. Upgrades leave the number unset for existing lines.
+
+The ePDG can request the number in IKE_AUTH. The log shows the requested type and the EAP step. The worker waits for the SIM and the EAP Challenge MAC check to authenticate the network. With the default interop mode, this can occur before the final ePDG AUTH. If the number is missing at this point, set it and start a new registration. A terminal EAP Failure ends that exchange without a device identity response. An authenticated ePDG can also request the number after tunnel setup.
+
+With a configured number, the registrar includes a derived IMEI instance ID in the SIP Contact for REGISTER and the registration event subscription. This applies even when the ePDG does not request the number. The IMS log omits the digits and the instance ID.
+
+The HTTPS administrator API accepts a write-only `equipment_identity` on `bind`, `register` and `restart`. Use `action=equipment` with `id`, `generation` and `equipment_identity` to update a stopped or pending line. Send an empty string to clear the value. Read `equipment_type` in the list or details.
 
 ## Inspect and restart one line
 
@@ -304,13 +319,13 @@ Without a saved preference, the native worker uses the Step18 Auto order. The fi
 | 8 | `legacyNoCert` | 0 | WLAN | ims | No |
 | 9 | `legacy` | 0 | WLAN | ims | Yes |
 
-Auto examines only the first protected IKE_AUTH response on each new IKE SA. The worker checks integrity and assembles all fragments before it makes a decision.
+Auto examines the first protected IKE_AUTH response on each new IKE SA. The worker checks integrity and assembles all fragments before it makes a decision.
 
 1. If the first error Notify is 7 or 24, Auto selects the next profile. The Notify can contain an SPI or other data. Status notifications do not change the order of errors.
-2. A valid EAP Failure before the first challenge also rejects the profile. This includes a Failure with Notify 9000 or 9001. Other error notifications without a terminal Failure stop selection.
+2. A valid EAP Failure also rejects the profile in the first response or immediately after an EAP Identity exchange before a challenge. This includes a Failure with Notify 9000 or 9001. Notify 41101 alone does not reject a profile. Other error notifications without a terminal Failure stop selection.
 3. If the decrypted response contains no payloads, Auto selects the next profile. A timeout or an incomplete response stops selection.
 
-The worker verifies any supplied responder authentication before a profile change. A certificate error or a failed integrity check stops selection. The worker cannot change profiles after it starts the EAP dialogue.
+The worker verifies any supplied responder authentication before a profile change. A certificate error or a failed integrity check stops selection. The worker cannot change profiles once it starts to process an AKA challenge.
 
 Each profile uses a new IKE SA and UDP socket. The worker can try each profile once within the same 120-second registration limit. It retains the SIM reservation.
 

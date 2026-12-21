@@ -21,6 +21,7 @@ from cryptography.x509.verification import Criticality, ExtensionPolicy, PolicyB
 from . import ProtocolError, require
 from .diagnostics import Trace, notify_label
 from .eap import Peer, expand
+from .equipment import DEVICE_IDENTITY, TYPES, requested_type
 from .esp import Esp, Packets, cbc
 from .initial_auth import AUTO, ResponderAuthMode
 from .key_exchange import GROUPS, KeyExchange
@@ -187,7 +188,7 @@ class FatalIkeAuth(ProtocolError):
 
 
 class ProfileRejected(FatalIkeAuth):
-    """An explicit rejection of request 1 before any EAP exchange."""
+    """An explicit profile rejection before the first AKA challenge."""
 
 
 class PeerDelete(ProtocolError):
@@ -219,7 +220,7 @@ def check_init_hint(items, decoded):
     # RFC 7296 sections 1.2, 3.10 and 3.12. Vendor IDs and status
     # notifications can accompany the hint. Never retry a mixed result.
     actions = [(code, data, body[1]) for (code, data), body in zip(decoded, items[NOTIFY])
-               if code < 16384 or code in (COOKIE, 41041, 41101)]
+               if code < 16384 or code in (COOKIE, 41041, DEVICE_IDENTITY)]
     require(len(actions) == 1 and all(kind in (NOTIFY, VENDOR_ID) or kind > SKF for kind in items),
             'Conflicting IKE_SA_INIT response. Check the payload types and notifications.')
     code, data, spi_size = actions[0]
@@ -231,7 +232,7 @@ def check_init_hint(items, decoded):
         require(1 <= len(data) <= 64, 'Invalid IKE_SA_INIT cookie length.')
 
 
-def notices(items, trace, stage, *, initial=False, challenge=False):
+def notices(items, trace, stage, *, initial=False, challenge=False, identity_id=None):
     # Preserve all Notify codes in a reply even if the first one ends the exchange.
     decoded = []
     for body in items.get(NOTIFY, []):
@@ -248,19 +249,25 @@ def notices(items, trace, stage, *, initial=False, challenge=False):
         return decoded
     if initial:
         check_initial_reply(items, decoded, trace)
+    if identity_id is not None and EAP in items:
+        raw = one(items, EAP)
+        if len(raw) == 4 and raw[0] == 4 and raw[2:] == b'\x00\x04':
+            trace.eap(4)
+            require(raw[1] == identity_id, 'Unexpected EAP Failure identifier.')
+            trace.event('identity_rejected')
+            raise ProfileRejected('The ePDG returned EAP Failure after Identity and before the AKA challenge.')
     if challenge and any(code == 24 for code, _ in decoded):
         trace.event('challenge_rejected')
     fatal_auth = stage == 'IKE_AUTH' and any(code in (1, 7, 24) for code, _ in decoded)
     for kind, _ in decoded:
-        if kind < 16384 or kind in (41041, 41101):
+        if kind < 16384 or kind == 41041:
             # A terminating Notify prevents exchange() from reaching the normal EAP trace.
             # Record an accompanying result without accepting it or changing error precedence.
             if stage == 'IKE_AUTH' and len(items.get(EAP, ())) == 1:
                 raw = items[EAP][0]
                 if len(raw) == 4 and raw[2:] == b'\0\4' and raw[0] in (3, 4):
                     trace.eap(raw[0])
-            reason = {41101: 'The operator requires a device identity. Virtual lines cannot supply it.',
-                      41041: 'The operator requested a delay before another connection.',
+            reason = {41041: 'The operator requested a delay before another connection.',
                       11001: 'The ePDG reports an access type restriction for this subscriber.',
                       7: 'The ePDG reported a message format or policy error. Notify 7 does not identify a field.',
                       24: ('The ePDG rejected authentication after the EAP Challenge response.'
@@ -269,6 +276,18 @@ def notices(items, trace, stage, *, initial=False, challenge=False):
             error = FatalIkeAuth if fatal_auth else ProtocolError
             raise error(f'{reason} {stage} {notify_label(kind)}.')
     return decoded
+
+
+def equipment_request(items, decoded, trace, stage):
+    requests = [(body[1], data) for (code, data), body in zip(decoded, items.get(NOTIFY, ()))
+                if code == DEVICE_IDENTITY]
+    if not requests:
+        return None
+    # TS 24.302 table 8.2.9.2-1. Ignore the protocol ID when SPI size is zero.
+    require(len(requests) == 1 and requests[0][0] == 0, 'Invalid device identity request (Notify 41101).')
+    kind = requested_type(requests[0][1])
+    trace.equipment(stage, kind)
+    return kind
 
 
 def split(data, *lengths):
@@ -508,9 +527,11 @@ class RetiringIke:
 
 
 class Ike:
-    def __init__(self, link, trace=None, *, ca_dir=None,
+    def __init__(self, link, trace=None, *, ca_dir=None, equipment=None,
                  responder_auth_mode=ResponderAuthMode.INTEROP_DEFERRED_EAP_MSK):
         self.trace = trace or Trace()
+        self.equipment = equipment
+        self.pending_identity = None
         self.ca_dir = ca_dir
         self.responder_auth_mode = ResponderAuthMode(responder_auth_mode)
         self.link = link
@@ -603,11 +624,11 @@ class Ike:
             self.trace.event('changed_idr')
             raise ProtocolError('The ePDG changed its responder identity during IKE_AUTH.')
 
-    def exchange(self, items, *, profile=None, challenge=False):
+    def exchange(self, items, *, profile=None, challenge=False, identity_reply=None):
         mid = self.outgoing
         self.outgoing += 1
         request = self.keys.protect(0, IKE_AUTH, 8, mid, items)
-        self.trace.auth(mid, payloads=[kind for kind, _ in items] if mid == 1 else ())
+        self.trace.auth(mid, payloads=[kind for kind, _ in items] if mid == 1 or len(items) > 1 else ())
         sent = monotonic_ns()
         reply = self.link.request(request)
         fragments = {}
@@ -623,7 +644,18 @@ class Ike:
                 if challenge:
                     self.trace.peer_timing(mid, monotonic_ns() - sent)
                 try:
-                    notices(items, self.trace, 'IKE_AUTH', initial=mid == 1, challenge=challenge)
+                    if identity_reply is not None:
+                        self.check_responder_id(items, identity_reply[0])
+                    decoded = notices(items, self.trace, 'IKE_AUTH', initial=mid == 1, challenge=challenge,
+                                      identity_id=identity_reply[1] if identity_reply is not None else None)
+                    if EAP in items and (raw := one(items, EAP)):
+                        self.trace.eap(raw[0], *raw[4:6])
+                    requested = equipment_request(items, decoded, self.trace, 'IKE_AUTH')
+                    if requested is not None:
+                        require(EAP in items and one(items, EAP)[:1] == b'\x01',
+                                'Expected an EAP Request with the device identity request.')
+                        require(self.pending_identity in (None, requested), 'The requested device identity changed.')
+                        self.pending_identity = requested
                 except FatalIkeAuth as error:
                     try:
                         if isinstance(error, ProfileRejected) and AUTH in items:
@@ -638,12 +670,11 @@ class Ike:
                     if mid == 1:
                         self.trace.event('auto_stop')
                     raise
-                if EAP in items and (raw := one(items, EAP)):
-                    self.trace.eap(raw[0], *raw[4:6])
                 return items
             reply = self.link.response(request)
 
     def connect(self, profile, card, stage, variant=AUTO[0]):
+        self.pending_identity = None
         self.initialize()
         incoming = randbelow(2**32-256)+256
         request = initial_request(profile, incoming, variant)
@@ -652,10 +683,13 @@ class Ike:
         received = monotonic_ns()
         responder = one(reply, IDR)
         signed = self.initial_responder(reply, profile, responder)
-        stage('aka')
+        identity_only = True
         peer = Peer(profile, card, self.trace, initial_identity=identity[4:], wlan=variant.wlan)
         for _ in range(12):
             request = one(reply, EAP)
+            if identity_only and not (request[4:5] == b'\x01' or request[4:6] in (b'\x17\x05', b'\x32\x05')):
+                identity_only = False
+                stage('aka')
             answer = peer.respond(request)
             if answer is None:
                 require(peer.msk, 'Missing EAP key after EAP Success.')
@@ -663,9 +697,21 @@ class Ike:
                 break
             self.trace.eap(answer[0], *answer[4:6])
             challenge = peer.msk is not None and answer[5:6] == b'\x01'
+            outgoing = [(EAP, answer)]
+            if self.pending_identity is not None:
+                # Only a verified Challenge (including AT_MAC) authenticates the network.
+                # Identity, KDF selection and synchronization failure cannot release the digits.
+                if peer.msk is None:
+                    self.trace.event('identity_deferred')
+                else:
+                    require(self.equipment, f'The ePDG requested {TYPES[self.pending_identity]}. '
+                            'Set the equipment identity in VoWiFi line settings.')
+                    outgoing.append(self.identity_response('IKE_AUTH'))
+                    self.pending_identity = None
             if challenge:
                 self.trace.challenge_ready(monotonic_ns() - received)
-            reply = self.exchange([(EAP, answer)], challenge=challenge)
+            reply = self.exchange(outgoing, challenge=challenge, profile=profile,
+                                  identity_reply=(responder, answer[1]) if identity_only else None)
             received = monotonic_ns()
             self.check_responder_id(reply, responder)
         else:
@@ -794,6 +840,11 @@ class Ike:
             return [], False
         return [(DELETE, pack('!BBH', 3, 4, len(removed)) + b''.join(n.to_bytes(4) for n in removed))], close
 
+    def identity_response(self, stage):
+        # TS 24.302 section 7.2.6 selects the available identity (IMEISV in preference to IMEI).
+        self.trace.equipment(stage, self.equipment.kind, response=True)
+        return notify(DEVICE_IDENTITY, self.equipment.notification_data())
+
     def control(self, data):
         self.expire_old()
         try:
@@ -828,9 +879,17 @@ class Ike:
             if replacement is None:
                 self.trace.notify('CREATE_CHILD_SA', int.from_bytes(reply[0][1][2:4]))
         else:
-            notices(items, self.trace, 'INFORMATIONAL')
+            decoded = notices(items, self.trace, 'INFORMATIONAL')
             if DELETE in items:
                 reply, close = self.deletion(one(items, DELETE))
+            else:
+                try:
+                    requested = equipment_request(items, decoded, self.trace, 'INFORMATIONAL')
+                except ProtocolError:
+                    reply = [notify(7)]
+                else:
+                    if requested and self.equipment:
+                        reply = [self.identity_response('INFORMATIONAL')]
 
         answer = self.keys.protect(self.side, exchange, RESPONSE | sender_flags(self.side), mid, reply)
         self.link.send_ike(answer)

@@ -307,8 +307,9 @@ class Transaction:
 
 
 class Registrar:
-    def __init__(self, profile, card, packets, link, trace=None):
+    def __init__(self, profile, card, packets, link, trace=None, *, equipment=None):
         self.trace = trace or Trace()
+        self.instance = equipment.contact_parameter() if equipment else ''
         self.profile, self.card = profile, card
         self.packets, self.link = packets, link
         self.security = Security()
@@ -371,7 +372,8 @@ class Registrar:
         headers = [f'REGISTER sip:{p.domain} SIP/2.0',
                    f'Via: SIP/2.0/UDP {endpoint};branch={self.branch};rport',
                    f'From: <{p.impu}>;tag={self.tag}', f'To: <{p.impu}>', f'Call-ID: {self.call}',
-                   f'CSeq: {self.sequence} REGISTER', f'Contact: <sip:{endpoint}>{capabilities}', f'Expires: {expires}',
+                   f'CSeq: {self.sequence} REGISTER', f'Contact: <sip:{endpoint}>{self.instance}{capabilities}',
+                   f'Expires: {expires}',
                    'Max-Forwards: 70', 'User-Agent: OpenGoIP', 'P-Access-Network-Info: IEEE-802.11',
                    'Authorization: ' + auth, 'Security-Client: ' + s.offer,
                    'Supported: path, gruu', 'Require: sec-agree', 'Proxy-Require: sec-agree']
@@ -629,7 +631,7 @@ class Registrar:
         branch = 'z9hG4bK' + token_hex(8)
         headers = [f'SUBSCRIBE {identity} SIP/2.0', f'Via: SIP/2.0/UDP {endpoint};branch={branch};rport',
                    f'From: <{identity}>;tag={self.event_tag}', f'To: <{identity}>', 'Call-ID: ' + self.events,
-                   'CSeq: 1 SUBSCRIBE', 'Max-Forwards: 70', f'Contact: <sip:{endpoint}>',
+                   'CSeq: 1 SUBSCRIBE', 'Max-Forwards: 70', f'Contact: <sip:{endpoint}>{self.instance}',
                    'Event: reg', 'Accept: application/reginfo+xml', f'Expires: {REG_EVENT_EXPIRES}',
                    'P-Access-Network-Info: IEEE-802.11', 'Security-Verify: ' + self.security.verify,
                    'Require: sec-agree', 'Proxy-Require: sec-agree', 'User-Agent: OpenGoIP']

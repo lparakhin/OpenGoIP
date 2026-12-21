@@ -215,7 +215,7 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             if method == 'GET':
                 return response(vowifi.read(db, user))
             if method == 'POST':
-                return response(vowifi.write(db, user, body, request.headers.get('idempotency-key')))
+                return response(vowifi.write(db, settings, user, body, request.headers.get('idempotency-key')))
             raise APIError(405, 'Use GET or POST for VoWiFi lines.')
         if integration_api.handles(path):
             tls(request)
