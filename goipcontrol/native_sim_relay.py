@@ -1,4 +1,4 @@
-"""Carry an admitted SIM assignment over two authenticated TCP sessions."""
+"""Carry an admitted SIM assignment over two authenticated Remote SIM sessions."""
 
 import asyncio
 from collections import deque
@@ -31,6 +31,7 @@ BANK_SLOT_IDLE_TIMEOUT = 'bank_slot_idle_timeout'
 ASSIGNMENT_RECONNECT = 'sim_assignment_reconnect'
 TCP_ESTABLISHED = b'\x01'
 BANK_TCP_IDLE_SECONDS = 35
+UDP_IDLE_SECONDS = 61
 BANK_RESPONSE_SILENCE_SECONDS = 35
 BANK_RESET_REPEAT_GAP_SECONDS = 5
 GET_RESPONSE_REPEAT_GAP_SECONDS = 2
@@ -64,7 +65,7 @@ KEEPALIVE_QUEUE_LIMIT = 512
 ROUTE_DISCOVERY = (*wire.REGISTER, 10, *wire.BANK_TEXT_LENGTHS)
 LIVE_PAIR = (
     "SELECT b.id,b.generation,b.desired_state,b.created_at::timestamptz AS requested_at,s.id AS sim_id,s.slot_id,s.iccid,s.imsi,"
-    "m.wire_id AS line_wire,m.generation AS line_generation,m.tcp_connection_id AS line_session,"
+    "m.wire_id AS line_wire,m.generation AS line_generation,m.line_session_id AS line_session,"
     "n.wire_id AS bank_wire,n.generation AS bank_generation,"
     "ns.connection_id AS bank_session,ns.iccid AS bank_iccid,ns.imsi AS bank_imsi,"
     "b.line_id,d.capacity,d.firmware,m.data_format "
@@ -73,19 +74,19 @@ LIVE_PAIR = (
     "LEFT JOIN sim_sources src ON src.id=s.source_id "
     "JOIN slots p ON p.id=s.slot_id JOIN devices bank ON bank.id=p.device_id AND bank.enabled=1 "
     "LEFT JOIN device_profiles gp ON gp.id=d.profile_id LEFT JOIN device_profiles bp ON bp.id=bank.profile_id "
-    f"JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TCP} "
+    f"JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TRANSPORT} "
     f"{native_simbank.LIVE_SLOT_JOINS}"
     "WHERE b.desired_state='bound' AND ns.connection_id IS NOT NULL "
     "AND (s.source_id IS NULL OR (src.enabled=1 AND src.kind='dbl_sim_bank' AND src.device_id=bank.id)) "
     "AND gp.evidence_kind IS DISTINCT FROM 'synthetic' AND bp.evidence_kind IS DISTINCT FROM 'synthetic' "
     "AND d.group_id IS NOT DISTINCT FROM bank.group_id AND d.group_id IS NOT DISTINCT FROM s.group_id "
-    "AND m.tcp_connection_id IS NOT NULL "
+    "AND m.line_session_id IS NOT NULL "
 )
 GHSFVT_SOFTSIM = (f"({jobs.ghsfvt_softsim_ready('m')} AND "
                   f'({jobs.SOFTSIM_BENCH_REQUEST} OR NOT {jobs.SOFTSIM_HARDWARE}))')
 LIVE_SOFTSIM = (
     'SELECT b.id,b.generation,b.line_id,b.sim_id,p.revision,p.credential_version,p.mnc_length,'
-    'm.wire_id AS line_wire,m.generation AS line_generation,m.tcp_connection_id AS line_session,m.data_format,d.firmware,'
+    'm.wire_id AS line_wire,m.generation AS line_generation,m.line_session_id AS line_session,m.data_format,d.firmware,'
     f"{jobs.ghsfvt_softsim_ready('m')} AS ghsfvt,"
     f'{GHSFVT_SOFTSIM} AS bench '
     'FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
@@ -93,9 +94,9 @@ LIVE_SOFTSIM = (
     'JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND s.group_id IS NOT DISTINCT FROM d.group_id '
     'JOIN sim_sources src ON src.id=s.source_id AND src.enabled=1 '
     'JOIN softsim_profiles p ON p.sim_id=s.id AND p.source_id=src.id AND p.enabled AND p.removed_at IS NULL '
-    f'JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TCP} '
+    f'JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TRANSPORT} '
     "WHERE b.desired_state='bound' AND f.evidence_kind IS DISTINCT FROM 'synthetic' "
-    "AND m.tcp_connection_id IS NOT NULL "
+    "AND m.line_session_id IS NOT NULL "
 )
 
 
@@ -126,6 +127,10 @@ class Session:
     vowifi: object | None = field(default=None, repr=False)
     idle_binding: tuple[str, int] | None = None
     discovery_task: asyncio.Task | None = field(default=None, repr=False)
+
+    @property
+    def bank_idle_seconds(self):
+        return BANK_TCP_IDLE_SECONDS if self.mode in TCP_MODES else UDP_IDLE_SECONDS
 
     def write(self, data):
         self.writer.write(data)
@@ -159,6 +164,11 @@ class Session:
         if self.writer.is_closing() or self.writer.transport.get_write_buffer_size() >= BUFFER_LIMIT:
             self.writer.close()
             return False
+        if self.mode in ('udp', 'udp_rc4'):
+            # No length prefix. The receiver decodes exactly one frame per datagram.
+            for frame in frames:
+                self.write(wire.encode_transport(frame, self.mode, self.cipher))
+            return True
         if self.mode == 'tcp_rc4':
             frames = tuple(wire.encode_transport(frame, self.mode, self.cipher) for frame in frames)
         elif any(len(frame) > wire.LEGACY_TCP_MAX_FRAME for frame in frames):
@@ -279,7 +289,7 @@ def interrupted_exchange(db, pair, *, reuse_bank=False):
     if prior and jobs.snapshot_matches(db, prior['id']):
         if prior['refresh_bank'] and not reuse_bank:
             return prior
-        jobs.change_status(db, prior['id'], 'queued', 'Starting SIM negotiation on a new authenticated TCP session')
+        jobs.change_status(db, prior['id'], 'queued', 'Starting SIM negotiation on a new authenticated Remote SIM session')
         return {'id': prior['id'], 'status': 'queued', 'reuse_bank': prior['refresh_bank']}
 
 
@@ -291,7 +301,7 @@ def observe_gateway(db, line_id, iccid, imsi):
         'WHERE p.sim_id=other.id))) AS unique_imsi FROM native_sim_routes r '
         'JOIN bindings b ON b.id=r.binding_id AND b.generation=r.generation '
         'JOIN lines l ON l.id=b.line_id JOIN remote_sim_credentials m ON m.device_id=l.device_id AND m.ordinal=l.ordinal '
-        'AND m.role=2 AND m.tcp_connection_id=r.line_session '
+        'AND m.role=2 AND m.line_session_id=r.line_session '
         'JOIN sims s ON s.id=b.sim_id AND s.slot_id IS NOT DISTINCT FROM r.slot_id AND s.enabled=1 '
         'JOIN job_attempts a ON a.id=r.attempt_id '
         'JOIN jobs j ON j.id=r.job_id AND j.status=a.phase '
@@ -303,7 +313,7 @@ def observe_gateway(db, line_id, iccid, imsi):
     ).fetchone()
     if link and matches_card(link, iccid, imsi) and (iccid == link['iccid'] or link['unique_imsi']):
         if link['bank_session'] is not None:
-            pair = db.execute(LIVE_PAIR + 'AND b.id=? AND m.tcp_connection_id=? AND ns.connection_id=?',
+            pair = db.execute(LIVE_PAIR + 'AND b.id=? AND m.line_session_id=? AND ns.connection_id=?',
                               (link['binding_id'], link['line_session'], link['bank_session'])).fetchone()
             if not pair or not slot_matches(pair):
                 return
@@ -315,7 +325,7 @@ class NativeRelay:
     def __init__(self, settings, *, connect=Connection):
         self.settings = settings
         self.connect = connect
-        self.worker = 'sim-tcp-' + uid()
+        self.worker = 'sim-native-' + uid()
         self.queue = jobs.JobQueue(settings, connect=connect)
         self.sessions = {}
         self.routes = {}
@@ -328,6 +338,12 @@ class NativeRelay:
         async with self.lock:
             previous = self.sessions.get(key)
             if previous is not None:
+                # The TCP and UDP handlers can resume in the opposite order
+                # after their serialized database transactions complete.
+                if (previous.registered_at and session.registered_at
+                        and previous.registered_at > session.registered_at):
+                    session.writer.close()
+                    return
                 if previous.vowifi is not None:
                     previous.vowifi.interrupt()
                 previous.writer.close()
@@ -391,8 +407,8 @@ class NativeRelay:
 
     def close_line_session(self, session, peer, reason):
         with self.connect(self.settings) as db, db.write_transaction():
-            closed = db.execute('UPDATE remote_sim_credentials SET tcp_connection_id=NULL '
-                                'WHERE generation=? AND tcp_connection_id=? RETURNING generation',
+            closed = db.execute('UPDATE remote_sim_credentials SET tcp_connection_id=NULL,udp_session_id=NULL '
+                                'WHERE generation=? AND line_session_id=? RETURNING generation',
                                 (session.generation, session.connection_id)).fetchone()
             if closed:
                 device_connections.write(db, 'sim', session.mode, 'closed', peer, session.device_id, session.ordinal,
@@ -486,7 +502,7 @@ class NativeRelay:
                 'JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2 '
                 "WHERE b.desired_state='bound' AND b.generation=r.generation AND r.closed_at IS NULL "
                 'AND r.binding_id=? AND r.generation=? AND r.line_session=? AND r.bank_session=? '
-                'AND c.generation=? AND c.tcp_connection_id=r.line_session',
+                'AND c.generation=? AND c.line_session_id=r.line_session',
                 (route.binding_id, route.generation, route.line.connection_id, route.bank.connection_id, route.line.generation),
             ).fetchone()
             if route.startup is not None:
@@ -651,7 +667,7 @@ class NativeRelay:
                 continue
             # A quiet TCP socket can outlive the peer. Use fresh slot traffic
             # before starting negotiation or restarting the gateway modem.
-            if bank and monotonic() - bank.last_received_at >= BANK_TCP_IDLE_SECONDS:
+            if bank and monotonic() - bank.last_received_at >= bank.bank_idle_seconds:
                 continue
             if line.connection_id in self.routes or (bank and bank.connection_id in self.routes):
                 continue
@@ -796,7 +812,7 @@ class NativeRelay:
                     route = None
                 elif route.bank and session is route.line and frame.command == 3:
                     if (self.live_physical_route(route, session) and not route.bank.bank_update
-                            and monotonic() - route.bank.last_received_at < BANK_TCP_IDLE_SECONDS):
+                            and monotonic() - route.bank.last_received_at < route.bank.bank_idle_seconds):
                         await self.binding_ready(session)
                     return
             if not route:
@@ -1227,7 +1243,7 @@ class NativeRelay:
                 "JOIN device_profiles f ON f.id=p.profile_id "
                 "JOIN lines l ON l.id=b.line_id "
                 "LEFT JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2 "
-                "AND c.tcp_connection_id=r.line_session "
+                "AND c.line_session_id=r.line_session "
                 "WHERE j.kind='sim.unbind' AND j.status IN ('waiting_adapter','queued') "
                 "AND (j.payload::jsonb->>'generation')=b.generation::text ORDER BY j._row_order LIMIT 32",
             ).fetchall()
@@ -1258,7 +1274,7 @@ class NativeRelay:
 
     def close_previous_sessions(self):
         with self.connect(self.settings) as db, db.write_transaction():
-            db.execute('UPDATE remote_sim_credentials SET tcp_connection_id=NULL WHERE tcp_connection_id IS NOT NULL')
+            db.execute('UPDATE remote_sim_credentials SET tcp_connection_id=NULL,udp_session_id=NULL WHERE line_session_id IS NOT NULL')
             # The old process cannot report EOF after a service stop. Record
             # when the new listener clears its state, not a guessed peer reset.
             previous = db.execute(
@@ -1277,7 +1293,7 @@ class NativeRelay:
         with self.connect(self.settings) as db, db.raw.transaction():
             db.execute("SET LOCAL statement_timeout='2s'")
             return {row['generation']: row['connection_id'] for row in db.execute(
-                'SELECT c.generation,COALESCE(c.tcp_connection_id,n.connection_id) AS connection_id FROM ('
+                'SELECT c.generation,COALESCE(c.line_session_id,n.connection_id) AS connection_id FROM ('
                 + remote_sim_registration.ENABLED_ENDPOINTS + 'AND c.generation=ANY(?)'
                 ') c LEFT JOIN simbank_native_slots n USING (generation)', (generations,),
             )}
@@ -1295,6 +1311,9 @@ class NativeRelay:
 
     def expire_tcp_socket(self, session):
         if session.writer.is_closing():
+            return
+        if session.mode not in TCP_MODES:
+            session.writer.close()
             return
         self.observe_pending_delivery(session)
         conn = session.writer.get_extra_info('socket')
@@ -1322,11 +1341,11 @@ class NativeRelay:
                     enrolled = await asyncio.to_thread(self.enrolled_endpoints, list(sessions))
                 except DatabaseError:
                     if enrollment_available:
-                        LOG.warning('Remote SIM TCP enrollment check failed; authenticated A1 replies continue')
+                        LOG.warning('Remote SIM enrollment check failed; authenticated A1 replies continue')
                     enrollment_available = False
                 else:
                     if not enrollment_available:
-                        LOG.info('Remote SIM TCP enrollment checks resumed')
+                        LOG.info('Remote SIM enrollment checks resumed')
                     enrollment_available = True
                     for generation, session in sessions.items():
                         if self.sessions.get((session.role, session.wire_id)) is not session:
@@ -1354,7 +1373,7 @@ class NativeRelay:
                 updated = db.execute(
                     'UPDATE remote_sim_credentials c SET last_seen=GREATEST(last_seen,?),'
                     'last_command=CASE WHEN last_seen IS NULL OR last_seen<=? THEN 1 ELSE last_command END '
-                    'WHERE c.generation=? AND (c.tcp_connection_id=? OR EXISTS (SELECT 1 FROM simbank_native_slots n '
+                    'WHERE c.generation=? AND (c.line_session_id=? OR EXISTS (SELECT 1 FROM simbank_native_slots n '
                     'WHERE n.generation=c.generation AND n.connection_id=?)) RETURNING generation',
                     (at, at, session.generation, session.connection_id, session.connection_id),
                 ).fetchone()

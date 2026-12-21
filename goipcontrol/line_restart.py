@@ -11,7 +11,7 @@ from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
 
-from . import device_restart, gateway_registration, jobs, remote_sim_registration
+from . import device_restart, gateway_registration, jobs
 from .network_store import fingerprint
 
 
@@ -38,9 +38,9 @@ def endpoint(db, target_id, *, whole=False):
         f"WHERE {target}=? AND d.kind='gateway' AND l.ordinal BETWEEN 1 AND d.capacity "
         "AND c.role=2 AND c.module_peer_port IS NOT NULL AND "
         "c.last_seen>clock_timestamp()-interval '60 seconds' "
-        "AND (c.transport IN ('udp','udp_rc4') OR c.tcp_connection_id IS NOT NULL) "
+        "AND c.line_session_id IS NOT NULL "
         'AND device_source_allowed(c.device_id,c.source_ip,host(c.module_peer_ip)) '
-        'ORDER BY (c.tcp_connection_id IS NULL),l.ordinal LIMIT 1', (target_id,),
+        'ORDER BY l.ordinal LIMIT 1', (target_id,),
     ).fetchone()
     if remote:
         return 'sim_native', remote
@@ -63,7 +63,7 @@ def endpoint(db, target_id, *, whole=False):
 def destination(entry):
     return fingerprint([entry['generation'], entry['wire_id'], entry['host'], entry['port'], entry['line_wire'],
                         entry['model'], entry['firmware'], entry['profile_id'],
-                        entry.get('transport'), entry.get('tcp_connection_id')])
+                        entry.get('transport'), entry.get('line_session_id')])
 
 
 def queue_restart(db, actor, target_id, *, whole):
@@ -149,16 +149,13 @@ def prepare(db, lease, key):
             else:
                 packet = (wire.machine_restart(entry['wire_id']) if whole else
                           wire.ControlFrame(entry['wire_id'], wire.MODULE_RESTART).encode())
-                if entry['transport'].startswith('udp'):
-                    _, cipher = remote_sim_registration.decrypt(key, entry)
-                    packet = wire.encode_transport(packet, entry['transport'], cipher)
         except (ValueError, InvalidTag):
             finish(db, lease.attempt_id, lease.job_id, 'failed', 'Check the device credentials. No restart was sent.')
             return None
         if not jobs.start_attempt(db, lease):
             return None
         path = 'Remote SIM' if mode == 'sim_native' else 'SMS Server'
-        if whole and entry.get('tcp_connection_id'):
+        if whole and mode == 'sim_native' and entry['transport'].startswith('tcp'):
             previous = device_restart.connections(db, plan['target_id'])
             db.execute('UPDATE line_restarts SET previous_connections=? WHERE job_id=?',
                        (list(previous.values()), lease.job_id))
@@ -230,10 +227,10 @@ def not_sent(relay, lease, reason):
         finish(db, lease.attempt_id, lease.job_id, 'failed', reason)
 
 
-def send_tcp(relay, entry, packet):
+def send_remote(relay, entry, packet):
     session = relay.sessions.get((entry['role'], entry['wire_id']))
     if (not session or session.generation != entry['generation']
-            or session.connection_id != entry['tcp_connection_id']):
+            or session.connection_id != entry['line_session_id']):
         return CHANGED
     sessions = (session,)
     if entry['whole_device']:
@@ -247,8 +244,7 @@ def send_tcp(relay, entry, packet):
     return None if session.send(packet) else CHANGED
 
 
-async def remote_worker(relay, key, listeners):
-    datagrams = {listener.mode: listener for listener in listeners}
+async def remote_worker(relay, key):
     while True:
         await asyncio.sleep(1)
         try:
@@ -256,10 +252,7 @@ async def remote_worker(relay, key, listeners):
             if not prepared:
                 continue
             lease, entry, packet = prepared
-            if entry['transport'] in datagrams:
-                datagrams[entry['transport']].transport.sendto(packet, (entry['host'], entry['port']))
-                continue
-            if reason := send_tcp(relay, entry, packet):
+            if reason := send_remote(relay, entry, packet):
                 await asyncio.to_thread(not_sent, relay, lease, reason)
         except Exception as error:
             LOG.error('Restart worker failed (%s)', type(error).__name__)

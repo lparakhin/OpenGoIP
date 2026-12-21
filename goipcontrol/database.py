@@ -106,6 +106,7 @@ MIGRATIONS = (
     Migration(85, '085_slot_read_recovery.sql'),
     Migration(86, '086_pdp_wait_for_attach.sql'),
     Migration(87, '087_module_logout.sql'),
+    Migration(88, '088_remote_sim_udp.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

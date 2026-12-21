@@ -2,6 +2,24 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Detect the Remote SIM transport on gateways and banks
+
+SIM-01 through SIM-07, INV-01, UI-02 and COMP-P0-03/04. Scheduler 1.21 opens separate TCP and UDP listeners. It uses the authenticated peer for each module and bank slot. See `0805e58d_svr_create.c`, `08059057_handle_keep_alive.c`, `0805d891_client_create.c` and `0805af3e_handle_msg.c` in the [Scheduler functions](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/). The [SMBT32 settings](../../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/include/smb_setting.html) and the [GoIP firmware](../../research/firmware_analysis/results/g1_smb_module/annotated/0000d36c_FUN_0000d36c.c) provide the equipment references.
+
+- [Device setup](../../portal/app.js) uses one editable password field for each device credential. A blank field preserves the saved value. The portal does not submit a revealed value until the operator edits it. The server keeps the credential generation when the settings do not change. The device and server passwords must match.
+- [Migration 088](../../goipcontrol/migrations/088_remote_sim_udp.sql) gives each gateway line one active session identifier across TCP and UDP. A disconnected native slot no longer supplies an identity on the basis of an old UDP registration. The [listener](../../goipcontrol/remote_sim_listener.py) records the authenticated transport. A configured Encryption Key requires encrypted frames on either transport. A card command alone cannot change the peer.
+- The [relay](../../goipcontrol/native_sim_relay.py) keeps UDP peers separate by role and wire ID. It sends one frame per datagram. It accepts bank startup evidence before A1 and requires registration for a live route. It expires an idle UDP session after 61 seconds. A timeout does not cause an automatic retry of an APDU. [Operator procedure](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
+
+Local verification used Python 3.12, PostgreSQL 17, loopback peers and Chromium.
+
+- `python tools/check_dev.py`, `python tools/build_openapi.py --check`, `bash -n deploy/native/remote-sim-report` and `uv build --offline --wheel` passed. The wheel contains migration 088.
+- `PYTHONPATH=tests_postgres:tests:. python -m unittest test_remote_sim_registration test_gateway_registration test_slot_restart test_line_restart` and targeted reruns passed. Tests covered upgrade from schema 87, password rotation, rejection of plaintext for an encrypted device, two slots at the same address, a port change, mixed transports, duplicate card data, reset, ATR, APDU, removal, slot reads and VoWiFi access. A separate UDP gateway test checked individual C91 and C40 datagrams, A200, the SoftSIM ATR and a file selection. The PostgreSQL suites for physical SIMs, banks and SIM control passed. Setup, dashboard, monitoring and VoWiFi recovery checks passed.
+- `npm ci`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. Chromium exercised visible and hidden password changes and the automatic protocol display.
+
+In a combined run, the simulated bank reported a TCP reset during cleanup after the test forced an ATR timeout. The test now accepts a reset at that close after it verifies that the slot has gone offline. It still checks the timeout event, the gateway controls and the new card exchange. The change to the test does not alter a production timeout.
+
+Hardware acceptance remains open. Test the installed gateway and bank firmware over the intended network, including packet loss and reordering, before relying on UDP in service. No live device or VPS was used.
+
 ## Stop automatic checks after a Remote SIM logout
 
 SIM-04, SIM-06, ATREF-002, ATREF-004, ATREF-006 and ATREF-007. The administrator supplied event times from 21 December 2026. In two G610 sequences, logout followed login by 18.415 and 16.642 seconds. The gateway requested a card reset 882 and 733 milliseconds after logout. The SIM Bank answered both requests. For the M26 the available events do not establish this order. A later slot timeout interrupted its route. The logs do not establish that a PDP command caused either gateway to lose registration.
@@ -951,7 +969,7 @@ The installer compares the packaged assets with the checkout before it switches 
 
 ## GoIP idle timeout and VPS report
 
-The operator's VPS capture `opengoip-both.UJuM1D.pcap` has 10 GoIP A1 packets on one TCP connection. The nine intervals are 20.000 to 20.010 seconds. The December 3 connection log records `gateway_sim_idle_timeout` at 01:00:56 Moscow time. The listener now allows 60 seconds of inactivity on an authenticated GoIP TCP session. The SIM Bank response deadline remains 35 seconds. [Connection behavior](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+The operator's VPS capture `opengoip-both.UJuM1D.pcap` has 10 GoIP A1 packets on one TCP connection. The nine intervals are 20.000 to 20.010 seconds. The December 3 connection log records `gateway_sim_idle_timeout` at 01:00:56 Moscow time. The listener now allows 60 seconds of inactivity on an authenticated GoIP TCP session. The SIM Bank response deadline remains 35 seconds. [Connection behavior](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
 
 The December 3 binding screen shows that slot 103 last registered at 01:27. At 01:41, slot 128 still registered and GoIP sent A50 and A200 while it waited for a SIM path. A separate export from 01:01 includes a valid ATR and a card response for slot 103. The exchange closed while it waited for a later GET RESPONSE result. The December 2 screenshots show a confirmed physical MTS assignment at 18:19, an incoming SMS at 18:34, and USSD replies later that evening. The exact deployed commit at those times is unknown. The latest evidence identifies a missing slot 103 TCP connection, with the cause still open.
 
@@ -1015,7 +1033,7 @@ The GHSFVT Long Command relay forwards one copy of a recognized T=0 GSM GET RESP
 
 The December 3 VPS log for slot 103 shows an accepted A1 at 13:33:17.983 Moscow time and `bank_slot_reset_timeout` at 13:35:32.738 on the same connection. No later slot event occurs in that query window. The two packet captures start after the timeout. They cannot establish delivery of the A50 request to slot 103. The first capture shows another slot, 129, with unanswered TCP keepalive probes. Its TCP connection closed separately.
 
-The listener on Linux records whether TCP acknowledged the full A50 request before it closed the slot connection. It measures the write buffers and records the result in **Device connections** and **Summary**. Later writes on the same socket, including A1 replies, do not change the recorded boundary of the reset. [Connection behavior](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+The listener on Linux records whether TCP acknowledged the full A50 request before it closed the slot connection. It measures the write buffers and records the result in **Device connections** and **Summary**. Later writes on the same socket, including A1 replies, do not change the recorded boundary of the reset. [Connection behavior](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
 
 | Requirement | Verification |
 |---|---|
@@ -1044,7 +1062,7 @@ The VPS report now shows connection events near the most recent closed exchange 
 
 ## Physical SIM assignment availability
 
-The December 3 VPS report shows separate TCP sessions for the bank slots. Slot 103 registered on a new socket at 22:52 Moscow time after earlier TCP timeouts. Its last card observation, saved ATR, and the status of the other slots provide separate information. [Remote SIM registration](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+The December 3 VPS report shows separate TCP sessions for the bank slots. Slot 103 registered on a new socket at 22:52 Moscow time after earlier TCP timeouts. Its last card observation, saved ATR, and the status of the other slots provide separate information. [Remote SIM registration](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
 
 The December 3 slot table at 23:08 Moscow time shows cards in slots 3 and 4 with offline TCP connections. Other occupied slots have online TCP connections. **Available for assignment** shows which cards the operator can select. The table, SIM list, and API use the same check. A physical slot must be online and the latest bank slot report must match the SIM. A conflicting identity from the TCP session prevents the assignment. The relay checks the session and card before transmission. The operator can release or remove an existing assignment while the slot is offline.
 
@@ -1070,7 +1088,7 @@ The December 3 slot export at 23:32 Moscow time shows slot 103 with a present an
 
 The original Scheduler records the SIM and line IDs in its fixed binding lists. The client update checks the active client list separately. The SMBT32 firmware sends A1 for an inserted, powered card. A card observation can stay in inventory after the connection closes. [Scheduler fixed binding](../../research/implementation_spec/evidence/server/08051eef_fixed_binding.c) · [SMBT32 keepalive](../../research/firmware_analysis/results/smb_sim/annotated/0000a278_FUN_0000a278.c)
 
-The server saves manual assignments before the slot connects. The slot table and the assignment form use the same eligibility check. The relay waits for the current authenticated connections and verifies the card from the slot session before dispatch. [Assignment procedure](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+The server saves manual assignments before the slot connects. The slot table and the assignment form use the same eligibility check. The relay waits for the current authenticated connections and verifies the card from the slot session before dispatch. [Assignment procedure](../REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
 
 | Requirement | Verification |
 |---|---|

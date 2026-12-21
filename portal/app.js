@@ -128,18 +128,18 @@ function entityName(kind,id){
 const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     remote_sim_setup_required:'Configure Remote SIM for the line and bank',
     gateway_sim_registration_missing:'No live Remote SIM connection from the GoIP line',
-    bank_sim_registration_missing:'No live SIM Bank slot on TCP',
+    bank_sim_registration_missing:'No active Remote SIM session for this slot',
     bank_sim_selected_slot_offline:'SIM Bank connected. Selected slot offline.',
     bank_sim_card_unavailable:'Slot connected. Card unavailable.',
     bank_sim_card_identity_pending:'Slot connected. Waiting for ICCID or IMSI.',
     bank_sim_card_identity_mismatch:'Slot reports a different card.',
-    relay_unavailable:'Waiting for the TCP sessions and the assigned card in the selected slot.',
+    relay_unavailable:'Waiting for the Remote SIM sessions and the assigned card in the selected slot.',
     softsim_disabled:'The SoftSIM is disabled.',
     softsim_group_mismatch:'The SoftSIM and the gateway must be in the same group.',
     softsim_profile_required:'Select Automatic in Hardware profile to use native SoftSIM.',
     softsim_route_wait:'Waiting for the SoftSIM worker and the authenticated GoIP line.',
     softsim_atr_sent:'The SoftSIM answered reset. Waiting for the gateway to read the SIM identifiers.',
-    relay_transport_unsupported:'The current Remote SIM settings do not support TCP card transfer.',
+    relay_transport_unsupported:'For plain TCP, set SIM Data Format to Long Command on the gateway.',
     relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
     relay_reset:'Reset sent to SIM Bank. Waiting for its reset response.',
     relay_atr_received:'Reset response forwarded to GoIP. Waiting for the card exchange.',
@@ -383,24 +383,27 @@ async function pptpPage(spec,ticket){
     const config=simSettings.devices[id];
     const target=$('#pptp-sim-details');
     if(!config){
-      const message=id?'Set the Remote SIM base ID, password and transport in Device setup.':'';
+      const message=id?'Set the Remote SIM base ID and password in Device setup.':'';
       writeText('#pptp-sim-details',message);
       target.className=message?'module-row':'';
       return;
     }
     target.className='';
-    const port=simSettings.ports[config.transport];
+    const modes=Object.keys(simSettings.ports).filter(mode=>mode.endsWith('_rc4')===config.transport.endsWith('_rc4'));
     const peer=live.peers?.find(item=>item.device_id===id);
     const settings=[
-      ['SIM ID',config.base_id],['Net protocol',config.transport.startsWith('udp')?'UDP':'TCP'],
-      ['Firmware base port',port.base_port],['Listener port',port.port],
+      ['SIM ID',config.base_id],['Net protocol','Automatic · TCP or UDP'],
+      ...modes.filter(mode=>listening.includes(mode)).flatMap(mode=>[
+        [transportName(mode)+' · Firmware base port',simSettings.ports[mode].base_port],
+        [transportName(mode)+' · Listener port',simSettings.ports[mode].port],
+      ]),
       ...(peer?.address?[['Device tunnel IP',peer.address]]:[]),
       ...(config.kind==='gateway'?[['SIM Data Format',config.data_format==='long'?'Long Command':'Short Command']]:[]),
       ['SIM password','Use the password in Device setup'],
       ['Encryption Key',config.transport.endsWith('_rc4')?'Use the RC4 key in Device setup':'Leave empty'],
     ];
     const content=settings.map(([label,value])=>`<div class="module-row"><span>${esc(label)}</span><code>${esc(value)}</code></div>`).join('')+
-      (!listening.includes(config.transport)?'<p class="notice">The configured transport is offline. Check the Remote SIM listener for this port.</p>':'');
+      (!modes.some(mode=>listening.includes(mode))?'<p class="notice">Check the Remote SIM listener for these ports.</p>':'');
     if(target.innerHTML!==content)target.innerHTML=content;
   }
   function renderLive(){
@@ -550,10 +553,10 @@ async function connectionPage(spec,ticket){
     bank_card_unavailable_relay:'Card unavailable report forwarded to GoIP',
     bank_binding_lost_sent:'Sent binding loss to GoIP',
     bank_unbound_sent:'Sent unbound state to GoIP after SIM Bank path loss',
-    bank_slot_disconnected:'SIM Bank slot TCP session closed',
+    bank_slot_disconnected:'SIM Bank slot Remote SIM session closed',
     bank_slot_listener_restart:'The Remote SIM listener restarted and cleared the previous slot session',
     sim_listener_processing_error:'The Remote SIM listener closed the session after an internal error',
-    bank_slot_frame_rejected:'SIM Bank slot TCP session closed after a rejected frame',
+    bank_slot_frame_rejected:'SIM Bank slot Remote SIM session closed after a rejected frame',
     bank_reset_response_relay:'SIM Bank reset response forwarded to gateway',
     bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
     card_request_relay:'First card command forwarded to SIM Bank',card_response_relay:'First card command response forwarded to gateway',
@@ -566,10 +569,10 @@ async function connectionPage(spec,ticket){
     binding_ready_sent:'Sent binding state to GoIP',
     modem_restart_for_binding:'Modem restart sent for the assignment',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
-    gateway_sim_disconnected:'GoIP line TCP session closed',
-    sim_assignment_reconnect:'The server closed this TCP session to start the new SIM assignment',
+    gateway_sim_disconnected:'GoIP line Remote SIM session closed',
+    sim_assignment_reconnect:'The server closed this session to start the new SIM assignment',
     gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',
-    gateway_sim_frame_rejected:'GoIP line TCP session closed after a rejected frame',
+    gateway_sim_frame_rejected:'GoIP line Remote SIM session closed after a rejected frame',
     softsim_atr:'SoftSIM answered the reset request',softsim_data:'SoftSIM sent a SIM identifier',
     softsim_exchange_closed:'The SoftSIM exchange closed. Check the gateway transport profile.',
     softsim_procedure_tcp_acked:'The command data was incomplete at close. TCP acknowledged the procedure byte.',
@@ -3166,10 +3169,13 @@ document.addEventListener('submit',event=>{
   }
 });
 const deviceTransports={tcp:'TCP · 56012',udp:'UDP · 56011',tcp_rc4:'TCP with RC4 · 56212',udp_rc4:'UDP with RC4 · 56211'};
-function transportOptions(selected){
-  return Object.entries(deviceTransports).map(([value,label])=>
-    `<option value="${value}" ${selected===value?'selected':''}>${label}</option>`).join('');
+function simProtocol(entry){
+  return `<p class="field-hint">Net protocol · Automatic. Select TCP or UDP on the device.
+    <span data-sim-ports></span></p>
+    <label><input type="checkbox" data-use-cipher data-network="${entry?.transport.startsWith('udp')?'udp':'tcp'}" ${entry?.transport.endsWith('_rc4')?'checked':''}> Use Encryption Key</label>`;
 }
+const revealedDeviceInputs=new WeakSet();
+document.addEventListener('input',event=>revealedDeviceInputs.delete(event.target));
 function credentialInput(name,label,limit,{required=false,saved,pattern}={}){
   return `<div class="credential-field">
     <label>${label}<input data-credential name="${name}" type="password" maxlength="${limit}"
@@ -3196,6 +3202,7 @@ window.addEventListener('pagehide',maskTelegramToken);
 function maskCredential(button){
   const field=button.closest('.credential-field');
   const input=field.querySelector('[data-credential]'), revealed=field.querySelector('[data-revealed]');
+  if(revealedDeviceInputs.delete(input))input.value='';
   revealed.value='';revealed.hidden=true;input.hidden=false;input.type='password';
   button.setAttribute('aria-pressed','false');
   button.setAttribute('aria-label',button.getAttribute('aria-label').replace(/^Hide /,'Show '));
@@ -3222,9 +3229,15 @@ async function toggleCredential(button){
       const {value}=await api(path,{
         method:'POST',cache:'no-store',body:JSON.stringify(body),
       });
-      if(!input.isConnected||form.hidden||!$('#modal').open||input.value||
+      if(!input.isConnected||form.hidden||!$('#modal').open||input.value||input.disabled||
          (telegram&&document.hidden)||((softsim||telegram)&&form.querySelector('[type="submit"]').disabled)||field.closest('fieldset[disabled]'))return;
-      revealed.value=value;revealed.hidden=false;input.hidden=true;
+      if(softsim||telegram){
+        revealed.value=value;revealed.hidden=false;input.hidden=true;
+      }else{
+        // Keep the original editor, constraints and form name in both modes.
+        input.type='text';input.value=value;
+        revealedDeviceInputs.add(input);
+      }
     }finally{button.disabled=false;}
   }else{
     input.type='text';
@@ -3261,7 +3274,7 @@ function setupSections(capacity,primary){
       <label>Remote SIM base ID<input name="setup_base_id" type="number" min="1" max="42949672" required></label>
       ${credentialInput('setup_sim_secret','SIM password',63,{required:true})}
       <details><summary>Remote SIM options</summary>
-        <label>Net protocol<select name="setup_transport">${transportOptions()}</select></label>
+        ${simProtocol()}
         ${credentialInput('setup_cipher','Encryption Key',128)}
         <label data-setup-format>SIM Data Format<select name="setup_format"><option value="long">Long Command</option>
           <option value="short">Short Command</option></select></label>
@@ -3291,12 +3304,7 @@ function syncDeviceSetup(form){
     inputs.hidden=inputs.disabled=!toggle.checked||(bank&&toggle.dataset.setupService==='sms');
   }
   outer.querySelector('[data-setup-format]').hidden=bank;
-  const transport=form.elements.setup_transport;
-  const cipher=form.elements.setup_cipher;
-  const cipherField=cipher.closest('.credential-field');
-  cipherField.hidden=cipher.disabled=!transport.value.endsWith('_rc4');
-  if(cipher.disabled)maskCredential(cipherField.querySelector('[data-eye]'));
-  cipher.required=!cipher.disabled;
+  syncRegistrationCipher(form);
   const rows=outer.querySelector('[data-setup-sms-rows]');
   const rowCount=bank||!Number.isInteger(count)?0:Math.min(256,Math.max(0,count));
   if(rows.childElementCount!==rowCount){
@@ -3319,7 +3327,7 @@ function deviceSetupRequest(form,data){
     radmin:selected('radmin')?{wire_id:data.setup_radmin_id,secret:data.setup_radmin_secret}:null,
     sms:selected('sms')?Array.from({length:count},(_,i)=>({line:i+1,wire_id:data[`setup_sms_id_${i+1}`],
       secret:data[`setup_sms_secret_${i+1}`]})):null,
-    sim:selected('sim')?{base_id:Number(data.setup_base_id),transport:data.setup_transport,
+    sim:selected('sim')?{base_id:Number(data.setup_base_id),transport:data.setup_cipher?'tcp_rc4':'tcp',
       secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:data.kind==='simbank'?'':data.setup_format}:null,
     provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh)}:null,
   };
@@ -3549,14 +3557,14 @@ function credentialPane(data,id,protocol,line){
     `<option value="${i+1}" ${line===i+1?'selected':''}>Line ${i+1}</option>`).join('')}</select></label>`:'';
   const endpointList=sim&&entries.length?`<details><summary>${entries.length} configured ${bank?'slots':'lines'}</summary>
     <ul class="device-registration-status">${entries.map(item=>`<li>${bank?'Slot':'Line'} ${item.ordinal} ·
-      <code>${esc(item.wire_id)}</code><small>${acceptedRegistration(item)}</small></li>`).join('')}</ul></details>`:'';
+      <code>${esc(item.wire_id)}</code><small>${item.last_seen?deviceTransports[item.transport]+' · ':''}${acceptedRegistration(item)}</small></li>`).join('')}</ul></details>`:'';
   const last=sim?entries.reduce((latest,item)=>(item.last_seen||'')>(latest?.last_seen||'')?item:latest,entry):entry;
   const idField=sim?`<label>Remote SIM base ID<input name="base_id" type="number" min="1" max="42949672"
       value="${esc(entry?.base_id??'')}" required></label>`:
     `<label>${sms?'SMS Client ID':'Remote Server ID'}<input name="wire_id" required maxlength="128"
       value="${esc(entry?.wire_id??'')}"></label>`;
-  const options=sim?`<label>Net protocol<select name="transport" data-saved-transport="${esc(entry?.transport??'')}">
-      ${transportOptions(entry?.transport)}</select></label>
+  const options=sim?`${simProtocol(entry)}
+    ${last?.last_seen?`<p class="field-hint">Last registration · ${bank?'Slot':'Line'} ${last.ordinal} · ${deviceTransports[last.transport]}</p>`:''}
     ${credentialInput('encryption_key','Encryption Key',128,{saved:entry?.transport.endsWith('_rc4')?
       {...saved,field:'encryption_key'}:null})}
     ${bank?'<input name="data_format" type="hidden" value="">':
@@ -3622,10 +3630,12 @@ function selectDeviceSetupPane(pane){
 }
 
 function syncRegistrationCipher(form){
-  const transport=form.elements.transport,cipher=form.elements.encryption_key;
+  const encrypted=form.querySelector('[data-use-cipher]').checked;
+  const cipher=form.elements.encryption_key||form.elements.setup_cipher;
   const field=cipher.closest('.credential-field');
-  field.hidden=cipher.disabled=!transport.value.endsWith('_rc4');
-  cipher.required=!cipher.disabled&&transport.value!==transport.dataset.savedTransport;
+  form.querySelector('[data-sim-ports]').textContent=encrypted?'TCP 56212 · UDP 56211':'TCP 56012 · UDP 56011';
+  field.hidden=cipher.disabled=!encrypted;
+  cipher.required=encrypted&&!field.querySelector('[data-saved]');
   if(cipher.disabled)maskCredential(field.querySelector('[data-eye]'));
 }
 
@@ -3633,7 +3643,7 @@ function bindDeviceSetupPane(form,data,id){
   const protocol=form.dataset.protocol;
   if(protocol==='sim'){
     syncRegistrationCipher(form);
-    form.elements.transport.addEventListener('change',()=>syncRegistrationCipher(form));
+    form.querySelector('[data-use-cipher]').addEventListener('change',()=>syncRegistrationCipher(form));
   }
   if(protocol==='sms')form.elements.line.addEventListener('change',()=>{
     const replacement=replaceDeviceSetupPane(form,data,id,Number(form.elements.line.value));
@@ -4814,7 +4824,14 @@ if(form.id==='traffic-filters'){
     }if(form.dataset.gatewayId){
       const {gatewayId:id,protocol}=form.dataset;
       const body={...data,source_ip:data.source_ip.trim()||null,protocol,line:protocol==='sms'?Number(data.line):0};
-      if(protocol==='sim')body.base_id=Number(data.base_id);
+      for(const input of form.querySelectorAll('[data-credential]')){
+        if(revealedDeviceInputs.has(input))body[input.name]='';
+      }
+      if(protocol==='sim'){
+        body.base_id=Number(data.base_id);
+        const keyToggle=form.querySelector('[data-use-cipher]');
+        body.transport=keyToggle.dataset.network+(keyToggle.checked?'_rc4':'');
+      }
       await api('devices/'+encodeURIComponent(id)+'/registration',{method:'POST',body:JSON.stringify(body)});
       for(const input of form.querySelectorAll('[data-credential],[data-revealed]'))input.value='';
       await refreshDeviceSetupPane(form,id,body.line);toast('Credentials saved.');return;
@@ -4854,7 +4871,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='search'){search=e.target.value;offset=0;clearTimeout(window.searchTimer);window.searchTimer=setTimeout(async()=>{await listPage(specs[route()]);const input=$('#search');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}},300);}});
 document.addEventListener('change',e=>{
   if(e.target.id==='select-all')document.querySelectorAll('.row-select').forEach(x=>x.checked=e.target.checked);
-  if(e.target.matches('[data-enable-setup],[data-setup-service],[name="kind"],[name="capacity"],[name="setup_transport"]')){
+  if(e.target.matches('[data-enable-setup],[data-setup-service],[name="kind"],[name="capacity"],#entity-form [data-use-cipher]')){
     const form=e.target.closest('#entity-form');
     if(form)syncDeviceSetup(form);
   }

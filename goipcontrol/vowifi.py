@@ -39,7 +39,7 @@ LEFT JOIN slots sl ON sl.id=s.slot_id
 LEFT JOIN ({assignment_availability(for_ims=True)}) bank ON bank.id=s.id
 LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1
 LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation
-  AND bank.slot_ready AND c.transport IN ('tcp','tcp_rc4')
+  AND bank.slot_ready
 LEFT JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='present'
 LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
   AND a.{RECENT}

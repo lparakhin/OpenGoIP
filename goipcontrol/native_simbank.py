@@ -14,7 +14,7 @@ SMBT32 = (
 )
 LIVE_SLOT_JOINS = (
     "LEFT JOIN remote_sim_credentials n ON n.device_id=p.device_id AND n.ordinal=p.ordinal "
-    "AND n.role=1 AND n.transport IN ('tcp','tcp_rc4') "
+    "AND n.role=1 "
     "LEFT JOIN simbank_native_slots ns ON ns.slot_id=p.id AND ns.generation=n.generation "
     "AND ns.connection_id IS NOT NULL AND ns.presence='present' AND ns.power='on' "
 )
@@ -24,8 +24,6 @@ def slot_connection_status(credential, native):
     return (
         f"CASE WHEN {credential}.generation IS NULL THEN 'not_configured' "
         f"WHEN {credential}.last_seen IS NULL THEN 'waiting_registration' "
-        f"WHEN {credential}.transport IN ('udp','udp_rc4') "
-        f"AND {credential}.last_seen>clock_timestamp()-interval '120 seconds' THEN 'recent_udp' "
         f"WHEN {native}.generation={credential}.generation AND {native}.connection_id IS NOT NULL THEN 'online' "
         "ELSE 'offline' END"
     )
@@ -177,7 +175,7 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                  identities.get('atr')),
             )
             # A11/A93 or a replacement identifies a new card cycle. A new
-            # TCP session alone permits only one fresh discovery after the
+            # session alone permits only one fresh discovery after the
             # report grace period. The reader rechecks ownership at dispatch.
             if state and (identities.get('card_initialization') or (iccid and imsi)
                           or state['generation'] != entry['generation'] or state['presence'] != 'present'

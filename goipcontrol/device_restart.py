@@ -13,13 +13,12 @@ def bank_endpoint(db, device_id):
         'JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=s.ordinal AND c.role=1 '
         'JOIN simbank_native_slots n ON n.slot_id=s.id AND n.generation=c.generation '
         "WHERE d.id=? AND d.enabled=1 AND d.kind='simbank' AND s.ordinal BETWEEN 1 AND d.capacity "
-        "AND n.peer_port IS NOT NULL AND (n.connection_id IS NOT NULL OR "
-        "(c.transport IN ('udp','udp_rc4') AND c.last_seen>clock_timestamp()-interval '60 seconds')) "
+        "AND n.peer_port IS NOT NULL AND n.connection_id IS NOT NULL "
         'AND device_source_allowed(d.id,c.source_ip,host(n.peer_ip)) '
-        'ORDER BY (n.connection_id IS NULL),s.ordinal LIMIT 1', (device_id,),
+        'ORDER BY s.ordinal LIMIT 1', (device_id,),
     ).fetchone()
     if bank:
-        return {**bank, 'tcp_connection_id': bank['slot_connection'], 'line_wire': None}
+        return {**bank, 'line_session_id': bank['slot_connection'], 'line_wire': None}
     return None
 
 
@@ -92,9 +91,9 @@ def validate(db, device, job, mode):
 
 def connections(db, device_id):
     return {row['generation']: row['connection'] for row in db.execute(
-        'SELECT c.generation,COALESCE(c.tcp_connection_id,n.connection_id) AS connection '
+        'SELECT c.generation,COALESCE(c.line_session_id,n.connection_id) AS connection '
         'FROM remote_sim_credentials c LEFT JOIN simbank_native_slots n ON n.generation=c.generation '
-        'WHERE c.device_id=? AND COALESCE(c.tcp_connection_id,n.connection_id) IS NOT NULL', (device_id,),
+        'WHERE c.device_id=? AND COALESCE(c.line_session_id,n.connection_id) IS NOT NULL', (device_id,),
     )}
 
 

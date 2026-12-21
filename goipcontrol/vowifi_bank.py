@@ -138,6 +138,8 @@ class Slot:
             operation = 'card command'
         delivery = {True: 'TCP acknowledged the request.', False: 'TCP acknowledgment was pending.',
                     None: 'TCP acknowledgment status unavailable.'}[ack]
+        if session.mode.startswith('udp'):
+            delivery = 'UDP delivery is unconfirmed.'
         raise BankTimeout(f'SIM Bank {operation} timed out after {RESPONSE_SECONDS} seconds. {delivery} '
                           'OpenGoIP closed the slot connection to discard late replies.') from None
 
@@ -146,8 +148,7 @@ class Slot:
             s = self.relay.sessions.get((wire.BANK, self.card['wire_id']))
             if (not s or s.connection_id != self.card['connection_id'] or s.generation != self.card['slot_generation']
                     or s.connection_id in self.relay.routes or s.vowifi or s.bank_update
-                    or s.bank_requires_registration or s.writer.is_closing()
-                    or s.mode not in ('tcp', 'tcp_rc4')):
+                    or s.bank_requires_registration or s.writer.is_closing()):
                 raise Unavailable('The SIM Bank slot is offline or busy.')
             self.session = s
             s.vowifi = self

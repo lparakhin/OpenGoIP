@@ -1,4 +1,4 @@
-"""Fence toolkit observations and prompts to one physical card, reset and TCP pair."""
+"""Fence toolkit observations and prompts to one physical card, reset and Remote SIM session pair."""
 
 from .network_store import fingerprint
 
@@ -11,7 +11,7 @@ def current(db, line_id):
         'FROM lines l JOIN bindings b ON b.line_id=l.id JOIN sims s ON b.sim_id=s.id '
         'JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.slot_id=s.slot_id '
         'JOIN remote_sim_credentials c ON c.device_id=l.device_id AND c.ordinal=l.ordinal '
-        'AND c.role=2 AND c.tcp_connection_id=r.line_session '
+        'AND c.role=2 AND c.line_session_id=r.line_session '
         'JOIN simbank_native_slots n ON n.slot_id=r.slot_id AND n.connection_id=r.bank_session '
         "WHERE l.id=? AND b.desired_state='bound' AND s.enabled=1 AND r.closed_at IS NULL "
         "AND r.reset_at IS NOT NULL AND n.presence='present' AND n.power='on'", (line_id,),

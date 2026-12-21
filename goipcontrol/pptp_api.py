@@ -172,11 +172,11 @@ def store_tunnel_sources(db, result, assigned=None):
 
 
 def sim_settings(db):
-    # All endpoints of a configured gateway or bank share these settings.
+    # Prefer the last registered endpoint when slots use different transports.
     rows = db.execute(
         'SELECT DISTINCT ON (c.device_id) c.device_id,d.kind,c.base_id,c.source_ip,c.transport,c.data_format '
         "FROM remote_sim_credentials c JOIN devices d ON d.id=c.device_id WHERE d.enabled=1 "
-        "AND d.kind IN ('gateway','simbank') ORDER BY c.device_id,c.ordinal",
+        "AND d.kind IN ('gateway','simbank') ORDER BY c.device_id,c.last_seen DESC NULLS LAST,c.ordinal",
     ).fetchall()
     ports = {mode: {'port': port, 'base_port': TRANSPORTS[mode.split('_')[0]]}
              for mode, port in TRANSPORTS.items()}

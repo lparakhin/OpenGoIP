@@ -107,7 +107,7 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
         route = db.execute(
             'SELECT r.apdu_trace AS items, r.softsim_startup_trace AS startup, r.terminal_profile, r.closed_at IS NULL '
             'AND EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=? AND c.ordinal=? '
-            'AND c.role=2 AND c.tcp_connection_id=r.line_session) '
+            'AND c.role=2 AND c.line_session_id=r.line_session) '
             'AND (r.bank_session IS NULL OR EXISTS (SELECT 1 FROM simbank_native_slots n '
             'WHERE n.slot_id=r.slot_id AND n.connection_id=r.bank_session)) AS connected '
             'FROM native_sim_routes r WHERE r.binding_id=? AND r.generation=?',

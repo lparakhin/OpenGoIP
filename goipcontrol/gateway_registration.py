@@ -186,7 +186,7 @@ def write(db, settings, user, device_id, method, body, idem, https):
                     body = body.copy()
                     if body['secret'] == '':
                         body['secret'] = password.decode('ascii')
-                    if body['encryption_key'] == '' and body['transport'] == entry['transport']:
+                    if body['encryption_key'] == '' and body['transport'] in ('tcp_rc4', 'udp_rc4'):
                         body['encryption_key'] = cipher.decode('ascii')
                 remote_sim_registration.configure(db, inventory, key, body)
                 audit(db, live, 'remote_sim.registration.configured', device_id)
@@ -217,6 +217,11 @@ def configure(db, user, device_id, protocol, line, key, body):
     ).fetchone()
     if existing is not None:
         raise APIError(409, 'Use a unique native ID when the device can connect from any source address')
+    saved = db.execute('SELECT * FROM gateway_credentials WHERE device_id=? AND protocol=? AND line=?',
+                       (device_id, protocol, line)).fetchone()
+    if (saved and (saved['wire_id'], saved['source_ip']) == (wire_id, source_ip)
+            and hmac.compare_digest(decrypt(key, saved), secret)):
+        return
     generation, nonce = uid(), os.urandom(12)
     ciphertext = AESGCM(key).encrypt(nonce, secret, related_data(generation))
     db.execute(

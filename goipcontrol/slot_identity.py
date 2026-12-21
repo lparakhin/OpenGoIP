@@ -11,7 +11,6 @@ from goipcore.ims.uicc import USIM, Uicc, digits
 from goipcore.sim_identity import ICCID, IMSI, identity
 
 from . import jobs, native_simbank, simbank_observations, slot_restart
-from .native_sim_relay import BANK_TCP_IDLE_SECONDS
 from .vowifi_bank import BankTimeout, Slot
 from .vowifi_cards import CardChannel, Interrupted, Unavailable
 
@@ -144,7 +143,7 @@ async def identify(reader, *, job_id=''):
     stage = 'slot reservation'
     try:
         if not reader.valid() or not reader.session.smbt32 or (
-                monotonic() - reader.session.last_received_at >= BANK_TCP_IDLE_SECONDS):
+                monotonic() - reader.session.last_received_at >= reader.session.bank_idle_seconds):
             raise Interrupted()
         stage = 'reset (ATR)'
         atr = await reader.exchange_reserved(None, require_t0=False)

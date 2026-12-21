@@ -76,6 +76,30 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertNotIn('fixture-sms-key', events.text + str(logs.output))
             self.assertNotIn('req:71', events.text + str(logs.output))
 
+    def test_unchanged_device_passwords_keep_the_other_sessions(self):
+        def generations():
+            with Connection(self.settings) as db:
+                return {row['protocol']: row['generation'] for row in db.execute(
+                    'SELECT protocol,generation FROM gateway_credentials WHERE device_id=?', (self.device,),
+                ).fetchall()}
+
+        with self.client() as admin:
+            headers = self.login(admin)
+            for protocol in ('sms', 'radmin'):
+                self.configure(admin, headers, protocol, 'fixture-' + protocol)
+            initial = generations()
+            for protocol in ('sms', 'radmin'):
+                self.configure(admin, headers, protocol, '')
+                self.configure(admin, headers, protocol, 'fixture-' + protocol)
+            self.assertEqual(generations(), initial)
+            self.configure(admin, headers, 'sms', 'changed-fixture')
+            rotated = generations()
+            self.assertNotEqual(rotated['sms'], initial['sms'])
+            self.assertEqual(rotated['radmin'], initial['radmin'])
+            self.configure(admin, headers, 'radmin', 'changed-radmin')
+            self.assertNotEqual(generations()['radmin'], initial['radmin'])
+            self.assertEqual(generations()['sms'], rotated['sms'])
+
     def test_write_only_configuration_and_revocation(self):
         secret = 'fixture-sms-password'
         with self.client() as admin, self.client() as viewer:

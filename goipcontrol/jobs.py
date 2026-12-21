@@ -42,7 +42,7 @@ SOFTSIM_T0 = 'softsim.t0'
 GHSFVT_BENCH_PROFILE = 'ghsfvt-68-2-softsim-bench'
 GHSFVT_BENCH_FIRMWARE = 'GHSFVT-1.1-68-2'
 GHSFVT_BENCH_DEVICE = f"(d.capacity=1 AND d.firmware IN ('','{GHSFVT_BENCH_FIRMWARE}'))"
-SIM_LINE_TCP = "(m.transport='tcp_rc4' OR (m.transport='tcp' AND m.data_format='long'))"
+SIM_LINE_TRANSPORT = "(m.transport IN ('tcp_rc4','udp','udp_rc4') OR (m.transport='tcp' AND m.data_format='long'))"
 SOFTSIM_HARDWARE = ("COALESCE(f.evidence_kind='hardware' AND f.model=d.model AND f.firmware=d.firmware "
                     f"AND jsonb_exists(f.capabilities,'{SOFTSIM_T0}'),FALSE)")
 SOFTSIM_BENCH_REQUEST = (
@@ -65,7 +65,7 @@ SIM_ROUTE_PROFILE = (
 
 def softsim_bench_endpoint(alias):
     return (f"({GHSFVT_BENCH_DEVICE} AND f.evidence_kind IS DISTINCT FROM 'synthetic' "
-            f"AND {alias}.transport IN ('tcp','tcp_rc4') AND {alias}.data_format='long')")
+            f"AND {alias}.data_format='long')")
 
 
 def ghsfvt_softsim_ready(alias):
@@ -157,10 +157,10 @@ def plan_snapshot(db, job, *, mode='simulation'):
         elif mode == 'sim_native':
             endpoint = db.execute(
                 'SELECT m.data_format FROM remote_sim_credentials m JOIN lines l ON l.device_id=m.device_id AND l.ordinal=m.ordinal '
-                f'WHERE l.id=? AND m.role=2 AND {SIM_LINE_TCP}', (line_id,),
+                f'WHERE l.id=? AND m.role=2 AND {SIM_LINE_TRANSPORT}', (line_id,),
             ).fetchone()
             if not device['enabled'] or not endpoint:
-                raise QueueError('The line needs an enrolled Remote SIM TCP endpoint')
+                raise QueueError('The line needs an enrolled Remote SIM endpoint')
             profile = row(db, 'device_profiles', profile_id) if profile_id else None
             if profile and profile['evidence_kind'] == 'synthetic':
                 raise QueueError('The line uses a synthetic profile')

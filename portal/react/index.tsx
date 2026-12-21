@@ -18,7 +18,7 @@ const periods=['15m','1h','6h','24h','7d','today','yesterday'];
 const domainNames:Record<string,string>={CS:'Voice (CS)',PS:'Mobile data (PS)',EPS:'LTE (EPS)',unspecified:'Other reports'};
 const simPaths:Record<string,string>={
   assigned_card_reported:'Gateway confirmed the assigned SIM',
-  bank_sim_registration_missing:'SIM Bank slot has no TCP connection',
+  bank_sim_registration_missing:'SIM Bank slot has no Remote SIM session',
   bank_sim_selected_slot_offline:'Assigned SIM Bank slot is offline',
   bank_sim_card_unavailable:'Assigned SIM Bank slot has no available card',
   bank_sim_card_identity_pending:'Waiting for the SIM Bank to report the card',
@@ -181,7 +181,7 @@ function IncidentList({items,wallboard,manage,action,zone}:{items:Incident[];wal
 
 function SourceList({data,wallboard}:{data:Snapshot;wallboard:boolean}) {
   return <><ul className="noc-source-list">{data.source_summary.map(item=><li key={item.type}>
-    <span>{providerNames[item.type]}{item.connected_slots!==undefined&&<small>{item.connected_slots} connected TCP {item.connected_slots===1?'slot':'slots'}</small>}</span>
+    <span>{providerNames[item.type]}{item.connected_slots!==undefined&&<small>{item.connected_slots} connected {item.connected_slots===1?'slot':'slots'}</small>}</span>
     <span className="noc-provider-count">{item.total?(item.type==='gateway_local'?<small>{item.total} in inventory</small>:
       <><b>{item.ready}</b> <small>ready / {item.total}</small></>):<small>No SIM inventory</small>}</span>
   </li>)}</ul>{!wallboard&&<div className="noc-source-subs">
@@ -236,7 +236,7 @@ const tableFields:Record<string,[string,string][]> = {
   sms:[['time','Bucket start'],['submitted','Submitted'],['received','Received'],['failed','Failed or unknown attempts']],
   queue:[['id','Job'],['status','Job state'],['age_seconds','Age (s)'],['created_at','Queued at']],
   services:[['label','Component'],['status','Evidence'],['detail','Period details']],
-  sources:[['type','Provider'],['total','SIMs'],['enabled','Enabled'],['ready','Ready'],['connected_slots','Connected TCP slots']],
+  sources:[['type','Provider'],['total','SIMs'],['enabled','Enabled'],['ready','Ready'],['connected_slots','Connected slots']],
   events:[['time','Time'],['gateway','Gateway'],['ordinal','Line'],['kind','Event']],
 };
 function tableCell(key:string,value:unknown,zone:string) {

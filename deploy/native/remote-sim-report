@@ -67,12 +67,12 @@ SELECT transaction_timestamp() AS snapshot_at;
 \if :softsim_only
 \echo 'Selected SoftSIM line (Moscow time)'
 SELECT wire_id, transport, data_format, last_seen AS last_registration, last_command,
-       tcp_connection_id IS NOT NULL AS tcp_connected
+       line_session_id IS NOT NULL AS session_active
 FROM remote_sim_credentials WHERE role=2 AND wire_id=:'line_wire'::bigint;
 \else
 \echo 'Selected endpoints (Moscow time)'
 SELECT c.role, c.wire_id, c.transport, c.last_seen AS last_registration, c.last_command,
-       COALESCE(c.tcp_connection_id, n.connection_id) IS NOT NULL AS tcp_connected,
+       COALESCE(c.line_session_id, n.connection_id) IS NOT NULL AS session_active,
        n.peer_port AS bank_port, o.presence, o.power, o.observed_at AS last_card_update
 FROM remote_sim_credentials c
 LEFT JOIN simbank_native_slots n USING (generation)
@@ -81,8 +81,8 @@ LEFT JOIN simbank_card_observations o ON o.slot_id=s.id
 WHERE (c.role=2 AND c.wire_id=:'line_wire'::bigint) OR (c.role=1 AND c.wire_id=:'slot_wire'::bigint)
 ORDER BY c.role DESC;
 
-\echo 'Slots with live TCP on the same bank'
-SELECT c.wire_id, c.last_seen AS last_registration
+\echo 'Slots with live Remote SIM sessions on the same bank'
+SELECT c.wire_id, c.transport, c.last_seen AS last_registration
 FROM remote_sim_credentials selected
 JOIN remote_sim_credentials c ON c.device_id=selected.device_id AND c.role=1
 JOIN simbank_native_slots n ON n.generation=c.generation AND n.connection_id IS NOT NULL

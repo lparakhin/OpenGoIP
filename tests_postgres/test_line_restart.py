@@ -1,13 +1,14 @@
 import asyncio
 from contextlib import suppress
 from uuid import uuid4
+from unittest.mock import Mock
 
 from pydantic import SecretStr
 
 from goipcontrol import gateway_listener, line_restart, remote_sim_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
-from goipcontrol.native_sim_relay import NativeRelay
+from goipcontrol.native_sim_relay import NativeRelay, Session
 from goipcontrol.sms_live import NativeSms
 from goipcore import sim_transport as wire
 from portal.api import dispatch
@@ -152,6 +153,21 @@ class LineRestartTests(PostgresCase):
             self.assertEqual(self.sms.poll(), [])
             self.check(stale, 'failed')
 
+    def send_datagram(self, relay, entry, packet):
+        transport = Mock()
+        transport.is_closing.return_value = False
+        transport.get_write_buffer_size.return_value = 0
+        mode = entry['transport']
+        session = Session(entry['line_session_id'], entry['generation'], entry['wire_id'], wire.MODULE,
+                          self.device, entry['ordinal'], mode, CIPHER.encode() if mode == 'udp_rc4' else b'',
+                          remote_sim_listener.DatagramWriter(transport, PEER))
+        relay.sessions[wire.MODULE, entry['wire_id']] = session
+        self.assertIsNone(line_restart.send_remote(relay, entry, packet))
+        transport.sendto.assert_called_once()
+        sent, peer = transport.sendto.call_args.args
+        self.assertEqual(peer, PEER)
+        return wire.udp_frame(sent, mode, CIPHER.encode())
+
     def test_whole_gateway_one_remote_command_no_sms_fallback_or_replay(self):
         self.path = '/api/v1/devices/' + self.device + '/restart'
         self.enroll('sms')
@@ -160,12 +176,12 @@ class LineRestartTests(PostgresCase):
         relay = NativeRelay(self.settings)
         for wire_id in (72804, 72803):
             admitted = remote_sim_listener.register(self.settings, KEY, self.packet(1, 'udp_rc4', wire_id),
-                                                     PEER[0], 'udp_rc4', port=PEER[1])
+                                                     PEER[0], 'udp_rc4', port=PEER[1], connection_id=str(wire_id))
             self.assertIsInstance(admitted, remote_sim_listener.Admitted)
         ident = self.restart()
         lease, entry, packet = line_restart.next_remote(relay, KEY)
         self.assertEqual((lease.job_id, entry['wire_id']), (ident, 72803))
-        self.assertEqual(wire.udp_frame(packet, 'udp_rc4', CIPHER.encode()),
+        self.assertEqual(self.send_datagram(relay, entry, packet),
                          bytes.fromhex('78562143') + (72803).to_bytes(4, 'little') + bytes.fromhex('3c000000'))
         self.assertIsNone(line_restart.next_remote(relay, KEY))
         self.assertEqual(self.sms.poll(), [])
@@ -259,7 +275,7 @@ class LineRestartTests(PostgresCase):
         connections = remote_sim_listener.SimConnections(self.settings, KEY, DeviceNetworks('127.0.0.1/32'))
         async with await asyncio.start_server(lambda r, w: connections.handle(r, w, mode), PEER[0], 0) as server:
             reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
-            task = asyncio.create_task(line_restart.remote_worker(connections.relay, KEY, []))
+            task = asyncio.create_task(line_restart.remote_worker(connections.relay, KEY))
 
             async def report(command):
                 data = self.packet(command, mode)
@@ -313,8 +329,12 @@ class LineRestartTests(PostgresCase):
 
                 def event(code, ident=72803, port=PEER[1]):
                     result = remote_sim_listener.register(self.settings, KEY, self.packet(code, mode, ident),
-                                                          PEER[0], mode, port=port)
-                    self.assertIsInstance(result, remote_sim_listener.Admitted)
+                                                          PEER[0], mode, port=port, connection_id=str(ident),
+                                                          established=code != 1)
+                    if port != PEER[1]:
+                        self.assertEqual(result.reason, 'stale_connection')
+                    else:
+                        self.assertIsInstance(result, remote_sim_listener.Admitted)
 
                 event(1)
                 event(1, 72804)
@@ -322,7 +342,7 @@ class LineRestartTests(PostgresCase):
                 lease, entry, packet = line_restart.next_remote(relay, KEY)
                 self.assertEqual(lease.job_id, ident)
                 self.assertEqual((entry['host'], entry['port']), PEER)
-                raw = wire.udp_frame(packet, mode, CIPHER.encode())
+                raw = self.send_datagram(relay, entry, packet)
                 self.assertEqual(wire.ControlFrame.decode(raw), wire.ControlFrame(72803, 61))
                 event(3, 72804)
                 event(30, port=PEER[1]+1)

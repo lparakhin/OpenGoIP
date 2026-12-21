@@ -37,7 +37,7 @@ def gateway_report(db, report, iccid, imsi):
         "(p.kind='gateway_local' AND p.device_id=l.device_id) OR "
         "(p.kind='dbl_sim_bank' AND r.slot_id=s.slot_id AND r.closed_at IS NULL AND r.card_at<=? "
         'AND EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=l.device_id '
-        'AND c.ordinal=l.ordinal AND c.role=2 AND c.tcp_connection_id=r.line_session) '
+        'AND c.ordinal=l.ordinal AND c.role=2 AND c.line_session_id=r.line_session) '
         'AND EXISTS (SELECT 1 FROM simbank_native_slots n WHERE n.slot_id=s.slot_id '
         "AND n.connection_id=r.bank_session AND n.presence='present' AND n.power='on' AND n.iccid=s.iccid)))",
         (iccid, report['line_id'], report['observed_at'], report['observed_at']),

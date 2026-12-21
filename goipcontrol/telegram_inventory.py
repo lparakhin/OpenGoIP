@@ -150,7 +150,7 @@ def inventory(db, now, *, details=True):
         devices[d['id']] = d
     lines = db.execute(
         "SELECT l.id,l.device_id,l.ordinal,COALESCE(g.wire_id::text,c.wire_id,l.wire_id) AS wire,"
-        'c.last_seen AS sms_seen,g.last_seen AS sim_seen,g.transport,g.tcp_connection_id IS NOT NULL AS connected,'
+        'c.last_seen AS sms_seen,g.last_seen AS sim_seen,g.transport,g.line_session_id IS NOT NULL AS connected,'
         'CASE WHEN m.generation IN (c.generation,g.generation) THEN m.imei END AS imei,'
         's.imsi,s.iccid,s.slot_id,s.id AS sim_id,s.label,p.mnc_length,src.kind AS source '
         'FROM lines l LEFT JOIN remote_sim_credentials g ON g.device_id=l.device_id AND g.ordinal=l.ordinal AND g.role=2 '
@@ -169,8 +169,7 @@ def inventory(db, now, *, details=True):
         device = devices[line['device_id']]
         report = reports[line['id']]
         sms = line['sms_seen'] and now - line['sms_seen'] < timedelta(seconds=60)
-        remote = (line['connected'] if line['transport'] in ('tcp', 'tcp_rc4') else
-                  line['sim_seen'] and now - line['sim_seen'] < timedelta(seconds=120))
+        remote = line['connected']
         line['login'] = availability(line['sms_seen'] or line['sim_seen'], sms or remote)
         line['gsm'] = report['line_gsm_state']
         line['cell'] = report['line_cell_info']
@@ -219,8 +218,7 @@ def inventory(db, now, *, details=True):
                 slot.update(imsi=read['imsi'], usim_read_at=read['last_seen'])
             slot['observed_imsis'] = histories.get(slot['sim_id'])
         slot['wire'] = str(slot['wire_id'] or f"{device['wire']}-{slot['ordinal']}")
-        online = (slot['connected'] if slot['transport'] in ('tcp', 'tcp_rc4') else
-                  slot['last_seen'] and now - slot['last_seen'] < timedelta(seconds=120))
+        online = slot['connected']
         slot['login'] = availability(slot['last_seen'], online)
         if not slot['wire_id'] and device['radmin'] and slot['presence'] in ('present', 'absent'):
             slot['login'] = 'ONLINE'
