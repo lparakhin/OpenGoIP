@@ -1012,6 +1012,37 @@ operation('get', '/api/v1/server/pptp/status', 'Read live PPTP and Remote SIM li
                       'PPTP state, the startup reason, live Remote SIM sockets, firewall state, current tunnel connections, '
                       'and recent session_replacements with the username, both source IPv4 addresses, throttled flag, and timestamp. '
                       'The firewall.source_guard value is present, missing, or unknown.')
+schemas['PptpFailure'] = {
+    **request({
+        'peer_ip': {'type': 'string', 'format': 'ipv4'},
+        'observed_at': {'type': 'integer', 'description': 'Time of refusal in Unix seconds.'},
+        'reason': {'type': 'string', 'enum': ['password_mismatch', 'unknown_login', 'invalid_login',
+                  'login_case', 'account_inactive', 'accounts_unavailable', 'blocked', 'replacement_limited']},
+    }, ['peer_ip', 'observed_at', 'reason']),
+    'type': ['object', 'null'], 'additionalProperties': False,
+}
+schemas['PptpSession'] = {
+    **request({
+        'peer_ip': {'type': 'string', 'format': 'ipv4'},
+        'connected_at': {'type': 'integer', 'description': 'Time the IPv4 tunnel opened in Unix seconds.'},
+        'disconnected_at': {'type': ['integer', 'null'], 'description': 'Time the session ended in Unix seconds.'},
+        'tx_bits': {'type': 'integer', 'enum': [40, 128], 'description': 'MPPE from the server to the device.'},
+        'rx_bits': {'type': 'integer', 'enum': [40, 128], 'description': 'MPPE from the device to the server.'},
+    }, ['peer_ip', 'connected_at', 'disconnected_at', 'tx_bits', 'rx_bits']),
+    'type': ['object', 'null'], 'additionalProperties': False,
+}
+for endpoint in ('/api/v1/server/pptp', '/api/v1/server/pptp/status'):
+    response = paths[endpoint]['get']['responses']['200']['content']['application/json']['schema']
+    response['properties'] = {
+        'observed_at': {'type': ['integer', 'null'], 'description': 'Status time on the VPS in Unix seconds.'},
+        'device_status': {'type': 'object', 'description': 'Last session and refusal by device ID since listener startup.',
+                          'additionalProperties': request({
+                              'session': {'$ref': '#/components/schemas/PptpSession'},
+                              'failure': {'$ref': '#/components/schemas/PptpFailure'},
+                          }, ['session', 'failure'])},
+        'unmatched_failure': {'$ref': '#/components/schemas/PptpFailure',
+                              'description': 'Last refusal that the listener could not assign to one device.'},
+    }
 operation('patch', '/api/v1/server/pptp', 'Enable or disable the native PPTP listener', 'PptpServerUpdate',
           description='HTTPS administrator session only. Accounts use each device\'s own RADMIN credential.')
 operation('post', '/api/v1/server/pptp/firewall', 'Apply the firewall rules for the running PPTP server',

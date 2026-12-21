@@ -31621,7 +31621,39 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "observed_at": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Status time on the VPS in Unix seconds."
+                    },
+                    "device_status": {
+                      "type": "object",
+                      "description": "Last session and refusal by device ID since listener startup.",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "session": {
+                            "$ref": "#/components/schemas/PptpSession"
+                          },
+                          "failure": {
+                            "$ref": "#/components/schemas/PptpFailure"
+                          }
+                        },
+                        "required": [
+                          "session",
+                          "failure"
+                        ]
+                      }
+                    },
+                    "unmatched_failure": {
+                      "$ref": "#/components/schemas/PptpFailure",
+                      "description": "Last refusal that the listener could not assign to one device."
+                    }
+                  }
                 }
               }
             }
@@ -31876,7 +31908,39 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "observed_at": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Status time on the VPS in Unix seconds."
+                    },
+                    "device_status": {
+                      "type": "object",
+                      "description": "Last session and refusal by device ID since listener startup.",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "session": {
+                            "$ref": "#/components/schemas/PptpSession"
+                          },
+                          "failure": {
+                            "$ref": "#/components/schemas/PptpFailure"
+                          }
+                        },
+                        "required": [
+                          "session",
+                          "failure"
+                        ]
+                      }
+                    },
+                    "unmatched_failure": {
+                      "$ref": "#/components/schemas/PptpFailure",
+                      "description": "Last refusal that the listener could not assign to one device."
+                    }
+                  }
                 }
               }
             }
@@ -39374,6 +39438,91 @@
         },
         "required": [
           "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "PptpFailure": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "peer_ip": {
+            "type": "string",
+            "format": "ipv4",
+            "minLength": 1
+          },
+          "observed_at": {
+            "type": "integer",
+            "description": "Time of refusal in Unix seconds."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "password_mismatch",
+              "unknown_login",
+              "invalid_login",
+              "login_case",
+              "account_inactive",
+              "accounts_unavailable",
+              "blocked",
+              "replacement_limited"
+            ],
+            "minLength": 1
+          }
+        },
+        "required": [
+          "peer_ip",
+          "observed_at",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "PptpSession": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "peer_ip": {
+            "type": "string",
+            "format": "ipv4",
+            "minLength": 1
+          },
+          "connected_at": {
+            "type": "integer",
+            "description": "Time the IPv4 tunnel opened in Unix seconds."
+          },
+          "disconnected_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Time the session ended in Unix seconds."
+          },
+          "tx_bits": {
+            "type": "integer",
+            "enum": [
+              40,
+              128
+            ],
+            "description": "MPPE from the server to the device."
+          },
+          "rx_bits": {
+            "type": "integer",
+            "enum": [
+              40,
+              128
+            ],
+            "description": "MPPE from the device to the server."
+          }
+        },
+        "required": [
+          "peer_ip",
+          "connected_at",
+          "disconnected_at",
+          "tx_bits",
+          "rx_bits"
         ],
         "additionalProperties": false
       },

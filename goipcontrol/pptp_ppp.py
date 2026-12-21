@@ -43,6 +43,7 @@ ACCOUNTS_PATH = Path('/run/opengoip-pptp/accounts.json')
 TUN_DEVICE = Path('/dev/net/tun')
 FIREWALL_HOOK = '/usr/local/libexec/opengoip-pptp'
 REPLACEMENT_ALERTS = Path('/run/opengoip-pptp-status/replacements.json')
+SESSION_STATUS = REPLACEMENT_ALERTS.with_name('sessions.json')
 REPLACEMENT_WINDOW = 300
 REPLACEMENT_COOLDOWN = 30
 AUTH_TIMEOUT = 8
@@ -91,10 +92,65 @@ class Replacements:
     last_warning: float = float('-inf')
 
 
+def publish_status(path, data):
+    try:
+        with NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as pending:
+            try:
+                json.dump(data, pending)
+                pending.flush()
+                os.fchmod(pending.fileno(), 0o640)
+                os.replace(pending.name, path)
+            finally:
+                Path(pending.name).unlink(missing_ok=True)
+    except OSError:
+        LOG.error('Could not publish PPTP status for %s.', path.name)
+
+
+class SessionStatus:
+    """Keep the last established tunnel and last refusal independently for each device."""
+
+    def __init__(self, path):
+        self.path = path
+        self.devices = {}
+        self.unmatched = None
+        self.pending = None
+
+    def changed(self):
+        # Coalesce simultaneous reconnects and refusal bursts on the listener loop.
+        if self.path is not None and self.pending is None:
+            self.pending = asyncio.get_running_loop().call_later(0.25, self.publish)
+
+    def publish(self):
+        self.pending = None
+        publish_status(self.path, {'devices': self.devices, 'unmatched': self.unmatched})
+
+    def refused(self, device_id, source, reason):
+        failure = {'observed_at': int(time()), 'peer_ip': source, 'reason': reason}
+        if device_id is None:
+            # A public address can serve many devices. Never retain the supplied login.
+            self.unmatched = failure
+        else:
+            self.devices.setdefault(device_id, {})['failure'] = failure
+        self.changed()
+
+    def connected(self, device_id, source, transmit, receive):
+        self.devices.setdefault(device_id, {})['session'] = {
+            'connected_at': int(time()), 'disconnected_at': None, 'peer_ip': source,
+            'tx_bits': 40 if transmit == MPPE_40 else 128,
+            'rx_bits': 40 if receive == MPPE_40 else 128,
+        }
+        self.changed()
+
+    def disconnected(self, device_id):
+        self.devices[device_id]['session']['disconnected_at'] = int(time())
+        self.changed()
+
+
 class Accounts:
-    def __init__(self, path=ACCOUNTS_PATH, alerts_path=None):
+    def __init__(self, path=ACCOUNTS_PATH, alerts_path=None, status_path=None):
         self.path = path
         self.alerts_path = alerts_path
+        self.status = SessionStatus(status_path)
         self.claimed = {}
         self.replacements = {}
         self.alerts = {}
@@ -105,21 +161,33 @@ class Accounts:
         return account
 
     def lookup(self, username):
+        return self.resolve(username)[:2]
+
+    def resolve(self, username):
         try:
             state = json.loads(self.path.read_text())
             if not state['enabled']:
-                return None, None
+                return None, None, None
             revoked = set(state.get('revoked', ()))
             named = [(ident, peer) for ident, peer in state['peers'].items() if peer.get('username') == username]
-            matching = [peer for ident, peer in named if ident not in revoked and peer.get('nt_hash')]
+            matching = [(ident, peer) for ident, peer in named if ident not in revoked and peer.get('nt_hash')]
             if len(matching) == 1:
-                address = ipaddress.IPv4Address(matching[0]['address'])
-                nt_hash = bytes.fromhex(matching[0]['nt_hash'])
+                ident, peer = matching[0]
+                address = ipaddress.IPv4Address(peer['address'])
+                nt_hash = bytes.fromhex(peer['nt_hash'])
                 if len(nt_hash) == 16 and 10 <= int(address) - int(POOL.network_address) < 250:
-                    return Account(nt_hash, address), True
-            return None, bool(named) or username in state.get('inactive_usernames', ())
+                    return Account(nt_hash, address), True, ident
+            inactive = state.get('inactive_usernames', {})
+            if named:
+                return None, True, named[0][0] if len(named) == 1 else None
+            if username in inactive:
+                return None, True, inactive.get(username) if isinstance(inactive, dict) else None
+            # A unique case mismatch is diagnostic evidence only. Login remains case sensitive.
+            candidates = [ident for ident, peer in state['peers'].items()
+                          if peer.get('username', '').lower() == username.lower()]
+            return None, False, candidates[0] if len(candidates) == 1 else None
         except (OSError, ValueError, TypeError, KeyError):
-            return None, None
+            return None, None, None
 
     def claim(self, address, username, session):
         previous = self.claimed.get(address)
@@ -146,23 +214,10 @@ class Accounts:
                                if name != username and observed_at - alert['observed_at'] < REPLACEMENT_WINDOW}
                 self.alerts[username] = {'username': username, 'previous_ip': previous_ip, 'new_ip': new_ip,
                                          'throttled': throttled, 'observed_at': observed_at}
-                self.publish_alerts()
+                publish_status(self.alerts_path, list(self.alerts.values())[-32:])
         if not throttled:
             history.last_replacement = now
         return not throttled
-
-    def publish_alerts(self):
-        try:
-            with NamedTemporaryFile(mode='w', dir=self.alerts_path.parent, delete=False) as pending:
-                try:
-                    json.dump(list(self.alerts.values())[-32:], pending)
-                    pending.flush()
-                    os.fchmod(pending.fileno(), 0o640)
-                    os.replace(pending.name, self.alerts_path)
-                finally:
-                    Path(pending.name).unlink(missing_ok=True)
-        except OSError:
-            LOG.error('Could not publish PPTP session replacement alerts.')
 
     def release(self, address, session):
         if self.claimed.get(address) is session:
@@ -260,6 +315,7 @@ class PppSession:
         self.our_acks = set()
         self.identifier = 0
         self.account = None
+        self.device_id = None
         self.link = None
         self.link_setup = None
         self.cleanup = None
@@ -394,6 +450,7 @@ class PppSession:
             await link.open()
             if not self.done.is_set():
                 self.link = link
+                self.accounts.status.connected(self.device_id, self.peer, self.peer_options[CCP], self.receive_mppe_option)
                 while self.early_packets:
                     link.send(self.early_packets.popleft())
                 self.timer.cancel()
@@ -469,24 +526,26 @@ class PppSession:
                 self.send(CHAP, 3, ident, success)
             return
         pending = self.pending.get(CHAP)
-        if pending is None or ident != pending[1] or not 51 <= len(body) <= 114 or body[0] != 49:
+        if pending is None or ident != pending[1] or len(body) < 50 or body[0] != 49:
             return
         if self.loop.time() >= self.auth_deadline:
             self.done.set()
             return
         raw_name = body[50:]
         try:
-            username = raw_name.decode('ascii')
+            username = raw_name.decode('ascii') if len(raw_name) <= 64 else ''
         except UnicodeError:
             username = ''
         del self.pending[CHAP]
         if not USERNAME.fullmatch(username):
+            self.accounts.status.refused(None, self.peer, 'invalid_login')
             self.deny_authentication(ident)
             if self.on_auth_failure is not None:
                 self.on_auth_failure('', None)
             return
-        account, known = self.accounts.lookup(username)
+        account, known, device_id = self.accounts.resolve(username)
         if self.auth_blocked is not None and self.auth_blocked(username, known):
+            self.accounts.status.refused(device_id, self.peer, 'blocked')
             self.deny_authentication(ident)
             return
         challenge = pptp_crypto.challenge_hash(body[1:17], self.challenge, raw_name)
@@ -494,15 +553,26 @@ class PppSession:
         expected = pptp_crypto.nt_response(password_hash, challenge)
         valid = hmac.compare_digest(expected, body[25:49])
         if not valid or account is None:
+            if account is not None:
+                reason = 'password_mismatch'
+            elif known is None:
+                reason = 'accounts_unavailable'
+            elif known:
+                reason = 'account_inactive'
+            else:
+                reason = 'login_case' if device_id is not None else 'unknown_login'
+            self.accounts.status.refused(device_id, self.peer, reason)
             self.deny_authentication(ident)
             if self.on_auth_failure is not None:
                 self.on_auth_failure(username, known)
             return
         accepted, previous_cleanup = self.accounts.claim(account.address, username, self)
         if not accepted:
+            self.accounts.status.refused(device_id, self.peer, 'replacement_limited')
             self.deny_authentication(ident, replacement_limited=True)
             return
         self.account = account
+        self.device_id = device_id
         self.previous_cleanup = previous_cleanup
         if self.on_authenticated is not None:
             self.on_authenticated()
@@ -544,6 +614,8 @@ class PppSession:
             self.timer.cancel()
             self.timer = None
         link, self.link = self.link, None
+        if link is not None:
+            self.accounts.status.disconnected(self.device_id)
         account, self.account = self.account, None
         if self.link_setup is not None and not self.link_setup.done():
             self.link_setup.cancel()

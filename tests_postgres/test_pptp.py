@@ -194,6 +194,34 @@ class PptpTests(PostgresCase):
             event = db.execute("SELECT action,entity_id FROM audit WHERE action='pptp.apply_firewall'").fetchone()
             self.assertEqual(event['entity_id'], 'server')
 
+    def test_only_admins_see_device_session_and_refusal_fields(self):
+        session = {'connected_at': 900, 'disconnected_at': None, 'peer_ip': '192.0.2.9',
+                   'tx_bits': 128, 'rx_bits': 40}
+        failure = {'reason': 'password_mismatch', 'observed_at': 999, 'peer_ip': '192.0.2.9'}
+        current = pptp_api.decode_reply({'status': 200, 'data': {
+            'available': True, 'active': True, 'enabled': True, 'observed_at': 1000,
+            'server': '192.0.2.10', 'sim_server': '10.243.84.1',
+            'peers': [{'device_id': self.device, 'username': BANK_SERIAL, 'address': '10.243.84.10',
+                       'connected': True, 'password': PASSWORD}],
+            'device_status': {self.device: {'session': {**session, 'nt_hash': PASSWORD},
+                                            'failure': {**failure, 'private': PASSWORD}},
+                              'removed': {'failure': failure}},
+            'unmatched_failure': {**failure, 'reason': 'unknown_login', 'username': PASSWORD},
+        }})
+        with self.client() as client, patch.object(pptp_api, 'service', return_value=current):
+            self.login(client, 'viewer')
+            for path in (pptp_api.ROOT, pptp_api.STATUS):
+                self.assertEqual(client.get(path).status_code, 403)
+            self.login(client)
+            for path in (pptp_api.ROOT, pptp_api.STATUS):
+                response = client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(PASSWORD, response.text)
+                self.assertEqual(response.json()['observed_at'], 1000)
+                self.assertEqual(response.json()['device_status'],
+                                 {self.device: {'session': session, 'failure': failure}})
+                self.assertEqual(response.json()['unmatched_failure'], {**failure, 'reason': 'unknown_login'})
+
     def test_live_status_and_device_sim_settings_hide_secrets(self):
         current = pptp_api.decode_reply({'status': 200, 'data': {
             'available': True, 'active': False, 'enabled': True, 'listener_state': 'starting', 'peers': [],
@@ -388,13 +416,14 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             host['save_state'](state)
             view = json.loads((self.runtime / 'accounts.json').read_text())
             self.assertEqual(view, {'enabled': True, 'peers': {'gateway': state['peers']['gateway']},
-                                    'inactive_usernames': [BANK_SERIAL]})
+                                    'inactive_usernames': {BANK_SERIAL: 'bank'}})
             accounts = pptp_ppp.Accounts(self.runtime / 'accounts.json')
             self.assertEqual(accounts.lookup(BANK_SERIAL), (None, True))
+            self.assertEqual(accounts.resolve(BANK_SERIAL), (None, True, 'bank'))
             self.assertEqual(accounts.lookup('unknown'), (None, False))
             host['save_state']({**state, 'enabled': False})
             self.assertEqual(json.loads((self.runtime / 'accounts.json').read_text()),
-                             {'enabled': False, 'peers': {}, 'inactive_usernames': []})
+                             {'enabled': False, 'peers': {}, 'inactive_usernames': {}})
 
     def test_pppmon_echo_is_local_rate_limited_and_requires_a_live_peer(self):
         firewall = self.load_host()['firewall']
@@ -463,6 +492,43 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 current['firewall'].update(gre='present', source_guard='missing')
                 with self.assertRaisesRegex(host['RequestError'], 'tunnel source guard could not be verified'):
                     host['apply_firewall'](state, '192.0.2.10')
+
+    def test_session_snapshot_is_scoped_validated_and_only_used_while_running(self):
+        host = self.load_host()
+        path = self.runtime / 'sessions.json'
+        session = {'connected_at': 910, 'disconnected_at': None, 'peer_ip': '192.0.2.9',
+                   'tx_bits': 128, 'rx_bits': 40}
+        failure = {'observed_at': 990, 'peer_ip': '192.0.2.9', 'reason': 'unknown_login'}
+        state = {'enabled': True, 'peers': {'bank': {'username': BANK_SERIAL, 'address': '10.243.84.10',
+                                                       'nt_hash': 'a' * 32}}}
+        snapshot = {'devices': {'bank': {'session': {**session, 'private': PASSWORD},
+                                         'failure': {**failure, 'reason': PASSWORD}},
+                                'removed': {'session': session}}, 'unmatched': {**failure, 'username': PASSWORD}}
+        path.write_text(json.dumps(snapshot))
+        unit = {'ActiveState': 'active'}
+        with patch.dict(host['status'].__globals__, {
+            'SESSION_STATUS': path, 'unit_status': lambda *_: (unit, {}),
+            'addresses': lambda: [{'ifname': 'ogpptp1', 'addr_info': [
+                {'local': host['LOCAL'], 'address': '10.243.84.10'}]}],
+            'sim_listener_status': lambda *_: {}, 'firewall_status': lambda *_: {},
+        }):
+            result = host['status'](state, '192.0.2.10')
+            self.assertTrue(result['peers'][0]['connected'])
+            self.assertEqual(result['device_status'], {'bank': {'session': session, 'failure': None}})
+            self.assertEqual(result['unmatched_failure'], failure)
+            self.assertNotIn(PASSWORD, json.dumps(result))
+            unit['ActiveState'] = 'inactive'
+            self.assertEqual(host['status'](state, '192.0.2.10')['device_status'], {})
+            for invalid in ({'rx_bits': 64}, {'peer_ip': 'invalid'}, {'connected_at': True}, {'disconnected_at': 1}):
+                self.assertIsNone(host['session_event']({**session, **invalid}))
+            for broken in ('{', '[]', ' ' * (128*1024) + json.dumps(snapshot)):
+                path.write_text(broken)
+                self.assertEqual(host['session_details'](state), ({}, None))
+            other = path.with_suffix('.private')
+            other.write_text(json.dumps(snapshot))
+            path.unlink()
+            path.symlink_to(other)
+            self.assertEqual(host['session_details'](state), ({}, None))
 
     def test_replacement_status_is_recent_and_refuses_symlinks(self):
         host = self.load_host()
