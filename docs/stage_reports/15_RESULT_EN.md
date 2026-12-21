@@ -2,6 +2,27 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Renew a TCP slot on bank traffic
+
+SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04 and SEC-04. This change supersedes the separate TCP response cutoff in [the earlier timing report](#separate-card-responses-from-bank-keepalives). It uses the existing schema. See [operator checks](../REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response).
+
+### Connection and response timers
+
+- In SMB Scheduler 1.21, [client_create](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805d891_client_create.c) sets the TCP client timer to 35,000 ms. Both [handle_keep_alive](../../research/implementation_spec/evidence/server/08059057_handle_keep_alive.c) and [handle_msg](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805af3e_handle_msg.c) restart the timer for the sending client.
+- In the [listener](../../goipcontrol/remote_sim_listener.py) and [relay](../../goipcontrol/native_sim_relay.py), authenticated traffic on the current bank TCP or encrypted TCP session renews that slot's idle timer. A rejected frame, a TCP acknowledgment, a gateway packet or another slot cannot renew it. The [request clock](../../goipcontrol/card_timing.py) continues through A1 and A201. If the connection expires with an overdue request, the listener retains the reason, elapsed wait and available TCP delivery evidence.
+- The G610 fixed-sequence guard still suppresses duplicate A50 messages. If the ATR remains pending for at least 35 seconds and the gateway starts and completes a new A200/A201 exchange, the next explicit A50 can begin a new cycle. A new reset after an overdue TCP exchange requires a valid ATR. The relay discards a late status fragment at this boundary. It cannot identify the original transaction of a structurally valid late ATR on the same connection. No server timer generates an A50 or replays an APDU.
+- The UDP response limit, the 60-second gateway idle timer, the delay after C91 with flag 0, free-slot reads and IMS card operations keep their previous policies.
+
+### Field comparison and verification
+
+The two overlapping captures on revision `f5e0534` contained four distinct slot response timeouts. In a local timing replay, the first pending fragments were 35.332, 35.984, 36.431 and 36.779 seconds old. The last slot updates were only 5.793, 6.017, 2.502 and 15.033 seconds old. The replay used simulated A1 messages at the observed check-in times. The old relay closed all four sessions. The new relay kept all four open and expired them after a simulated 35 seconds of bank silence. No subscriber data was required.
+
+The [PostgreSQL and socket tests](../../tests_postgres/test_remote_sim_registration.py) cover G610 and M26, a late reply on the same connection, a fresh reset, an old status fragment, rejected A1, idle expiry, TCP delivery and reconnection. These checks do not establish that the physical card will answer. If only A1 continues, the slot can stay connected while the line waits. On equipment, compare the next A0 or A50 and the GSM report with the current wait and slot session.
+
+- `python tools/check_dev.py` passed 373 offline tests and 60 reference checks.
+- `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_remote_sim_registration test_slot_restart test_vowifi_bank test_foundation` passed 90 tests. A second run with `test_physical_sim test_simbank test_softsim_integration test_sim_control` passed 49 tests. The final focused run also passed the rejected A1, partial header and late reply cases.
+- `python tools/build_openapi.py --check` and `uv build --wheel --offline` passed. The wheel contains the updated listener, relay and timing module.
+
 ## IMS group negotiation and slot reconnection
 
 SIM-04, SIM-06, SIM-07, SSIM-07, SEC-04 and UI-02. The field TXT contained two separate failure stages. A SIM Bank reset timed out before the card returned an ATR. In another exchange the ePDG sent Notify 17 during IKE_SA_INIT. The old log did not retain the requested group or the other payload types. It cannot establish the exact response format or an authentication failure.

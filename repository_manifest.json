@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 97600,
-      "sha256": "50efdef59df415493878675e1f9019736fe5dc6dff0b7ae3158eb691ac7b30ae"
+      "bytes": 98355,
+      "sha256": "ef9750f4fb853e049615086fb655b34ccd25b71891579d1afca2b296dc8dc0b7"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 55963,
-      "sha256": "5cf87b97b74be4d5bdcd6b100efb2d94db8666962825ca5151234a18732743ba"
+      "bytes": 56350,
+      "sha256": "e0eca22a92252d60bf081a9144199ae90fd8eee9b1a5a0c7786d2eb23fafdb81"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -425,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 71278,
-      "sha256": "93f21f927d2d8631f2d794c8a3eea7a2bf554a0cc7c9dc2bcd0d78d32e004366"
+      "bytes": 71487,
+      "sha256": "b7e62365235f9a7857d2846182ecd5d76e5745b0e438d32024fbed2407fcf505"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 33146,
-      "sha256": "a6ff5563bd9837eb6d7c920ddde2197d064ddd55660684efdd4ff2601efeecb2"
+      "bytes": 33895,
+      "sha256": "409d48c286201cf9cd9501dc03a4b7bbdc2aeeb28b19dee5ac2e82f45bca27c2"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 482557,
-      "sha256": "242e0677806a9bed5ff6a7110ca991c995379efe947c859e3e4ffabe976af1bb"
+      "bytes": 486372,
+      "sha256": "40c4a029c0c6c5e2e075fee54e5ad2dc564ff9090312a81f7deffe33d852ec6f"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -830,8 +830,8 @@
     },
     {
       "path": "goipcontrol/card_timing.py",
-      "bytes": 2348,
-      "sha256": "b5d360d5d47146df7fae83e7bdb7e1905b187dc7c3ca73a49fda8b06d2453e36"
+      "bytes": 2375,
+      "sha256": "83f4003d01afa1c4c409048bdca762f983e7522e5e71f63feee7be1ebd8c7480"
     },
     {
       "path": "goipcontrol/card_updates.py",
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "goipcontrol/native_sim_relay.py",
-      "bytes": 94482,
-      "sha256": "b34d2b3b64cb92505c2e9479c39d262c982f148faaaa7815ada986d4e00bd5c0"
+      "bytes": 96266,
+      "sha256": "fc3a90eb74af0a26a707393b0d99bd20e5f4bd7a923737e1a8f0d0dd3fc441ad"
     },
     {
       "path": "goipcontrol/native_simbank.py",
@@ -1565,8 +1565,8 @@
     },
     {
       "path": "goipcontrol/remote_sim_listener.py",
-      "bytes": 52668,
-      "sha256": "d5a730267ec74cddf8d1c459a19639c0d552aeea0d7dac2e2eaa939587851072"
+      "bytes": 52897,
+      "sha256": "600458ca8e3c4a008290810d5603b5e950d0e40844da9058e4a3a488d79cbd12"
     },
     {
       "path": "goipcontrol/remote_sim_registration.py",
@@ -131870,8 +131870,8 @@
     },
     {
       "path": "tests_postgres/test_remote_sim_registration.py",
-      "bytes": 221441,
-      "sha256": "026891763ceb413dddb293f3230d4ea56a56ea123410a877427a9bc4fb2a38fe"
+      "bytes": 225702,
+      "sha256": "1e6ece2f50f87ae1871e74f14055b2bd52ecba1994c2650b96e602e700444c52"
     },
     {
       "path": "tests_postgres/test_sim_control.py",

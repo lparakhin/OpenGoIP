@@ -218,6 +218,7 @@ class Route:
     completed_get_response: tuple[bytes, int, bytes, float] | None = field(default=None, repr=False)
     card_timeout: dict | None = None
     bank_reset_repeated: bool = False
+    fresh_reset_after_type: bool = False
     bank_reset_end: int | None = None
     bank_card_end: int | None = None
     bank_card_repeat_end: int | None = None
@@ -983,6 +984,13 @@ class NativeRelay:
         elif frame.command == 201:
             if not route.peer_pending:
                 return
+            # A live TCP slot can now outlast the first ATR wait. Only a
+            # fresh type exchange followed by the gateway's own A50 starts
+            # another fixed-sequence reset cycle. A1 alone cannot do this.
+            timing = route.trace.timing
+            if (route.ghsfvt_long and route.bank.mode in TCP_MODES and timing.waiting_for == 'atr'
+                    and route.peer_since - timing.since >= BANK_RESPONSE_SILENCE_SECONDS):
+                route.fresh_reset_after_type = True
             route.peer_since = None
             await self.answer_peer_type(route, session, peer, frame, frame.relay(route.line.wire_id))
             return
@@ -1087,7 +1095,8 @@ class NativeRelay:
         # Only G610 has the verified fixed-sequence repeat policy. All
         # physical routes time the first outstanding reset independently.
         timing = route.trace.timing
-        repeated = route.ghsfvt_long and frame.sequence == session.wire_id and timing.waiting_for == 'atr'
+        repeated = (route.ghsfvt_long and frame.sequence == session.wire_id and timing.waiting_for == 'atr'
+                    and not route.fresh_reset_after_type)
         if repeated:
             elapsed = monotonic() - timing.since
             if (route.bank_reset_repeated or elapsed < BANK_RESET_REPEAT_GAP_SECONDS
@@ -1105,6 +1114,13 @@ class NativeRelay:
         bank = route.bank
         if not bank.send(frame.relay(bank.wire_id)):
             return
+        timing = route.trace.timing
+        if (bank.mode in TCP_MODES and timing.since is not None
+                and monotonic() - timing.since >= BANK_RESPONSE_SILENCE_SECONDS):
+            # Do not mistake a late reply from the old exchange for an ATR.
+            route.require_bank_atr = True
+            timing.new_exchange()
+        route.fresh_reset_after_type = False
         route.bank_reset_repeated = repeated
         route.reset_sent, route.bank_data = True, False
         route.card_request = route.card_response = False
@@ -1455,12 +1471,25 @@ class NativeRelay:
             db.execute("SET LOCAL statement_timeout='2s'")
             return [self.validate_route(db, route) for route in routes]
 
+    def expire_idle_socket(self, session):
+        # The socket deadline can fire before the next maintenance pass.
+        # Preserve the pending request and TCP delivery evidence in either order.
+        route = self.physical_route(session)
+        if route and session is route.bank and self.check_bank_wait(route, monotonic()):
+            return
+        self.expire_tcp_socket(session)
+
     def check_bank_wait(self, route, now):
+        """Return True if this check closed the bank session."""
         session = route.bank
+        # Scheduler 1.21 renews the TCP client's expiry on bank traffic.
+        # Keep the original request timestamp for diagnostics, even across A1.
+        if session.mode in TCP_MODES and now - session.last_received_at < session.bank_idle_seconds:
+            return False
         timing = route.trace.timing
         if timing.since is not None:
             if now - timing.since < BANK_RESPONSE_SILENCE_SECONDS:
-                return
+                return False
             reset = timing.waiting_for == 'atr'
             session.response_timeout = 'bank_slot_reset_timeout' if reset else 'bank_slot_response_timeout'
             self.expire_tcp_socket(session)
@@ -1470,6 +1499,9 @@ class NativeRelay:
             # A200 is a control exchange. Only bank silence expires it.
             session.response_timeout = 'bank_slot_response_timeout'
             self.expire_tcp_socket(session)
+        else:
+            return False
+        return True
 
     async def maintain_routes(self):
         while True:

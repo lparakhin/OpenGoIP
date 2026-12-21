@@ -1,5 +1,7 @@
 # Development stage status
 
+The [physical Remote SIM relay](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response) keeps a TCP slot connected while it receives authenticated bank traffic. The ATR and card wait measurements continue across keepalives. See the [Scheduler comparison and checks](stage_reports/15_RESULT_EN.md#renew-a-tcp-slot-on-bank-traffic). This change uses schema 93 without a new migration.
+
 Schema 93 records [slot reconnections after IMS reset timeouts](VOWIFI_EN.md#check-the-sim-identity-before-dns). The IMS log compares home networks by source and shows [IKE_SA_INIT group negotiation](VOWIFI_EN.md#check-an-ike_sa_init-reply). The [stage report](stage_reports/15_RESULT_EN.md#ims-group-negotiation-and-slot-reconnection) describes the Step18 comparison and remaining operator checks.
 
 Schema 92 lets administrators use the [gateway monitoring login](NATIVE_DEPLOYMENT_EN.md#monitor-simtest) for SIMTEST. The [stage report](stage_reports/15_RESULT_EN.md#shared-gateway-monitoring-login) describes the upgrade, checks and limits. SIM Bank settings stay separate.

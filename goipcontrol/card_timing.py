@@ -10,6 +10,9 @@ def elapsed_ms(now, start):
 class RelayTiming:
     def __init__(self):
         self.previous = None
+        self.new_exchange()
+
+    def new_exchange(self):
         self.since = None
         self.state = {}
 
@@ -26,8 +29,7 @@ class RelayTiming:
         if event['direction'] == 'to_card':
             reset = event['kind'] == 'reset'
             if reset and self.waiting_for != 'atr':
-                self.state = {}
-                self.since = None
+                self.new_exchange()
             if self.since is None:
                 self.since = now
                 self.state.update(waiting_for='atr' if reset else 'card', waiting_since=at)

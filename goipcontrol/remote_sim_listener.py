@@ -801,8 +801,12 @@ class SimConnections:
                 idle_seconds = FIRST_REGISTRATION_SECONDS
                 gateway_registered = relay_session is not None and relay_session.role == wire.MODULE
                 if relay_session is not None:
-                    idle_seconds = (GATEWAY_TCP_IDLE_SECONDS if gateway_registered
-                                    else native_sim_relay.BANK_TCP_IDLE_SECONDS)
+                    if gateway_registered:
+                        idle_seconds = GATEWAY_TCP_IDLE_SECONDS
+                    else:
+                        # A rejected frame must not buy another full TCP idle interval.
+                        idle_seconds = max(0, relay_session.bank_idle_seconds -
+                                           (monotonic() - relay_session.last_received_at))
                 elif bank_registration_until is not None:
                     idle_seconds = max(0, bank_registration_until - loop.time())
                 deadline = asyncio.timeout(idle_seconds)
@@ -858,7 +862,7 @@ class SimConnections:
                             close_reason = 'gateway_sim_idle_timeout'
                         else:
                             close_reason = native_sim_relay.BANK_SLOT_IDLE_TIMEOUT
-                        self.relay.expire_tcp_socket(relay_session)
+                        self.relay.expire_idle_socket(relay_session)
                         return
                     if not established and bank_registration_until is not None and deadline.expired():
                         await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', mode, peer,
