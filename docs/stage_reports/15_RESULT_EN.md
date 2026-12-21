@@ -2,6 +2,26 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## PPTP account list and client encryption settings
+
+UI-02, UI-03 and DIST-05. The [portal](../../portal/app.js) lists up to 20 PPTP accounts on each page. Search covers device names, usernames, addresses and connection states. Select a row or **Open** to see one account in the portal dialog. Status updates keep the selected device ID. The [layout](../../portal/style.css) keeps the device, connection state and action visible on narrow screens. The dialog includes the NTP time, session details, refusal reason and controls for that device.
+
+The operator's report showed three online devices and a separate refusal from a different source address. The [account lookup](../../goipcontrol/pptp_ppp.py) denied that attempt because the username did not match an account. The [listener](../../goipcontrol/pptp_server.py) omits unknown usernames from the log. This record cannot identify the caller or establish intent.
+
+The [GoIP startup script](../../research/firmware_analysis/extracted/goip1_root/usr/bin/start_pptp) and [bank startup script](../../research/firmware_analysis/extracted/smb_base_lzma/bin/start_pptp) supply the destination and credentials to the client. Neither passes a key length. Static inspection of the CCP options gave these results.
+
+- The GHSFVT-1.1-68-2 and GHSFVT-1.1-68-9 copies of [pptpcd](../../research/firmware_analysis/extracted/goip1_root/usr/bin/pptpcd) have the same SHA-256 digest. CCP initialization at `0xECA4` enables the 40-bit option in the requested and allowed settings. It leaves 56 and 128 bits disabled. The option writer at `0xF504` and the labels at `0x11494` identify the three flags.
+- The SMBT32-1.01-4-10 [client](../../research/firmware_analysis/extracted/smb_base_lzma/bin/pptpcd) uses the same settings. The corresponding addresses are `0xEBFC`, `0xF45C` and `0x113EC`.
+- The [previous G610 capture](#negotiate-40-bit-mppe-for-goip) shows the server proposing 128 bits and the gateway requesting 40 bits. All three reported sessions used 40 bits. The card describes the negotiated session. This change leaves server policy and credentials unchanged. Other firmware builds can have different settings.
+
+Local checks passed.
+
+- `python3 tools/check_dev.py` ran 367 offline tests and 60 reference checks. `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_pptp_ntp test_native_pptp test_pptp` ran 57 tests with PostgreSQL 17. `python tools/build_openapi.py --check` verified the existing API.
+- `npm ci --offline --ignore-scripts`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed. The [PPTP fixture](../../tools/smoke_english_ui.mjs) covers search, paging, a pending account, session updates, separate refusals, revocation and restoration.
+- Chromium displayed 240 simulated accounts at viewport widths of 320, 390, 768, 1280, 1440 and 1600 pixels. Keyboard and pointer selection opened the correct card. The table and dialog fit at all six widths.
+
+No live VPS or equipment tests ran. The available evidence does not include separate CCP captures for the M26 or the SIM Bank.
+
 ## Time service for PPTP devices
 
 DIST-05, OPS-03, OPS-05 and UI-02. The operator reported a connected SIM Bank with a date in 1970. Both the [SMBT32](../../research/firmware_analysis/extracted/smb_base_lzma/bin/start_ntp) and [GoIP](../../research/firmware_analysis/extracted/goip1_root/bin/start_ntp) startup scripts use the configured time server, a local UDP port of 3900 and an interval of 1800 seconds. The observation alone does not establish a DNS failure.

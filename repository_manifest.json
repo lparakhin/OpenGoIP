@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 91464,
-      "sha256": "c011c3dad578cc7183fe3221f7c7b9a8f8eea995992c161182106353f8bdee18"
+      "bytes": 92003,
+      "sha256": "8e2e50f0d4e8d1858aef35b0e0b39f0dd720255bb74b8955a866efb2662b8b09"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 54275,
-      "sha256": "c062be55dfa7b25551d474abb837a951426a66902d9bff78421a6bf72925d49a"
+      "bytes": 54323,
+      "sha256": "d9ca87ffae24e14adc9430e872619e1fe15ddc254f8ade75af060c7c3bfd3457"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -425,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 66717,
-      "sha256": "7b9df33c6d1d9e20360dffb056abd57b6a4b4e5b3d8b67b0e030a66d3e9e33c4"
+      "bytes": 67289,
+      "sha256": "4355216355b688e28fb3db8b499933b121782e98d1537eec793ee837ef34b5aa"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 458863,
-      "sha256": "82c58b06f7c50291ee174a151248bd90484a9a514aedbb6164a28760fbbf15ff"
+      "bytes": 461955,
+      "sha256": "3f97a0128c28dc4dcdfb981b9e7e040db2bab95071f6d3f9915d5343c8978f18"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1940,8 +1940,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 335595,
-      "sha256": "e3c5094e2f464ce6821570916bba4ce8ede2de154397af131d5c68414ccbecae"
+      "bytes": 339654,
+      "sha256": "986698199c3eb81bd8139575acd12ef5a74299f4252aee171f4e135e89eec529"
     },
     {
       "path": "portal/auth.py",
@@ -2020,8 +2020,8 @@
     },
     {
       "path": "portal/style.css",
-      "bytes": 37853,
-      "sha256": "8783b717474a512e09b671544d1f4f733cc5f91f141b2b0069b1b03a55f1da94"
+      "bytes": 38511,
+      "sha256": "45e06bd2bd6d264f692f7586a227c10b1ddc35c49e123e5c88e9240d78a860d5"
     },
     {
       "path": "portal/summary.css",
@@ -132040,8 +132040,8 @@
     },
     {
       "path": "tools/smoke_english_ui.mjs",
-      "bytes": 31117,
-      "sha256": "70cd5ed13b66af43986b878826b93dd869d48808a7dfb09ac76c0b35c5ebc816"
+      "bytes": 34446,
+      "sha256": "826dd5fc04e7e4d91f9022f708e1e8fe2186082967de299131c295d29e135a3b"
     },
     {
       "path": "tools/sync_mcc_mnc.py",

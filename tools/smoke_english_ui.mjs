@@ -71,6 +71,17 @@ try {
           return Response.json({items: [{id: pptpDevice, kind: 'gateway', enabled: 1, name: 'PPTP test gateway'}]});
         }
         if (backend === 'postgres' && String(path).startsWith('/api/v1/server/pptp')) {
+          if (path === '/api/v1/server/pptp/peers/' + pptpDevice) {
+            if (options.method === 'DELETE') {
+              pptp.peers = pptp.peers.filter(peer => peer.device_id !== pptpDevice);
+              pptp.revoked = [pptpDevice];
+            } else {
+              assert.equal(options.method, 'POST');
+              pptp.revoked = [];
+              pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: false}];
+            }
+            return Response.json({ok: true});
+          }
           if (path === '/api/v1/server/pptp/firewall' && options.method === 'POST') {
             assert.deepEqual(JSON.parse(options.body), {});
             pptp.firewall.tcp_1723 = 'present';
@@ -249,7 +260,14 @@ try {
       await waitFor(() => document.querySelector('#pptp-firewall-tcp')?.textContent === 'Rule present', 'PPTP firewall repair');
       assert.equal(document.querySelector('#pptp-firewall-source-guard').textContent, 'Rules present');
       assert.equal(document.querySelector('#pptp-firewall-source-help').hidden, true);
-      assert.match(document.querySelector('#pptp-accounts').textContent, /Waiting for an accepted RADMIN registration/);
+      const row = () => document.querySelector(`[data-pptp-account="${pptpDevice}"]`);
+      const card = () => document.querySelector('#modal[open] [data-pptp-device]')?.textContent || '';
+      const closeCard = () => document.querySelector('#modal [data-close]').click();
+      assert.match(row().textContent, /Pending/);
+      assert.equal(document.querySelector('[data-pptp-device]'), null);
+      row().querySelector('td').click();
+      assert.match(card(), /Waiting for an accepted RADMIN registration/);
+      closeCard();
       pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: true}];
       pptp.observed_at = 1767225665;
       pptp.ntp_synchronized = true;
@@ -259,11 +277,14 @@ try {
         failure: {observed_at: 1767225555, reason: 'password_mismatch', peer_ip: '192.0.2.3'},
       }};
       pptp.unmatched_failure = {observed_at: 1767225566, reason: 'unknown_login', peer_ip: '192.0.2.3'};
-      await waitFor(() => document.querySelector('[data-pptp-revoke]'), 'PPTP device account');
+      await waitFor(() => row()?.textContent.includes('Online'), 'PPTP device account');
+      assert.equal(card(), '');
       assert.match(document.querySelector('#content').textContent, /10\.243\.84\.10/);
       assert.match(document.querySelector('#content').textContent, new RegExp(pptpSerial));
       assert.doesNotMatch(document.querySelector('#pptp-accounts').textContent, /Waiting for an accepted RADMIN registration/);
-      const card = () => document.querySelector('[data-pptp-device]').textContent;
+      row().querySelector('button').click();
+      assert.equal(document.querySelectorAll('#modal [data-pptp-device]').length, 1);
+      assert.equal(document.querySelector('#modal [data-open-device-setup]').dataset.openDeviceSetup, pptpDevice);
       assert.match(card(), /Connected at01\/01, 03:00:00/);
       assert.match(card(), /MPPE · TX 128-bit \/ RX 40-bit/);
       assert.match(card(), /MS-CHAPv2/);
@@ -272,21 +293,60 @@ try {
       assert.match(card(), /Last NTP request—/);
       assert.match(card(), /00:01:05/);
       assert.match(card(), /Password check failed/);
-      assert.doesNotMatch(card(), /Unknown PPTP username/);
-      assert.match(document.querySelector('#pptp-unmatched').textContent, /Unknown PPTP username/);
+      assert.doesNotMatch(card(), /No account matched/);
+      assert.match(document.querySelector('#pptp-unmatched').textContent, /No account matched the PPTP username.*denied access/);
+      document.querySelector('#modal [data-open-device-setup]').focus();
       pptp.ntp_synchronized = false;
       pptp.device_status[pptpDevice].last_ntp_at = 1767225659;
       await waitFor(() => card().includes('03:00:59'), 'Last NTP request on an active tunnel');
+      assert.equal(document.activeElement.dataset.openDeviceSetup, pptpDevice);
       assert.match(document.querySelector('#pptp-clock').textContent, /NTP paused/);
       pptp.peers[0].connected = false;
       pptp.device_status[pptpDevice].session.disconnected_at = 1767225665;
       pptp.device_status[pptpDevice].failure.reason = 'login_case';
       await waitFor(() => card().includes('Disconnected at'), 'PPTP disconnect in the same card');
       assert.match(card(), /Offline/);
+      assert.match(card(), /Last session encryption/);
+      assert.match(row().textContent, /Offline/);
+      assert.match(row().textContent, /03:00:59/);
       assert.match(card(), /Last NTP request01\/01, 03:00:59/);
       assert.match(card(), /different capitalization/);
       assert.equal(document.querySelector('[data-pptp-since]'), null);
       assert.equal(document.querySelector('#content input[type=password]'), null);
+      closeCard();
+      for (let i = 1; i <= 21; i++) pptp.peers.push({device_id: String(i).padStart(32, '0'),
+        username: 'BANK-' + i, address: '10.243.84.' + (10 + i), connected: true});
+      await waitFor(() => !document.querySelector('#pptp-next').disabled, 'PPTP list pages');
+      assert.equal(document.querySelectorAll('[data-pptp-account]').length, 20);
+      document.querySelector('#pptp-next').click();
+      assert.equal(document.querySelector('#pptp-range').textContent, '21–22 of 22');
+      assert.equal(document.activeElement, document.querySelector('[data-pptp-account] button'));
+      const filter = value => {
+        const search = document.querySelector('#pptp-search');
+        search.value = value;
+        search.dispatchEvent(new window.Event('input'));
+      };
+      filter('bank-21');
+      assert.equal(document.querySelector('#pptp-range').textContent, '1–1 of 1');
+      document.querySelector('[data-pptp-account]').click();
+      assert.match(card(), /BANK-21/);
+      assert.doesNotMatch(card(), /Password check failed|different capitalization/);
+      closeCard();
+      filter('no such username');
+      assert.match(document.querySelector('#pptp-accounts').textContent, /No matching accounts/);
+      filter('10.243.84.10');
+      row().click();
+      const confirm = window.confirm;
+      window.confirm = () => true;
+      document.querySelector('[data-pptp-revoke]').click();
+      await waitFor(() => document.querySelector('#pptp-search') && pptp.revoked.length && !card(), 'PPTP access revoked');
+      window.confirm = confirm;
+      filter('revoked');
+      row().click();
+      assert.match(card(), /Revoked/);
+      document.querySelector('[data-pptp-restore]').click();
+      await waitFor(() => row()?.textContent.includes('Offline') && !card(), 'PPTP access restored');
+      dialogs += 5;
     }
     if (hash === '#webhooks' && backend === 'postgres') {
       assert.match(document.querySelector('#content').textContent, /Open the portal over HTTPS to use integrations/);
