@@ -1,5 +1,6 @@
 """Loopback device pages only. No external gateway or SIM Bank."""
 import asyncio
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -70,6 +71,28 @@ class SimtestTests(PostgresCase):
         with Connection(self.settings) as db:
             db.execute("UPDATE device_simtest SET due_at=clock_timestamp(),off_at=off_at-interval '6 seconds' "
                        'WHERE generation=?', (identity[1],))
+
+    def test_bank_form_and_expiry_do_not_renew_a_running_test(self):
+        # The hidden warning is part of the template, even with no blocked slots.
+        banner = '<span id="prompt" style="display:none">本设备禁止使用中国SIM卡</span>'.encode()
+        flags = b'<script>var forbidList = {s1_forbid:0,s32_forbid:1};</script>'
+        self.assertFalse(simtest.parse(banner + OFF + flags))
+        self.assertTrue(simtest.parse(banner + ON + flags))
+        self.config(self.bank, dict(self.login_data, automatic=True))
+        since = datetime.now(timezone.utc)
+        self.assertEqual(worker.next_read('simbank', None, since), 60)
+        self.assertEqual(worker.next_read('simbank', since, since + timedelta(minutes=30)), 60)
+        self.assertEqual(worker.next_read('gateway', since, since + timedelta(minutes=30)), 15)
+        for offset, delay in ((-40, 15), (-7, 7), (0, 15), (10, 15), (60, 60)):
+            self.assertEqual(worker.next_read('simbank', since, since + timedelta(seconds=7200+offset)), delay)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_simtest SET active=true,observed_at=clock_timestamp(),"
+                       "since_at=clock_timestamp()-interval '2 hours' WHERE generation=?", (self.bank[1],))
+        end = self.report(self.bank)['estimated_end']
+        check = worker.claim(self.settings, self.bank)
+        self.assertFalse(worker.finish(self.settings, check, 'ok', True))
+        self.assertEqual(self.report(self.bank)['estimated_end'], end)
+        self.assertIsNone(self.report(self.bank)['attempted_at'])
 
     def test_scoped_login_upgrade_and_revocation(self):
         for identity in self.gw, self.bank:

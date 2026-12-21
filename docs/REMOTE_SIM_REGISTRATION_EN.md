@@ -166,6 +166,18 @@ The trace with both devices shows the ATR and three card responses for the selec
 
 [Installation and test procedure](NATIVE_DEPLOYMENT_EN.md#assign-a-card-from-an-smbt32) · [Stage 15 report](stage_reports/15_RESULT_EN.md#automatic-sim-assignment-over-tcp)
 
+### Check the SIM Bank response
+
+Open **GoIP lines**, select the line and find **APDU exchange**. Select **Refresh APDU** to read the latest saved data. You can also open the assigned slot in **SIM Bank slots**. The **SIM Bank response** section shows when the server sent and received data. It shows a delay message after five seconds. A pending wait refreshes every five seconds while the dialog is visible.
+
+- **Waiting for ATR** means the server sent a reset and is waiting for the bank response.
+- **Waiting for card reply** means the server is waiting for the next bank frame. A bank keepalive or a type report can arrive during this wait.
+- **Gap** is the interval from the preceding forwarded frame in either direction. **Reply** is the interval from the first outstanding request to a bank frame. A procedure byte can indicate that the card needs more time. The 24 most recent entries can include parts of a command or response.
+- **Last authentication request** gives the time of a recognized header since the reset. A missing header leaves the authentication state unknown. Check the GSM report separately.
+- **Last timeout** gives administrators the previous timeout on the same assignment and slot. The TCP acknowledgment, if available, shows whether the bank TCP stack received the request. The card can still fail to reply.
+
+For physical assignments, the response limit is 35 seconds. Maintenance checks it every two seconds. A1, A200 and A201 cannot extend it. At expiry the server closes the affected slot session. The bank can reconnect. The server does not retry an authentication command. The separate identification operation on a free slot keeps its own timeout. [Evidence and limits](stage_reports/15_RESULT_EN.md#separate-card-responses-from-bank-keepalives)
+
 ### SoftSIM reconnect without a reset
 
 A GoIP can keep its GSM registration when the Remote SIM connection changes. On a previously confirmed SoftSIM assignment, the relay can restore the route with C91. The gateway can continue without an A50 reset.

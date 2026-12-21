@@ -197,6 +197,26 @@ def job_attempts(db, user, job_id):
     ]}
 
 
+def slot_card_timing(db, user, slot_ids):
+    from goipcontrol.card_timing import summary
+    from .permissions import visibility
+
+    scope, values = visibility(db, user, 'bindings')
+    rows = db.execute(
+        'SELECT r.slot_id,r.card_timing,r.card_timeout,r.closed_at IS NULL '
+        'AND n.connection_id=r.bank_session AND c.line_session_id=r.line_session AS connected '
+        'FROM native_sim_routes r JOIN bindings ON bindings.id=r.binding_id AND bindings.generation=r.generation '
+        'JOIN sims s ON s.id=bindings.sim_id AND s.slot_id=r.slot_id '
+        'JOIN lines l ON l.id=bindings.line_id '
+        'LEFT JOIN simbank_native_slots n ON n.slot_id=r.slot_id '
+        'LEFT JOIN remote_sim_credentials c ON c.device_id=l.device_id AND c.ordinal=l.ordinal AND c.role=2 '
+        f"WHERE r.slot_id=ANY(?) AND bindings.desired_state='bound' AND ({scope})",
+        (slot_ids, *values),
+    )
+    return {r['slot_id']: summary(r['card_timing'], r['card_timeout'] if user['role'] == 'admin' else None,
+                                  r['connected']) for r in rows}
+
+
 def bank_slot_observations(db, user, slot_ids):
     """Return card observations and Remote SIM registration for scoped slot IDs."""
     if not slot_ids:
@@ -231,8 +251,9 @@ def bank_slot_observations(db, user, slot_ids):
         'AND (o.slot_id IS NOT NULL OR r.generation IS NOT NULL OR a.slot_id IS NOT NULL)', (slot_ids, slot_ids),
     )
     rows = rows.fetchall()
-    histories, reads = {}, {}
+    histories, reads, timings = {}, {}, {}
     if user['role'] != 'viewer':
+        timings = slot_card_timing(db, user, slot_ids)
         histories = detected(db, [r['physical_id'] for r in rows if r['physical_id']])
         reads = bank_usim_reads(db, [r['physical_id'] for r in rows if r['physical_id']
                                      and not r['imsi']])
@@ -242,6 +263,8 @@ def bank_slot_observations(db, user, slot_ids):
         physical_id = item.pop('physical_id')
         if item['slot_in_use']:
             item['assignment_available'] = False
+            if timings.get(slot_id):
+                item['card_timing'] = timings[slot_id]
         if user['role'] == 'viewer':
             item.pop('slot_in_use')
         if user['role'] == 'viewer' or not item['slot_atr']:

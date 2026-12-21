@@ -875,7 +875,7 @@ try {
     at:'2026-01-17T10:00:00.060Z',status:'90 00',written_hex:'01 02 03 04 05 06 07 08 02',contents_hex:'01 02 03 04 05 06 07 08 02'};
   await page.route(/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/,request=>request.fulfill({json:{connected:false,previous_assignment:true,items:[
     {at:'2026-01-17T10:00:00.000Z',direction:'to_card',kind:'command',code:'A0 A4 00 00 02',bytes:7,wire_hex:'A0 A4 00 00 02 6F 20'},
-    {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 22',bytes:2},
+    {at:'2026-01-17T10:00:00.024Z',direction:'from_card',kind:'status',code:'9F 22',bytes:2,gap_ms:24,reply_ms:24},
     {at:'2026-01-17T10:00:00.036Z',direction:'to_card',kind:'command',code:'A0 C0 00 00 22',bytes:5},
     {at:'2026-01-17T10:00:00.045Z',direction:'to_card',kind:'repeat',code:'A0 C0 00 00 22',bytes:5},
     {at:'2026-01-17T10:00:00.048Z',direction:'from_card',kind:'status',code:'90 00',bytes:37,wire_hex:fileResponse},
@@ -893,6 +893,8 @@ try {
   await apdu.getByText('A0 A4 00 00 02 6F 20',{exact:true}).waitFor();
   await apdu.getByText(/^Selects EF.Kc \(6F20\), the GSM ciphering key/).waitFor();
   await apdu.getByText('9F 22',{exact:true}).waitFor();
+  await apdu.getByText('Gap 24 ms',{exact:true}).waitFor();
+  await apdu.getByText('Reply 24 ms',{exact:true}).waitFor();
   await apdu.getByText('34 response bytes are available for GET RESPONSE.',{exact:true}).waitFor();
   await apdu.getByText('Requests up to 34 bytes from the preceding command.',{exact:true}).waitFor();
   await apdu.getByText('GET RESPONSE repeated',{exact:true}).waitFor();
@@ -934,6 +936,12 @@ try {
     {...startupCommand('00 A4 08 04 04','3F00/7FFF/6F07'),file_name:'EF_IMSI'},startupStatus('61 18'),
   ];
   const startupPath=/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/;
+  await page.route(startupPath,route=>route.fulfill({json:{connected:true,items:[],
+    card_timing:{waiting_for:'card',waiting_since:updatedKc.at,elapsed_ms:6300,authentication_at:updatedKc.at}}}),{times:1});
+  await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
+  await apdu.getByText('Waiting for card reply · 6.30 s',{exact:true}).waitFor();
+  await apdu.getByText(/^Last authentication request/).waitFor();
+  await apdu.getByText(/^The reply is delayed/).waitFor();
   const terminalProfile={at:updatedKc.at,cla:'80',status:'90 00',profile_hex:'09 00 85 20'+' 00'.repeat(14)};
   await page.route(startupPath,route=>route.fulfill({json:{connected:true,startup,terminal_profile:terminalProfile,items:[
     startupCommand('80 F2 00 00 00'),startupStatus('6C 15'),
@@ -1509,12 +1517,14 @@ try {
     assert.equal(route.request().method(),'GET');
     const response=await route.fetch(),json=await response.json();
     Object.assign(json,{iccid:'8901000000000000803',imsi:'001010000000801',slot_atr:'3B0102',slot_atr_source:'slot_read',slot_atr_at:'2026-03-19T10:02:24Z',
+      card_timing:{last_timeout:{waiting_for:'atr',at:'2026-03-19T10:01:22Z',elapsed_ms:35120,tcp_acknowledged:true}},
       identity_read:'confirmed',identity_read_at:'2026-03-19T10:02:22Z',
       identity_note:'The SIM returned an ATR. Read ICCID and IMSI from the card.'});
     await route.fulfill({response,json});
   },{times:1});
   await page.locator('#modal').getByText('3B 01 02',{exact:true}).waitFor({timeout:20000});
   await page.locator('#modal').getByText('Card identification',{exact:true}).waitFor();
+  await page.locator('#modal').getByText(/No ATR for 35.12 s. TCP acknowledged the request/).waitFor();
   assert.equal(await page.locator('#modal').getByText('3B 01 01',{exact:true}).count(),0);
   await page.locator('#modal [data-close]').first().click();
   await savedSlot.getByText('8901000000000000803',{exact:true}).waitFor();

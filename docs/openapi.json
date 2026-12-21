@@ -36308,6 +36308,9 @@
                     "connected": {
                       "type": "boolean"
                     },
+                    "card_timing": {
+                      "$ref": "#/components/schemas/CardTiming"
+                    },
                     "terminal_profile": {
                       "type": "object",
                       "properties": {
@@ -36470,6 +36473,20 @@
                           "wire_hex": {
                             "type": "string",
                             "maxLength": 776
+                          },
+                          "authentication": {
+                            "const": true,
+                            "description": "A complete GSM or USIM authentication header was observed."
+                          },
+                          "gap_ms": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Time since the previous forwarded frame in either direction."
+                          },
+                          "reply_ms": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Time since the first outstanding request or last procedure wait."
                           },
                           "update_id": {
                             "type": "string",
@@ -38452,9 +38469,85 @@
           "phase"
         ]
       },
+      "CardTiming": {
+        "type": "object",
+        "properties": {
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "minLength": 1
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "minLength": 1
+          },
+          "authentication_at": {
+            "type": "string",
+            "format": "date-time",
+            "minLength": 1
+          },
+          "reply_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "waiting_since": {
+            "type": "string",
+            "format": "date-time",
+            "minLength": 1
+          },
+          "waiting_for": {
+            "enum": [
+              "atr",
+              "card"
+            ]
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_timeout": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "minLength": 1
+              },
+              "waiting_for": {
+                "enum": [
+                  "atr",
+                  "card"
+                ]
+              },
+              "elapsed_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tcp_acknowledged": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "waiting_for",
+              "elapsed_ms",
+              "tcp_acknowledged"
+            ]
+          }
+        },
+        "required": [],
+        "description": "Physical SIM relay timing for an operator with access to the assignment. A reply is a bank frame. It can contain a partial response. Waiting times apply only to the current route. Administrators can also see the last response timeout on this assignment. A null TCP acknowledgment means no sample is available."
+      },
       "SIMBankSlotState": {
         "type": "object",
         "properties": {
+          "card_timing": {
+            "$ref": "#/components/schemas/CardTiming"
+          },
           "slot_id": {
             "type": "string",
             "maxLength": 256,

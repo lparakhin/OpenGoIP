@@ -59,10 +59,23 @@ def busy(db, ident):
         WHERE (l.device_id=? OR sl.device_id=?) AND (
             EXISTS(SELECT 1 FROM gateway_call_history h WHERE h.line_id=l.id AND h.ended_at IS NULL
                 AND h.updated_at>clock_timestamp()-interval '10 minutes')
+            OR r.card_timing->>'waiting_for' IS NOT NULL
             OR r.reset_at>clock_timestamp()-interval '15 seconds'
             OR (r.apdu_trace->-1->>'at')::timestamptz>clock_timestamp()-interval '5 seconds')
         LIMIT 1
     """, (ident, ident)).fetchone())
+
+
+def next_read(kind, since, now):
+    # The form has no countdown. Read near an observed expiry, including
+    # a short grace period for service reload. Only the checkbox supplies state.
+    if not since:
+        return 60
+    end = since + timedelta(minutes=120 if kind == 'simbank' else 30)
+    remaining = (end - now).total_seconds()
+    if -30 <= remaining <= 60:
+        return max(5, remaining) if 0 < remaining < 15 else 15
+    return 60
 
 
 def finish(settings, check, result, active=None):
@@ -91,9 +104,7 @@ def finish(settings, check, result, active=None):
                 since = row['attempted_at'] if restored else now
         else:
             since = None
-        window = timedelta(minutes=30 if check['kind'] == 'gateway' else 120)
-        near_end = since and since + window - timedelta(minutes=1) <= now < since + window
-        delay = 15 if near_end else 60
+        delay = next_read(check['kind'], since, now)
         submit = False
         if not active and row['automatic'] and outcome != 'unconfirmed':
             delay = 5

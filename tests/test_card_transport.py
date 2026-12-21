@@ -88,7 +88,8 @@ class CardTransportTests(unittest.TestCase):
         for _ in range(SOFTSIM_STARTUP_TRACE_LIMIT):
             trace.local_exchange(b'\xa0\xf2\x00\x00\x16', ok, (b'\xa0\xf2\x00\x00\x16', ok, None))
         trace.local_exchange(profile, b'\x67\x00', (profile, b'\x67\x00', None))
-        items, startup, accepted, toolkit = trace.snapshot()
+        items, startup, accepted, toolkit, timing = trace.snapshot()
+        self.assertIsNone(timing)
         self.assertIsNone(toolkit)
         self.assertEqual(accepted['profile_hex'], '09 00 87 21')
         self.assertNotIn(accepted['profile_hex'], json.dumps([items, startup, trace.access_snapshot()]))
@@ -118,6 +119,90 @@ class CardTransportTests(unittest.TestCase):
         trace.atr(bytes.fromhex('3b800181'), decode_t0=True)
         trace.command(bytes.fromhex('80f2000000'))
         self.assertEqual(trace.items[-1]['kind'], 'fragment')
+
+    def test_fragmented_authentication_at_known_t0_boundaries(self):
+        for header in ('a088000010', '0088008011', '0088008122'):
+            raw = bytes.fromhex(header)
+            for split in range(1, 6):
+                for passive in (False, True):
+                    with self.subTest(header=header, split=split, passive=passive):
+                        trace = Trace(headers_only=passive)
+                        trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+                        trace.command(bytes.fromhex('80100000020900'))
+                        trace.response(bytes.fromhex('109105'))
+                        trace.command(bytes.fromhex('8012000005'))
+                        trace.response(bytes.fromhex('12a0880000109000'))
+                        trace.command(bytes.fromhex('8014000003010203'))
+                        trace.response(bytes.fromhex('149000'))
+                        # Split procedure, opaque file data and status across bank frames.
+                        trace.command(bytes.fromhex('00b0000005'))
+                        for part in ('b0', 'a088000010', '90', '00'):
+                            trace.response(bytes.fromhex(part))
+                        self.assertEqual(trace.phase, 'opaque')
+                        trace.command(raw[:split])
+                        if split < 5:
+                            trace.command(raw[split:])
+                        trace.forwarded(10)
+                        self.assertEqual(trace.items[-1]['at'], trace.timing.state['authentication_at'])
+                        trace.response(b'\x60')
+                        trace.response(b'\x88')
+                        trace.command(b'\xab' * 3)
+                        trace.command(b'\xcd' * (raw[-1] - 3))
+                        trace.response(b'\x9f\x0c')
+                        self.assertEqual(trace.phase, 'opaque')
+                        events = [entry for entry in trace.items if entry.get('authentication')]
+                        self.assertEqual([x['code'] for x in events], [raw.hex(' ').upper()])
+                        self.assertNotIn('wire_hex', events[0])
+                        self.assertNotIn('CD CD', json.dumps(trace.snapshot()))
+                        self.assertNotIn('AB AB', json.dumps(trace.snapshot()))
+                        trace.command(raw + bytes(raw[-1]))
+                        self.assertTrue(trace.items[-1]['authentication'])
+
+    def test_no_authentication_match_in_data_after_reset_or_after_lost_framing(self):
+        header = bytes.fromhex('a088000010')
+        trace = Trace(headers_only=True)
+        trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+        trace.command(bytes.fromhex('00d6000005'))
+        trace.response(b'\xd6')
+        trace.command(header[:2])
+        trace.command(header[2:])
+        trace.response(b'\x90\x00')
+        trace.command(b'\xef' + header)
+        trace.command(header)
+        trace.reset()
+        trace.command(header)
+        trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+        trace.command(header[:2])
+        trace.reset()
+        trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+        trace.command(header[2:])
+        self.assertFalse(any(x.get('authentication') for x in trace.items))
+
+    def test_forwarded_time_tracks_first_unanswered_frame_and_reverse_gap(self):
+        trace = Trace()
+        trace.reset()
+        trace.forwarded(0)
+        trace.reset()
+        trace.forwarded(6)
+        self.assertEqual(trace.timing.since, 0)
+        trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+        trace.forwarded(6.125)
+        self.assertEqual((trace.items[-1]['gap_ms'], trace.items[-1]['reply_ms']), (125, 6125))
+        trace.command(bytes.fromhex('a088'))
+        trace.forwarded(7)
+        self.assertEqual(trace.items[-1]['gap_ms'], 875)
+        saved = trace.snapshot()
+        trace.command(bytes.fromhex('000010'))
+        trace.forwarded(7.5)
+        trace.response(b'\x88')
+        trace.forwarded(7.625)
+        self.assertEqual(trace.items[-1]['reply_ms'], 625)
+        self.assertEqual(saved.timing['waiting_for'], 'card')
+        self.assertIsNone(trace.timing.since)
+        trace.reset()
+        trace.forwarded(8)
+        self.assertNotIn('received_at', trace.timing.state)
+        self.assertNotIn('authentication_at', trace.timing.state)
 
     def test_atr_interface_historical_and_check_byte(self):
         for value, protocols in (('3b00', {0}), ('3b021122', {0}), ('3b1011', {0}), ('3b800181', {1})):
