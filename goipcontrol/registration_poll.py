@@ -27,8 +27,9 @@ def due(db, admissions):
         "AND h.first_at>clock_timestamp()-interval '24 hours') "
     )
     entries = db.execute(
-        'SELECT * FROM (SELECT a.*,'
+        'SELECT * FROM (SELECT a.*,m.module_logout_at,'
         '(r.epoch IS DISTINCT FROM s.epoch OR r.started_at<g.registration_since OR n.card_at>r.started_at '
+        'OR r.started_at<=m.module_logout_at '
         'OR (b.id IS NOT NULL AND (r.binding_id,r.binding_generation) IS DISTINCT FROM (b.id,b.generation))) AS creg_due,'
         '(b.id IS NOT NULL AND COALESCE(v.enabled,TRUE) AND '
         '(v.started_at IS NULL OR v.epoch<>s.epoch OR v.started_at<g.registration_since OR n.card_at>v.started_at)) '
@@ -38,15 +39,18 @@ def due(db, admissions):
         'CASE WHEN v.enabled AND v.epoch=s.epoch AND v.profile_id=a.profile_id AND g.packet_attached '
         "AND g.observed_at>=v.attached_since+interval '60 seconds' THEN v.recovery_apn END AS recovery_apn "
         f'FROM ({idle}) a JOIN gateway_sim_observations g ON g.line_id=a.line_id AND a.generation=g.generation '
+        'LEFT JOIN remote_sim_credentials m ON m.device_id=a.device_id AND m.ordinal=a.line AND m.role=2 '
         'JOIN sms_lab_sessions s ON s.line_id=a.line_id AND s.retired_at IS NULL '
         "LEFT JOIN bindings b ON b.line_id=a.line_id AND b.desired_state='bound' "
         'LEFT JOIN native_sim_routes n ON n.binding_id=b.id AND n.generation=b.generation '
         'LEFT JOIN line_registration_checks r ON r.line_id=a.line_id '
         'LEFT JOIN line_pdp_defaults v ON v.line_id=a.line_id AND v.binding_id=b.id AND v.binding_generation=b.generation '
         "WHERE g.registration='registered' AND g.observed_at>clock_timestamp()-interval '60 seconds' "
+        'AND (m.module_logout_at IS NULL OR g.observed_at>m.module_logout_at) '
         # A first LOGIN can precede packet service and the end of SIM initialization.
         # Wait for another report on this physical card, even if the worker restarts.
-        "AND (n.bank_session IS NULL OR g.observed_at>=greatest(g.registration_since,n.card_at)+interval '30 seconds') "
+        'AND (n.bank_session IS NULL OR g.observed_at>='
+        "greatest(g.registration_since,n.card_at,m.module_logout_at)+interval '30 seconds') "
         'AND s.network_valid_until>clock_timestamp() '
         'AND (r.lease_until IS NULL OR r.lease_until<=clock_timestamp()) '
         'AND NOT EXISTS (SELECT 1 FROM line_pdp_defaults x WHERE x.line_id=a.line_id AND x.lease_until>clock_timestamp()) '
@@ -58,7 +62,12 @@ def due(db, admissions):
     reports = binding_reports(db, [entry['line_id'] for entry in entries], include_local_card=True)
     for entry in entries:
         report = reports[entry['line_id']]
-        if entry['creg_due'] and registered(report) and not report['line_creg']:
+        creg = report['line_creg']
+        # A logout invalidates pre-logout home/roaming evidence. It does not
+        # authorize another PDP write on the same SMS registration.
+        if not creg or (entry['module_logout_at'] and creg['observed_at'] <= entry['module_logout_at']):
+            if not entry['creg_due'] or not registered(report):
+                continue
             yield entry, report, False
         elif ((entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None)
               and pdp_defaults.admitted(report, entry['allow_roaming'])):
@@ -90,10 +99,12 @@ def current(db, run):
         return False
     table = 'line_pdp_defaults' if run.pdp else 'line_registration_checks'
     valid = db.execute(
-        f'SELECT r.binding_id,r.binding_generation FROM {table} r JOIN lines l ON l.id=r.line_id '
+        'SELECT r.binding_id,r.binding_generation,m.module_logout_at>=r.started_at AS logged_out '
+        f'FROM {table} r JOIN lines l ON l.id=r.line_id '
         'JOIN devices d ON d.id=l.device_id AND d.profile_id=r.profile_id AND d.enabled=1 '
         'JOIN device_profiles p ON p.id=d.profile_id '
         'JOIN gateway_sim_observations g ON g.line_id=l.id '
+        'LEFT JOIN remote_sim_credentials m ON m.device_id=l.device_id AND m.ordinal=l.ordinal AND m.role=2 '
         "JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
         'LEFT JOIN native_sim_routes route ON route.binding_id=r.binding_id AND route.generation=r.binding_generation '
         'WHERE r.line_id=? AND r.session_id=? AND r.lease_until>clock_timestamp() '
@@ -105,6 +116,9 @@ def current(db, run):
         (run.admission.line_id, run.session_id, run.admission.native_generation, *run.peer),
     ).fetchone()
     if not valid:
+        return False
+    if valid['logged_out']:
+        run.admission_error = 'The gateway reported GSM logout over Remote SIM (A30). The automatic check stopped.'
         return False
     line = run.admission.line_id
     report = binding_reports(db, [line], include_local_card=True)[line]

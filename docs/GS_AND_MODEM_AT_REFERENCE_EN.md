@@ -168,7 +168,9 @@ The portal requests one report when you expand the section unless the gateway re
 
 #### Automatic IPv4 activation
 
-On a physical Remote SIM route, the worker waits for a gateway report at least 30 seconds after both voice registration and the first card response. An open call in the current call history also defers the check.
+On a physical Remote SIM route, the worker waits for an SMS Server report at least 30 seconds after voice registration and the first card response. If the gateway reports a Remote SIM logout (A30), the 30-second wait also applies to that event. An open call in the current call history also defers the check.
+
+If the registered Remote SIM endpoint reports A30, the worker stops the current automatic registration or packet data check. Look for **Remote SIM (A30)** in **Last automatic check** if this interrupted a PDP session. A module login (A31) alone cannot resume the session. The worker needs a newer SMS Server report that confirms registration and a new voice registration result before automatic PDP activation. The logout also interrupts the attachment interval for recovery after error 148. It does not enable another activation attempt.
 
 If the modem reports `CGATT 0` with `CGREG 2` or `4` before any change, the worker waits for a new positive attachment report after the gateway acknowledges the end of the session. It can then check packet service once more during the same registration. This check cannot request attachment. Activation still requires a positive modem reply and the current roaming permissions. The separate recovery rule for a confirmed CME 148 still applies.
 

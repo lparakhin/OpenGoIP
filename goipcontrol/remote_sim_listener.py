@@ -185,8 +185,19 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             active_peer = established or (transport.startswith('udp') and
                                            (str(current['module_peer_ip']), current['module_peer_port']) == peer)
             if frame.command in (20, 21, 30) and active_peer:
-                db.execute('UPDATE remote_sim_credentials SET module_busy=? WHERE generation=?',
-                           (frame.command == 21, entry['generation']))
+                db.execute(
+                    'UPDATE remote_sim_credentials SET module_busy=?,'
+                    'module_logout_at=CASE WHEN ?=30 THEN clock_timestamp() ELSE module_logout_at END '
+                    'WHERE generation=?', (frame.command == 21, frame.command, entry['generation']),
+                )
+                if frame.command == 30:
+                    # A30 breaks the continuous attachment needed for CME 148 recovery.
+                    # A31 alone cannot validate an older SMS report or AT exchange.
+                    db.execute(
+                        'UPDATE line_pdp_defaults v SET attached_since=NULL FROM lines l '
+                        'WHERE v.line_id=l.id AND l.device_id=? AND l.ordinal=? AND v.attached_since IS NOT NULL',
+                        (entry['device_id'], entry['ordinal']),
+                    )
             event = {3: 'startup', 30: 'down', 31: 'up'}.get(frame.command)
             if event and (registration or active_peer):
                 line_restart.observe(db, entry['generation'], event)

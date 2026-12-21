@@ -146,6 +146,7 @@ class Run:
     pdp_tail: bytes = field(default=b'', repr=False)
     gap_deadline: float | None = None
     pdp_interruption: str | None = None
+    admission_error: str = 'The SMS Server session or job authorization changed.'
 
     def packet(self, verb, command=None):
         ident = self.command_id if verb == b'ATCMD' else self.session_id
@@ -453,7 +454,7 @@ class NativeRadio:
             return ()
         if not self.still_admitted(db, run):
             outcome = 'failed' if run.phase == 'starting' else 'unknown'
-            return self.finalize(db, run, outcome, 'The SMS Server session or job authorization changed.')
+            return self.finalize(db, run, outcome, run.admission_error)
         if event:
             if run.phase == 'closing':
                 return ()
@@ -620,7 +621,7 @@ class NativeRadio:
             if not gap and now < run.deadline and not interactive and (run.phase != 'command' or now < run.keepalive):
                 continue
             if not self.still_admitted(db, run):
-                self.finalize(db, run, 'unknown', 'The SMS Server session or job authorization changed.')
+                self.finalize(db, run, 'unknown', run.admission_error)
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
             elif (gap or now >= run.deadline) and run.phase == 'command' and run.pdp:
