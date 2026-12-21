@@ -399,7 +399,7 @@ slot_restart = '/api/v1/slots/{id}/restart'
 operation('post', slot_restart, 'Restart the card in one SIM Bank slot',
           {**request({'confirm': {'const': True}, 'read_identifiers': {'type': 'boolean', 'default': False}},
                      ('confirm',)), 'additionalProperties': False},
-          description='HTTPS administrators only. Requires an idle SMBT32 slot and an authenticated Remote SIM TCP '
+          description='HTTPS administrators only. Requires an idle SMBT32 slot and an authenticated Remote SIM '
                       'connection. Sends a single card reset. Set read_identifiers to read ICCID and IMSI after '
                       'the ATR on the same connection. Follow the job for the result.')
 paths[slot_restart]['post']['responses']['202'] = {
@@ -500,7 +500,7 @@ line_status_description = (
     'Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. '
     'It includes at, reason and a nullable TCP delivery event from the same endpoint. '
     'remote_sim_path describes the current assignment for users who can see it. '
-    'gateway_sim_state shows the current Remote SIM TCP connection state or the freshness of the last UDP registration. '
+    'gateway_sim_state shows the current Remote SIM session state over TCP or UDP. '
     'gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time.'
 )
 for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
@@ -849,7 +849,7 @@ for key, purpose in (('summary','Read a scoped NOC snapshot'),('metrics','Read s
     operation('get',f'{dashboard_root}/{key}',purpose,params=dashboard_filters+[wallboard_header])
 paths[dashboard_root+'/summary']['get']['description'] = (
     'Gateway availability includes scoped SMS, Remote SIM and RADMIN evidence. The snapshot reports connected '
-    'SIM Bank TCP slots separately from ready SIMs and includes SMS period totals and service evidence. '
+    'SIM Bank slots separately from ready SIMs and includes SMS period totals and service evidence. '
     'The CS registration count includes fresh authenticated gateway reports with roaming unknown. '
     'The SIM binding count includes the current assignment when the gateway confirms its identity.'
 )
@@ -1233,7 +1233,8 @@ registration_metadata = {
             'ordinal': {'type': 'integer', 'description': 'Physical line or slot number.'},
             'role': {'type': 'integer', 'enum': [1, 2], 'description': '1 for a bank slot. 2 for a gateway line.'},
             'base_id': {'type': 'integer'}, 'wire_id': {'type': 'integer'}, 'source_ip': source_restriction,
-            'transport': {'type': 'string', 'enum': sim_transports},
+            'transport': {'type': 'string', 'enum': sim_transports,
+                          'description': 'Transport of the last accepted registration, or the initial device setting before registration.'},
             'data_format': {'type': 'string', 'enum': sim_formats},
             'last_seen': registration_time, 'last_command': {'type': ['integer', 'null'], 'enum': [1, 3, 101, None]},
         }}},
@@ -1249,7 +1250,7 @@ remote_sim_credentials = request({
     'base_id': {'type': 'integer', 'minimum': 1, 'maximum': 42949672},
     'source_ip': source_field,
     'transport': {'type': 'string', 'enum': sim_transports,
-                  'description': 'Omit to keep the saved transport. New endpoints use TCP, or TCP with RC4 if you supply a key.'},
+                  'description': 'Initial device setting. Registration detects TCP or UDP per endpoint. An Encryption Key requires an RC4 mode.'},
     'secret': string('Leave empty to keep the saved password.', limit=63, writeOnly=True, minLength=0),
     'encryption_key': string(limit=128, writeOnly=True, minLength=0),
     'data_format': {'type': 'string', 'enum': sim_formats, 'minLength': 0,

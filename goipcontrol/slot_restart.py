@@ -8,7 +8,6 @@ from portal.api import job
 from portal.resources import audit
 
 from . import jobs, native_simbank
-from .native_sim_relay import BANK_TCP_IDLE_SECONDS
 from .network_store import fingerprint
 from .vowifi_bank import Slot
 from .vowifi_cards import Interrupted, Unavailable
@@ -30,7 +29,7 @@ def endpoint(db, slot_id, *, exclude='', reading=False):
         "JOIN simbank_native_slots n ON n.slot_id=p.id AND n.generation=c.generation "
         "JOIN simbank_card_observations o ON o.slot_id=p.id "
         "LEFT JOIN sims s ON s.slot_id=p.id LEFT JOIN vowifi_lines v ON v.sim_id=s.id "
-        "WHERE p.id=? AND p.ordinal BETWEEN 1 AND d.capacity AND c.transport IN ('tcp','tcp_rc4') "
+        "WHERE p.id=? AND p.ordinal BETWEEN 1 AND d.capacity "
         "AND n.connection_id IS NOT NULL AND n.presence='present' AND n.power='on' "
         "AND o.presence='present' AND o.power='on' "
         "AND (? OR n.identity_read IS DISTINCT FROM 'reading') "
@@ -38,7 +37,7 @@ def endpoint(db, slot_id, *, exclude='', reading=False):
         (slot_id, reading),
     ).fetchone()
     if not card:
-        raise jobs.QueueError('This slot needs a powered card and an active Remote SIM TCP connection.')
+        raise jobs.QueueError('This slot needs a powered card and an active Remote SIM session.')
     if not db.execute(native_simbank.SMBT32, (card['device_id'],)).fetchone():
         raise jobs.QueueError('Slot restart requires an identified SMBT32 bank.')
     if card['ims_state'] not in (None, 'idle', 'failed'):
@@ -61,7 +60,7 @@ def endpoint(db, slot_id, *, exclude='', reading=False):
 
 
 def snapshot(card):
-    # Keep identifiers and the TCP connection ID out of the public job and audit records.
+    # Keep identifiers and the session ID out of the public job and audit records.
     return fingerprint(card)
 
 
@@ -144,7 +143,7 @@ async def reset(relay, lease, card):
         if not await asyncio.to_thread(start, relay, lease):
             return
         if (not reader.valid() or not reader.session.smbt32
-                or monotonic() - reader.session.last_received_at >= BANK_TCP_IDLE_SECONDS):
+                or monotonic() - reader.session.last_received_at >= reader.session.bank_idle_seconds):
             await asyncio.to_thread(finish, relay, lease, card, 'failed', CHANGED)
             return
         if card.get('read_identifiers'):

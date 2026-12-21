@@ -77,7 +77,7 @@ def save_sim(db, device, key, body, source):
     previous = entries[0] if entries else None
     old_password, old_cipher = remote_sim.decrypt(key, previous) if previous else (None, None)
     body = remote_sim.with_saved_options(body, previous)
-    cipher_to_keep = old_cipher if previous and body.get('transport') == previous['transport'] else None
+    cipher_to_keep = old_cipher if previous and body.get('transport') in ('tcp_rc4', 'udp_rc4') else None
     body = {**body, 'source_ip': source, 'secret': supplied_secret(body, 'secret', old_password),
             'encryption_key': supplied_secret(body, 'encryption_key', cipher_to_keep)}
     base, transport, ip, password, cipher, data_format = remote_sim.credentials(body, device['kind'])
@@ -271,7 +271,7 @@ def render(db, key, ident, server, source, profile, refresh, capacity, radmin, s
                            prefix + 'CLI_ID': sms_id, prefix + 'CLI_PASSWD': password})
     if sim:
         entries = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? '
-                             'AND source_ip IS NOT DISTINCT FROM ? ORDER BY ordinal',
+                             'AND source_ip IS NOT DISTINCT FROM ? ORDER BY last_seen DESC NULLS LAST,ordinal',
                              (ident, source)).fetchall()
         if len(entries) != capacity:
             raise APIError(422, 'Restore the missing Remote SIM credentials before publishing the profile')

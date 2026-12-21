@@ -34,7 +34,7 @@ DEFINITIONS = {
 }
 SEVERITY = {'critical': 0, 'warning': 1}
 REMOTE_SIM_ISSUES = {
-    'bank_sim_registration_missing': 'SIM Bank slot has no TCP connection',
+    'bank_sim_registration_missing': 'SIM Bank slot has no Remote SIM session',
     'bank_sim_selected_slot_offline': 'Assigned SIM Bank slot is offline',
     'bank_sim_card_unavailable': 'Assigned SIM Bank slot has no available card',
     'bank_sim_card_identity_mismatch': 'SIM Bank slot reports a different card',
@@ -270,12 +270,12 @@ def transport(db, gateways, lines, now):
         'FROM sms_lab_sessions s JOIN lines l ON l.id=s.line_id WHERE s.line_id=ANY(?) UNION ALL '
         "SELECT l.device_id,'sms',c.last_seen,c.last_seen>? - interval '60 seconds' FROM gateway_credentials c "
         "JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line WHERE c.protocol='sms' AND l.id=ANY(?) UNION ALL "
-        "SELECT l.device_id,'sim',c.last_seen,CASE WHEN c.transport IN ('tcp','tcp_rc4') THEN c.tcp_connection_id IS NOT NULL "
-        "ELSE c.last_seen>? - interval '120 seconds' END FROM remote_sim_credentials c "
+        "SELECT l.device_id,'sim',c.last_seen,c.line_session_id IS NOT NULL "
+        "FROM remote_sim_credentials c "
         'JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.ordinal WHERE c.role=2 AND l.id=ANY(?) UNION ALL '
         "SELECT c.device_id,'radmin',c.last_seen,c.radmin_connection_id IS NOT NULL FROM gateway_credentials c "
         "WHERE c.protocol='radmin' AND c.device_id=ANY(?)"
-        ') evidence GROUP BY device_id,kind', (now,line_ids,now,line_ids,now,line_ids,list(gateways))).fetchall()
+        ') evidence GROUP BY device_id,kind', (now,line_ids,now,line_ids,line_ids,list(gateways))).fetchall()
     observed = {}
     for row in evidence:
         observed.setdefault(row['device_id'], {})[row['kind']] = row

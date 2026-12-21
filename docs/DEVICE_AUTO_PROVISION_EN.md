@@ -13,7 +13,7 @@ To change a saved source restriction, open the service in **Device setup** and e
 ## Save the device settings
 
 1. Enter the ID and password from the device. A new gateway has RADMIN selected. A new SIMbank has Remote SIM selected. Open **Inventory options** to change the line or slot count.
-2. Select any other services that this device uses. For SMS Server, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. On the creation form, open **Remote SIM options** to select the transport or Short Command format.
+2. Select any other services that this device uses. For SMS Server, enter the SMS Client ID and password for each line. For Remote SIM, enter the numeric base ID and SIM password. On the creation form, open **Remote SIM options** to set the optional Encryption Key or Short Command format. Select TCP or UDP on the equipment.
 3. To publish a profile for an existing device, open **Device setup → Device & Auto-provision**. Enable **Auto-provision** and select the saved services to include. Use the same source address restriction as those services. Enter the exact device serial number or leave the field empty to learn it from the first authorized download. Select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
 4. The profile uses the installed platform IPv4 address. For manual registration, use that same address on the device.
 5. Select **Save device settings**. If you enabled Auto-provision, use **Copy Provision Server URL** and keep the final `?` in the URL.
@@ -25,6 +25,8 @@ To change a saved source restriction, open the service in **Device setup** and e
 | GoIP · GS | 1 to 8 lines |
 | SMBT32 · external SIM Server | 32 slots |
 
+An Auto-provision profile needs a value for `SMB_NET_TYPE`. The server uses the most recent registration for that device. Before the first registration, the portal uses TCP unless the setup API supplied a different initial transport. This setting does not restrict the listener.
+
 The profiles use one address for the OpenGoIP listeners and one Remote SIM base ID per device. To use separate addresses or a different firmware mapping, configure the services in the device. The GST profile selects the single-server Remote SIM setting by clearing `SMB_SVR1`. Use letters, digits, or `-_.@+!%:,=/` in the values that the firmware file carries. Each SMS ID and password can have up to 64 characters.
 
 ## Give the device its first URL
@@ -33,7 +35,7 @@ The profiles use one address for the OpenGoIP listeners and one Remote SIM base 
 2. Save the device settings and restart the device during a maintenance period. The firmware appends its serial number and `.cfg`. GST also adds `&type=5vt` on startup.
 3. In **Device setup**, check **Last profile response** and the device serial number. Read back the downloaded settings in the device. Then check **Last accepted registration** for each service. A response from the server gives download evidence. The device read-back gives evidence that the firmware applied the settings.
 
-The device can download its current profile on subsequent requests. A mask marks each saved password. An administrator can select the eye icon to show one password over HTTPS. Leave the field empty to keep its value. Use **Revoke credentials** in the applicable service tab to remove saved credentials. Use **Delete** in the device list to remove a device and its credentials. If other records use the device, **Disable** stops registration and preserves those records.
+The device can download its current profile on subsequent requests. A mask marks each saved password. An administrator can select the eye icon to show one password over HTTPS. You can edit the masked or visible value. Save the change on the device too if it does not download the profile. Leave the field empty to keep its value. Use **Revoke credentials** in the applicable service tab to remove saved credentials. Use **Delete** in the device list to remove a device and its credentials. If other records use the device, **Disable** stops registration and preserves those records.
 
 The server keeps the access token while Auto-provision is enabled for the same address, serial number, and firmware profile. To revoke the URL, clear **Auto-provision** and save. To issue a new URL, enable it again and update the device. After a database restore, enable Auto-provision again to issue a new URL. The URL grants access to the configuration from an admitted IPv4 address. Treat it as a credential.
 

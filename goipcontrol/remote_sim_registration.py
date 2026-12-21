@@ -1,5 +1,6 @@
 """Native SIM registration records for physical lines and external SIMbank slots."""
 
+import hmac
 import os
 import re
 
@@ -74,13 +75,26 @@ def configure(db, device, key, body):
                            (device['id'],)).fetchall()
     if not endpoints or any(not 1 <= entry['ordinal'] <= 99 for entry in endpoints):
         raise APIError(422, 'Configure native SIM lines or slots within the base ID range of 1 to 99')
+    # Each endpoint learns its own transport. Saving the form must not revoke
+    # a live route when only the last observed TCP/UDP mode differs.
+    saved = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal',
+                       (device['id'],)).fetchall()
+    if len(saved) == len(endpoints) and all(
+        (row['ordinal'], row['role'], row['base_id'], row['source_ip'], row['data_format']) ==
+        (endpoint['ordinal'], role, base_id, source, data_format)
+        and row['transport'].endswith('_rc4') == bool(encryption_key)
+        and hmac.compare_digest(b'\0'.join(decrypt(key, row)), password + b'\0' + encryption_key)
+        for row, endpoint in zip(saved, endpoints)
+    ):
+        return
     if source is not None and transport.endswith('_rc4'):
         others = db.execute(
-            'SELECT count(*) AS count FROM remote_sim_credentials WHERE source_ip=? AND transport=? AND device_id<>?',
-            (source, transport, device['id']),
+            "SELECT count(*) AS count FROM remote_sim_credentials WHERE source_ip=? "
+            "AND transport IN ('udp_rc4','tcp_rc4') AND device_id<>?",
+            (source, device['id']),
         ).fetchone()['count']
         if others + len(endpoints) > MAX_SOURCE_ENDPOINTS:
-            raise APIError(422, 'Too many encrypted SIM endpoints share this source address and transport')
+            raise APIError(422, 'Too many encrypted SIM endpoints share this source address')
 
     prepared = []
     for entry in endpoints:

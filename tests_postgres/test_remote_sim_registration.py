@@ -8,7 +8,7 @@ import socket
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -37,6 +37,24 @@ ID = BASE_ID * 100 + 1
 PASSWORD = 'fixture-sim-password'
 CIPHER = 'fixture-network-key'
 WRAPPING_KEY = bytes.fromhex('4a' * 32)
+
+
+class RemoteSimUpgradeTests(PostgresCase):
+    def test_existing_gateway_keeps_its_generation_and_session(self):
+        migrate(self.settings, target=87)
+        self.settings.gateway_wrapping_key = SecretStr(WRAPPING_KEY.hex())
+        user = {'id': self.seed_user(), 'role': 'admin', 'username': 'admin'}
+        with Connection(self.settings) as db:
+            device = dispatch(db, user, 'POST', '/api/v1/devices',
+                              {'name': 'Upgrade fixture', 'kind': 'gateway', 'capacity': 1},
+                              idem='upgrade-fixture')['id']
+            body = {'protocol': 'sim', 'line': 0, 'base_id': BASE_ID, 'secret': PASSWORD}
+            gateway_registration.write(db, self.settings, user, device, 'POST', body, 'credentials', True)
+            old = db.execute("UPDATE remote_sim_credentials SET tcp_connection_id='line-before-upgrade' "
+                             "RETURNING generation").fetchone()
+            migrate(self.settings)
+            row = db.execute('SELECT generation,line_session_id,udp_session_id FROM remote_sim_credentials').fetchone()
+            self.assertEqual(row, {**old, 'line_session_id': 'line-before-upgrade', 'udp_session_id': None})
 
 
 class RemoteSimRegistrationTests(PostgresCase):
@@ -1140,7 +1158,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                     while admin.get(path).json()['remote_sim_path'] != 'bank_sim_registration_missing':
                         await asyncio.sleep(0.02)
             bank_writer.close()
-            await bank_writer.wait_closed()
+            # The listener deliberately aborts the expired slot. The final A1
+            # can still be in flight, so asyncio can report the same reset at close.
+            with suppress(ConnectionResetError):
+                await bank_writer.wait_closed()
             self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 0).encode())
             self.assertEqual(await send(3, 201), await receive(32))
             self.assertEqual(await receive(12), wire.ControlFrame(ID, 90).encode())
@@ -1157,7 +1178,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 for event in gateway_events))
             if sys.platform == 'linux':
                 self.assertTrue(any(event['kind'] == 'bank_reset_tcp_acked' for event in offline['events']))
-            self.assertTrue(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in offline['incidents']))
+            self.assertTrue(any(incident['title'] == 'SIM Bank slot has no Remote SIM session' for incident in offline['incidents']))
             bank_reader, bank_writer = await asyncio.open_connection(*server.sockets[0].getsockname())
             await send_bank(76, 11, imsi.encode())
             await send_bank(77, 12, b'8912345678901234567F')
@@ -1419,7 +1440,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual({stat['metric_id']: stat['value'] for stat in summary['metrics']}['binding_matching_now'], 1)
             bank = next(source for source in summary['source_summary'] if source['type'] == 'dbl_sim_bank')
             self.assertEqual((bank['ready'], bank['connected_slots']), (1, 1))
-            self.assertFalse(any(incident['title'] == 'SIM Bank slot has no TCP connection' for incident in summary['incidents']))
+            self.assertFalse(any(incident['title'] == 'SIM Bank slot has no Remote SIM session' for incident in summary['incidents']))
             self.assertTrue(any(event['kind'] == 'card_response_relay' for event in summary['events']))
             # The passive observer must not change the bytes in either direction.
             profile = wire.SignedFrame.decode(await send(0, 29, bytes.fromhex('a01000000409008721')))
@@ -1508,6 +1529,233 @@ class RemoteSimRegistrationTests(PostgresCase):
                 asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', bank_cipher.encode(),
                                                 connect=partial(Connection, pool=pool)))
                 self.assertLessEqual(pool.get_stats()['connections_num'], 2)
+
+    def test_udp_gateway_uses_softsim_and_receives_separate_control_datagrams(self):
+        async def exercise(binding):
+            listener = remote_sim_listener.SimDatagrams(
+                self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'), 'udp')
+            transport = Mock()
+            transport.is_closing.return_value = False
+            transport.get_write_buffer_size.return_value = 0
+            listener.connection_made(transport)
+            peer = ('127.0.0.1', 5678)
+
+            async def send(command, sequence, payload=b''):
+                data = wire.SignedFrame.build(ID, command, wire.MODULE, sequence, PASSWORD.encode(), payload)
+                transport.sendto.reset_mock()
+                await listener.process(data.encode(), peer)
+                return data.encode()
+
+            startup = await send(3, 10)
+            self.assertEqual([call.args for call in transport.sendto.call_args_list], [
+                (startup, peer), (wire.ControlFrame(ID, 91, 1).encode(), peer),
+                (wire.ControlFrame(ID, 40).encode(), peer),
+            ])
+            await send(200, 11)
+            transport.sendto.assert_called_once_with(wire.ControlFrame(ID, 201).encode(), peer)
+            await send(50, ID)
+            self.assertEqual(wire.SignedFrame.decode(transport.sendto.call_args.args[0]).payload, SOFTSIM_ATR)
+            state = admin.get('/api/v1/bindings/' + binding).json()
+            self.assertEqual(state['remote_sim_path'], 'softsim_atr_sent')
+            await send(0, 12, bytes.fromhex('a0a40000027f20'))
+            self.assertEqual(wire.SignedFrame.decode(transport.sendto.call_args.args[0]).payload, bytes.fromhex('9f17'))
+            await listener.expire(stopping=True)
+
+        self.settings.softsim_wrapping_key = SecretStr('fa' * 32)
+        with self.client() as admin:
+            headers = self.login(admin)
+            self.provision(admin, headers, self.gateway, 'tcp')
+
+            def create(path, body):
+                result = admin.post('/api/v1/' + path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
+                self.assertLess(result.status_code, 300, result.text)
+                return result.json()['id']
+
+            card = create('software-sims', {
+                'label': 'UDP fixture', 'template': 'usim-aka-v1', 'imsi': '270020000000001',
+                'iccid': '89010000000000000001', 'ki': '01' * 16, 'opc': '02' * 16, 'enabled': True,
+                'mnc_length': 2, 'smsc': '+12025550123',
+            })
+            lines = admin.get('/api/v1/lines', params={'device_id': self.gateway}).json()['items']
+            line = next(row['id'] for row in lines if row['ordinal'] == 1)
+            asyncio.run(exercise(create('bindings', {'sim_id': card, 'line_id': line})))
+
+    def test_udp_multiple_slots_nat_peer_change_and_expiry(self):
+        async def exercise():
+            listener = remote_sim_listener.SimDatagrams(
+                self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.0/8'), 'udp')
+            transport = Mock()
+            transport.is_closing.return_value = False
+            transport.get_write_buffer_size.return_value = 0
+            listener.connection_made(transport)
+            peer, moved = ('127.0.0.1', 5678), ('127.0.0.1', 6789)
+            first = self.packet(101, 1, wire.BANK, 'udp')
+            second = self.packet(102, 1, wire.BANK, 'udp')
+            await listener.process(first, peer)
+            self.assertEqual([call.args for call in transport.sendto.call_args_list],
+                             [(wire.ControlFrame(101, 92).encode(), peer), (first, peer)])
+            await listener.process(second, peer)
+            sessions = listener.relay.sessions
+            original = sessions[wire.BANK, 101]
+            other = sessions[wire.BANK, 102]
+            await listener.process(self.packet(101, 1, wire.BANK, 'udp', password='wrong'), moved)
+            await listener.process(self.packet(101, 11, wire.BANK, 'udp'), moved)
+            self.assertIs(sessions[wire.BANK, 101], original)
+            await listener.process(first, moved)
+            current = sessions[wire.BANK, 101]
+            self.assertNotEqual(current.connection_id, original.connection_id)
+            self.assertTrue(original.writer.is_closing())
+            self.assertIs(sessions[wire.BANK, 102], other)
+            await listener.process(self.packet(101, 76, wire.BANK, 'udp', payload=b'250020123456789'), moved)
+            current.last_received_at -= 62
+            await listener.expire()
+            self.assertNotIn((wire.BANK, 101), sessions)
+            self.assertFalse(other.writer.is_closing())
+            await listener.process(second, peer)
+            transport.sendto.assert_called_with(second, peer)
+            transport.close.assert_not_called()
+            with Connection(self.settings) as db:
+                row = db.execute('SELECT n.connection_id,o.presence,o.imsi FROM simbank_native_slots n '
+                                 'JOIN current_slot_reports o USING(slot_id) WHERE n.generation=?',
+                                 (current.generation,)).fetchone()
+                self.assertEqual(row, {'connection_id': None, 'presence': 'unknown', 'imsi': None})
+            await listener.expire(stopping=True)
+
+        with self.client() as admin, Connection(self.settings) as db:
+            self.provision(admin, self.login(admin), self.bank, 'tcp', base_id=1)
+            db.execute("UPDATE devices SET model='SMBT32' WHERE id=?", (self.bank,))
+            asyncio.run(exercise())
+
+    def test_automatic_transport_enforces_cipher_and_password_rotation(self):
+        with self.client() as client:
+            headers = self.login(client)
+            self.provision(client, headers, self.gateway, 'tcp_rc4')
+
+            def register(mode, secret=PASSWORD):
+                return remote_sim_listener.register(self.settings, WRAPPING_KEY,
+                    self.packet(ID, 1, wire.MODULE, mode, password=secret), '127.0.0.1', mode, port=8500,
+                    connection_id=uuid4().hex)
+
+            self.assertEqual(register('udp').reason, 'transport_mismatch')
+            for mode in ('udp_rc4', 'tcp_rc4', 'udp_rc4'):
+                self.assertIsInstance(register(mode), remote_sim_listener.Admitted)
+                self.assertEqual(client.get(self.path(self.gateway)).json()['sim'][0]['transport'], mode)
+            response = client.post(self.path(self.gateway), headers={**headers, 'Idempotency-Key': uuid4().hex},
+                                   json={'protocol': 'sim', 'line': 0, 'base_id': BASE_ID, 'source_ip': '127.0.0.1',
+                                         'secret': 'updated-fixture', 'transport': 'tcp_rc4'})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(register('udp_rc4').reason, 'signature_mismatch')
+            self.assertIsInstance(register('udp_rc4', 'updated-fixture'), remote_sim_listener.Admitted)
+
+    def test_udp_gateway_and_bank(self):
+        self.udp_route('udp', 'udp')
+
+    def test_encrypted_udp_gateway_and_tcp_bank(self):
+        self.udp_route('udp_rc4', 'tcp')
+
+    def test_tcp_gateway_and_encrypted_udp_bank(self):
+        self.udp_route('tcp', 'udp_rc4')
+
+    def udp_route(self, module_mode, bank_mode):
+        with self.client() as client:
+            headers = self.login(client)
+            # Both saved hints are deliberately the opposite of the device modes.
+            opposite = {'tcp': 'udp', 'udp': 'tcp', 'udp_rc4': 'tcp_rc4'}
+            self.provision(client, headers, self.gateway, opposite[module_mode])
+            self.provision(client, headers, self.bank, opposite[bank_mode], base_id=1)
+            asyncio.run(self.exercise_udp_route(client, headers, module_mode, bank_mode))
+
+    async def exercise_udp_route(self, client, headers, module_mode, bank_mode):
+        loop = asyncio.get_running_loop()
+        allowed = DeviceNetworks('127.0.0.1/32')
+        connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, allowed)
+        relay = connections.relay
+        modes = {wire.MODULE: module_mode, wire.BANK: bank_mode}
+        ids = {wire.MODULE: ID, wire.BANK: 101}
+        listeners, sockets, streams = {}, {}, {}
+
+        async def shutdown(task):
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+        def encode(role, raw):
+            mode = modes[role]
+            return wire.encode_transport(raw, mode, CIPHER.encode()) if mode != 'tcp' else raw
+
+        async def send(role, raw):
+            if role in sockets:
+                await loop.sock_sendall(sockets[role], encode(role, raw))
+            else:
+                streams[role][1].write(raw)
+                await streams[role][1].drain()
+
+        async def receive(role, size=12):
+            async with asyncio.timeout(4):
+                if role in sockets:
+                    data = await loop.sock_recv(sockets[role], wire.MAX_FRAME)
+                    return wire.udp_frame(data, modes[role], CIPHER.encode())
+                return await streams[role][0].readexactly(size)
+
+        def packet(role, command, seq, payload=b''):
+            return reference.authenticated_packet(ids[role], command, role, seq, PASSWORD.encode(), payload)
+
+        async def exchange(role, destination, command, seq, payload=b''):
+            raw = packet(role, command, seq, payload)
+            await send(role, raw)
+            self.assertEqual(await receive(destination, len(raw)),
+                             raw[:4] + ids[destination].to_bytes(4, 'little') + raw[8:])
+
+        async with AsyncExitStack() as stack:
+            for role, mode in modes.items():
+                if mode == 'tcp':
+                    server = await stack.enter_async_context(await asyncio.start_server(
+                        lambda r, w: connections.handle(r, w, 'tcp'), '127.0.0.1', 0))
+                    streams[role] = await asyncio.open_connection(*server.sockets[0].getsockname())
+                    stack.callback(streams[role][1].close)
+                    continue
+                if mode not in listeners:
+                    listener = remote_sim_listener.SimDatagrams(self.settings, WRAPPING_KEY, allowed, mode, relay=relay)
+                    transport, _ = await loop.create_datagram_endpoint(lambda: listener, local_addr=('127.0.0.1', 0))
+                    stack.callback(transport.close)
+                    stack.push_async_callback(shutdown, asyncio.create_task(listener.run()))
+                    listeners[mode] = transport.get_extra_info('sockname')
+                sock = sockets[role] = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+                sock.setblocking(False)
+                await loop.sock_connect(sock, listeners[mode])
+
+            await send(wire.BANK, packet(wire.BANK, 76, 8, b'250020123456789'))
+            await send(wire.BANK, packet(wire.BANK, 77, 9, b'8912345678901234567F'))
+            await exchange(wire.BANK, wire.BANK, 1, 101)
+            sim = client.get('/api/v1/sims').json()['items'][0]
+            line = next(item for item in client.get('/api/v1/lines').json()['items'] if item['ordinal'] == 1)
+            response = client.post('/api/v1/bindings', headers={**headers, 'Idempotency-Key': uuid4().hex},
+                                   json={'sim_id': sim['id'], 'line_id': line['id']})
+            self.assertLess(response.status_code, 300, response.text)
+            await exchange(wire.MODULE, wire.MODULE, 101, ID)
+            for control in (wire.ControlFrame(ID, 91, 1), wire.ControlFrame(ID, 40)):
+                self.assertEqual(wire.ControlFrame.decode(await receive(wire.MODULE)), control)
+            for role, device in ((wire.MODULE, self.gateway), (wire.BANK, self.bank)):
+                info = client.get(self.path(device)).json()['sim'][0]
+                self.assertEqual(info['transport'], modes[role])
+                saved = client.post(self.path(device), headers={**headers, 'Idempotency-Key': uuid4().hex},
+                                    json={'protocol': 'sim', 'line': 0, 'base_id': info['base_id'],
+                                          'source_ip': '127.0.0.1', 'secret': '', 'encryption_key': ''})
+                self.assertEqual(saved.status_code, 200, saved.text)
+                self.assertEqual(client.get(self.path(device)).json()['sim'][0], info)
+            self.assertEqual(client.get('/api/v1/slots/' + sim['slot_id']).json()['remote_sim_status'], 'online')
+            self.assertEqual(client.get('/api/v1/lines/' + line['id']).json()['gateway_sim_state'], 'online')
+            await exchange(wire.MODULE, wire.BANK, 200, ID)
+            await exchange(wire.BANK, wire.MODULE, 201, 12)
+            await exchange(wire.MODULE, wire.BANK, 50, ID)
+            await exchange(wire.BANK, wire.MODULE, 0, 13, bytes.fromhex('3b00'))
+            apdu = bytes.fromhex('00b000000a')
+            await exchange(wire.MODULE, wire.BANK, 0, 14, apdu)
+            if wire.MODULE in sockets:
+                await send(wire.MODULE, packet(wire.MODULE, 0, 14, apdu))
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(receive(wire.BANK), 0.1)
+            await exchange(wire.BANK, wire.MODULE, 0, 15, bytes.fromhex('6a82'))
+            await exchange(wire.BANK, wire.MODULE, 11, 16)
 
     def test_framed_bank_can_feed_a_plain_tcp_gateway(self):
         with self.client() as client:
@@ -2863,7 +3111,8 @@ class RemoteSimRegistrationTests(PostgresCase):
 
             def send(command, sequence=101, body=b'', port=17000):
                 packet = reference.authenticated_packet(101, command, 1, sequence, PASSWORD.encode(), body)
-                return remote_sim_listener.register(self.settings, WRAPPING_KEY, packet, '127.0.0.1', 'udp', port=port)
+                return remote_sim_listener.register(self.settings, WRAPPING_KEY, packet, '127.0.0.1', 'udp', port=port,
+                                                    connection_id='fixture-bank', established=command != 1)
 
             def inventory():
                 return admin.get('/api/v1/sims').json()['items']
@@ -2891,7 +3140,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(inventory()[0]['id'], old['id'])
             self.assertEqual(inventory()[0]['slot_id'], old['slot_id'])
             slot = admin.get('/api/v1/slots/' + old['slot_id']).json()
-            self.assertEqual(slot['remote_sim_status'], 'recent_udp')
+            self.assertEqual(slot['remote_sim_status'], 'online')
             self.assertIsNone(slot['iccid'])
             self.assertEqual(slot['saved_identifiers'], [])
             self.assertEqual(inventory()[0]['iccid'], '')

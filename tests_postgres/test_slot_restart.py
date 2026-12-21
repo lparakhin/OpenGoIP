@@ -71,17 +71,57 @@ class SlotRestarts(PostgresCase):
     def exercise(self, mode, action):
         res = self.admin.post('/api/v1/devices/' + self.bank + '/registration', json={
             'protocol': 'sim', 'line': 0, 'transport': mode, 'base_id': 1, 'source_ip': '127.0.0.1',
-            'secret': PASSWORD, 'encryption_key': CIPHER.decode() if mode == 'tcp_rc4' else '', 'data_format': '',
+            'secret': PASSWORD, 'encryption_key': CIPHER.decode() if mode.endswith('_rc4') else '', 'data_format': '',
         }, headers={**self.headers, 'Idempotency-Key': uuid4().hex})
         self.assertEqual(res.status_code, 200, res.text)
         self.mode = mode
-        asyncio.run(self.connections(action))
+        asyncio.run(self.udp_slot(action) if mode.startswith('udp') else self.connections(action))
 
     def encode(self, raw):
         return raw if self.mode == 'tcp' else wire.encode_transport(raw, self.mode, CIPHER)
 
     def packet(self, ident, command=1, payload=b''):
         return self.encode(wire.SignedFrame.build(ident, command, wire.BANK, ident, PASSWORD.encode(), payload).encode())
+
+    def test_udp_slot_reset_reads_card_and_ims_receives_atr(self):
+        self.exercise('udp', self.manual_read)
+        self.exercise('udp_rc4', self.ims_reset)
+
+    async def udp_slot(self, action):
+        class Bank(asyncio.DatagramProtocol):
+            def __init__(self):
+                self.inbox = asyncio.Queue()
+
+            def datagram_received(self, packet, peer):
+                self.inbox.put_nowait(packet)
+
+            async def readexactly(self, size):
+                data = await self.inbox.get()
+                if len(data) != size:
+                    raise AssertionError('Expected one complete command per datagram')
+                return data
+
+            def write(self, packet):
+                client.sendto(packet)
+
+        loop = asyncio.get_running_loop()
+        listener = remote_sim_listener.SimDatagrams(self.settings, KEY, DeviceNetworks('127.0.0.1/32'), self.mode)
+        self.relay = listener.relay
+        server, _ = await loop.create_datagram_endpoint(lambda: listener, local_addr=('127.0.0.1', 0))
+        client, bank = await loop.create_datagram_endpoint(Bank, remote_addr=server.get_extra_info('sockname'))
+        self.peers = {102: (bank, bank)}
+        worker = asyncio.create_task(listener.run())
+        try:
+            bank.write(self.packet(102))
+            self.assertEqual(await asyncio.wait_for(bank.readexactly(12), 4),
+                             self.encode(wire.ControlFrame(102, 92).encode()))
+            self.assertEqual(await asyncio.wait_for(bank.readexactly(32), 4), self.packet(102))
+            await action()
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+            client.close()
+            server.close()
 
     async def connections(self, action):
         listener = remote_sim_listener.SimConnections(self.settings, KEY, DeviceNetworks('127.0.0.1/32'))
@@ -116,6 +156,8 @@ class SlotRestarts(PostgresCase):
         data = await asyncio.wait_for(reader.readexactly(36 if encrypted else 32), 5)
         if encrypted:
             data, = wire.EncryptedFrames(CIPHER).feed(data)
+        elif self.mode.startswith('udp'):
+            data = wire.udp_frame(data, self.mode, CIPHER)
         frame = wire.SignedFrame.decode(data)
         self.assertEqual((frame.wire_id, frame.source_role, frame.command, frame.payload), (102, wire.MODULE, 50, b''))
 
@@ -379,7 +421,7 @@ class SlotRestarts(PostgresCase):
             ident = self.restart()
             lease, entry, packet = line_restart.next_remote(self.relay, KEY)
             self.assertEqual(lease.job_id, ident)
-            self.assertIsNone(line_restart.send_tcp(self.relay, entry, packet))
+            self.assertIsNone(line_restart.send_remote(self.relay, entry, packet))
             self.assertEqual(await asyncio.wait_for(self.peers[101][0].readexactly(12), 4),
                              bytes.fromhex('78562143650000003c000000'))
             self.assertEqual(db.execute("SELECT desired_state,generation FROM bindings WHERE id='b'").fetchone(),
@@ -395,7 +437,7 @@ class SlotRestarts(PostgresCase):
         self.restart(409)
         lease, entry, packet = line_restart.next_remote(self.relay, KEY)
         self.assertEqual((lease.job_id, entry['wire_id']), (ident, 101))
-        self.assertIsNone(line_restart.send_tcp(self.relay, entry, packet))
+        self.assertIsNone(line_restart.send_remote(self.relay, entry, packet))
         expected = self.encode(bytes.fromhex('78562143650000003c000000'))
         self.assertEqual(await asyncio.wait_for(self.peers[101][0].readexactly(len(expected)), 4), expected)
         await self.echo(102)

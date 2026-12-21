@@ -72,7 +72,7 @@ def save_iccid(db, route, startup, evidence):
         "FROM native_sim_routes r JOIN bindings b ON b.id=r.binding_id AND b.generation=r.generation "
         "JOIN sims s ON s.id=b.sim_id AND s.slot_id=r.slot_id "
         "JOIN lines l ON l.id=b.line_id JOIN remote_sim_credentials c ON c.device_id=l.device_id "
-        "AND c.ordinal=l.ordinal AND c.role=2 AND c.tcp_connection_id=r.line_session "
+        "AND c.ordinal=l.ordinal AND c.role=2 AND c.line_session_id=r.line_session "
         "WHERE r.binding_id=? AND r.generation=? AND r.line_session=? AND r.bank_session=? "
         "AND r.reset_at=? AND r.atr_at IS NOT NULL AND r.closed_at IS NULL AND b.desired_state='bound' "
         "AND n.connection_id=r.bank_session AND n.slot_id=r.slot_id AND n.presence='present' AND n.power='on' "

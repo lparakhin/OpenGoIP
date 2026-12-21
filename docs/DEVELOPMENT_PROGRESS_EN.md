@@ -1,5 +1,11 @@
 # Development progress
 
+## Detect the Remote SIM transport on gateways and banks
+
+SIM-01 through SIM-07, INV-01, UI-02 and COMP-P0-03/04. The [listener](../goipcontrol/remote_sim_listener.py) uses the transport of each authenticated line or slot. The [relay](../goipcontrol/native_sim_relay.py) can connect a UDP endpoint to a TCP endpoint. [Device setup](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) lets the operator edit a saved password with the value visible or hidden. An unchanged save preserves the current sessions.
+
+`python tools/check_dev.py`, PostgreSQL registration and relay tests, `npm run test:ui` and `npm run test:browser` passed locally. The [stage report](stage_reports/15_RESULT_EN.md#detect-the-remote-sim-transport-on-gateways-and-banks) lists the Scheduler evidence, migration checks and test commands. Physical gateway and SIM Bank checks remain open.
+
 ## Stop automatic checks after a Remote SIM logout
 
 SIM-04, SIM-06, ATREF-002, ATREF-004, ATREF-006 and ATREF-007. The [Remote SIM listener](../goipcontrol/remote_sim_listener.py) records A30 from the registered module. The [SMS worker](../goipcontrol/registration_poll.py) stops automatic checks that started before the logout. The [stage report](stage_reports/15_RESULT_EN.md#stop-automatic-checks-after-a-remote-sim-logout) compares the original Scheduler with the current worker and lists the test commands and results. The cause of the initial registration loss remains open.

@@ -11,6 +11,7 @@ import hmac
 import logging
 import socket
 import struct
+from time import monotonic
 
 from cryptography.exceptions import InvalidTag
 from psycopg import Error as DatabaseError
@@ -47,8 +48,9 @@ BANK_STATE_REPORTS = {
     10: 'bank_sim_change_report', 11: 'bank_sim_unavailable_report', 93: 'bank_enable_report',
     76: 'bank_imsi_report', 77: 'bank_iccid_report',
 }
-ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *MODULE_PATH_REQUESTS, *wire.MODULE_TEXT_REPORTS)
-MATCHING_SOURCE = records.ENABLED_ENDPOINTS + 'AND device_source_allowed(c.device_id,c.source_ip,?) AND c.transport=?'
+ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *wire.RELAY_COMMANDS, *wire.MODULE_TEXT_REPORTS)
+MATCHING_SOURCE = (records.ENABLED_ENDPOINTS + 'AND device_source_allowed(c.device_id,c.source_ip,?) '
+                   "AND (c.transport IN ('tcp_rc4','udp_rc4'))=(?::text IN ('tcp_rc4','udp_rc4'))")
 ENDPOINT_WITH_SOURCE = (
     'SELECT c.*,device_source_allowed(c.device_id,c.source_ip,?) AS source_allowed' + records.ENABLED_ENDPOINTS_FROM
 )
@@ -92,12 +94,6 @@ def reject(reason, normalized=b''):
     return Rejected(reason)
 
 
-def supports_command(transport, command):
-    return command in ADMITTED_COMMANDS or (
-        transport in native_sim_relay.TCP_MODES and command in wire.RELAY_COMMANDS
-    )
-
-
 def normalize(packet, transport, cipher=b''):
     if transport == 'tcp_rc4':
         decoder = wire.EncryptedFrames(cipher, max_frame=MAX_PACKET + 4)
@@ -116,24 +112,32 @@ def startup_credentials(db, source, transport):
 
 
 def accepted(db, frame, entry, password, cipher, transport, generation, peer, connection_id, established,
-             startup_identities, promote=None):
+             startup_identities, promote=None, pending_bank=None):
     def failure(reason):
         return Rejected(reason, frame.wire_id, frame.source_role, frame.command)
 
     if (frame.source_role, frame.wire_id) != (entry['role'], entry['wire_id']):
         return failure('endpoint_mismatch')
-    if not supports_command(transport, frame.command):
+    if frame.command not in ADMITTED_COMMANDS:
         return failure('unsupported_message')
     if generation and entry['generation'] != generation:
         return failure('endpoint_mismatch')
     if not frame.authentic(password):
         return failure('signature_mismatch')
     registration = frame.command in wire.REGISTER
+    udp = transport.startswith('udp')
+    if udp and not established:
+        # A fresh signed registration can change ports. A report, ATR or
+        # card command must never take ownership of an existing endpoint.
+        if not registration and not (frame.source_role == wire.BANK and frame.command in (0, 11, 76, 77, 93)):
+            return failure('registration_required')
+        if frame.source_role == wire.BANK and pending_bank:
+            startup_identities = pending_bank.get((peer, entry['generation']), (None, {}))[1]
     path_request = MODULE_PATH_REQUESTS.get(frame.command)
     observation = wire.MODULE_STATE.get(frame.command) or MODULE_REPORTS.get(frame.command)
     # A bank can send its startup ATR before A1 and before its identity reports.
     early_card_data = (frame.command == 0 and frame.source_role == wire.BANK
-                       and transport.startswith('tcp') and not established)
+                       and not established)
     if early_card_data:
         observation = 'bank_startup_data_observed'
     early_module_report = frame.source_role == wire.MODULE and observation is not None
@@ -153,23 +157,19 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             return failure('endpoint_mismatch')
         if not current['source_allowed']:
             return failure('source_mismatch')
-        tcp_line = frame.source_role == wire.MODULE and connection_id is not None
-        if tcp_line and established and current['tcp_connection_id'] != connection_id:
+        line = frame.source_role == wire.MODULE and connection_id is not None
+        if line and established and (current['line_session_id'] != connection_id or
+                                     (udp and (str(current['module_peer_ip']), current['module_peer_port']) != peer)):
             return failure('stale_connection')
         if requires_registration:
-            if transport.startswith('udp') and not db.execute(
-                    "SELECT 1 FROM remote_sim_credentials WHERE generation=? AND last_seen>clock_timestamp()-interval '120 seconds'",
-                    (entry['generation'],),
-            ).fetchone():
-                return failure('registration_required')
-            if observation or (path_request and transport not in native_sim_relay.TCP_MODES):
+            if observation:
                 device_connections.write(
-                    db, 'sim', transport, 'pending' if path_request else 'observed', peer,
-                    entry['device_id'], entry['ordinal'], reason=path_request or observation,
+                    db, 'sim', transport, 'observed', peer,
+                    entry['device_id'], entry['ordinal'], reason=observation,
                     wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
                     payload_bytes=len(frame.payload),
                 )
-            if frame.command == wire.MODULE_IMEI and (established or transport.startswith('udp')):
+            if frame.command == wire.MODULE_IMEI and established:
                 device_identity.save_imei(db, entry['device_id'], entry['ordinal'], 'sim',
                                           entry['generation'], frame.payload.decode('ascii', errors='replace'))
         if frame.source_role == wire.BANK and not native_simbank.record(
@@ -182,8 +182,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
                                      command=frame.command, payload_bytes=len(frame.payload))
         if frame.source_role == wire.MODULE:
             # Only the registered peer can report a transition. A signed startup can register a new port.
-            active_peer = established or (transport.startswith('udp') and
-                                           (str(current['module_peer_ip']), current['module_peer_port']) == peer)
+            active_peer = established
             if frame.command in (20, 21, 30) and active_peer:
                 db.execute(
                     'UPDATE remote_sim_credentials SET module_busy=?,'
@@ -204,18 +203,20 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
         if registration:
             module_peer = peer if frame.source_role == wire.MODULE else (None, None)
             seen = db.execute(
-                'UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,tcp_connection_id=?,'
+                'UPDATE remote_sim_credentials SET last_seen=clock_timestamp(),last_command=?,transport=?,tcp_connection_id=?,udp_session_id=?,'
                 'module_peer_ip=?,module_peer_port=?,module_busy=(module_busy AND ?<>3) '
                 'WHERE generation=? RETURNING last_seen',
-                (frame.command, connection_id if tcp_line else None, module_peer[0], module_peer[1] or None,
+                (frame.command, transport, connection_id if line and not udp else None,
+                 connection_id if line and udp else None, module_peer[0], module_peer[1] or None,
                  frame.command, entry['generation']),
             ).fetchone()['last_seen']
             if connection_id is not None and not established:
                 registered_at = seen
-                device_restart.observe(db, current, tcp=True)
+                if not udp:
+                    device_restart.observe(db, current, tcp=True)
                 if frame.source_role == wire.BANK:
                     smbt32 = db.execute(native_simbank.SMBT32, (entry['device_id'],)).fetchone() is not None
-            elif connection_id is None and current['last_seen'] and (seen - current['last_seen']).total_seconds() >= 60:
+            if udp and current['last_seen'] and (seen - current['last_seen']).total_seconds() >= 60:
                 device_restart.observe(db, current)
             device_connections.write(db, 'sim', transport, 'accepted', peer, entry['device_id'], entry['ordinal'],
                                      wire_id=frame.wire_id, role=frame.source_role, command=frame.command,
@@ -229,7 +230,7 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None,
-             connection_id=None, established=False, startup_identities=None, connect=Connection, promote=None):
+             connection_id=None, established=False, startup_identities=None, connect=Connection, promote=None, pending_bank=None):
     peer = (source, port)
     offset = 4 if transport == 'tcp_rc4' else 0
     if not records.SIGNED_LENGTH + offset <= len(packet) <= MAX_PACKET + offset:
@@ -240,17 +241,17 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
                 frame = wire.SignedFrame.decode(packet)
             except ValueError:
                 metadata = reject('invalid_frame', packet)
-                if metadata.command is not None and not supports_command(transport, metadata.command):
+                if metadata.command is not None and metadata.command not in ADMITTED_COMMANDS:
                     return reject('unsupported_message', packet)
                 return metadata
-            if not supports_command(transport, frame.command):
+            if frame.command not in ADMITTED_COMMANDS:
                 return reject('unsupported_message', packet)
             entry = db.execute(
                 ENDPOINT_WITH_SOURCE + 'AND c.role=? AND c.wire_id=?', (source, frame.source_role, frame.wire_id),
             ).fetchone()
             if entry is None:
                 return reject('unknown_endpoint', packet)
-            if entry['transport'] != transport:
+            if entry['transport'].endswith('_rc4'):
                 return reject('transport_mismatch', packet)
             if not entry['source_allowed']:
                 return reject('source_mismatch', packet)
@@ -259,7 +260,7 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
             except InvalidTag:
                 return reject('credential_unavailable', packet)
             return accepted(db, frame, entry, password, cipher, transport, generation, peer,
-                            connection_id, established, startup_identities, promote)
+                            connection_id, established, startup_identities, promote, pending_bank)
 
         if generation is not None:
             entries = db.execute(MATCHING_SOURCE + ' AND c.generation=?', (source, transport, generation)).fetchall()
@@ -284,7 +285,7 @@ def register(settings, key, packet, source, transport, generation=None, *, port=
                     if entry_cipher != cipher:
                         continue
                 result = accepted(db, frame, entry, password, cipher, transport, generation, peer,
-                                  connection_id, established, startup_identities, promote)
+                                  connection_id, established, startup_identities, promote, pending_bank)
                 if isinstance(result, Admitted) or result.reason == 'tcp_registered_limit':
                     return result
                 failure = result
@@ -326,7 +327,7 @@ async def read_encrypted_startup(reader, settings, key, source, connect=Connecti
 def authenticated_header(header, session):
     magic, endpoint, command, role, sequence = wire.HEADER.unpack_from(header)
     return (magic == wire.DEVICE_MAGIC and endpoint == session.wire_id and role == session.role
-            and role in wire.SIGNED_ROLES.get(command, ()) and supports_command('tcp', command)
+            and role in wire.SIGNED_ROLES.get(command, ()) and command in ADMITTED_COMMANDS
             and hmac.compare_digest(header[wire.HEADER.size:], wire.signature(session.password, sequence, endpoint)))
 
 
@@ -564,14 +565,64 @@ class PlainTcpPackets:
             self.pending.extend(chunk)
 
 
+class DatagramWriter:
+    """One authenticated endpoint. Closing it must leave the shared socket open."""
+
+    def __init__(self, transport, peer):
+        self.transport = transport
+        self.peer = peer
+        self.closed = False
+
+    def get_extra_info(self, name):
+        return self.peer if name == 'peername' else None
+
+    def is_closing(self):
+        return self.closed or self.transport.is_closing()
+
+    def close(self):
+        self.closed = True
+
+    def write(self, packet):
+        if not self.is_closing():
+            self.transport.sendto(packet, self.peer)
+
+
+@dataclass
+class DatagramSession:
+    session: native_sim_relay.Session
+    admitted: Admitted = field(repr=False)
+    identities: dict = field(default_factory=dict, repr=False)
+    recent: dict = field(default_factory=dict, repr=False)
+
+    def duplicate(self, frame):
+        # A1, A3 and A50 can reuse the wire ID as their sequence. Only
+        # suppress identical card data, never a later reset or keepalive.
+        if frame.command != 0:
+            return False
+        now = monotonic()
+        # Some bank profiles use a fixed sequence even for identical
+        # procedure bytes in different commands. Keep those replies separate.
+        turn = self.session.bytes_written if frame.sequence == frame.wire_id else None
+        key = frame.sequence, hash(frame.payload), turn
+        if self.recent.get(key, 0) > now:
+            return True
+        if len(self.recent) >= 32:
+            self.recent.pop(next(iter(self.recent)))
+        self.recent[key] = now + 2
+        return False
+
+
 class SimDatagrams(asyncio.DatagramProtocol):
-    def __init__(self, settings, key, allowed, mode, *, connect=Connection):
+    def __init__(self, settings, key, allowed, mode, *, connect=Connection, relay=None):
         self.settings = settings
         self.key = key
         self.allowed = allowed
         self.mode = mode
         self.connect = connect
-        self.queue = asyncio.Queue(maxsize=64)
+        self.relay = relay or native_sim_relay.NativeRelay(settings, connect=connect)
+        self.queue = asyncio.Queue(maxsize=256)
+        self.peers = {}
+        self.pending_bank = {}
 
     def connection_made(self, transport):
         self.transport = transport
@@ -581,23 +632,127 @@ class SimDatagrams(asyncio.DatagramProtocol):
                 and IPv4Address(peer[0]) in self.allowed and not self.queue.full()):
             self.queue.put_nowait((packet, peer))
 
-    async def run(self):
-        while True:
-            packet, peer = await self.queue.get()
+    def identify(self, packet, peer):
+        # A NAT peer can carry multiple slots and even different device keys.
+        # Authenticate the role and wire ID too. No IP-only session lookup.
+        tried = set()
+        for endpoint in self.peers.values():
+            session = endpoint.session
+            if (session.writer.is_closing() or session.writer.peer != peer or session.cipher in tried):
+                continue
+            tried.add(session.cipher)
             try:
+                frame = wire.SignedFrame.decode(normalize(packet, self.mode, session.cipher))
+            except ValueError:
+                continue
+            match = self.peers.get((frame.source_role, frame.wire_id))
+            if (match and match.session.writer.peer == peer and not match.session.writer.is_closing()
+                    and match.session.cipher == session.cipher and frame.authentic(match.admitted.password)):
+                return match, frame
+        return None, None
+
+    async def expire(self, *, stopping=False):
+        now = monotonic()
+        for key, (until, _) in list(self.pending_bank.items()):
+            if until <= now:
+                del self.pending_bank[key]
+        for key, endpoint in list(self.peers.items()):
+            session = endpoint.session
+            if not (stopping or session.writer.is_closing() or now - session.last_received_at >= native_sim_relay.UDP_IDLE_SECONDS):
+                continue
+            if stopping or session.writer.is_closing():
+                reason = 'gateway_sim_disconnected'
+            else:
+                reason = 'bank_slot_idle_timeout' if session.role == wire.BANK else 'gateway_sim_idle_timeout'
+            session.writer.close()
+            del self.peers[key]
+            await self.relay.disconnect(session, session.writer.peer, session.disconnect_reason or reason)
+
+    async def process(self, packet, peer):
+        endpoint, frame = self.identify(packet, peer)
+        session = endpoint.session if endpoint else None
+        if session:
+            if frame.source_role == wire.BANK and frame.command not in wire.REGISTER:
+                session.idle_binding = None
+            if frame.command == 1 and self.relay.keepalive(session, frame, peer):
+                return
+            if endpoint.duplicate(frame):
+                return
+            if (frame.command in wire.RELAY_COMMANDS and
+                    (self.relay.physical_route(session) or session.vowifi is not None)):
+                await self.relay.handle(session, frame, peer)
+                return
+
+        update = None
+        if frame and frame.command in (11, 93, *wire.BANK_TEXT_LENGTHS):
+            update = session.bank_update = asyncio.Event()
+            if route := self.relay.physical_route(session):
+                route.authorized_until = -monotonic()
+        try:
+            token = session.connection_id if session else uid()
+            result = await asyncio.to_thread(
+                register, self.settings, self.key, packet, peer[0], self.mode,
+                session.generation if session else None, port=peer[1], connect=self.connect,
+                connection_id=token, established=session is not None,
+                startup_identities=endpoint.identities if endpoint else None, pending_bank=self.pending_bank,
+            )
+            if isinstance(result, Rejected):
+                await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', self.mode, peer,
+                                        reason=result.reason, wire_id=result.wire_id,
+                                        role=result.role, command=result.command)
+                return
+            frame = result.frame
+            if not session and not result.reply:
+                if frame.command == 11:
+                    self.pending_bank.pop((peer, result.generation), None)
+                elif len(self.pending_bank) < REGISTERED_LIMIT:
+                    _, identities = self.pending_bank.setdefault(
+                        (peer, result.generation), (monotonic() + BANK_STARTUP_REGISTRATION_SECONDS, {}))
+                    native_simbank.remember_startup_identity(identities, frame)
+                return
+            enable_slot = not session and result.smbt32
+            if not session:
+                self.pending_bank.pop((peer, result.generation), None)
+                session = native_sim_relay.Session(
+                    token, result.generation, result.wire_id, result.role, result.device_id, result.ordinal,
+                    self.mode, result.cipher, DatagramWriter(self.transport, peer),
+                    registered_at=result.registered_at, smbt32=result.smbt32,
+                )
+                await self.relay.register(session)
+                if session.writer.is_closing():
+                    return
+                endpoint = self.peers[(result.role, result.wire_id)] = DatagramSession(session, result)
+                if enable_slot and not session.send(wire.ControlFrame(session.wire_id, 92).encode()):
+                    return
+            if session.role == wire.BANK and frame.command in (1, 11):
+                session.bank_requires_registration = frame.command == 11
+            if result.reply:
+                endpoint.identities.clear()
+                session.write(result.reply)
+            elif session.bank_requires_registration:
+                native_simbank.remember_startup_identity(endpoint.identities, frame)
+            if enable_slot:
+                await asyncio.to_thread(self.relay.control_event, session, 92, 'bank_slot_enable_sent')
+            await self.relay.handle(session, frame, peer)
+        finally:
+            if update is not None:
+                session.bank_update = None
+                update.set()
+
+    async def run(self):
+        try:
+            while True:
                 try:
-                    result = await asyncio.to_thread(register, self.settings, self.key, packet, peer[0], self.mode,
-                                                     port=peer[1], connect=self.connect)
-                except (ValueError, InvalidTag):
-                    result = reject('invalid_frame')
-                if isinstance(result, Rejected):
-                    await asyncio.to_thread(device_connections.rejected, self.settings, 'sim', self.mode, peer,
-                                            reason=result.reason, wire_id=result.wire_id,
-                                            role=result.role, command=result.command)
-                elif result.reply is not None:
-                    self.transport.sendto(result.reply, peer)
-            except Exception:
-                LOG.error('Remote SIM UDP registration processing failed')
+                    await self.expire()
+                    try:
+                        packet, peer = await asyncio.wait_for(self.queue.get(), 1)
+                    except TimeoutError:
+                        continue
+                    await self.process(packet, peer)
+                except Exception as error:
+                    LOG.error('Remote SIM UDP packet processing failed (%s)', type(error).__name__)
+        finally:
+            await self.expire(stopping=True)
 
 
 class SimConnections:
@@ -755,6 +910,8 @@ class SimConnections:
                         )
                         keep_socket_alive(writer)
                         await self.relay.register(relay_session)
+                        if relay_session.writer.is_closing():
+                            return
                         if admitted.smbt32:
                             # Scheduler enables a newly admitted bank slot before it echoes A1.
                             if not relay_session.send(wire.ControlFrame(admitted.wire_id, 92).encode()):
@@ -829,7 +986,7 @@ async def listen(settings, host, network):
                 await stack.enter_async_context(server)
                 servers.append(server)
             else:
-                listener = SimDatagrams(settings, key, allowed, mode, connect=connect)
+                listener = SimDatagrams(settings, key, allowed, mode, connect=connect, relay=connections.relay)
                 transport, _ = await asyncio.get_running_loop().create_datagram_endpoint(
                     lambda: listener, local_addr=(host, port), family=socket.AF_INET,
                 )
@@ -844,7 +1001,7 @@ async def listen(settings, host, network):
         stack.enter_context(vowifi_worker.embedded(settings, bank=bank))
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(connections.relay.maintenance())
-            tasks.create_task(line_restart.remote_worker(connections.relay, key, datagrams))
+            tasks.create_task(line_restart.remote_worker(connections.relay, key))
             tasks.create_task(slot_restart.worker(connections.relay))
             tasks.create_task(slot_identity.worker(connections.relay))
             for listener in datagrams:

@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 88 supports [automatic TCP and UDP detection](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp) for each enrolled GoIP line and SIM Bank slot. Mixed transport tests cover reset, ATR and card data. Administrators can edit masked and visible device credentials. An unchanged save preserves active sessions. Physical UDP tests remain pending.
+
 Schema 87 stops [automatic registration and PDP checks](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) when a registered Remote SIM endpoint reports a logout. Local tests cover G610 and M26. The [stage report](stage_reports/15_RESULT_EN.md#stop-automatic-checks-after-a-remote-sim-logout) records the remaining investigation into loss of registration.
 
 [Telegram monitoring](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) identifies the affected service in GoIP alerts, recovery messages and status reports. GSM registration loss still requires 3 minutes of continuous observation. Gateway and channel connections retain the 2-minute delay. SIM Banks and slots retain the 30-second delay.
@@ -112,7 +114,7 @@ Stage 05 added the RADMIN duplex codec, scoped PostgreSQL leases, and isolated r
 
 Stage 06 added profile-specific network observations, operator resolution, and domain-specific roaming. The portal shows the scoped projection and CSV. See the [network guide](NETWORK_ROAMING_EN.md) and [stage report](stage_reports/06_RESULT_EN.md). Live telemetry and notification delivery remain pending.
 
-Stage 07 added independent manager and native SIM sessions, synthetic binding reconciliation, and UDP and encrypted TCP framing. Stage 15 connects ordinary TCP and TCP with RC4 to enrolled GoIP and SMBT32 device sessions. Hardware acceptance remains pending. [SIM lab guide](SIM_CONTROL_LAB_EN.md) · [Stage 07 report](stage_reports/07_RESULT_EN.md)
+Stage 07 added independent manager and native SIM sessions, synthetic binding reconciliation, and UDP and encrypted TCP framing. Stage 15 connects TCP and UDP, with or without RC4, to enrolled GoIP and SMBT32 device sessions. Hardware acceptance remains pending. [SIM lab guide](SIM_CONTROL_LAB_EN.md) · [Stage 07 report](stage_reports/07_RESULT_EN.md)
 
 Stage 08 added SIMbank slot evidence, exclusive card leases, and native and T=0 card transport in the offline lab. The startup evidence matrix gives the bench procedures for unresolved modem behavior. [SIMbank lab guide](SIMBANK_LAB_EN.md) · [Stage report](stage_reports/08_RESULT_EN.md)
 
@@ -142,7 +144,7 @@ Schema 37 records the first card dispatch for a physical SIM Bank route. A new a
 
 Schema 38 records when the server forwards the SIM Bank reset response to GoIP. The native worker can wait for a fresh report of the same card during startup. Hardware acceptance remains pending. [Stage report](stage_reports/15_RESULT_EN.md#sim-bank-identity-reports-during-startup)
 
-The **SIM Bank slots** table, assignment form, and API use the same physical SIM assignment check. An eligible slot can be offline when the server saves the assignment. The relay waits for both TCP sessions and evidence of the matching card. [Stage report](stage_reports/15_RESULT_EN.md#offline-physical-sim-assignment)
+The **SIM Bank slots** table, assignment form, and API use the same physical SIM assignment check. An eligible slot can be offline when the server saves the assignment. The relay waits for both authenticated sessions and evidence of the matching card. [Stage report](stage_reports/15_RESULT_EN.md#offline-physical-sim-assignment)
 
 The GoIP line shows the saved ATR and the recent trace of its authorized card exchanges. The plain TCP listener can retain a partial GET RESPONSE block for the reviewed Long Command profile. [Stage report](stage_reports/15_RESULT_EN.md#physical-get-response-framing-and-trace-retention)
 

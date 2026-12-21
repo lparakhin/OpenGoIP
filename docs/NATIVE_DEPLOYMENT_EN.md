@@ -196,16 +196,16 @@ An empty or powered-off slot drops its previous card from the list. A replacemen
 ## Restart one SIM Bank slot
 
 1. Sign in as an administrator over HTTPS. In **SIM Bank slots**, select **Restart** in the row for the card.
-2. Check the bank name and physical slot number. The SMBT32 must have a powered card and an authenticated Remote SIM TCP connection. Both plain TCP and TCP with RC4 are supported.
+2. Check the bank name and physical slot number. The SMBT32 must have a powered card and an authenticated Remote SIM session over TCP or UDP.
 3. If a GoIP assignment uses the slot, release the assignment first. Stop a running or pending VoWiFi session before a reset. A VoWiFi assignment in **Idle** or **Failed** can stay in place.
 4. Confirm **Restart**. The bank resets the selected SIM once. The server uses this reset to read the ICCID and USIM IMSI. The other slots stay in service. No IMS registration starts as a result of the reset.
 5. Check the dialog or the `slot.restart` entry in **Jobs**. A valid answer to reset (ATR) confirms that the card answered. If the result is **Unknown**, check the slot connection before another request. The server does not repeat the reset.
 
 ## Assign a card from an SMBT32
 
-Keep the settings of devices already registered over TCP. You can save the assignment while the SIM Bank slot is offline. Card exchange starts when the server has both authenticated sessions and the selected slot reports the matching card.
+Keep the settings of registered devices. You can save the assignment while the SIM Bank slot is offline. Card exchange starts when the server has both authenticated sessions and the selected slot reports the matching card.
 
-1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. The default is TCP 56012 and **Long Command** for the gateway. The firmware must already point to the VPS. Select the transport and data format that the firmware uses.
+1. For a new device, enter its base ID and SIM password in **Device setup → Remote SIM**. Set the server address and transport on the device. Match the gateway data format in the portal. Use **Long Command** for plain TCP.
 2. In **SIM Bank slots**, check that **Can queue assignment** shows **Yes** for the selected slot.
 3. If the line already has a card assignment, open the assignment in **SIM bindings**. Select **Release** and wait for **Released**.
 4. Select **SIM bindings → Assign SIM**. Select the card and the gateway line. Check **Remote SIM path** for the reset, the first card data, and confirmation from a gateway report. Check **Cellular registration** for the modem's registration result.
@@ -217,7 +217,7 @@ When the [same physical assignment reconnects](REMOTE_SIM_REGISTRATION_EN.md#res
 
 On GoIP-1, check **Configurations → Preferences → Auto Reboot**. Firmware GHSFVT-1.1-68-9 interprets **Reboot Time** in `HH:MM` format as a time on the gateway clock. For example, `04:00` at GMT+0 is 07:00 in Moscow. Subtract **Uptime** from **Current Time** and convert the result to the time zone of the server log before you compare events.
 
-The server uses the configured transport for each Remote SIM endpoint. A SIM Bank can use TCP with RC4 on port 56212 while the gateway uses TCP on port 56012. Configure the same SIM Bank transport and key in OpenGoIP and on the bank. TCP with RC4 has a frame length field. Ordinary TCP uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+The server detects the transport from the authenticated registration of each Remote SIM endpoint. A SIM Bank can use UDP on port 56011 while the gateway uses TCP on port 56012. If you use an Encryption Key, set the same key for that device in OpenGoIP. Permit the corresponding UDP 56211 or TCP 56212 listener port on the device network. TCP with RC4 has a frame length field. Ordinary TCP uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
 
 ## Admit SMS and USSD
 
@@ -315,17 +315,21 @@ ORDER BY last_at;
 SQL
 ```
 
-Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. On Linux, `bank_card_tcp_acked` or `bank_card_tcp_unacked` shows if the bank TCP peer acknowledged the last complete card request at timeout. A card response is separate. Check for a new A1 from the selected slot. To check a slot with no new A1, read **SIM Bank slots** through the bank's RADMIN connection when it is available. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+Look for a reset from the gateway (`card_reset_relay`), a reset response from the bank (`bank_reset_response_relay`), and a card response (`card_response_relay`). Check the reported SIM identity and cellular registration in **SIM bindings**. If the selected bank session sends no authenticated frame for 35 seconds while a request is pending, **Device connections** records `bank_slot_response_timeout`. On Linux, `bank_card_tcp_acked` or `bank_card_tcp_unacked` shows if the bank TCP peer acknowledged the last complete card request at timeout. A card response is separate. Check for a new A1 from the selected slot. To check a slot with no new A1, read **SIM Bank slots** through the bank's RADMIN connection when it is available. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
+
+UDP sessions expire after 61 seconds of inactivity for both the GoIP and the SIM Bank. Check the source port and the time of the next authenticated registration.
 
 If the GoIP line sends no Remote SIM frame for 60 seconds, the listener closes its TCP session and records `gateway_sim_idle_timeout`. Look for a new **Accepted** Remote SIM event for that line. SMS Server events use a separate connection.
 
-After 35 seconds without a valid frame from a live SIM Bank slot, the listener closes its TCP session and records `bank_slot_idle_timeout`. Look for a new **Accepted** A1 for that slot. The report can still show the last card observation during this interval. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp)
+After 35 seconds without a valid frame from a live SIM Bank slot, the listener closes its TCP session and records `bank_slot_idle_timeout`. Look for a new **Accepted** A1 for that slot. The report can still show the last card observation during this interval. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
 
 On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in full. `tcp_frame_timeout` with a native command identifies the frame that the listener read when the deadline expired. Use the affected slot's wire ID in the query and compare it with the slot in **SIM bindings**. [Remote SIM framing](NATIVE_SIM_PROTOCOL_SPEC_EN.md#42-plain-tcp)
 
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
+
+Schema 88 keeps the credentials for each GoIP gateway and SIM Bank. Select TCP or UDP on the equipment. The server detects the transport on the next authenticated registration. If you change to UDP, allow 56011/UDP for devices without an Encryption Key or 56211/UDP for devices with a key. Restrict access to your device networks. See [Remote SIM setup](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device).
 
 Schema 87 stores the last authenticated Remote SIM logout for each gateway line. It starts with no recorded logout. The upgrade keeps the SIM assignments, APNs and automatic PDP preferences. See [Automatic IPv4 activation](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) for the checks after a logout.
 
