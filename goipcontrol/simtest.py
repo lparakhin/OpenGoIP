@@ -1,0 +1,168 @@
+"""Per-registration SIMTEST settings and observations for the native RADMIN broker."""
+import hmac
+import json
+import os
+import re
+from html.parser import HTMLParser
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from portal.resources import APIError, audit
+from . import gateway_registration as registration
+
+PAGE = '/default/en_US/simtest.html'
+# A status report can supply missing inventory fields, but cannot override a conflict.
+DEVICES = """
+SELECT d.id,d.kind,d.enabled=1 AS available,c.generation,c.radmin_connection_id IS NOT NULL AS connected,
+       hw.serial,hw.firmware,
+       COALESCE(hw.serial<>'' AND (
+          (d.kind='gateway' AND d.capacity=1 AND hw.firmware IN
+           ('GHSFVT-1.1-68-2','GHSFVT-1.1-68-9','GHSFVT-1.1-68-10','GHSFVT-1.1-68-11'))
+          OR (d.kind='simbank' AND hw.firmware='SMBT32-1.01-4-10' AND d.capacity BETWEEN 1 AND 32))
+       AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id
+            AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=hw.firmware))
+       AND (i.serial IS NULL OR i.serial='' OR i.serial=hw.serial)
+       AND (i.firmware IS NULL OR i.firmware='' OR i.firmware=hw.firmware),false) AS supported
+FROM devices d JOIN gateway_credentials c ON c.device_id=d.id AND c.protocol='radmin'
+LEFT JOIN device_identity_reports i ON i.device_id=d.id
+CROSS JOIN LATERAL (SELECT COALESCE(NULLIF(d.serial,''),i.serial,'') AS serial,
+                           COALESCE(NULLIF(d.firmware,''),i.firmware,'') AS firmware) hw
+"""
+
+
+def reports(db, device_ids):
+    rows = db.execute(f"""
+        SELECT d.id,d.connected,
+               d.supported AND (s.generation IS NULL OR (s.serial=d.serial AND s.firmware=d.firmware)) AS supported,
+               s.generation IS NOT NULL AS enabled,COALESCE(s.automatic,false) AS automatic,
+               s.checked_at::text,s.result,s.active,s.observed_at::text,s.outcome,
+               s.attempted_at::text,s.restored_at::text,COALESCE(s.restorations,0) AS restorations,
+               COALESCE(s.observed_at>clock_timestamp()-interval '150 seconds',false) AS fresh,
+               (s.since_at+CASE WHEN d.kind='gateway' THEN interval '30 minutes'
+                              ELSE interval '2 hours' END)::text AS estimated_end
+        FROM ({DEVICES}) d LEFT JOIN device_simtest s USING(generation) WHERE d.id=ANY(?)
+    """, (device_ids,))
+    return {entry.pop('id'): entry for entry in rows}
+
+
+def aad(device):
+    return json.dumps(['simtest', device['generation'], device['serial'], device['firmware']]).encode()
+
+
+def configure(db, settings, user, ident, body, idem):
+    registration.device(db, user, ident)
+    if not idem or len(idem) > 200:
+        raise APIError(400, 'Required: Idempotency-Key')
+    key = registration.wrapping_key(settings)
+    scope = f'POST/api/v1/devices/{ident}/simtest'
+    fingerprint = hmac.digest(key, b'simtest-settings/' + json.dumps(body, sort_keys=True).encode(), 'sha256').hex()
+    with db.write_transaction():
+        live = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (user['id'],)).fetchone()
+        if not live:
+            raise APIError(403, 'Administrator permissions are required')
+        registration.device(db, live, ident)
+        previous = db.execute('SELECT fingerprint FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+                              (live['id'], scope, idem)).fetchone()
+        if previous:
+            if not hmac.compare_digest(previous['fingerprint'], fingerprint):
+                raise APIError(409, 'Idempotency-Key was used with different content')
+            return {'ok': True}
+        device = db.execute(DEVICES+' WHERE d.id=?', (ident,)).fetchone()
+        if not device:
+            raise APIError(409, 'Configure RADMIN first.')
+        action = _save(db, device, body, settings, key)
+        audit(db, live, 'device.simtest.' + action, ident)
+        db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (live['id'], scope, idem, fingerprint, '{"ok":true}'))
+    return {'ok': True}
+
+
+def _save(db, device, body, settings, key):
+    generation = device['generation']
+    if body.keys() == {'enabled'} and body['enabled'] is False:
+        db.execute('DELETE FROM device_simtest WHERE generation=?', (generation,))
+        return 'disabled'
+    current = db.execute('SELECT * FROM device_simtest WHERE generation=? FOR UPDATE', (generation,)).fetchone()
+    if current and body.keys() == {'automatic'} and body['automatic'] is False:
+        db.execute('UPDATE device_simtest SET automatic=false,off_at=NULL WHERE generation=?', (generation,))
+        return 'automatic_off'
+    if not (device['available'] and device['supported'] and settings.server_ipv4 and settings.secure_cookie):
+        raise APIError(409, 'Check the serial number, firmware and HTTPS remote web settings.')
+    if current and aad(current) != aad(device):
+        raise APIError(409, 'Hardware changed. Turn off monitoring and set it up again.')
+    if body.keys() == {'check'} and body['check'] is True:
+        if not current:
+            raise APIError(409, 'Set up monitoring first.')
+        if current['result'] in ('denied', 'credential_error'):
+            raise APIError(409, 'Update the device web login first.')
+        db.execute("UPDATE device_simtest SET due_at=clock_timestamp(),"
+                   "result=CASE WHEN result IN ('invalid','identity_changed') THEN NULL ELSE result END "
+                   "WHERE generation=?", (generation,))
+        return 'check_requested'
+    if not isinstance(body.get('automatic'), bool) or body.keys() not in (
+            {'automatic'}, {'automatic', 'username', 'password'}):
+        raise APIError(422, 'Select automatic activation and supply both web login fields or neither.')
+    automatic = body['automatic']
+    if 'username' in body:
+        name, password = body['username'], body['password']
+        if (not isinstance(name, str) or not re.fullmatch(r'[!-~]{1,64}', name) or ':' in name
+                or not isinstance(password, str) or not re.fullmatch(r'[ -~]{1,128}', password)):
+            raise APIError(422, 'Enter the device web login in printable ASCII.')
+        nonce = os.urandom(12)
+        ciphertext = AESGCM(key).encrypt(nonce, f'{name}:{password}'.encode('ascii'), aad(device))
+        db.execute("""
+            INSERT INTO device_simtest(generation,serial,firmware,nonce,ciphertext,automatic)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(generation) DO UPDATE SET nonce=excluded.nonce,
+            ciphertext=excluded.ciphertext,automatic=excluded.automatic,off_at=NULL,
+            result=NULL,checked_at=NULL,due_at=clock_timestamp()
+        """, (generation, device['serial'], device['firmware'], nonce, ciphertext, automatic))
+    elif not current:
+        raise APIError(409, 'Enter the web login for this device.')
+    else:
+        db.execute('UPDATE device_simtest SET automatic=?,off_at=NULL,checked_at=NULL,'
+                   'due_at=clock_timestamp() WHERE generation=?', (automatic, generation))
+    # A new, explicit opt-in can release a failed attempt only after a read-back.
+    if current and not current['automatic'] and automatic and current['outcome'] == 'unconfirmed':
+        db.execute('UPDATE device_simtest SET outcome=NULL,attempted_at=NULL WHERE generation=?', (generation,))
+    return 'automatic_on' if automatic else 'monitor_only'
+
+
+class SimtestForm(HTMLParser):
+    """Recognize only the single complete form shipped on the supported builds."""
+
+    def __init__(self):
+        super().__init__()
+        self.in_form = self.complete = False
+        self.active = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ('form', 'input'):
+            return
+        fields = dict(attrs)
+        if len(fields) != len(attrs):
+            raise ValueError('Ambiguous form')
+        if tag == 'form':
+            if (self.in_form or self.complete or fields.get('action') != 'simtest.html'
+                    or fields.get('method', '').lower() != 'post'):
+                raise ValueError('Unexpected form')
+            self.in_form = True
+        elif self.in_form and fields.get('type') != 'submit':
+            if (fields.get('name') != 'test_cnsim' or fields.get('type') != 'checkbox'
+                    or fields.get('value', 'on') != 'on' or self.active is not None
+                    or set(fields) - {'name', 'type', 'checked', 'value'}):
+                raise ValueError('Unexpected control')
+            self.active = 'checked' in fields
+
+    def handle_endtag(self, tag):
+        if tag == 'form' and self.in_form:
+            self.complete, self.in_form = True, False
+
+
+def parse(payload):
+    if not payload or len(payload) > 256 * 1024:
+        raise ValueError('Invalid SIMTEST page')
+    form = SimtestForm()
+    form.feed(payload.decode('utf-8', 'replace'))
+    form.close()
+    if not form.complete or form.active is None:
+        raise ValueError('Missing SIMTEST control')
+    return form.active

@@ -59,6 +59,20 @@ def lines_busy(db, target_id, exclude='', *, whole=False):
     ).fetchone()
 
 
+def whole_device_busy(db, ident, exclude=''):
+    return db.execute(
+        "SELECT 1 FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE p.device_id=? AND j.id<>? "
+        "AND j.status IN ('queued','claimed','dispatching') UNION ALL "
+        "SELECT 1 FROM slots p JOIN simbank_card_leases a ON a.slot_id=p.id WHERE p.device_id=? "
+        "AND a.ended_at IS NULL AND a.expires_at>clock_timestamp() UNION ALL "
+        "SELECT 1 FROM slots p JOIN simbank_native_slots n ON n.slot_id=p.id WHERE p.device_id=? "
+        "AND n.identity_read='reading' UNION ALL "
+        "SELECT 1 FROM slots p JOIN sims s ON s.slot_id=p.id JOIN vowifi_lines v ON v.sim_id=s.id "
+        "WHERE p.device_id=? AND v.state NOT IN ('idle','failed') LIMIT 1",
+        (ident, exclude, ident, ident, ident),
+    ).fetchone() or lines_busy(db, ident, exclude, whole=True)
+
+
 def validate(db, device, job, mode):
     ident = device['id']
     profile = db.execute('SELECT * FROM device_profiles WHERE id=?', (device['profile_id'],)).fetchone()
@@ -73,17 +87,7 @@ def validate(db, device, job, mode):
             raise jobs.QueueError('Read the gateway firmware. This version has no verified device restart.')
     elif device['kind'] != 'simbank' or mode != 'sim_native' or not db.execute(native_simbank.SMBT32, (ident,)).fetchone():
         raise jobs.QueueError('Restart requires an identified SMBT32 bank with Remote SIM.')
-    if db.execute(
-        "SELECT 1 FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE p.device_id=? AND j.id<>? "
-        "AND j.status IN ('queued','claimed','dispatching') UNION ALL "
-        "SELECT 1 FROM slots p JOIN simbank_card_leases a ON a.slot_id=p.id WHERE p.device_id=? "
-        "AND a.ended_at IS NULL AND a.expires_at>clock_timestamp() UNION ALL "
-        "SELECT 1 FROM slots p JOIN simbank_native_slots n ON n.slot_id=p.id WHERE p.device_id=? "
-        "AND n.identity_read='reading' UNION ALL "
-        "SELECT 1 FROM slots p JOIN sims s ON s.slot_id=p.id JOIN vowifi_lines v ON v.sim_id=s.id "
-        "WHERE p.device_id=? AND v.state NOT IN ('idle','failed') LIMIT 1",
-        (ident, job['id'], ident, ident, ident),
-    ).fetchone() or lines_busy(db, ident, job['id'], whole=True):
+    if whole_device_busy(db, ident, job['id']):
         raise jobs.QueueError('The device is busy. Check Jobs, calls and VoWiFi sessions before you try again.')
     if json.loads(job['payload']).get('snapshot') != snapshot(db, ident):
         raise jobs.QueueError('A SIM assignment changed before the restart.')

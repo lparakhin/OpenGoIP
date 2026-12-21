@@ -12,7 +12,7 @@ from portal.db import uid
 
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
-from . import gateway_uptime, device_connections, device_restart, gateway_registration as registration, gateway_sim, native_sms
+from . import gateway_uptime, simtest_worker, device_connections, device_restart, gateway_registration as registration, gateway_sim, native_sms
 from .native_remote_web import NativeBroker, TcpStream, create_app as create_remote_app, device_host
 from .remote_lease import NATIVE_LOOPBACK_PORT, native_config
 from .sms_live import NativeSms
@@ -250,6 +250,7 @@ async def listen(settings, host, sms_port, radmin_port, network):
             tasks = [asyncio.create_task(task) for task in (
                 incoming.run(), incoming.live.run(transport.sendto), server.serve(),
                 gateway_uptime.run(settings, key, broker),
+                simtest_worker.run(settings, key, broker),
             )]
             try:
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)

@@ -1320,6 +1320,26 @@ device_action['description'] += ' Only an administrator can delete a device. Del
 operation('delete', gateway_registration_route, 'Revoke device registration credentials',
           request(revocation_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
 
+operation('post', '/api/v1/devices/{id}/simtest', 'Configure SIMTEST or request a fresh check',
+          {'oneOf': [
+              {**request({'automatic': {'type': 'boolean', 'default': False},
+                          'username': string(limit=64, writeOnly=True),
+                          'password': string(limit=128, writeOnly=True)},
+                         ('automatic', 'username', 'password')), 'additionalProperties': False},
+              {**request({'automatic': {'type': 'boolean'}}, ('automatic',)), 'additionalProperties': False},
+              {**request({'enabled': {'const': False}}, ('enabled',)), 'additionalProperties': False},
+              {**request({'check': {'const': True}}, ('check',)), 'additionalProperties': False},
+          ]}, description='HTTPS administrators only. Supply a separate web login for first use. '
+          'Auto-enable is off by default. Stop monitoring to remove the login. Check requests are asynchronous.')
+simtest_report = request({
+    **{k: {'type': 'boolean'} for k in ('enabled', 'supported', 'connected', 'fresh', 'automatic')},
+    **{k: {'type': ['string', 'null'], 'format': 'date-time'}
+       for k in ('observed_at', 'checked_at', 'attempted_at', 'restored_at', 'estimated_end')},
+    'active': {'type': ['boolean', 'null'], 'description': 'Last successful read. Check freshness and result.'},
+    'result': {'enum': [None, 'ok', 'unavailable', 'denied', 'invalid', 'credential_error', 'identity_changed', 'busy']},
+    'outcome': {'enum': [None, 'pending', 'confirmed', 'unconfirmed']},
+    'restorations': {'type': 'integer', 'minimum': 0},
+})
 operation('post', '/api/v1/devices/{id}/uptime', 'Configure automatic gateway uptime checks',
           {'oneOf': [
               request({'enabled': {'const': True}, 'username': string(limit=64, writeOnly=True),
@@ -1345,7 +1365,7 @@ setup_route = '/api/v1/devices/{id}/setup'
 setup_secret = string('Leave empty to keep the saved credential.', 128, minLength=0, writeOnly=True)
 setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
 for resource, properties in (
-    ('devices', {'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
+    ('devices', {'simtest': simtest_report, 'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
                  'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time')}),
     ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
                                       limit=15, pattern='^[0-9]{15}$'),

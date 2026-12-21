@@ -128,6 +128,8 @@ def empty_database(db):
 
 
 def pause_restored_access(db, version):
+    if version >= 90:
+        db.execute('DELETE FROM device_simtest')
     if version >= 80:
         db.execute('UPDATE gateway_uptime SET nonce=NULL,ciphertext=NULL,checked_at=NULL,result=NULL')
     db.execute('DELETE FROM sessions')
