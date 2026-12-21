@@ -181,21 +181,24 @@ Use **GoIP gateways** to check when Linux last started on a GoIP-1. Automatic ch
 1. Check that the gateway has an active RADMIN connection. Check its serial number and firmware in the inventory. If these values are missing, use **Read device details**.
 2. Sign in to the HTTPS portal as an administrator. Select **GoIP gateways** → **Open** → **Set up monitoring**.
 3. Enter the username and password for the gateway web interface. Use an account that can read the status page. Keep the device connection on a trusted network or VPN. Keep these credentials separate from the portal login and the Remote Server Key.
-4. Select **Enable checks**. Wait for the first reading. The server normally reads the status page every two minutes. An open remote web session has priority. The server waits if the gateway has no free RADMIN connection.
+4. Select **Enable checks**. Wait for the first reading. The server normally reads the status page every two minutes. When linked SIMTEST checks supply a valid uptime, the server uses that reading and defers the next status request. An open remote web session has priority. The server waits if the gateway has no free RADMIN connection.
 
 The **Uptime** column shows the value at the last measurement. The server subtracts this value from the measurement time to estimate **Last boot**. The portal shows times in Moscow time (UTC+03). The first reading sets the reference time. A reading more than five minutes old is stale. An interruption to SMS, Remote SIM or RADMIN alone cannot add a reboot to the history.
 
 Select **Open** to see the last 32 detected boots and the interval between boot times. **Uptime decreased** indicates a drop in the Linux counter. **Estimated after a gap** means the calculated boot time is later than the previous reading, but the counter has already reached or exceeded its previous value. The history cannot identify the cause of a reboot or count multiple starts during a gap. Keep the server clock synchronized.
 
-If the gateway rejects the login, checks stop. Correct the credentials in **Monitoring settings** and select **Update login**. **Turn off checks** deletes the encrypted login and keeps the readings. When you open the gateway status page through an authorized remote web session, the server can also save a reading without a stored login. A database restore removes the login. Replacement or removal of the RADMIN registration clears both the login and the readings.
+If the gateway rejects the login, checks stop. In **Monitoring settings**, open **Change web login**, enter both fields and select **Save settings**. Linked SIMTEST checks use the new login. **Turn off checks** removes this login and linked SIMTEST monitoring. It keeps the uptime readings. When you open the gateway status page through an authorized remote web session, the server can also save a reading without a stored login. A database restore removes the login. Replacement or removal of the RADMIN registration clears both the login and the readings.
 
 ## Monitor SIMTEST
 
 This setting applies to one device. The upgrade starts no checks and enables no test. The supported versions are GoIP-1 GHSFVT-1.1-68-2, -9, -10 and -11, and SIM Bank SMBT32-1.01-4-10.
 
 1. Sign in to the HTTPS portal as an administrator. Check the RADMIN connection, serial number and firmware for the device.
-2. Select **GoIP gateways** or **SIM Bank**. Select **Open** on the device row and expand **Set up SIMTEST**.
-3. Enter the username and password for the web interface of that device. The server encrypts this login separately from the uptime login. Select **Start monitoring**. Leave **Auto-enable SIMTEST** off for read-only checks.
+2. Select **GoIP gateways** or **SIM Bank**. Select **Open** on the device row.
+3. Use the controls for that device.
+   - On a gateway with uptime checks, expand **Monitoring settings**, select **Auto-enable SIMTEST** and select **Save settings**. The server uses the saved gateway web login. For read-only checks, select **Monitor only** in the SIMTEST panel. Clearing **Auto-enable SIMTEST** keeps existing checks read-only.
+   - On a new gateway, use **Set up monitoring**. Enter the gateway web login once. Select **Auto-enable SIMTEST** only if you want automatic activation. Select **Enable checks**. With the switch off, initial setup enables only uptime checks.
+   - On a bank, expand **Set up SIMTEST**. Enter the bank web username and password and select **Start monitoring**. Leave **Auto-enable SIMTEST** off for read-only checks.
 4. Check the SIMTEST column or open the device again. The portal refreshes the readings every 10 seconds. The server normally reads the form once a minute through RADMIN. **Check now** schedules a new check. The server waits if a remote web session is in use.
 
 **Enabled** reports the device checkbox. Verify cellular registration on **GoIP lines**. The test stops after 30 minutes on the gateway, after two hours on the bank, or at reboot. The estimate requires an observed change from off to on. The server cannot determine the start time of a test that was already on at the first check.
@@ -206,7 +209,7 @@ On the reviewed SMBT32, saving an already selected checkbox does not renew the t
 
 The server requires two recent off readings. It defers activation during detected calls, card traffic and other busy periods. After one submission, it reads the device again. If the device still reports off, automatic activation pauses. Check the device before you save the switch off and then on again. If a login fails, update the web login. For an unexpected page or identity, verify the equipment and firmware before you select **Check now**.
 
-**Stop monitoring** deletes the saved SIMTEST login and readings. It leaves the running test unchanged. A change of RADMIN registration or a database restore also removes these settings. See the [firmware evidence and limits](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form).
+**Stop monitoring** in the SIMTEST panel deletes the SIMTEST readings and any separate SIMTEST login. It keeps the gateway uptime login and leaves the running test unchanged. A change of RADMIN registration or a database restore also removes these settings. See the [firmware evidence and limits](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form).
 
 ## Discover cards from an SMBT32
 
@@ -373,6 +376,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
+
+Schema 92 keeps existing web logins and starts no new checks. If the gateway already uses separate logins, saving the combined settings replaces the SIMTEST login with the uptime login. Verify that this account can access both pages. If only SIMTEST is configured, **Save SIMTEST only** keeps that setup. See [monitoring instructions](#monitor-simtest).
 
 Schema 91 adds [card response timing](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response) to physical SIM assignments. The upgrade keeps the current assignments and SIMTEST settings. Timing starts with new exchanges.
 

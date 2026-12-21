@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from goipcontrol import simtest, simtest_worker as worker
+from goipcontrol import gateway_uptime, simtest, simtest_worker as worker
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
@@ -26,6 +26,23 @@ BANK = (b'<tr><td>Serial Number</td><td>SMB-TEST</td></tr>'
 OFF = (b'<form action="simtest.html" method="post"><input type="checkbox" name="test_cnsim" >'
        b'<input type="submit"></form>')
 ON = OFF.replace(b'name="test_cnsim"', b'name="test_cnsim" checked')
+
+
+class MonitorLoginUpgradeTests(PostgresCase):
+    def test_existing_simtest_login_is_preserved(self):
+        migrate(self.settings, target=91)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('gw','gw','gateway',1,now()::text)")
+            db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext) "
+                       "VALUES('gw','radmin',0,'gw','registration',repeat('1',12)::bytea,'placeholder')")
+            db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext) "
+                       "VALUES('registration',repeat('2',12)::bytea,'uptime-login')")
+            db.execute("INSERT INTO device_simtest(generation,serial,firmware,nonce,ciphertext,automatic) "
+                       "VALUES('registration','gw','GHSFVT-1.1-68-2',repeat('3',12)::bytea,'simtest-login',true)")
+            before = db.execute('SELECT * FROM device_simtest').fetchone()
+            migrate(self.settings)
+            self.assertEqual(db.execute('SELECT * FROM device_simtest').fetchone(), before)
+            self.assertFalse(simtest.reports(db, ['gw'])['gw']['uses_uptime'])
 
 
 class SimtestTests(PostgresCase):
@@ -71,6 +88,120 @@ class SimtestTests(PostgresCase):
         with Connection(self.settings) as db:
             db.execute("UPDATE device_simtest SET due_at=clock_timestamp(),off_at=off_at-interval '6 seconds' "
                        'WHERE generation=?', (identity[1],))
+
+    def test_gateway_link_rotates_once_and_stops_with_uptime(self):
+        path = f'devices/{self.gw[0]}/uptime'
+        login = {'enabled': True, 'username': 'user', 'password': 'fixture-web-login'}
+        auto = {'enabled': True, 'simtest_automatic': True}
+        self.write(path, auto, status=409)
+        self.write(path, dict(auto, simtest_automatic='false'), status=422)
+        self.write(path, dict(auto, password='partial'), status=422)
+        self.write(path, dict(login, simtest_automatic=False))
+        self.assertFalse(self.report(self.gw)['enabled'])
+        with Connection(self.settings) as db:
+            before = db.execute('SELECT * FROM gateway_uptime').fetchone()
+        self.write(path, auto)
+        self.assertTrue(self.report(self.gw)['automatic'])
+        self.assertTrue(self.report(self.gw)['uses_uptime'])
+        self.config(self.bank, {'automatic': True}, 409)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT * FROM gateway_uptime').fetchone(), before)
+            self.assertIsNone(db.execute('SELECT ciphertext FROM device_simtest').fetchone()['ciphertext'])
+        old = worker.claim(self.settings, self.gw)
+        self.assertEqual(old['uptime_ciphertext'], before['ciphertext'])
+        self.write(path, dict(login, password='new-login'))
+        self.assertFalse(worker.reserve(self.settings, old, False))
+        worker.finish(self.settings, old, 'ok', True, 600)
+        self.assertIsNone(self.report(self.gw)['active'])
+        new = worker.claim(self.settings, self.gw)
+        self.assertNotEqual(new['nonce'], old['nonce'])
+        self.assertNotEqual(new['uptime_ciphertext'], old['uptime_ciphertext'])
+        self.write(path, dict(auto, simtest_automatic=False))
+        self.assertFalse(worker.reserve(self.settings, new, True))
+        state = self.report(self.gw)
+        self.assertTrue(state['enabled'])
+        self.assertFalse(state['automatic'])
+        self.config(self.gw, {'enabled': False})
+        self.assertFalse(self.report(self.gw)['enabled'])
+        self.config(self.gw, {'automatic': False})
+        self.assertTrue(self.report(self.gw)['uses_uptime'])
+        self.write(path, {'enabled': False})
+        self.assertFalse(self.report(self.gw)['enabled'])
+        self.assertIsNone(worker.claim(self.settings, self.gw))
+        self.config(self.gw, {'automatic': True}, 409)
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT ciphertext FROM gateway_uptime').fetchone()['ciphertext'])
+            self.assertNotIn('new-login', str(db.execute('SELECT * FROM audit').fetchall()))
+            self.assertNotIn('new-login', str(db.execute('SELECT * FROM idempotency').fetchall()))
+
+    def test_gateway_combined_save_is_atomic_and_scoped(self):
+        path = f'devices/{self.gw[0]}/uptime'
+        data = {'enabled': True, 'username': 'user', 'password': 'fixture-web-login', 'simtest_automatic': True}
+        self.config(self.gw, self.login_data)
+        self.config(self.bank, self.login_data)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_simtest SET serial='changed' WHERE generation=?", (self.gw[1],))
+            self.write(path, data, status=409)
+            self.assertIsNone(db.execute('SELECT * FROM gateway_uptime').fetchone())
+            db.execute("UPDATE device_simtest SET serial='GOIP-TEST' WHERE generation=?", (self.gw[1],))
+        headers = {**self.csrf, 'Idempotency-Key': uuid4().hex}
+        self.seed_user('viewer', 'viewer')
+        with self.client() as viewer:
+            other = {**self.login(viewer, 'viewer'), 'Idempotency-Key': uuid4().hex}
+            self.assertEqual(viewer.post('/api/v1/' + path, json=data, headers=other).status_code, 403)
+        for body, status in ((data, 200), (data, 200), (dict(data, simtest_automatic=False), 409)):
+            response = self.portal.post('/api/v1/' + path, json=body, headers=headers)
+            self.assertEqual(response.status_code, status, response.text)
+        self.assertTrue(self.report(self.gw)['uses_uptime'])
+        self.assertTrue(self.report(self.gw)['automatic'])
+        self.assertFalse(self.report(self.bank)['uses_uptime'])
+        self.assertFalse(self.report(self.bank)['automatic'])
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET generation='other' WHERE device_id=?", (self.gw[0],))
+        self.assertFalse(self.report(self.gw)['enabled'])
+        self.assertTrue(self.report(self.bank)['enabled'])
+
+    def test_verified_checked_gateway_page_also_reports_uptime(self):
+        self.write(f'devices/{self.gw[0]}/uptime',
+                   {'enabled': True, 'username': 'user', 'password': 'fixture-web-login', 'simtest_automatic': True})
+        page = (b'<html><head><script src="/script/dynamic.js?4"></script>'
+                b'<script>var uptime_s="608.98"; if(uptime_s!="") uptime_s=parseInt(uptime_s);</script></head>'
+                b'<body><table><tr><td><table>' + GATEWAY.replace(b'-68-2<', b'-68-2   \n<') +
+                b'</table></td></tr></table><div class="title2">SIMTEST</div>' +
+                ON.replace(b'<input type="submit">', '开启国内SIM卡测试（30分钟后或重启后，本功能失效）'
+                           '<input type="submit" value="提交">'.encode()) + b'</body></html>')
+
+        async def exercise():
+            broker = NativeBroker()
+            listener = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'), broker)
+            async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
+                async def read(payload):
+                    self.advance(self.gw)
+                    peer = asyncio.create_task(self.device_exchange(server.sockets[0].getsockname(), response(payload)))
+                    async with broker.waiting:
+                        await broker.waiting.wait_for(lambda: self.gw[0] in broker.idle)
+                    await worker.poll(self.settings, self.wrapping, broker, self.gw)
+                    head, body = await peer
+                    self.assertTrue(head.startswith(b'GET /default/en_US/simtest.html HTTP/1.1'))
+                    self.assertIn(b'authorization: Basic dXNlcjpmaXh0dXJlLXdlYi1sb2dpbg==', head)
+                    self.assertEqual(body, b'')
+                await read(page)
+                self.assertTrue(self.report(self.gw)['active'])
+                self.assertIsNone(self.report(self.gw)['attempted_at'])
+                self.assertIsNone(self.report(self.gw)['estimated_end'])
+                self.assertFalse(gateway_uptime.due(self.settings, [self.gw[1]]))
+                with Connection(self.settings) as db:
+                    before = db.execute('SELECT * FROM gateway_uptime').fetchone()
+                    self.assertEqual(before['uptime_seconds'], 608)
+                    db.execute("UPDATE gateway_uptime SET checked_at=clock_timestamp()-interval '10 minutes'")
+                    await read(GATEWAY+ON)
+                    self.assertTrue(gateway_uptime.due(self.settings, [self.gw[1]]))
+                    await read(page.replace(b'GOIP-TEST', b'WRONG-UNIT'))
+                    self.assertEqual(self.report(self.gw)['result'], 'identity_changed')
+                    self.assertEqual(db.execute('SELECT observed_at FROM gateway_uptime').fetchone()['observed_at'],
+                                     before['observed_at'])
+                await broker.close()
+        asyncio.run(asyncio.wait_for(exercise(), 15))
 
     def test_bank_form_and_expiry_do_not_renew_a_running_test(self):
         # The hidden warning is part of the template, even with no blocked slots.

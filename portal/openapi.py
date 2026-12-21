@@ -1346,10 +1346,12 @@ operation('post', '/api/v1/devices/{id}/simtest', 'Configure SIMTEST or request 
               {**request({'automatic': {'type': 'boolean'}}, ('automatic',)), 'additionalProperties': False},
               {**request({'enabled': {'const': False}}, ('enabled',)), 'additionalProperties': False},
               {**request({'check': {'const': True}}, ('check',)), 'additionalProperties': False},
-          ]}, description='HTTPS administrators only. Supply a separate web login for first use. '
-          'Auto-enable is off by default. Stop monitoring to remove the login. Check requests are asynchronous.')
+          ]}, description='HTTPS administrators only. For the first check, supply a web login or use the saved '
+          'uptime login on this gateway by sending only automatic. Auto-enable is off by default. '
+          'Stopping SIMTEST leaves uptime checks unchanged. Check requests are asynchronous.')
 simtest_report = request({
     **{k: {'type': 'boolean'} for k in ('enabled', 'supported', 'connected', 'fresh', 'automatic')},
+    'uses_uptime': {'type': 'boolean', 'description': 'SIMTEST uses the saved uptime login on this gateway.'},
     **{k: {'type': ['string', 'null'], 'format': 'date-time'}
        for k in ('observed_at', 'checked_at', 'attempted_at', 'restored_at', 'estimated_end')},
     'active': {'type': ['boolean', 'null'], 'description': 'Last successful read. Check freshness and result.'},
@@ -1357,12 +1359,18 @@ simtest_report = request({
     'outcome': {'enum': [None, 'pending', 'confirmed', 'unconfirmed']},
     'restorations': {'type': 'integer', 'minimum': 0},
 })
-operation('post', '/api/v1/devices/{id}/uptime', 'Configure automatic gateway uptime checks',
+operation('post', '/api/v1/devices/{id}/uptime', 'Configure gateway uptime and SIMTEST checks',
           {'oneOf': [
-              request({'enabled': {'const': True}, 'username': string(limit=64, writeOnly=True),
-                       'password': string(limit=128, writeOnly=True)}, ('enabled', 'username', 'password')),
-              request({'enabled': {'const': False}}, ('enabled',)),
-          ]}, description='HTTPS administrators only. Use a separate device web login. Disable to remove it.')
+              {**request({'enabled': {'const': True}, 'username': string(limit=64, writeOnly=True),
+                          'password': string(limit=128, writeOnly=True), 'simtest_automatic': {'type': 'boolean'}},
+                         ('enabled', 'username', 'password')), 'additionalProperties': False},
+              {**request({'enabled': {'const': True}, 'simtest_automatic': {'type': 'boolean'}},
+                         ('enabled', 'simtest_automatic')), 'additionalProperties': False},
+              {**request({'enabled': {'const': False}}, ('enabled',)), 'additionalProperties': False},
+          ]}, description='HTTPS administrators only. Supply both login fields or use the saved gateway login. '
+          'Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing '
+          'checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep '
+          'the SIMTEST policy. Disabling uptime deletes its login and stops linked checks.')
 uptime_event = request({
     'boot_at': string(format='date-time'), 'observed_at': string(format='date-time'),
     'previous_at': string(format='date-time'), 'previous_seconds': {'type': 'integer'},

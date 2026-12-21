@@ -24,6 +24,8 @@ if __name__ == '__main__':
     uptime = paths['/api/v1/devices/{id}/uptime']['post']['requestBody']['content']['application/json']['schema']
     if not uptime['oneOf'][0]['properties']['password']['writeOnly']:
         parser.exit(1, 'Keep the uptime web login write-only.\n')
+    if set(uptime['oneOf'][1]['required']) != {'enabled', 'simtest_automatic'}:
+        parser.exit(1, 'Document how to change SIMTEST with the saved gateway login.\n')
     for collection in ('devices', 'lines', 'slots'):
         path = f'/api/v1/{collection}/{{id}}/restart'
         if '202' not in paths[path]['post']['responses']:

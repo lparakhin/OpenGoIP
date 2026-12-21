@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from portal.resources import APIError, audit
 
-from . import device_identity, gateway_registration as registration
+from . import device_identity, gateway_registration as registration, simtest
 from .database import Connection
 
 
@@ -52,10 +52,18 @@ def configure(db, settings, user, ident, body, idem):
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
     enabled = body.get('enabled')
-    if type(enabled) is not bool or body.keys() != ({'enabled', 'username', 'password'} if enabled else {'enabled'}):
+    replace = 'username' in body or 'password' in body
+    fields = {'enabled'}
+    if enabled and replace:
+        fields.update(('username', 'password'))
+    if enabled and 'simtest_automatic' in body:
+        if type(body['simtest_automatic']) is not bool:
+            raise APIError(422, 'Select whether to activate SIMTEST automatically.')
+        fields.add('simtest_automatic')
+    if type(enabled) is not bool or body.keys() != fields or (enabled and len(fields) == 1):
         raise APIError(422, 'Select uptime monitoring and supply the gateway web login to enable it.')
     key = registration.wrapping_key(settings)
-    if enabled:
+    if replace:
         name, password = body['username'], body['password']
         if (not isinstance(name, str) or not re.fullmatch(r'[!-~]{1,64}', name) or ':' in name
                 or not isinstance(password, str) or not re.fullmatch(r'[ -~]{1,128}', password)):
@@ -82,16 +90,30 @@ def configure(db, settings, user, ident, body, idem):
         if enabled and not (entry['supported'] and device['enabled'] and settings.server_ipv4 and settings.secure_cookie):
             raise APIError(409, 'Check the GoIP-1 firmware, device identity and native HTTPS remote web settings.')
         generation = entry['generation']
-        nonce = ciphertext = None
-        if enabled:
+        if replace:
             nonce = os.urandom(12)
             ciphertext = AESGCM(key).encrypt(nonce, f'{name}:{password}'.encode('ascii'), aad(generation))
-        db.execute(
-            'INSERT INTO gateway_uptime(generation,nonce,ciphertext) VALUES(?,?,?) ON CONFLICT (generation) '
-            'DO UPDATE SET nonce=excluded.nonce,ciphertext=excluded.ciphertext,result=NULL,checked_at=NULL',
-            (generation, nonce, ciphertext),
-        )
-        audit(db, live, 'gateway.uptime.enabled' if enabled else 'gateway.uptime.disabled', ident)
+            db.execute(
+                'INSERT INTO gateway_uptime(generation,nonce,ciphertext) VALUES(?,?,?) ON CONFLICT (generation) '
+                'DO UPDATE SET nonce=excluded.nonce,ciphertext=excluded.ciphertext,result=NULL,checked_at=NULL',
+                (generation, nonce, ciphertext),
+            )
+            # A login rotation invalidates any old read or pending submission.
+            db.execute('UPDATE device_simtest SET nonce=?,off_at=NULL,checked_at=NULL,result=NULL,'
+                       'due_at=clock_timestamp() WHERE generation=? AND ciphertext IS NULL', (nonce, generation))
+            audit(db, live, 'gateway.uptime.enabled', ident)
+        elif not enabled:
+            if db.execute('DELETE FROM device_simtest WHERE generation=? AND ciphertext IS NULL',
+                          (generation,)).rowcount:
+                audit(db, live, 'device.simtest.disabled', ident)
+            db.execute('UPDATE gateway_uptime SET nonce=NULL,ciphertext=NULL,result=NULL,checked_at=NULL '
+                       'WHERE generation=?', (generation,))
+            audit(db, live, 'gateway.uptime.disabled', ident)
+        elif not db.execute('SELECT 1 FROM gateway_uptime WHERE generation=? AND nonce IS NOT NULL',
+                            (generation,)).fetchone():
+            raise APIError(409, 'Set up gateway monitoring with the web login first.')
+        if 'simtest_automatic' in body:
+            simtest.link_uptime(db, ident, generation, body['simtest_automatic'], settings, live)
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (live['id'], scope, idem, fingerprint, '{"ok":true}'))
     return {'ok': True}
 
