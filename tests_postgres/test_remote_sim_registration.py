@@ -1,5 +1,7 @@
 import asyncio
 from contextlib import AsyncExitStack, suppress
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 from errno import ECONNRESET, ETIMEDOUT
 from functools import partial
 import json
@@ -7,6 +9,7 @@ from pathlib import Path
 import socket
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
@@ -16,8 +19,8 @@ from psycopg import OperationalError
 from psycopg_pool import ConnectionPool
 
 from goipcontrol import (
-    card_diagnostics, gateway_registration, gateway_sim, jobs, native_sim_relay, native_softsim, remote_sim_listener,
-    simbank_observations,
+    card_diagnostics, device_connections, gateway_registration, gateway_sim, jobs, native_sim_relay, native_softsim,
+    remote_sim_listener, simbank_observations,
 )
 from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
@@ -40,6 +43,36 @@ WRAPPING_KEY = bytes.fromhex('4a' * 32)
 
 
 class RemoteSimUpgradeTests(PostgresCase):
+    def test_interrupted_slot_upgrade_recovers_only_a_unique_timeout(self):
+        migrate(self.settings, target=88)
+        self.settings.gateway_wrapping_key = SecretStr(WRAPPING_KEY.hex())
+        user = {'id': self.seed_user(), 'role': 'admin', 'username': 'admin'}
+        with Connection(self.settings) as db:
+            device = dispatch(db, user, 'POST', '/api/v1/devices',
+                              {'name': 'Bank upgrade fixture', 'kind': 'simbank', 'capacity': 32},
+                              idem='bank-upgrade')['id']
+            body = {'protocol': 'sim', 'line': 0, 'base_id': 1, 'secret': PASSWORD}
+            gateway_registration.write(db, self.settings, user, device, 'POST', body, 'credentials', True)
+            old = 'The previous card read was interrupted. Check the slot before a restart.'
+            db.execute(
+                "INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,presence,power,identity_read,"
+                "identity_note,identity_read_at,identity_recovery_used) "
+                "SELECT s.id,c.generation,'127.0.0.1','present','on','interrupted',?,now()-interval '17 seconds',TRUE "
+                "FROM slots s JOIN remote_sim_credentials c USING(device_id,ordinal) "
+                "WHERE c.device_id=? AND c.ordinal<=3", (old, device))
+            db.execute(
+                "INSERT INTO device_connections(device_id,service,transport,result,endpoint,peer_ip,minute,"
+                "reason,native_role,wire_id,count) SELECT device_id,'sim','tcp_rc4','closed',ordinal,'127.0.0.1',"
+                "date_trunc('minute',now()),'bank_slot_response_timeout',1,wire_id,ordinal "
+                "FROM remote_sim_credentials WHERE device_id=? AND ordinal<=2", (device,))
+            migrate(self.settings)
+            rows = db.execute("SELECT identity_note,identity_recovery_used FROM simbank_native_slots "
+                              "JOIN remote_sim_credentials USING(generation) ORDER BY ordinal").fetchall()
+            self.assertEqual(len(rows), 3)
+            self.assertIn('card command timed out', rows[0]['identity_note'])
+            self.assertEqual([r['identity_note'] for r in rows[1:]], [old, old])
+            self.assertTrue(all(r['identity_recovery_used'] for r in rows))
+
     def test_existing_gateway_keeps_its_generation_and_session(self):
         migrate(self.settings, target=87)
         self.settings.gateway_wrapping_key = SecretStr(WRAPPING_KEY.hex())
@@ -91,6 +124,26 @@ class RemoteSimRegistrationTests(PostgresCase):
             'data_format': data_format if device == self.gateway else '',
         })
         self.assertEqual(result.status_code, 200, result.text)
+
+    def test_reset_timing_stays_with_latest_event_in_bucket(self):
+        relay = native_sim_relay.NativeRelay(self.settings)
+        session = native_sim_relay.Session('line', 'generation', ID, wire.MODULE, self.gateway, 1, 'tcp', b'', Mock())
+        route = native_sim_relay.Route('binding', 1, session, Mock(wire_id=101), last_card_tx=10, last_card_rx=11)
+        frame = wire.SignedFrame.build(ID, 50, wire.MODULE, ID, PASSWORD.encode())
+        peer = ('127.0.0.1', 12345)
+        with patch('goipcontrol.native_sim_relay.monotonic', return_value=60):
+            relay.send_reset(route, session, frame, peer, Mock(), False, False)
+        self.assertEqual(route.card_ages_ms(), (None, None))
+        event, = relay.card_events
+        at = datetime.now(timezone.utc).replace(second=30, microsecond=0)
+        with Connection(self.settings) as db:
+            relay.write_relay_event(db, *event[:5], at, 'observed', event[-1])
+            relay.write_relay_event(db, *event[:5], at - timedelta(seconds=1), 'observed')
+            item, = device_connections.read(db, {'role': 'admin'}, {})['items']
+            self.assertEqual((item['count'], item['sim_tx_age_ms'], item['sim_rx_age_ms']), (2, 50000, 49000))
+            relay.write_relay_event(db, *event[:5], at + timedelta(seconds=1), 'observed')
+            item, = device_connections.read(db, {'role': 'admin'}, {})['items']
+            self.assertEqual((item['count'], item['sim_tx_age_ms'], item['sim_rx_age_ms']), (3, None, None))
 
     def test_first_physical_frame_allows_bank_update_to_take_lock(self):
         async def exercise():
@@ -1163,8 +1216,20 @@ class RemoteSimRegistrationTests(PostgresCase):
             with suppress(ConnectionResetError):
                 await bank_writer.wait_closed()
             self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 0).encode())
+            module = relay.sessions[wire.MODULE, ID]
+            self.assertGreater(module.pending_unbound.due - monotonic(), 30)
+            pending = module.pending_unbound
+            self.assertFalse(relay.still_unbound(module, replace(pending, generation=pending.generation + 1)))
+            self.assertFalse(relay.still_unbound(replace(module, connection_id='other'), pending))
             self.assertEqual(await send(3, 201), await receive(32))
+            self.assertEqual(await send(1, 202), await receive(32))
+            with self.assertRaises(TimeoutError):
+                await receive(timeout=0.15)
+            module.pending_unbound = replace(module.pending_unbound, due=monotonic() - 1)
+            self.assertEqual(await send(3, 203), await receive(32))
             self.assertEqual(await receive(12), wire.ControlFrame(ID, 90).encode())
+            self.assertIsNone(module.pending_unbound)
+            self.assertEqual(await send(1, 204), await receive(32))
             offline = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()
             bank = next(source for source in offline['source_summary'] if source['type'] == 'dbl_sim_bank')
             self.assertEqual((bank['ready'], bank['connected_slots']), (0, 0))
@@ -1486,6 +1551,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             bank_writer.close()
             await bank_writer.wait_closed()
             self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 0).encode())
+            self.assertEqual(await send(1, 401), await receive(32))
+            self.assertEqual(await send(3, 402), await receive(32))
             async with asyncio.timeout(3):
                 while admin.get(path).json()['remote_sim_path'] == 'assigned_card_reported':
                     await asyncio.sleep(0.02)
@@ -1495,6 +1562,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             registration = await send_bank(1, 13)
             self.assertEqual(await bank_packet(), registration.encode())
             self.assertEqual(await receive(12), wire.ControlFrame(ID, 91, 1).encode())
+            self.assertIsNone(module.pending_unbound)
             reset = wire.SignedFrame.decode(await send(50, ID))
             self.assertEqual(await bank_packet(), reset.relay(bank_id))
             async with asyncio.timeout(3):
@@ -1766,13 +1834,19 @@ class RemoteSimRegistrationTests(PostgresCase):
             asyncio.run(self.exercise_relay(client, headers, 'tcp', bank_cipher.encode()))
 
     def test_m26_long_frames_decode_passively_without_g610_retries(self):
+        self.m26_session('tcp')
+
+    def test_m26_timing_over_encrypted_tcp(self):
+        self.m26_session('tcp_rc4')
+
+    def m26_session(self, mode):
         with self.client() as client:
             headers = self.login(client)
             with Connection(self.settings) as db:
                 db.execute("UPDATE devices SET capacity=1,firmware='GHSFVT-1.1-68-9' WHERE id=?", (self.gateway,))
-            self.provision(client, headers, self.gateway, 'tcp', source=None)
+            self.provision(client, headers, self.gateway, mode, source=None)
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
-            asyncio.run(self.exercise_relay(client, headers, 'tcp', CIPHER.encode(), passive_m26=True))
+            asyncio.run(self.exercise_relay(client, headers, mode, CIPHER.encode(), passive_m26=True))
 
     def test_gateway_reconnect_reuses_idle_bank_after_complete_apdu(self):
         with self.client() as client:
@@ -2226,6 +2300,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual(await receive(module_reader, len(card)),
                                      card[:4] + ID.to_bytes(4, 'little') + card[8:])
                     self.assertEqual(await receive(bank_reader, len(keepalive)), keepalive)
+                # Set the short lease before the first response can extend it.
+                with Connection(self.settings) as db:
+                    db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '30 seconds' WHERE job_id=?",
+                               (assignment['job_id'],))
                 if passive_m26:
                     self.assertFalse(route.ghsfvt_long)
                     self.assertTrue(route.trace.headers_only)
@@ -2234,6 +2312,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 14,
                                    bytes.fromhex('109000'), destination=ID)
                     self.assertEqual(route.trace.profile.accepted['profile_hex'], '09 00 87 21')
+                    first_tx, first_rx = route.last_card_tx, route.last_card_rx
                     await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 15,
                                    bytes.fromhex('80f2000000'), destination=bank_id)
                     await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 15,
@@ -2241,10 +2320,19 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertEqual([x['code'] for x in list(route.trace.items)[-2:]],
                                      ['80 F2 00 00 00', '6C 26'])
                     self.assertIsNone(route.pending_get_response)
+                    # Simulate the pause without stalling the TCP keepalive loop.
+                    self.assertGreater(route.last_card_tx, first_tx)
+                    self.assertGreater(route.last_card_rx, first_rx)
+                    self.assertLessEqual(route.last_card_tx, route.last_card_rx)
+                    route.last_card_tx, route.last_card_rx = monotonic() - 50, monotonic() - 49
+                    await exchange(module_writer, bank_reader, ID, wire.MODULE, 200, ID, destination=bank_id)
+                    await exchange(bank_writer, module_reader, bank_id, wire.BANK, 201, 14, destination=ID)
+                    await connections.relay.flush_card_diagnostics([route])
+                    events = client.get('/api/v1/device-connections', params={'device_id': self.gateway}).json()['items']
+                    timing = next(item for item in events if item['reason'] == 'peer_type_relay')
+                    self.assertTrue(50000 <= timing['sim_tx_age_ms'] < 52000, timing)
+                    self.assertTrue(49000 <= timing['sim_rx_age_ms'] < 51000, timing)
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 16, b'\xa0\xa4\x00\x00\x02', destination=bank_id)
-                with Connection(self.settings) as db:
-                    db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '30 seconds' WHERE job_id=?",
-                               (assignment['job_id'],))
                 # M26 already answered TERMINAL PROFILE and STATUS before the lock.
                 # That first response may have reached the database in the meantime.
                 if passive_m26:

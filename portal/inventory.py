@@ -249,8 +249,9 @@ def bank_slot_observations(db, user, slot_ids):
                 item.pop(key)
         else:
             item['slot_atr_at'] = item['slot_atr_at'].isoformat()
-        if (user['role'] == 'viewer' or not item['identity_read'] or item['presence'] != 'present'
-                or item['observation_source'] != 'remote_sim'):
+        offline_read = item['remote_sim_status'] == 'offline' and item['identity_read'] == 'interrupted'
+        if (user['role'] == 'viewer' or not item['identity_read'] or item['observation_source'] != 'remote_sim'
+                or (item['presence'] != 'present' and not offline_read)):
             for key in ('identity_read', 'identity_note', 'identity_read_at'):
                 item.pop(key)
         else:

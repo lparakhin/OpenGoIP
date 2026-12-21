@@ -10,7 +10,7 @@ from goipcore.ims import ProtocolError, require
 from goipcore.ims.uicc import USIM, Uicc, digits
 from goipcore.sim_identity import ICCID, IMSI, identity
 
-from . import jobs, native_simbank, simbank_observations, slot_restart
+from . import jobs, native_simbank, simbank_observations, slot_restart, vowifi_bank
 from .vowifi_bank import BankTimeout, Slot
 from .vowifi_cards import CardChannel, Interrupted, Unavailable
 
@@ -90,18 +90,53 @@ def begin(relay, card, job_id):
         return row['identity_read_at']
 
 
-def read_files(reader, deadline):
+def fresh_reports(reader, stamp):
+    """Use only the current read and socket. A new A1 can lack the previous A77."""
+    card = reader.card
+    with reader.relay.connect(reader.relay.settings) as db:
+        row = db.execute(
+            "SELECT iccid,imsi,observed_at>=? AS fresh FROM simbank_native_slots "
+            "WHERE slot_id=? AND generation=? AND connection_id=? AND identity_read='reading' "
+            "AND identity_read_at=? AND presence='present' AND power='on'",
+            (stamp, card['slot_id'], card['slot_generation'], card['connection_id'], stamp),
+        ).fetchone()
+        if not row or not current(db, card, '', reading=True, iccid=row['iccid'], imsi=row['imsi']):
+            raise Interrupted()
+        if row['fresh']:
+            return row['iccid'], row['imsi']
+    return None, None
+
+
+def read_files(reader, deadline, stamp):
     def check(_):
         if monotonic() >= deadline:
             raise Interrupted()
 
+    # A50 often elicits A76. Give native reports priority over extra file
+    # selections. An explicit Restart still verifies both files.
+    reported = None
+    if stamp:
+        reported, imsi = fresh_reports(reader, stamp)
+        if reported and imsi:
+            return reported, imsi, 'The SIM Bank reported ICCID and IMSI.', 'bank'
     channel = CardChannel(reader, bank=True)
     channel.started = True  # The exclusive reader has already completed A50.
     uicc = Uicc(channel, check)
     uicc.select_root()
-    raw = uicc.read(0x2fe2)
-    iccid = identity(digits(raw), ICCID)
-    require(len(raw) == 10 and iccid, 'The SIM returned an invalid EF_ICCID.')
+    if reported:
+        iccid = reported
+    else:
+        raw = uicc.read(0x2fe2)
+        iccid = identity(digits(raw), ICCID)
+        require(len(raw) == 10 and iccid, 'The SIM returned an invalid EF_ICCID.')
+    if stamp:
+        latest, imsi = fresh_reports(reader, stamp)
+        if latest and latest != iccid:
+            raise Interrupted()
+        if imsi:
+            if reported:
+                return iccid, imsi, 'The SIM Bank reported ICCID and IMSI.', 'bank'
+            return iccid, imsi, 'The server read ICCID from the card. The SIM Bank reported IMSI.', 'bank'
     try:
         aid = next((aid for aid in uicc.applications() if aid.startswith(USIM)), None)
         require(aid, 'The SIM has no USIM application.')
@@ -109,15 +144,21 @@ def read_files(reader, deadline):
         imsi = identity(uicc.read_imsi(), IMSI)
         require(imsi, 'The USIM returned an invalid EF_IMSI.')
     except ProtocolError as error:
-        return iccid, None, 'The SIM returned an ATR and ICCID. ' + str(error)
-    return iccid, imsi, 'The SIM returned an ATR. The server read ICCID and IMSI from the card.'
+        return iccid, None, 'The SIM returned an ATR and ICCID. ' + str(error), 'usim'
+    if reported:
+        return iccid, imsi, 'The SIM Bank reported ICCID. The server read IMSI from the card.', 'usim'
+    return iccid, imsi, 'The SIM returned an ATR. The server read ICCID and IMSI from the card.', 'usim'
 
 
-def finish(relay, card, job_id, stamp, state, note, atr, at, iccid, imsi):
+def finish(relay, card, job_id, stamp, state, note, atr, at, iccid, imsi, source):
     slot, connection = card['slot_id'], card['connection_id']
     with relay.connect(relay.settings) as db, db.write_transaction():
         if not current(db, card, job_id, reading=True, iccid=iccid, imsi=imsi):
-            state, note, atr, iccid, imsi = 'interrupted', CHANGED, None, None, None
+            # A late A76 can change the observation during a timeout. Keep
+            # the specific error only if the original claim still exists.
+            if state != 'interrupted':
+                note = CHANGED
+            state, atr, iccid, imsi = 'interrupted', None, None, None
         updated = db.execute(
             "UPDATE simbank_native_slots SET identity_read=?,identity_note=? WHERE slot_id=? AND connection_id=? "
             "AND identity_read='reading' AND identity_read_at=?", (state, note, slot, connection, stamp),
@@ -127,7 +168,7 @@ def finish(relay, card, job_id, stamp, state, note, atr, at, iccid, imsi):
         if iccid:
             db.execute("UPDATE simbank_native_slots SET iccid=?,imsi=?,startup_atr=NULL,identity_recovery_used=FALSE,"
                        "observed_at=clock_timestamp() WHERE slot_id=?", (iccid, imsi, slot))
-            simbank_observations.reconcile_card(db, slot, source='usim')
+            simbank_observations.reconcile_card(db, slot, source=source)
         if atr:
             native_simbank.observe_startup_atr(db, card['slot_generation'], connection, atr, at=at,
                                                source='slot_restart' if job_id else 'slot_read')
@@ -140,6 +181,7 @@ async def identify(reader, *, job_id=''):
     if not stamp:
         return 'failed', slot_restart.CHANGED
     atr = at = iccid = imsi = None
+    source = 'usim'
     stage = 'slot reservation'
     try:
         if not reader.valid() or not reader.session.smbt32 or (
@@ -151,7 +193,9 @@ async def identify(reader, *, job_id=''):
         require(0 in ATR.parse(atr).protocols, 'The card does not support T=0.')
         # Give the file reads their own budget after the bank finishes A50.
         stage = 'file selection or read'
-        iccid, imsi, note = await asyncio.to_thread(read_files, reader, monotonic() + 22)
+        iccid, imsi, note, source = await asyncio.to_thread(
+            read_files, reader, monotonic() + 22, None if job_id else stamp,
+        )
         await reader.wait_for_report()
         state = 'confirmed' if imsi else 'failed'
     except ProtocolError as error:
@@ -163,7 +207,7 @@ async def identify(reader, *, job_id=''):
         iccid = imsi = None
         state = 'interrupted'
         note = f'Card identification stopped during {stage}. Check the slot before a restart.'
-    return await asyncio.to_thread(finish, relay, card, job_id, stamp, state, note, atr, at, iccid, imsi)
+    return await asyncio.to_thread(finish, relay, card, job_id, stamp, state, note, atr, at, iccid, imsi, source)
 
 
 async def discover(relay, slot):
@@ -174,7 +218,11 @@ async def discover(relay, slot):
     try:
         await reader.reserve()
         if reader.valid() and reader.session.smbt32:
-            await identify(reader)
+            # Leave a full A50 response window before the slot idle limit.
+            # A subsequent heartbeat can make the same unclaimed slot eligible.
+            idle = monotonic() - reader.session.last_received_at
+            if idle + vowifi_bank.RESPONSE_SECONDS < reader.session.bank_idle_seconds:
+                await identify(reader)
     except Unavailable:
         return
     finally:

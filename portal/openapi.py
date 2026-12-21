@@ -1222,6 +1222,10 @@ paths[connection_route]['get']['responses']['200']['content']['application/json'
             'reason': string(), 'wire_id': {'type': ['integer', 'null']},
             'native_role': {'type': ['integer', 'null']}, 'native_command': {'type': ['integer', 'null']},
             'native_payload_bytes': {'type': ['integer','null'], 'minimum':0},
+            'sim_tx_age_ms': {'type': ['integer', 'null'], 'minimum': 0,
+                              'description': 'Milliseconds since the last GoIP card data at this event.'},
+            'sim_rx_age_ms': {'type': ['integer', 'null'], 'minimum': 0,
+                              'description': 'Milliseconds since the last SIM Bank card data at this event.'},
         },
     }}},
 }

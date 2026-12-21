@@ -184,10 +184,21 @@ function lineRegistration(record){
 }
 
 function slotIdentity(record){
-  if(record.presence!=='present')return '—';
+  if(record.presence!=='present'&&(record.identity_read!=='interrupted'||record.slot_in_use))return '—';
   if(record.identity_read==='reading')return 'Reading…';
   if(record.slot_in_use&&(!record.iccid||!record.imsi))return (record.iccid?'ICCID only':record.imsi?'IMSI only':'Not reported')+' · In use';
-  if(record.identity_read==='interrupted')return 'Read interrupted';
+  if(record.identity_read==='interrupted'){
+    const note=record.identity_note||'';
+    if(note.startsWith('SIM Bank reset (ATR) timed out'))return 'Reset timed out';
+    if(note.startsWith('SIM Bank card command timed out'))return 'Card command timed out';
+    if(note.startsWith('The SIM Bank connection changed'))return 'Connection lost';
+    if(note.startsWith('The card read expired'))return 'Card read expired';
+    if(note.startsWith('The card or connection changed'))return 'Card or connection changed';
+    if(note.includes('during slot reservation'))return 'Slot reservation interrupted';
+    if(note.includes('during reset (ATR)'))return 'Reset interrupted';
+    if(note.includes('during file selection or read'))return 'File read interrupted';
+    return 'Read interrupted';
+  }
   if(record.identity_read==='failed')return 'Read failed';
   if(record.iccid&&record.imsi)return 'ICCID and IMSI';
   return record.iccid?'ICCID only':record.imsi?'IMSI only':'Not reported';
@@ -647,6 +658,15 @@ async function pptpPage(spec,ticket){
 }
 
 const networkFilters={domain:'CS',roaming:'',site_id:'',home_plmn:'',serving_plmn:''};
+function cardTiming(item){
+  const tx=item.sim_tx_age_ms,rx=item.sim_rx_age_ms;
+  if(!Number.isSafeInteger(tx)&&!Number.isSafeInteger(rx))return '';
+  const age=value=>Number.isSafeInteger(value)?(value/1000).toFixed(3)+' s':'—';
+  const nearTimer=item.native_command===200&&tx>=49000&&tx<=51000;
+  return '<small>Time since last card data at this event · GoIP '+age(tx)+' · SIM Bank '+age(rx)+'</small>'+
+    (nearTimer?'<small>GoIP gap near the 50 s timer</small>':'');
+}
+
 async function connectionPage(spec,ticket){
   const query=new URLSearchParams(location.hash.split('?')[1]||'');
   const {items}=await api('device-connections?'+query);
@@ -744,7 +764,7 @@ async function connectionPage(spec,ticket){
         <td>${services[item.service]}<small>${esc(item.transport.toUpperCase().replace('_',' + '))}</small></td>
         <td><span class="badge ${item.result==='accepted'?'good':item.result==='rejected'?'bad':item.result==='pending'?'warn':''}">${results[item.result]}</span></td>
         <td>${esc(reasons[item.reason]||item.reason||'—')}${Number.isInteger(item.wire_id)?
-          `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id}${Number.isInteger(item.native_command)?' · Message '+item.native_command:''}${item.native_payload_bytes>0?' · '+item.native_payload_bytes+' bytes':''}</small>`:''}</td>
+          `<small>Reported ${reportedRoles[item.native_role]||'endpoint'} ${item.wire_id}${Number.isInteger(item.native_command)?' · Message '+item.native_command:''}${item.native_payload_bytes>0?' · '+item.native_payload_bytes+' bytes':''}</small>`:''}${cardTiming(item)}</td>
         <td><code>${esc(item.peer_ip)}</code></td><td>${esc(item.peer_port??'—')}</td><td>${item.count}</td>
       </tr>`).join('')}</tbody></table></div>`:'<div class="empty"><h3>No connection events</h3><p>Events appear after a listener receives a registration.</p></div>'}
   </section>`;
@@ -4713,9 +4733,9 @@ function slotSummary(r){
     r.slot_in_use?'This slot is in use. The server waits for card reports and does not reset the SIM to read missing identifiers.':'';
   const atr=r.slot_atr?atrDetails(r.slot_atr,r.slot_atr_source,r.slot_atr_at):
     '<p class="muted">No ATR received for the current slot connection.</p>';
-  const result=!notice&&r.identity_note?'<h3>Card identification</h3><p>'+esc(r.identity_note)+
+  const result=(!notice||(!r.slot_in_use&&r.identity_read==='interrupted'))&&r.identity_note?'<h3>Card identification</h3><p>'+esc(r.identity_note)+
     '</p><p class="muted">'+esc(date(r.identity_read_at,true))+'</p>'+
-    (r.identity_read==='interrupted'&&r.presence==='present'&&me.role==='admin'?
+    (!notice&&r.identity_read==='interrupted'&&r.presence==='present'&&me.role==='admin'?
       '<p>If the slot is free, select Restart in the slot list to read the current card once.</p>':''):'';
   return (notice?'<p class="operation-note">'+notice+'</p>':'')+'<section class="card-diagnostics"><h3>ATR · Answer to reset</h3>'+atr+result+
     '</section><div class="detail-grid">'+detailFields(r,false)+'</div>';

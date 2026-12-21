@@ -100,6 +100,13 @@ LIVE_SOFTSIM = (
 )
 
 
+@dataclass(frozen=True)
+class PendingUnbound:
+    binding_id: str
+    generation: int
+    due: float
+
+
 @dataclass
 class Session:
     connection_id: str
@@ -121,7 +128,7 @@ class Session:
     card_repeat_tcp_acknowledged: bool | None = None
     bytes_written: int = 0
     bank_reset_dispatched: bool = False
-    notify_unbound: bool = False
+    pending_unbound: PendingUnbound | None = None
     bank_update: asyncio.Event | None = field(default=None, repr=False)
     bank_requires_registration: bool = False
     vowifi: object | None = field(default=None, repr=False)
@@ -231,6 +238,14 @@ class Route:
     require_bank_atr: bool = False
     card_report: tuple[tuple[str, int], int, datetime] | None = field(default=None, repr=False)
     trace: card_diagnostics.Trace = field(default_factory=card_diagnostics.Trace, repr=False)
+
+    last_card_tx: float | None = None
+    last_card_rx: float | None = None
+
+    def card_ages_ms(self):
+        now = monotonic()
+        return tuple(max(0, round((now - stamp) * 1000)) if stamp is not None else None
+                     for stamp in (self.last_card_tx, self.last_card_rx))
 
     def other(self, session):
         return self.bank if session is self.line else self.line
@@ -374,7 +389,7 @@ class NativeRelay:
                         or session.writer.is_closing() or session.connection_id in self.routes):
                     return
                 if not await self.attach(session, 1) and session.connection_id not in self.routes:
-                    self.report_unbound(session)
+                    await self.report_unbound(session)
         except DatabaseError:
             LOG.warning('Remote SIM discovery after A1 failed for endpoint %s', session.wire_id)
         finally:
@@ -477,7 +492,11 @@ class NativeRelay:
                         peer = session.writer.get_extra_info('peername')[:2]
                         await asyncio.to_thread(self.event, session, peer, removal, 'observed', 'bank_card_unavailable_relay')
                 elif route.line.send(wire.ControlFrame(route.line.wire_id, 91, 0).encode()):
-                    route.line.notify_unbound = True
+                    # Keep the desired pair through a brief bank reconnect. C90
+                    # can take a registered module out of service (MNOBND).
+                    route.line.pending_unbound = PendingUnbound(
+                        route.binding_id, route.generation, monotonic() + BANK_TCP_IDLE_SECONDS,
+                    )
                     await asyncio.to_thread(self.control_event, route.line, 91, 'bank_binding_lost_sent')
 
     def forget(self, route):
@@ -696,7 +715,7 @@ class NativeRelay:
             elif not await asyncio.to_thread(self.resume, route):
                 continue
             self.routes[line.connection_id] = route
-            line.notify_unbound = False
+            line.pending_unbound = None
             if bank:
                 bank.idle_binding = None
                 self.routes[bank.connection_id] = route
@@ -823,7 +842,7 @@ class NativeRelay:
                     route = self.routes.get(session.connection_id)
                 if not route:
                     if frame.command in (1, 3):
-                        self.report_unbound(session)
+                        await self.report_unbound(session)
                     if handshake_started:
                         await asyncio.to_thread(self.event, session, peer, frame, 'pending', {
                             50: 'card_reset_pending', 200: 'peer_type_pending',
@@ -857,12 +876,31 @@ class NativeRelay:
         # the lockless fast path at the top of handle() already does.
         await self.handle_physical(physical, session, frame, peer)
 
-    def report_unbound(self, session):
-        if session.notify_unbound:
-            session.notify_unbound = False
-            if session.send(wire.ControlFrame(session.wire_id, 90).encode()):
-                peer = session.writer.get_extra_info('peername')[:2]
-                self.note_event(session, peer, 90, None, 'bank_unbound_sent')
+    def still_unbound(self, session, pending):
+        with self.connect(self.settings) as db:
+            return bool(db.execute(
+                'SELECT 1 FROM bindings b JOIN lines l ON l.id=b.line_id '
+                'JOIN devices d ON d.id=l.device_id AND d.enabled=1 '
+                'JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2 '
+                'JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation '
+                "WHERE b.id=? AND b.generation=? AND b.desired_state='bound' "
+                'AND c.generation=? AND c.line_session_id=? AND r.line_session=c.line_session_id '
+                'AND r.closed_at IS NOT NULL',
+                (pending.binding_id, pending.generation, session.generation, session.connection_id),
+            ).fetchone())
+
+    async def report_unbound(self, session):
+        # Called under the relay lock only after discovery on A1 or A3.
+        pending = session.pending_unbound
+        if pending is None or monotonic() < pending.due:
+            return
+        current = await asyncio.to_thread(self.still_unbound, session, pending)
+        session.pending_unbound = None
+        if (current and self.sessions.get((wire.MODULE, session.wire_id)) is session
+                and session.connection_id not in self.routes and not session.writer.is_closing()
+                and session.send(wire.ControlFrame(session.wire_id, 90).encode())):
+            peer = session.writer.get_extra_info('peername')[:2]
+            self.note_event(session, peer, 90, None, 'bank_unbound_sent')
 
     @staticmethod
     def hold_bank_atr(route, session, frame, peer):
@@ -928,6 +966,12 @@ class NativeRelay:
             return
         if session is route.bank and route.bank_wait_since is not None:
             route.bank_wait_since = monotonic()
+        # A new module A0 can rearm its timer even for a repeated command.
+        if frame.command == 0 and route.reset_sent and route.bank_data:
+            if session is route.line:
+                route.last_card_tx = monotonic()
+            else:
+                route.last_card_rx = monotonic()
         if frame.command == 200:
             route.peer_pending = True
         elif frame.command == 201:
@@ -1029,7 +1073,7 @@ class NativeRelay:
                 if not route.peer_pending:
                     route.bank_wait_since = None
         if frame.command == 200:
-            self.note_event(session, peer, 200, 0, 'peer_type_relay')
+            self.note_event(session, peer, 200, 0, 'peer_type_relay', ages=route.card_ages_ms())
         elif session is route.line and not route.card_request and frame.payload != native_softsim.DEFAULT_T0_PPS:
             route.card_request = True
             self.note_card_event(session, peer, frame, 'card_request_relay')
@@ -1078,7 +1122,8 @@ class NativeRelay:
             route.bank_wait_since = monotonic()
         route.trace.reset()
         reason = 'card_reset_repeat_relay' if repeated else 'card_reset_relay'
-        self.note_event(session, peer, 50, 0, reason)
+        self.note_event(session, peer, 50, 0, reason, ages=route.card_ages_ms())
+        route.last_card_tx = route.last_card_rx = None
 
     async def repeat_get_response(self, route, session, frame, peer):
         repeat_after = route.get_response_repeat_after
@@ -1482,8 +1527,8 @@ class NativeRelay:
 
     def write_card_diagnostics(self, snapshots, events):
         with self.connect(self.settings) as db, db.write_transaction():
-            for session, peer, command, size, reason, at, result in events:
-                self.write_relay_event(db, session, peer, command, size, reason, at, result)
+            for event in events:
+                self.write_relay_event(db, *event)
             for route, snapshot, startup, report, _, _, _, iccid in snapshots:
                 if startup is not None:
                     self.write_physical_startup(db, route, startup)
@@ -1625,14 +1670,14 @@ class NativeRelay:
     def note_card_event(self, session, peer, frame, reason):
         self.note_event(session, peer, frame.command, len(frame.payload), reason)
 
-    def note_event(self, session, peer, command, size, reason, *, at=None, result='observed'):
-        self.card_events.append((session, peer, command, size, reason, at or datetime.now(timezone.utc), result))
+    def note_event(self, session, peer, command, size, reason, *, at=None, result='observed', ages=(None, None)):
+        self.card_events.append((session, peer, command, size, reason, at or datetime.now(timezone.utc), result, ages))
 
     @staticmethod
-    def write_relay_event(db, session, peer, command, size, reason, at, result):
+    def write_relay_event(db, session, peer, command, size, reason, at, result, ages=(None, None)):
         device_connections.write(db, 'sim', session.mode, result, peer, session.device_id, session.ordinal,
                                  reason=reason, wire_id=session.wire_id, role=session.role, command=command,
-                                 payload_bytes=size, at=at)
+                                 payload_bytes=size, at=at, sim_tx_age_ms=ages[0], sim_rx_age_ms=ages[1])
 
     def control_event(self, session, command, reason):
         peer = session.writer.get_extra_info('peername')[:2]

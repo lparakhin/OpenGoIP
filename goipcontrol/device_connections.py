@@ -17,20 +17,26 @@ _rejection_lock = Lock()
 
 
 def write(db, service, transport, result, peer, device_id=None, endpoint=0, *,
-          reason='', wire_id=None, role=None, command=None, payload_bytes=None, at=None):
+          reason='', wire_id=None, role=None, command=None, payload_bytes=None, at=None,
+          sim_tx_age_ms=None, sim_rx_age_ms=None):
     db.execute(
         'INSERT INTO device_connections (device_id,service,transport,result,endpoint,peer_ip,peer_port,minute,'
-        'last_at,reason,wire_id,native_role,native_command,native_payload_bytes) '
+        'last_at,reason,wire_id,native_role,native_command,native_payload_bytes,sim_tx_age_ms,sim_rx_age_ms) '
         "VALUES (?,?,?,?,?,?,?,date_trunc('minute',COALESCE(?::timestamptz,statement_timestamp())),"
-        'COALESCE(?::timestamptz,statement_timestamp()),?,?,?,?,?) '
+        'COALESCE(?::timestamptz,statement_timestamp()),?,?,?,?,?,?,?) '
         'ON CONFLICT ON CONSTRAINT device_connections_event_bucket DO UPDATE '
         'SET last_at=GREATEST(device_connections.last_at,excluded.last_at),count=device_connections.count+1,'
         'peer_port=CASE WHEN excluded.last_at>=device_connections.last_at THEN excluded.peer_port '
         'ELSE device_connections.peer_port END,'
         'wire_id=excluded.wire_id,native_role=excluded.native_role,native_command=excluded.native_command,'
         'native_payload_bytes=CASE WHEN excluded.last_at>=device_connections.last_at THEN excluded.native_payload_bytes '
-        'ELSE device_connections.native_payload_bytes END',
-        (device_id, service, transport, result, endpoint, *peer, at, at, reason, wire_id, role, command, payload_bytes),
+        'ELSE device_connections.native_payload_bytes END,'
+        'sim_tx_age_ms=CASE WHEN excluded.last_at>=device_connections.last_at THEN excluded.sim_tx_age_ms '
+        'ELSE device_connections.sim_tx_age_ms END,'
+        'sim_rx_age_ms=CASE WHEN excluded.last_at>=device_connections.last_at THEN excluded.sim_rx_age_ms '
+        'ELSE device_connections.sim_rx_age_ms END',
+        (device_id, service, transport, result, endpoint, *peer, at, at, reason, wire_id, role, command, payload_bytes,
+         sim_tx_age_ms, sim_rx_age_ms),
     )
 
 
@@ -74,7 +80,7 @@ def read(db, user, query):
     items = db.execute(
         'SELECT c.id,c.device_id,d.name AS device_name,c.service,c.transport,c.result,c.endpoint,'
         'host(c.peer_ip) AS peer_ip,c.peer_port,c.last_at::text AS last_at,c.count,'
-        'c.reason,c.wire_id,c.native_role,c.native_command,c.native_payload_bytes '
+        'c.reason,c.wire_id,c.native_role,c.native_command,c.native_payload_bytes,c.sim_tx_age_ms,c.sim_rx_age_ms '
         f'FROM device_connections c LEFT JOIN devices d ON c.device_id=d.id {where} '
         'ORDER BY c.last_at DESC,c.id DESC LIMIT 100', parameters,
     ).fetchall()

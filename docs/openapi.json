@@ -33679,6 +33679,22 @@
                               "null"
                             ],
                             "minimum": 0
+                          },
+                          "sim_tx_age_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "description": "Milliseconds since the last GoIP card data at this event."
+                          },
+                          "sim_rx_age_ms": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "description": "Milliseconds since the last SIM Bank card data at this event."
                           }
                         }
                       }
