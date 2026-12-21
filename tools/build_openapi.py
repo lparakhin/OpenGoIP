@@ -17,6 +17,10 @@ if __name__ == '__main__':
     if set(paths['/api/v1/call-history']) != {'get'} or not {'direction', 'number', 'duration_seconds', 'cause', 'vowifi_id', 'vowifi_number'} <= \
             document['components']['schemas']['GatewayCall']['properties'].keys():
         parser.exit(1, 'Document the shared read-only call history.\n')
+    simtest = paths['/api/v1/devices/{id}/simtest']['post']['requestBody']['content']['application/json']['schema']
+    fields = simtest['oneOf'][0]['properties']
+    if not fields['password']['writeOnly'] or fields['automatic']['default'] is not False:
+        parser.exit(1, 'Keep SIMTEST activation opt-in and protect the device login.\n')
     uptime = paths['/api/v1/devices/{id}/uptime']['post']['requestBody']['content']['application/json']['schema']
     if not uptime['oneOf'][0]['properties']['password']['writeOnly']:
         parser.exit(1, 'Keep the uptime web login write-only.\n')

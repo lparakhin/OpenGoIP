@@ -1,0 +1,230 @@
+"""Read the device's SIMTEST form. A durable pending attempt permits only read-back."""
+import asyncio
+from base64 import b64encode
+from datetime import timedelta
+import logging
+
+import h11
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from portal.resources import audit
+from . import device_identity, device_restart, remote_http, simtest
+from .database import Connection
+
+LOG = logging.getLogger(__name__)
+WORKER = {'username': 'simtest-monitor'}
+DUE = """s.due_at<=clock_timestamp() AND
+         COALESCE(s.result,'ok') NOT IN ('denied','credential_error','identity_changed','invalid')"""
+ELIGIBLE = """
+ d.available AND d.connected AND d.supported AND d.serial=s.serial AND d.firmware=s.firmware
+ AND NOT EXISTS (SELECT 1 FROM remote_lab_leases l WHERE l.radmin_generation=s.generation
+     AND l.state IN ('issued','ready','active') AND l.expires_at>clock_timestamp()
+     AND l.last_activity+l.idle_seconds*interval '1 second'>clock_timestamp())
+"""
+
+
+def due(settings, generations):
+    with Connection(settings) as db:
+        return db.execute(f"""
+            SELECT c.device_id,s.generation FROM device_simtest s JOIN gateway_credentials c USING(generation)
+            WHERE s.generation=ANY(?) AND {DUE} ORDER BY s.due_at
+        """, (generations,)).fetchall()
+
+
+def claim(settings, identity):
+    with Connection(settings) as db:
+        return db.execute(f"""
+            UPDATE device_simtest s SET checked_at=clock_timestamp(),due_at=clock_timestamp()+interval '60 seconds'
+            FROM ({simtest.DEVICES}) d WHERE d.id=? AND d.generation=? AND d.generation=s.generation
+            AND {DUE} AND {ELIGIBLE} RETURNING s.*,d.id,d.kind
+        """, identity).fetchone()
+
+
+def live(db, check):
+    return db.execute(f"""
+        SELECT s.*,clock_timestamp() AS stamp FROM device_simtest s JOIN ({simtest.DEVICES}) d USING(generation)
+        WHERE s.generation=? AND s.nonce=? AND s.checked_at=? AND {ELIGIBLE} FOR UPDATE OF s
+    """, (check['generation'], check['nonce'], check['checked_at'])).fetchone()
+
+
+def busy(db, ident):
+    # A bank reload affects every attached line. Defer during card traffic as well as jobs.
+    if device_restart.whole_device_busy(db, ident):
+        return True
+    return bool(db.execute("""
+        SELECT 1 FROM lines l LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released'
+        LEFT JOIN sims m ON m.id=b.sim_id LEFT JOIN slots sl ON sl.id=m.slot_id
+        LEFT JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.closed_at IS NULL
+        WHERE (l.device_id=? OR sl.device_id=?) AND (
+            EXISTS(SELECT 1 FROM gateway_call_history h WHERE h.line_id=l.id AND h.ended_at IS NULL
+                AND h.updated_at>clock_timestamp()-interval '10 minutes')
+            OR r.reset_at>clock_timestamp()-interval '15 seconds'
+            OR (r.apdu_trace->-1->>'at')::timestamptz>clock_timestamp()-interval '5 seconds')
+        LIMIT 1
+    """, (ident, ident)).fetchone())
+
+
+def finish(settings, check, result, active=None):
+    """Only a successful GET supplies an observation. Never infer OFF from a timeout."""
+    with Connection(settings) as db, db.write_transaction():
+        row = db.execute('SELECT *,clock_timestamp() AS stamp FROM device_simtest '
+                         'WHERE generation=? AND nonce=? AND checked_at=? FOR UPDATE',
+                         (check['generation'], check['nonce'], check['checked_at'])).fetchone()
+        if not row:
+            return False
+        now = row['stamp']
+        pending = row['outcome'] == 'pending'
+        if active is None:
+            db.execute("UPDATE device_simtest SET result=?,off_at=NULL,due_at=? WHERE generation=?",
+                       (result, now + timedelta(seconds=15 if pending else 60), row['generation']))
+            return False
+        since = row['since_at']
+        off_at = None
+        outcome = row['outcome']
+        restored = pending and active
+        if pending:
+            outcome = 'confirmed' if active else 'unconfirmed'
+            audit(db, WORKER, 'device.simtest.' + outcome, check['id'])
+        if active:
+            if row['active'] is False:
+                since = row['attempted_at'] if restored else now
+        else:
+            since = None
+        window = timedelta(minutes=30 if check['kind'] == 'gateway' else 120)
+        near_end = since and since + window - timedelta(minutes=1) <= now < since + window
+        delay = 15 if near_end else 60
+        submit = False
+        if not active and row['automatic'] and outcome != 'unconfirmed':
+            delay = 5
+            off_at = now
+            if (row['off_at'] and timedelta(seconds=4) <= now-row['off_at'] <= timedelta(seconds=30)
+                    and (not row['attempted_at'] or now-row['attempted_at'] > timedelta(minutes=2))):
+                if busy(db, check['id']):
+                    result, delay = 'busy', 30
+                else:
+                    submit = True
+                off_at = None
+        db.execute("""
+            UPDATE device_simtest SET active=?,observed_at=?,since_at=?,off_at=?,result=?,outcome=?,
+                due_at=?,restored_at=CASE WHEN ? THEN ? ELSE restored_at END,restorations=restorations+?
+            WHERE generation=?
+        """, (active, now, since, off_at, result, outcome, now+timedelta(seconds=delay),
+              restored, now, int(restored), row['generation']))
+        return submit
+
+
+def reserve(settings, check, write):
+    # Reserve once before any bytes of the form can leave. A crash here must not replay it.
+    with Connection(settings) as db, db.write_transaction():
+        row = live(db, check)
+        if not row:
+            return False
+        if not write:
+            return True
+        if (not row['automatic'] or row['active'] is not False or row['outcome'] in ('pending','unconfirmed')
+                or row['result'] != 'ok' or row['off_at'] is not None
+                or row['observed_at'] < row['checked_at']
+                or row['stamp'] - row['observed_at'] > timedelta(seconds=15)):
+            return False
+        if busy(db, check['id']):
+            db.execute("UPDATE device_simtest SET result='busy',due_at=clock_timestamp()+interval '30 seconds' "
+                       "WHERE generation=?", (row['generation'],))
+            return False
+        db.execute("UPDATE device_simtest SET attempted_at=clock_timestamp(),outcome='pending',"
+                   "due_at=clock_timestamp()+interval '5 seconds' WHERE generation=?", (row['generation'],))
+        audit(db, WORKER, 'device.simtest.requested', check['id'])
+        return True
+
+
+class CheckError(Exception):
+    pass
+
+
+async def request(settings, broker, check, login, target, *, write=False):
+    from .native_remote_web import Endpoint
+    async with asyncio.timeout(7):
+        stream, host = await broker.take((check['id'], check['generation']))
+        broker.active.add(stream)
+        try:
+            if not await asyncio.to_thread(reserve, settings, check, write):
+                raise CheckError('unavailable')
+            status, _, page = await remote_http.exchange(
+                stream, Endpoint(host, b'Basic ' + b64encode(login)), 'POST' if write else 'GET', target,
+                b'test_cnsim=on' if write else b'', 'application/x-www-form-urlencoded', remote_http.DeviceCookies(),
+            )
+        finally:
+            broker.active.discard(stream)
+            await stream.close()
+    if status in (401, 403):
+        raise CheckError('denied')
+    if status != 200 and not write:
+        raise CheckError('unavailable' if status >= 500 else 'invalid')
+    return page
+
+
+def verify_identity(check, page):
+    # The English SIMTEST template contains UTF-8 Chinese text, unlike several older status pages.
+    parser = device_identity.StatusPage(check['kind'])
+    parser.feed(page.decode('utf-8', 'replace'))
+    parser.close()
+    if any(parser.fields[k] != {check[k]} for k in ('serial', 'firmware')):
+        raise CheckError('identity_changed')
+
+
+async def poll(settings, key, broker, identity):
+    ident, generation = identity
+    lock = broker.device_locks.setdefault(ident, asyncio.Lock())
+    if lock.locked():
+        return
+    async with lock:
+        entry = broker.idle.get(ident)
+        if not entry or entry[0] != identity or not entry[1].transport.online():
+            return
+        check = await asyncio.to_thread(claim, settings, identity)
+        if not check or broker.idle.get(ident) is not entry:
+            return
+        try:
+            login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], simtest.aad(check))
+            page = await request(settings, broker, check, login, simtest.PAGE)
+            active = simtest.parse(page)
+            if check['kind'] == 'gateway':
+                verify_identity(check, page)
+            submit = await asyncio.to_thread(finish, settings, check, 'ok', active)
+            if submit:
+                if check['kind'] == 'simbank':
+                    status = await request(settings, broker, check, login, device_identity.STATUS_HTML)
+                    verify_identity(check, status)
+                await request(settings, broker, check, login, simtest.PAGE, write=True)
+                # The form response precedes the service reload. Only the next GET can confirm success.
+            return
+        except InvalidTag:
+            result = 'credential_error'
+        except CheckError as error:
+            result = str(error)
+        except (OSError, h11.ProtocolError, remote_http.InvalidWebExchange):
+            result = 'unavailable'
+        except ValueError:
+            result = 'invalid'
+        await asyncio.to_thread(finish, settings, check, result)
+
+
+async def run(settings, key, broker):
+    capacity = asyncio.Semaphore(4)
+
+    async def check(row):
+        async with capacity:
+            try:
+                await poll(settings, key, broker, (row['device_id'], row['generation']))
+            except Exception as exc:
+                LOG.warning('SIMTEST check failed (%s)', type(exc).__name__)
+
+    while True:
+        try:
+            generations = [entry[0][1] for entry in broker.idle.values()]
+            if generations:
+                rows = await asyncio.to_thread(due, settings, generations)
+                await asyncio.gather(*(check(row) for row in rows))
+        except Exception as exc:
+            LOG.warning('SIMTEST check failed (%s)', type(exc).__name__)
+        await asyncio.sleep(5)

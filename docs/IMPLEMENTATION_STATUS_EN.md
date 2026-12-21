@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 90 adds [SIMTEST monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-simtest) for supported GoIP-1 gateways and SMBT32 banks. Automatic activation is off by default for each device. The [stage report](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form) describes the firmware timers and the pending hardware checks.
+
 Schema 89 adds [Remote SIM timing and slot diagnostics](REMOTE_SIM_REGISTRATION_EN.md#identify-an-idle-smbt32-slot). The physical relay allows a bank reconnect before it sends C90. The idle slot reader uses new bank reports to avoid extra file commands. Live registration stability still needs equipment verification.
 
 The [PPTP time server](NATIVE_DEPLOYMENT_EN.md#set-the-time-on-pptp-devices) serves device requests at `10.243.84.1` on UDP 123. Device VPN shows the VPS clock state and the last request from each device. The [stage report](stage_reports/15_RESULT_EN.md#time-service-for-pptp-devices) covers firewall recovery, isolated packet tests and the pending hardware checks.

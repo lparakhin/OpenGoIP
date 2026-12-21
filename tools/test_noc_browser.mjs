@@ -1331,6 +1331,7 @@ try {
   const sampleGateway={
     id:'uptimefixture',name:'Test gateway',kind:'gateway',capacity:1,firmware:'GHSFVT-1.1-68-9',
     model:'GoIP-1',enabled:1,transport_state:'online',registration:{radmin:'2026-12-20T17:48:00Z'},
+    simtest:{enabled:false,supported:true,connected:true,automatic:false},
     uptime:{enabled:false,supported:true,fresh:true,connected:true,seconds:241,
       observed_at:'2026-12-20T17:48:19Z',boot_at:'2026-12-20T17:44:18Z',
       history:[{basis:'drop',boot_at:'2026-12-20T17:44:18Z',previous_seconds:7236,seconds:241,interval_seconds:7310}]}};
@@ -1362,6 +1363,33 @@ try {
   await uptimePanel.getByRole('button',{name:'Enable checks'}).click();
   await uptimePanel.waitFor({state:'hidden'});
   assert.equal(sampleGateway.uptime.enabled,true);
+  await page.route('**/api/v1/devices/uptimefixture/simtest',route=>{
+    assert.deepEqual(route.request().postDataJSON(),{automatic:true,username:'admin',password:'test-web'});
+    Object.assign(sampleGateway.simtest,{enabled:true,automatic:true,active:true,fresh:true,
+      observed_at:'2026-12-20T17:48:19Z',result:'ok'});
+    return route.fulfill({json:{ok:true}});
+  });
+  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  const testPanel=page.locator('.simtest-panel');
+  await testPanel.getByText('Set up SIMTEST').click();
+  const automatic=testPanel.getByRole('switch',{name:'Auto-enable SIMTEST'});
+  assert.equal(await automatic.isChecked(),false);
+  const track=()=>automatic.evaluate(el=>getComputedStyle(el).backgroundColor);
+  const inactiveTrack=await track();
+  await automatic.check();
+  assert.notEqual(await track(),inactiveTrack);
+  await testPanel.getByLabel('Web username').fill('admin');
+  await testPanel.getByLabel('Web password').fill('test-web');
+  for(const size of [uptimeViewport,{width:390,height:844}]){
+    await checkViewport(size.width,size.height);
+    await testPanel.getByText('Start monitoring').scrollIntoViewIfNeeded();
+    assert.ok(await testPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await capture(size===uptimeViewport?'simtest':'simtest-mobile');
+  }
+  await checkViewport(uptimeViewport.width,uptimeViewport.height);
+  await testPanel.getByRole('button',{name:'Start monitoring'}).click();
+  await testPanel.waitFor({state:'hidden'});
+  await uptimeRow.getByText('Enabled · Auto',{exact:true}).waitFor();
   await page.unroute(uptimeList);
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   await gatewayRow.getByRole('button',{name:'Restart',exact:true}).click();

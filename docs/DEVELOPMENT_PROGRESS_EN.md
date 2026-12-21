@@ -1,5 +1,11 @@
 # Development progress
 
+## Per-device SIMTEST monitoring
+
+INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. [Schema 90](../goipcontrol/migrations/090_device_simtest.sql) adds independent, opt-in checks for each supported gateway and SIM Bank. The [worker](../goipcontrol/simtest_worker.py) reads the device form through RADMIN. Automatic activation requires separate permission and two off readings. See the [stage report](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form) for evidence and pending equipment checks.
+
+`PYTHONPATH=tests_postgres:. python3 -m unittest -v test_simtest` passed eight PostgreSQL tests. A second run with `test_gateway_uptime test_line_restart test_slot_restart test_native_remote_web test_device_setup test_gateway_registration test_foundation test_telegram_monitor` passed 144 tests. `python3 tools/check_dev.py` passed 367 offline tests and 60 reference checks. `python3 tools/build_openapi.py --check`, `npm ci --offline`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` passed. Equipment acceptance remains open.
+
 ## Physical Remote SIM recovery and card timing
 
 SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04 and UI-02. The [relay](../goipcontrol/native_sim_relay.py) allows a bank reconnect before C90 and measures the last card traffic at A200 and A50. The [SMBT32 reader](../goipcontrol/slot_identity.py) uses fresh reports to skip unnecessary file commands. [Schema 89](../goipcontrol/migrations/089_sim_exchange_diagnostics.sql) keeps specific timeout notes after disconnect. See [field observations and firmware evidence](stage_reports/15_RESULT_EN.md#recovery-of-a-physical-remote-sim-path). Live registration stability and idle timeouts still need equipment verification.
