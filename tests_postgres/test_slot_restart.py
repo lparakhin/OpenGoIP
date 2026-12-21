@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import suppress
+from time import monotonic
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -182,16 +183,26 @@ class SlotRestarts(PostgresCase):
         answer = self.packet(102, 0, ATR)
         if report:
             frame = wire.SignedFrame.build(102, 76, wire.BANK, 103, PASSWORD.encode(), b'250011234567890')
-            if report == 'after_atr':
+            if report == 'iccid':
+                self.peers[102][1].write(self.packet(102, 77, b'8901234567890123456F'))
+                await self.echo(102)
+            elif report == 'after_atr':
                 answer += self.encode(frame.encode())
             else:
                 self.peers[102][1].write(self.encode(frame.encode()))
                 await self.echo(102)
         self.peers[102][1].write(answer)
+        for request, response in (('00a4000c02', 'a4'), ('3f00', '9000')):
+            await self.card_data(request, response)
+        if report != 'iccid':
+            for request, response in (
+                ('00a4000402', 'a4'), ('2fe2', '6105'), ('00c0000005', 'c0620380010a9000'),
+                ('00b000000a', 'b0981032547698103254f69000'),
+            ):
+                await self.card_data(request, response)
+            if report:
+                return  # The fresh A76 supplies IMSI. No EF_DIR or EF_IMSI.
         for request, response in (
-            ('00a4000c02', 'a4'), ('3f00', '9000'),
-            ('00a4000402', 'a4'), ('2fe2', '6105'), ('00c0000005', 'c0620380010a9000'),
-            ('00b000000a', 'b0981032547698103254f69000'),
             ('00a4000402', 'a4'), ('2f00', '6109'), ('00c0000009', 'c0620782054200000b019000'),
             ('00b201040b', 'b261094f07a00000008710029000'),
             ('00a4040c07', 'a4'), ('a0000000871002', '9000'),
@@ -221,10 +232,45 @@ class SlotRestarts(PostgresCase):
         self.assertEqual((slot['slot_atr_source'], slot['identity_read']), ('slot_read', 'confirmed'))
         with Connection(self.settings) as db:
             saved = db.execute("SELECT iccid,imsi,last_source FROM physical_sim_imsis WHERE sim_id='sample'").fetchone()
-            self.assertEqual(saved, dict(iccid=slot['iccid'], imsi=slot['imsi'], last_source='usim'))
+            self.assertEqual(saved, dict(iccid=slot['iccid'], imsi=slot['imsi'], last_source='bank'))
         self.due()
         self.assertNotIn(self.slot, slot_identity.pending(self.relay))
         await slot_identity.discover(self.relay, self.slot)
+        await self.echo(102)
+
+    def test_wait_for_heartbeat_and_accept_reports_during_reset(self):
+        self.exercise('tcp_rc4', self.native_pair)
+
+    async def native_pair(self):
+        await self.echo(102)  # Complete initial admission before simulating silence.
+        self.due()
+        session = self.relay.sessions[wire.BANK, 102]
+        session.last_received_at = monotonic() - 26
+        await slot_identity.discover(self.relay, self.slot)
+        self.assertIn(self.slot, slot_identity.pending(self.relay))
+        await self.echo(102)
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.read_reset()
+        self.peers[102][1].write(self.packet(102, 77, b'8901234567890123456F') +
+                                 self.packet(102, 76, b'250011234567890') + self.packet(102, 0, ATR))
+        await asyncio.wait_for(task, 4)
+        await self.echo(102)  # No file command preceded the echo.
+        slot = self.admin.get(self.path.removesuffix('/restart')).json()
+        self.assertEqual((slot['identity_read'], slot['iccid'], slot['imsi']),
+                         ('confirmed', '8901234567890123456', '250011234567890'))
+
+    def test_iccid_during_reset_reads_only_missing_imsi(self):
+        self.exercise('tcp', self.native_iccid)
+
+    async def native_iccid(self):
+        self.due()
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.identity_exchange(report='iccid')
+        await asyncio.wait_for(task, 4)
+        slot = self.admin.get(self.path.removesuffix('/restart')).json()
+        self.assertEqual((slot['identity_read'], slot['iccid'], slot['imsi']),
+                         ('confirmed', '8901234567890123456', '250011234567890'))
+        self.assertIn('SIM Bank reported ICCID', slot['identity_note'])
         await self.echo(102)
 
     def test_skip_complete_reports_and_reserved_goip_slot(self):
@@ -337,8 +383,60 @@ class SlotRestarts(PostgresCase):
         reader, writer = await asyncio.open_connection(*self.address)
         self.peers[102] = reader, writer
         writer.write((self.packet(102, 93) if power else b'') + self.packet(102))
-        reply = wire.ControlFrame(102, 92).encode() + self.packet(102)
+        reply = self.encode(wire.ControlFrame(102, 92).encode()) + self.packet(102)
         self.assertEqual(await asyncio.wait_for(reader.readexactly(len(reply)), 4), reply)
+
+    def test_interrupted_rc4_reader_keeps_the_stage_without_reusing_old_iccid(self):
+        self.exercise('tcp_rc4', self.bank_recovery)
+
+    async def bank_recovery(self):
+        reader = self.path.removesuffix('/restart')
+        imsi = self.packet(102, 76, b'250011234567890')
+        iccid = self.packet(102, 77, b'8901234567890123456F')
+        self.peers[102][1].write(imsi + iccid)
+        await self.echo(102)
+        self.assertTrue(self.admin.get(reader).json()['iccid'])
+        for stage in ('reset (ATR)', 'card command'):
+            await self.reconnect()
+            self.peers[102][1].write(imsi)
+            await self.echo(102)
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            self.due()
+            self.assertIn(self.slot, slot_identity.pending(self.relay))
+            with patch('goipcontrol.vowifi_bank.RESPONSE_SECONDS', 0.6):
+                task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+                await self.read_reset()
+                if stage == 'card command':
+                    self.peers[102][1].write(self.packet(102, 0, ATR))
+                    await asyncio.wait_for(self.peers[102][0].readexactly(41), 3)
+                await asyncio.wait_for(task, 4)
+                await asyncio.wait_for(self.peers[102][0].read(), 4)
+            async with asyncio.timeout(4):
+                with Connection(self.settings) as db:
+                    while db.execute("SELECT 1 FROM simbank_native_slots WHERE slot_id=? AND connection_id IS NOT NULL",
+                                     (self.slot,)).fetchone():
+                        await asyncio.sleep(0.02)
+                    note = db.execute("SELECT identity_note FROM simbank_native_slots WHERE slot_id=?",
+                                      (self.slot,)).fetchone()['identity_note']
+            self.assertIn(f'SIM Bank {stage} timed out', note)
+            self.assertIn('TCP', note)
+            row = self.admin.get(reader).json()
+            self.assertEqual((row['remote_sim_status'], row['identity_note']), ('offline', note))
+            self.assertFalse(row['iccid'] or row['imsi'])
+        await self.reconnect()
+        self.peers[102][1].write(imsi)
+        await self.echo(102)
+        self.due()
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        row = self.admin.get(reader).json()
+        self.assertEqual((row['identity_read'], row['identity_note']), ('interrupted', note))
+        self.assertTrue(row['imsi'] and row['assignment_available'])
+        self.assertFalse(row['iccid'])
+        self.peers[102][1].write(iccid)
+        await self.echo(102)
+        row = self.admin.get(reader).json()
+        self.assertTrue(row['imsi'] and row['iccid'])
+        self.assertNotIn('identity_note', row)
 
     def test_interrupted_manual_restart_cannot_schedule_another_reset(self):
         self.exercise('tcp', self.interrupted_manual)

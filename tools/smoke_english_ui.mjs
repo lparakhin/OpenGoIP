@@ -127,6 +127,18 @@ try {
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 26 : 20), 'navigation');
+  const interrupted = {presence:'present',identity_read:'interrupted',identity_note:'SIM Bank reset (ATR) timed out.'};
+  assert.equal(window.slotIdentity(interrupted), 'Reset timed out');
+  interrupted.identity_note = 'SIM Bank card command timed out. TCP acknowledgment was pending.';
+  assert.equal(window.slotIdentity(interrupted), 'Card command timed out');
+  assert.equal(window.slotIdentity({...interrupted,presence:'unknown'}), 'Card command timed out');
+  assert.match(window.slotSummary({...interrupted,remote_sim_status:'offline'}), /TCP acknowledgment was pending/);
+  assert.doesNotMatch(window.slotSummary({...interrupted,remote_sim_status:'offline'}), /select Restart/);
+  assert.equal(window.slotIdentity({...interrupted,slot_in_use:true,imsi:'123'}), 'IMSI only · In use');
+  assert.equal(window.cardTiming({}), '');
+  const pause = {native_command:200,sim_tx_age_ms:49980,sim_rx_age_ms:49490};
+  assert.match(window.cardTiming(pause), /GoIP 49.980 s · SIM Bank 49.490 s.*50 s timer/);
+  assert.doesNotMatch(window.cardTiming({...pause,native_command:50}), /timer/);
   const authOperations = window.describeCardExchange([
     {kind:'command',code:'A0 88 00 00 10'}, {kind:'status',code:'9F 0C'},
     {kind:'command',code:'00 88 00 80 11'}, {kind:'status',code:'61 0E'},

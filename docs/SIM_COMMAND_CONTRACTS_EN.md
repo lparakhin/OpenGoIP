@@ -91,6 +91,8 @@ send_binding_state90 in the server builder considered is sent directly. For cont
 
 On SIM Bank client expiry, the original Scheduler sends C91 with flag 0 to its assigned gateway. The normal keepalive handler sends C90 when the gateway has no active partner. The GHSFVT callback uses C90 for `MNOBND`. C92 changes the SIM Bank power policy through the device disable path. The fixed binding path uses C91 with flag 1 on the gateway. [Scheduler client expiry](../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805bd95_cli_expiry.c#L64) · [Scheduler keepalive](../research/implementation_spec/evidence/server/08059057_handle_keep_alive.c) · [GHSFVT callback](../research/firmware_analysis/results/g1_smb_module/annotated/0000c8b4_FUN_0000c8b4.c#L189)
 
+OpenGoIP adds a [35-second reconnect interval](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp) after C91 with flag 0. Scheduler 1.21 uses 35 seconds for [TCP client expiry](../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805d891_client_create.c). The additional interval before C90 is specific to OpenGoIP. It does not delay an explicit release or an A11 card removal report.
+
 GS device rsmsg_create - Other implementation with different parameters, it cannot be replaced server struct. Repeats startup/keepalive/data differ by callsite. Retained extracts support retry-budget verification.20ms is not an APDU timeout. SMS UDP at its intervals, RADMIN at its continuous TCP stream.
 
 ## 5. Reset, stream and provider contract

@@ -71,9 +71,24 @@ An empty or powered-off slot loses its previous card. A11 also clears the slot. 
 
 The SMBT32 [completes local card detection](../research/firmware_analysis/results/smb_sim/annotated/0000dd48_FUN_0000dd48.c#L19-L30) and sends the available identifiers. It frees its ICCID buffer after the report. The [first A1 response](../research/firmware_analysis/results/smb_sim/annotated/0000ac74_FUN_0000ac74.c#L60-L71) can cause another report only for data that the bank still holds. Scheduler 1.21 accepts [A76](../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805add6_handle_sim_imsi.c) and [A77](../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/0805ae9a_handle_sim_iccid.c) separately. A new connection does not guarantee both reports. After A11, OpenGoIP also accepts fresh startup reports before the next A1 on the same connection. It waits for A1 to publish them.
 
-OpenGoIP adds a fallback for an idle slot with missing reports. After 30 seconds the worker checks the connection, profile, assignments, route, jobs and leases. It reserves the slot, checks ownership again and sends one A50. On a valid T=0 ATR it selects the master file, reads EF_ICCID, finds the USIM in EF_DIR and reads EF_IMSI from that application. The exchange uses only SELECT, GET RESPONSE, READ BINARY and READ RECORD. It does not verify a PIN, authenticate to a network or write card files. The worker checks for new observations and a change of ownership before it saves a result. A repeated A76 or A77 can arrive with the ATR or a file response. The reader waits up to two seconds for the listener to process a pending report. A11 and A93 invalidate the current exchange. The worker accepts an unchanged identifier. A newly reported identifier must agree with the file read before the worker can combine the results.
+OpenGoIP waits 30 seconds for reports on an idle slot. The worker checks the connection, profile, assignments, route, jobs and leases. It reserves the slot and checks ownership again. If less than a full 12-second response interval remains before the idle limit, the worker waits for new traffic. This wait does not use a read attempt.
+
+The worker sends one A50. After a valid T=0 ATR, the worker checks the current connection for new reports.
+
+| Reports during identification | Automatic file access |
+|---|---|
+| A76 and A77 before file selection | None |
+| A76 only | Read EF_ICCID. Skip EF_DIR and EF_IMSI. |
+| A77 only | Find the USIM in EF_DIR and read EF_IMSI. |
+| Neither | Read EF_ICCID, find the USIM in EF_DIR and read EF_IMSI. |
+
+The worker checks for new reports again before it selects EF_DIR. It waits up to two seconds for a pending report. A11, A93 or a replacement cancels the read. The worker checks the connection, card reports and ownership before it saves the result. It never uses an ICCID from a previous connection to complete a report. A manual **Restart** with identification still reads both files.
+
+File access uses only SELECT, GET RESPONSE, READ BINARY and READ RECORD. The worker does not verify a PIN, authenticate to a network or write card files.
 
 After an interrupted automatic read, a new authenticated session permits one new identification cycle. The server waits 30 seconds for A76 and A77 on that connection and checks that the slot is still free. It starts with A50. It never resumes the previous command. A second interruption blocks automatic recovery across subsequent reconnects. A complete report, a new card initialization (A11 or A93) or a confirmed replacement clears the limit. A startup ATR alone cannot confirm a replacement. A manual restart with an uncertain result does not enable automatic recovery.
+
+**Reset timed out** means that the reader did not receive the ATR in time. **Card command timed out** identifies a timeout during the subsequent file exchange. Open the slot to see the last interruption and the transport status, if available. A TCP acknowledgment confirms delivery to the peer TCP stack only. It cannot confirm that the card processed the command.
 
 **SIM Bank slots → Open** shows one validated ATR for the current connection. The source can be startup, a GoIP reset, a VoWiFi reset, automatic card identification or a slot restart. A11, A93, a new connection, removal or a conflicting identifier invalidates the previous answer. This slot value is separate from the ATR for a known inventory card. **Restart** requests one reset and a read. API clients can omit `read_identifiers` to request only a reset.
 
@@ -121,7 +136,9 @@ On Linux, if the SIM Bank TCP socket expires with pending output, the listener d
 
 The listener also applies this close behavior to the GoIP TCP socket after 60 seconds without traffic from the gateway. The gateway can reconnect after TCP EOF or a reset. Any new card exchange uses the rules for the current assignment and its last known outcome. [GoIP TCP capture](stage_reports/15_RESULT_EN.md#pending-goip-tcp-data-after-a-timeout)
 
-An authenticated A11 from the assigned bank slot ends the exchange and reports the card unavailable to the GoIP line. If the slot session ends during an exchange, the relay sends C91 with flag 0 to the current GoIP session. If the route is still unavailable on the next A1 or A3 from that GoIP session, the server sends C90 after the keepalive reply. The desired assignment remains in inventory.
+An authenticated A11 from the assigned bank slot ends the exchange and reports the card unavailable to the GoIP line. If the slot session ends during an exchange, the relay sends C91 with flag 0 to the current GoIP session. The relay allows 35 seconds for the slot to reconnect. During this interval the relay still answers A1 and A3 and checks the route. A new route cancels the pending C90. After the interval, the next A1 or A3 can trigger one C90. The original gateway session and binding generation must still match the closed route. The desired assignment must still be active. A manual release has no such delay.
+
+In **Device connections**, filter by gateway and **Remote SIM**. A forwarded A200 or A50 can show two intervals since the last A0 data from GoIP and the SIM Bank. The server measures both at the event and excludes the ATR. Each reset starts a new measurement. The last event in a minute group supplies the intervals. A GoIP interval of 49 to 51 seconds at A200 can indicate the GHSFVT timer. A200 alone cannot confirm a timeout or a modem restart.
 
 On the GHSFVT-1.1-68-2 Long Command profile, the server forwards one explicit A50 repeat from the GoIP after five seconds while it waits for the ATR. If TCP acknowledgment of the first A50 is still pending, the server holds the repeat. A bank A1 can renew the connection without completing the reset. If there is no reply within 35 seconds of the first A50, the server closes the slot connection and records `bank_slot_reset_timeout`. [Reset sequence](NATIVE_SIM_PROTOCOL_SPEC_EN.md#8-reset--atr-data)
 

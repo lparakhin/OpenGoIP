@@ -1,5 +1,11 @@
 # Development progress
 
+## Physical Remote SIM recovery and card timing
+
+SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04 and UI-02. The [relay](../goipcontrol/native_sim_relay.py) allows a bank reconnect before C90 and measures the last card traffic at A200 and A50. The [SMBT32 reader](../goipcontrol/slot_identity.py) uses fresh reports to skip unnecessary file commands. [Schema 89](../goipcontrol/migrations/089_sim_exchange_diagnostics.sql) keeps specific timeout notes after disconnect. See [field observations and firmware evidence](stage_reports/15_RESULT_EN.md#recovery-of-a-physical-remote-sim-path). Live registration stability and idle timeouts still need equipment verification.
+
+Local checks passed. `python3 tools/check_dev.py` ran 367 offline tests and 60 reference checks. The PostgreSQL 17 checks covered 93 tests across `test_remote_sim_registration`, `test_slot_restart`, `test_simbank`, `test_sim_control` and `test_vowifi_bank`. The test runs used `PYTHONPATH=tests_postgres:tests:. python -m unittest -v` with these modules and individual cases. `python3 tools/build_openapi.py --check` verified the API contract. `npm ci --offline --ignore-scripts`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed. The UI tests checked the DOM only.
+
 ## PPTP account list and client encryption settings
 
 UI-02, UI-03 and DIST-05. The [Device VPN list](../portal/app.js) opens one account at a time. The server shows refused sign-ins with unknown usernames separately. The [UI tests](../tools/smoke_english_ui.mjs) passed on both backends. `python3 tools/check_dev.py` and 57 PPTP tests passed. The [stage report](stage_reports/15_RESULT_EN.md#pptp-account-list-and-client-encryption-settings) records the browser checks, the firmware settings and the limits of the available session data.
