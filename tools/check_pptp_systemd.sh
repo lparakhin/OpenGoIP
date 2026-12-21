@@ -13,12 +13,13 @@ done
 if [[ -f /usr/lib/systemd/system/tmp.mount ]]; then
     install -m 0644 /usr/lib/systemd/system/tmp.mount "$fixture/usr/lib/systemd/system/"
 fi
-install -m 0644 "$native"/{opengoip-pptp.service,opengoip-pptp-control@.service,opengoip-pptp-control.socket,opengoip-ports.service} \
+install -m 0644 "$native"/{opengoip-pptp.service,opengoip-pptp-control@.service,opengoip-pptp-control.socket,opengoip-ports.service,opengoip-firewall-check.service,opengoip-firewall-check.timer} \
     "$fixture/etc/systemd/system/"
 for binary in /usr/bin/python3 /usr/local/libexec/opengoip-ports /opt/opengoip/current/bin/python; do
     install -D -m 0755 /usr/bin/true "$fixture$binary"
 done
 
 "$analyze" --root="$fixture" --man=no verify \
-    opengoip-pptp.service opengoip-pptp-control@check.service opengoip-pptp-control.socket
+    opengoip-pptp.service opengoip-pptp-control@check.service opengoip-pptp-control.socket \
+    opengoip-firewall-check.service opengoip-firewall-check.timer
 "$analyze" --root="$fixture" --offline=yes --threshold=29 security opengoip-pptp.service

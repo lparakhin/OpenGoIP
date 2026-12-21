@@ -39,6 +39,10 @@ Use the default firmware port selection. The firmware adds 200 to the base port 
 
 You can change a password while it is masked or visible. The eye button changes visibility. It keeps edits in the same field. An empty field keeps the saved password. With Auto-provision disabled, save the matching password on the equipment as well. A change to the Remote SIM password requires a new registration for every line or slot on that device. Saving the same settings keeps the current sessions.
 
+An A1 rejection with `signature_mismatch` means the frame reached the listener. Compare **SIM Bank Setting → SIM Bank Password** with **Device setup → Remote SIM → SIM password** for the same base ID. Check the time of the next accepted registration for that slot. Changing the RADMIN key will not correct a Remote SIM password mismatch.
+
+The [native firewall check](NATIVE_DEPLOYMENT_EN.md#ports-and-certificates) supports simultaneous direct and PPTP connections. The listener checks the source of each registration separately.
+
 The firmware calculates each wire ID as `base ID × 100 + line or slot number`. For base ID 90100, the gateway lines use 9010001 to 9010004. An SMBT32 with the same base ID uses 9010001 to 9010032. The server distinguishes the module and bank roles even when their wire IDs overlap. [GST line setup](../research/firmware_analysis/results/gst_smb_module/annotated/0000dda8_FUN_0000dda8.c#L127-L139) · [SMBT32 external setup](../research/firmware_analysis/results/smb_sim/annotated/0000c734_FUN_0000c734.c#L20-L87) · [SMBT32 wire ID](../research/firmware_analysis/results/smb_sim/annotated/0000ba98_FUN_0000ba98.c#L82)
 
 Registration covers signed A1, A3, and A101 frames. The listener echoes a valid frame after it records the result. Each successful registration supplies evidence for that line or slot. SIM binding, reset, ATR, APDU relay, and cellular registration require separate evidence. Verify the exact firmware versions on the authorized bench before using the devices in service. [Stage 15 report](stage_reports/15_RESULT_EN.md)

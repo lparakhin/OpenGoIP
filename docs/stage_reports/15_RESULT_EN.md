@@ -2,6 +2,21 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restore the host firewall for direct and PPTP connections
+
+DIST-05, SIM-01, SIM-04 and COMP-P0-03/07. The operator reported two active UDP sockets on the previous build. The host had two OpenGoIP input chains with an accept policy and no general input filter. The rule that drops tunnel source addresses outside a tunnel had zero matches. The listener had rejected TCP registrations for a signature mismatch. The operator confirmed that the bank worked again after the Remote SIM passwords matched.
+
+The [native installer](../../deploy/install-native.sh) starts the [firewall check](../../deploy/native/opengoip-firewall-check) even when the update keeps the existing VPN. The [timer](../../deploy/native/opengoip-firewall-check.timer) repeats the check approximately once a minute. The checker uses the existing [port helper](../../deploy/native/opengoip-ports) for native rules and the [PPTP controller](../../deploy/native/opengoip-pptp) for an active VPN. It checks the result of a repair. It leaves the host filter policy, admitted device networks and device credentials unchanged.
+
+Local verification used the following checks.
+
+- `python3 tools/check_dev.py` passed 358 application tests and 60 reference checks. The [firewall tests](../../tests/test_native_firewall.py) include hosts without a general filter, UFW, firewalld runtime and permanent allowances, translation, VPN state and a failed repair. The [installer tests](../../tests/test_device_networks.py) include both upgrade paths.
+- `bash tools/check_pptp_systemd.sh` passed in an isolated Debian 13 container. `bash -n deploy/install-native.sh` and `python tools/build_openapi.py --check` passed. `npm ci`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed.
+- `PYTHONPATH=tests_postgres:tests:. python -m unittest test_pptp` and three [Remote SIM tests](../../tests_postgres/test_remote_sim_registration.py) for dynamic sources, assigned tunnels and password rotation passed on PostgreSQL 17. A separate local `python -m goipcontrol remote-sim-listen` process accepted eight simulated A1 registrations on ports 56011 and 56211 from two source addresses. Each port accepted a gateway and a bank.
+- Isolated Linux network tests used `nft`, `ufw` and `python3 -I /usr/local/libexec/opengoip-firewall-check`. With a default drop policy, the test removed the OpenGoIP rules. The checker restored the direct path and the VPN rules through a local controller socket. UDP datagrams reached both ports directly and through a simulated PPP interface. Two datagrams with a tunnel source on a different interface were dropped. A second check kept the rule handles and an unrelated rule. A separate UFW test removed the allowance for 56211/UDP and verified its restoration with `iptables -C`.
+
+The tests used a simulated systemd service state and a virtual interface. Live firmware, a running firewalld daemon, the provider firewall and the production upgrade remain unverified. [Operator instructions](../NATIVE_DEPLOYMENT_EN.md#ports-and-certificates)
+
 ## Detect the Remote SIM transport on gateways and banks
 
 SIM-01 through SIM-07, INV-01, UI-02 and COMP-P0-03/04. Scheduler 1.21 opens separate TCP and UDP listeners. It uses the authenticated peer for each module and bank slot. See `0805e58d_svr_create.c`, `08059057_handle_keep_alive.c`, `0805d891_client_create.c` and `0805af3e_handle_msg.c` in the [Scheduler functions](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/). The [SMBT32 settings](../../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/include/smb_setting.html) and the [GoIP firmware](../../research/firmware_analysis/results/g1_smb_module/annotated/0000d36c_FUN_0000d36c.c) provide the equipment references.

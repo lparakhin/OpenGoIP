@@ -1,0 +1,138 @@
+#!/usr/bin/python3
+"""Verify the native listener rules without restarting the ports unit or the VPN."""
+
+import ipaddress
+import json
+import os
+import socket
+import subprocess
+import sys
+
+
+PORTS = '/usr/local/libexec/opengoip-ports'
+PPTP_SOCKET = '/run/opengoip-pptp-control.sock'
+DEVICE = {'tcp': [1920, 3977, 56012, 56212], 'udp': [44444, 56011, 56211]}
+PUBLIC = {**DEVICE, 'tcp': sorted([80, 443, 8443, *DEVICE['tcp']])}
+TUNNEL = 'opengoip_pptp'
+GUARD = 'opengoip_pptp_source'
+
+
+def command(*args, check=True):
+    return subprocess.run(args, check=check, timeout=30, text=True, capture_output=True)
+
+
+def paths(objects):
+    for item in objects:
+        if rule := item.get('rule'):
+            yield (rule['family'], rule['table'], rule['chain']), rule
+
+
+def match(protocol, field, value):
+    return {'match': {'left': {'payload': {'protocol': protocol, 'field': field}}, 'op': '==', 'right': value}}
+
+
+def native_rules(objects, address):
+    # A host without a filtering input chain needs no additional accept rule.
+    # Never add general allowances to either of the PPTP isolation chains.
+    missing = {
+        ((chain['family'], chain['table'], chain['name']), proto)
+        for item in objects if (chain := item.get('chain')) and chain.get('hook') == 'input'
+        and chain['family'] in ('ip', 'inet') and chain['table'] not in (TUNNEL, GUARD)
+        for proto in PUBLIC
+    }
+    for key, rule in paths(objects):
+        for proto, ports in PUBLIC.items():
+            if rule.get('comment') != 'opengoip-' + proto:
+                continue
+            expected = [match('ip', 'daddr', address), match(proto, 'dport', {'set': ports}), {'accept': None}]
+            if [entry for entry in rule['expr'] if 'counter' not in entry] == expected:
+                missing.discard((key, proto))
+    return not missing
+
+
+def firewall_ports(backend, objects, address):
+    if backend == 'nftables':
+        return native_rules(objects, address)
+    if backend == 'ufw':
+        for proto, ports in PUBLIC.items():
+            for port in ports:
+                rule = command('iptables', '-w', '5', '-C', 'ufw-user-input', '-d', address,
+                               '-p', proto, '--dport', str(port), '-j', 'ACCEPT', check=False)
+                if rule.returncode:
+                    return False
+        return True
+    if backend == 'firewalld':
+        interface = json.loads(command('ip', '-j', '-4', 'route', 'get', '1.1.1.1').stdout)[0]['dev']
+        zone = command('firewall-cmd', '--get-zone-of-interface', interface, check=False)
+        name = (zone if zone.returncode == 0 else command('firewall-cmd', '--get-default-zone')).stdout.strip()
+        required = {f'{port}/{proto}' for proto, ports in PUBLIC.items() for port in ports}
+        return all(required.issubset(command('firewall-cmd', '--zone=' + name, *options, '--list-ports').stdout.split())
+                   for options in ([], ['--permanent']))
+    raise ValueError('Unknown firewall backend')
+
+
+def tunnel_rules(objects, address):
+    # A full nftables reload can remove the destination translation even when
+    # firewalld still lists the listener ports. Only authenticated peers use it.
+    pending = {(chain, proto) for chain in ('prerouting', 'input') for proto in DEVICE}
+    for (family, table, chain), rule in paths(objects):
+        if family != 'inet' or table != TUNNEL or chain not in ('prerouting', 'input'):
+            continue
+        expr = rule['expr']
+        if not any(item.get('match', {}).get('right') == '@peers' for item in expr):
+            continue
+        if chain == 'prerouting':
+            if not any(item.get('dnat', {}).get('addr') == address for item in expr):
+                continue
+        elif {'accept': None} not in expr or match('ip', 'daddr', address) not in expr:
+            continue
+        for proto, ports in DEVICE.items():
+            if match(proto, 'dport', {'set': ports}) in expr:
+                pending.discard((chain, proto))
+    return not pending
+
+
+def inspect(address):
+    status = json.loads(command(PORTS, 'pptp-status').stdout)
+    objects = json.loads(command('nft', '-j', 'list', 'ruleset').stdout)['nftables']
+    native = (status['source_guard'] == 'present' and firewall_ports(status['backend'], objects, address))
+    active = command('systemctl', 'is-active', '--quiet', 'opengoip-pptp.service', check=False).returncode == 0
+    vpn = not active or (all(status[key] in ('present', 'not_required') for key in ('tcp_1723', 'gre'))
+                         and tunnel_rules(objects, address))
+    return native, vpn
+
+
+def restore_tunnel():
+    # The existing controller holds the firewall lock, checks the enabled state
+    # and restores only the authorized peers on their current PPP interfaces.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as control:
+        control.settimeout(35)
+        control.connect(PPTP_SOCKET)
+        control.sendall(b'{"action":"apply_firewall"}\n')
+        with control.makefile('rb') as reply:
+            if json.loads(reply.readline(262144))['status'] != 200:
+                raise RuntimeError('The PPTP controller could not restore its firewall rules.')
+
+
+def reconcile(address):
+    native, vpn = inspect(address)
+    if native and vpn:
+        return
+    if not native:
+        print('Restore the OpenGoIP listener rules and the tunnel source guard.', flush=True)
+        command(PORTS, 'native')
+    if not vpn:
+        print('Restore the active device VPN rules.', flush=True)
+        restore_tunnel()
+    if not all(inspect(address)):
+        raise RuntimeError('The OpenGoIP firewall check failed after the repair.')
+
+
+if __name__ == '__main__':
+    try:
+        server = str(ipaddress.IPv4Address(os.environ['GOIP_SERVER_IPV4']))
+        os.environ.clear()
+        os.environ.update(GOIP_SERVER_IPV4=server, PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C')
+        reconcile(server)
+    except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        sys.exit(f'OpenGoIP firewall verification failed. {error}')

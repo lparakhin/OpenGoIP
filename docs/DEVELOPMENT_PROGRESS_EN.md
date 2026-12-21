@@ -1,5 +1,9 @@
 # Development progress
 
+## Restore the host firewall for direct and PPTP connections
+
+DIST-05, SIM-01, SIM-04 and COMP-P0-03/07. The [installer](../deploy/install-native.sh) runs the [firewall check](../deploy/native/opengoip-firewall-check) on upgrades and enables a systemd timer. Local tests with `python tools/check_dev.py`, PostgreSQL, the UI and isolated nftables passed. The [stage report](stage_reports/15_RESULT_EN.md#restore-the-host-firewall-for-direct-and-pptp-connections) records the simultaneous UDP paths, the source restrictions and the remaining live deployment checks.
+
 ## Detect the Remote SIM transport on gateways and banks
 
 SIM-01 through SIM-07, INV-01, UI-02 and COMP-P0-03/04. The [listener](../goipcontrol/remote_sim_listener.py) uses the transport of each authenticated line or slot. The [relay](../goipcontrol/native_sim_relay.py) can connect a UDP endpoint to a TCP endpoint. [Device setup](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device) lets the operator edit a saved password with the value visible or hidden. An unchanged save preserves the current sessions.

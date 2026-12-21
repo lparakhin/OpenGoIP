@@ -1,5 +1,7 @@
 # Development stage status
 
+The native installer checks the [host firewall](NATIVE_DEPLOYMENT_EN.md#ports-and-certificates) even when it keeps PPTP active during an upgrade. A systemd timer checks the listener rules and the active VPN rules approximately once a minute. See the [verification results](stage_reports/15_RESULT_EN.md#restore-the-host-firewall-for-direct-and-pptp-connections).
+
 Schema 88 supports [automatic TCP and UDP detection](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp) for each enrolled GoIP line and SIM Bank slot. Mixed transport tests cover reset, ATR and card data. Administrators can edit masked and visible device credentials. An unchanged save preserves active sessions. Physical UDP tests remain pending.
 
 Schema 87 stops [automatic registration and PDP checks](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) when a registered Remote SIM endpoint reports a logout. Local tests cover G610 and M26. The [stage report](stage_reports/15_RESULT_EN.md#stop-automatic-checks-after-a-remote-sim-logout) records the remaining investigation into loss of registration.
