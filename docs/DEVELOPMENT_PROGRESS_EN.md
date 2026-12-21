@@ -1,5 +1,11 @@
 # Development progress
 
+## IMS group negotiation and slot reconnection
+
+SIM-04, SIM-06, SIM-07, SSIM-07, SEC-04 and UI-02. [Schema 93](../goipcontrol/migrations/093_ims_atr_reconnect.sql) links a failed IMS reset to the next authenticated registration of the slot. The [IMS log](VOWIFI_EN.md#ims-log) compares the saved, bank and USIM home networks. The IKEv2 initiator handles a valid Notify 17 with accompanying status or Vendor ID payloads. See the [stage report](stage_reports/15_RESULT_EN.md#ims-group-negotiation-and-slot-reconnection) for test evidence and the limits of the field log.
+
+`python tools/check_dev.py` passed 373 offline tests and 60 reference checks. The six PostgreSQL suites passed 187 tests. `npm run test:ui` and `npm run test:browser` passed. Live registration with the operator remains unverified.
+
 ## Shared gateway monitoring login
 
 INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. [Schema 92](../goipcontrol/migrations/092_gateway_monitor_login.sql) supports one saved gateway login for uptime and SIMTEST. The [gateway dialog](../portal/app.js) has one automatic activation switch in the monitoring settings. Linked checks can read uptime from a verified SIMTEST page. See the [stage report](stage_reports/15_RESULT_EN.md#shared-gateway-monitoring-login) for the controls, firmware evidence, credential changes and test coverage.

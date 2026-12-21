@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 import json
 
-from goipcore.sim_identity import home_reference
+from goipcore.sim_identity import home_plmn, home_reference
 from portal.db import uid
 from portal.inventory import require_admin
 from portal.resources import APIError, audit
@@ -191,11 +191,34 @@ def append_events(db, line):
     events = line['trace'].events
     if events:
         db.execute("""
-            INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail)
-            SELECT ?,base.last_seq+e.seq,(e.item->>'at')::timestamptz,?,e.item->>'stage',e.item->>'detail'
+            INSERT INTO vowifi_ims_events (line_id,seq,at,attempt,stage,detail,atr_wait_generation)
+            SELECT ?,base.last_seq+e.seq,(e.item->>'at')::timestamptz,?,e.item->>'stage',e.item->>'detail',
+                   e.item->>'atr_wait_generation'
             FROM (SELECT COALESCE(max(seq),0) AS last_seq FROM vowifi_ims_events WHERE line_id=?) base
             CROSS JOIN jsonb_array_elements(?::jsonb) WITH ORDINALITY AS e(item,seq)
         """, (line['id'], line['generation'], line['id'], encoded(events)))
+
+
+def bank_reconnected(db, generation, connection_id, seen):
+    """Append once, under the registration write lock. A new session proves no card operation."""
+    waits = db.execute("""
+        SELECT e.line_id,e.seq,e.attempt,e.at,l.state,l.generation
+        FROM vowifi_ims_events e JOIN vowifi_lines l ON l.id=e.line_id
+        JOIN sims s ON s.id=l.sim_id JOIN simbank_native_slots n USING(slot_id)
+        WHERE e.atr_wait_generation=? AND e.at<=?
+          AND n.generation=e.atr_wait_generation AND n.connection_id=? FOR UPDATE OF l
+    """, (generation, seen, connection_id)).fetchall()
+    for event in waits:
+        ident = event['line_id']
+        db.execute("UPDATE vowifi_ims_events SET atr_wait_generation=NULL WHERE line_id=? AND seq=?",
+                   (ident, event['seq']))
+        if event['generation'] == event['attempt'] + 1 and event['state'] == 'failed':
+            delay = round((seen - event['at']).total_seconds() * 1000)
+            db.execute("""
+                INSERT INTO vowifi_ims_events(line_id,seq,at,attempt,stage,detail)
+                SELECT ?,max(seq)+1,?,?,'SIM Bank',? FROM vowifi_ims_events WHERE line_id=?
+            """, (ident, seen, event['attempt'],
+                  f'Slot reconnected {delay:d} ms after the ATR timeout. IMS registration did not restart.', ident))
 
 
 def log_snapshot(db, user, ident):
@@ -215,6 +238,13 @@ def log_snapshot(db, user, ident):
 
 def log_time(at):
     return at.astimezone(UTC).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+
+
+def imsi_network(imsi, selected=None):
+    """Only apply a confirmed USIM prefix to the same subscriber."""
+    plmn = selected or home_plmn(imsi)
+    home = home_reference(imsi, confirmed_plmn=plmn)
+    return dict(plmn=plmn, operator=home.get('operator'), country=home.get('country'))
 
 
 def read_log(db, user, ident, query):
@@ -238,11 +268,22 @@ def read_log(db, user, ident, query):
             'WHERE line_id=? AND seq BETWEEN ? AND ? ORDER BY seq', (ident, first, last))]
         page = dict(state=snapshot['state'], reason=snapshot['reason'], total=end-skipped, skipped=skipped,
                     first=first if items else 0, last=last if items else 0, items=items)
+        if not query and page['state'] == 'failed' and db.execute("""
+            SELECT 1 FROM vowifi_ims_events WHERE line_id=? AND attempt=?
+            AND atr_wait_generation IS NOT NULL AND at>now()-interval '2 minutes'
+        """, (ident, snapshot['generation'] - 1)).fetchone():
+            page['watch_slot'] = True
         if items:
             sample = db.execute('SELECT attempt,imsis FROM vowifi_ims_events WHERE line_id=? AND attempt=? '
                                 'AND imsis IS NOT NULL', (ident, items[-1]['attempt'])).fetchone()
             if sample:
-                page['imsis'] = dict(sample['imsis'], attempt=sample['attempt'])
+                numbers = sample['imsis']
+                selected = numbers.pop('usim_plmn', None)
+                page['imsis'] = dict(numbers, attempt=sample['attempt'])
+                page['imsi_networks'] = {
+                    source: imsi_network(value, selected if value == numbers['usim'] else None)
+                    for source, value in numbers.items() if value
+                }
         return page
 
 

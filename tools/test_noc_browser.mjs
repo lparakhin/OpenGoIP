@@ -312,12 +312,19 @@ try {
   await imsLog.getByText(reason,{exact:true}).waitFor();
   assert.ok(await imsDownload.isEnabled());
   await capture('ims-log-reason');
+  await page.route('**/api/v1/vowifi-lines/*/log',route=>route.fulfill({
+    json:{state:'failed',watch_slot:true,reason:'Slot 118 · ATR timeout',first:1,last:1,total:1,
+      items:[{at:'2026-12-19T09:57:39.000Z',attempt:1,stage:'SIM',detail:'RESET · Timeout'}]}}),{times:1});
   await imsLog.getByRole('button',{name:'Refresh'}).click();
+  await imsLog.getByText('Slot 118 · ATR timeout',{exact:true}).waitFor();
+  // The log must still poll after the failed registration. Do not select Register.
   await imsLog.getByText('Notify 14 (NO_PROPOSAL_CHOSEN)').waitFor();
   await imsLog.getByText('IMSI · Run 1',{exact:true}).waitFor();
-  for(const [source,value] of [['assigned','001010000000801'],['bank','001010000000802'],['usim','001020000000803']]){
+  for(const [source,value] of [['assigned','001010000000801'],['bank','001010000000802'],['usim','655100000000803']]){
     assert.equal(await imsLog.locator('[data-'+source+'-imsi]').textContent(),value);
   }
+  await imsLog.getByText('MTN · South Africa · 65510',{exact:true}).waitFor();
+  assert.equal(await imsLog.getByText('Differs from USIM',{exact:true}).count(),2);
   assert.ok(await imsLog.locator('.ims-reason').isHidden());
   await imsLog.getByText(/Events 208–307 of 307/).waitFor();
   await capture('ims-log');
@@ -332,7 +339,7 @@ try {
   const [imsFile]=await Promise.all([page.waitForEvent('download'),imsDownload.click()]);
   assert.match(imsFile.suggestedFilename(),/^ims-log-.*\.txt$/);
   const imsText=await readFile(await imsFile.path(),'utf8');
-  assert.ok(!imsText.includes('001020000000803'));
+  for(const value of ['001010000000801','001010000000802','655100000000803'])assert.ok(!imsText.includes(value));
   assert.ok(imsText.includes('IKE_AUTH | Send request 1.'));
   assert.ok(imsText.includes('2026-12-19T09:57:40.500Z | 1 | IKE_SA_INIT | Notify 14 (NO_PROPOSAL_CHOSEN)'));
   assert.equal(imsText.trim().split('\n').length,307+3);

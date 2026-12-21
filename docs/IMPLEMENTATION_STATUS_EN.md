@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 93 records [slot reconnections after IMS reset timeouts](VOWIFI_EN.md#check-the-sim-identity-before-dns). The IMS log compares home networks by source and shows [IKE_SA_INIT group negotiation](VOWIFI_EN.md#check-an-ike_sa_init-reply). The [stage report](stage_reports/15_RESULT_EN.md#ims-group-negotiation-and-slot-reconnection) describes the Step18 comparison and remaining operator checks.
+
 Schema 92 lets administrators use the [gateway monitoring login](NATIVE_DEPLOYMENT_EN.md#monitor-simtest) for SIMTEST. The [stage report](stage_reports/15_RESULT_EN.md#shared-gateway-monitoring-login) describes the upgrade, checks and limits. SIM Bank settings stay separate.
 
 Schema 91 separates [bank keepalives and card response times](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response). The line and slot dialogs show pending replies. The [stage report](stage_reports/15_RESULT_EN.md#separate-card-responses-from-bank-keepalives) lists the evidence and remaining equipment checks.

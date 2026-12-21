@@ -37,8 +37,6 @@ EVENTS = {
     'no_address': ('DNS', 'No public IPv4 address for the home ePDG.'),
     'ike_timeout': ('IKEv2', 'No matching ePDG response within 12 seconds.'),
     'init_unreachable': ('IKE_SA_INIT', 'The network reported that this ePDG address is unreachable.'),
-    'init': ('IKE_SA_INIT', 'Send request. The peer identity is not yet verified.'),
-    'init_reply': ('IKE_SA_INIT', 'Received response.'),
     'ike_keys': ('IKE_SA_INIT', 'Derived the IKE session keys.'),
     'ike_invalid': ('IKE_AUTH', 'The protected reply failed an integrity or format check.'),
     'first_auth_rejected': ('IKE_AUTH', 'The first request failed before EAP authentication. The IKE SA ended.'),
@@ -98,6 +96,13 @@ def notify_label(code):
     return f'Notify {code} ({name})'
 
 
+def payload_names(payloads):
+    names = {33: 'SA', 34: 'KE', 35: 'IDi', 36: 'IDr', 37: 'CERT', 38: 'CERTREQ', 39: 'AUTH',
+             40: 'Nonce', 41: 'Notify', 42: 'Delete', 43: 'Vendor ID', 44: 'TSi', 45: 'TSr',
+             46: 'SK', 47: 'CP', 48: 'EAP'}
+    return ', '.join(names.get(n, f'Type {n:d}') for n in payloads) or 'None'
+
+
 def ms(ns):
     return ns // 1_000_000
 
@@ -153,6 +158,12 @@ class Trace:
 
     def bank_report(self, at):
         self._record('SIM Bank', f'Last slot report at {at.astimezone(UTC).isoformat(timespec="milliseconds")}.')
+
+    def atr_timeout(self, slot, state, quiet_ms):
+        detail = f'Slot {slot:d} · ATR timeout · {state}.'
+        if quiet_ms is not None:
+            detail += f' Last slot traffic {quiet_ms:d} ms before timeout.'
+        self._record('SIM Bank', detail)
 
     def identity_check(self, field, result, saved, actual, *, source='Card'):
         stage = 'SIM Bank' if source == 'Bank' else 'SIM'
@@ -233,10 +244,18 @@ class Trace:
         self._record('IKE_SA_INIT', f'One ePDG address. Retry once after {delay_ms:d} ms with a new UDP socket '
                      'and a new IKE exchange. Keep the same profile.')
 
-    def notify(self, stage, code, *, protocol=None, spi_size=0, data_size=0):
+    def init_request(self, group):
+        self._record('IKE_SA_INIT', f'Send request. DH group {group:d}. The peer identity is not yet verified.')
+
+    def init_reply(self, payloads):
+        self._record('IKE_SA_INIT', f'Received response. Payload types · {payload_names(payloads)}')
+
+    def notify(self, stage, code, *, protocol=None, spi_size=0, data_size=0, group=None):
         detail = notify_label(code)
-        if stage == 'IKE_AUTH' and protocol is not None:
+        if stage in ('IKE_SA_INIT', 'IKE_AUTH') and protocol is not None:
             detail += f' · Protocol ID {protocol:d}, SPI {spi_size:d} bytes, data {data_size:d} bytes.'
+        if group is not None:
+            detail += f' Requested DH group {group:d}.'
         self._record(stage, detail)
 
     def natt(self, port):
@@ -249,11 +268,8 @@ class Trace:
     def auth(self, mid, reply=False, *, payloads=()):
         self._record('IKE_AUTH', f'{"Verified integrity of response" if reply else "Send request"} {mid}.')
         if payloads or (reply and mid == 1):
-            names = {33: 'SA', 35: 'IDi', 36: 'IDr', 37: 'CERT', 38: 'CERTREQ', 39: 'AUTH',
-                     41: 'Notify', 43: 'Vendor ID', 44: 'TSi', 45: 'TSr', 47: 'CP', 48: 'EAP'}
             label = 'Response payload types' if reply else 'Payload order'
-            kinds = ', '.join(names.get(n, f'Type {n:d}') for n in payloads)
-            self._record('IKE_AUTH', f'{label} · {kinds or "None"}')
+            self._record('IKE_AUTH', f'{label} · {payload_names(payloads)}')
 
     def profile(self, variant, position=None):
         if variant in AUTO:

@@ -152,8 +152,10 @@ class VirtualSlot(unittest.IsolatedAsyncioTestCase):
                 patch.object(self.bank, 'tcp_acknowledged', return_value=True) as acknowledged:
             task = asyncio.create_task(asyncio.to_thread(self.slot.reset))
             self.assertEqual((await self.next_frame()).command, 50)
-            with self.assertRaisesRegex(BankTimeout, 'reset .*TCP acknowledged'):
+            with self.assertRaisesRegex(BankTimeout, 'reset .*TCP acknowledged') as timeout:
                 await task
+            self.assertTrue(timeout.exception.reset)
+            self.assertGreaterEqual(timeout.exception.quiet_ms, 0)
             acknowledged.assert_called_once_with(self.bank.bytes_written)
         self.assertEqual(self.bank.response_timeout, 'bank_slot_reset_timeout')
         self.assertTrue(self.bank.reset_tcp_acknowledged)
@@ -170,8 +172,9 @@ class VirtualSlot(unittest.IsolatedAsyncioTestCase):
             await self.next_frame()
             await self.reply('a4')
             self.assertEqual((await self.next_frame()).payload.hex(), '2f00')
-            with self.assertRaisesRegex(BankTimeout, 'card command .*pending'):
+            with self.assertRaisesRegex(BankTimeout, 'card command .*pending') as timeout:
                 await task
+            self.assertFalse(timeout.exception.reset)
             acknowledged.assert_called_once_with(self.bank.bytes_written)
         self.assertEqual(self.bank.response_timeout, 'bank_slot_response_timeout')
         self.assertFalse(self.bank.card_tcp_acknowledged)

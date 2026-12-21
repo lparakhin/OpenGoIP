@@ -26,7 +26,8 @@ from .initial_auth import AUTO, ResponderAuthMode
 from .key_exchange import GROUPS, KeyExchange
 
 SA, KE, IDI, IDR, CERT, CERTREQ, AUTH, NONCE, NOTIFY, DELETE = range(33, 43)
-TSI, TSR, SK, CP, EAP = range(44, 49)
+VENDOR_ID, TSI, TSR, SK, CP, EAP = range(43, 49)
+INVALID_KE, COOKIE = 17, 16390
 SKF = 53
 INIT, IKE_AUTH, CREATE_CHILD_SA, INFO = 34, 35, 36, 37
 IKE = ((12, 128, 12, 5), (12, 128, 2, 2))
@@ -45,13 +46,17 @@ def chain(items):
     return bytes(result)
 
 
-def parse(kind, data):
+def parse(kind, data, *, init_order=None):
     items = {}
     while kind:
         require(len(data) >= 4)
         nxt, flags, size = unpack_from('!BBH', data)
-        require(4 <= size <= len(data) and (not flags & 128 or kind in (*range(33, 43), TSI, TSR, CP, EAP)))
-        require(kind not in items or kind in (NOTIFY, CERT, CERTREQ, 43))
+        require(4 <= size <= len(data) and (not flags & 128 or kind in (*range(33, 44), TSI, TSR, CP, EAP)))
+        require(kind not in items or kind in (NOTIFY, CERT, CERTREQ, VENDOR_ID))
+        if init_order is not None:
+            # Bound diagnostics for unauthenticated responses, including duplicate payloads.
+            require(len(init_order) < 64, 'Too many IKE_SA_INIT response payloads.')
+            init_order.append(kind)
         items.setdefault(kind, []).append(data[4:size])
         kind, data = nxt, data[size:]
     require(not data)
@@ -210,15 +215,37 @@ def check_initial_reply(items, decoded, trace):
         raise ProfileRejected('The first protected IKE_AUTH response contained no payloads.')
 
 
+def check_init_hint(items, decoded):
+    # RFC 7296 sections 1.2, 3.10 and 3.12. Vendor IDs and status
+    # notifications can accompany the hint. Never retry a mixed result.
+    actions = [(code, data, body[1]) for (code, data), body in zip(decoded, items[NOTIFY])
+               if code < 16384 or code in (COOKIE, 41041, 41101)]
+    require(len(actions) == 1 and all(kind in (NOTIFY, VENDOR_ID) or kind > SKF for kind in items),
+            'Conflicting IKE_SA_INIT response. Check the payload types and notifications.')
+    code, data, spi_size = actions[0]
+    # With no SPI the receiver MUST ignore Protocol ID, including nonzero values.
+    require(spi_size == 0, 'An IKE_SA_INIT retry notification must have an empty SPI.')
+    if code == INVALID_KE:
+        require(len(data) == 2, 'IKE_SA_INIT Notify 17 requires a two-byte DH group number.')
+    else:
+        require(1 <= len(data) <= 64, 'Invalid IKE_SA_INIT cookie length.')
+
+
 def notices(items, trace, stage, *, initial=False, challenge=False):
     # Preserve all Notify codes in a reply even if the first one ends the exchange.
     decoded = []
     for body in items.get(NOTIFY, []):
-        require(len(body) >= 4 and len(body) >= 4 + body[1])
+        require(len(body) >= 4, 'Incomplete IKEv2 Notify header.')
+        require(len(body) >= 4 + body[1], 'Incomplete IKEv2 Notify SPI.')
         kind = int.from_bytes(body[2:4])
         data = body[4+body[1]:]
-        trace.notify(stage, kind, protocol=body[0], spi_size=body[1], data_size=len(data))
+        group = (int.from_bytes(data) if stage == 'IKE_SA_INIT' and kind == INVALID_KE
+                 and not body[1] and len(data) == 2 else None)
+        trace.notify(stage, kind, protocol=body[0], spi_size=body[1], data_size=len(data), group=group)
         decoded.append((kind, data))
+    if stage == 'IKE_SA_INIT' and any(code in (INVALID_KE, COOKIE) for code, _ in decoded):
+        check_init_hint(items, decoded)
+        return decoded
     if initial:
         check_initial_reply(items, decoded, trace)
     if challenge and any(code == 24 for code, _ in decoded):
@@ -505,34 +532,37 @@ class Ike:
             return hashlib.sha1(spis + IPv4Address(address[0]).packed + address[1].to_bytes(2)).digest()
 
         cookie = None
+        cookie_groups = set()
         while True:
             items = [(SA, offers()), (KE, ke.payload), (NONCE, ni),
                      notify(16388, nat(self.link.local)), notify(16389, nat(self.link.remote)),
                      notify(16430), notify(16431, bytes.fromhex('000200030004'))]
             if cookie is not None:
-                items.insert(0, notify(16390, cookie))
+                items.insert(0, notify(COOKIE, cookie))
             self.init = message(spis, INIT, 8, 0, items)
-            self.trace.event('init')
+            self.trace.init_request(ke.group)
             self.response = self.link.request(self.init)
             kind, exchange, flags, mid = header(self.response)
             require(self.response[:8] == spis[:8] and (exchange, flags, mid) == (INIT, 32, 0))
-            parsed = parse(kind, self.response[28:])
-            self.trace.event('init_reply')
-            # RFC 7296 section 2.7. Keep the complete offer and try each supported KE at most once.
-            if set(parsed) == {NOTIFY} and len(parsed[NOTIFY]) == 1:
-                hint = one(parsed, NOTIFY)
-                if hint[:4] == pack('!HH', 0, 17) and len(hint) == 6:
-                    self.trace.notify('IKE_SA_INIT', 17)
-                    group = int.from_bytes(hint[4:])
-                    require(group in GROUPS and group not in tried, 'Invalid or repeated ePDG key exchange group.')
-                    tried.add(group)
-                    ke = KeyExchange(group)
-                    continue
-            challenge = dict(notices(parsed, self.trace, 'IKE_SA_INIT')).get(16390)
-            if challenge is None:
-                break
-            require(cookie is None and 1 <= len(challenge) <= 64)
-            cookie = challenge
+            order = []
+            parsed = parse(kind, self.response[28:], init_order=order)
+            self.trace.init_reply(order)
+            hints = dict(notices(parsed, self.trace, 'IKE_SA_INIT'))
+            if INVALID_KE in hints:
+                # RFC 7296 section 1.2. Keep the full offer on every retry.
+                group = int.from_bytes(hints[INVALID_KE])
+                require(group in GROUPS, f'Unsupported ePDG key exchange group {group:d}.')
+                require(group not in tried, f'The ePDG repeated key exchange group {group:d}.')
+                tried.add(group)
+                ke = KeyExchange(group)
+                continue
+            if COOKIE in hints:
+                # A peer can bind its cookie to KEi (section 2.6.1).
+                require(ke.group not in cookie_groups, 'Repeated IKE_SA_INIT cookie challenge.')
+                cookie_groups.add(ke.group)
+                cookie = hints[COOKIE]
+                continue
+            break
         require(self.response[8:16] != bytes(8))
         _, suite = selected(one(parsed, SA), group=ke.group)
         self.initial_group = ke.group

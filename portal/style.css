@@ -65,6 +65,8 @@
 .ims-identities dt{color:var(--muted)}
 .ims-identities dd{margin:2px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .ims-identities [data-usim-imsi]{color:var(--teal);font-weight:700}
+.ims-identities [data-network],.ims-identities [data-match]{font-size:13px;line-height:1.4}
+.ims-identities [data-match].differs{color:var(--amber);font-weight:600}
 .ims-pages{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:12px 0}
 .ims-pages .head-actions[hidden]{display:none}
 .ims-pages button{padding:5px 12px}

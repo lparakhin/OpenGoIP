@@ -623,6 +623,73 @@ class NativeTests(unittest.TestCase):
             ike.Ike(network).initialize()
         self.assertEqual(calls, [20, 19])
 
+    def test_init_hint_with_vendor_ids_status_and_nonzero_protocol(self):
+        network = Network(self, group=14)
+        original = network.request
+        requests = []
+        def reply(raw):
+            requests.append(raw)
+            response = original(raw)
+            if len(requests) == 1:
+                # The Protocol ID has no meaning when SPI Size is zero.
+                return ike.message(raw[:8]+bytes(8), ike.INIT, 32, 0, [
+                    (43, b'private-vendor'), ike.notify(16430), (43, b'other-vendor'),
+                    (ike.NOTIFY, bytes.fromhex('01000011000e')), ike.notify(50000, b'private-data')])
+            return response
+        network.request = reply
+        trace = Trace(1)
+        client = ike.Ike(network, trace)
+        client.initialize()
+        self.assertEqual(network.offered, [19, 14])
+        self.assertEqual(client.initial_group, 14)
+        self.assertEqual(client.init, requests[-1])
+        self.assertEqual(requests[0][:16], requests[1][:16])
+        log = str(trace.events)
+        self.assertIn('Payload types · Vendor ID, Notify, Vendor ID, Notify, Notify', log)
+        self.assertIn('Protocol ID 1, SPI 0 bytes, data 2 bytes. Requested DH group 14.', log)
+        self.assertNotIn('private-', log)
+
+    def test_init_cookie_can_be_replaced_once_after_group_change(self):
+        network = Network(self, group=20)
+        original = network.request
+        replies = [ike.notify(16390, b'first-private'), ike.notify(17, b'\x00\x14'),
+                   ike.notify(16390, b'second-private')]
+        cookies = []
+        def reply(raw):
+            request = ike.parse(ike.header(raw)[0], raw[28:])
+            cookies.append([b[4:] for b in request[ike.NOTIFY] if b[2:4] == b'\x40\x06'])
+            if replies:
+                return ike.message(raw[:16], ike.INIT, 32, 0, [replies.pop(0), (43, b'private')])
+            return original(raw)
+        network.request = reply
+        trace = Trace(1)
+        ike.Ike(network, trace).initialize()
+        self.assertEqual(cookies, [[], [b'first-private'], [b'first-private'], [b'second-private']])
+        self.assertNotIn('private', str(trace.events))
+
+    def test_bad_or_ambiguous_init_hints_stop_before_authentication(self):
+        hint = ike.notify(17, b'\x00\x0e')
+        cookie = ike.notify(16390, b'private')
+        for reply, count in (([hint, hint], 1), ([hint, cookie], 1), ([hint, ike.notify(7)], 1),
+                             ([ike.notify(41041), hint], 1), ([hint, (ike.SA, b'private')], 1),
+                             ([hint, (ike.KE, b'private')], 1), ([ike.notify(17)], 1),
+                             ([ike.notify(17, b'private')], 1), ([cookie], 2),
+                             ([(ike.NOTIFY, bytes.fromhex('01010011ff000e'))], 1),
+                             ([(ike.NOTIFY, bytes.fromhex('01040011ff'))], 1)):
+            with self.subTest(reply=reply):
+                network = Network(self)
+                calls = []
+                def reject(raw):
+                    calls.append(raw)
+                    self.assertLessEqual(len(calls), count)
+                    return ike.message(raw[:16], ike.INIT, 32, 0, reply)
+                network.request = reject
+                trace = Trace(1)
+                with self.assertRaises(ProtocolError):
+                    ike.Ike(network, trace).initialize()
+                self.assertEqual(len(calls), count)
+                self.assertNotIn('private', str(trace.events))
+
     def test_tunnel_registration_refresh_and_disconnect(self):
         network = Network(self)
         client = ike.Ike(network)
@@ -855,7 +922,8 @@ class NativeTests(unittest.TestCase):
         with self.assertRaisesRegex(ProtocolError, 'NO_PROPOSAL_CHOSEN'):
             ike.notices({ike.NOTIFY: notices}, trace, 'IKE_SA_INIT')
         self.assertEqual([e['detail'] for e in trace.events],
-                         ['Notify 14 (NO_PROPOSAL_CHOSEN)', 'Notify 16430 (IKEV2_FRAGMENTATION_SUPPORTED)'])
+                         [f'Notify {name} · Protocol ID 0, SPI 0 bytes, data 12 bytes.' for name in
+                          ('14 (NO_PROPOSAL_CHOSEN)', '16430 (IKEV2_FRAGMENTATION_SUPPORTED)')])
         with self.assertRaises(ProtocolError):
             ike.notices({ike.NOTIFY: [b'']}, trace, 'IKE_AUTH')
         trace.dns('private data')
