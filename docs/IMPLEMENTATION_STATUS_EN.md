@@ -2,7 +2,7 @@
 
 The [PPTP time server](NATIVE_DEPLOYMENT_EN.md#set-the-time-on-pptp-devices) serves device requests at `10.243.84.1` on UDP 123. Device VPN shows the VPS clock state and the last request from each device. The [stage report](stage_reports/15_RESULT_EN.md#time-service-for-pptp-devices) covers firewall recovery, isolated packet tests and the pending hardware checks.
 
-The [Device VPN cards](NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn) show the last PPTP session, negotiated MPPE strength and last sign-in refusal for each account since listener startup. The [stage report](stage_reports/15_RESULT_EN.md#pptp-device-cards) covers shared client addresses and the remaining equipment checks.
+The [Device VPN account list](NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn) supports search and shows 20 accounts per page. Select a row to see its PPTP session, negotiated MPPE strength and last sign-in refusal. The [stage report](stage_reports/15_RESULT_EN.md#pptp-account-list-and-client-encryption-settings) covers client settings and the remaining equipment checks.
 
 The native installer checks the [host firewall](NATIVE_DEPLOYMENT_EN.md#ports-and-certificates) even when it keeps PPTP active during an upgrade. A systemd timer checks the listener rules and the active VPN rules approximately once a minute. See the [verification results](stage_reports/15_RESULT_EN.md#restore-the-host-firewall-for-direct-and-pptp-connections).
 

@@ -306,8 +306,15 @@ async function pptpPage(spec,ticket){
       <div class="panel-title"><h2>Device accounts</h2><span id="pptp-summary" class="muted"></span></div>
       <p class="operation-note">Use the device serial number and its RADMIN key for PPTP. All times use Moscow time (UTC+3). A PPTP service restart clears session details and sign-in errors.</p>
       <div id="pptp-unmatched" class="pptp-refusal" hidden></div>
+      <div class="toolbar">
+        <input id="pptp-search" type="search" aria-label="Search PPTP accounts" placeholder="Search by device, username, IP or status">
+        <span class="count" id="pptp-count"></span>
+      </div>
       <div id="pptp-accounts"></div>
-      <p class="notice" id="pptp-accounts-result" role="status" hidden></p>
+      <div class="pager" id="pptp-pager">
+        <span id="pptp-range"></span>
+        <button type="button" id="pptp-prev">Previous</button><button type="button" id="pptp-next">Next</button>
+      </div>
     </section>
     <section class="panel" id="pptp-replacements" hidden>
       <div class="panel-title"><h2>Repeated session replacements</h2></div>
@@ -343,7 +350,7 @@ async function pptpPage(spec,ticket){
   const refusalReasons={
     password_mismatch:'Password check failed. Compare PPTP Password with the Remote Server Key in RADMIN.',
     login_case:'The username has different capitalization. Match the serial number exactly.',
-    unknown_login:'Unknown PPTP username. Check the serial number on the device.',
+    unknown_login:'No account matched the PPTP username. The server denied access.',
     invalid_login:'Invalid PPTP username format.',
     account_inactive:'Access is disabled for this account.',
     accounts_unavailable:'The server could not read the PPTP accounts.',
@@ -354,12 +361,16 @@ async function pptpPage(spec,ticket){
     return `<strong>${heading}</strong><span>${esc(date(event.observed_at*1000,true))} · ${esc(event.peer_ip)}</span>
       <div>${esc(refusalReasons[event.reason]||'Sign-in failed.')}</div>`;
   }
-  function accountCard(id,peer,waiting,revoked){
+  function account(id,peer,waiting,revoked){
     const device=cache.devices?.[id];
     const kind=({simbank:'SIM Bank',gateway:'GoIP gateway'})[device?.kind]||'Device';
-    const status=revoked?badge('denied','Revoked'):waiting?badge('queued','Pending'):
-      badge(peer.connected==null?'unknown':peer.connected?'online':'offline');
-    const {session,failure,last_ntp_at}=live.device_status?.[id]||{};
+    const name=device?.name||peer?.username||entityName('devices',id);
+    const state=revoked?'denied':waiting?'queued':peer.connected==null?'unknown':peer.connected?'online':'offline';
+    const label=revoked?'Revoked':waiting?'Pending':statusNames[state]||state;
+    return {id,peer,waiting,revoked,kind,name,label,status:badge(state,label),info:live.device_status?.[id]||{}};
+  }
+  function accountCard({id,peer,waiting,revoked,kind,name,status,info}){
+    const {session,failure,last_ntp_at}=info;
     const current=peer?.connected&&session&&!session.disconnected_at;
     const encryption=session&&(session.tx_bits===session.rx_bits?`MPPE ${session.tx_bits}-bit`:
       `MPPE · TX ${session.tx_bits}-bit / RX ${session.rx_bits}-bit`);
@@ -368,14 +379,14 @@ async function pptpPage(spec,ticket){
       ${detail('PPTP username',peer.username)}${detail('Tunnel IP',peer.address)}
       ${detail(current?'Connected at':'Last connected',session&&date(session.connected_at*1000,true))}
       ${detail('Client IP',session?.peer_ip)}
-      ${detail(current?'Encryption':'Last encryption',encryption)}
+      ${detail(current?'Session encryption':'Last session encryption',encryption)}
       ${detail('Authentication',session&&'MS-CHAPv2')}
       ${detail('Last NTP request',last_ntp_at&&date(last_ntp_at*1000,true))}
       ${session?.disconnected_at?detail('Disconnected at',date(session.disconnected_at*1000,true)):''}
       ${current?`<div><dt>Duration</dt><dd data-pptp-since="${esc(session.connected_at)}"></dd></div>`:''}
     </dl>`:'';
     return `<article class="pptp-card" data-pptp-device="${esc(id)}">
-      <header><div><small>${kind}</small><h3>${esc(device?.name||peer?.username||entityName('devices',id))}</h3></div>${status}</header>
+      <header><div><small>${kind}</small><h3>${esc(name)}</h3></div>${status}</header>
       ${details}
       ${current&&session.ntp_listening===false?'<p class="pptp-refusal">NTP unavailable on this tunnel. Check the PPTP service log.</p>':''}
       ${waiting?`<p>${esc(waitingLabels[waiting]||'Waiting for account synchronization')}</p>`:''}
@@ -385,7 +396,66 @@ async function pptpPage(spec,ticket){
           peer?`<button type="button" data-pptp-revoke="${esc(id)}">Revoke</button>`:''}</footer>
     </article>`;
   }
-  let renderedAccounts;
+  const searchBox=$('#pptp-search');
+  const pageSize=20;
+  let page=0,accounts=[],renderedAccounts,renderedCard;
+  function renderList(){
+    const query=searchBox.value.trim().toLowerCase();
+    const matches=query?accounts.filter(({name,kind,label,peer,info})=>
+      [name,kind,label,peer?.username,peer?.address,info.session?.peer_ip].some(value=>value?.toLowerCase().includes(query))):accounts;
+    const total=matches.length;
+    page=Math.min(page,Math.max(0,Math.ceil(total/pageSize)-1));
+    const start=page*pageSize;
+    const rows=matches.slice(start,start+pageSize).map(({id,name,kind,peer,status,info})=>
+      `<tr data-pptp-account="${esc(id)}">
+        <td><strong>${esc(name)}</strong><small>${kind}${peer&&peer.username!==name?' · '+esc(peer.username):''}</small></td>
+        <td>${status}</td><td>${esc(peer?.address||'—')}</td>
+        <td>${info.last_ntp_at?esc(date(info.last_ntp_at*1000,true)):'—'}</td>
+        <td>${info.failure?esc(date(info.failure.observed_at*1000,true)):'—'}</td>
+        <td><div class="row-actions"><button type="button" aria-haspopup="dialog" aria-label="Open PPTP account for ${esc(name)}">Open</button></div></td>
+      </tr>`).join('');
+    const markup=rows?`<div class="table-wrap"><table aria-label="Device accounts"><thead><tr>
+      <th>Device</th><th>Connection</th><th>Tunnel IP</th><th>Last NTP request</th><th>Last refused sign-in</th><th>Actions</th>
+      </tr></thead><tbody>${rows}</tbody></table></div>`:
+      `<div class="empty">${query?'No matching accounts.':'No device accounts.'}</div>`;
+    if(renderedAccounts!==markup){
+      const focused=document.activeElement.closest('[data-pptp-account]')?.dataset.pptpAccount;
+      const list=$('#pptp-accounts');
+      list.innerHTML=renderedAccounts=markup;
+      if(focused){
+        const row=Array.from(list.querySelectorAll('tbody tr')).find(row=>row.dataset.pptpAccount===focused);
+        (row?.querySelector('button')||searchBox).focus({preventScroll:true});
+      }
+    }
+    writeText('#pptp-count',`Total: ${total}`);
+    writeText('#pptp-range',`${total?start+1:0}–${Math.min(start+pageSize,total)} of ${total}`);
+    $('#pptp-prev').disabled=!page;
+    $('#pptp-next').disabled=start+pageSize>=total;
+  }
+  searchBox.oninput=()=>{page=0;renderList();};
+  function movePage(delta){
+    page+=delta;
+    renderList();
+    $('#pptp-accounts button')?.focus({preventScroll:true});
+    searchBox.scrollIntoView?.({block:'nearest'});
+  }
+  $('#pptp-prev').onclick=()=>movePage(-1);
+  $('#pptp-next').onclick=()=>movePage(1);
+  function renderCard(){
+    const detail=$('#modal[open] #pptp-detail');
+    if(!detail||detail.querySelector('button:disabled'))return;
+    const item=accounts.find(item=>item.id===detail.dataset.id);
+    if(!item){$('#modal').close();return;}
+    const markup=accountCard(item);
+    if(renderedCard!==markup){
+      const action=['[data-open-device-setup]','[data-pptp-revoke]','[data-pptp-restore]']
+        .find(selector=>detail.querySelector(selector)===document.activeElement);
+      detail.innerHTML=renderedCard=markup;
+      if(action)(detail.querySelector(action)||$('#modal [data-close]')).focus({preventScroll:true});
+    }
+    const duration=detail.querySelector('[data-pptp-since]');
+    if(duration)duration.textContent=uptimeDuration(live.observed_at?Math.max(0,live.observed_at-Number(duration.dataset.pptpSince)):null);
+  }
   function renderAccounts(){
     const peers=live.peers||[];
     const revoked=new Set(live.revoked||[]);
@@ -393,18 +463,16 @@ async function pptpPage(spec,ticket){
       !peers.some(peer=>peer.device_id===device.device_id));
     const unmatched=$('#pptp-unmatched');
     unmatched.hidden=!live.unmatched_failure;
-    if(!unmatched.hidden)unmatched.innerHTML=refusal(live.unmatched_failure,'Last sign-in without a matching account');
+    if(!unmatched.hidden)unmatched.innerHTML=refusal(live.unmatched_failure,'Last refused sign-in with no matching account');
     $('#pptp-summary').textContent=peers.some(peer=>peer.connected==null)?'Connection status unavailable':
       `${peers.filter(peer=>peer.connected).length} of ${peers.length} online`;
-    const markup=[
-      ...peers.map(peer=>accountCard(peer.device_id,peer)),
-      ...waiting.map(device=>accountCard(device.device_id,null,device.reason)),
-      ...[...revoked].map(id=>accountCard(id,null,null,true)),
-    ].join('')||'<p class="muted">No device accounts.</p>';
-    if(renderedAccounts!==markup)$('#pptp-accounts').innerHTML=renderedAccounts=markup;
-    for(const node of $('#pptp-accounts').querySelectorAll('[data-pptp-since]')){
-      node.textContent=uptimeDuration(live.observed_at?Math.max(0,live.observed_at-Number(node.dataset.pptpSince)):null);
-    }
+    accounts=[
+      ...peers.map(peer=>account(peer.device_id,peer)),
+      ...waiting.map(device=>account(device.device_id,null,device.reason)),
+      ...[...revoked].map(id=>account(id,null,null,true)),
+    ];
+    renderList();
+    renderCard();
   }
   const simDevice=$('#pptp-sim-device');
   const inventory=Object.values(cache.devices||{}).filter(device=>device.enabled&&['gateway','simbank'].includes(device.kind));
@@ -517,18 +585,25 @@ async function pptpPage(spec,ticket){
   }
   renderLive();
   setTimeout(poll,3000);
-  const change=async(button,path,method,body,feedback)=>{
+  async function changeAccess(event){
+    const button=event.target.closest('[data-pptp-restore],[data-pptp-revoke]');
+    if(!button||ticket!==requestSerial)return;
+    const id=button.dataset.pptpRestore||button.dataset.pptpRevoke;
+    const revoke=Boolean(button.dataset.pptpRevoke);
+    if(revoke&&!confirm('Revoke this PPTP account? This disconnects active PPTP tunnels.'))return;
+    const feedback=$('#pptp-accounts-result');
     button.disabled=true;
     feedback.hidden=true;
     try{
-      await api(path,{method,body:JSON.stringify(body)});
+      await api(`server/pptp/peers/${encodeURIComponent(id)}`,{method:revoke?'DELETE':'POST',body:'{}'});
+      if(feedback.isConnected&&$('#modal').open)$('#modal').close();
       if(ticket===requestSerial)await load();
     }catch(error){
       feedback.hidden=false;
       feedback.textContent=error.message;
       button.disabled=false;
     }
-  };
+  }
   async function switchListener(enabled){
     listenerChange++;
     switching=true;
@@ -561,13 +636,13 @@ async function pptpPage(spec,ticket){
     if(ticket===requestSerial)await refreshLive();
   };
   $('#pptp-accounts').onclick=event=>{
-    const button=event.target.closest('button');
-    const id=button?.dataset.pptpRestore||button?.dataset.pptpRevoke;
+    const id=event.target.closest('[data-pptp-account]')?.dataset.pptpAccount;
     if(!id)return;
-    const revoke=Boolean(button.dataset.pptpRevoke);
-    if(!revoke||confirm('Revoke this PPTP account? This disconnects active PPTP tunnels.')){
-      void change(button,`server/pptp/peers/${encodeURIComponent(id)}`,revoke?'DELETE':'POST',{},$('#pptp-accounts-result'));
-    }
+    modal('PPTP account',`<div id="pptp-detail" data-id="${esc(id)}"></div>
+      <p class="notice" id="pptp-accounts-result" role="status" hidden></p>`);
+    $('#pptp-detail').onclick=changeAccess;
+    renderedCard=null;
+    renderCard();
   };
 }
 

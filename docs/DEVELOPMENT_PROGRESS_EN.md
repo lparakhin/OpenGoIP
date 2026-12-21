@@ -1,5 +1,9 @@
 # Development progress
 
+## PPTP account list and client encryption settings
+
+UI-02, UI-03 and DIST-05. The [Device VPN list](../portal/app.js) opens one account at a time. The server shows refused sign-ins with unknown usernames separately. The [UI tests](../tools/smoke_english_ui.mjs) passed on both backends. `python3 tools/check_dev.py` and 57 PPTP tests passed. The [stage report](stage_reports/15_RESULT_EN.md#pptp-account-list-and-client-encryption-settings) records the browser checks, the firmware settings and the limits of the available session data.
+
 ## Time service for PPTP devices
 
 DIST-05, OPS-03, OPS-05 and UI-02. The [time server](../goipcontrol/pptp_ntp.py) uses the existing VPS clock and each authenticated PPP interface. The [firewall check](../deploy/native/opengoip-firewall-check) restores the private rules. The [device cards](../portal/app.js) show the last valid request. `python3 tools/check_dev.py`, the PostgreSQL tests and `npm run test:ui` passed. The [stage report](stage_reports/15_RESULT_EN.md#time-service-for-pptp-devices) records the network tests and the remaining firmware checks.
