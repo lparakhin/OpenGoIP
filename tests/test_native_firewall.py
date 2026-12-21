@@ -1,6 +1,9 @@
 import json
+import os
 from pathlib import Path
 import runpy
+import subprocess
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -22,6 +25,48 @@ def public_rule(proto, table='filter', address=SERVER):
 
 
 class FirewallCheck(unittest.TestCase):
+    def test_device_time_firewall_lifecycle(self):
+        # Capture the generated commands without running a host firewall tool.
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / 'calls'
+            env = dict(os.environ, GOIP_SERVER_IPV4=SERVER, LOG=str(log),
+                       PATH=folder + os.pathsep + os.environ['PATH'])
+            for name in ('ip', 'firewall-cmd', 'nft', 'ufw', 'iptables'):
+                tool = Path(folder) / name
+                tool.write_text('''#!/bin/sh
+echo "${0##*/} $*" >>"$LOG"
+case "${0##*/} $*" in
+    'ip -j -4 route get '*) echo '[{"dev":"eth0"}]' ;;
+    'nft -j -a list ruleset') echo '{"nftables":[]}' ;;
+    'nft -f -') cat >/dev/null ;;
+    'firewall-cmd --state') test "$BACKEND" = firewalld ;;
+    'firewall-cmd --get-'*) echo public ;;
+    'ufw status') echo 'Status: active' ;;
+    iptables*'-C '*) test "$MODE" != pptp-open ;;
+esac
+''')
+                tool.chmod(0o700)
+            for backend in ('ufw', 'firewalld'):
+                for mode in ('pptp-open', 'pptp-status', 'pptp-close'):
+                    log.write_text('')
+                    result = subprocess.run(['bash', str(NATIVE / 'opengoip-ports'), mode],
+                                            env=dict(env, BACKEND=backend, MODE=mode), check=True,
+                                            capture_output=True, text=True)
+                    if mode == 'pptp-status':
+                        self.assertEqual(json.loads(result.stdout)['ntp'], 'present')
+                    calls = [line for line in log.read_text().splitlines() if '123' in line]
+                    self.assertTrue(calls)
+                    for line in calls:
+                        self.assertNotIn(SERVER, line)
+                        self.assertIn('10.243.84.0/24', line)
+                        self.assertIn('10.243.84.1', line)
+                        self.assertIn('udp', line)
+                        if backend == 'ufw':
+                            self.assertIn('-i ogpptp+', line)
+                    operations = {'pptp-open': ('-I', '--add-rich-rule'), 'pptp-status': ('-C', '--query-rich-rule'),
+                                  'pptp-close': ('-D', '--remove-rich-rule')}
+                    self.assertIn(operations[mode][backend == 'firewalld'], calls[-1])
+
     def test_device_port_lists_match_the_installed_firewall(self):
         helper = (NATIVE / 'opengoip-ports').read_text()
         for protocol, ports in check.DEVICE.items():
@@ -75,6 +120,12 @@ class FirewallCheck(unittest.TestCase):
 
     def test_both_transports_require_translation_and_peer_checks(self):
         objects = []
+        ntp = [check.match('ip', 'daddr', '10.243.84.1'), check.match('udp', 'dport', 123), {'counter': {}}]
+        pair = {'concat': [{'meta': {'key': 'iif'}}, {'payload': {'protocol': 'ip', 'field': 'saddr'}}]}
+        peer = {'match': {'left': pair, 'op': '==', 'right': '@peers'}}
+        for expr in ([peer, *ntp, {'accept': None}], [*ntp, {'drop': None}]):
+            objects.append({'rule': dict(family='inet', table=check.TUNNEL, chain='input', expr=expr)})
+        self.assertNotIn(123, check.PUBLIC['udp'])
         for stage in ('prerouting', 'input'):
             for proto, ports in check.DEVICE.items():
                 expression = [{'match': {'right': '@peers'}}, check.match(proto, 'dport', {'set': ports})]
@@ -86,6 +137,9 @@ class FirewallCheck(unittest.TestCase):
         self.assertTrue(check.tunnel_rules(objects, SERVER))
         for index in range(len(objects)):
             self.assertFalse(check.tunnel_rules(objects[:index] + objects[index+1:], SERVER))
+        objects.reverse()
+        self.assertFalse(check.tunnel_rules(objects, SERVER))
+        objects.reverse()
         objects[0]['rule']['expr'].pop(0)
         self.assertFalse(check.tunnel_rules(objects, SERVER))
 

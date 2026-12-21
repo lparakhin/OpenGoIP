@@ -295,7 +295,10 @@ async function pptpPage(spec,ticket){
       </div></div>
       <div class="module-row"><span>Listener</span><span id="pptp-listener" role="status"></span></div>
       <div class="module-row"><span>PPTP server address</span><code>${esc(state.server||'—')}</code></div>
-      <div class="module-row">Traffic is limited to Remote SIM, SMS Server, RADMIN and Auto-provision on this VPS.</div>
+      <div class="module-row"><span>Time server (NTP)</span><code>10.243.84.1 · UDP 123</code></div>
+      <div class="module-row"><span>VPS clock</span><span id="pptp-clock"></span></div>
+      <p class="operation-note">For devices that use PPTP, set Preferences → Time Server to 10.243.84.1. OpenGoIP answers only when the VPS clock is synchronized.</p>
+      <div class="module-row">Traffic is limited to Remote SIM, SMS Server, RADMIN, Auto-provision and NTP on this VPS.</div>
       <p class="notice" id="pptp-diagnostic" role="status" hidden></p>
       <p class="notice" id="pptp-result" role="status" hidden></p>
     </section>
@@ -331,6 +334,7 @@ async function pptpPage(spec,ticket){
       <div class="module-row"><span>Firewall backend</span><span id="pptp-firewall-backend"></span></div>
       <div class="module-row"><span>TCP 1723</span><span id="pptp-firewall-tcp"></span></div>
       <div class="module-row"><span>GRE (IP protocol 47)</span><span id="pptp-firewall-gre"></span></div>
+      <div class="module-row"><span>NTP (VPN only)</span><span id="pptp-firewall-ntp"></span></div>
       <div class="module-row"><span>Tunnel source guard <code>opengoip_pptp_source</code></span><span id="pptp-firewall-source-guard"></span></div>
       <p class="notice" id="pptp-firewall-source-help" role="status" hidden></p>
       <div class="module-row"><small>OpenGoIP manages these rules on the VPS. Configure the provider firewall separately.</small></div>
@@ -355,7 +359,7 @@ async function pptpPage(spec,ticket){
     const kind=({simbank:'SIM Bank',gateway:'GoIP gateway'})[device?.kind]||'Device';
     const status=revoked?badge('denied','Revoked'):waiting?badge('queued','Pending'):
       badge(peer.connected==null?'unknown':peer.connected?'online':'offline');
-    const {session,failure}=live.device_status?.[id]||{};
+    const {session,failure,last_ntp_at}=live.device_status?.[id]||{};
     const current=peer?.connected&&session&&!session.disconnected_at;
     const encryption=session&&(session.tx_bits===session.rx_bits?`MPPE ${session.tx_bits}-bit`:
       `MPPE · TX ${session.tx_bits}-bit / RX ${session.rx_bits}-bit`);
@@ -366,12 +370,14 @@ async function pptpPage(spec,ticket){
       ${detail('Client IP',session?.peer_ip)}
       ${detail(current?'Encryption':'Last encryption',encryption)}
       ${detail('Authentication',session&&'MS-CHAPv2')}
+      ${detail('Last NTP request',last_ntp_at&&date(last_ntp_at*1000,true))}
       ${session?.disconnected_at?detail('Disconnected at',date(session.disconnected_at*1000,true)):''}
       ${current?`<div><dt>Duration</dt><dd data-pptp-since="${esc(session.connected_at)}"></dd></div>`:''}
     </dl>`:'';
     return `<article class="pptp-card" data-pptp-device="${esc(id)}">
       <header><div><small>${kind}</small><h3>${esc(device?.name||peer?.username||entityName('devices',id))}</h3></div>${status}</header>
       ${details}
+      ${current&&session.ntp_listening===false?'<p class="pptp-refusal">NTP unavailable on this tunnel. Check the PPTP service log.</p>':''}
       ${waiting?`<p>${esc(waitingLabels[waiting]||'Waiting for account synchronization')}</p>`:''}
       ${failure?`<div class="pptp-refusal">${refusal(failure,'Last refused sign-in')}</div>`:''}
       <footer><button type="button" data-open-device-setup="${esc(id)}">Device setup</button>
@@ -461,6 +467,8 @@ async function pptpPage(spec,ticket){
       listener.innerHTML=badge(phase);
     }
     writeNotice('#pptp-diagnostic',live.startup_error);
+    writeText('#pptp-clock',!live.active?'Unavailable':live.ntp_synchronized===true?'Synchronized':
+      live.ntp_synchronized===false?'Clock not synchronized · NTP paused':'Clock status unknown · NTP paused');
     $('#pptp-start').hidden=!live.enabled||live.active||phase==='unknown'||busy;
     $('#pptp-toggle').textContent=live.enabled?'Disable':'Enable';
     $('#pptp-toggle').disabled=busy||phase==='unknown';
@@ -469,6 +477,7 @@ async function pptpPage(spec,ticket){
     writeText('#pptp-firewall-backend',({nftables:'nftables',ufw:'UFW',firewalld:'firewalld'})[firewall.backend]||'Unavailable');
     writeText('#pptp-firewall-tcp',ruleLabel(firewall.tcp_1723));
     writeText('#pptp-firewall-gre',ruleLabel(firewall.gre));
+    writeText('#pptp-firewall-ntp',ruleLabel(firewall.ntp)||'Unavailable');
     writeText('#pptp-firewall-source-guard',({present:'Rules present',missing:'Rules missing or incomplete'})[firewall.source_guard]||'Status unavailable');
     let sourceHelp = '';
     if(firewall.source_guard==='missing'){

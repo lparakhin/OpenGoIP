@@ -31614,7 +31614,7 @@
     "/api/v1/server/pptp": {
       "get": {
         "summary": "Read native PPTP service and device status",
-        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, automatic RADMIN enrollment status, startup diagnostics, and the VPS rules for TCP 1723, GRE, and the tunnel source guard. SIM settings include per-device base IDs and transports, firmware base ports, and listener ports. Recent session_replacements include the username, previous_ip, new_ip, throttled flag, and observed_at in Unix seconds.",
+        "description": "HTTPS administrator session only. Returns availability, listener state, addresses, device usernames, automatic RADMIN enrollment status, startup diagnostics and VPS rules for TCP 1723, GRE, NTP and the tunnel source guard. SIM settings include per-device base IDs and transports, firmware base ports, and listener ports. Recent session_replacements include the username, previous_ip, new_ip, throttled flag, and observed_at in Unix seconds.",
         "responses": {
           "200": {
             "description": "Success",
@@ -31630,6 +31630,22 @@
                       ],
                       "description": "Status time on the VPS in Unix seconds."
                     },
+                    "ntp_synchronized": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "VPS clock synchronization. Null if unavailable or stale."
+                    },
+                    "firewall": {
+                      "type": "object",
+                      "properties": {
+                        "ntp": {
+                          "type": "string",
+                          "description": "Host input rule for 10.243.84.1 UDP 123 through PPTP only."
+                        }
+                      }
+                    },
                     "device_status": {
                       "type": "object",
                       "description": "Last session and refusal by device ID since listener startup.",
@@ -31638,6 +31654,13 @@
                         "properties": {
                           "session": {
                             "$ref": "#/components/schemas/PptpSession"
+                          },
+                          "last_ntp_at": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "Last valid client request in Unix seconds. Device clock adjustment is unconfirmed."
                           },
                           "failure": {
                             "$ref": "#/components/schemas/PptpFailure"
@@ -31917,6 +31940,22 @@
                       ],
                       "description": "Status time on the VPS in Unix seconds."
                     },
+                    "ntp_synchronized": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "VPS clock synchronization. Null if unavailable or stale."
+                    },
+                    "firewall": {
+                      "type": "object",
+                      "properties": {
+                        "ntp": {
+                          "type": "string",
+                          "description": "Host input rule for 10.243.84.1 UDP 123 through PPTP only."
+                        }
+                      }
+                    },
                     "device_status": {
                       "type": "object",
                       "description": "Last session and refusal by device ID since listener startup.",
@@ -31925,6 +31964,13 @@
                         "properties": {
                           "session": {
                             "$ref": "#/components/schemas/PptpSession"
+                          },
+                          "last_ntp_at": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "Last valid client request in Unix seconds. Device clock adjustment is unconfirmed."
                           },
                           "failure": {
                             "$ref": "#/components/schemas/PptpFailure"
@@ -39515,6 +39561,10 @@
               128
             ],
             "description": "MPPE from the device to the server."
+          },
+          "ntp_listening": {
+            "type": "boolean",
+            "description": "A UDP time socket is open on this tunnel."
           }
         },
         "required": [

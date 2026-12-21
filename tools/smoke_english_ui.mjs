@@ -252,8 +252,10 @@ try {
       assert.match(document.querySelector('#pptp-accounts').textContent, /Waiting for an accepted RADMIN registration/);
       pptp.peers = [{device_id: pptpDevice, username: pptpSerial, address: '10.243.84.10', connected: true}];
       pptp.observed_at = 1767225665;
+      pptp.ntp_synchronized = true;
+      pptp.firewall.ntp = 'present';
       pptp.device_status = {[pptpDevice]: {
-        session: {connected_at: 1767225600, disconnected_at: null, tx_bits: 128, rx_bits: 40, peer_ip: '192.0.2.3'},
+        session: {connected_at: 1767225600, disconnected_at: null, tx_bits: 128, rx_bits: 40, peer_ip: '192.0.2.3', ntp_listening: true},
         failure: {observed_at: 1767225555, reason: 'password_mismatch', peer_ip: '192.0.2.3'},
       }};
       pptp.unmatched_failure = {observed_at: 1767225566, reason: 'unknown_login', peer_ip: '192.0.2.3'};
@@ -265,15 +267,23 @@ try {
       assert.match(card(), /Connected at01\/01, 03:00:00/);
       assert.match(card(), /MPPE · TX 128-bit \/ RX 40-bit/);
       assert.match(card(), /MS-CHAPv2/);
+      assert.equal(document.querySelector('#pptp-clock').textContent, 'Synchronized');
+      assert.equal(document.querySelector('#pptp-firewall-ntp').textContent, 'Rule present');
+      assert.match(card(), /Last NTP request—/);
       assert.match(card(), /00:01:05/);
       assert.match(card(), /Password check failed/);
       assert.doesNotMatch(card(), /Unknown PPTP username/);
       assert.match(document.querySelector('#pptp-unmatched').textContent, /Unknown PPTP username/);
+      pptp.ntp_synchronized = false;
+      pptp.device_status[pptpDevice].last_ntp_at = 1767225659;
+      await waitFor(() => card().includes('03:00:59'), 'Last NTP request on an active tunnel');
+      assert.match(document.querySelector('#pptp-clock').textContent, /NTP paused/);
       pptp.peers[0].connected = false;
       pptp.device_status[pptpDevice].session.disconnected_at = 1767225665;
       pptp.device_status[pptpDevice].failure.reason = 'login_case';
       await waitFor(() => card().includes('Disconnected at'), 'PPTP disconnect in the same card');
       assert.match(card(), /Offline/);
+      assert.match(card(), /Last NTP request01\/01, 03:00:59/);
       assert.match(card(), /different capitalization/);
       assert.equal(document.querySelector('[data-pptp-since]'), null);
       assert.equal(document.querySelector('#content input[type=password]'), null);

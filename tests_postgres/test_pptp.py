@@ -169,7 +169,8 @@ class PptpTests(PostgresCase):
         self.assertIsNone(accounts[self.gateway])
 
     def test_firewall_apply_requires_admin_and_records_the_action(self):
-        firewall = {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'missing', 'source_guard': 'missing'}
+        firewall = {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'missing', 'source_guard': 'missing',
+                    'ntp': 'present'}
         current = {'status': 200, 'data': {
             'available': True, 'active': True, 'enabled': True, 'peers': [],
             'server': '192.0.2.10', 'sim_server': '10.243.84.1',
@@ -196,14 +197,15 @@ class PptpTests(PostgresCase):
 
     def test_only_admins_see_device_session_and_refusal_fields(self):
         session = {'connected_at': 900, 'disconnected_at': None, 'peer_ip': '192.0.2.9',
-                   'tx_bits': 128, 'rx_bits': 40}
+                   'tx_bits': 128, 'rx_bits': 40, 'ntp_listening': True}
         failure = {'reason': 'password_mismatch', 'observed_at': 999, 'peer_ip': '192.0.2.9'}
         current = pptp_api.decode_reply({'status': 200, 'data': {
             'available': True, 'active': True, 'enabled': True, 'observed_at': 1000,
             'server': '192.0.2.10', 'sim_server': '10.243.84.1',
             'peers': [{'device_id': self.device, 'username': BANK_SERIAL, 'address': '10.243.84.10',
                        'connected': True, 'password': PASSWORD}],
-            'device_status': {self.device: {'session': {**session, 'nt_hash': PASSWORD},
+            'ntp_synchronized': True,
+            'device_status': {self.device: {'session': {**session, 'nt_hash': PASSWORD}, 'last_ntp_at': 930,
                                             'failure': {**failure, 'private': PASSWORD}},
                               'removed': {'failure': failure}},
             'unmatched_failure': {**failure, 'reason': 'unknown_login', 'username': PASSWORD},
@@ -218,8 +220,9 @@ class PptpTests(PostgresCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotIn(PASSWORD, response.text)
                 self.assertEqual(response.json()['observed_at'], 1000)
+                self.assertIs(response.json()['ntp_synchronized'], True)
                 self.assertEqual(response.json()['device_status'],
-                                 {self.device: {'session': session, 'failure': failure}})
+                                 {self.device: {'session': session, 'failure': failure, 'last_ntp_at': 930}})
                 self.assertEqual(response.json()['unmatched_failure'], {**failure, 'reason': 'unknown_login'})
 
     def test_live_status_and_device_sim_settings_hide_secrets(self):
@@ -455,7 +458,7 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
              'addr_info': [{'local': host['LOCAL'], 'address': '10.243.84.10'}]},
         ]
         current = {'active': True, 'firewall': {'backend': 'nftables', 'tcp_1723': 'present',
-                                                'gre': 'present', 'source_guard': 'present'}}
+                                                'gre': 'present', 'source_guard': 'present', 'ntp': 'present'}}
         with TemporaryDirectory() as temporary, patch.dict(namespace, {
             'STATE': Path(temporary), 'service_active': lambda: True, 'addresses': lambda: links,
             'status': lambda *_: current,
@@ -484,6 +487,13 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 self.assertIn('elements = { 6 . 10.243.84.10 }', ruleset)
                 self.assertNotIn('10.243.84.11', ruleset)
                 self.assertNotIn('8 . 10.243.84.10', ruleset)
+                self.assertIn('iif . ip saddr @peers ip daddr 10.243.84.1 udp dport 123 counter accept', ruleset)
+                self.assertIn('ip daddr 10.243.84.1 udp dport 123 counter drop', ruleset)
+                self.assertNotIn('udp dport 123 dnat', ruleset)
+                current['firewall']['ntp'] = 'missing'
+                with self.assertRaises(host['RequestError']):
+                    host['apply_firewall'](state, '192.0.2.10')
+                current['firewall']['ntp'] = 'present'
 
                 current['firewall']['gre'] = 'missing'
                 with self.assertRaises(host['RequestError']) as unverified:
@@ -492,6 +502,23 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
                 current['firewall'].update(gre='present', source_guard='missing')
                 with self.assertRaisesRegex(host['RequestError'], 'tunnel source guard could not be verified'):
                     host['apply_firewall'](state, '192.0.2.10')
+
+    def test_clock_sample_is_read_only_and_expires(self):
+        host = self.load_host()
+        with patch.dict(host['clock_status'].__globals__, time=lambda: 1000), patch.object(subprocess, 'run') as command:
+            self.assertIsNone(host['clock_status']())
+            for answer, expected in (('yes\n', True), ('no\n', False), ('', None)):
+                command.return_value.stdout = answer
+                host['sample_clock']()
+                self.assertEqual(command.call_args.args[0], ('/usr/bin/timedatectl', 'show', '-p', 'NTPSynchronized', '--value'))
+                self.assertIs(host['clock_status'](), expected)
+            command.return_value.stdout = 'yes'
+            host['sample_clock']()
+            with patch.dict(host['clock_status'].__globals__, time=lambda: 1091):
+                self.assertIsNone(host['clock_status']())
+            command.side_effect = OSError()
+            host['sample_clock']()
+            self.assertIsNone(host['clock_status']())
 
     def test_session_snapshot_is_scoped_validated_and_only_used_while_running(self):
         host = self.load_host()
@@ -517,6 +544,13 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             self.assertEqual(result['device_status'], {'bank': {'session': session, 'failure': None}})
             self.assertEqual(result['unmatched_failure'], failure)
             self.assertNotIn(PASSWORD, json.dumps(result))
+            for value in (True, '123', -1, 999):
+                snapshot['devices']['bank']['last_ntp_at'] = value
+                snapshot['devices']['bank']['session']['ntp_listening'] = True
+                path.write_text(json.dumps(snapshot))
+                device = host['session_details'](state)[0]['bank']
+                self.assertIs(device['session']['ntp_listening'], True)
+                self.assertEqual(device.get('last_ntp_at'), 999 if value == 999 else None)
             unit['ActiveState'] = 'inactive'
             self.assertEqual(host['status'](state, '192.0.2.10')['device_status'], {})
             for invalid in ({'rx_bits': 64}, {'peer_ip': 'invalid'}, {'connected_at': True}, {'disconnected_at': 1}):

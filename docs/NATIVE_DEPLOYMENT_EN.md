@@ -98,7 +98,7 @@ The optional Device VPN uses the OpenGoIP PPTP server for the legacy clients in 
 5. When PPTP and Remote SIM are listening, select the device in **SIM Server over VPN**. Enter the displayed private server address, firmware base port, SIM ID and transport in the device's **SIM Server** settings. For a GoIP gateway, set the displayed ID format. Use **Device setup** to view the Remote SIM password and RC4 key. For TCP without RC4, use base port 56012. For TCP with RC4, the firmware still takes 56012 and connects on 56212. For UDP, the base port is 56011 and the RC4 listener uses 56211.
 6. Check **Device connections** for an accepted Remote SIM registration from the assigned device tunnel IP. Keep the same binding and check the ATR, APDU exchange, and cellular registration. Use the same private server address for SMS Server, RADMIN, or the Auto-provision URL host to carry those connections through the VPN.
 
-OpenGoIP uses `10.243.84.0/24` with `10.243.84.1` on the VPS. The listener stops on startup if this subnet overlaps an existing VPS route. The firewall permits connections from the tunnel to Remote SIM on TCP 56012 and 56212 and UDP 56011 and 56211, SMS Server on UDP 44444, RADMIN on TCP 1920, and Auto-provision on TCP 3977. It drops tunnel forwarding, client-to-client traffic, and access to the portal and other VPS ports.
+OpenGoIP uses `10.243.84.0/24` with `10.243.84.1` on the VPS. The listener stops on startup if this subnet overlaps an existing VPS route. The firewall permits connections from the tunnel to Remote SIM on TCP 56012 and 56212 and UDP 56011 and 56211, SMS Server on UDP 44444, RADMIN on TCP 1920, Auto-provision on TCP 3977 and [NTP on UDP 123](#set-the-time-on-pptp-devices). It drops tunnel forwarding, client-to-client traffic, and access to the portal and other VPS ports.
 
 Some GoIP firmware uses `pppmon` to check the tunnel. OpenGoIP permits ICMP Echo Request (type 8, code 0) to `10.243.84.1` only from a device on its assigned tunnel interface and IPv4 address. The maximum IPv4 packet size for this check is 256 bytes. Each device can send two requests per second with a burst of six. Linux sends the replies. The service does not change the system ICMP settings or other firewall policies.
 
@@ -137,6 +137,18 @@ A valid login can replace the active session for the same account. The new tunne
 If the listener is enabled and offline, check the startup message in **Device VPN** and select **Start** after you correct the cause. The installer prints the PPTP state and the Remote SIM endpoints when both services are ready. The installation can complete with a PPTP startup error so the portal remains available. Check `journalctl -u opengoip-pptp.service -b --no-pager -n 60` for the daemon and host firewall messages.
 
 On an upgrade from `7b3b87f2`, the native installer replaces its earlier tagged nftables entry. Check for legacy permanent permissions for TCP 1723 and GRE in UFW or firewalld before relying on the PPTP switch to close ingress. Those rules have the same form as administrator rules.
+
+## Set the time on PPTP devices
+
+The native PPTP service includes a time server for GoIP gateways and SIM Banks. The first upgrade that adds NTP restarts PPTP. Allow time for the devices to reconnect. OpenGoIP keeps the clock synchronization service that is already on the VPS.
+
+1. In **Platform → Device VPN**, check that **VPS clock** shows **Synchronized** and the device card shows **Online**.
+2. On the device, open **Configurations → Preferences** and set **Time Server** to `10.243.84.1`. Save the setting. The numeric address works without DNS. The device uses its own time zone to display the time and run scheduled operations.
+3. Check **Last NTP request** on the device card. The portal shows the time in Moscow time (UTC+3). A dash means that the listener has no request time for this device. The time remains available after the tunnel reconnects. A PPTP service restart clears it. Check the clock on the device to confirm that it applied the time.
+
+The server accepts basic 48-byte NTP client requests on UDP 123 from the assigned address on each authenticated tunnel. The installer and the firewall timer manage the rules. Keep UDP 123 closed in the provider firewall. Devices that connect directly without PPTP need a time server that they can reach on their network.
+
+If the portal shows **NTP paused**, check `timedatectl show -p NTPSynchronized --value` and `systemctl status opengoip-pptp-sync.timer` on the VPS. The controller checks the clock approximately every 15 seconds. OpenGoIP records valid requests while the clock status is unknown, older than 90 seconds or out of sync. It resumes replies after the next positive check. If a card shows **NTP unavailable on this tunnel**, check `journalctl -u opengoip-pptp.service -b` and `ss -lun 'sport = :123'` for a socket conflict.
 
 ## Add equipment and check its connection
 

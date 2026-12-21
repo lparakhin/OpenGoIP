@@ -75,10 +75,18 @@ def tunnel_rules(objects, address):
     # A full nftables reload can remove the destination translation even when
     # firewalld still lists the listener ports. Only authenticated peers use it.
     pending = {(chain, proto) for chain in ('prerouting', 'input') for proto in DEVICE}
+    ntp = [match('ip', 'daddr', '10.243.84.1'), match('udp', 'dport', 123)]
+    pair = {'concat': [{'meta': {'key': 'iif'}}, {'payload': {'protocol': 'ip', 'field': 'saddr'}}]}
+    peer = {'match': {'op': '==', 'left': pair, 'right': '@peers'}}
+    ntp_rules = [[peer, *ntp, {'accept': None}], [*ntp, {'drop': None}]]
     for (family, table, chain), rule in paths(objects):
         if family != 'inet' or table != TUNNEL or chain not in ('prerouting', 'input'):
             continue
         expr = rule['expr']
+        if chain == 'input' and ntp_rules:
+            if [entry for entry in expr if 'counter' not in entry] != ntp_rules.pop(0):
+                return False
+            continue
         if not any(item.get('match', {}).get('right') == '@peers' for item in expr):
             continue
         if chain == 'prerouting':
@@ -89,7 +97,7 @@ def tunnel_rules(objects, address):
         for proto, ports in DEVICE.items():
             if match(proto, 'dport', {'set': ports}) in expr:
                 pending.discard((chain, proto))
-    return not pending
+    return not pending and not ntp_rules
 
 
 def inspect(address):
@@ -97,7 +105,7 @@ def inspect(address):
     objects = json.loads(command('nft', '-j', 'list', 'ruleset').stdout)['nftables']
     native = (status['source_guard'] == 'present' and firewall_ports(status['backend'], objects, address))
     active = command('systemctl', 'is-active', '--quiet', 'opengoip-pptp.service', check=False).returncode == 0
-    vpn = not active or (all(status[key] in ('present', 'not_required') for key in ('tcp_1723', 'gre'))
+    vpn = not active or (all(status.get(key) in ('present', 'not_required') for key in ('tcp_1723', 'gre', 'ntp'))
                          and tunnel_rules(objects, address))
     return native, vpn
 

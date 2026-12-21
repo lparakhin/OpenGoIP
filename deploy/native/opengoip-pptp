@@ -259,6 +259,27 @@ def recent_replacements():
     return sorted(result, key=lambda alert: alert['observed_at'], reverse=True)
 
 
+def sample_clock():
+    # Keep D-Bus and clock management out of the network listener.
+    try:
+        result = command('/usr/bin/timedatectl', 'show', '-p', 'NTPSynchronized', '--value', timeout=2)
+        synced = {'yes': True, 'no': False}.get(result.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        synced = None
+    try:
+        write_file(RUNTIME / 'clock.json', json.dumps({'observed_at': int(time()), 'synchronized': synced}), 0o640)
+    except OSError:
+        print('Could not update the PPTP clock status.', file=sys.stderr)
+
+
+def clock_status():
+    sample = read_status_file(RUNTIME / 'clock.json', 1024)
+    if (isinstance(sample, dict) and type(sample.get('observed_at')) is int
+            and 0 <= int(time()) - sample['observed_at'] <= 90 and type(sample.get('synchronized')) is bool):
+        return sample['synchronized']
+    return None
+
+
 def session_event(event, failure=False):
     # Treat files from the unprivileged listener as untrusted input.
     if not isinstance(event, dict) or not isinstance(event.get('peer_ip'), str):
@@ -281,7 +302,10 @@ def session_event(event, failure=False):
         return None
     if not all(type(bits) is int and bits in (40, 128) for bits in (tx, rx)):
         return None
-    return {'peer_ip': source, 'connected_at': stamp, 'disconnected_at': end, 'tx_bits': tx, 'rx_bits': rx}
+    session = {'peer_ip': source, 'connected_at': stamp, 'disconnected_at': end, 'tx_bits': tx, 'rx_bits': rx}
+    if type(event.get('ntp_listening')) is bool:
+        session['ntp_listening'] = event['ntp_listening'] and end is None
+    return session
 
 
 def session_details(state):
@@ -297,6 +321,9 @@ def session_details(state):
         failure = session_event(record.get('failure'), failure=True)
         if session or failure:
             details[ident] = {'session': session, 'failure': failure}
+            last_ntp = record.get('last_ntp_at')
+            if session and type(last_ntp) is int and 0 < last_ntp <= 253402300799:
+                details[ident]['last_ntp_at'] = last_ntp
     return details, session_event(snapshot.get('unmatched'), failure=True)
 
 
@@ -322,6 +349,7 @@ def status(state, public, firewall_timeout=2):
         'firewall': firewall_status(firewall_timeout),
         'session_replacements': recent_replacements() if active else [],
         'device_status': details, 'unmatched_failure': unmatched, 'observed_at': int(time()),
+        'ntp_synchronized': clock_status() if active else None,
         'peers': [
             {'device_id': ident, 'username': peer['username'], 'address': peer['address'],
              'connected': None if connected is None else peer['address'] in connected}
@@ -454,7 +482,7 @@ def apply_firewall(state, public):
     current = status(state, public, 10)
     if not current['active']:
         raise RequestError(409, 'PPTP stopped while the firewall rules were being applied.')
-    if any(current['firewall'][key] not in ('present', 'not_required') for key in ('tcp_1723', 'gre')):
+    if any(current['firewall'].get(key) not in ('present', 'not_required') for key in ('tcp_1723', 'gre', 'ntp')):
         raise RequestError(503, 'PPTP ingress rules could not be verified.')
     if current['firewall'].get('source_guard') != 'present':
         raise RequestError(503, 'The tunnel source guard could not be verified.')
@@ -477,6 +505,8 @@ def control(public):
             state = read_state()
             updated = desired_state(state, request)
             action = request['action']
+            if updated['enabled'] and action in ('sync', 'enable'):
+                sample_clock()
             if action == 'apply_firewall':
                 value = apply_firewall(state, public)
             elif action == 'sync' and updated == state:
@@ -526,6 +556,8 @@ table inet {TABLE} {{
     }}
     chain input {{
         type filter hook input priority filter - 10; policy accept;
+        iif . ip saddr @peers ip daddr {LOCAL} udp dport 123 counter accept
+        ip daddr {LOCAL} udp dport 123 counter drop
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} tcp dport {{ 1920, 3977, 56012, 56212 }} accept
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 44444, 56011, 56211 }} accept
         # GoIP pppmon checks its PPP peer with 192-byte ICMP echo requests.
@@ -546,6 +578,8 @@ def prepare(public):
     (STATE / 'startup-error').unlink(missing_ok=True)
     if not TUN_DEVICE.is_char_device():
         fail_startup('tun_missing')
+    if clock_status() is None:
+        sample_clock()
     try:
         routes = json.loads(command('/usr/sbin/ip', '-j', '-4', 'route', 'show', 'table', 'all').stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -583,6 +617,9 @@ def report(public, section):
         return
     if section != 'sim' or not current['active']:
         return
+    print(f"Time Server for PPTP devices: {LOCAL} (UDP 123, VPN only)")
+    if current['ntp_synchronized'] is not True:
+        print('NTP replies are paused. Check the VPS clock in Device VPN.', file=sys.stderr)
     sim = current['sim_listener']
     if sim['error']:
         print(sim['error'], file=sys.stderr, flush=True)
