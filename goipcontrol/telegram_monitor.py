@@ -18,6 +18,10 @@ CHECK_SECONDS = 10
 GOIP_OFFLINE_SECONDS = 120
 GSM_OFFLINE_SECONDS = 180
 BANK_OFFLINE_SECONDS = 30
+GATEWAY_ALERTS = ('GATEWAY OFFLINE', 'GATEWAY RECOVERED')
+CHANNEL_ALERTS = ('CHANNEL OFFLINE', 'CHANNEL RECOVERED')
+GSM_ALERTS = ('GSM REGISTRATION LOST', 'GSM REGISTRATION RESTORED')
+BANK_ALERTS = ('OFFLINE', 'RECOVERED')
 COMMAND = re.compile(r'/(status|monitor|slot|line|help|start)(?:@([A-Za-z0-9_]{5,32}))?(?: (all|[A-Za-z0-9_.:-]{1,80}))?')
 HELP = ('OpenGoIP · Read-only monitor\n/status — SIM banks and GoIP gateways\n'
         '/status all — all slots and lines\n/slot ID — one SIM slot\n/line ID — one GoIP channel')
@@ -38,22 +42,24 @@ def enqueue_report(db, settings, channel, kind, text, now, source):
 
 def observations(devices):
     for d in devices:
-        kind = 'GoIP' if d['kind'] == 'gateway' else 'SIM Bank'
-        delay = GOIP_OFFLINE_SECONDS if d['kind'] == 'gateway' else BANK_OFFLINE_SECONDS
+        gateway = d['kind'] == 'gateway'
+        kind = 'GoIP' if gateway else 'SIM Bank'
+        delay = GOIP_OFFLINE_SECONDS if gateway else BANK_OFFLINE_SECONDS
         parent = 'device:' + d['id']
         name = f"{kind} {d['wire']} · {fleet.field(d['name'])}"
-        yield parent, None, name, d['state'], delay
+        yield parent, None, name, d['state'], delay, GATEWAY_ALERTS if gateway else BANK_ALERTS
         for port in d['ports']:
             if 'card' in port:
-                yield 'slot:' + port['id'], parent, name + ' · SIM Slot ' + port['wire'], port['card'], delay
+                yield 'slot:' + port['id'], parent, name + ' · SIM Slot ' + port['wire'], port['card'], delay, BANK_ALERTS
                 continue
             label = name + ' · Channel ' + fleet.field(port['wire'])
-            yield 'line:' + port['id'], parent, label, port['login'], delay
+            yield 'line:' + port['id'], parent, label, port['login'], delay, CHANNEL_ALERTS
             if port['sim_id']:
                 state = 'ONLINE' if port['confirmed'] and port['gsm'] == 'registered' else (
                     'OFFLINE' if port['confirmed'] and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
                 yield ('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
-                       label + ' · SIM ' + fleet.field(port['slot']) + ' · GSM', state, GSM_OFFLINE_SECONDS)
+                       label + ' · SIM ' + fleet.field(port['slot']) + ' · Gateway online',
+                       state, GSM_OFFLINE_SECONDS, GSM_ALERTS)
 
 
 def transitions(previous, devices, now, next_check=None):
@@ -63,7 +69,7 @@ def transitions(previous, devices, now, next_check=None):
     # but restart pending timers if more than three check intervals passed.
     missed = next_check is not None and now - next_check > timedelta(seconds=2 * CHECK_SECONDS)
     states, blocked, alerts = {}, set(), []
-    for key, parent, label, current, delay in observations(devices):
+    for key, parent, label, current, delay, (loss, recovery) in observations(devices):
         before = previous.get(key)
         if current == 'DISABLED':
             blocked.add(key)
@@ -86,9 +92,9 @@ def transitions(previous, devices, now, next_check=None):
         item = states[key] = {'state': current}
         if current == 'OFFLINE':
             incident = item['incident'] = uid()[:10]
-            alerts.append(f'OFFLINE · {label} · #{incident}')
+            alerts.append(f'{loss} · {label} · #{incident}')
         elif before.get('incident'):
-            alerts.append(f"RECOVERED · {label} · #{before['incident']}")
+            alerts.append(f"{recovery} · {label} · #{before['incident']}")
     return states, alerts
 
 

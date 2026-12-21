@@ -1168,7 +1168,7 @@ try {
   assert.equal(await page.getByText(/fixture-path|GOIP_INTEGRATION_SECRET_BROWSER_FIXTURE/).count(),0);
   await capture('integrations');
   await page.getByRole('button',{name:'Forward SMS to Telegram'}).click();
-  await connectionForm.getByText(/3 minutes without GSM registration.+2 minutes without a GoIP gateway or channel.+30 seconds without a SIM Bank or slot.+first confirmed online status/).waitFor();
+  await connectionForm.getByText(/3 minutes without GSM registration on an online channel.+2 minutes without a GoIP gateway or channel.+30 seconds without a SIM Bank or slot.+first confirmed online status for each service/).waitFor();
   await connectionForm.getByText(/one alert per incoming GoIP or VoWiFi call/).waitFor();
   assert.ok(await connectionForm.getByLabel('Include SIM and network details in MT SMS and call alerts').isChecked());
   const botToken=connectionForm.getByLabel('Bot token',{exact:true});

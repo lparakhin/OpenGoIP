@@ -709,7 +709,8 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.worker.tick())
         post = json.loads(self.bot.call_args.args[2])
         self.assertEqual(post['message_thread_id'], 13)
-        for field in ('Line ID: line1', 'GSM Status: ONLINE', '250/02', '250/01', '490154203237518',
+        for field in ('Line ID: line1', 'Gateway: ONLINE · Channel: ONLINE', 'GSM registration: REGISTERED',
+                      '250/02', '250/01', '490154203237518',
                       '250010123456789', '8912345678901234567', 'Signal (CSQ): 17', '01B3'):
             self.assertIn(field, post['text'])
         self.poll_updates(*batch)
@@ -727,7 +728,7 @@ class ForwardingTests(PostgresCase):
         text = json.loads(self.bot.call_args.args[2])['text']
         for field in ('SIM Bank List', 'Bank Name: SMB', 'GoIP List', 'GoIP Name: West', '/line line1', '/slot '):
             self.assertIn(field, text)
-        self.assertIn('/line line1 · ONLINE · GSM ONLINE · ICCID: 8912345678901234567 · IMSI: 250010123456789', text)
+        self.assertIn('/line line1 · Channel ONLINE · GSM REGISTERED · ICCID: 8912345678901234567 · IMSI: 250010123456789', text)
         self.poll_updates(msg, dict(msg, text='/status all'))
         self.write('integrations/' + channel['id'], {'expected_revision': 1, 'enabled': False}, 'PATCH')
         self.assertFalse(self.worker.tick())
@@ -801,10 +802,10 @@ class ForwardingTests(PostgresCase):
         telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
         self.assertTrue(self.worker.tick())
         offline = json.loads(self.bot.call_args.args[2])['text'].splitlines()[1]
-        self.assertIn('OFFLINE · GoIP', offline)
-        self.assertIn('Channel line1 · SIM Bench · GSM', offline)
+        self.assertTrue(offline.startswith('GSM REGISTRATION LOST · GoIP'))
+        self.assertIn('Channel line1 · SIM Bench · Gateway online', offline)
         self.bot.reset_mock()
-        return now, offline.replace('OFFLINE', 'RECOVERED')
+        return now, offline.replace('REGISTRATION LOST', 'REGISTRATION RESTORED')
 
     def test_confirmed_gsm_recovery_precedes_sms_and_invalidates_concurrent_sample(self):
         now, recovery = self.open_gsm_incident()
@@ -892,13 +893,41 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.worker.tick(now + timedelta(seconds=12)))
         self.assertFalse(self.worker.tick(now + timedelta(seconds=13)))
         first, other_chat, retry, sms = [json.loads(c.args[2]) for c in self.bot.call_args_list]
-        self.assertIn('RECOVERED · GoIP', first['text'])
+        self.assertIn('CHANNEL RECOVERED · GoIP', first['text'])
         self.assertIn('Channel line1 · #first', first['text'])
         self.assertEqual(first, retry)
         self.assertEqual(str(other_chat['chat_id']), '456')
         self.assertIn('Incoming SMS', other_chat['text'])
         self.assertIn('Incoming SMS', sms['text'])
         self.assertEqual(sms['chat_id'], first['chat_id'])
+
+    def test_gateway_outage_and_return_without_gsm_registration(self):
+        self.create(offline_alerts=True, confirm_monitor=True)
+        self.register_sim()
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+        for seconds in range(0, 191, 10):
+            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=190)))
+        _, outage = json.loads(self.bot.call_args.args[2])['text'].splitlines()
+        self.assertTrue(outage.startswith('GATEWAY OFFLINE · GoIP '))
+        self.assertNotIn('GSM', outage)
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=190)))
+        self.report_gsm(13, 'LOGOUT')
+        back = now + timedelta(seconds=200)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET last_seen=? WHERE protocol='sms' AND line=1", (back,))
+            summary = telegram_monitor.fleet.status(db, back, 'status')
+            detail = telegram_monitor.fleet.status(db, back, 'line line1')
+        self.assertIn('Gateway ONLINE', summary)
+        self.assertIn('/line line1 · Channel ONLINE · GSM NOT REGISTERED', summary)
+        self.assertIn('Gateway: ONLINE · Channel: ONLINE', detail)
+        self.assertIn('GSM registration: NOT REGISTERED', detail)
+        telegram_monitor.check_availability(self.settings, back)
+        self.assertTrue(self.worker.tick(back))
+        _, recovery = json.loads(self.bot.call_args.args[2])['text'].splitlines()
+        self.assertEqual(recovery, outage.replace('OFFLINE', 'RECOVERED'))
+        self.assertFalse(self.worker.tick(back))
 
     def test_debounced_alert_and_recovery(self):
         self.create(offline_alerts=True, confirm_monitor=True)
@@ -918,7 +947,7 @@ class ForwardingTests(PostgresCase):
             db.execute("UPDATE gateway_credentials SET last_seen=?", (now + timedelta(seconds=200),))
         for seconds in (200, 210):
             telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
-        for state in ('OFFLINE', 'RECOVERED'):
+        for state in ('CHANNEL OFFLINE', 'CHANNEL RECOVERED'):
             self.assertTrue(self.worker.tick(now + timedelta(seconds=210)))
             text = json.loads(self.bot.call_args.args[2])['text']
             self.assertIn(state, text)

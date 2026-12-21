@@ -3,6 +3,9 @@
 ## Accept SIP registration and calls from GoIP lines
 
 INV-01, G1-01, SEC-04 and UI-02. The [SIP core](../goipcore/voice/) and the [registrar](../goipcontrol/sip_registrar.py) accept REGISTER with MD5 digest and log each INVITE from a GoIP line. The server replies `486 Busy Here` until media handling exists. [Schema 87](../goipcontrol/migrations/087_sip_registrar.sql) adds SIP line credentials, registered contacts and the SIP call list. The listener is off until `GOIP_SIP_PORT` is set. See the [procedure](NATIVE_DEPLOYMENT_EN.md#accept-sip-from-goip-lines) and the [stage report](stage_reports/15_RESULT_EN.md#accept-sip-registration-and-calls-from-goip-lines). A lab gateway test remains open.
+## Separate GSM registration from gateway and channel alerts
+
+ALERT-01 to ALERT-03, FWD-01 and TG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) identifies the affected service in each GoIP alert and recovery. The [status commands](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show gateway availability, channel availability and GSM registration separately. The [stage report](stage_reports/15_RESULT_EN.md#separate-gsm-registration-from-gateway-and-channel-alerts) records the unchanged timers, simulated incidents and verification results. Live checks remain open.
 
 ## Retry IKE_SA_INIT on a single ePDG address
 
