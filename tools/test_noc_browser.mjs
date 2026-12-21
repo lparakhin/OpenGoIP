@@ -230,11 +230,14 @@ try {
   const freeCardId=await wifiCard.getAttribute('value');
   await wifiAssignment.locator('[name="sim_id"]').selectOption(freeCardId);
   await wifiAssignment.locator('[name="line_id"]').selectOption({label:'Fixture gateway · line 3'});
+  const equipmentInput=wifiAssignment.locator('[name="equipment_identity"]');
+  await equipmentInput.waitFor({state:'hidden'});
   assert.equal(await wifiAssignment.locator('[name="sim_id"]').inputValue(),freeCardId);
   assert.ok(await wifiAssignment.getByRole('button',{name:'Create job'}).isEnabled());
   await wifiAssignment.locator('[name="line_id"]').selectOption({label:'VoWiFi line'});
   assert.equal(await wifiAssignment.locator('[name="sim_id"]').inputValue(),freeCardId);
   await capture('assign-vowifi');
+  await equipmentInput.fill('1234567890123456');
   await wifiAssignment.getByRole('button',{name:'Assign and register'}).click();
   await page.locator('#wifi-bindings').getByText('VoWiFi line 1',{exact:true}).waitFor();
   await capture('sim-bindings-vowifi');
@@ -254,6 +257,24 @@ try {
   await page.getByRole('button',{name:'Open',exact:true}).click();
   const wifiDetail=page.locator('.ims-line');
   await wifiDetail.getByText('IMS worker',{exact:true}).waitFor();
+  await wifiDetail.getByText('IMEISV saved',{exact:true}).waitFor();
+  assert.ok(!(await wifiDetail.textContent()).includes('1234567890123456'));
+  await wifiDetail.getByRole('button',{name:'Settings',exact:true}).click();
+  const equipmentForm=page.locator('#wifi-form');
+  const equipmentNumber=equipmentForm.locator('[name="equipment_identity"]');
+  assert.equal(await equipmentNumber.inputValue(),'');
+  await equipmentNumber.fill('123');
+  assert.equal(await equipmentNumber.evaluate(input=>input.checkValidity()),false);
+  await equipmentNumber.fill('123456789012345');
+  await capture('vowifi-equipment');
+  await page.setViewportSize({width:390,height:740});
+  await capture('vowifi-equipment-mobile');
+  assert.ok(await equipmentForm.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  await page.setViewportSize({width:1366,height:768});
+  await equipmentForm.getByRole('button',{name:'Save settings'}).click();
+  await equipmentForm.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Open',exact:true}).click();
+  await wifiDetail.getByText('IMEI saved',{exact:true}).waitFor();
   await wifiDetail.getByText(/Waiting for/).first().waitFor();
   const detailPath='**/api/v1/vowifi-lines/*/details';
   await page.route(detailPath,async route=>{
@@ -296,6 +317,8 @@ try {
   await page.unroute(detailPath);
   const restartForm=page.locator('#wifi-form');
   await restartForm.getByRole('button',{name:'Restart VoWiFi line'}).waitFor();
+  await restartForm.getByLabel('Remove saved IMEI',{exact:true}).check();
+  assert.ok(await restartForm.locator('[name="equipment_identity"]').isDisabled());
   await restartForm.getByRole('button',{name:'Cancel'}).click();
   await page.route('**/api/v1/vowifi-lines/*/log',route=>route.fulfill({
     json:{state:'waiting',first:0,last:0,total:0,items:[]}}),{times:1});

@@ -12,7 +12,7 @@ from goipcontrol.database import Connection, migrate
 from goipcontrol.device_connections import prune, prune_ims_history
 from goipcontrol.network_store import identity_stamp
 from goipcontrol.remote_sim_listener import Admitted, register
-from goipcontrol.vowifi import bank_reconnected, log_snapshot, log_text, registration_card, seed_recovery
+from goipcontrol.vowifi import bank_reconnected, load_equipment, log_snapshot, log_text, registration_card, seed_recovery
 from goipcontrol.vowifi_cards import CardChannel, Interrupted, SoftwareCard
 from goipcontrol.vowifi_services import Store
 from goipcore.ims.sms import Report, parse as parse_sms
@@ -31,6 +31,17 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_93_existing_line_has_no_equipment_identity(self):
+        migrate(self.settings, target=93)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state) VALUES('old','Line','reserved','failed')")
+        migrate(self.settings)
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT state,equipment_ciphertext FROM vowifi_lines').fetchone(),
+                             dict(state='failed', equipment_ciphertext=None))
+
     def test_from_92_has_no_pending_atr_for_old_failures(self):
         migrate(self.settings, target=92)
         with Connection(self.settings) as db:
@@ -234,7 +245,8 @@ class Upgrade(PostgresCase):
 class Lines(SimFixture):
     def setUp(self):
         super().setUp()
-        self.settings = self.settings.model_copy(update={'softsim_wrapping_key': soft.WRAPPING})
+        self.settings = self.settings.model_copy(update={'softsim_wrapping_key': soft.WRAPPING,
+                                                         'gateway_wrapping_key': soft.WRAPPING})
         self.app = create_app(self.settings)
         self.http = self.client()
         self.addCleanup(self.http.close)
@@ -1915,7 +1927,7 @@ class Lines(SimFixture):
         self.assertTrue(second.closed)
         self.assertEqual(second.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
 
-    def third_profile_peers(self):
+    def third_profile_peers(self, *, reject_both=False):
         networks = [Network(self, group=14, variant=v, early_auth=False) for v in ike.AUTO[:3]]
 
         def first_reply(network, items):
@@ -1928,8 +1940,12 @@ class Lines(SimFixture):
             return request
 
         # Protocol ID 1, no SPI or data. The second response had an empty protected chain.
-        networks[0].request = first_reply(networks[0], [(ike.NOTIFY, b'\x01\0\0\7')])
-        networks[1].request = first_reply(networks[1], [])
+        if reject_both:
+            for peer in networks[:2]:
+                peer.request = first_reply(peer, [(ike.NOTIFY, b'\x01\0\0\x18')])
+        else:
+            networks[0].request = first_reply(networks[0], [(ike.NOTIFY, b'\x01\0\0\7')])
+            networks[1].request = first_reply(networks[1], [])
         return networks
 
     def test_step18_third_profile_completes_mutual_auth_before_sip(self):
@@ -2161,7 +2177,7 @@ class Lines(SimFixture):
         self.assertEqual(access.call_count, 1)
         self.assertEqual(self.page()['items'][0]['state'], 'failed')
 
-    def test_device_identity_request_stops_the_worker(self):
+    def test_malformed_device_identity_request_stops_the_worker(self):
         session = self.start()
         network = Network(self)
         network.denied_identity = True
@@ -2170,6 +2186,67 @@ class Lines(SimFixture):
         self.assertEqual(line['state'], 'failed')
         self.assertIn('device identity', line['reason'])
         self.assertTrue(any(e['stage'] == 'IKE_AUTH' and '41101' in e['detail'] for e in self.log()['items']))
+        self.action('release')
+
+    def test_equipment_lifecycle_and_worker_41101(self):
+        digits = '1234567890123456'
+        session = self.start(equipment_identity=digits)
+        self.assertNotIn(digits.encode(), session.line['equipment_ciphertext'])
+        self.assertEqual(load_equipment(self.settings, session.line).digits, digits)
+        with self.assertRaises(ike.ProtocolError):
+            load_equipment(self.settings, dict(session.line, id='another'))
+        self.action('equipment', status=409, equipment_identity='')
+        networks = self.third_profile_peers(reject_both=True)
+        network = TcpPeer(self)
+        networks[2] = network
+        network.group, network.variant = 14, ike.AUTO[2]
+        network.early_auth, network.device_request = False, 2
+        original = network.receive_esp
+
+        def stop(until):
+            if network.pending:
+                return original(until)
+            details = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json()
+            self.assertEqual(details['state'], 'registered')
+            self.assertEqual(details['equipment_type'], 'IMEISV')
+            self.assertNotIn(digits, str(details))
+            self.action('disconnect')
+            session.heartbeat(True)
+
+        network.receive_esp = stop
+        with patch.object(worker, 'Access', side_effect=networks) as access:
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(access.call_count, 3)
+        for peer in networks:
+            self.assertEqual(peer.offered, [19, 14])
+        self.assertIn('urn:gsma:imei:12345678-901234-0', network.contacts[0])
+        self.assertEqual(network.auth_requests[1][ike.NOTIFY], [bytes.fromhex('0000a08d0009022143658709214365')])
+        log = self.download()
+        self.assertEqual(log.count('Notify 24 (AUTHENTICATION_FAILED)'), 2)
+        self.assertIn('Response payload types · IDr, Notify, EAP', log)
+        self.assertIn('Protocol ID 1, SPI 0 bytes, data 3 bytes.', log)
+        self.assertIn('Selected profile · epcNoCert', log)
+        self.assertIn('requested IMEISV', log)
+        self.assertIn('Include IMEISV', log)
+        for value in (digits, '12345678-901234', '2143658709214365'):
+            self.assertNotIn(value, log + str(self.page()))
+        line = self.page()['items'][0]
+        self.assertEqual(line['equipment_type'], 'IMEISV')
+        self.assertEqual(line['state'], 'idle')
+        for bad in ('123', digits+'0', 'x'*15, '１'*16, None, 12345):
+            self.action('equipment', status=422, equipment_identity=bad)
+        headers = {**self.csrf, 'Idempotency-Key': uuid4().hex}
+        body = dict(action='equipment', id=self.ident, generation=line['generation'], equipment_identity=digits[:15])
+        for _ in range(2):
+            reply = self.http.post('/api/v1/vowifi-lines', json=body, headers=headers)
+            self.assertEqual(reply.status_code, 200, reply.text)
+            self.assertNotIn(digits[:15], reply.text)
+        self.post('vowifi-lines', body, status=409)
+        self.assertEqual(self.page()['items'][0]['equipment_type'], 'IMEI')
+        self.action('restart')
+        self.assertEqual(self.page()['items'][0]['equipment_type'], 'IMEI')
+        self.action('equipment', equipment_identity='')
+        self.assertIsNone(self.page()['items'][0]['equipment_type'])
         self.action('release')
 
     def test_idempotency_stale_and_mutual_exclusion(self):

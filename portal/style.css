@@ -32,6 +32,8 @@
 }
 #modal:has(.ims-line){width:min(1020px,96vw)}
 .ims-line{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+[data-equipment] .ims-remove{display:flex;align-items:center;gap:8px;margin:12px 0}
+[data-equipment] .ims-remove input{width:16px;height:16px;margin:0;accent-color:var(--teal)}
 .ims-overview,.ims-overview>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ims-overview{justify-content:space-between;margin:18px 0 12px}
 .ims-overview strong{font-size:17px}

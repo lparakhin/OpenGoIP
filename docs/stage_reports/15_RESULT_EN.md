@@ -2,6 +2,30 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## IMS equipment identity
+
+SIM-04, SSIM-07, SEC-04 and UI-02. The operator trace showed two IKE_AUTH rejections with Notify 24. The third profile received IDr, Notify 41101 and EAP. The old worker treated the notification as fatal. Its diagnostic omitted the EAP method and the requested identity type. The trace alone cannot identify the type or prove whether the operator would have accepted the registration.
+
+### Standards and Step18 evidence
+
+- 3GPP TS 24.302 V16.4.0 sections 7.2.6, 7.4.5 and 8.2.9.2 define the request, its three data octets and the response. Notify 41101 is outside the error range in [RFC 7296 section 3.10.1](https://www.rfc-editor.org/rfc/rfc7296#section-3.10.1). An empty SPI makes the protocol ID immaterial. A valid terminal [EAP Failure](https://www.rfc-editor.org/rfc/rfc3748#section-4.2) takes precedence. There is no identity recovery after Failure.
+- The Step18 v2.13.83 JAR and supplied self-test report matched their release checksums. The report records passes for early Failure, IMEISV encoding, SIP instance formatting and mandatory final AUTH. The codec test alone does not exercise a live exchange. The compiled session and the matching sources (`VowifiSession.establishEapAndChild`, `IkeV2.parseDeviceIdentityNotify`, `MainApp` and `SipIms.gsmaImeiUrn`) establish the order used here. The application does not include the Java test identity.
+- The [IKE worker](../../goipcore/ims/ike.py) retains the request on the current SA. It appends DEVICE_IDENTITY after EAP only when the SIM and the Challenge MAC have authenticated the network. A pure Identity round can still end the profile on a matching EAP Failure. A later Challenge failure cannot select another profile. The final responder AUTH remains mandatory. An established tunnel can receive a new request in an authenticated INFORMATIONAL exchange.
+- Two details follow the specifications where the Java helpers differ. Section 7.2.6 uses the available equipment identity type even if the request names the other type. The Java helper requires a type match. TS 23.003 V16.7.0 section 6.2.1 requires a transmitted IMEI spare of zero. The Java codec packs the last input digit directly. The [codec](../../goipcore/ims/equipment.py) preserves both software version digits in IMEISV. The [registrar](../../goipcore/ims/sip.py) uses TAC, serial and a zero spare in the IMEI URN in REGISTER and reg-event SUBSCRIBE, consistent with TS 24.229 and [RFC 7254 section 4.2.3](https://www.rfc-editor.org/rfc/rfc7254#section-4.2.3).
+
+### Storage and validation
+
+[Migration 094](../../goipcontrol/migrations/094_ims_equipment.sql) leaves existing assignments unset. The [administrator API](../../goipcontrol/vowifi.py) authenticates the ciphertext against the line ID. A keyed fingerprint protects idempotent writes. The list and details show only the saved type. Logs exclude equipment numbers. Release removes the value. [Operator instructions](../VOWIFI_EN.md#set-the-equipment-identity) cover setup and removal.
+
+The [synthetic ePDG](../../tests/test_ims.py) checks framing, both identity types, AKA and AKA prime, deferred Identity, malformed requests, terminal Failure, invalid MAC, strict mode, a duplicate INFORMATIONAL request and the SIP instance parameter. The [PostgreSQL test](../../tests_postgres/test_vowifi.py) reproduces the two rejections and the third profile with a synthetic IMEISV request and Challenge. The test checks the encrypted database value, verified final AUTH, SIP registration, UI projections and TXT redaction. Operator acceptance and physical card timing remain unverified.
+
+### Equipment identity verification
+
+- `python tools/check_dev.py` passed 378 offline tests and 60 reference checks.
+- `python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 123 PostgreSQL tests, including the upgrade from schema 93. The equipment lifecycle test also passed with two initial Notify 24 responses and the third profile on group 14.
+- After `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. Chromium exercised initial entry, replacement, removal controls, the waiting assignment and the line settings on a narrow screen.
+- `python tools/build_openapi.py --check` and `python tools/repository_checks.py --verify-manifest` passed. The wheel built with `uv build --offline --wheel` includes the migration, the equipment codec and the portal.
+
 ## Renew a TCP slot on bank traffic
 
 SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04 and SEC-04. This change supersedes the separate TCP response cutoff in [the earlier timing report](#separate-card-responses-from-bank-keepalives). It uses the existing schema. See [operator checks](../REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response).

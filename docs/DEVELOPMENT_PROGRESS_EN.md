@@ -1,5 +1,11 @@
 # Development progress
 
+## IMS equipment identity
+
+SIM-04, SSIM-07, SEC-04 and UI-02. Schema 94 adds encrypted IMEI or IMEISV settings per VoWiFi assignment. The worker handles a 3GPP DEVICE_IDENTITY request after network authentication. The [evidence and tests](stage_reports/15_RESULT_EN.md#ims-equipment-identity) cover the Step18 exchange, terminal EAP Failure, the SIP instance and the two differences between the standards and the Java helpers. See the [operator instructions](VOWIFI_EN.md#set-the-equipment-identity). Live operator acceptance remains open.
+
+`python tools/check_dev.py` passed 378 offline tests and 60 reference checks. The four PostgreSQL suites passed 123 tests. The portal build check, DOM and Chromium tests, OpenAPI check, wheel build and manifest verification passed.
+
 ## Renew a TCP slot on bank traffic
 
 SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04 and SEC-04. The [listener](../goipcontrol/remote_sim_listener.py) and [relay](../goipcontrol/native_sim_relay.py) use the last valid frame from the same TCP slot for connection expiry. The [trace](../goipcontrol/card_timing.py) preserves the elapsed wait across A1. See the [stage report](stage_reports/15_RESULT_EN.md#renew-a-tcp-slot-on-bank-traffic) for the Scheduler evidence, replay, commands and remaining hardware checks.

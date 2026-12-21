@@ -13842,6 +13842,14 @@
                           "generation": {
                             "type": "integer"
                           },
+                          "equipment_type": {
+                            "enum": [
+                              "IMEI",
+                              "IMEISV",
+                              null
+                            ],
+                            "description": "Saved equipment identity type only."
+                          },
                           "restart_pending": {
                             "type": "boolean"
                           },
@@ -14079,7 +14087,7 @@
       },
       "post": {
         "summary": "Manage a VoWiFi line or request IMS registration",
-        "description": "HTTPS administrators only. Use bind with sim_id to create a line, reserve the SIM and start IMS registration once the source and worker are ready. Release removes that line. Legacy assign only reserves a SIM on a named line. Use register to start it. Disconnect stops the local tunnel. Restart keeps the SIM and service mode and requests one new registration after the old owner stops. It can wait for the bank or worker. Refresh the list to check the operator result.",
+        "description": "HTTPS administrators only. Use bind with sim_id to create a line, reserve the SIM and start IMS registration once the source and worker are ready. Release removes that line. Legacy assign only reserves a SIM on a named line. Use register to start it. Disconnect stops the local tunnel. Restart keeps the SIM and service mode and requests one new registration after the old owner stops. It can wait for the bank or worker. Use equipment to update a stopped or pending line without starting another registration. Refresh the list to check the operator result.",
         "responses": {
           "200": {
             "description": "Success",
@@ -14243,6 +14251,12 @@
                         "description": "",
                         "minLength": 1
                       },
+                      "equipment_identity": {
+                        "type": "string",
+                        "pattern": "^(?:[0-9]{15,16})?$",
+                        "writeOnly": true,
+                        "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it."
+                      },
                       "services": {
                         "type": "boolean",
                         "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
@@ -14344,6 +14358,12 @@
                         "type": "integer",
                         "minimum": 1
                       },
+                      "equipment_identity": {
+                        "type": "string",
+                        "pattern": "^(?:[0-9]{15,16})?$",
+                        "writeOnly": true,
+                        "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it."
+                      },
                       "services": {
                         "type": "boolean",
                         "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
@@ -14371,6 +14391,12 @@
                       "generation": {
                         "type": "integer",
                         "minimum": 1
+                      },
+                      "equipment_identity": {
+                        "type": "string",
+                        "pattern": "^(?:[0-9]{15,16})?$",
+                        "writeOnly": true,
+                        "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it."
                       }
                     },
                     "required": [
@@ -14425,6 +14451,38 @@
                       "action",
                       "id",
                       "generation"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "equipment"
+                      },
+                      "id": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "minLength": 1
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "equipment_identity": {
+                        "type": "string",
+                        "pattern": "^(?:[0-9]{15,16})?$",
+                        "writeOnly": true,
+                        "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it.",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "generation",
+                      "equipment_identity"
                     ],
                     "additionalProperties": false
                   }
@@ -14882,6 +14940,14 @@
                       ],
                       "format": "date-time",
                       "description": "Earliest automatic restart time. The assigned card and worker must be ready."
+                    },
+                    "equipment_type": {
+                      "enum": [
+                        "IMEI",
+                        "IMEISV",
+                        null
+                      ],
+                      "description": "Saved equipment identity type only."
                     },
                     "source_name": {
                       "type": [
