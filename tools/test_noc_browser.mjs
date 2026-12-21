@@ -1345,9 +1345,15 @@ try {
       history:[{basis:'drop',boot_at:'2026-12-20T17:44:18Z',previous_seconds:7236,seconds:241,interval_seconds:7310}]}};
   const uptimeList='**/api/v1/devices?*kind=gateway*';
   await page.route(uptimeList,route=>route.fulfill({json:{total:1,items:[sampleGateway]}}));
+  const monitorWrites=[];
   await page.route('**/api/v1/devices/uptimefixture/uptime',route=>{
-    assert.deepEqual(route.request().postDataJSON(),{enabled:true,username:'user',password:'test-login'});
+    const data=route.request().postDataJSON();
+    monitorWrites.push(data);
     sampleGateway.uptime.enabled=true;
+    if(data.simtest_automatic||sampleGateway.simtest.enabled){
+      Object.assign(sampleGateway.simtest,{enabled:true,uses_uptime:true,automatic:data.simtest_automatic,
+        active:true,fresh:true,observed_at:'2026-12-20T17:48:19Z',result:'ok'});
+    }
     return route.fulfill({json:{ok:true}});
   });
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
@@ -1359,6 +1365,9 @@ try {
   await uptimePanel.getByText('Uptime decreased',{exact:true}).waitFor();
   await uptimePanel.getByText('02:01:50',{exact:true}).waitFor();
   await uptimePanel.getByText('Set up monitoring').click();
+  const automatic=uptimePanel.getByRole('switch',{name:'Auto-enable SIMTEST'});
+  assert.equal(await automatic.isChecked(),false);
+  assert.equal(await page.locator('#modal').getByLabel('Web password').count(),1);
   const uptimeViewport=page.viewportSize();
   for(const size of [uptimeViewport,{width:390,height:844}]){
     await checkViewport(size.width,size.height);
@@ -1371,33 +1380,55 @@ try {
   await uptimePanel.getByRole('button',{name:'Enable checks'}).click();
   await uptimePanel.waitFor({state:'hidden'});
   assert.equal(sampleGateway.uptime.enabled,true);
-  await page.route('**/api/v1/devices/uptimefixture/simtest',route=>{
-    assert.deepEqual(route.request().postDataJSON(),{automatic:true,username:'admin',password:'test-web'});
-    Object.assign(sampleGateway.simtest,{enabled:true,automatic:true,active:true,fresh:true,
-      observed_at:'2026-12-20T17:48:19Z',result:'ok'});
-    return route.fulfill({json:{ok:true}});
-  });
+  assert.deepEqual(monitorWrites,[{enabled:true,username:'user',password:'test-login',simtest_automatic:false}]);
   await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
   const testPanel=page.locator('.simtest-panel');
-  await testPanel.getByText('Set up SIMTEST').click();
-  const automatic=testPanel.getByRole('switch',{name:'Auto-enable SIMTEST'});
+  assert.equal(await testPanel.locator('input').count(),0);
+  await testPanel.getByRole('button',{name:'Monitor only'}).waitFor();
+  await uptimePanel.getByText('Monitoring settings').click();
   assert.equal(await automatic.isChecked(),false);
+  assert.equal(await uptimePanel.getByLabel('Web password').isVisible(),false);
   const track=()=>automatic.evaluate(el=>getComputedStyle(el).backgroundColor);
   const inactiveTrack=await track();
   await automatic.check();
   assert.notEqual(await track(),inactiveTrack);
-  await testPanel.getByLabel('Web username').fill('admin');
-  await testPanel.getByLabel('Web password').fill('test-web');
+  const saveMonitoring=uptimePanel.getByRole('button',{name:'Save settings'});
   for(const size of [uptimeViewport,{width:390,height:844}]){
     await checkViewport(size.width,size.height);
-    await testPanel.getByText('Start monitoring').scrollIntoViewIfNeeded();
-    assert.ok(await testPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await saveMonitoring.scrollIntoViewIfNeeded();
+    assert.ok(await uptimePanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const bootRow=uptimePanel.locator('tbody tr').first();
+    await bootRow.hover();
+    assert.ok(await bootRow.evaluate(el=>getComputedStyle(el).backgroundColor===getComputedStyle(document.body).backgroundColor));
     await capture(size===uptimeViewport?'simtest':'simtest-mobile');
   }
   await checkViewport(uptimeViewport.width,uptimeViewport.height);
-  await testPanel.getByRole('button',{name:'Start monitoring'}).click();
+  await saveMonitoring.click();
   await testPanel.waitFor({state:'hidden'});
   await uptimeRow.getByText('Enabled · Auto',{exact:true}).waitFor();
+  assert.deepEqual(monitorWrites[1],{enabled:true,simtest_automatic:true});
+  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  await uptimePanel.getByText('Monitoring settings').click();
+  assert.equal(await automatic.isChecked(),true);
+  await uptimePanel.getByText('Change web login').click();
+  await uptimePanel.getByLabel('Web username').fill('new-user');
+  await saveMonitoring.click();
+  await uptimePanel.getByText('Enter both web login fields.').waitFor();
+  assert.equal(monitorWrites.length,2);
+  await uptimePanel.getByLabel('Web password').fill('replacement-login');
+  await uptimePanel.getByText('Change web login').click();
+  await automatic.uncheck();
+  await saveMonitoring.click();
+  await uptimePanel.waitFor({state:'hidden'});
+  assert.deepEqual(monitorWrites[2],{enabled:true,simtest_automatic:false});
+  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  await uptimePanel.getByText('Monitoring settings').click();
+  await uptimePanel.getByText('Change web login').click();
+  await uptimePanel.getByLabel('Web username').fill('new-user');
+  await uptimePanel.getByLabel('Web password').fill('replacement-login');
+  await saveMonitoring.click();
+  await uptimePanel.waitFor({state:'hidden'});
+  assert.deepEqual(monitorWrites[3],{enabled:true,username:'new-user',password:'replacement-login',simtest_automatic:false});
   await page.unroute(uptimeList);
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   await gatewayRow.getByRole('button',{name:'Restart',exact:true}).click();

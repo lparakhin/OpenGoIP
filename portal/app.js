@@ -4610,45 +4610,72 @@ function simtestReadings(r){
     </div>`:''}
     ${note?`<p class="field-hint">${esc(note)}</p>`:''}`;
 }
+function monitoringLogin(required){
+  return `<div class="line-radio-grid">
+    <label>Web username<input name="username" autocomplete="off" maxlength="64" ${required?'required':''}></label>
+    <label>Web password<input type="password" name="password" autocomplete="new-password" maxlength="128" ${required?'required':''}></label>
+  </div>`;
+}
+function simtestSwitch(r){
+  return `<label class="simtest-switch"><input type="checkbox" name="automatic" role="switch" ${r.simtest.automatic?'checked':''}>Auto-enable SIMTEST</label>
+    <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'service on this gateway'}. Turning this off leaves the current test running.</p>`;
+}
+function sharedMonitoring(r){
+  return r.kind==='gateway'&&(r.uptime?.enabled||r.uptime?.supported);
+}
 function simtestPanel(r){
   const t=r.simtest;
   const allow=me.role==='admin'&&location.protocol==='https:'&&(t?.enabled||(t?.supported&&r.enabled));
-  return `<section class="simtest-panel">
-    <div data-simtest="${esc(r.id)}">${simtestReadings(r)}</div>
-    ${allow?`<details><summary>${t.enabled?'SIMTEST settings':'Set up SIMTEST'}</summary>
+  const controls=t?.enabled?'<button type="submit" value="check" formnovalidate>Check now</button><button type="submit" value="off" formnovalidate>Stop monitoring</button>':'';
+  let settings='';
+  if(allow&&sharedMonitoring(r)){
+    if(t.enabled||r.uptime.enabled){
+      settings=`<form id="simtest-form" data-id="${esc(r.id)}">
+        <p class="field-hint">${t.enabled?'Change automatic activation in Monitoring settings.':'Use the saved gateway login to check SIMTEST without automatic activation.'}</p>
+        <p class="error" role="alert"></p>
+        <div class="modal-actions">${controls||'<button type="submit" value="save">Monitor only</button>'}</div>
+      </form>`;
+    }
+  }else if(allow){
+    settings=`<details><summary>${t.enabled?'SIMTEST settings':'Set up SIMTEST'}</summary>
       <form id="simtest-form" data-id="${esc(r.id)}">
         <p class="field-hint">Check the device every minute over RADMIN. Use the web login for this device. ${t.enabled?'Leave both fields empty to keep it. Turning off checks removes it.':'OpenGoIP encrypts the saved login.'}</p>
-        <div class="line-radio-grid">
-          <label>Web username<input name="username" autocomplete="off" maxlength="64" ${t.enabled?'':'required'}></label>
-          <label>Web password<input type="password" name="password" autocomplete="new-password" maxlength="128" ${t.enabled?'':'required'}></label>
-        </div>
-        <label class="simtest-switch"><input type="checkbox" name="automatic" role="switch" ${t.automatic?'checked':''}>Auto-enable SIMTEST</label>
-        <p class="field-hint">After two checks confirm SIMTEST is off, OpenGoIP can turn it back on. This can interrupt ${r.kind==='simbank'?'all slots on this bank':'service on this gateway'}. Turning off automation leaves the current test running.</p>
+        ${monitoringLogin(!t.enabled)}
+        ${simtestSwitch(r)}
         <p class="error" role="alert"></p>
         <div class="modal-actions">
           <button type="submit" value="save" class="primary">${t.enabled?'Save settings':'Start monitoring'}</button>
-          ${t.enabled?'<button type="submit" value="off" formnovalidate>Stop monitoring</button><button type="submit" value="check" formnovalidate>Check now</button>':''}
+          ${controls}
         </div>
       </form>
-    </details>`:''}
+    </details>`;
+  }
+  return `<section class="simtest-panel">
+    <div data-simtest="${esc(r.id)}">${simtestReadings(r)}</div>
+    ${settings}
   </section>`;
 }
 
-
 function uptimePanel(r){
-  const u=r.uptime;
+  const u=r.uptime,t=r.simtest;
   const configure=me.role==='admin'&&location.protocol==='https:'&&(u?.enabled||(u?.supported&&r.enabled));
+  const combined=t?.supported&&u?.supported&&r.enabled;
+  const standalone=combined&&t.enabled&&!u.enabled;
   return `<section class="gateway-uptime"><div data-uptime="${esc(r.id)}">${uptimeReadings(r)}</div>
-    ${configure?`<details><summary>${u.enabled?'Monitoring settings':'Set up monitoring'}</summary>
+    ${configure?`<details><summary>${u.enabled||standalone?'Monitoring settings':'Set up monitoring'}</summary>
     <form id="uptime-form" data-id="${esc(r.id)}">
-      <p class="field-hint">Read the status page every two minutes over RADMIN. Use the gateway web login. The server encrypts the saved login. Turning off checks removes it.</p>
-      <div class="line-radio-grid">
-        <label>Web username<input name="username" autocomplete="off" maxlength="64" required></label>
-        <label>Web password<input type="password" name="password" autocomplete="new-password" maxlength="128" required></label>
-      </div>
+      ${combined?simtestSwitch(r):''}
+      ${u.enabled?`<p class="field-hint">${combined&&t.enabled&&!t.uses_uptime?'Saving replaces the separate SIMTEST login with the saved gateway login.':combined?'Uptime and SIMTEST use the saved gateway web login.':'The gateway web login is saved.'}</p>
+      <details data-login><summary>Change web login</summary>${monitoringLogin(false)}</details>`:
+      `<p class="field-hint">Enter the gateway web login to enable uptime checks. OpenGoIP encrypts the login.${standalone?' Leave both fields empty to keep the current SIMTEST login when you save SIMTEST only.':''}</p>
+      ${monitoringLogin(true)}`}
+      ${u.enabled?`<p class="field-hint">Turning off checks removes the saved gateway login${t?.uses_uptime?' and stops SIMTEST monitoring':''}.</p>`:''}
       <p class="error" role="alert"></p>
-      <div class="modal-actions">${u.enabled?'<button type="submit" value="off" formnovalidate>Turn off checks</button>':''}
-      <button type="submit" class="primary" value="on">${u.enabled?'Update login':'Enable checks'}</button></div>
+      <div class="modal-actions">
+        <button type="submit" class="primary" value="on">${u.enabled?'Save settings':'Enable checks'}</button>
+        ${standalone?'<button type="submit" value="save" formnovalidate>Save SIMTEST only</button>':''}
+        ${u.enabled?'<button type="submit" value="off" formnovalidate>Turn off checks</button>':''}
+      </div>
     </form></details>`:''}</section>`;
 }
 
@@ -4962,46 +4989,36 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-')||form.id.startsWith('integration-'))return;
-if(form.id==='simtest-form'){
-  const action=e.submitter?.value||'save';
+if(form.id==='simtest-form'||form.id==='uptime-form'){
+  const action=e.submitter?.value||(form.id==='uptime-form'?'on':'save');
+  const uptime=form.id==='uptime-form'&&action!=='save';
   const data=new FormData(form),error=form.querySelector('[role=alert]');
   error.textContent='';
-  const body=action==='off'?{enabled:false}:action==='check'?{check:true}:{automatic:data.has('automatic')};
-  if(action==='save'&&(data.get('username')||data.get('password'))){
+  const body=action==='off'?{enabled:false}:action==='check'?{check:true}:uptime?{enabled:true}:{automatic:data.has('automatic')};
+  if(action==='on'&&form.elements.namedItem('automatic'))body.simtest_automatic=data.has('automatic');
+  const change=form.querySelector('[data-login]');
+  if((action==='on'||action==='save')&&(!change||change.open)&&(data.get('username')||data.get('password'))){
     if(!data.get('username')||!data.get('password')){
       error.textContent='Enter both web login fields.';return;
     }
     body.username=data.get('username');body.password=data.get('password');
   }
+  if(action==='on'&&!body.username&&!Object.hasOwn(body,'simtest_automatic')){
+    error.textContent='Enter both web login fields to change the login.';return;
+  }
   const buttons=form.querySelectorAll('button');
   buttons.forEach(b=>b.disabled=true);
   try{
-    await api('devices/'+encodeURIComponent(form.dataset.id)+'/simtest',{method:'POST',body:JSON.stringify(body)});
+    await api('devices/'+encodeURIComponent(form.dataset.id)+(uptime?'/uptime':'/simtest'),{method:'POST',body:JSON.stringify(body)});
     if(action==='check'){toast('SIMTEST check requested.');return;}
     form.reset();
     if(form.isConnected&&$('#modal').open){
       $('#modal').close();
       await load();
     }
-    toast(action==='off'?'SIMTEST monitoring stopped.':'SIMTEST settings saved.');
+    if(uptime)toast(action==='off'?'Gateway checks off. Web login removed.':'Monitoring settings saved.');
+    else toast(action==='off'?'SIMTEST monitoring stopped.':'SIMTEST settings saved.');
   }catch(e){error.textContent=e.message;}
-  finally{buttons.forEach(b=>b.disabled=false);}
-  return;
-}
-if(form.id==='uptime-form'){
-  const enabled=e.submitter?.value!=='off';
-  const body=enabled?{enabled,...Object.fromEntries(new FormData(form))}:{enabled};
-  const buttons=form.querySelectorAll('button');
-  buttons.forEach(b=>b.disabled=true);
-  try{
-    await api('devices/'+encodeURIComponent(form.dataset.id)+'/uptime',{method:'POST',body:JSON.stringify(body)});
-    form.reset();
-    if(form.isConnected&&$('#modal').open){
-      $('#modal').close();
-      await load();
-    }
-    toast(enabled?'Uptime checks enabled.':'Uptime checks off. Web login removed.');
-  }catch(error){form.querySelector('[role=alert]').textContent=error.message;}
   finally{buttons.forEach(b=>b.disabled=false);}
   return;
 }

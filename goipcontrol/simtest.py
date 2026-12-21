@@ -35,6 +35,7 @@ def reports(db, device_ids):
         SELECT d.id,d.connected,
                d.supported AND (s.generation IS NULL OR (s.serial=d.serial AND s.firmware=d.firmware)) AS supported,
                s.generation IS NOT NULL AS enabled,COALESCE(s.automatic,false) AS automatic,
+               s.generation IS NOT NULL AND s.ciphertext IS NULL AS uses_uptime,
                s.checked_at::text,s.result,s.active,s.observed_at::text,s.outcome,
                s.attempted_at::text,s.restored_at::text,COALESCE(s.restorations,0) AS restorations,
                COALESCE(s.observed_at>clock_timestamp()-interval '150 seconds',false) AS fresh,
@@ -76,13 +77,13 @@ def configure(db, settings, user, ident, body, idem):
     return {'ok': True}
 
 
-def _save(db, device, body, settings, key):
+def _save(db, device, body, settings, key, *, use_uptime=False):
     generation = device['generation']
     if body.keys() == {'enabled'} and body['enabled'] is False:
         db.execute('DELETE FROM device_simtest WHERE generation=?', (generation,))
         return 'disabled'
     current = db.execute('SELECT * FROM device_simtest WHERE generation=? FOR UPDATE', (generation,)).fetchone()
-    if current and body.keys() == {'automatic'} and body['automatic'] is False:
+    if current and not use_uptime and body.keys() == {'automatic'} and body['automatic'] is False:
         db.execute('UPDATE device_simtest SET automatic=false,off_at=NULL WHERE generation=?', (generation,))
         return 'automatic_off'
     if not (device['available'] and device['supported'] and settings.server_ipv4 and settings.secure_cookie):
@@ -109,21 +110,44 @@ def _save(db, device, body, settings, key):
             raise APIError(422, 'Enter the device web login in printable ASCII.')
         nonce = os.urandom(12)
         ciphertext = AESGCM(key).encrypt(nonce, f'{name}:{password}'.encode('ascii'), aad(device))
+    elif use_uptime or not current:
+        source = db.execute('SELECT nonce FROM gateway_uptime WHERE generation=? AND nonce IS NOT NULL',
+                            (generation,)).fetchone() if device['kind'] == 'gateway' else None
+        if not source:
+            raise APIError(409, 'Enter the web login for this device.')
+        nonce, ciphertext = source['nonce'], None
+    else:
+        nonce, ciphertext = current['nonce'], current['ciphertext']
+    if current and current['nonce'] == nonce:
+        db.execute('UPDATE device_simtest SET automatic=?,off_at=NULL,checked_at=NULL,'
+                   'due_at=clock_timestamp() WHERE generation=?', (automatic, generation))
+    else:
         db.execute("""
             INSERT INTO device_simtest(generation,serial,firmware,nonce,ciphertext,automatic)
             VALUES(?,?,?,?,?,?) ON CONFLICT(generation) DO UPDATE SET nonce=excluded.nonce,
             ciphertext=excluded.ciphertext,automatic=excluded.automatic,off_at=NULL,
             result=NULL,checked_at=NULL,due_at=clock_timestamp()
         """, (generation, device['serial'], device['firmware'], nonce, ciphertext, automatic))
-    elif not current:
-        raise APIError(409, 'Enter the web login for this device.')
-    else:
-        db.execute('UPDATE device_simtest SET automatic=?,off_at=NULL,checked_at=NULL,'
-                   'due_at=clock_timestamp() WHERE generation=?', (automatic, generation))
     # A new, explicit opt-in can release a failed attempt only after a read-back.
     if current and not current['automatic'] and automatic and current['outcome'] == 'unconfirmed':
         db.execute('UPDATE device_simtest SET outcome=NULL,attempted_at=NULL WHERE generation=?', (generation,))
     return 'automatic_on' if automatic else 'monitor_only'
+
+
+def link_uptime(db, device_id, generation, automatic, settings, user):
+    """Apply the gateway checkbox inside the uptime settings transaction."""
+    current = db.execute('SELECT automatic,ciphertext IS NULL AS linked FROM device_simtest '
+                         'WHERE generation=? FOR UPDATE', (generation,)).fetchone()
+    if not current and not automatic:
+        # An unchecked box at initial setup must not opt in to regular form reads.
+        return
+    if current and current['linked'] and current['automatic'] == automatic:
+        return
+    device = db.execute(DEVICES+' WHERE d.id=? AND c.generation=?', (device_id, generation)).fetchone()
+    if not device or device['kind'] != 'gateway':
+        raise APIError(409, 'Check the RADMIN registration for this gateway.')
+    action = _save(db, device, {'automatic': automatic}, settings, None, use_uptime=True)
+    audit(db, user, 'device.simtest.' + action, device_id)
 
 
 class SimtestForm(HTMLParser):

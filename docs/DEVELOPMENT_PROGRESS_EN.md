@@ -1,5 +1,11 @@
 # Development progress
 
+## Shared gateway monitoring login
+
+INV-01, REM-01, FUNC-06, SEC-04, SEC-07 and UI-02. [Schema 92](../goipcontrol/migrations/092_gateway_monitor_login.sql) supports one saved gateway login for uptime and SIMTEST. The [gateway dialog](../portal/app.js) has one automatic activation switch in the monitoring settings. Linked checks can read uptime from a verified SIMTEST page. See the [stage report](stage_reports/15_RESULT_EN.md#shared-gateway-monitoring-login) for the controls, firmware evidence, credential changes and test coverage.
+
+Local checks passed. `python3 tools/check_dev.py` ran 370 offline tests and 60 reference tests. `PYTHONPATH=tests_postgres:tests:. python3 -m unittest -v test_simtest test_gateway_uptime test_native_remote_web test_foundation test_device_setup test_remote_lab` ran 46 PostgreSQL and loopback tests. `python3 tools/build_openapi.py --check`, `npm ci --offline`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser` passed. A second Chromium check of the gateway dialog verified the reboot history contrast on hover after the CSS change. Verification on real equipment is pending.
+
 ## Physical SIM response timing
 
 SIM-01, SIM-06, SIM-07, COMP-P0-01, COMP-P0-04, UI-02 and REM-01. [Schema 91](../goipcontrol/migrations/091_card_timing.sql) adds physical route diagnostics. The [relay](../goipcontrol/native_sim_relay.py) checks ATR and card waits independently of keepalives on M26 and G610. The [portal](../portal/app.js) shows delays in the line and slot dialogs. SIMTEST checks respect pending card replies. See the [stage report](stage_reports/15_RESULT_EN.md#separate-card-responses-from-bank-keepalives) for the original scheduler, the SMBT32 timer, test evidence and pending equipment checks.

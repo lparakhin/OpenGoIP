@@ -9,7 +9,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from portal.resources import audit
-from . import device_identity, device_restart, remote_http, simtest
+from . import device_identity, device_restart, gateway_uptime, remote_http, simtest
 from .database import Connection
 
 LOG = logging.getLogger(__name__)
@@ -36,8 +36,12 @@ def claim(settings, identity):
     with Connection(settings) as db:
         return db.execute(f"""
             UPDATE device_simtest s SET checked_at=clock_timestamp(),due_at=clock_timestamp()+interval '60 seconds'
-            FROM ({simtest.DEVICES}) d WHERE d.id=? AND d.generation=? AND d.generation=s.generation
-            AND {DUE} AND {ELIGIBLE} RETURNING s.*,d.id,d.kind
+            FROM ({simtest.DEVICES}) d LEFT JOIN gateway_uptime u
+              ON d.kind='gateway' AND u.generation=d.generation
+            WHERE d.id=? AND d.generation=? AND d.generation=s.generation
+            AND (s.ciphertext IS NOT NULL OR s.nonce=u.nonce)
+            AND {DUE} AND {ELIGIBLE} RETURNING s.*,d.id,d.kind,
+              CASE WHEN s.ciphertext IS NULL THEN u.ciphertext END AS uptime_ciphertext
         """, identity).fetchone()
 
 
@@ -78,7 +82,7 @@ def next_read(kind, since, now):
     return 60
 
 
-def finish(settings, check, result, active=None):
+def finish(settings, check, result, active=None, uptime_seconds=None):
     """Only a successful GET supplies an observation. Never infer OFF from a timeout."""
     with Connection(settings) as db, db.write_transaction():
         row = db.execute('SELECT *,clock_timestamp() AS stamp FROM device_simtest '
@@ -92,6 +96,17 @@ def finish(settings, check, result, active=None):
             db.execute("UPDATE device_simtest SET result=?,off_at=NULL,due_at=? WHERE generation=?",
                        (result, now + timedelta(seconds=15 if pending else 60), row['generation']))
             return False
+        if (result == 'ok' and check['kind'] == 'gateway' and row['ciphertext'] is None
+                and uptime_seconds is not None):
+            # A verified GoIP SIMTEST page can also supply the Linux uptime.
+            # Leave the status-page poll due if the field is absent or invalid.
+            at = check['checked_at']
+            saved = db.execute("""
+                UPDATE gateway_uptime SET checked_at=?,result='ok' WHERE generation=? AND nonce=?
+                AND (checked_at IS NULL OR checked_at<?) AND COALESCE(result,'ok') IN ('ok','unavailable')
+            """, (at, row['generation'], row['nonce'], at))
+            if saved.rowcount:
+                gateway_uptime.observe(db, row['generation'], at, uptime_seconds)
         since = row['since_at']
         off_at = None
         outcome = row['outcome']
@@ -196,12 +211,17 @@ async def poll(settings, key, broker, identity):
         if not check or broker.idle.get(ident) is not entry:
             return
         try:
-            login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], simtest.aad(check))
+            if check['ciphertext'] is None:
+                login = AESGCM(key).decrypt(check['nonce'], check['uptime_ciphertext'], gateway_uptime.aad(generation))
+            else:
+                login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], simtest.aad(check))
             page = await request(settings, broker, check, login, simtest.PAGE)
             active = simtest.parse(page)
+            uptime_seconds = None
             if check['kind'] == 'gateway':
                 verify_identity(check, page)
-            submit = await asyncio.to_thread(finish, settings, check, 'ok', active)
+                uptime_seconds = gateway_uptime.parse(page)
+            submit = await asyncio.to_thread(finish, settings, check, 'ok', active, uptime_seconds)
             if submit:
                 if check['kind'] == 'simbank':
                     status = await request(settings, broker, check, login, device_identity.STATUS_HTML)
