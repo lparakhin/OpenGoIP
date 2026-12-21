@@ -1,5 +1,7 @@
 # Development stage status
 
+The [Device VPN cards](NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn) show the last PPTP session, negotiated MPPE strength and last sign-in refusal for each account since listener startup. The [stage report](stage_reports/15_RESULT_EN.md#pptp-device-cards) covers shared client addresses and the remaining equipment checks.
+
 The native installer checks the [host firewall](NATIVE_DEPLOYMENT_EN.md#ports-and-certificates) even when it keeps PPTP active during an upgrade. A systemd timer checks the listener rules and the active VPN rules approximately once a minute. See the [verification results](stage_reports/15_RESULT_EN.md#restore-the-host-firewall-for-direct-and-pptp-connections).
 
 Schema 88 supports [automatic TCP and UDP detection](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp) for each enrolled GoIP line and SIM Bank slot. Mixed transport tests cover reset, ATR and card data. Administrators can edit masked and visible device credentials. An unchanged save preserves active sessions. Physical UDP tests remain pending.

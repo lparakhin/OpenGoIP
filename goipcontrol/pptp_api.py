@@ -22,7 +22,9 @@ FIREWALL = ROOT + '/firewall'
 STATUS = ROOT + '/status'
 PEER = re.compile(ROOT + r'/peers/([0-9a-f]{32})')
 SOCKET_PATH = '/run/opengoip-pptp-control.sock'
-MAX_RESPONSE = 128 * 1024
+MAX_RESPONSE = 256 * 1024
+SESSION_FIELDS = ('connected_at', 'disconnected_at', 'peer_ip', 'tx_bits', 'rx_bits')
+FAILURE_FIELDS = ('observed_at', 'peer_ip', 'reason')
 RADMIN_SERIAL = {
     'gateway': re.compile(r'GOIP[A-Z0-9]*[0-9]{6,}'),
     'simbank': re.compile(r'SMB[A-Z0-9]*[0-9]{6,}'),
@@ -47,6 +49,10 @@ def service(request):
     return decode_reply(json.loads(raw))
 
 
+def public_event(event, fields):
+    return {key: event[key] for key in fields} if event else None
+
+
 def decode_reply(reply):
     if reply['status'] != 200:
         raise APIError(reply['status'], reply['error'])
@@ -58,6 +64,7 @@ def decode_reply(reply):
         # Return only public state from the host service.
         firewall = result.get('firewall', {})
         sim = result.get('sim_listener', {})
+        devices = {peer['device_id'] for peer in result['peers']} | set(result.get('revoked', []))
         return {
             'available': True, 'enabled': result['enabled'], 'active': result['active'], **projection,
             'server': result['server'], 'sim_server': result['sim_server'],
@@ -68,6 +75,13 @@ def decode_reply(reply):
             'sim_listener': {'listening': [mode for mode in sim.get('listening', []) if mode in TRANSPORTS],
                              'error': sim.get('error', 'The Remote SIM listener status is unavailable.')},
             'firewall': {key: firewall.get(key, 'unknown') for key in ('backend', 'tcp_1723', 'gre', 'source_guard')},
+            'device_status': {
+                ident: {'session': public_event(record.get('session'), SESSION_FIELDS),
+                        'failure': public_event(record.get('failure'), FAILURE_FIELDS)}
+                for ident, record in result.get('device_status', {}).items() if ident in devices
+            },
+            'unmatched_failure': public_event(result.get('unmatched_failure'), FAILURE_FIELDS),
+            'observed_at': result.get('observed_at'),
             'session_replacements': [
                 {key: alert[key] for key in ('username', 'previous_ip', 'new_ip', 'throttled', 'observed_at')}
                 for alert in result.get('session_replacements', [])

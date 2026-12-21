@@ -19,6 +19,9 @@ from time import time
 STATE = Path('/var/lib/opengoip-pptp')
 RUNTIME = Path('/run/opengoip-pptp')
 REPLACEMENT_ALERTS = Path('/run/opengoip-pptp-status/replacements.json')
+SESSION_STATUS = REPLACEMENT_ALERTS.with_name('sessions.json')
+FAILURE_REASONS = {'invalid_login', 'unknown_login', 'login_case', 'password_mismatch', 'account_inactive',
+                   'accounts_unavailable', 'blocked', 'replacement_limited'}
 TUN_DEVICE = Path('/dev/net/tun')
 POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
@@ -212,27 +215,29 @@ def active_accounts(state):
 def account_view(state):
     peers = {ident: {key: peer[key] for key in ('username', 'nt_hash', 'address')}
              for ident, peer in active_accounts(state).items()} if state['enabled'] else {}
-    inactive = {peer['username'] for ident, peer in state['peers'].items()
-                if ident not in peers and peer.get('username')} if state['enabled'] else set()
-    return json.dumps({'enabled': state['enabled'], 'peers': peers, 'inactive_usernames': sorted(inactive)}) + '\n'
+    inactive = {peer['username']: ident for ident, peer in state['peers'].items()
+                if ident not in peers and peer.get('username')} if state['enabled'] else {}
+    return json.dumps({'enabled': state['enabled'], 'peers': peers, 'inactive_usernames': inactive}) + '\n'
 
 
 def tunnel_sources(state):
     return {ident: peer['address'] for ident, peer in active_accounts(state).items()} if state['enabled'] else {}
 
 
-def recent_replacements():
+def read_status_file(path, limit):
     try:
-        fd = os.open(REPLACEMENT_ALERTS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, 'rb') as alerts:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                return []
-            raw = alerts.read(16 * 1024 + 1)
-        if len(raw) > 16 * 1024:
-            return []
-        records = json.loads(raw)
-    except (OSError, ValueError):
-        return []
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, 'rb') as stream:
+            if stat.S_ISREG(os.fstat(fd).st_mode):
+                raw = stream.read(limit + 1)
+                if len(raw) <= limit:
+                    return json.loads(raw)
+    except (OSError, ValueError, RecursionError):
+        return None
+
+
+def recent_replacements():
+    records = read_status_file(REPLACEMENT_ALERTS, 16 * 1024)
     if not isinstance(records, list):
         return []
     now = time()
@@ -254,6 +259,47 @@ def recent_replacements():
     return sorted(result, key=lambda alert: alert['observed_at'], reverse=True)
 
 
+def session_event(event, failure=False):
+    # Treat files from the unprivileged listener as untrusted input.
+    if not isinstance(event, dict) or not isinstance(event.get('peer_ip'), str):
+        return None
+    try:
+        source = str(ipaddress.IPv4Address(event['peer_ip']))
+    except ValueError:
+        return None
+    stamp = event.get('observed_at' if failure else 'connected_at')
+    if type(stamp) is not int or not 0 < stamp <= 253402300799:
+        return None
+    if failure:
+        reason = event.get('reason')
+        if isinstance(reason, str) and reason in FAILURE_REASONS:
+            return {'peer_ip': source, 'observed_at': stamp, 'reason': reason}
+        return None
+    end = event.get('disconnected_at')
+    tx, rx = event.get('tx_bits'), event.get('rx_bits')
+    if end is not None and (type(end) is not int or not stamp <= end <= 253402300799):
+        return None
+    if not all(type(bits) is int and bits in (40, 128) for bits in (tx, rx)):
+        return None
+    return {'peer_ip': source, 'connected_at': stamp, 'disconnected_at': end, 'tx_bits': tx, 'rx_bits': rx}
+
+
+def session_details(state):
+    snapshot = read_status_file(SESSION_STATUS, 128 * 1024)
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get('devices'), dict):
+        return {}, None
+    details = {}
+    for ident, peer in state['peers'].items():
+        record = snapshot['devices'].get(ident)
+        if not isinstance(record, dict) or not peer.get('username'):
+            continue
+        session = session_event(record.get('session'))
+        failure = session_event(record.get('failure'), failure=True)
+        if session or failure:
+            details[ident] = {'session': session, 'failure': failure}
+    return details, session_event(snapshot.get('unmatched'), failure=True)
+
+
 def status(state, public, firewall_timeout=2):
     try:
         unit, sim_unit = unit_status(SERVICE, SIM_SERVICE)
@@ -261,6 +307,7 @@ def status(state, public, firewall_timeout=2):
         unit, sim_unit = {}, {}
     listener, failure = listener_status(state, unit)
     active = listener == 'running'
+    details, unmatched = session_details(state) if active else ({}, None)
     try:
         connected = {entry['address'] for link in (addresses() if active else [])
                      if link['ifname'].startswith('ogpptp') for entry in link.get('addr_info', ())
@@ -274,6 +321,7 @@ def status(state, public, firewall_timeout=2):
         'sim_listener': sim_listener_status(public, sim_unit),
         'firewall': firewall_status(firewall_timeout),
         'session_replacements': recent_replacements() if active else [],
+        'device_status': details, 'unmatched_failure': unmatched, 'observed_at': int(time()),
         'peers': [
             {'device_id': ident, 'username': peer['username'], 'address': peer['address'],
              'connected': None if connected is None else peer['address'] in connected}

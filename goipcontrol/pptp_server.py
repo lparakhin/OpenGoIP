@@ -13,7 +13,7 @@ from struct import pack, unpack, unpack_from
 
 from goipcore import pptp
 
-from .pptp_ppp import ACCOUNTS_PATH, REPLACEMENT_ALERTS, TUN_DEVICE, Accounts, PppSession
+from .pptp_ppp import ACCOUNTS_PATH, REPLACEMENT_ALERTS, SESSION_STATUS, TUN_DEVICE, Accounts, PppSession
 
 
 LOG = logging.getLogger('opengoip.pptp')
@@ -230,7 +230,8 @@ class AuthFailures:
 class PptpServer:
     def __init__(self, send_gre, accounts=None, make_channel=PppSession):
         self.send_gre = send_gre
-        self.accounts = accounts if accounts is not None else Accounts(alerts_path=REPLACEMENT_ALERTS)
+        self.accounts = accounts if accounts is not None else Accounts(
+            alerts_path=REPLACEMENT_ALERTS, status_path=SESSION_STATUS)
         self.make_channel = make_channel
         self.connections = {}
         self.calls = {}
@@ -258,13 +259,14 @@ class PptpServer:
             del self.connections[task]
 
     def auth_failed(self, peer, username, known):
-        LOG.info('PPTP CHAP failed from %s for %s.', peer, username or '<invalid>')
+        label = username if known else '<unmatched>'
+        LOG.info('PPTP CHAP failed from %s for %s.', peer, label)
         if not username:
             return
         pair_blocked, spray_blocked = self.auth_failures.record(peer, username, known, asyncio.get_running_loop().time())
         if pair_blocked:
             LOG.warning('PPTP blocked %s for %s for %d seconds after repeated CHAP failures.',
-                        peer, username, AUTH_BLOCK_TIME)
+                        peer, label, AUTH_BLOCK_TIME)
         if spray_blocked:
             LOG.warning('PPTP blocked unknown usernames from %s for %d seconds.', peer, AUTH_BLOCK_TIME)
 

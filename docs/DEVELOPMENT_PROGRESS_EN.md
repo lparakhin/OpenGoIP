@@ -1,5 +1,9 @@
 # Development progress
 
+## PPTP device cards
+
+UI-02, UI-03, OPS-05 and DIST-05. The [PPP listener](../goipcontrol/pptp_ppp.py) reports the last session and sign-in refusal for each device. The [portal](../portal/app.js) shows unmatched sign-ins separately. `python3 tools/check_dev.py` and 51 PPTP tests passed, including the PostgreSQL checks. The [stage report](stage_reports/15_RESULT_EN.md#pptp-device-cards) records the UI tests and the remaining checks on a live VPS. A listener restart clears the session details.
+
 ## Restore the host firewall for direct and PPTP connections
 
 DIST-05, SIM-01, SIM-04 and COMP-P0-03/07. The [installer](../deploy/install-native.sh) runs the [firewall check](../deploy/native/opengoip-firewall-check) on upgrades and enables a systemd timer. Local tests with `python tools/check_dev.py`, PostgreSQL, the UI and isolated nftables passed. The [stage report](stage_reports/15_RESULT_EN.md#restore-the-host-firewall-for-direct-and-pptp-connections) records the simultaneous UDP paths, the source restrictions and the remaining live deployment checks.

@@ -2,6 +2,23 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## PPTP device cards
+
+UI-02, UI-03, OPS-05 and DIST-05. The operator reported two connected gateways and a disconnected SIM Bank behind one router. The bank connected after a restart. The previous account table could not show the connection time, MPPE strength or a refused sign-in.
+
+The [PPP listener](../../goipcontrol/pptp_ppp.py) records the opening time after the IPv4 tunnel opens. It reads the negotiated MPPE option for each direction and records the end time on close. It keeps one session and one refusal per account since startup. A new refusal preserves the established session. A unique case mismatch identifies the affected account for diagnostics only. Authentication still requires an exact match. Other unmatched attempts share one separate record. The [server](../../goipcontrol/pptp_server.py) omits unknown login text from the journal.
+
+The [host controller](../../deploy/native/opengoip-pptp) validates the runtime file and filters records by device ID. The [administrator API](../../goipcontrol/pptp_api.py) returns only the documented fields. The [portal](../../portal/app.js) uses the tunnel interface for the connection state and the VPS clock for the duration. See the [operator instructions](../NATIVE_DEPLOYMENT_EN.md#add-the-optional-pptp-device-vpn).
+
+Local checks passed.
+
+- `python3 tools/check_dev.py` ran 361 offline tests, 60 protocol reference tests and the portal syntax check.
+- `PYTHONPATH=tests_postgres:tests:. python -m unittest -v test_native_pptp test_pptp` ran 30 [native tests](../../tests/test_native_pptp.py) and 21 [PostgreSQL tests](../../tests_postgres/test_pptp.py). Coverage includes a shared NAT address, disconnection, passwords, invalid and ambiguous logins, different MPPE strengths, malformed files, restricted fields and administrator permissions.
+- `python tools/build_openapi.py --check` verified the [API contract](../openapi.json) for both PPTP status responses.
+- After `npm ci --ignore-scripts`, `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed. The [DOM test](../../tools/smoke_english_ui.mjs) checked the account cards. A local Chromium test with simulated status responses found no horizontal overflow at widths of 320, 390, 768, 1280, 1440 and 1600 pixels.
+
+No live VPS or device participated in these tests. The first upgrade restarts the listener and clears the runtime records. Verify reconnection and compare the reported MPPE settings with live equipment after the upgrade. A connection that ends before the client sends its username cannot identify an account.
+
 ## Restore the host firewall for direct and PPTP connections
 
 DIST-05, SIM-01, SIM-04 and COMP-P0-03/07. The operator reported two active UDP sockets on the previous build. The host had two OpenGoIP input chains with an accept policy and no general input filter. The rule that drops tunnel source addresses outside a tunnel had zero matches. The listener had rejected TCP registrations for a signature mismatch. The operator confirmed that the bank worked again after the Remote SIM passwords matched.

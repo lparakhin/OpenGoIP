@@ -299,6 +299,13 @@ async function pptpPage(spec,ticket){
       <p class="notice" id="pptp-diagnostic" role="status" hidden></p>
       <p class="notice" id="pptp-result" role="status" hidden></p>
     </section>
+    <section class="panel">
+      <div class="panel-title"><h2>Device accounts</h2><span id="pptp-summary" class="muted"></span></div>
+      <p class="operation-note">Use the device serial number and its RADMIN key for PPTP. All times use Moscow time (UTC+3). A PPTP service restart clears session details and sign-in errors.</p>
+      <div id="pptp-unmatched" class="pptp-refusal" hidden></div>
+      <div id="pptp-accounts"></div>
+      <p class="notice" id="pptp-accounts-result" role="status" hidden></p>
+    </section>
     <section class="panel" id="pptp-replacements" hidden>
       <div class="panel-title"><h2>Repeated session replacements</h2></div>
       <div id="pptp-replacement-list" aria-live="polite"></div>
@@ -328,31 +335,70 @@ async function pptpPage(spec,ticket){
       <p class="notice" id="pptp-firewall-source-help" role="status" hidden></p>
       <div class="module-row"><small>OpenGoIP manages these rules on the VPS. Configure the provider firewall separately.</small></div>
       <p class="notice" id="pptp-firewall-result" role="status" hidden></p>
-    </section>
-    <section class="panel">
-      <div class="panel-title"><h2>Device accounts</h2></div>
-      <div class="module-row"><small>OpenGoIP creates each account from the device serial number and its RADMIN password.</small></div>
-      <div id="pptp-accounts"></div>
-      <p class="notice" id="pptp-accounts-result" role="status" hidden></p>
     </section>`;
+  const refusalReasons={
+    password_mismatch:'Password check failed. Compare PPTP Password with the Remote Server Key in RADMIN.',
+    login_case:'The username has different capitalization. Match the serial number exactly.',
+    unknown_login:'Unknown PPTP username. Check the serial number on the device.',
+    invalid_login:'Invalid PPTP username format.',
+    account_inactive:'Access is disabled for this account.',
+    accounts_unavailable:'The server could not read the PPTP accounts.',
+    blocked:'Sign-in temporarily blocked after repeated failures.',
+    replacement_limited:'Too many session replacements. The existing tunnel stays open.',
+  };
+  function refusal(event,heading){
+    return `<strong>${heading}</strong><span>${esc(date(event.observed_at*1000,true))} · ${esc(event.peer_ip)}</span>
+      <div>${esc(refusalReasons[event.reason]||'Sign-in failed.')}</div>`;
+  }
+  function accountCard(id,peer,waiting,revoked){
+    const device=cache.devices?.[id];
+    const kind=({simbank:'SIM Bank',gateway:'GoIP gateway'})[device?.kind]||'Device';
+    const status=revoked?badge('denied','Revoked'):waiting?badge('queued','Pending'):
+      badge(peer.connected==null?'unknown':peer.connected?'online':'offline');
+    const {session,failure}=live.device_status?.[id]||{};
+    const current=peer?.connected&&session&&!session.disconnected_at;
+    const encryption=session&&(session.tx_bits===session.rx_bits?`MPPE ${session.tx_bits}-bit`:
+      `MPPE · TX ${session.tx_bits}-bit / RX ${session.rx_bits}-bit`);
+    const detail=(name,value)=>`<div><dt>${esc(name)}</dt><dd>${esc(value||'—')}</dd></div>`;
+    const details=peer?`<dl>
+      ${detail('PPTP username',peer.username)}${detail('Tunnel IP',peer.address)}
+      ${detail(current?'Connected at':'Last connected',session&&date(session.connected_at*1000,true))}
+      ${detail('Client IP',session?.peer_ip)}
+      ${detail(current?'Encryption':'Last encryption',encryption)}
+      ${detail('Authentication',session&&'MS-CHAPv2')}
+      ${session?.disconnected_at?detail('Disconnected at',date(session.disconnected_at*1000,true)):''}
+      ${current?`<div><dt>Duration</dt><dd data-pptp-since="${esc(session.connected_at)}"></dd></div>`:''}
+    </dl>`:'';
+    return `<article class="pptp-card" data-pptp-device="${esc(id)}">
+      <header><div><small>${kind}</small><h3>${esc(device?.name||peer?.username||entityName('devices',id))}</h3></div>${status}</header>
+      ${details}
+      ${waiting?`<p>${esc(waitingLabels[waiting]||'Waiting for account synchronization')}</p>`:''}
+      ${failure?`<div class="pptp-refusal">${refusal(failure,'Last refused sign-in')}</div>`:''}
+      <footer><button type="button" data-open-device-setup="${esc(id)}">Device setup</button>
+        ${revoked?`<button type="button" data-pptp-restore="${esc(id)}">Restore access</button>`:
+          peer?`<button type="button" data-pptp-revoke="${esc(id)}">Revoke</button>`:''}</footer>
+    </article>`;
+  }
   let renderedAccounts;
   function renderAccounts(){
     const peers=live.peers||[];
     const revoked=new Set(live.revoked||[]);
     const waiting=(state.waiting||[]).filter(device=>!revoked.has(device.device_id)&&
       !peers.some(peer=>peer.device_id===device.device_id));
-    const rows=peers.map(peer=>`<tr><td>${esc(entityName('devices',peer.device_id))}</td>
-      <td><code>${esc(peer.username)}</code></td><td>${esc(peer.address)}</td>
-      <td>${badge(peer.connected==null?'unknown':peer.connected?'online':'offline')}</td>
-      <td class="row-actions"><button type="button" data-pptp-revoke="${esc(peer.device_id)}">Revoke</button></td></tr>`).join('');
-    const markup=(rows?`<div class="table-wrap"><table><thead><tr><th>Device</th><th>PPTP username</th><th>Tunnel IP</th>
-      <th>Connection</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
-      '<div class="module-row">No active device accounts.</div>')+
-      waiting.map(device=>`<div class="module-row"><span>${esc(entityName('devices',device.device_id))}</span>
-        <span>${esc(waitingLabels[device.reason])}</span></div>`).join('')+
-      [...revoked].map(id=>`<div class="module-row"><span>${esc(entityName('devices',id))} · Revoked</span>
-        <button type="button" data-pptp-restore="${esc(id)}">Restore access</button></div>`).join('');
+    const unmatched=$('#pptp-unmatched');
+    unmatched.hidden=!live.unmatched_failure;
+    if(!unmatched.hidden)unmatched.innerHTML=refusal(live.unmatched_failure,'Last sign-in without a matching account');
+    $('#pptp-summary').textContent=peers.some(peer=>peer.connected==null)?'Connection status unavailable':
+      `${peers.filter(peer=>peer.connected).length} of ${peers.length} online`;
+    const markup=[
+      ...peers.map(peer=>accountCard(peer.device_id,peer)),
+      ...waiting.map(device=>accountCard(device.device_id,null,device.reason)),
+      ...[...revoked].map(id=>accountCard(id,null,null,true)),
+    ].join('')||'<p class="muted">No device accounts.</p>';
     if(renderedAccounts!==markup)$('#pptp-accounts').innerHTML=renderedAccounts=markup;
+    for(const node of $('#pptp-accounts').querySelectorAll('[data-pptp-since]')){
+      node.textContent=uptimeDuration(live.observed_at?Math.max(0,live.observed_at-Number(node.dataset.pptpSince)):null);
+    }
   }
   const simDevice=$('#pptp-sim-device');
   const inventory=Object.values(cache.devices||{}).filter(device=>device.enabled&&['gateway','simbank'].includes(device.kind));

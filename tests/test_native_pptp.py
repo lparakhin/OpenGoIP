@@ -445,6 +445,7 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
                 stale, replies, response = self.session(**callbacks)
                 stale.deliver(response[:-4] + b'Old1')
                 self.assertEqual(replies[-1][4], 4)
+        self.assertEqual(self.accounts.status.devices['stale']['failure']['reason'], 'blocked')
         good, replies, response = self.session(**callbacks)
         good.deliver(response)
         self.assertEqual(replies[-3][4], 3)
@@ -470,6 +471,72 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(pending.account)
             self.assertIsNotNone(active.account)
             self.assertFalse(active.done.is_set())
+            self.assertEqual(self.accounts.status.devices, {})
+
+    async def test_session_and_failures_are_independent_behind_one_nat(self):
+        source = '192.0.2.55'
+        path = self.path.parent / 'sessions.json'
+        self.accounts.status.path = path
+        session, sent, response = self.session(peer=source)
+        session.deliver(response)
+        self.assertFalse(path.exists())
+        with patch.object(pptp_ppp, 'time', return_value=1000):
+            await self.open_link(session, sent)
+        with patch.object(pptp_ppp, 'time', return_value=1001):
+            wrong, _, response = self.session(peer=source)
+            wrong.deliver(response[:33] + bytes(24) + response[57:])
+            other, _, response = self.session(peer=source)
+            other.deliver(response[:-4] + b'Typo')
+        await asyncio.sleep(.35)
+        text = path.read_text()
+        for secret in ('Typo', 'User', 'clientPass', self.state['peers']['id']['nt_hash'], NT_RESPONSE.hex()):
+            self.assertNotIn(secret, text)
+        status = json.loads(text)
+        self.assertEqual(status['unmatched'], {'reason': 'unknown_login', 'peer_ip': source, 'observed_at': 1001})
+        self.assertEqual(status['devices'], {'id': {
+            'session': {'connected_at': 1000, 'disconnected_at': None, 'peer_ip': source,
+                        'tx_bits': 128, 'rx_bits': 128},
+            'failure': {'reason': 'password_mismatch', 'observed_at': 1001, 'peer_ip': source}}})
+        self.assertFalse(session.done.is_set())
+        with patch.object(pptp_ppp, 'time', return_value=1050):
+            await session.close()
+        self.assertEqual(self.accounts.status.devices['id']['session']['disconnected_at'], 1050)
+        replacement, sent, response = self.session(peer='192.0.2.56')
+        replacement.deliver(response)
+        await self.open_link(replacement, sent)
+        self.assertEqual(self.accounts.status.devices['id']['session']['peer_ip'], '192.0.2.56')
+        self.assertIsNone(self.accounts.status.devices['id']['session']['disconnected_at'])
+        self.assertEqual(self.accounts.status.devices['id']['failure']['reason'], 'password_mismatch')
+
+    async def test_wrong_login_never_changes_authentication_or_guesses_an_account_by_ip(self):
+        for login, reason in ((b'user', 'login_case'), (b'tyPo', 'unknown_login'), (b'!bad', 'invalid_login'),
+                              (b'', 'invalid_login'), (b'X' * 65, 'invalid_login')):
+            failed, sent, response = self.session(peer='192.0.2.6')
+            failed.deliver(ppp_control(0xc223, 2, response[5], response[8:-4] + login))
+            self.assertEqual(sent[-1][4], 4)
+            self.assertIsNone(failed.account)
+            if reason == 'login_case':
+                self.assertEqual(self.accounts.status.devices['id']['failure']['reason'], reason)
+            else:
+                self.assertEqual(self.accounts.status.unmatched['reason'], reason)
+        self.state['peers']['duplicate'] = {**self.state['peers']['id'], 'username': 'USER'}
+        self.path.write_text(json.dumps(self.state))
+        ambiguous, _, response = self.session(peer='192.0.2.6')
+        ambiguous.deliver(response[:-4] + b'user')
+        self.assertEqual(self.accounts.status.unmatched['reason'], 'unknown_login')
+        self.assertNotIn('duplicate', self.accounts.status.devices)
+
+    async def test_session_reports_different_transmit_and_receive_modes(self):
+        session, sent, response = self.session(peer='192.0.2.3')
+        session.deliver(response)
+        ccp, ipcp = sent[-2:]
+        session.deliver(ppp_control(0x80fd, 1, 81, pptp_ppp.MPPE_40))
+        session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
+        session.deliver(ppp_control(0x8021, 1, 82, bytes.fromhex('03 06 0a f3 54 0a')))
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        await session.link_setup
+        info = self.accounts.status.devices['id']['session']
+        self.assertEqual((info['tx_bits'], info['rx_bits']), (40, 128))
 
     async def test_password_only_allows_ipv4_after_mppe_and_ipcp(self):
         session, sent, response = self.session()
@@ -534,6 +601,8 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         session.deliver(ppp_control(0x80fd, 2, retry[5], mppe_40))
         await session.link_setup
         self.assertIsNotNone(session.link)
+        info = self.accounts.status.devices['id']['session']
+        self.assertEqual((info['tx_bits'], info['rx_bits']), (40, 40))
 
         packet = ipv4('10.243.84.10', '10.243.84.1')
         peer = pptp_crypto.StatelessMppe(RECEIVE_KEY[:8])
@@ -616,6 +685,7 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(replies[-1][4], 4)
         self.assertTrue(replies[-1][8:].startswith(b'E=649 '))
         self.assertTrue(replies[-1].endswith(b'M=Session replacement rate limit'))
+        self.assertEqual(self.accounts.status.devices['id']['failure']['reason'], 'replacement_limited')
         self.assertIs(self.accounts.claimed[address], current)
         self.assertFalse(current.done.is_set())
         self.assertIn('192.0.2.4 to 192.0.2.5', logs.output[0])
