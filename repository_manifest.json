@@ -125,13 +125,28 @@
     },
     {
       "path": "deploy/install-native.sh",
-      "bytes": 23547,
-      "sha256": "6a3e6c354c83526bd3f5dab89d4bd727e4341a5bd615e6364ec2b8610ff18052"
+      "bytes": 24144,
+      "sha256": "7b7abcfec8b0d1b0f7907bbd9aa96c842d07a714d7b691dc2fdea5a0bc7f9c71"
     },
     {
       "path": "deploy/native/opengoip-admin",
       "bytes": 253,
       "sha256": "c572f5775ea4e752227708e7fc731cc376edd35914a59d9995a514f45a11caa2"
+    },
+    {
+      "path": "deploy/native/opengoip-firewall-check",
+      "bytes": 6067,
+      "sha256": "ec6b5ba15dbe77de6a766212a7637af1a4872a36daca2e7040f83f00cdfc2507"
+    },
+    {
+      "path": "deploy/native/opengoip-firewall-check.service",
+      "bytes": 732,
+      "sha256": "7cdd1cdc471c8ec588708dc6121c03f7f2d50b5cbf91cc198ae3626a115c4382"
+    },
+    {
+      "path": "deploy/native/opengoip-firewall-check.timer",
+      "bytes": 198,
+      "sha256": "bfe4a722d2af38813cf09131b19c71d4e3a452a779eb0a504604a8951d715e85"
     },
     {
       "path": "deploy/native/opengoip-ip-renew.service",
@@ -305,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 89840,
-      "sha256": "ac0a4fce883378613114d793a0defd55061319db740edf1b7b8712959027f007"
+      "bytes": 90405,
+      "sha256": "f04427dd2f929a576200cbe02d8320fa64f315a2a968433c4e8b26c87699ca78"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -385,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 53208,
-      "sha256": "b6c3e44185dfb66451a7afa82869058ef82560f69dfb35f34eb543b5ef1992a3"
+      "bytes": 53572,
+      "sha256": "13be9d9771e180f74e728c82c8f65fdae0cf43a549cf03be93fe2ba5e555428e"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -410,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 63054,
-      "sha256": "ece6ddcd6513d30cc08d822df2ce0cca399672a3c75d0181f27394f73ec06c13"
+      "bytes": 63652,
+      "sha256": "0bd5ed2c9b79b43d516a24833de2cf3fa0e631e12f0edd7cc04c407de9d290b9"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -490,8 +505,8 @@
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
-      "bytes": 29433,
-      "sha256": "706e5d42a38bafa1f019dd79e8b55f00102eaf6b85eac40e31e74a4e5b8ce166"
+      "bytes": 29970,
+      "sha256": "7cfa8ed59e4b06bfdfde1784c311e7de2244ac04be71ef8531e52b93cf71482a"
     },
     {
       "path": "docs/REPOSITORY_DELIVERY_EN.md",
@@ -750,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 449684,
-      "sha256": "0494dfcab465e959a2389f28c4bed398c2e93d5af0f7a8cb3e97775f0bd286dd"
+      "bytes": 452745,
+      "sha256": "61f6c7c1139bf983a8e3dd8295297cf1a717ce11b218a2566a4a024e6422fa91"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1920,8 +1935,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 331693,
-      "sha256": "e547a349b2b9fa99641384871b2f892ddf6ab2a6ed1b4529752557350beb5f4b"
+      "bytes": 331667,
+      "sha256": "7d72323216fd5a9387205cf56b8ebe995cea6b8313f6afc488be0ea886d90328"
     },
     {
       "path": "portal/auth.py",
@@ -131590,8 +131605,8 @@
     },
     {
       "path": "tests/test_device_networks.py",
-      "bytes": 7620,
-      "sha256": "9bb8fb40de100057d75e492004c0c95f981e8a7581c858a2a577579d8bf4edde"
+      "bytes": 7864,
+      "sha256": "59ad98b0079e43691867f3dceca99526cc99572cd45304b92b139d180f81084c"
     },
     {
       "path": "tests/test_english_language.py",
@@ -131632,6 +131647,11 @@
       "path": "tests/test_long_card.py",
       "bytes": 3018,
       "sha256": "57d57557f853712dfd57199d6fd797dd22bb580ef890d055af37210fbc484afe"
+    },
+    {
+      "path": "tests/test_native_firewall.py",
+      "bytes": 5754,
+      "sha256": "20563e3f10ceeacc5290ce22becf07093d9b744cb097960ba57bf18ada79f90d"
     },
     {
       "path": "tests/test_native_pptp.py",
@@ -131895,8 +131915,8 @@
     },
     {
       "path": "tools/check_pptp_systemd.sh",
-      "bytes": 1139,
-      "sha256": "46f79e25714fe0e553d2c8f058378fdc8da2f7e1f666dd65e083be5ccf5cad4d"
+      "bytes": 1269,
+      "sha256": "2aadfe0a9ad565126a37aeb3ae69ad0bb9c750adb87211840ff36da84458cb6d"
     },
     {
       "path": "tools/dist08_workload.json",
@@ -132010,8 +132030,8 @@
     },
     {
       "path": "tools/smoke_english_ui.mjs",
-      "bytes": 29097,
-      "sha256": "c2591fb9ac887232f5a3aee48136a13f8110a3544401d4c905aa05a651020391"
+      "bytes": 29092,
+      "sha256": "a52d5f9c72fa185955cfd4ec4fd2091758165095b10f27d11afb74be1b4d4d00"
     },
     {
       "path": "tools/sync_mcc_mnc.py",

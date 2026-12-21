@@ -55,7 +55,11 @@ For Compose, set `GOIP_DEVICE_NETWORK` in the Compose environment before you ena
 
 ## Ports and certificates
 
-The installer adds the required allow rules to the host firewall. It supports firewalld, UFW, and nftables input chains. Allow the same destination ports in the VPS provider firewall if that firewall is enabled. The provider operates that firewall outside the VPS.
+OpenGoIP configures the host firewall at installation and startup. It checks the rules on each upgrade, including upgrades that keep PPTP running. The native installer supports firewalld, UFW and nftables input chains. A VPS provider can also filter traffic outside the host. OpenGoIP has no control over that filter.
+
+`opengoip-firewall-check.timer` checks the rules approximately once a minute. If a firewall reload removes rules, OpenGoIP restores them and checks them again. A successful check leaves the rules in place. If there is no general nftables input chain, the host needs no extra accept rule. OpenGoIP keeps its tunnel source guard active even when the VPN is disabled. To investigate a failed check, read `journalctl -u opengoip-firewall-check.service -b`.
+
+Direct connections and PPTP can operate at the same time. The listener checks the saved device networks and any fixed address for a direct connection. Inside PPTP it checks the address assigned to that device. A packet with a tunnel source address must arrive on a tunnel interface. [Device source networks](#device-source-networks)
 
 | Service | Protocol | Port |
 |---|---|---|
@@ -116,7 +120,7 @@ After an upgrade from shared PPTP credentials, use each device's own RADMIN pass
 
 An upgrade from the Poptop runtime switches the listener to `goipcontrol.pptp_server`. The installer restarts OpenGoIP and disconnects active tunnels during the upgrade. Reconnect the devices with their existing VPN settings and check the connection status in **Device VPN**. The installer checks for an independent `pptpd` service that would use the same TCP port.
 
-The **VPS firewall** panel shows the host firewall backend and the current OpenGoIP rules for TCP 1723, GRE, and the tunnel source guard in `opengoip_pptp_source`. The panel checks the guard even when PPTP is disabled. Use **Refresh** to check the status again. If the firewall was reloaded with PPTP running, use **Apply firewall rules** to restore the allowances and tunnel isolation while keeping authenticated PPP sessions. If a full nftables reload removed the OpenGoIP rules while PPTP was disabled, run `sudo systemctl restart opengoip-ports.service` to restore the device port rules and the tunnel source guard. The provider firewall has its own policy.
+The **VPS firewall** panel shows the host firewall backend and the OpenGoIP rules for TCP 1723, GRE and the tunnel source guard in `opengoip_pptp_source`. Use **Refresh** to check the status again. The automatic check restores the PPTP rules only when the PPTP service is active. The controller restores the mapping for each authorized peer on its current PPP interface. To restore the VPN rules immediately, select **Apply firewall rules**.
 
 OpenGoIP limits new SYN packets on TCP 1723 to 4 per second per source IPv4 address with a burst of 24. The listener accepts up to 288 simultaneous TCP connections. Before authentication, the limits are 24 per source and 48 in total. At the global pending limit, a new eligible connection replaces the oldest pending connection. The client must send the complete Start-Control-Connection-Request in 3 seconds and finish CHAP within 15 seconds of TCP acceptance and 8 seconds of PPP startup.
 
@@ -329,7 +333,7 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
-Schema 88 keeps the credentials for each GoIP gateway and SIM Bank. Select TCP or UDP on the equipment. The server detects the transport on the next authenticated registration. If you change to UDP, allow 56011/UDP for devices without an Encryption Key or 56211/UDP for devices with a key. Restrict access to your device networks. See [Remote SIM setup](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device).
+Schema 88 keeps the credentials for each GoIP gateway and SIM Bank. Select TCP or UDP on the equipment. The server detects the transport on the next authenticated registration. OpenGoIP configures both UDP ports on the host. Devices without an Encryption Key use 56011/UDP. Devices with a key use 56211/UDP. See [Remote SIM setup](REMOTE_SIM_REGISTRATION_EN.md#configure-the-device).
 
 Schema 87 stores the last authenticated Remote SIM logout for each gateway line. It starts with no recorded logout. The upgrade keeps the SIM assignments, APNs and automatic PDP preferences. See [Automatic IPv4 activation](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) for the checks after a logout.
 

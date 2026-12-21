@@ -1,0 +1,11 @@
+[Unit]
+Description=Monitor OpenGoIP listener and device VPN firewall rules
+PartOf=opengoip.target
+
+[Timer]
+OnActiveSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=opengoip.target

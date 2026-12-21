@@ -426,8 +426,8 @@ async function pptpPage(spec,ticket){
     writeText('#pptp-firewall-source-guard',({present:'Rules present',missing:'Rules missing or incomplete'})[firewall.source_guard]||'Status unavailable');
     let sourceHelp = '';
     if(firewall.source_guard==='missing'){
-      sourceHelp = live.active ? 'Select Apply firewall rules to restore the tunnel source guard.' :
-        'Run sudo systemctl restart opengoip-ports.service on the VPS to restore the tunnel source guard.';
+      sourceHelp = 'OpenGoIP checks the VPS firewall every minute and restores missing rules automatically.' +
+        (live.active?' To check now, select Apply firewall rules.':'');
     }
     writeNotice('#pptp-firewall-source-help',sourceHelp);
     const alerts=live.session_replacements||[];

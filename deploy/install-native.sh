@@ -83,6 +83,7 @@ stop_application() {
         printf '%s\n' 'Keep the active PPTP server and its device tunnels during the update.'
         # Stop the timers before their workers. PPTP is PartOf the target
         # and Requires the ports unit. Do not stop either unit on this path.
+        systemctl stop opengoip-firewall-check.timer opengoip-firewall-check.service
         systemctl stop opengoip-pptp-sync.timer opengoip-prune.timer
         systemctl stop 'opengoip@*.service' opengoip-vowifi.service
     else
@@ -245,6 +246,8 @@ PY
 
 if pptp_unchanged ''; then keep_pptp=true; fi
 install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
+install -m 0755 "$native/opengoip-firewall-check" /usr/local/libexec/
+install -m 0644 "$native"/opengoip-firewall-check.{service,timer} /etc/systemd/system/
 install -m 0755 "$native/opengoip-admin" /usr/local/sbin/opengoip-admin
 install -m 0644 "$native/"opengoip@.service "$native/"opengoip-{migrate,ports}.service \
     "$native/opengoip.target" "$native/opengoip-prune.timer" "$native/opengoip-vowifi.service" /etc/systemd/system/
@@ -459,6 +462,11 @@ if $keep_pptp; then
         opengoip-pptp-sync.timer opengoip-prune.timer
     systemctl start opengoip-vowifi.service || true
 fi
+# Verify the actual rules even when the ports unit stayed active during an upgrade.
+# Restarting that unit would also restart the connected device VPN.
+systemctl enable --now opengoip-firewall-check.timer
+systemctl start opengoip-firewall-check.service ||
+    fail 'Check journalctl -u opengoip-firewall-check.service. OpenGoIP will retry automatically.'
 systemctl is-active --quiet opengoip-vowifi.service ||
     printf '%s\n' 'Warning: the VoWiFi worker is inactive. Check journalctl -u opengoip-vowifi.service.' >&2
 

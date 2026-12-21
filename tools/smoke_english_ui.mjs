@@ -220,7 +220,7 @@ try {
       pptp.enabled = false;
       pptp.listener_state = 'disabled';
       await waitFor(() => document.querySelector('#pptp-listener')?.textContent === 'Disabled', 'PPTP disabled');
-      assert.match(document.querySelector('#pptp-firewall-source-help').textContent, /systemctl restart opengoip-ports\.service/);
+      assert.match(document.querySelector('#pptp-firewall-source-help').textContent, /restores missing rules automatically/);
       assert.equal(document.querySelector('#pptp-firewall-apply').disabled, true);
       pptp.enabled = true;
       pptp.listener_state = 'failed';

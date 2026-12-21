@@ -1,0 +1,21 @@
+[Unit]
+Description=Check and restore native OpenGoIP firewall rules
+PartOf=opengoip.target
+After=opengoip-ports.service opengoip-pptp.service opengoip-pptp-control.socket nftables.service ufw.service firewalld.service
+ConditionPathExists=/etc/opengoip/platform.env
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/opengoip/platform.env
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/opengoip-firewall-check
+TimeoutStartSec=90
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=-/etc/ufw -/lib/ufw -/etc/firewalld
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_DAC_OVERRIDE
+UMask=0077

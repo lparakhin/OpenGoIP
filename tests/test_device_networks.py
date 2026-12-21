@@ -50,6 +50,8 @@ stop_application
             commands = update()
             self.assertNotIn('stop opengoip.target', commands)
             self.assertNotIn('restart opengoip-ports.service', commands)
+            self.assertIn('enable --now opengoip-firewall-check.timer', commands)
+            self.assertIn('start opengoip-firewall-check.service', commands)
             self.assertIn('stop opengoip@*.service', commands)
             self.assertIn('start opengoip@remote-sim-listen.service', commands)
             for changes in ({'same_network': 'false'}, {'inactive': 'opengoip-pptp.service'},
@@ -58,6 +60,7 @@ stop_application
                     commands = update(**changes)
                     self.assertIn('stop opengoip.target', commands)
                     self.assertIn('restart opengoip-ports.service', commands)
+                    self.assertIn('start opengoip-firewall-check.service', commands)
             (root / 'usr/local/libexec/opengoip-pptp').write_text('old')
             self.assertIn('stop opengoip.target', update())
 
