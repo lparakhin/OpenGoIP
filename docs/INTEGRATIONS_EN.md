@@ -125,7 +125,7 @@ In `/status`, **Channel ONLINE · GSM NOT REGISTERED** means that the channel is
 
 Use the IDs in `/status`. Device and port numbers come from Remote SIM when configured. Other lines use the SMS or inventory ID. A local card can report its identity without a remote binding. Each slot or line keeps its identifiers on the same row, even in a multipart reply. If a bank reports one identifier, OpenGoIP can supply the other from a matching inventory card in that slot. A dash indicates a missing value. A pending assignment alone does not establish which SIM the gateway sees.
 
-If the bank reports only the ICCID, the slot summary marks an IMSI from a [direct USIM read](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) with **(USIM)**. Use `/slot ID` to check the time of that read.
+The slot summary marks an IMSI from a [direct USIM read](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) with **(USIM)**. A current read takes priority over an older bank value. Use `/slot ID` to check the time of that read. A registered VoWiFi line can also supply the current MSISDN.
 
 For a [physical Multi-IMSI card](PHYSICAL_SIM_TOOLKIT_EN.md), the summary shows the number of distinct observed IMSIs. Use `/slot ID` or the confirmed `/line ID` for the list in order of last observation. These commands do not change the active IMSI.
 

@@ -33,17 +33,6 @@ def validate(body):
                 raise APIError(422, 'Invalid IMS request number.')
         elif not isinstance(value, str) or '\0' in value or len(value) > (3000 if key == 'text' else 1024):
             raise APIError(422, 'Invalid IMS service field.')
-    if action == 'sms':
-        try:
-            parts = sms.segments(body['text'])
-            sms.submit(body['recipient'], body['smsc'], parts[0], 0, total=len(parts), dcs=sms.coding(body['text']))
-        except ValueError:
-            raise APIError(422, 'Use separate recipient and SMS centre numbers and at most 3000 UTF-8 bytes.') from None
-        if body['gateway'] and uri(body['gateway']) != body['gateway']:
-            raise APIError(422, 'Enter a SIP or tel URI for the SMS gateway.')
-        gateway_number = re.match(r'^(?:sip|tel):\+?([0-9]+)(?=[;@]|$)', body['gateway'], re.I)
-        if gateway_number and gateway_number[1] == body['recipient'].lstrip('+'):
-            raise APIError(422, 'The SMS gateway URI must differ from the recipient.')
     if action == 'dial' and (not re.fullmatch(sms.NUMBER, body['destination']) or body['duration_seconds'] > 60):
         raise APIError(422, 'Enter a phone number and a duration of 1 to 60 seconds.')
     if action == 'ussd' and not re.fullmatch(r'[0-9*#+]{1,182}', body['command']):
@@ -53,12 +42,31 @@ def validate(body):
         raise APIError(422, 'Enter a USSD reply of 1 to 182 characters.')
 
 
+def sms_route(body, line):
+    """Resolve the route once under the assignment lock, before queuing any part."""
+    body = dict(body, smsc=body.get('smsc') or line['smsc'] or '',
+                gateway=body.get('gateway', line['sms_gateway'] or ''))
+    if not body['smsc']:
+        raise APIError(422, 'No SMS centre is available. Enter its number in IMS routing.')
+    try:
+        parts = sms.segments(body['text'])
+        sms.submit(body['recipient'], body['smsc'], parts[0], 0, total=len(parts), dcs=sms.coding(body['text']))
+    except ValueError:
+        raise APIError(422, 'Use separate recipient and SMS centre numbers and at most 3000 UTF-8 bytes.') from None
+    if body['gateway'] and uri(body['gateway']) != body['gateway']:
+        raise APIError(422, 'Enter a SIP or tel URI for the SMS gateway.')
+    gateway_number = re.match(r'^(?:sip|tel):\+?([0-9]+)(?=[;@]|$)', body['gateway'], re.I)
+    if gateway_number and gateway_number[1] == body['recipient'].lstrip('+'):
+        raise APIError(422, 'The SMS gateway URI must differ from the recipient.')
+    return body
+
+
 def queue(db, user, line_id, body, idem):
     require_admin(user)
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
-    validate(body)
-    action = body['action']
+    action = body.get('action')
+    validate({'smsc': '', 'gateway': '', **body} if action == 'sms' else body)
     key = user['id'], 'POST/vowifi-lines/' + line_id + '/services', idem
     mark = fingerprint(body)
     with db.write_transaction():
@@ -72,11 +80,13 @@ def queue(db, user, line_id, body, idem):
             if mark != prior['fingerprint']:
                 raise APIError(409, 'Idempotency-Key was used with different content.')
             return json.loads(prior['response'])
-        line = db.execute("SELECT sim_id,generation FROM vowifi_lines WHERE id=? AND generation=? AND services "
+        line = db.execute("SELECT sim_id,generation,smsc,sms_gateway FROM vowifi_lines WHERE id=? AND generation=? AND services "
                           "AND state='registered' AND lease_until>clock_timestamp() FOR UPDATE",
                           (line_id, body['generation'])).fetchone()
         if not line:
             raise APIError(409, 'The IMS line changed or is not registered for services. Refresh the list.')
+        if action == 'sms':
+            body = sms_route(body, line)
         active = db.execute("SELECT *,replied_at+interval '120 seconds'>clock_timestamp() AS open_window "
                             f"FROM vowifi_operations WHERE line_id=? AND phase IN {ACTIVE} FOR UPDATE",
                             (line_id,)).fetchone()
@@ -98,8 +108,9 @@ def queue(db, user, line_id, body, idem):
             db.execute("INSERT INTO messages(id,direction,vowifi_id,sim_id,recipient,text,smsc,status,created_at) "
                        "VALUES(?,'outgoing',?,?,?,?,?,'queued',clock_timestamp()::text)",
                        (target, line_id, line['sim_id'], body['recipient'], body['text'], body['smsc']))
-            db.execute('UPDATE vowifi_lines SET smsc=?,sms_gateway=? WHERE id=?',
-                       (body['smsc'], body['gateway'], line_id))
+            if (body['smsc'], body['gateway']) != (line['smsc'], line['sms_gateway'] or ''):
+                db.execute('UPDATE vowifi_lines SET smsc=?,sms_gateway=? WHERE id=?',
+                           (body['smsc'], body['gateway'], line_id))
         elif action == 'dial':
             db.execute("INSERT INTO calls(id,vowifi_id,destination,duration_seconds,status) VALUES(?,?,?,?,'queued')",
                        (target, line_id, body['destination'], body['duration_seconds']))

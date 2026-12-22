@@ -10,6 +10,7 @@ from portal.resources import APIError, row, public_row
 from goipcore.subscription import fields, string
 
 from . import dashboard_api, external_auth as auth, integration_events, network_api, network_store, subscription_api
+from .ims_numbers import inventory_updates
 
 
 ROOT='/api/v1/'
@@ -46,7 +47,7 @@ def limit(query):
     return value
 
 
-def project(db,actor,table,value):
+def project(db,actor,table,value,updates=None):
     info=shared.redact(db,actor,table,public_row(value))
     if table=='messages':
         info.pop('sender',None)
@@ -56,6 +57,10 @@ def project(db,actor,table,value):
     if table=='sims' and 'sim.identifiers.read' not in actor['scopes']:
         for key in ('iccid','imsi','phone'):
             info.pop(key,None)
+    elif table=='sims' and actor['role']!='viewer':
+        if updates is None:
+            updates=inventory_updates(db,[info['id']])
+        info.update({k:v for k,v in updates.get(info['id'],{}).items() if k in info})
     if table=='ussd' and 'ussd.body.read' not in actor['scopes']:
         info.pop('command',None)
         info.pop('response',None)
@@ -97,7 +102,10 @@ def catalog(db,actor,table,query):
     values=db.execute(f'SELECT * FROM {table} WHERE '+' AND '.join(where)+' ORDER BY _row_order DESC LIMIT ?',
                       (*params,size+1)).fetchall()
     visible=values[:size]
-    return {'items':[project(db,actor,table,value) for value in visible],
+    updates={}
+    if table=='sims' and actor['role']!='viewer' and 'sim.identifiers.read' in actor['scopes']:
+        updates=inventory_updates(db,[value['id'] for value in visible])
+    return {'items':[project(db,actor,table,value,updates) for value in visible],
             'cursor':auth.make_cursor(actor,context,visible[-1]['_row_order']) if len(values)>size else None,
             'has_more':len(values)>size}
 

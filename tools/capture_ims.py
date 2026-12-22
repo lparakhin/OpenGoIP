@@ -221,8 +221,8 @@ def run(folder, account, seconds, force_udp_slot=None):
     if writer:
         report(f'Inner packets {writer.packets}, initial REGISTER files {writer.registers}, '
                f'live events {writer.frames}, reported local losses {writer.dropped}')
-        if force_udp_slot is not None:
-            report(f'New IKE negotiations with forced UDP selected for slot {force_udp_slot} - {writer.forced}')
+        if force_udp_slot is not None or writer.forced:
+            report(f'IKE requests with forced UDP across all lines, including saved line settings - {writer.forced}')
         if not writer.registers:
             report('No new initial REGISTER. Check ims-live.jsonl and ims.txt.')
         if writer.dropped:

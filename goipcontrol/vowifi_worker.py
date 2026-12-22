@@ -74,7 +74,7 @@ def claim(db, kinds, *, readers=None):
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
         for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services,recovery_key,recovery_tries,"
-                              "equipment_ciphertext "
+                              "equipment_ciphertext,force_udp "
                               "FROM vowifi_lines WHERE state IN ('queued','waiting') "
                               "AND (recovery_at IS NULL OR recovery_at<=clock_timestamp()) "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
@@ -188,6 +188,12 @@ def observe_usim(settings, line, iccid, imsi):
                   AND o.slot_id=n.slot_id AND o.observed_at=n.observed_at
                   AND n.identity_read IS DISTINCT FROM 'reading'
             """, (iccid, at, at, card['slot_id'], card['slot_generation'], card['connection_id'], bank))
+        if saved and card['kind'] == 'dbl_sim_bank':
+            db.execute("""
+                UPDATE simbank_native_slots SET usim_read_at=?
+                WHERE slot_id=? AND generation=? AND connection_id=? AND presence='present' AND power='on'
+                  AND iccid=? AND imsi IS NOT DISTINCT FROM ? AND observed_at<=?
+            """, (at, card['slot_id'], card['slot_generation'], card['connection_id'], iccid, bank, at))
         length = (card.get('confirmed_length') if imsi == card['imsi']
                   else confirmed_mnc_length(db, card['id'], iccid, imsi))
         append_events(db, line)
@@ -389,8 +395,10 @@ class Registration:
             try:
                 while True:
                     trace.endpoint(link.remote[0])
+                    force_udp = self.line.get('force_udp', False) or bool(
+                        trace.capture and trace.capture.force_udp(self.line['card']))
                     ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir, equipment=equipment,
-                              force_udp=bool(trace.capture and trace.capture.force_udp(self.line['card'])),
+                              force_udp=force_udp,
                               responder_auth_mode=self.settings.ims_responder_auth_mode)
                     try:
                         packets = ike.connect(profile, uicc, self.stage, variant)

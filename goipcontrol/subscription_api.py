@@ -171,7 +171,7 @@ def summarize(db, user, query, now):
     entries = []
     search = query.get('q','').casefold()
     sims = visible_sims(db, user, query)
-    reads = physical_sim.bank_usim_reads(db, [s['id'] for s in sims if s['bank_iccid'] and not s['bank_imsi']])
+    reads = physical_sim.bank_usim_reads(db, [s['id'] for s in sims if s['bank_iccid']])
     for sim in sims:
         if search and search not in sim['label'].casefold():
             continue

@@ -18,8 +18,10 @@ from portal.resources import APIError, audit
 from .binding_management import require_available_sim
 from .database import Connection
 from .gateway_registration import wrapping_key
+from .ims_numbers import associated_number
 from .native_simbank import assignment_availability
 from .network_store import encoded, fingerprint, identity_stamp
+from .physical_sim import bank_usim_reads
 from .pcsc_store import RECENT
 
 ROOT = '/api/v1/vowifi-lines'
@@ -30,7 +32,7 @@ QUEUE_TIMEOUT = 'The worker did not start registration within 60 seconds. Check 
 LEASE_TIMEOUT = 'The line worker stopped reporting for 20 seconds. Check the operator session before restarting.'
 KINDS = ('software_sim', 'pcsc_reader', 'dbl_sim_bank')
 ACTIONS = {'bind': {'sim_id'}, 'create': {'name'}, 'assign': {'sim_id'}, 'release': set(), 'register': set(),
-           'restart': set(), 'disconnect': set(), 'delete': set(), 'equipment': {'equipment_identity'}}
+           'restart': set(), 'disconnect': set(), 'delete': set(), 'equipment': set()}
 EQUIPMENT_TYPE = """CASE octet_length(equipment_ciphertext) WHEN 43 THEN 'IMEI' WHEN 44 THEN 'IMEISV' END
                     AS equipment_type"""
 CARD = f"""
@@ -56,7 +58,7 @@ LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.connected AND NOT a.revoked AND
 """
 # Keep display names out of the card fingerprint used during registration.
 INVENTORY = f"""
-SELECT card.*,d.name AS bank_name,sl.ordinal FROM ({CARD}) card
+SELECT card.*,s.phone,d.name AS bank_name,sl.ordinal FROM ({CARD}) card JOIN sims s ON s.id=card.id
 LEFT JOIN slots sl ON sl.id=card.slot_id LEFT JOIN devices d ON d.id=sl.device_id
 ORDER BY card.kind,d.name,sl.ordinal,card.agent,card.reader,card.label,card.id
 """
@@ -185,12 +187,12 @@ def ready_workers(db):
 
 
 def details(db, user, ident):
-    """Project one assignment in one statement. No SIM, SIP or gateway requests."""
+    """Read the assignment and current identity without SIM, SIP or gateway requests."""
     require_admin(user)
     line = db.execute(f"""
-        SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,{EQUIPMENT_TYPE},
+        SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,l.force_udp,{EQUIPMENT_TYPE},
                l.expired,l.restart_pending,l.recovery_at,l.ims_session,clock_timestamp() AS checked_at,s.label,s.phone,
-               s.iccid AS inventory_iccid,s.imsi AS inventory_imsi,d.name AS bank_name,sl.ordinal,c.wire_id,
+               s.iccid AS inventory_iccid,s.imsi AS inventory_imsi,s.slot_id,d.name AS bank_name,sl.ordinal,c.wire_id,
                COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
                src.name AS source_name,card.available AND (card.kind<>'dbl_sim_bank' OR card.connection_id IS NOT NULL)
                    AS available, EXISTS (SELECT 1 FROM vowifi_workers w WHERE w.kind=card.kind
@@ -218,7 +220,15 @@ def details(db, user, ident):
                 sip['contact_active'] = False
             home = home_reference(session['imsi'], confirmed_plmn=session['plmn'])
             session.update(operator=home.get('operator'), country=home.get('country'))
-    return dict(line, session=session, checked_at=log_time(now), updated_at=log_time(line['updated_at']))
+    number = associated_number(session, line['inventory_iccid'], line['inventory_imsi'], now)
+    slot = line.pop('slot_id')
+    if slot and line['inventory_iccid']:
+        if session and session.get('iccid') == line['inventory_iccid']:
+            line['inventory_imsi'] = session['imsi']
+        elif read := bank_usim_reads(db, [line['sim_id']]).get((line['sim_id'], slot, line['inventory_iccid'])):
+            line['inventory_imsi'] = read['imsi']
+    return dict(line, session=session, ims_msisdn=number, checked_at=log_time(now),
+                updated_at=log_time(line['updated_at']))
 
 
 def append_events(db, line):
@@ -356,16 +366,20 @@ def read(db, user):
                                            "UNION ALL " + CARD_SESSIONS)}
     lines = []
     # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
-    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,restart_pending,'
-                           'recovery_at,binding_number IS NOT NULL AS automatic,'
+    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,force_udp,restart_pending,'
+                           'recovery_at,binding_number IS NOT NULL AS automatic,ims_session,clock_timestamp() AS checked_at,'
                            f'{EQUIPMENT_TYPE},{EXPIRED} AS expired FROM vowifi_lines '
                            "ORDER BY sim_id IS NULL,state='idle',binding_number,name,id"):
         card = cards.get(line['sim_id'], {})
         busy.add(line['sim_id'])
         show_expiry(line)
+        session, now = line.pop('ims_session'), line.pop('checked_at')
+        number = (associated_number(session, card.get('iccid'), card.get('imsi'), now)
+                  if line['state'] == 'registered' else None)
         kind = card.get('kind')
         ready = card.get('available') and (kind != 'dbl_sim_bank' or card['connection_id'])
         lines.append(dict(line, updated_at=line['updated_at'].isoformat(), label=card.get('label'),
+                          ims_msisdn=number, phone=number or card.get('phone'),
                           source_label=source_label(card), kind=kind, worker=kind in workers, available=bool(ready)))
     choices = [{'id': c['id'], 'label': c['label'], 'kind': c['kind'], 'source_label': source_label(c),
                 'identified': bool(c['imsi'] or c['iccid'])}
@@ -533,7 +547,7 @@ def change(db, body):
     elif not sim:
         raise APIError(409, 'Assign a SIM first.')
     elif action == 'release':
-        db.execute('UPDATE vowifi_lines SET equipment_ciphertext=NULL WHERE id=?', (ident,))
+        db.execute('UPDATE vowifi_lines SET equipment_ciphertext=NULL,force_udp=FALSE WHERE id=?', (ident,))
         sim = None
     elif action == 'register':
         state, snapshot = registration_request(db, sim)
@@ -555,8 +569,13 @@ def write(db, settings, user, body, idem):
         raise APIError(422, 'Invalid VoWiFi operation.')
     keys = ACTIONS[action] | (set() if action in ('create', 'bind') else {'id', 'generation'})
     optional = {'services'} if action in ('bind','register') and type(body.get('services')) is bool else set()
-    if action in ('bind', 'register', 'restart') and isinstance(body.get('equipment_identity'), str):
-        optional.add('equipment_identity')
+    if action in ('bind', 'register', 'restart', 'equipment'):
+        if isinstance(body.get('equipment_identity'), str):
+            optional.add('equipment_identity')
+        if type(body.get('force_udp')) is bool:
+            optional.add('force_udp')
+        if action == 'equipment' and not optional:
+            raise APIError(422, 'Select a VoWiFi setting to update.')
     if set(body) != keys | {'action'} | optional or any(not isinstance(body[k], str) for k in keys - {'generation'}) or (
             'generation' in keys and type(body['generation']) is not int):
         raise APIError(422, 'Invalid VoWiFi fields.')
@@ -582,6 +601,8 @@ def write(db, settings, user, body, idem):
         ident = change(db, body)
         if 'equipment_identity' in body:
             save_equipment(db, secret, ident, body['equipment_identity'])
+        if 'force_udp' in optional:
+            db.execute('UPDATE vowifi_lines SET force_udp=? WHERE id=?', (body['force_udp'], ident))
         if 'services' in optional:
             db.execute('UPDATE vowifi_lines SET services=? WHERE id=?', (body['services'], ident))
         audit(db, actor, 'vowifi.' + action, ident)

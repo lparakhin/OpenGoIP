@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 95 adds [Force UDP for each VoWiFi assignment](VOWIFI_EN.md#choose-the-tunnel-transport). The administrator can copy a reported gateway IMEI or enter an IMEI or IMEISV. A confirmed IMS registration can supply the MSISDN. Current direct USIM reads take priority over older SIM Bank reports for that card. MO SMS can use the assigned SMS centre automatically. See the [verification report](stage_reports/15_RESULT_EN.md#vowifi-line-settings-and-sms-routing).
+
 The [private IMS trace](VOWIFI_EN.md#collect-a-private-ims-trace) records host traffic, inner packets and initial REGISTER requests. A test can request ESP over UDP on one SIM Bank slot. The default source address and port match Step18. Schema 94 is unchanged. The [operator check](stage_reports/15_RESULT_EN.md#ims-capture-and-esp-transport) remains open.
 
 The [Step18 REGISTER settings](VOWIFI_EN.md#step18-register-settings) cover the WLAN node ID, Via keep-alive offer, User-Agent and decimal SPI format. The worker checks the protected registration flow only after the proxy accepts the offer. Schema 94 is unchanged. The [operator check](stage_reports/15_RESULT_EN.md#step18-register-headers) is still open.
