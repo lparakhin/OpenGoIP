@@ -2,6 +2,23 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## IMS capture and ESP transport
+
+SIM-04, SSIM-07 and SEC-04. The previous capture for `ims-log-20261222T105620Z.txt` showed outbound UDP-encapsulated ESP. Its filter excluded native ESP. It cannot establish how the ePDG sent replies, or whether the replies reached the host.
+
+Step18 `VowifiSession.java` in `vowifi_ims_java_pure_v2_13_83_step18_bundle.zip` uses the local address and port in the source notification. It switches to port 4500 on receipt of a NAT detection notification. OpenGoIP uses UDP 4500 after IKE_SA_INIT and reads a connected UDP socket. This socket cannot receive native ESP. [RFC 7296 section 2.23](https://www.rfc-editor.org/rfc/rfc7296#section-2.23) permits independent transport choices without a NAT and requires UDP encapsulation when a NAT is detected. Full NAT traversal support also requires reception of both ESP forms.
+
+PR 18 at `6d8c4bd7` proposed a source mismatch on every connection. The [IKE client](../../goipcore/ims/ike.py) keeps the Step18 source by default. The [test option](../VOWIFI_EN.md#collect-a-private-ims-trace) limits the mismatch to one SIM Bank wire ID during a local capture. It preserves the destination and the authentication exchange. The client checks all peer source notifications and both response SPIs. A missing notification has its own result.
+
+The [worker](../../goipcontrol/vowifi_worker.py) sends optional diagnostics over a [nonblocking local socket](../../goipcore/ims/capture.py). The [collector](../../tools/capture_ims.py) checks the service account. The worker checks the root peer and the process ID on the temporary slot file. The local files have no portal download route. The capture does not export private keys or card secrets from memory. It can contain sensitive network data.
+
+The [synthetic tests](../../tests/test_ims_capture.py) check the source and destination, multiple notifications, group negotiation, slot isolation, socket ownership, disconnects, backpressure, packet framing, exact REGISTER bytes and a partial archive after interruption. A local test used PostgreSQL 16.2 with 1001 events, a synthetic registration and a substitute for tcpdump. It verified the archive contents, mode 0600 and cleanup. No operator traffic was sent.
+
+- `python3 tools/check_dev.py` passed 401 offline tests and 60 reference checks.
+- `python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 125 PostgreSQL tests.
+- `npm ci`, `npm run check:portal`, `npm run test:ui`, `python3 tools/build_openapi.py --check` and `uv build --offline --wheel` passed. The UI test checks the DOM.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` check the delivery. Operator acceptance still requires an inbound packet on the correct SPI, a challenge and a protected SIP 200 response with a valid lifetime.
+
 ## Step18 REGISTER headers
 
 SIM-04, SSIM-07 and SEC-04. Attempt 7 in `ims-log-20261222T100604Z.txt` completed ePDG authentication. The two initial SIP requests had 1191 and 1189 bytes. The worker sent 11 datagrams to each proxy and received no ESP packet in either SIP receive loop. The supplied tcpdump summary counted 22 packets. It gave no direction or payload information. These observations cannot establish the cause of the timeout.

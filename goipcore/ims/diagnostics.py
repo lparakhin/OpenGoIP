@@ -116,9 +116,12 @@ class Trace:
     def __init__(self, generation=0):
         self.events = []
         self.generation = generation
+        self.capture = None
 
-    def _record(self, stage, detail):
-        if self.generation:
+    def _record(self, stage, detail, *, local_only=False):
+        if self.capture:
+            self.capture.emit('event', stage=stage, detail=detail)
+        if self.generation and not local_only:
             self.events.append(dict(at=datetime.now(UTC).isoformat(timespec='milliseconds'),
                                     attempt=self.generation, stage=stage, detail=detail))
 
@@ -343,15 +346,14 @@ class RegisterTrace:
         transport = 'TCP' if tcp else 'UDP'
         self.record(f'{mode} {transport} {source} → {destination} · {size} SIP bytes · Timer F {int(timeout*1000)} ms.')
 
-    def record(self, detail):
-        self.trace._record('SIP', f'REGISTER CSeq {self.sequence} · {detail}')
+    def record(self, detail, *, local_only=False):
+        self.trace._record('SIP', f'REGISTER CSeq {self.sequence} · {detail}', local_only=local_only)
 
     def sample(self, detail, *, ignored=False):
         self.ignored += int(ignored)
-        if self.samples < 16:
-            self.record(('Ignored · ' if ignored else '') + detail)
-        elif self.samples == 16:
-            self.record('Further packet details suppressed for this request.')
+        self.record(('Ignored · ' if ignored else '') + detail, local_only=self.samples >= 16)
+        if self.samples == 16:
+            self.record('The portal omits further packet details for this request.')
         self.samples += 1
 
     def retransmit(self, interval):
@@ -360,9 +362,9 @@ class RegisterTrace:
 
     def outbound(self, sizes, df):
         fragments = len(sizes) if len(sizes) > 1 else 0
-        if self.sent < 16:
-            lengths = ' + '.join(str(n) for n in sizes)
-            self.record(f'Sent inner IPv4 · {lengths} bytes · {fragments} fragments · DF={int(df)}.')
+        lengths = ' + '.join(str(n) for n in sizes)
+        self.record(f'Sent inner IPv4 · {lengths} bytes · {fragments} fragments · DF={int(df)}.',
+                    local_only=self.sent >= 16)
         self.sent += len(sizes)
         self.sent_fragments += fragments
 

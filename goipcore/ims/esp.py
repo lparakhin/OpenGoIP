@@ -123,6 +123,7 @@ class Packets:
         self.outbound, self.inbound = outbound, inbound
         self.fragments = {}
         self.previous = None
+        self.capture = None
 
     def next_proxy(self):
         """Keep the live tunnel and its sequence numbers. Discard incomplete replies from the old peer."""
@@ -164,7 +165,11 @@ class Packets:
         for start in range(0, len(body), size):
             flags = 0x4000 if df else start // 8 | (8192 if start+size < len(body) else 0)
             packet = ipv4(self.local, self.proxy, 50 if security else protocol, body[start:start+size], ident, flags)
-            yield outbound.seal(4, packet)
+            wire = outbound.seal(4, packet)
+            if self.capture:
+                self.capture.emit('ipv4', packet, direction='tx', spi=outbound.spi,
+                                  seq=outbound.seq, esp_bytes=len(wire))
+            yield wire
             if report:
                 sizes.append(len(packet))
         if report:
@@ -184,6 +189,9 @@ class Packets:
         if self.previous and int.from_bytes(data[:4]) == self.previous[1].spi:
             inbound = self.previous[1]
         protocol, ip = open_esp(inbound, data, 'Tunnel')
+        if self.capture and protocol == 4:
+            self.capture.emit('ipv4', ip, direction='rx', spi=inbound.spi,
+                              seq=int.from_bytes(data[4:8]), esp_bytes=len(data))
         if inbound is self.inbound:
             self.prefer_old = False
         check(protocol == 4 and len(ip) >= 20 and ip[0] == 0x45 and checksum(ip[:20]) == 0

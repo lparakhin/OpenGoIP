@@ -1,5 +1,11 @@
 # Development progress
 
+## IMS capture and ESP transport
+
+SIM-04, SSIM-07 and SEC-04. The [collector](../tools/capture_ims.py) puts the host capture, inner packets, initial REGISTER requests, worker events and database history in a private archive. The [slot option](VOWIFI_EN.md#collect-a-private-ims-trace) requests UDP encapsulation for a temporary test. See the [Step18 comparison and test record](stage_reports/15_RESULT_EN.md#ims-capture-and-esp-transport). A live operator test must still establish the return path and the SIP result.
+
+`python3 tools/check_dev.py` passed 401 offline tests and 60 reference checks. The four PostgreSQL suites passed 125 tests. A collector test used 1001 database events, a simulated peer and a substitute for tcpdump.
+
 ## Step18 REGISTER headers
 
 SIM-04, SSIM-07 and SEC-04. The [registrar](../goipcore/ims/sip.py) uses the four Step18 header formats. The [keep-alive checks](../goipcore/ims/sip_keepalive.py) use the negotiated protected flow. See the [worker settings](VOWIFI_EN.md#step18-register-settings) and the [comparison with Step18 and 3GPP](stage_reports/15_RESULT_EN.md#step18-register-headers). Operator acceptance still requires a reply to the initial REGISTER and a successful protected registration.

@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 100670,
-      "sha256": "b61e22a8baa7186c91daadfc33fadb52d9c205c66c848e03eeb0216d6331ebc5"
+      "bytes": 101405,
+      "sha256": "be4acbb9d6d9c1338f7bd850c4999d2324379a09ff01ff88750298d01b544b40"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 57420,
-      "sha256": "88f94cee09e895bd3f75fdea5d2767aed44ab50f44761fa8c73a8cd48528153e"
+      "bytes": 57778,
+      "sha256": "8979057f7406ef4d4ce01942ac0d8684407b2bb020f65ec9d90a7645373f6f23"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -595,8 +595,8 @@
     },
     {
       "path": "docs/VOWIFI_EN.md",
-      "bytes": 51734,
-      "sha256": "6135091d1f3cdecc7f1979606067de390caafb44db385c110ccb0769a51e1c74"
+      "bytes": 54822,
+      "sha256": "f73935b81294b31cc3c0b2d3d8e6f0a5debfcc9c44cc3dc3ef85677844a7a316"
     },
     {
       "path": "docs/compatibility_audit_probes.json",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 498419,
-      "sha256": "929262b563a44d18d18d0c7c0b9552d6cc765f8ea4b528143b01bea334914de8"
+      "bytes": 501279,
+      "sha256": "d69c937bdd96fc6b8000ea2065978ae2fd9513331b76d9f7593df2960da6b266"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1730,8 +1730,8 @@
     },
     {
       "path": "goipcontrol/vowifi_worker.py",
-      "bytes": 26769,
-      "sha256": "9b2aed4aea064d94b09af9d7e467b944f2b41f8a3a54641730eff0f7bb356e64"
+      "bytes": 27199,
+      "sha256": "ecf59894ddb0e9096fa9707baa6c4dfd256aa64c3d58f6fb1cec92c0b67893b3"
     },
     {
       "path": "goipcore/__init__.py",
@@ -1760,13 +1760,18 @@
     },
     {
       "path": "goipcore/ims/access.py",
-      "bytes": 6572,
-      "sha256": "b39b7187a5661a448835e86a108792d883bb5d6a4ccce42e7efcf27fb670233d"
+      "bytes": 7250,
+      "sha256": "c4f6f303952511f8027ce96656179acb93bc3014df91644f30cd338a7c3e6064"
+    },
+    {
+      "path": "goipcore/ims/capture.py",
+      "bytes": 2945,
+      "sha256": "3da17801d0ac783d88e3d630f87c076b112fcc40c948bcc6bc2c90505e88ad7e"
     },
     {
       "path": "goipcore/ims/diagnostics.py",
-      "bytes": 21057,
-      "sha256": "ab22a8ab32ef65f37630c50da6ebb92c6101e4a97a33227eeb2a0d2b30e0f6f4"
+      "bytes": 21275,
+      "sha256": "a0d91055182385d2650f5f729f3b5a51a5c01cdbceddad29124ca78d6f940969"
     },
     {
       "path": "goipcore/ims/dialog.py",
@@ -1785,13 +1790,13 @@
     },
     {
       "path": "goipcore/ims/esp.py",
-      "bytes": 10325,
-      "sha256": "551cb9b9f1b94ab86222906dad7717078d39ecef204e11b1e5e4f377d4a9d1ed"
+      "bytes": 10763,
+      "sha256": "460c7d8aa1c94dd9e9fa79bdd24eab036799b761ef1b91f9acba9d0389548964"
     },
     {
       "path": "goipcore/ims/ike.py",
-      "bytes": 43390,
-      "sha256": "1b5fb2e3633d97c72ad9192d2f404f66d80d6990abc5f75a5ea0751b798bd666"
+      "bytes": 44895,
+      "sha256": "731f4fd8d25dc06f2d6f0ae4d427aa04ba9881c624e17c5429ec12d3cdbbd043"
     },
     {
       "path": "goipcore/ims/incoming_calls.py",
@@ -1815,8 +1820,8 @@
     },
     {
       "path": "goipcore/ims/sip.py",
-      "bytes": 38416,
-      "sha256": "74045e97a4d59886652c5dd41dbad52b718ecf73e2c761f6a78b6cdb77694499"
+      "bytes": 38684,
+      "sha256": "950a25e1a76c99b11b8fb785d35cada8fb1e3a364fcddb4bad634cd3e1228edf"
     },
     {
       "path": "goipcore/ims/sip_keepalive.py",
@@ -131689,6 +131694,11 @@
       "sha256": "3d615ce0657f853e577b8093074b355c4efa1830f552dd482860337fd675755c"
     },
     {
+      "path": "tests/test_ims_capture.py",
+      "bytes": 10660,
+      "sha256": "b4e7479da7a2c9c1dc7713b11b1fe04b56817e06c9533413f0594a4e02301cfe"
+    },
+    {
       "path": "tests/test_ims_rekey.py",
       "bytes": 10849,
       "sha256": "99d117f97a4ec49d65c7c06d5457213f72d10fe119f0c8e00f19c299ca5e7558"
@@ -131977,6 +131987,11 @@
       "path": "tools/build_portal.mjs",
       "bytes": 799,
       "sha256": "4145bc09ec47b2b03ce5f9002f339c5417e901f41d24d77eceec5bc6a1c79eb6"
+    },
+    {
+      "path": "tools/capture_ims.py",
+      "bytes": 11970,
+      "sha256": "8980313aae002caf270ef40cde919319d760d429b73867dbc0276879ac538080"
     },
     {
       "path": "tools/check_dev.py",
