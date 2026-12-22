@@ -359,17 +359,23 @@ class Worker:
                    "WHERE expires_at<=? AND status IN ('pending','retrying')"+scope,(now,))
         if not self.forwarding_only:
             fanout(db,now)
-        # A recovery and the incoming notification have the same timestamp. Use event order instead
-        # of random delivery IDs, and serialize concurrent sends to each Telegram channel.
-        delivery=db.execute(
-            "SELECT d.* FROM integration_deliveries d WHERE d.status IN ('pending','retrying') AND d.next_at<=? "
-            "AND NOT EXISTS (SELECT 1 FROM integration_deliveries wait JOIN integration_channels c ON c.id=wait.channel_id "
-            "WHERE wait.channel_id=d.channel_id AND c.telegram_token IS NOT NULL AND (wait.status='dispatching' "
-            "OR (wait.status='retrying' AND wait.last_code='provider_429' "
-            "AND (wait.next_at>? OR wait.event_seq<d.event_seq))))" + scope +
-            " ORDER BY d.next_at,d.event_seq,d.id LIMIT 1",
-            (now, now),
-        ).fetchone()
+        # A part can have a later next_at than the following alert. Keep its
+        # place in the chat until it completes, including during retry backoff.
+        delivery=db.execute("""
+            SELECT d.* FROM integration_deliveries d JOIN integration_channels dest ON dest.id=d.channel_id
+            WHERE d.status IN ('pending','retrying') AND d.next_at<=?
+              AND (dest.telegram_token IS NULL OR NOT EXISTS (
+                  SELECT 1 FROM integration_channels c
+                  WHERE c.telegram_token IS NOT NULL AND c.destination->>'chat_id'=dest.destination->>'chat_id'
+                    AND (c.telegram_next_at>? OR EXISTS (
+                        SELECT 1 FROM integration_deliveries wait
+                        WHERE wait.channel_id=c.id AND wait.status IN ('pending','retrying','dispatching')
+                          AND (wait.status='dispatching'
+                               OR (wait.status='retrying' AND wait.last_code='provider_429' AND wait.next_at>?)
+                               OR (wait.event_seq,wait.created_at,wait.id)<(d.event_seq,d.created_at,d.id))
+                    ))
+              ))
+        """ + scope + " ORDER BY d.next_at,d.event_seq,d.id LIMIT 1", (now, now, now)).fetchone()
         if not delivery:
             return None
         channel=channel_row(db,delivery['channel_id'])
@@ -438,9 +444,13 @@ class Worker:
         if reference and not re.fullmatch(r'[A-Za-z0-9._-]{1,128}',reference):
             reference=None
         record_attempt(db,delivery,status,reason,now,when,reference)
-        if status=='acknowledged' and channel.get('telegram_post') and channel['telegram_post'].more:
-            db.execute("UPDATE integration_deliveries SET status='pending',part_index=part_index+1,next_at=? WHERE id=?",
-                       (now+timedelta(seconds=1),ident))
+        if channel.get('telegram_post'):
+            next_part=now+timedelta(seconds=1)
+            db.execute("UPDATE integration_channels SET telegram_next_at=? WHERE id=?",
+                       (next_part, channel['id']))
+            if status=='acknowledged' and channel['telegram_post'].more:
+                db.execute("UPDATE integration_deliveries SET status='pending',part_index=part_index+1,next_at=? WHERE id=?",
+                           (next_part,ident))
 
     def tick(self,now=None):
         with Connection(self.settings) as db, db.write_transaction():

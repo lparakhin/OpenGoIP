@@ -12,6 +12,9 @@ from goipcore.ims.sip import TEST_WLAN_NODE_ID, wlan_node_id
 from .device_networks import parse_ipv4
 
 
+REGISTRATION_GAP_SECONDS = 180
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix='GOIP_', hide_input_in_errors=True)
 
@@ -21,6 +24,7 @@ class Settings(BaseSettings):
     integration_wrapping_key: SecretStr | None = None
     gateway_wrapping_key: SecretStr | None = None
     server_ipv4: str | None = None
+    registration_gap_seconds: int = Field(default=REGISTRATION_GAP_SECONDS, gt=0)
     card_diagnostics_dir: Path = Path('/run/opengoip-card-diagnostics')
     ims_ca_dir: Path | None = None
     ims_responder_auth_mode: ResponderAuthMode = Field(

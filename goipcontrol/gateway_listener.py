@@ -49,7 +49,8 @@ def sms_registration(settings, key, packet, source, port=None):
                 elif registration.record(db, credential['generation'], (source, port)):
                     if credential['was_offline']:
                         device_restart.observe(db, credential)
-                    gateway_sim.record(db, credential, event, (source, port))
+                    gateway_sim.record(db, credential, event, (source, port),
+                                       registration_gap_seconds=settings.registration_gap_seconds)
                     device_connections.write(db, 'sms', 'udp', 'accepted', (source, port),
                                              credential['device_id'], credential['line'])
                     return sms_wire.acknowledge(event)

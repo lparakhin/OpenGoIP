@@ -377,6 +377,8 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 97 preserves the next part of each queued Telegram message and adds tracking for [modem writes](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation). The [registration gap](NETWORK_ROAMING_EN.md) defaults to 180 seconds. To override it, set `GOIP_REGISTRATION_GAP_SECONDS` in `/etc/opengoip/platform.env` before starting the gateway service. The report freshness limit remains 60 seconds.
+
 Schema 92 keeps existing web logins and starts no new checks. If the gateway already uses separate logins, saving the combined settings replaces the SIMTEST login with the uptime login. Verify that this account can access both pages. If only SIMTEST is configured, **Save SIMTEST only** keeps that setup. See [monitoring instructions](#monitor-simtest).
 
 Schema 91 adds [card response timing](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response) to physical SIM assignments. The upgrade keeps the current assignments and SIMTEST settings. Timing starts with new exchanges.

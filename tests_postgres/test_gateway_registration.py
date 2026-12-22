@@ -601,6 +601,14 @@ class GatewayRegistrationTests(PostgresCase):
             write(path, dict(switch, snapshot=read['id']), expected=409)
             self.assertEqual(admin.get('/api/v1/' + path).json()['operations'], [])
 
+    def assert_system_writes(self, line, *actions):
+        with Connection(self.settings) as db:
+            rows = db.execute("SELECT actor,action,entity_id,detail FROM audit WHERE actor='system' "
+                              "AND (action LIKE 'pdp.auto_%' OR action LIKE 'radio.auto_%') ORDER BY _row_order").fetchall()
+            self.assertEqual(rows, [dict(actor='system', action=action, entity_id=line,
+                                         detail='line=1 binding_generation=1') for action in actions])
+            self.assertIsNone(db.execute('SELECT 1 FROM pending_radio_writes').fetchone())
+
     def automatic_exchange(self, worker, peer, steps):
         worker.check_at = 0
         [(packet, address)] = worker.poll()
@@ -896,6 +904,25 @@ class GatewayRegistrationTests(PostgresCase):
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
 
+    def test_auto_definition_and_unconfirmed_activation_have_separate_audit_entries(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            caps = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
+            empty = [(b'AT+CGDCONT?', b'OK'), (b'AT+CGACT?', b'OK')]
+            service = [(b'AT+CGATT?', b'+CGATT: 1\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,1\r\nOK')]
+            off = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
+            self.automatic_exchange(worker, peer, caps + empty * 2 + service +
+                                    [(b'AT+CGDCONT=1,"IP",""', b'OK')] + off + service +
+                                    [(b'AT+CGACT=1,1', b'OK')] + off * 2)
+            self.assert_system_writes(line, 'pdp.auto_define', 'pdp.auto_activate', 'pdp.auto_activate_unknown')
+            with Connection(self.settings) as db:
+                self.assertIsNone(db.execute('SELECT lease_until FROM line_pdp_defaults').fetchone()['lease_until'])
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+
     def test_pdp_auto_home_once_keep_apn_and_remember_manual_off(self):
         caps = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
         definition = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK')]
@@ -911,6 +938,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
             self.automatic_exchange(worker, peer, caps + off + registration[::-1] +
                                     [(b'AT+CGACT=1,1', b'OK')] + on + address)
+            self.assert_system_writes(line, 'pdp.auto_activate')
             policy = admin.get(url).json()['pdp_defaults']
             self.assertTrue(policy['enabled'])
             self.assertFalse(policy['roaming'] or policy['busy'])
@@ -921,6 +949,12 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertTrue(status['pdp_observed_at'])
             self.assertEqual(status['pdp_addresses'], ['10.1.2.3'])
             other = NativeSms(self.settings, worker.key)
+            # One missing 30 s heartbeat must not repeat CREG or activation.
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET observed_at=now()-interval '61 seconds'")
+            login = b'req:73;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+            self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
+            other.receive(login, peer)
             other.check_at = 0
             self.assertEqual(other.poll(), [])
             read = exchange({'action': 'read'}, registration + caps + on + address)['operations'][0]
@@ -1028,6 +1062,7 @@ class GatewayRegistrationTests(PostgresCase):
             result = admin.get(f'/api/v1/lines/{line}/radio').json()['pdp_defaults']
             self.assertIn('missing packets (expected 8, received 9)', result['reason'])
             self.assertIn('confirmed active', result['reason'])
+            self.assert_system_writes(line, 'pdp.auto_activate')
             self.assertFalse(result['busy'])
             other = NativeSms(self.settings, worker.key)
             other.check_at = 0
@@ -1256,6 +1291,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.automatic_exchange(worker, peer, steps())
             status = admin.get(f'/api/v1/lines/{line}').json()
             self.assertTrue(status['packet_attached'])
+            self.assert_system_writes(line, 'pdp.auto_attach', 'pdp.auto_activate')
             self.assertEqual(status['pdp_addresses'], ['10.0.0.1'])
             policy = admin.get('/api/v1/' + path).json()['pdp_defaults']
             self.assertIn('confirmed active', policy['reason'])
@@ -1280,6 +1316,7 @@ class GatewayRegistrationTests(PostgresCase):
             policy = admin.get(f'/api/v1/lines/{line}/radio').json()['pdp_defaults']
             self.assertIn('GPRS services not allowed', policy['reason'])
             self.assertFalse(policy['busy'])
+            self.assert_system_writes(line, 'pdp.auto_attach')
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
 
@@ -1456,6 +1493,116 @@ class GatewayRegistrationTests(PostgresCase):
             with Connection(self.settings) as db:
                 self.assertIsNone(db.execute('SELECT 1 FROM line_registration_checks').fetchone())
 
+    def test_queued_sms_defers_automatic_pdp_until_the_device_is_idle(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            write('messages', {'line_id': line, 'recipient': '+12025550100', 'text': 'Priority'}, expected=202)
+            worker.check_at = 0
+            [(packet, _)] = worker.poll()
+            self.assertTrue(packet.startswith(b'MSG '))
+            with Connection(self.settings) as db:
+                self.assertIsNone(db.execute('SELECT 1 FROM line_pdp_defaults').fetchone())
+            self.assert_system_writes(line)
+
+    def test_sms_during_preflight_gets_the_line_after_stop_without_a_pdp_write(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            worker.check_at = 0
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            with Connection(self.settings) as db:
+                seconds = db.execute('SELECT extract(epoch FROM lease_until-started_at) AS seconds '
+                                     'FROM line_pdp_defaults').fetchone()['seconds']
+                self.assertAlmostEqual(float(seconds), 210, delta=0.1)
+            [packet] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for count, (query, output) in enumerate((
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"'), (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""'),
+                (b'AT+CGACT?', b'+CGACT: 1,0'), (b'AT+CGATT?', b'+CGATT: 1'), (b'AT+CGREG?', b'+CGREG: 0,1')
+            ), 1):
+                self.assertEqual(packet.split()[2], query)
+                if query == b'AT+CGREG?':
+                    write('messages', {'line_id': line, 'recipient': '+12025550100', 'text': 'Priority'}, expected=202)
+                [packet] = worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + query + b'\r\n' + output + b'\r\nOK', peer)
+            self.assertEqual(packet, b'ATSTOP ' + session + b' fixture-sms-key')
+            self.assertEqual(worker.poll(), [])
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute('SELECT lease_until,started_at FROM line_pdp_defaults').fetchone(),
+                                 dict(lease_until=None, started_at=None))
+            worker.check_at = 0
+            [(packet, _)] = worker.poll()
+            self.assertTrue(packet.startswith(b'MSG '))
+            self.assert_system_writes(line)
+
+    def test_attach_dispatch_survives_worker_loss_and_expires_once(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            worker.check_at = 0
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            worker.receive(b'ATSTART ' + session + b' OK', peer)
+
+            def answer(count, data):
+                return worker.receive(b'AT:' + session + b';count:' + count +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + data, peer)
+
+            answer(b'1', b'AT+CGATT?\r\n+CGATT: 0\r\nOK')
+            self.assert_system_writes(line)
+            with Connection(self.settings) as db:
+                # The preflight used 25 seconds. Only the write can renew the lease.
+                db.execute("UPDATE gateway_sim_observations SET registration_since=now()-interval '30 seconds'")
+                db.execute("UPDATE line_pdp_defaults SET started_at=started_at-interval '25 seconds',"
+                           "lease_until=lease_until-interval '25 seconds'")
+            [packet] = answer(b'2', b'AT+CGREG?\r\n+CGREG: 0,0\r\nOK')
+            self.assertEqual(packet.split()[2], b'AT+CGATT=1')
+            worker.receive(b'ATCMD ' + packet.split()[1] + b' OK', peer)
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute("SELECT count(*) n FROM audit WHERE action='pdp.auto_attach'").fetchone()['n'], 1)
+                self.assertTrue(db.execute("SELECT lease_until-now() BETWEEN interval '190 seconds' AND "
+                                           "interval '210 seconds' AS renewed FROM pending_radio_writes").fetchone()['renewed'])
+                self.assertEqual(db.execute("UPDATE pending_radio_writes SET lease_until=now()").rowcount, 1)
+                db.execute("UPDATE line_pdp_defaults SET lease_until=now()")
+            for _ in range(2):
+                self.assertEqual(NativeSms(self.settings, worker.key).poll(), [])
+            self.assert_system_writes(line, 'pdp.auto_attach', 'pdp.auto_attach_unknown')
+
+    def test_short_gap_preserves_registration_and_card_change_starts_a_new_one(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.native_bench(admin, GHSFVT_SMS_BENCH)
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe)
+            def report(seq, imsi, address=peer):
+                login = f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;'.encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, login, *address))
+                worker.receive(login, address)
+                return db.execute('SELECT registration_since FROM gateway_sim_observations').fetchone()['registration_since']
+            with Connection(self.settings) as db:
+                first = db.execute("UPDATE gateway_sim_observations SET observed_at=now()-interval '61 seconds' "
+                                   "RETURNING registration_since").fetchone()['registration_since']
+                self.assertIsNone(admin.get('/api/v1/lines/' + line).json()['roaming_badge'])
+                self.assertEqual(report(73, '250010123456789'), first)
+                worker.check_at = 0
+                self.assertEqual(worker.poll(), [])
+                changed = report(74, '250010123456780')
+                self.assertGreater(changed, first)
+                moved = report(75, '250010123456780', (peer[0], peer[1]+1))
+                self.assertGreater(moved, changed)
+                self.settings.registration_gap_seconds = 90
+                db.execute("UPDATE gateway_sim_observations SET observed_at=now()-interval '91 seconds'")
+                self.assertGreater(report(76, '250010123456780', (peer[0], peer[1]+1)), moved)
+            self.assert_system_writes(line)
+
     def test_gap_in_gateway_reports_permits_one_new_registration_check(self):
         with self.client() as admin:
             line, peer, worker, _ = self.native_bench(admin, GHSFVT_SMS_BENCH)
@@ -1465,7 +1612,7 @@ class GatewayRegistrationTests(PostgresCase):
             url = '/api/v1/lines/' + line
             self.assertEqual(admin.get(url).json()['roaming_badge'], 'current')
             with Connection(self.settings) as db:
-                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '61 seconds'")
+                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '181 seconds'")
             self.assertIsNone(admin.get(url).json()['roaming_badge'])
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
@@ -2184,6 +2331,7 @@ class GatewayRegistrationTests(PostgresCase):
             ])
             self.assertEqual(result['status'], 'succeeded')
             self.assertTrue(admin.get(url).json()['bcch_manual_available'])
+            self.assert_system_writes(line, 'radio.auto_select', 'radio.auto_select_unknown', 'radio.auto_select')
 
             self.assertEqual(exercise(bcch_scan, [(b'AT+GTBCCH=?', b'+BCCH: (0,1,2),LOCKED\r\n')])['status'],
                              'failed')

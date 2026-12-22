@@ -9,7 +9,7 @@ from time import monotonic
 
 from goipcore import g610_toolkit, packet_data, radio_wire
 
-from . import g610_probe, native_toolkit, pdp_defaults, pdp_status, registration_poll, sms_profiles
+from . import g610_probe, native_toolkit, pdp_defaults, pdp_status, radio_audit, registration_poll, sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -146,6 +146,9 @@ class Run:
     pdp_tail: bytes = field(default=b'', repr=False)
     gap_deadline: float | None = None
     pdp_interruption: str | None = None
+    pending_write: tuple[int, str] | None = None
+    write_sent: bool = False
+    deferred_for_sms: bool = False
     admission_error: str = 'The SMS Server session or job authorization changed.'
 
     def packet(self, verb, command=None):
@@ -260,6 +263,7 @@ class NativeRadio:
 
     def finalize(self, db, run, outcome, reason, *, stopped=False):
         self.runs.pop(run.session_id, None)
+        radio_audit.finish(db, run, unknown=True)
         if run.pdp:
             if run.pdp.rejection and run.pdp.rejection not in reason:
                 # Failure of the follow-up read cannot undo a modem error.
@@ -324,7 +328,7 @@ class NativeRadio:
     def recover_pdp(self, db, run):
         now = monotonic()
         # A fresh preflight must still leave time for the original command.
-        budget = 190 if not run.pdp.write and (run.pdp.automatic or run.pdp.preflight) else 35
+        budget = pdp_defaults.CHANGE_BUDGET if not run.pdp.write and (run.pdp.automatic or run.pdp.preflight) else 35
         if run.end - now < budget:
             return self.finalize(db, run, *run.outcome)
         session_id = new_id(db)
@@ -338,7 +342,8 @@ class NativeRadio:
                 return self.finalize(db, run, *run.outcome)
         pdp = run.pdp.recovery(run.pdp_interruption)
         fresh = Run(run.job_id, run.attempt_id, run.admission, run.session_key, run.peer, run.epoch,
-                    session_id, run.request, pdp.commands, run.end, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
+                    session_id, run.request, pdp.commands, run.end, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp,
+                    pending_write=run.pending_write, write_sent=run.write_sent)
         self.runs.pop(run.session_id)
         self.runs[session_id] = fresh
         return (fresh.packet(b'ATSTART'),)
@@ -397,6 +402,9 @@ class NativeRadio:
                 run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0'))):
             if issue := radio_issue(db, run.admission.line_id, run.request):
                 return self.close(run, 'unknown' if run.change_accepted else 'failed', issue)
+        if run.job_id is None and run.pdp and pdp_defaults.defer_for_sms(db, run):
+            run.deferred_for_sms = True
+            return self.close(run, 'failed', 'Automatic PDP check deferred for a queued SMS.')
         if run.phase == 'starting' and run.pdp:
             pdp_status.start(db, run)
         if run.pdp and run.remaining[0].startswith('AT+CGACT=1,') and not pdp_status.activation_current(db, run):
@@ -422,7 +430,12 @@ class NativeRadio:
         if run.command == packet_data.ATTACH_GPRS:
             timeout = 90
         run.deadline = min(run.end, monotonic() + timeout)
-        return (run.packet(b'ATCMD', run.command),)
+        packet = run.packet(b'ATCMD', run.command)
+        if run.job_id is None and run.pdp and run.command == run.pdp.write:
+            pdp_defaults.reserve_change(db, run, SESSION_SECONDS)
+            run.write_sent = True
+        radio_audit.dispatch(db, run)
+        return (packet,)
 
     def match(self, payload, peer):
         event = radio_wire.AT_EVENT.fullmatch(payload)
@@ -550,6 +563,7 @@ class NativeRadio:
                     run.lines.append(line)
                 elif run.pdp:
                     outcome = run.pdp.reply(run.command, run.lines, line if kind == 'error' else None)
+                    radio_audit.pdp_reply(db, run)
                     if (run.command == packet_data.ATTACH and run.pdp.write == packet_data.ATTACH_GPRS
                             and run.pdp.report.get('attached') is True):
                         pdp_status.start(db, run, after_attach=True)
@@ -563,6 +577,8 @@ class NativeRadio:
                         return self.close(run, *outcome)
                     return self.step(db, run)
                 elif kind == 'error':
+                    if run.command == 'AT+COPS=0':
+                        radio_audit.finish(db, run, unknown=False)
                     query = run.command if run.command in SETTING_QUERIES else 'The radio command'
                     return self.read_failure(db, run, f'{query} returned a modem error.')
                 else:
@@ -598,11 +614,14 @@ class NativeRadio:
         if 'registration' in result:
             run.registration_at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
             result['_sms_epoch'] = run.epoch
+        if run.command == 'AT+COPS?' and result.get('mode') == 'auto':
+            radio_audit.finish(db, run, unknown=False)
         run.observation.update(result)
         return self.step(db, run)
 
     def tick(self, db, *, recover):
         if recover:
+            radio_audit.expire(db)
             expired = db.execute(
                 "SELECT id FROM jobs WHERE kind=ANY(?) AND status='queued' "
                 "AND created_at::timestamptz<=clock_timestamp()-interval '60 seconds'",

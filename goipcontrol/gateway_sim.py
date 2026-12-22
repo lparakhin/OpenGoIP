@@ -5,6 +5,7 @@ from .simbank_observations import matches_card
 from .native_sim_relay import INTERRUPTED_EXCHANGE, observe_gateway
 from .native_simbank import slot_connection_status, slot_report_source
 from .device_identity import save_imei
+from .settings import REGISTRATION_GAP_SECONDS
 from . import jobs, line_restart, pdp_defaults, physical_sim, sms_profiles
 
 
@@ -35,7 +36,7 @@ RESUMED_SOFTSIM = (
 )
 
 
-def record(db, credential, event, peer):
+def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION_GAP_SECONDS):
     fields = event.metadata
     iccid, imsi, number = (fields.get(key) for key in ('iccid', 'imsi', 'num'))
     operator = fields.get('pro', '').strip()
@@ -52,6 +53,8 @@ def record(db, credential, event, peer):
         cell_info = None
     packet_attached = {'Y': True, 'N': False, '1': True, '0': False}.get(fields.get('CGATT'))
     disabled = {'1': True, '0': False}.get(fields.get('disable_status'))
+    # Continuity of a registration is independent of permission to dispatch.
+    # Only a recent report can authorize an operation, even during a short gap.
     saved = db.execute(
         'INSERT INTO gateway_sim_observations (line_id,generation,peer_ip,peer_port,sequence,'
         'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,call_reports_disabled,registration_since) '
@@ -66,7 +69,7 @@ def record(db, credential, event, peer):
         'gateway_sim_observations.iccid,gateway_sim_observations.serving_operator) IS DISTINCT FROM '
         '(EXCLUDED.generation,EXCLUDED.peer_ip,EXCLUDED.peer_port,EXCLUDED.registration,EXCLUDED.imsi,'
         'EXCLUDED.iccid,EXCLUDED.serving_operator) '
-        "OR gateway_sim_observations.observed_at<=clock_timestamp()-interval '60 seconds' "
+        "OR gateway_sim_observations.observed_at<=EXCLUDED.observed_at-? * interval '1 second' "
         'THEN EXCLUDED.registration_since ELSE gateway_sim_observations.registration_since END,'
         'observed_at=EXCLUDED.observed_at '
         'WHERE gateway_sim_observations.generation<>EXCLUDED.generation '
@@ -76,7 +79,7 @@ def record(db, credential, event, peer):
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
         'RETURNING line_id,observed_at,registration_since',
         (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached, disabled,
-         credential['device_id'], credential['line']),
+         credential['device_id'], credential['line'], registration_gap_seconds),
     ).fetchone()
     if not saved:
         return
