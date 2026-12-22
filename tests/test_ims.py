@@ -124,6 +124,8 @@ class LabCard:
 class Network:
     local = ('192.0.2.1', 50333)
     remote = ('192.0.2.2', 500)
+    proxies = (PROXY,)
+    remote_selector = ike.ANY
     ealg = 'aes-cbc'
     security_extension = ''
 
@@ -236,8 +238,9 @@ class Network:
             result = [(48, b'\3\4\0\4')]
         else:
             self.case.assertEqual(ike.one(items, 39), k.proof(self.msk, k.signed(0, self.req, self.identity)))
+            config = b'\2\0\0\0\0\1\0\4' + LOCAL.packed + b''.join(b'\0\x14\0\4' + ip.packed for ip in self.proxies)
             result = [(39, k.proof(self.msk, self.signed)), (33, ike.proposal(1, (901).to_bytes(4), ike.CHILD[0])),
-                      (44, ike.ANY), (45, ike.ANY), (47, b'\2\0\0\0\0\1\0\4'+LOCAL.packed+b'\0\x14\0\4'+PROXY.packed)]
+                      (44, ike.ANY), (45, self.remote_selector), (47, config)]
             out, inc = k.child(self.incoming, 901, ike.CHILD[0])
             self.packets = Packets(PROXY, LOCAL, inc, out)
         return k.protect(1, 35, 32, mid, result)
@@ -1285,7 +1288,7 @@ class NativeTests(unittest.TestCase):
                 client.close()
             sock.close.assert_called_once()
 
-    def test_lost_register_response_is_not_replayed(self):
+    def test_interrupted_receive_before_timer_e_does_not_repeat_register(self):
         network = Network(self)
         with patch.object(ike, 'system_roots', return_value=network.roots):
             packets = ike.Ike(network).connect(PROFILE, LabCard(), lambda _: None)

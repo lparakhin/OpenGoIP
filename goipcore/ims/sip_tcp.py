@@ -84,6 +84,12 @@ class ActiveFlow:
         else:
             self._flush(now)
 
+    def finish(self):
+        """Release a one-request connection after its final response."""
+        if self.expected is not None and not self.closed:
+            self._emit(FIN | ACK, self.sent)
+            self.closed = True
+
     def _flush(self, now):
         limit = min(len(self.output), self.window, self.cwnd)
         while self.sent < limit:

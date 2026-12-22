@@ -238,9 +238,22 @@ The worker saves events with state and lease updates. An abrupt worker exit can 
 
 The administrator can compare full IMSIs in the portal when the physical ICCID matches. The comparison belongs to the last run on the displayed page. It expires with the corresponding event. The event text and TXT export omit subscriber numbers. The worker excludes authentication data, secret keys, APDUs, raw packets and SIP headers from both views.
 
+### Check the initial REGISTER
+
+After `Verified final authentication`, check the selected P-CSCF and the number of available addresses. The worker uses the IPv4 addresses from the authenticated ePDG reply in network order. It excludes duplicates and addresses outside the tunnel traffic selectors.
+
+1. Find **REGISTER CSeq 1** in **VoWiFi lines → IMS Log**. For SIP messages of up to 1300 bytes, the worker sends one UDP datagram inside the tunnel. A larger REGISTER uses TCP.
+2. Check **Sent inner IPv4**. For example, 1187 SIP bytes plus the UDP and IPv4 headers give 1215 bytes. The entry shows `0 fragments · DF=1`. The size excludes the outer ESP and network headers.
+3. Check **UDP Timer E** if the proxy does not answer. The worker sends the same SIP request again after 0.5, 1, 2 and then 4 seconds between transmissions. Each transmission uses a new ESP sequence number. The worker does not repeat the SIM command.
+4. Look for **REGISTER returned SIP 401**. This is the usual IMS AKA challenge. Check the subsequent SIM result and the protected REGISTER.
+
+If Timer F expires before a final response to the first REGISTER, the worker tries the next eligible P-CSCF in the same tunnel. Each address gets one initial transaction with a 32-second deadline. A new proxy gets a new Call-ID and starts at CSeq 1. The worker ignores late replies from the previous address. A rejection, an authentication error or a timeout after the challenge cannot start this procedure.
+
+If all addresses time out, check the operator session. Zero received ESP packets means that no ESP packet reached the SIP receive loop during that transaction. The count cannot identify where a packet was lost.
+
 ### Check the protected REGISTER response
 
-Open **VoWiFi lines → IMS Log**. Use **Download TXT** to compare attempts. After the initial `401`, check the SIM authentication result and the next **REGISTER CSeq**. A `401` can be a normal challenge. Each summary gives the elapsed time, the number of ESP packets, fragment waits, ignored packets and UDP retransmissions. The log limits packet samples to 16 per transaction. It keeps the final result and total counts.
+Use **Download TXT** to compare attempts. Each summary gives the elapsed time, received ESP packets, fragment waits, ignored packets, outbound IPv4 packets, outbound fragments and UDP retransmissions. The log limits packet samples in each direction and keeps the total counts.
 
 The worker uses one ePDG tunnel for the registration. Inside this tunnel, the UE and the IMS proxy (P-CSCF) assign a protected client port and a protected server port at each end. A security association (SA) protects one direction of traffic. The labels `spi-s` and `spi-c` refer to the UE's inbound SAs.
 
@@ -351,6 +364,6 @@ The first IKE_SA_INIT request uses group 19. The worker can switch groups on INV
 
 The worker answers ePDG requests to rekey the IKE SA and the ESP Child SA. It keeps the negotiated encryption and integrity suite and requires the same traffic selectors. It ignores the reserved octets after the selector count. It accepts a Child SA rekey with or without a separate key exchange. The old SA remains available for up to 60 seconds for the transition. The worker does not initiate rekey. See [recovery after a tunnel closes](#recovery-after-a-tunnel-closes).
 
-The worker uses the first supplied IPv4 proxy. The UE can open a protected TCP stream for SIP. When services are enabled, the worker can also accept a stream from the negotiated P-CSCF client port on the protected UE server port. Both use the same ePDG tunnel. IPv6-only networks, EAP fast reauthentication and additional ESP tunnels are outside this profile.
+The [initial REGISTER](#check-the-initial-register) selects the active IPv4 proxy. The UE uses separate TCP connections for initial and protected requests if necessary. When services are enabled, the worker can also accept a stream from the negotiated P-CSCF client port on the protected UE server port. All connections use the same ePDG tunnel. IPv6-only networks, EAP fast reauthentication and additional ESP tunnels are outside this profile.
 
 For each admitted source, verify the identity check, ePDG authentication, IPsec tunnel, SIP registration response, renewal, loss of the source and local disconnect on an authorized lab network. Check that the original GoIP line can use the SIM after release. Record stage names and results only. Keep card data, APDUs, session keys and SIP authentication fields out of reports.

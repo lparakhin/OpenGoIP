@@ -2,6 +2,28 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Initial IMS REGISTER
+
+SIM-04, SSIM-07 and SEC-04. The supplied `ims-log-20261222T093040Z.txt` showed EAP Success, final AUTH verification and an ESP tunnel. The initial REGISTER contained 1187 SIP bytes. The worker received no ESP packet during the transaction and recorded no UDP retransmission. The earlier packet builder split this request into two inner IPv4 fragments of 1140 and 95 bytes. The trace cannot establish the cause of the missing response.
+
+### Transport and proxy selection
+
+- The Step18 v2.13.83 JAR and source use `VowifiSession.exchangeInnerUdp` and `Ipv4Udp.build` for the first REGISTER. The [packet builder](../../goipcore/ims/esp.py) now sets DF on one inner IPv4 datagram for an initial UDP REGISTER. A request with 1187 SIP bytes produces a 1215-byte inner packet.
+- [RFC 3261](https://www.rfc-editor.org/rfc/rfc3261) sections 17.1.2.2 and 18.1.1 define the timers and transport selection. The [registrar](../../goipcore/ims/sip.py) uses the Step18 timer values in [the operator guide](../VOWIFI_EN.md#check-the-protected-register-response). Each UDP retransmission retains the original SIP bytes and ports. The tunnel assigns a new ESP sequence number. A provisional response does not extend Timer F.
+- TS 24.229 V16.10.0 section 4.2A applies to the first REGISTER too. Above 1300 SIP bytes, the worker uses TCP inside the tunnel. This differs from the Java initial UDP method. The connection ends before the worker uses the IMS security associations.
+- TS 24.229 sections 5.1.1.2 and R.2.2.1 and Step18 `pcscfCandidates` and `imsRegisterAuto` guide proxy selection. The [IKE client](../../goipcore/ims/ike.py) keeps distinct IPv4 addresses from the authenticated CFG_REPLY in order. The traffic selectors must permit each address. The worker does not use external or ISIM fallback addresses.
+- Only Timer F expiry on the first transaction permits a new proxy. Each address is eligible once in the current tunnel. The worker clears incomplete fragments, preserves ESP state and starts a new SIP transaction. It retains no address exclusion list across tunnels. A SIP rejection or a timeout after the challenge cannot repeat IMS AKA through another proxy.
+- The [line details](../../goipcontrol/vowifi_worker.py) show the selected proxy first. The [log](../../goipcore/ims/diagnostics.py) records sizes, DF, outgoing fragment counts and retransmissions. It excludes SIP headers, identities and packet contents.
+
+### Initial registration checks
+
+The [synthetic P-CSCF tests](../../tests/test_ims_sip.py) cover the 1187-byte request, a lost challenge, timer intervals, delayed replies, address exhaustion, traffic selectors and the 1300-byte boundary. The [PostgreSQL test](../../tests_postgres/test_vowifi.py) checks the selected address, TXT and JSON counters, and the number of card operations. Operator acceptance still requires a live protected 200 response with a valid lifetime.
+
+- `python3 tools/check_dev.py` passed 384 offline tests and 60 reference checks.
+- `python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 124 tests on isolated PostgreSQL 16.2.
+- `npm ci`, `npm run check:portal`, `npm run test:ui` and `python3 tools/build_openapi.py --check` passed. The UI test covered 20 sections and 14 dialogs in the DOM.
+- `uv build --offline --wheel` produced a wheel with all six changed modules. Their contents matched the source files. This change requires no migration or API change.
+
 ## IMS equipment identity
 
 SIM-04, SSIM-07, SEC-04 and UI-02. The operator trace showed two IKE_AUTH rejections with Notify 24. The third profile received IDr, Notify 41101 and EAP. The old worker treated the notification as fatal. Its diagnostic omitted the EAP method and the requested identity type. The trace alone cannot identify the type or prove whether the operator would have accepted the registration.

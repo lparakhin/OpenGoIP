@@ -21,9 +21,9 @@ from goipcore.ims import ike, sip
 from goipcore.ims.uicc import USIM, Uicc
 from goipcore import sim_transport as wire
 from goipcore.softsim import bcd, imsi_file
-from tests.test_ims import Network, PROFILE, vector2
+from tests.test_ims import Network, PROFILE, PROXY, vector2
 from tests.test_ims_rekey import delete
-from tests.test_ims_sip import TcpPeer
+from tests.test_ims_sip import InitialPeer, TcpPeer
 from tests.test_softsim import AUTH_COMMAND, AUTN, CK, IK, KEY, OPC, RAND, RES
 from test_foundation import PostgresCase
 from test_sim_control import SimFixture
@@ -1822,9 +1822,40 @@ class Lines(SimFixture):
         self.assertEqual(self.log()['total'], 1)
         self.assertEqual(trace.events, [])
 
+    def test_initial_timer_f_selects_next_proxy_in_same_tunnel_and_exports_counts(self):
+        session = self.start()
+        network = InitialPeer(self)
+        network.proxies = (PROXY+1, PROXY)
+        original = network.receive_esp
+        active = []
+
+        def receive(until):
+            if network.pending or not network.answered:
+                return original(until)
+            detail = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json()
+            active.append(detail['session']['access']['pcscf'])
+            self.action('disconnect')
+            session.heartbeat(True)
+
+        network.receive_esp = receive
+        network.now = monotonic()
+        with patch.object(sip, 'monotonic', side_effect=lambda: network.now), \
+                patch.object(worker, 'monotonic', side_effect=lambda: network.now):
+            self.simulate(session, network)
+        self.assertEqual(active, [[str(PROXY), str(PROXY+1)]])
+        self.assertTrue(network.closed)
+        for log in (self.download(), str(self.log())):
+            for entry in ('Timer F expired', 'UDP Timer E · 500 ms', '10 UDP retransmissions',
+                          '0 fragments · DF=1', 'REGISTER returned SIP 200.'):
+                self.assertIn(entry, log)
+            self.assertEqual(log.count('AUTHENTICATE returned SW 9000.'), 2)
+            for private in (network.nonce, PROFILE.impi, 'Authorization:', 'spi-c='):
+                self.assertNotIn(private, log)
+
     def test_sip_rejection_does_not_repeat_authentication(self):
         session = self.start()
         network = Network(self)
+        network.proxies = (PROXY, PROXY+1)
         network.reject = True
         self.simulate(session, network)
         line = self.page()['items'][0]

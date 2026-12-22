@@ -475,7 +475,7 @@ def configuration_addresses(config):
     return values
 
 
-def allows(selector, ip):
+def selector_includes(selector, ip):
     require(len(selector) >= 4)
     left = selector[4:]
     ok = False
@@ -486,7 +486,8 @@ def allows(selector, ip):
         if not proto and not low and high == 65535 and start <= int(ip) <= end:
             ok = True
         left = left[16:]
-    require(ok and not left, 'The ePDG traffic selectors exclude the IMS endpoint.')
+    require(not left)
+    return ok
 
 
 def canonical_selector(selector):
@@ -730,13 +731,16 @@ class Ike:
         require(verified, 'The final ePDG authentication failed.')
         outgoing, suite = selected(one(reply, SA), child=True)
         config = configuration_addresses(one(reply, CP))
-        local, proxy = config[1][0], config[20][0]
-        allows(one(reply, TSI), local)
-        allows(one(reply, TSR), proxy)
+        local = config[1][0]
+        # Retain CFG_REPLY priority, but never send to an address outside the authenticated CHILD_SA.
+        tsi, tsr = one(reply, TSI), one(reply, TSR)
+        proxies = tuple(ip for ip in config[20] if selector_includes(tsr, ip))
+        require(selector_includes(tsi, local) and proxies, 'The ePDG traffic selectors exclude the IMS endpoint.')
+        proxy = proxies[0]
         self.probe_at = monotonic() + 60
         self.esp_suite = suite
-        self.selectors = one(reply, TSR), one(reply, TSI)  # Order for an ePDG-initiated exchange.
-        self.packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite))
+        self.selectors = tsr, tsi  # Order for an ePDG-initiated exchange.
+        self.packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite), alternates=proxies[1:])
         self.access_info = {
             'epdg': profile.host, 'epdg_ip': self.link.remote[0], 'local_udp_port': self.link.local[1],
             'profile': variant.name, 'initial_group': self.initial_group,
@@ -744,9 +748,9 @@ class Ike:
             'eap': "EAP-AKA'" if peer.method == 50 else 'EAP-AKA',
             'esp': f"AES-{'GCM' if suite[0] == 20 else 'CBC'}-{suite[1]}",
             'esp_integrity': {0: 'AEAD', 12: 'HMAC-SHA-256-128', 2: 'HMAC-SHA-1-96'}[suite[2]],
-            'ipv4': str(local), 'pcscf': [str(ip) for ip in config[20]], 'dns': [str(ip) for ip in config[3]],
+            'ipv4': str(local), 'pcscf': [str(ip) for ip in proxies], 'dns': [str(ip) for ip in config[3]],
         }
-        self.trace.tunnel(suite, local, proxy)
+        self.trace.tunnel(suite, local, proxy, len(proxies))
         return self.packets
 
     def expire_old(self):
