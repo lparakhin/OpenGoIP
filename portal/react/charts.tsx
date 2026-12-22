@@ -4,10 +4,11 @@ import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import land from 'world-atlas/land-110m.json';
 
-import type { Inspect, Point, Site, Snapshot } from './types';
+import type { Inspect, Site, Snapshot } from './types';
 import { label, time } from './types';
 
-const series = [['submitted','Submitted'],['received','Received'],['failed','Failed or unknown attempts']] as const;
+const smsSeries = [['submitted','Submitted'],['received','Received'],['failed','Failed / unknown']] as const;
+const reportSeries = [['login','GSM login'],['logout','GSM logout'],['reset','SIM reset']] as const;
 const mapProjection=geoEquirectangular().scale(71).translate([250,124]).precision(0.6);
 const mapPath=geoPath(mapProjection);
 const geometry=land as unknown as Topology<{land:GeometryCollection}>;
@@ -26,56 +27,98 @@ function segments(values:(number|null)[], x:(index:number)=>number, y:(value:num
 export function Sparkline({points}:{points:(number|null)[]}) {
   if (!points.some(value=>value!==null)) return <span className="noc-spark-empty" aria-hidden="true"/>;
   const scale=Math.max(1,...points.filter(value=>value!==null));
-  return <svg className="noc-spark" viewBox="0 0 100 28" aria-hidden="true">
+  return <svg className="noc-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
     <path d={segments(points,i=>i*100/Math.max(1,points.length-1),v=>24-v*21/scale)}/>
     {points.map((value,index)=>value===null?null:<circle key={index} cx={index*100/Math.max(1,points.length-1)}
       cy={24-value*21/scale} r="2"/>)}
   </svg>;
 }
 
-export function TrafficChart({points,totals,submitted,zone,end,inspect,range,wallboard}:{points:Point[];
-    totals:Snapshot['sms'];submitted:number|null;zone:string;end:string;inspect:Inspect;
-    range:(start:string,end:string)=>void;wallboard:boolean}) {
-  const [hidden,setHidden]=useState<string[]>([]);
+type ChartProps = {data:Snapshot;zone:string;inspect:Inspect;range:(start:string,end:string)=>void;wallboard:boolean};
+
+export function TrafficChart(props:ChartProps & {reports:boolean}) {
+  const {data,reports}=props;
+  if (reports) {
+    const points=data.gateway_reports;
+    const sum=(key:'login'|'logout'|'reset')=>points.reduce((total,row)=>total+(row[key]??0),0);
+    return <History {...props} points={points} series={reportSeries}
+      amounts={{login:sum('login'),logout:sum('logout'),reset:sum('reset')}}/>;
+  }
+  const submitted=data.metrics.find(item=>item.metric_id==='sms_submitted')?.value??null;
+  return <History {...props} points={data.series} series={smsSeries}
+    amounts={{submitted,received:data.sms.received,failed:data.sms.failed}}/>;
+}
+
+function History<K extends string>({data,reports,points,series,amounts,zone,inspect,range,wallboard}:ChartProps & {
+  reports:boolean;points:({time:string} & Record<K,number|null>)[];series:readonly (readonly [K,string])[];
+  amounts:Record<K,number|null>;
+}) {
+  const [hidden,setHidden]=useState<K[]>([]);
   const [selection,setSelection]=useState<[number,number]|null>(null);
   const [drag,setDrag]=useState<number|null>(null);
-  const [low,high]=selection??[0,Math.max(0,points.length-1)];
+  const [cursor,setCursor]=useState<number|null>(null);
+  const [low,high]=selection??[0,0];
   const keys=series.filter(([name])=>!hidden.includes(name));
-  const amounts={submitted,received:totals.received,failed:totals.failed};
   const hasPoints=points.some(point=>series.some(([key])=>point[key]!==null));
-  const max=Math.max(1,...points.flatMap(point=>keys.map(([key])=>point[key]??0)));
-  const ticks=[0,1,2,3,4].map(value=>Math.round(max*value/4)).filter((v,i,a)=>a.indexOf(v)===i);
-  const x=(i:number)=>45+i*523/Math.max(points.length-1,1);
-  const y=(value:number)=>154-value*133/max;
+  const peak=Math.max(1,...points.flatMap(point=>keys.map(([key])=>point[key]??0)));
+  const max=peak<=4?peak:Math.ceil(peak/4)*4;
+  const ticks=Array.from({length:Math.min(4,max)+1},(_,i)=>Math.round(i*max/Math.min(4,max)));
+  const width=600/Math.max(1,points.length);
+  const x=(i:number)=>(i+.5)*width;
+  const y=(value:number)=>100-value*100/max;
   const position=(event:React.PointerEvent<SVGSVGElement>)=>{
     const box=event.currentTarget.getBoundingClientRect();
-    return Math.max(0,Math.min(points.length-1,Math.round(((event.clientX-box.left)*590/box.width-45)/523*(points.length-1))));
+    return Math.max(0,Math.min(points.length-1,Math.floor((event.clientX-box.left)*points.length/box.width)));
   };
+  const focus=cursor!==null?points[cursor]:null;
+  const long=Date.parse(data.window.to)-Date.parse(data.window.from)>86400000;
+  const empty=reports?'No login, logout or reset reports in this period.':
+    Object.values(amounts).every(value=>value===null)?'SMS history is unavailable for these filters.':'No SMS events in this period.';
   return <>
-    <div className="noc-traffic-totals" aria-label="SMS totals for the selected period">{series.map(([name,title])=><button key={name} type="button"
-      className={'noc-key '+name} aria-pressed={!hidden.includes(name)} disabled={wallboard||!hasPoints||amounts[name]===null}
-      onClick={()=>setHidden(values=>values.includes(name)?values.filter(key=>key!==name):[...values,name])}>
-      <span>{title}</span><strong>{amounts[name]?.toLocaleString('en-GB')??'N/A'}</strong></button>)}</div>
+    <div className="noc-traffic-totals" aria-label={reports?'Remote SIM message counts':'SMS totals for the selected period'}>
+      {series.map(([name,title])=><button key={name} type="button" className={'noc-key '+name}
+        title={name==='failed'?'Failed or unknown SMS submission attempts':title}
+        aria-pressed={!hidden.includes(name)} disabled={wallboard||!hasPoints||amounts[name]===null}
+        onClick={()=>setHidden(values=>values.includes(name)?values.filter(key=>key!==name):[...values,name])}>
+        <span>{title}</span><strong>{amounts[name]?.toLocaleString('en-GB')??'N/A'}</strong></button>)}</div>
     {hasPoints?<div className="noc-chart-wrap">
-      <svg viewBox="0 0 590 184" className="noc-chart" role="img" aria-label="SMS history by time bucket"
-        onPointerDown={wallboard?undefined:event=>{setDrag(position(event));event.currentTarget.setPointerCapture(event.pointerId);}}
-        onPointerMove={wallboard?undefined:event=>{if(drag!==null){const end=position(event);setSelection([Math.min(drag,end),Math.max(drag,end)]);}}}
-        onPointerUp={()=>setDrag(null)} onPointerCancel={()=>setDrag(null)}>
-        {ticks.map(tick=><g key={tick}><line x1="45" x2="573" y1={y(tick)} y2={y(tick)}/><text x="37" y={y(tick)+4} textAnchor="end">{tick}</text></g>)}
-        {points.filter((_,i)=>i===0||i===points.length-1||i===Math.floor(points.length/2)).map(point=>
-          <text key={point.time} x={x(points.indexOf(point))} y="176" textAnchor={points.indexOf(point)===0?'start':'end'}>{time(point.time,zone)}</text>)}
-        {selection&&high>low&&<rect className="noc-selection" x={x(low)} width={x(high)-x(low)} y="18" height="137"/>}
-        {keys.map(([name])=><g key={name} className={name}>
-          <path d={segments(points.map(point=>point[name]),x,y)}/>
-          {points.map((point,index)=>point[name]===null?null:<circle key={point.time} cx={x(index)} cy={y(point[name])} r="2.5">
-            <title>{time(point.time,zone,true)} · {point[name]}</title>
-          </circle>)}
+      <div className="noc-axis-y">{ticks.slice().reverse().map(tick=><span key={tick}>{tick}</span>)}</div>
+      <div className="noc-plot"><svg viewBox="0 0 600 100" preserveAspectRatio="none" className="noc-chart" role="img"
+        aria-label={reports?'Gateway reports by time bucket':'SMS history by time bucket'}
+        onPointerDown={wallboard?undefined:event=>{setSelection(null);setDrag(position(event));event.currentTarget.setPointerCapture(event.pointerId);}}
+        onPointerMove={wallboard?undefined:event=>{
+          const end=position(event);setCursor(end);
+          if(drag!==null)setSelection([Math.min(drag,end),Math.max(drag,end)]);
+        }}
+        onPointerLeave={()=>setCursor(null)} onPointerUp={()=>setDrag(null)} onPointerCancel={()=>{setDrag(null);setSelection(null);}}>
+        {ticks.map(tick=><line key={tick} x1="0" x2="600" y1={y(tick)} y2={y(tick)}/>)}
+        {[0,1,2,3,4,5,6].map(i=><line key={i} x1={100*i} x2={100*i} y1="0" y2="100"/>)}
+        {selection&&high>low&&<rect className="noc-selection" x={low*width} width={(high-low+1)*width} y="0" height="100"/>}
+        {cursor!==null&&<rect className="noc-selection" x={cursor*width} width={width} y="0" height="100"/>}
+        {keys.map(([name],index)=><g key={name} className={name}>
+          {!reports&&<path d={segments(points.map(point=>point[name]),x,y)}/>}
+          {points.map((point,i)=>{
+            const value=point[name];
+            if(value===null)return null;
+            if(!reports&&(points[i-1]?.[name]!=null||points[i+1]?.[name]!=null)){
+              return <circle key={i} cx={x(i)} cy={y(value)} r="2.7"/>;
+            }
+            const size=width*.86/keys.length;
+            return <rect key={i} x={x(i)+(index-keys.length/2)*size} width={size*.94} y={y(value)} height={100-y(value)}/>;
+          })}
         </g>)}
-      </svg>
+      </svg></div>
+      <div className="noc-axis-x">{[data.window.from,new Date((Date.parse(data.window.from)+Date.parse(data.window.to))/2).toISOString(),data.window.to]
+        .map((stamp,i)=><span key={i}>{time(stamp,zone,long)}</span>)}</div>
       {!points.some(point=>keys.some(([key])=>point[key]!==null))&&<p className="noc-chart-empty">No events in the visible series</p>}
-    </div>:<p className="noc-empty">{Object.values(amounts).every(value=>value===null)?'SMS history is unavailable for these filters.':'No SMS events in this period.'}</p>}
-    {!wallboard&&<div className="noc-panel-actions"><button type="button" onClick={()=>inspect('sms')}>View data table</button>
-      {selection&&points[low]&&high>low&&<button type="button" onClick={()=>range(points[low].time,points[high+1]?.time||end)}>Use selected interval</button>}
+      {focus&&<div className={'noc-chart-tip'+(cursor!<points.length/2?' right':'')}>
+        <strong>{time(focus.time,zone,true)}</strong>{keys.map(([key,title])=><span key={key}>{title} · {focus[key]??'—'}</span>)}
+      </div>}
+    </div>:<p className="noc-empty">{empty}</p>}
+    {!wallboard&&<div className="noc-panel-actions">
+      <button type="button" onClick={()=>inspect(reports?'reports':'sms',undefined,reports?'Remote SIM report counts':'SMS activity')}>View data table</button>
+      {selection&&points[low]&&high>low?<button type="button" onClick={()=>range(points[low].time,points[high+1]?.time||data.window.to)}>Use selected interval</button>:
+        reports?<small>Counts include repeat reports</small>:hasPoints&&<small>Drag to select a period</small>}
     </div>}
   </>;
 }
@@ -84,7 +127,7 @@ export function SiteMap({sites,gateways,wallboard,select,edit}:{sites:Site[];gat
     select:(id:string)=>void;edit?:(site:Site)=>void}) {
   const mapped=sites.filter(site=>site.latitude!==null&&site.longitude!==null);
   return <>
-    {mapped.length>0&&<svg viewBox="24 12 452 224" className="noc-map" role="img" aria-label="World map with configured gateway sites">
+    <svg viewBox="24 12 452 224" className="noc-map" role="img" aria-label="World map with configured gateway sites">
       {[52,112,172,232].map(y=><line key={y} x1="24" x2="476" y1={y} y2={y}/>)}
       {[72,132,192,252,312,372,432].map(x=><line key={x} y1="12" y2="236" x1={x} x2={x}/>)}
       <path d={landPath}/>
@@ -96,7 +139,7 @@ export function SiteMap({sites,gateways,wallboard,select,edit}:{sites:Site[];gat
           <title>{site.name} · {site.location_source}</title>
         </g>;
       })}
-    </svg>}
+    </svg>
     <p className="noc-map-caption">{mapped.length?mapped.length+' of '+sites.length+' sites mapped':sites.length?'No site coordinates configured':'No sites in this scope.'}</p>
     {!wallboard&&sites.length>0&&<ul className="noc-site-list">{sites.map(site=><li key={site.id}>
       <button type="button" onClick={()=>select(site.id)}>{site.name} <small>{site.country} · {site.location_source||'Location unavailable'}</small></button>
@@ -143,7 +186,6 @@ export function Registration({lines,inspect,wallboard}:{lines:Snapshot['lines'];
 
 export function QueueBars({counts,inspect,wallboard}:{counts:Record<string,number>;inspect:Inspect;wallboard:boolean}) {
   const states=['waiting_adapter','queued','claimed','dispatching','unknown'];
-  if (!Object.values(counts).some(Boolean)) return <p className="noc-empty">No pending SMS jobs.</p>;
   const max=Math.max(1,...Object.values(counts));
   return <div className="noc-bars">{states.map(state=><button key={state} type="button" disabled={wallboard} onClick={()=>inspect('queue',undefined,label(state)+' jobs',state)}>
     <span>{label(state)}</span><svg viewBox="0 0 100 9" preserveAspectRatio="none" aria-hidden="true">

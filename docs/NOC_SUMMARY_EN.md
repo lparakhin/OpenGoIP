@@ -5,13 +5,25 @@ Use the FastAPI portal with the current PostgreSQL schema. Summary opens after s
 ## Read the dashboard
 
 - Select a preset, a scope, a period, and a registration domain. Open **More filters** for the home and serving PLMN, roaming, equipment profile, or SIM source. A filter does not grant access to another group.
-- Read the scope and time zone below **Summary**. The time stamp identifies the last successful snapshot. If updates fail or stall, the dashboard shows the connection state and keeps the last snapshot for the current filters. A change to the filters loads data for the new scope before showing its indicators.
+- Read the scope and time zone next to **Summary**. The time stamp identifies the last successful snapshot. If updates fail or stall, the dashboard shows the connection state and keeps the last snapshot for the current filters. A change to the filters loads data for the new scope before showing its indicators.
 - Start with **Lines and SIM routes** to see registration, the assigned SIM, its provider, and confirmation on the same row. The overview lists lines with unsuppressed incidents first. Use the connection counts to inspect gateways with SMS Server, Remote SIM, or RADMIN configured.
 - Select a KPI, a status, a line, or an item in the topology to open a table. Press Escape to return to the same view. You can change the chart interval with the pointer or enter an exact UTC interval in **Custom**.
 - Use **Edit layout** to change theme, time zone, refresh interval, panel order or width, and start page. A personal layout belongs to its owner. Administrators can save shared layouts. When a revision has changed, the API rejects the old update.
 - Use **CSV** for the scoped metric table. **PNG** exports the eight KPI tiles and snapshot metadata. **PDF** opens the browser print dialog. Select **Save as PDF** in that dialog. A share link includes the preset, period, and registration domain. The recipient still needs permission to view the data.
 
 The rolling presets are 15 minutes, 1 hour, 6 hours, 24 hours, and 7 days. **Today** and **Yesterday** follow the selected IANA time zone. The past calendar day can contain 23, 24, or 25 hours. Traffic and events use the selected window. Status, inventory, queue, and active incidents use the newest evidence. The detail endpoint returns a new scoped snapshot when the user opens it. [API contract](openapi.json)
+
+## Trace a registration problem
+
+1. Find the channel in **Lines and SIM routes**. Check the serving network, signal, SIM Bank slot and assignment. The signal retains its reported unit. Select the gateway name to compare home and serving networks.
+2. Check **Gateway line matrix**. Compare the three connections and the latest measured uptime. Select the gateway to see the measurement time and estimated boot time. An online gateway can have an unregistered line.
+3. Use **Remote SIM reports** to compare GSM login reports, GSM logout reports and forwarded SIM resets. The chart counts recorded messages, including repeats. One loss of registration can produce several logout reports. **Most GSM logout reports** lists up to three lines for the selected period. Select a line for its totals.
+4. Drag across time intervals and select **Use selected interval**, or select **View data table**. The chart uses up to 48 intervals. Each minute record contributes its count to the interval of its last report. A gap means that no report was recorded for that series. **Network events** lists the newest groups from up to 100 recent records. The chart uses all retained records in the interval.
+5. In **SIM providers**, select the connected slot numbers for the bank name, card presence, power, read status and last report. An exclamation mark identifies a failed or interrupted read. A question mark indicates unknown presence. A connection alone does not confirm card readiness. The wallboard hides the slot numbers.
+
+Administrators can see **VoWiFi · IMS** in **Services** when the selected group or full inventory has assigned virtual lines. A current registration requires a valid worker lease and an unexpired SIP registration. The GSM totals count physical gateway lines separately.
+
+**Overall operations** uses 11 panels. Saved layouts retain their own selection. Add **Remote SIM reports** in **Edit layout** to include the chart in an existing view. The print layout uses A4 landscape and omits the navigation and controls. Large inventories can use additional pages.
 
 ## Interpret the observations
 

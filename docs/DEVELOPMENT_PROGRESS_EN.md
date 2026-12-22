@@ -1,5 +1,9 @@
 # Development progress
 
+## Operations dashboard and print layout
+
+DASH-02 to DASH-06, DASH-11 to DASH-15, DASH-20, DASH-21, DASH-24 to DASH-26 and DASH-37. The [Summary](NOC_SUMMARY_EN.md#trace-a-registration-problem) puts channel, radio and SIM observations together. The [dashboard projection](../goipcontrol/dashboard.py) counts repeated gateway messages separately from incidents. The [display checks](stage_reports/12_RESULT_EN.md#operations-dashboard-and-print-layout) cover object scope, measurement validity, desktop and mobile layouts, PDF and wallboard views.
+
 ## Telegram availability and serving network
 
 ALERT-01 to ALERT-03, TG-01, FWD-01 and LANG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) separates successive registration losses and SIM assignments. [Availability alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show the affected service, elapsed time and incident ID. GSM alerts identify the serving network before the loss and after recovery when available.

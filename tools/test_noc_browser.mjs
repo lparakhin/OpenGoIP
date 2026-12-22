@@ -63,8 +63,26 @@ try {
   await page.locator('.noc-route-list li').first().waitFor();
   assert.ok(await page.locator('.panel-topology').evaluate(panel=>panel.getBoundingClientRect().top<
     document.querySelector('.panel-traffic').getBoundingClientRect().top));
+  assert.match(await page.locator('.panel-topology').textContent(),/Fixture carrier.*17 RSSI/);
+  assert.equal(await page.locator('.noc-links .good').count(),1);
+  const reports=page.locator('.panel-reports');
+  assert.deepEqual(await reports.locator('.noc-key strong').allTextContents(),['12','36','12']);
+  assert.equal(await page.locator('.noc-leaders b').first().textContent(),'36');
+  await reports.locator('button.logout').click();
+  assert.equal(await reports.locator('g.logout rect').count(),0);
+  await reports.locator('button.logout').click();
+  assert.ok(await reports.locator('g.logout rect').count()>0);
+  assert.ok(await reports.evaluate(panel=>panel.querySelector('.noc-chart').getBoundingClientRect().bottom<=
+    panel.querySelector('.noc-axis-x').getBoundingClientRect().top));
+  await reports.getByText('View data table').click();
+  await page.locator('.noc-dialog tbody tr').first().waitFor();
+  assert.equal(await page.locator('.noc-dialog tbody tr').count(),48);
+  await page.keyboard.press('Escape');
+  await page.locator('.noc-dialog').waitFor({state:'detached'});
   await capture('summary-1920');
   await checkViewport(1366,768);
+  await checkViewport(1024,768);
+  await checkViewport(320,680);
   await checkViewport(390,844);
   await capture('summary-mobile');
   await checkViewport(1920,1080);
@@ -76,8 +94,9 @@ try {
   const image=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download KPI summary PNG'}).click();
   assert.equal((await image).suggestedFilename(),'noc-summary.png');
-  const pdf=await page.pdf({printBackground:true});
+  const pdf=await page.pdf({printBackground:true,preferCSSPageSize:true});
   assert.match(pdf.subarray(0,10).toString(),/^%PDF/);
+  assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length,1);
 
   await page.getByRole('button',{name:'Edit layout'}).click();
   await page.getByLabel('Layout name').fill('Browser personal view');

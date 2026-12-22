@@ -18,12 +18,12 @@ from .balance import serial
 
 
 ROOT = '/api/v1/dashboards/'
-PANELS = ('traffic', 'map', 'network', 'matrix', 'topology', 'incidents', 'sources', 'queue', 'services', 'events')
+PANELS = ('traffic', 'map', 'network', 'matrix', 'topology', 'incidents', 'sources', 'queue', 'services', 'events', 'reports')
 PRESETS = {
-    'operations': ('Overall operations', ('topology','network','incidents','traffic','services','matrix','sources','queue','map','events')),
+    'operations': ('Overall operations', ('topology','network','reports','traffic','incidents','matrix','sources','services','events','map','queue')),
     'sim': ('SIM operations', ('topology','sources','matrix','incidents','network','events')),
     'sms': ('SMS operations', ('traffic','queue','incidents','services','events')),
-    'network': ('Network', ('map','network','matrix','incidents','events')),
+    'network': ('Network', ('reports','network','matrix','map','incidents','events')),
     'server': ('Server health', ('services','queue','incidents','events')),
     'wallboard': ('Wallboard', ('traffic','map','network','incidents','matrix','topology','sources','services')),
 }
@@ -174,21 +174,24 @@ def read(db,user,route,query,*,wallboard=False):
         snapshot=dashboard.summary(db,user,query)
     if wallboard:
         for line in snapshot['lines']:
-            line.update(sim_id=None,sim_label=None,source_id=None,source_label=None,binding_id=None)
+            line.update(sim_id=None,sim_label=None,source_id=None,source_label=None,binding_id=None,
+                        channel=None,bank_slot=None)
         snapshot.pop('options')
+        snapshot.pop('connected_slots')
     if route=='summary':
         return snapshot
     if route=='export':
         return exported(snapshot,query)
     keys={'metrics':('metrics','series','bucket_size','sms'),
           'topology':('gateways','lines','sites','source_summary'),
-          'incidents':('incidents','events')}
+          'incidents':('incidents','events','gateway_reports')}
     meta={key:snapshot[key] for key in ('snapshot_id','as_of','window','applied_filters','domain','effective_scope')}
     if route in keys:
         return {**meta,**{key:snapshot[key] for key in keys[route]}}
     dataset=query.get('dataset')
     source={'gateways':'gateways','lines':'lines','bindings':'lines','incidents':'incidents',
-            'sms':'series','queue':'queue','services':'services','events':'events','sources':'source_summary'}.get(dataset)
+            'sms':'series','queue':'queue','services':'services','events':'events','reports':'gateway_reports',
+            'sources':'source_summary','slots':'connected_slots'}.get(dataset)
     if source is None:
         raise APIError(422,'Select a supported drilldown')
     try:
