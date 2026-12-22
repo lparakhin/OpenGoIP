@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 from . import ProtocolError, require
 from .diagnostics import RegisterTrace, Trace
 from .dialog import MMTEL
-from .esp import Discard, Esp, check, parse_udp
+from .esp import SIP_UDP_LIMIT, Discard, Esp, check, parse_udp
 from .sip_tcp import ActiveFlow, PassiveFlow
 from .uicc import Resync
 
@@ -280,15 +280,19 @@ def match_response(headers, code, method, sequence, branch, endpoint, tcp):
     check(branches == [branch], f'SIP {code} with missing, duplicate or different Via branch.')
 
 
+class RegisterTimeout(ProtocolError):
+    """Timer F expired without a matching final response."""
+
+
 class Transaction:
-    """RFC 3261 non-INVITE timers for one REGISTER. Only live protected UDP uses Timer E."""
+    """RFC 3261 §17.1.2.2. Timer E resends the same SIP bytes on the original UDP path."""
 
     def __init__(self, trace, sequence, secure, tcp, data, source, destination):
-        self.log = RegisterTrace(trace, sequence, secure, tcp, len(data), source, destination)
+        self.log = RegisterTrace(trace, sequence, secure, tcp, len(data), source, destination, TIMER_F)
         self.started = monotonic()
         self.until = self.started + TIMER_F
         self.secure, self.tcp = secure, tcp
-        self.udp = data if secure and not tcp else None
+        self.udp = None if tcp else data
         self.interval = T1
         self.due = self.started + T1 if self.udp else float('inf')
         self.final = None
@@ -299,9 +303,9 @@ class Transaction:
             self.due = monotonic() + T2
 
     def tick(self, now, send):
-        if now >= self.due:
+        if self.due <= now < self.until:
             self.log.retransmit(self.interval)
-            send(self.udp, True)
+            send(self.udp, self.secure)
             self.interval = min(T2, 2 * self.interval)
             self.due = monotonic() + self.interval
 
@@ -312,10 +316,9 @@ class Registrar:
         self.instance = equipment.contact_parameter() if equipment else ''
         self.profile, self.card = profile, card
         self.packets, self.link = packets, link
-        self.security = Security()
-        self.plain = 40000 + randbelow(15000)
-        self.call, self.tag, self.events = token_hex(16), token_hex(8), token_hex(16)
-        self.sequence = self.nc = 0
+        self.new_registration()
+        self.events = token_hex(16)
+        self.register_log = None
         self.ready = self.registered = False
         self.expires = self.refresh = self.event_until = 0
         self.route = []
@@ -329,14 +332,23 @@ class Registrar:
         # Only these presentation fields can leave the registrar for the line detail view.
         self.details = {}
 
+    def new_registration(self):
+        self.security = Security()
+        self.plain = 40000 + randbelow(15000)
+        self.call, self.tag = token_hex(16), token_hex(8)
+        self.sequence = self.nc = 0
+
     def send(self, data, secure):
         s = self.security
         args = (s.client, s.ps, s.outbound) if secure else (self.plain, 5060, None)
-        for fragment in self.packets.send(data, *args):
+        report = self.register_log.outbound if self.register_log and data.startswith(b'REGISTER ') else None
+        for fragment in self.packets.send(data, *args, report=report):
             self.link.send_esp(fragment)
 
-    def send_segment(self, segment):
-        for fragment in self.packets.send_transport(6, segment, self.security.outbound):
+    def send_segment(self, segment, secure=True):
+        report = self.register_log.outbound if self.register_log else None
+        for fragment in self.packets.send_transport(6, segment, self.security.outbound if secure else None,
+                                                     report=report):
             self.link.send_esp(fragment)
 
     def send_server_segment(self, segment):
@@ -381,28 +393,40 @@ class Registrar:
             headers.append('Security-Verify: ' + s.verify)
         self.trace.event('deregister' if not expires else 'protected' if secure else 'register')
         data = serialize(headers)
-        # Step18 ImsTransportPolicy, unknown PMTU. A disconnect is best effort on an existing path.
-        tcp = secure and len(data) > 1300 and (expires > 0 or self.flow is not None and not self.flow.closed)
+        # TS 24.229 §4.2A also covers the initial request. Disconnect only on an existing path.
+        tcp = len(data) > SIP_UDP_LIMIT and (expires > 0 or self.flow is not None and not self.flow.closed)
         if tcp:
             data = data.replace(b'Via: SIP/2.0/UDP ', b'Via: SIP/2.0/TCP ', 1)
         if not expires:
             return self.send_tcp(data) if tcp else self.send(data, secure)
         tx = Transaction(self.trace, self.sequence, secure, tcp, data,
                          s.client if secure else self.plain, s.ps if secure else 5060)
+        self.register_log = tx.log
         try:
-            if tcp:
+            if tcp and not secure:
+                # This flow uses only the ePDG tunnel. Never reuse it for the protected port pair.
+                self.flow = ActiveFlow(self.packets.local, self.packets.proxy, self.plain, 5060,
+                                       lambda segment: self.send_segment(segment, False), self.trace)
+                self.flow.write(data, monotonic())
+            elif tcp:
                 self.send_tcp(data)
             else:
                 self.send(data, secure)
             result = self.receive(tx.until, tx)
             if not result:
                 self.trace.event('timeout')
-                raise ProtocolError('No response to SIP REGISTER. Check the operator session.')
+                error = RegisterTimeout if monotonic() >= tx.until else ProtocolError
+                raise error('No response to SIP REGISTER. Check the operator session.')
+            if tcp and not secure:
+                self.flow.finish()
             if result[0] == 200 and secure:
                 self.details.update(register_transport='TCP' if tcp else 'UDP',
                                     register_ms=round((monotonic() - tx.started) * 1000))
             return result
         finally:
+            self.register_log = None
+            if tcp and not secure:
+                self.flow = None
             tx.log.finish(monotonic() - tx.started, tx.final)
 
     def transport(self, raw, secure, log):
@@ -426,10 +450,11 @@ class Registrar:
                 self.server_flow = flow
                 return
             check(self.flow is not None, 'No active IMS TCP connection.')
-            check(spi == s.spi_c, 'TCP SPI does not match the UE client port.')
+            if secure:
+                check(spi == s.spi_c, 'TCP SPI does not match the UE client port.')
             self.flow.feed(payload, monotonic())
             if log:
-                log.sample(f'{sa} · TCP {s.ps} → {s.client} · {len(payload)} segment bytes.')
+                log.sample(f'{sa} · TCP {self.flow.server} → {self.flow.client} · {len(payload)} segment bytes.')
             return
         check(protocol == 17, f'Unexpected IMS ESP next header {protocol}.')
         src, dst, data = parse_udp(self.packets.proxy, self.packets.local, payload)
@@ -450,6 +475,8 @@ class Registrar:
             if data == b'\r\n\r\n':
                 if secure:
                     self.reply(b'\r\n', tcp, server)
+                elif tcp:
+                    self.flow.write(b'\r\n', monotonic())
                 else:
                     self.send(b'\r\n', secure)
             if tx:
@@ -560,6 +587,21 @@ class Registrar:
                 if log:
                     log.sample(str(error), ignored=True)
 
+    def initial_request(self):
+        # TS 24.229 §5.1.1.2. Only the initial request can move to another P-CSCF.
+        # Do not repeat card authentication or change proxy after an AKA challenge.
+        auth = authorization(self.profile)
+        while True:
+            try:
+                return self.request(auth, False)
+            except RegisterTimeout:
+                if not self.packets.alternates:
+                    raise
+                previous = self.packets.proxy
+                self.packets.next_proxy()
+                self.trace.proxy_timeout(previous, self.packets.proxy)
+                self.new_registration()
+
     def register(self, refresh=False):
         p = self.profile
         if refresh:
@@ -567,7 +609,7 @@ class Registrar:
             self.nc += 1
             code, reply = self.request(authorization(p, self.params, self.res, self.nc), True)
         else:
-            code, reply = self.request(authorization(p), False)
+            code, reply = self.initial_request()
         if code == 401:
             for attempt in range(2):
                 self.params = challenge(reply)
@@ -637,7 +679,7 @@ class Registrar:
                    'Require: sec-agree', 'Proxy-Require: sec-agree', 'User-Agent: OpenGoIP']
         data = serialize(headers + ['Route: ' + route for route in self.route])
         first = self.route[0].split(',', 1)[0] if self.route else ''
-        tcp = len(data) > 1300 or bool(re.search(r';transport=tcp(?:;|>|$)', first, re.I))
+        tcp = len(data) > SIP_UDP_LIMIT or bool(re.search(r';transport=tcp(?:;|>|$)', first, re.I))
         self.subscription = branch, tcp
         self.details.update(subscribe_transport='TCP' if tcp else 'UDP', subscribe_code=None,
                             subscribe_seconds=None, contact_active=False, contact_until=None, notify_at=None)

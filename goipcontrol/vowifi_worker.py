@@ -15,7 +15,7 @@ from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
 from goipcore.ims.initial_auth import profile_order
-from goipcore.ims.sip import Registrar
+from goipcore.ims.sip import TIMER_F, Registrar
 from goipcore.ims.services import Services
 from goipcore.ims.uicc import Uicc
 from portal.db import uid
@@ -401,10 +401,18 @@ class Registration:
                         link.next_endpoint()
                 link.control = ike.control
                 self.stage('registering')
+                # Each additional authenticated P-CSCF can consume one initial Timer F.
+                # Lease renewal and user cancellation still run through Access.check.
+                self.until += len(packets.alternates) * TIMER_F
                 sip = Registrar(profile, uicc, packets, link, trace, equipment=equipment)
                 if self.line.get('services'):
                     sip.services = Services(sip, Store(self.settings, self.line))
                 sip.register()
+                # The details view uses the first entry as the active proxy.
+                proxies = ike.access_info['pcscf']
+                selected = str(packets.proxy)
+                proxies.remove(selected)
+                proxies.insert(0, selected)
                 # The registrar updates this small, allowlisted dictionary on refresh and NOTIFY.
                 # Never serialize the profile, security associations, packet stream or headers.
                 self.line['ims_session'] = {

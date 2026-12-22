@@ -301,10 +301,14 @@ class Trace:
                                 14: 'Client error'}.get(subtype, 'Unknown subtype')
         self._record(stage, message)
 
-    def tunnel(self, suite, local, proxy):
+    def tunnel(self, suite, local, proxy, count):
         mode = 'GCM' if suite[0] == 20 else 'CBC'
         self._record('IPsec', f'ESP tunnel established with AES-{mode}-{suite[1]}. IPv4 {IPv4Address(local)}.')
-        self._record('P-CSCF', f'Selected {IPv4Address(proxy)}.')
+        self._record('P-CSCF', f'Selected {IPv4Address(proxy)}. Available addresses in this tunnel · {count:d}.')
+
+    def proxy_timeout(self, previous, current):
+        self._record('P-CSCF', f'Timer F expired for {IPv4Address(previous)}. '
+                     f'Try {IPv4Address(current)} in the same tunnel.')
 
     def sip(self, code):
         self._record('SIP', f'REGISTER returned SIP {code}.')
@@ -330,13 +334,14 @@ class Trace:
 class RegisterTrace:
     """Log bounded transport samples. Accept only local labels, numbers and protocol codes."""
 
-    def __init__(self, trace, sequence, secure, tcp, size, source, destination):
+    def __init__(self, trace, sequence, secure, tcp, size, source, destination, timeout):
         self.trace, self.sequence = trace, sequence
         self.packets = self.fragments = self.ignored = self.samples = 0
         self.retransmissions = 0
+        self.sent = self.sent_fragments = 0
         mode = 'Protected' if secure else 'Initial'
         transport = 'TCP' if tcp else 'UDP'
-        self.record(f'{mode} {transport} {source} → {destination} · {size} SIP bytes · Timer F 32000 ms.')
+        self.record(f'{mode} {transport} {source} → {destination} · {size} SIP bytes · Timer F {int(timeout*1000)} ms.')
 
     def record(self, detail):
         self.trace._record('SIP', f'REGISTER CSeq {self.sequence} · {detail}')
@@ -353,6 +358,14 @@ class RegisterTrace:
         self.retransmissions += 1
         self.record(f'UDP Timer E · {int(1000 * interval)} ms · retransmit the same transaction.')
 
+    def outbound(self, sizes, df):
+        fragments = len(sizes) if len(sizes) > 1 else 0
+        if self.sent < 16:
+            lengths = ' + '.join(str(n) for n in sizes)
+            self.record(f'Sent inner IPv4 · {lengths} bytes · {fragments} fragments · DF={int(df)}.')
+        self.sent += len(sizes)
+        self.sent_fragments += fragments
+
     def response(self, contacts, routes, retry, minimum):
         fields = [f'Contact headers {contacts}', f'Service-Route headers {routes}']
         if retry is not None:
@@ -365,4 +378,5 @@ class RegisterTrace:
         result = f'SIP {code}' if code is not None else 'No matching final response'
         self.record(f'{result} after {int(elapsed * 1000)} ms · {self.packets} ESP packets · '
                     f'{self.fragments} pending fragments · {self.ignored} ignored · '
+                    f'{self.sent} outbound IPv4 packets · {self.sent_fragments} outbound fragments · '
                     f'{self.retransmissions} UDP retransmissions.')

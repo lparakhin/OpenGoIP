@@ -1,5 +1,9 @@
 # Development progress
 
+## Initial IMS REGISTER
+
+SIM-04, SSIM-07 and SEC-04. The [IMS worker](VOWIFI_EN.md#check-the-initial-register) now sends the initial UDP REGISTER without IPv4 fragmentation. It handles a lost reply and can select another eligible proxy before IMS AKA. The [Stage 15 report](stage_reports/15_RESULT_EN.md#initial-ims-register) compares the Step18 client with the standards and records the synthetic network tests.
+
 ## IMS equipment identity
 
 UI-02 and SEC-04. The [equipment field](VOWIFI_EN.md#set-the-equipment-identity) identifies the selected VoWiFi line as its only scope. The [Chromium test](../tools/test_noc_browser.mjs) enters a number before selecting a physical GoIP line and checks that the form omits it. See the [verification record](stage_reports/15_RESULT_EN.md#equipment-identity-verification).

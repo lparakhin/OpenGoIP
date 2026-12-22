@@ -1,5 +1,7 @@
 # Development stage status
 
+The [initial IMS REGISTER](VOWIFI_EN.md#check-the-initial-register) uses one UDP datagram for up to 1300 SIP bytes. Timer E repeats the transaction. If Timer F expires before the first challenge, the worker can try the next P-CSCF in the same tunnel. The IMS log shows the outbound packet sizes and fragment counts. No schema change is necessary.
+
 Schema 94 adds a [per-line equipment identity](VOWIFI_EN.md#set-the-equipment-identity) to VoWiFi. A valid 3GPP DEVICE_IDENTITY request can accompany an EAP Request. The worker waits for network authentication before it responds. See the [Step18 comparison](stage_reports/15_RESULT_EN.md#ims-equipment-identity) for test coverage and the remaining operator check.
 
 The [physical Remote SIM relay](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response) keeps a TCP slot connected while it receives authenticated bank traffic. The ATR and card wait measurements continue across keepalives. See the [Scheduler comparison and checks](stage_reports/15_RESULT_EN.md#renew-a-tcp-slot-on-bank-traffic). This change uses schema 93 without a new migration.

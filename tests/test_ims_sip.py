@@ -1,5 +1,6 @@
-"""Synthetic P-CSCF transactions for the step18 protected REGISTER paths."""
+"""Synthetic P-CSCF transactions for the Step18 initial and protected REGISTER paths."""
 
+from ipaddress import IPv4Address
 import unittest
 from unittest.mock import patch
 
@@ -7,6 +8,194 @@ from goipcore.ims import ProtocolError, ike, sip, sip_tcp as tcp
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.esp import Esp, checksum, ipv4, parse_udp
 from tests.test_ims import LOCAL, PROFILE, PROXY, LabCard, Network
+
+
+class InitialPeer(Network):
+    """Only PROXY answers on time. Hold one response from a silent proxy until failover."""
+
+    def __init__(self, case):
+        super().__init__(case)
+        self.now = 0
+        self.initial = []
+        self.delayed = []
+        self.answered = self.drop_first = self.provisional = False
+
+    def send_esp(self, raw):
+        if self.answered:
+            return super().send_esp(raw)
+        protocol, ip = self.packets.inbound.open(raw)
+        self.case.assertEqual((protocol, ip[9], checksum(ip[:20])), (4, 17, 0))
+        self.case.assertEqual(ip[6:8], b'\x40\0')  # DF, no MF or offset.
+        dst = self.packets.local = IPv4Address(ip[16:20])
+        src, port, data = parse_udp(LOCAL, dst, ip[20:])
+        self.initial.append((self.now, dst, src, data))
+        self.request_data(src, port, data, False)
+        if dst != PROXY or self.drop_first and len(self.initial) == 1:
+            if dst != PROXY and not self.delayed:
+                self.delayed = self.pending[:]
+            self.pending.clear()
+            if self.provisional:
+                _, fields, _ = sip.parse(data)
+                trying = ['SIP/2.0 100 Trying', *(k + ': ' + sip.get(fields, k) for k in ('via', 'call-id', 'cseq'))]
+                self.pending.extend(self.packets.send(sip.serialize(trying), 5060, src))
+        else:
+            self.answered = True
+            self.pending[:0] = self.delayed
+
+    def receive_esp(self, until):
+        if not self.pending:
+            self.now = until
+        return super().receive_esp(until)
+
+
+class InitialRegister(unittest.TestCase):
+    def setUp(self):
+        self.peer = InitialPeer(self)
+        self.trace = Trace(1)
+
+    def connect(self):
+        with patch.object(ike, 'system_roots', return_value=self.peer.roots):
+            packets = ike.Ike(self.peer, self.trace).connect(PROFILE, LabCard(), lambda _: None)
+        return sip.Registrar(PROFILE, LabCard(), packets, self.peer, self.trace)
+
+    def log(self):
+        return '\n'.join(e['detail'] for e in self.trace.events)
+
+    def test_one_datagram_and_lost_challenge(self):
+        self.peer.drop_first = True
+        registrar = self.connect()
+        # Pad only the synthetic initial request to the operator log's exact SIP length.
+        serialize = sip.serialize
+
+        def sized(lines, *args):
+            data = serialize(lines, *args)
+            if lines[0].startswith('REGISTER ') and 'CSeq: 1 REGISTER' in lines:
+                extra = 'X-Test: '
+                return serialize([*lines, extra + 'x' * (1187 - len(data) - len(extra) - 2)])
+            return data
+
+        with patch.object(sip, 'monotonic', side_effect=lambda: self.peer.now), \
+                patch.object(sip, 'serialize', side_effect=sized), \
+                patch.object(registrar.card, 'authenticate', wraps=registrar.card.authenticate) as auth:
+            registrar.register()
+        auth.assert_called_once()
+        self.assertTrue(registrar.registered)
+        first, retry = self.peer.initial
+        self.assertEqual((first[0], retry[0], len(first[3])), (0, .5, 1187))
+        self.assertEqual(first[1:], retry[1:])
+        log = self.log()
+        self.assertEqual(log.count('Sent inner IPv4 · 1215 bytes · 0 fragments · DF=1'), 2)
+        self.assertIn('UDP Timer E · 500 ms', log)
+        self.assertIn('2 outbound IPv4 packets · 0 outbound fragments · 1 UDP retransmissions', log)
+        for secret in (self.peer.nonce, PROFILE.impi, registrar.call, 'X-Test', 'Authorization:'):
+            self.assertNotIn(secret, log)
+
+    def test_authenticated_candidate_order_and_late_reply(self):
+        self.peer.proxies = (PROXY+1, PROXY+1, PROXY+2, PROXY)
+        self.peer.remote_selector = ike.ANY[:-8] + PROXY.packed + (PROXY+1).packed
+        registrar = self.connect()
+        self.assertEqual(registrar.packets.alternates, (PROXY,))
+        registrar.packets.fragments['old'] = {}
+        with patch.object(sip, 'monotonic', side_effect=lambda: self.peer.now), \
+                patch.object(registrar.card, 'authenticate', wraps=registrar.card.authenticate) as auth:
+            registrar.register()
+        auth.assert_called_once()
+        self.assertTrue(registrar.registered)
+        self.assertEqual(registrar.packets.proxy, PROXY)
+        self.assertFalse(registrar.packets.fragments)
+        first, last = self.peer.initial[0], self.peer.initial[-1]
+        self.assertEqual([x[0] for x in self.peer.initial],
+                         [0, .5, 1.5, 3.5, 7.5, 11.5, 15.5, 19.5, 23.5, 27.5, 31.5, 32])
+        self.assertTrue(all(x[1:] == first[1:] for x in self.peer.initial[:-1]))
+        self.assertEqual((first[1], last[1]), (PROXY+1, PROXY))
+        headers = [sip.parse(x[3])[1] for x in (first, last)]
+        for key in ('call-id', 'via', 'security-client'):
+            self.assertNotEqual(headers[0][key], headers[1][key])
+        self.assertEqual([h['cseq'] for h in headers], [['1 REGISTER']] * 2)
+        self.assertIn('Timer F expired', self.log())
+        self.assertIn('Unexpected P-CSCF address', self.log())
+
+    def test_exhaustion_and_provisional_response_do_not_restart_the_timer(self):
+        self.peer.proxies = (PROXY+1, PROXY+2)
+        self.peer.provisional = True
+        registrar = self.connect()
+        with patch.object(sip, 'monotonic', side_effect=lambda: self.peer.now), \
+                patch.object(registrar.card, 'authenticate') as auth, self.assertRaises(sip.RegisterTimeout):
+            registrar.register()
+        auth.assert_not_called()
+        self.assertFalse(registrar.registered)
+        self.assertEqual(self.peer.now, 64)
+        self.assertEqual([x[0] for x in self.peer.initial], list(range(0, 64, 4)))
+        self.assertIn('Provisional SIP 100', self.log())
+
+    def test_no_eligible_proxy(self):
+        self.peer.remote_selector = ike.ANY[:-8] + (PROXY+1).packed * 2
+        with self.assertRaisesRegex(ProtocolError, 'traffic selectors'):
+            self.connect()
+        self.assertFalse(self.peer.initial)
+
+    def test_initial_udp_boundary_and_tcp_inside_tunnel(self):
+        self.peer.proxies = (PROXY, PROXY+1)
+        registrar = self.connect()
+        with patch.object(registrar, 'receive', return_value=(401, {})), patch.object(registrar, 'send') as send:
+            registrar.request('test', False)
+            base = len(send.call_args.args[0])
+        registrar.request('test' + 'x' * (1300-base), False)
+        self.assertIn('Sent inner IPv4 · 1328 bytes · 0 fragments · DF=1', self.log())
+
+        conn = self.peer.packets
+        server = 900
+        stream = bytearray()
+        flags_seen = []
+
+        def segment(raw):
+            nonlocal server
+            _, protocol, payload = conn.receive_transport(raw, None)
+            self.assertEqual(protocol, 6)
+            src, dst, seq, _, flags, _, _, data = tcp.decode(LOCAL, PROXY, payload)
+            self.assertEqual((src, dst), (registrar.plain, 5060))
+            flags_seen.append(flags)
+            if not (flags & tcp.SYN or data):
+                return
+            stream.extend(data)
+            reply = b''
+            if stream.endswith(b'\r\n\r\n'):
+                self.assertEqual(len(stream), 1301)
+                _, fields, _ = sip.parse(bytes(stream))
+                self.assertIn('SIP/2.0/TCP', sip.get(fields, 'via'))
+                reply = sip.serialize(['SIP/2.0 403 Forbidden',
+                                       *(k + ': ' + sip.get(fields, k) for k in ('via', 'call-id', 'cseq'))])
+            syn = flags & tcp.SYN
+            packet = tcp.segment(PROXY, LOCAL, dst, src, server, (seq + len(data) + bool(syn)) & tcp.MASK,
+                                 tcp.ACK | syn, reply)
+            server += len(reply) + bool(syn)
+            self.peer.pending.extend(conn.send_transport(6, packet, None))
+
+        self.peer.send_esp = segment
+        code, _ = registrar.request('test' + 'x' * (1301-base), False)
+        self.assertEqual(code, 403)
+        self.assertEqual((flags_seen[0], flags_seen[-1]), (tcp.SYN, tcp.ACK | tcp.FIN))
+        self.assertIsNone(registrar.flow)
+        self.assertIn('Initial TCP', self.log())
+        self.assertNotIn('Timer E', self.log())
+
+    def test_explicit_rejection_and_protected_timeout_never_change_proxy(self):
+        self.peer.proxies = (PROXY, PROXY+1)
+        registrar = self.connect()
+        with patch.object(registrar, 'receive', return_value=(403, {})), patch.object(registrar, 'send') as send, \
+                self.assertRaisesRegex(ProtocolError, 'SIP 403'):
+            registrar.register()
+        send.assert_called_once()
+        self.assertEqual(registrar.packets.proxy, PROXY)
+        self.peer.protected_reply = lambda reply: None
+        registrar = self.connect()
+        with patch.object(sip, 'monotonic', side_effect=lambda: self.peer.now), \
+                patch.object(registrar.card, 'authenticate', wraps=registrar.card.authenticate) as auth, \
+                self.assertRaises(sip.RegisterTimeout):
+            registrar.register()
+        auth.assert_called_once()
+        self.assertEqual(registrar.packets.proxy, PROXY)
+        self.assertEqual(len(self.peer.initial), 1)
 
 
 class TcpPeer(Network):

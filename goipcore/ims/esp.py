@@ -12,6 +12,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from . import ProtocolError, require
 
+SIP_UDP_LIMIT = 1300  # TS 24.229 §4.2A and RFC 3261 §18.1.1, unknown path MTU.
+
 
 class Discard(ProtocolError):
     """A fixed diagnostic for one unusable datagram. Never include peer text."""
@@ -115,11 +117,17 @@ def parse_udp(src, dst, packet):
 class Packets:
     """Permit only the IMS proxy and UE pair inside the authenticated tunnel."""
 
-    def __init__(self, local, proxy, outbound, inbound):
+    def __init__(self, local, proxy, outbound, inbound, *, alternates=()):
         self.local, self.proxy = local, proxy
+        self.alternates = alternates
         self.outbound, self.inbound = outbound, inbound
         self.fragments = {}
         self.previous = None
+
+    def next_proxy(self):
+        """Keep the live tunnel and its sequence numbers. Discard incomplete replies from the old peer."""
+        self.proxy, self.alternates = self.alternates[0], self.alternates[1:]
+        self.fragments.clear()
 
     def replace(self, outbound, inbound):
         # RFC 7296 section 2.8. The initiator can still be waiting for our reply.
@@ -138,24 +146,29 @@ class Packets:
             self.previous = None
             return incoming
 
-    def send(self, data, sport, dport, security=None):
-        return self.send_transport(17, udp(self.local, self.proxy, sport, dport, data), security)
+    def send(self, data, sport, dport, security=None, *, report=None):
+        return self.send_transport(17, udp(self.local, self.proxy, sport, dport, data), security, report=report)
 
-    def send_transport(self, protocol, body, security):
+    def send_transport(self, protocol, body, security, *, report=None):
         self.expire()
         outbound = self.previous[0] if self.previous and self.prefer_old else self.outbound
-        # Step18 sends a normal protected UDP request as one inner datagram (DF clear).
-        # Keep the existing fragment path for larger payloads and the unprotected hop.
-        single = security and protocol == 17 and len(body) <= 8 + 1300
+        # Step18 Ipv4Udp.build sets DF for the initial datagram. The nested ESP path clears DF.
+        single = protocol == 17 and len(body) <= 8 + SIP_UDP_LIMIT
         if security:
             body = security.seal(protocol, body)
         require(len(body) <= 32768)
         ident = token_bytes(2)
         size = len(body) if single else 1120
+        sizes = []
+        df = single and security is None
         for start in range(0, len(body), size):
-            flags = start // 8 | (8192 if start+size < len(body) else 0)
+            flags = 0x4000 if df else start // 8 | (8192 if start+size < len(body) else 0)
             packet = ipv4(self.local, self.proxy, 50 if security else protocol, body[start:start+size], ident, flags)
             yield outbound.seal(4, packet)
+            if report:
+                sizes.append(len(packet))
+        if report:
+            report(sizes, df)
 
     def receive(self, data, security=None):
         result = self.receive_transport(data, {security.spi: security} if security else None)
@@ -184,7 +197,7 @@ class Packets:
             detail = f'ICMP type {icmp[0]}, code {icmp[1]}' + (f', MTU {mtu}' if mtu else '')
             raise Discard(detail + '.')
         check(IPv4Address(ip[12:16]) == self.proxy, 'Unexpected P-CSCF address.')
-        check(ip[9] == (50 if associations is not None else 17), f'Unexpected inner IPv4 protocol {ip[9]}.')
+        check(ip[9] in ((50,) if associations is not None else (17, 6)), f'Unexpected inner IPv4 protocol {ip[9]}.')
         flags = int.from_bytes(ip[6:8])
         data = ip[20:]
         if flags & 0x3fff:
@@ -211,7 +224,7 @@ class Packets:
             del self.fragments[ident]
             data = bytes(result)
         if associations is None:
-            return None, 17, data
+            return None, ip[9], data
         spi = int.from_bytes(data[:4])
         check(spi in associations, 'IMS ESP unknown SPI.')
         protocol, data = open_esp(associations[spi], data, 'IMS')
