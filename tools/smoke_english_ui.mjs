@@ -222,7 +222,8 @@ try {
   let simSummary = false;
   for (const [hash, title] of routes) {
     window.location.hash = hash;
-    await waitFor(() => document.querySelector('#content h1')?.textContent === title &&
+    const heading = hash === '#dashboard' && backend === 'postgres' ? 'Network operations GSM & VoWiFi' : title;
+    await waitFor(() => document.querySelector('#content h1')?.textContent === heading &&
       !document.querySelector('#content .loading'), hash);
     english(document.querySelector('#content').textContent, hash);
     if (hash === '#server') {

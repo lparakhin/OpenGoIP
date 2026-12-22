@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from math import ceil
+import re
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -401,7 +402,60 @@ def queue_rows(db, user, lines, now):
     return rows
 
 
-def service_states(db, user, gateways, lines, start, end, now, filters):
+def virtual_lines(db, user, filters, now):
+    """Select only display fields. A virtual line has no gateway or cellular domain."""
+    if user['role'] != 'admin' or set(filters) - {'group_id', 'source_id', 'source'}:
+        return None
+    from .vowifi import EXPIRED, show_expiry
+
+    kind = "COALESCE(src.kind, CASE WHEN sl.id IS NOT NULL THEN 'dbl_sim_bank' END)"
+    predicates, values = [], []
+    for key, column in (('group_id', 's.group_id'), ('source_id', 's.source_id'), ('source', kind)):
+        if key in filters:
+            predicates.append(column + '=?')
+            values.append(filters[key])
+    where = ' AND '.join(predicates) or 'TRUE'
+    rows = db.execute(f"""
+        SELECT v.id,v.name,v.display_number,v.binding_number,v.state,v.updated_at,v.generation,v.restart_pending,v.expired,
+               v.sim_id IS NOT NULL AS assigned,v.lease_until,v.expires_at,s.source_id,{kind} AS source,
+               COALESCE(bank.name,src.name) AS source_label,COALESCE(c.wire_id,sl.ordinal) AS bank_slot
+        FROM (SELECT id,name,state,updated_at,sim_id,generation,restart_pending,binding_number,lease_until,
+                     row_number() OVER (ORDER BY sim_id IS NULL,state='idle',binding_number,name,id) AS display_number,
+                     {EXPIRED} AS expired,ims_session #>> '{{sip,expires_at}}' AS expires_at
+              FROM vowifi_lines) v
+        LEFT JOIN sims s ON s.id=v.sim_id
+        LEFT JOIN sim_sources src ON src.id=s.source_id
+        LEFT JOIN slots sl ON sl.id=s.slot_id
+        LEFT JOIN devices bank ON bank.id=sl.device_id
+        LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1
+        WHERE {where}
+        ORDER BY v.display_number
+    """, tuple(values))
+    result = []
+    for row in rows:
+        show_expiry(row)
+        expires = None
+        if row['state'] == 'registered':
+            lease = row['lease_until']
+            try:
+                expires = datetime.fromisoformat(row['expires_at'] or '')
+            except ValueError:
+                pass
+            if not (row['assigned'] and lease and lease > now and expires and expires.tzinfo and expires > now):
+                row['state'] = 'unknown'
+                expires = None
+        # Match the current inventory number even when a group filter hides earlier lines.
+        name = f"VoWiFi line {row['display_number']}"
+        if row['binding_number'] is None and not re.fullmatch(r'VoWiFi line [0-9]+', row['name']):
+            name += ' · ' + row['name']
+        item = {key: row[key] for key in ('id', 'assigned', 'state', 'source', 'source_id', 'source_label', 'bank_slot')}
+        item.update(name=name, updated_at=row['updated_at'].isoformat(),
+                    expires_at=expires.isoformat() if expires else None)
+        result.append(item)
+    return result
+
+
+def service_states(db, user, gateways, lines, start, end, now, filters, virtual):
     devices = [item['id'] for item in gateways]
     ussd_filter, ussd_args = visibility(db,user,'ussd')
     ussd = db.execute(
@@ -426,6 +480,7 @@ def service_states(db, user, gateways, lines, start, end, now, filters):
         if statuses:
             connected = statuses.count('online')
             services.append({'label':label,'status':f'{connected} of {len(statuses)} gateways online',
+                             'online':connected,'total':len(statuses),
                              'tone':'good' if connected == len(statuses) else 'warn', 'transport':kind})
         else:
             services.append({'label':label,'status':'No configured gateways','tone':'neutral','transport':kind})
@@ -436,17 +491,13 @@ def service_states(db, user, gateways, lines, start, end, now, filters):
          'tone':'warn' if ussd['failures'] else 'neutral'},
         {'label':'RADMIN web access','status':f'{remote} ready or active leases','tone':'neutral'},
     ])
+    assigned = [line for line in virtual or () if line['assigned']]
+    if assigned:
+        current = sum(line['state'] == 'registered' for line in assigned)
+        services.append({'label':'VoWiFi · IMS','status':f'{current} of {len(assigned)} registered',
+                         'tone':'good' if current == len(assigned) else 'neutral'})
     if user['role'] == 'admin' and set(filters) <= {'group_id'}:
         group = filters.get('group_id')
-        # Virtual lines have a SIM owner but no physical gateway or CS registration.
-        ims = db.execute(
-            "SELECT count(*) AS assigned, count(*) FILTER (WHERE v.state='registered' AND v.lease_until>? "
-            "AND (v.ims_session #>> '{sip,expires_at}')::timestamptz>?) AS current "
-            "FROM vowifi_lines v JOIN sims s ON s.id=v.sim_id WHERE (?::text IS NULL OR s.group_id=?)",
-            (now, now, group, group)).fetchone()
-        if ims['assigned']:
-            services.append({'label':'VoWiFi · IMS','status':f'{ims["current"]} of {ims["assigned"]} registered',
-                             'tone':'good' if ims['current']==ims['assigned'] else 'neutral'})
         integrations = db.execute(
             'SELECT COUNT(*) FILTER(WHERE c.enabled) AS enabled FROM integration_channels c '
             'WHERE (?::text IS NULL OR c.group_id=?)', (group,group)).fetchone()['enabled']
@@ -655,6 +706,7 @@ def summary(db, user, query):
     sites,groups,sources,sims,candidates,gateways,lines,available=inventory(db,user,filters,domain,now)
     allowed_lines=[line['id'] for line in available]
     line_ids=[line['id'] for line in lines]
+    virtual=virtual_lines(db,user,filters,now)
     devices=transport(db,gateways,lines,now)
     points,bucket,sms=bucketed(db,user,start,end,previous_start,now,allowed_lines if not set(filters).intersection(LINE_FILTERS) else line_ids,filters)
     queue=queue_rows(db,user,line_ids,now)
@@ -721,4 +773,5 @@ def summary(db, user, query):
                        'device_id':[[row['id'],row['name']] for row in candidates],
                        'source_id':[[row['id'],row['name']] for row in sources.values()]},
             'incidents':incidents_now,'events':events,'gateway_reports':reports,'queue':queue[:100],
-            'services':service_states(db,user,devices,line_ids,start,end,now,filters)}
+            'vowifi_lines':virtual,
+            'services':service_states(db,user,devices,line_ids,start,end,now,filters,virtual)}

@@ -89,6 +89,8 @@ class DashboardTests(NetworkFixture):
             self.post(f'groups/{self.group}/memberships',{'action':'grant','user_id':user['id']})
             scope=observer.get(ROOT+'summary').json()
             self.assertNotIn(device,json.dumps(scope))
+            self.assertIsNone(scope['vowifi_lines'])
+            self.assertEqual(observer.get(ROOT+'drilldown',params={'dataset':'vowifi'}).json()['items'],[])
             hidden=observer.get(ROOT+'summary',params={'device_id':device}).json()
             self.assertFalse(hidden['lines'])
             csv=observer.get(ROOT+'export',params={'device_id':device})
@@ -186,15 +188,60 @@ class DashboardTests(NetworkFixture):
             return [item['status'] for item in self.read(ROOT+'summary',**filters)['services']
                     if item['label']=='VoWiFi · IMS']
         self.assertEqual(ims(group_id=self.group),['1 of 1 registered'])
+        current=self.read(ROOT+'topology',group_id=self.group)['vowifi_lines']
+        self.assertEqual(current,self.read(ROOT+'drilldown',dataset='vowifi',item='test')['items'])
+        self.assertEqual(current[0]['state'],'registered')
+        self.assertTrue(current[0]['expires_at'])
+        self.assertEqual(set(current[0]),{'id','name','assigned','source','source_id','source_label','bank_slot','state','expires_at','updated_at'})
+        self.assertIsNone(self.read(ROOT+'summary',device_id=self.line['device_id'])['vowifi_lines'])
+        self.assertEqual(self.read(ROOT+'summary',group_id='other')['vowifi_lines'],[])
+        self.assertEqual(self.read(ROOT+'summary',source_id='other')['vowifi_lines'],[])
+        self.assertEqual(len(self.read(ROOT+'summary')['lines']),1)
+        token='b'*64
+        self.command('dashboards/wallboard-sessions','POST',{'filters':{},'seconds':60,'token':token})
+        masked=self.portal.get(ROOT+'summary',headers={'X-GoIP-Wallboard':token}).json()
+        self.assertEqual(masked['vowifi_lines'],[{'name':'VoWiFi 1','state':'registered','assigned':True}])
         self.assertFalse(ims(line_id=self.line['id']))
         self.assertFalse(ims(group_id='other'))
         with Connection(self.settings) as db:
             db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
         self.assertEqual(ims(),['0 of 1 registered'])
+        stale=self.read(ROOT+'summary')['vowifi_lines'][0]
+        self.assertEqual(stale['state'],'unknown')
+        self.assertIsNone(stale['expires_at'])
         with Connection(self.settings) as db:
             db.execute("UPDATE vowifi_lines SET lease_until=now()+interval '20 seconds',"
                        "ims_session=jsonb_build_object('sip',jsonb_build_object('expires_at',now()-interval '1 minute'))")
         self.assertEqual(ims(),['0 of 1 registered'])
+        stale=self.read(ROOT+'summary')['vowifi_lines'][0]
+        self.assertEqual(stale['state'],'unknown')
+        self.assertIsNone(stale['expires_at'])
+
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET ims_session=jsonb_build_object('sip',jsonb_build_object('expires_at','invalid'))")
+        self.assertEqual(self.read(ROOT+'summary')['vowifi_lines'][0]['state'],'unknown')
+
+    def test_virtual_lines_include_idle_lines_and_bank_slot_in_source_scope(self):
+        bank=self.post('devices',{'name':'IMS source','kind':'simbank','capacity':1,
+                                  'site_id':self.site,'group_id':self.group})['id']
+        card=self.post('sims',{'label':'Private label','group_id':self.group})['id']
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
+                       "data_format,generation,nonce,ciphertext) VALUES(?,1,1,1,101,'','tcp_rc4','','bank-ims',?,?)",
+                       (bank,bytes(12),b'fixture'))
+            db.execute("UPDATE sims SET slot_id=(SELECT id FROM slots WHERE device_id=?),source_id=? WHERE id=?",
+                       (bank,bank,card))
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,card_snapshot) VALUES "
+                       "('v1','VoWiFi A',?,'waiting','{}'),('v2','VoWiFi B',NULL,'idle',NULL)",(card,))
+        lines=self.read(ROOT+'summary')['vowifi_lines']
+        self.assertEqual([row['state'] for row in lines],['waiting','idle'])
+        self.assertFalse(lines[1]['assigned'])
+        self.assertEqual(lines[1]['name'],'VoWiFi line 2 · VoWiFi B')
+        self.assertNotIn('Private label',json.dumps(lines))
+        scoped=self.read(ROOT+'summary',source_id=bank,source='dbl_sim_bank')['vowifi_lines']
+        self.assertEqual(scoped,lines[:1])
+        self.assertEqual((scoped[0]['source_label'],scoped[0]['bank_slot']),('IMS source',101))
+        self.assertEqual(self.read(ROOT+'summary',group_id=self.group)['vowifi_lines'],scoped)
 
     def test_sms_cohort_delivery_and_inbound_dedup(self):
         async def exercise():

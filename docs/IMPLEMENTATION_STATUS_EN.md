@@ -1,5 +1,7 @@
 # Development stage status
 
+The [operations console](NOC_SUMMARY_EN.md#locate-a-vowifi-line) shows separate GoIP and VoWiFi routes. It includes a time chart, gauges, a network event strip and a direct A4 snapshot download. Schema 97 remains current. See the [dashboard checks](stage_reports/12_RESULT_EN.md#vowifi-lines-and-operations-console).
+
 The [operations dashboard](NOC_SUMMARY_EN.md#trace-a-registration-problem) shows the serving network, signal, gateway uptime, SIM Bank card reads, Remote SIM message counts and current IMS registrations. It uses schema 97. See the [display and data checks](stage_reports/12_RESULT_EN.md#operations-dashboard-and-print-layout).
 
 [Telegram availability alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show the elapsed time and the serving PLMN for GSM incidents. The monitor checks the assignment generation and registration start time before it opens a GSM incident. This change uses schema 97. See the [monitor tests](stage_reports/15_RESULT_EN.md#telegram-availability-and-serving-network).

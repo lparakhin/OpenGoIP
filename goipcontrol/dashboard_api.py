@@ -18,14 +18,14 @@ from .balance import serial
 
 
 ROOT = '/api/v1/dashboards/'
-PANELS = ('traffic', 'map', 'network', 'matrix', 'topology', 'incidents', 'sources', 'queue', 'services', 'events', 'reports')
+PANELS = ('traffic', 'map', 'network', 'matrix', 'topology', 'incidents', 'sources', 'queue', 'services', 'events', 'reports', 'vowifi')
 PRESETS = {
-    'operations': ('Overall operations', ('topology','network','reports','traffic','incidents','matrix','sources','services','events','map','queue')),
-    'sim': ('SIM operations', ('topology','sources','matrix','incidents','network','events')),
+    'operations': ('Overall operations', ('topology','reports','vowifi','network','incidents','events','traffic','matrix','sources','services','map')),
+    'sim': ('SIM operations', ('topology','vowifi','sources','matrix','incidents','network','events')),
     'sms': ('SMS operations', ('traffic','queue','incidents','services','events')),
-    'network': ('Network', ('reports','network','matrix','map','incidents','events')),
+    'network': ('Network', ('reports','vowifi','network','matrix','map','incidents','events')),
     'server': ('Server health', ('services','queue','incidents','events')),
-    'wallboard': ('Wallboard', ('traffic','map','network','incidents','matrix','topology','sources','services')),
+    'wallboard': ('Wallboard', ('topology','reports','vowifi','network','incidents','events')),
 }
 WALLBOARD_HEADER = 'x-goip-wallboard'
 
@@ -176,6 +176,11 @@ def read(db,user,route,query,*,wallboard=False):
         for line in snapshot['lines']:
             line.update(sim_id=None,sim_label=None,source_id=None,source_label=None,binding_id=None,
                         channel=None,bank_slot=None)
+        if snapshot['vowifi_lines'] is not None:
+            snapshot['vowifi_lines'] = [
+                {'name': f'VoWiFi {index}', 'state': line['state'], 'assigned': line['assigned']}
+                for index, line in enumerate(snapshot['vowifi_lines'], 1)
+            ]
         snapshot.pop('options')
         snapshot.pop('connected_slots')
     if route=='summary':
@@ -183,7 +188,7 @@ def read(db,user,route,query,*,wallboard=False):
     if route=='export':
         return exported(snapshot,query)
     keys={'metrics':('metrics','series','bucket_size','sms'),
-          'topology':('gateways','lines','sites','source_summary'),
+          'topology':('gateways','lines','sites','source_summary','vowifi_lines'),
           'incidents':('incidents','events','gateway_reports')}
     meta={key:snapshot[key] for key in ('snapshot_id','as_of','window','applied_filters','domain','effective_scope')}
     if route in keys:
@@ -191,7 +196,7 @@ def read(db,user,route,query,*,wallboard=False):
     dataset=query.get('dataset')
     source={'gateways':'gateways','lines':'lines','bindings':'lines','incidents':'incidents',
             'sms':'series','queue':'queue','services':'services','events':'events','reports':'gateway_reports',
-            'sources':'source_summary','slots':'connected_slots'}.get(dataset)
+            'sources':'source_summary','slots':'connected_slots','vowifi':'vowifi_lines'}.get(dataset)
     if source is None:
         raise APIError(422,'Select a supported drilldown')
     try:
@@ -199,7 +204,7 @@ def read(db,user,route,query,*,wallboard=False):
         limit=min(100,max(1,int(query.get('limit','50'))))
     except ValueError:
         raise APIError(422,'Select a valid page') from None
-    rows=snapshot[source]
+    rows=snapshot[source] or []
     if dataset=='bindings':
         rows=[item for item in rows if item['binding_id']]
     if query.get('item'):

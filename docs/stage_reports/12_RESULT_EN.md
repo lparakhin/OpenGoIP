@@ -1,5 +1,19 @@
 # Stage 12 result
 
+## VoWiFi lines and operations console
+
+DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-20, DASH-24 to DASH-26 and DASH-37. The [dashboard](../../goipcontrol/dashboard.py) lists virtual lines in inventory order before it applies SIM group and source filters. A valid worker lease and SIP expiry are necessary for the registered state. The [API](../../goipcontrol/dashboard_api.py) masks virtual lines on wallboards. The [operations view](../../portal/react/operations.tsx) combines the route diagram, per-line VoWiFi status and transport gauges with the [report trend](../../portal/react/charts.tsx). The [PDF download](../../portal/react/export.ts) uses a fixed viewport and the visible scope. No database migration or external dashboard service is necessary.
+
+| Check | Result |
+|---|---|
+| `python3 -m unittest -v test_dashboard test_foundation` with PostgreSQL | 21 tests passed. [Dashboard tests](../../tests_postgres/test_dashboard.py) cover assigned and idle lines, a SIM Bank slot, scoped access, expired and invalid registration evidence and wallboard masking. |
+| `npm ci`, `npm run build:portal` and `npm run check:portal` | Dependencies installed, TypeScript passed and the generated asset matched the source. |
+| `npm run test:ui` | The [PostgreSQL DOM checks](../../tools/smoke_english_ui.mjs) passed for 26 sections and 22 dialogs. |
+| `npm run test:browser` | The [Chromium checks](../../tools/test_noc_browser.mjs) passed. They include a new VoWiFi assignment after three releases, a line detail view, trend and interval controls, PDF download and print. The dashboard checks passed again after the 4K typography adjustment. The wallboard fit at 1600 × 900, 1920 × 1080 and 3840 × 2160. |
+| `python3 tools/check_dev.py` and `python3 tools/build_openapi.py --check` | 411 offline tests, 60 reference checks and the API contract passed. |
+
+The two-gateway example used a synthetic VoWiFi line and six connected bank slots. The downloaded PDF contained one A4 landscape page. Other layouts and oversized exports can use the browser print dialog. These tests did not use the production VPS, real SIMs or the Windows printer driver.
+
 ## Operations dashboard and print layout
 
 DASH-02 to DASH-06, DASH-11 to DASH-15, DASH-20, DASH-21, DASH-24 to DASH-26 and DASH-37. The [operations view](../../portal/react/index.tsx) uses eight indicators and 11 panels. The [charts](../../portal/react/charts.tsx) preserve gaps and show isolated SMS observations. The [layout](../../portal/summary.css) uses the available width and a separate landscape print page. No external dashboard service or new schema is necessary.

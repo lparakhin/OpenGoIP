@@ -36,12 +36,27 @@ export function Sparkline({points}:{points:(number|null)[]}) {
 
 type ChartProps = {data:Snapshot;zone:string;inspect:Inspect;range:(start:string,end:string)=>void;wallboard:boolean};
 
-export function TrafficChart(props:ChartProps & {reports:boolean}) {
+// A trend bucket sums reports actually recorded in the source intervals.
+// Empty intervals remain gaps. Drilldown always uses the original time buckets.
+function trendBuckets(points:Snapshot['gateway_reports']) {
+  const size=Math.ceil(points.length/12);
+  return points.filter((_,i)=>i%size===0).map((first,index)=>{
+    const rows=points.slice(index*size,(index+1)*size);
+    const total=(key:'login'|'logout'|'reset')=>rows.some(row=>row[key]!==null)
+      ?rows.reduce((sum,row)=>sum+(row[key]??0),0):null;
+    return {time:first.time,login:total('login'),logout:total('logout'),reset:total('reset')};
+  });
+}
+
+export function TrafficChart(props:ChartProps & {reports:boolean;trend:boolean}) {
   const {data,reports}=props;
+  const [detail,setDetail]=useState(false);
   if (reports) {
     const points=data.gateway_reports;
     const sum=(key:'login'|'logout'|'reset')=>points.reduce((total,row)=>total+(row[key]??0),0);
-    return <History {...props} points={points} series={reportSeries}
+    const trend=props.trend&&!detail;
+    return <History {...props} key={String(trend)} points={trend?trendBuckets(points):points} series={reportSeries}
+      trend={trend} toggle={props.trend?()=>setDetail(value=>!value):undefined}
       amounts={{login:sum('login'),logout:sum('logout'),reset:sum('reset')}}/>;
   }
   const submitted=data.metrics.find(item=>item.metric_id==='sms_submitted')?.value??null;
@@ -49,8 +64,8 @@ export function TrafficChart(props:ChartProps & {reports:boolean}) {
     amounts={{submitted,received:data.sms.received,failed:data.sms.failed}}/>;
 }
 
-function History<K extends string>({data,reports,points,series,amounts,zone,inspect,range,wallboard}:ChartProps & {
-  reports:boolean;points:({time:string} & Record<K,number|null>)[];series:readonly (readonly [K,string])[];
+function History<K extends string>({data,reports,points,series,amounts,zone,inspect,range,wallboard,trend,toggle}:ChartProps & {
+  trend?:boolean;toggle?:()=>void;reports:boolean;points:({time:string} & Record<K,number|null>)[];series:readonly (readonly [K,string])[];
   amounts:Record<K,number|null>;
 }) {
   const [hidden,setHidden]=useState<K[]>([]);
@@ -96,11 +111,16 @@ function History<K extends string>({data,reports,points,series,amounts,zone,insp
         {selection&&high>low&&<rect className="noc-selection" x={low*width} width={(high-low+1)*width} y="0" height="100"/>}
         {cursor!==null&&<rect className="noc-selection" x={cursor*width} width={width} y="0" height="100"/>}
         {keys.map(([name],index)=><g key={name} className={name}>
-          {!reports&&<path d={segments(points.map(point=>point[name]),x,y)}/>}
+          {trend&&points.map((point,i)=>{
+            const a=point[name],b=points[i+1]?.[name];
+            return a==null||b==null?null:<path key={'fill'+i} className="noc-area"
+              d={['M',x(i),100,'L',x(i),y(a),'L',x(i+1),y(b),'L',x(i+1),100,'Z'].join(' ')}/>;
+          })}
+          {(!reports||trend)&&<path d={segments(points.map(point=>point[name]),x,y)}/>}
           {points.map((point,i)=>{
             const value=point[name];
             if(value===null)return null;
-            if(!reports&&(points[i-1]?.[name]!=null||points[i+1]?.[name]!=null)){
+            if((!reports||trend)&&(points[i-1]?.[name]!=null||points[i+1]?.[name]!=null)){
               return <circle key={i} cx={x(i)} cy={y(value)} r="2.7"/>;
             }
             const size=width*.86/keys.length;
@@ -118,6 +138,7 @@ function History<K extends string>({data,reports,points,series,amounts,zone,insp
     {!wallboard&&<div className="noc-panel-actions">
       <button type="button" onClick={()=>inspect(reports?'reports':'sms',undefined,reports?'Remote SIM report counts':'SMS activity')}>View data table</button>
       {selection&&points[low]&&high>low?<button type="button" onClick={()=>range(points[low].time,points[high+1]?.time||data.window.to)}>Use selected interval</button>:
+        toggle?<button type="button" onClick={toggle} title="Recorded messages include repeats">{trend?'Show intervals':'Show trend'}</button>:
         reports?<small>Counts include repeat reports</small>:hasPoints&&<small>Drag to select a period</small>}
     </div>}
   </>;

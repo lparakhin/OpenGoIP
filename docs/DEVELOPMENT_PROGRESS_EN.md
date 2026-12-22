@@ -1,5 +1,9 @@
 # Development progress
 
+## VoWiFi lines and operations console
+
+DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-20, DASH-24 to DASH-26 and DASH-37. The [dashboard projection](../goipcontrol/dashboard.py) checks the worker lease and SIP expiry for each virtual line. The [route diagram and VoWiFi list](../portal/react/operations.tsx) show the assignment and registration separately. The [export](../portal/react/export.ts) creates a landscape PDF locally. See the [operating procedure](NOC_SUMMARY_EN.md#locate-a-vowifi-line) and [test results](stage_reports/12_RESULT_EN.md#vowifi-lines-and-operations-console).
+
 ## Operations dashboard and print layout
 
 DASH-02 to DASH-06, DASH-11 to DASH-15, DASH-20, DASH-21, DASH-24 to DASH-26 and DASH-37. The [Summary](NOC_SUMMARY_EN.md#trace-a-registration-problem) puts channel, radio and SIM observations together. The [dashboard projection](../goipcontrol/dashboard.py) counts repeated gateway messages separately from incidents. The [display checks](stage_reports/12_RESULT_EN.md#operations-dashboard-and-print-layout) cover object scope, measurement validity, desktop and mobile layouts, PDF and wallboard views.
