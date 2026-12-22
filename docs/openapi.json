@@ -24569,7 +24569,7 @@
     "/api/v1/dashboards/summary": {
       "get": {
         "summary": "Read a scoped NOC snapshot",
-        "description": "Gateway availability includes scoped SMS, Remote SIM and RADMIN evidence. The snapshot reports connected SIM Bank slots separately from ready SIMs and includes SMS period totals and service evidence. The CS registration count includes fresh authenticated gateway reports with roaming unknown. The SIM binding count includes the current assignment when the gateway confirms its identity. gateway_reports groups recorded login, logout and card reset messages into up to 48 intervals. The latest event rows include their recorded count. Gateway uptime includes the measurement time. Wallboards omit connected_slots and mask the channel and bank slot identifiers. Bearer access requires HTTPS, the operation scope, and current group access.",
+        "description": "Gateway availability includes scoped SMS, Remote SIM and RADMIN evidence. The snapshot reports connected SIM Bank slots separately from ready SIMs and includes SMS period totals and service evidence. The CS registration count includes fresh authenticated gateway reports with roaming unknown. The SIM binding count includes the current assignment when the gateway confirms its identity. gateway_reports groups recorded login, logout and card reset messages into up to 48 intervals. The latest event rows include their recorded count. Gateway uptime includes the measurement time. vowifi_lines lists virtual lines separately for administrators in the group and SIM source scope. It is null for other roles or physical line filters. Registration requires a current worker lease and SIP expiry. Wallboards show only a numbered alias, assignment flag and state for each virtual line. Wallboards omit connected_slots and mask the channel and bank slot identifiers. Bearer access requires HTTPS, the operation scope, and current group access.",
         "responses": {
           "200": {
             "description": "Success",
@@ -26117,7 +26117,7 @@
     "/api/v1/dashboards/drilldown": {
       "get": {
         "summary": "Read a bounded dashboard drilldown",
-        "description": "For gateway connections, state selects the configured transport (sms, sim or radmin). Use dataset=reports for Remote SIM message counts by interval or dataset=slots for connected SIM Bank slots. The slot table excludes card identifiers.",
+        "description": "Use dataset=vowifi for the scoped virtual lines. For gateway connections, state selects the configured transport (sms, sim or radmin). Use dataset=reports for Remote SIM message counts by interval or dataset=slots for connected SIM Bank slots. The slot table excludes card identifiers.",
         "responses": {
           "200": {
             "description": "Success",

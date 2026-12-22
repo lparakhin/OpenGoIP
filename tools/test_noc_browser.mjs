@@ -65,7 +65,10 @@ try {
     document.querySelector('.panel-traffic').getBoundingClientRect().top));
   assert.match(await page.locator('.panel-topology').textContent(),/Fixture carrier.*17 RSSI/);
   assert.equal(await page.locator('.noc-links .good').count(),1);
+  assert.match(await page.locator('.panel-vowifi').textContent(),/No VoWiFi lines/);
   const reports=page.locator('.panel-reports');
+  assert.ok(await reports.locator('.noc-area').count()>0);
+  await reports.getByText('Show intervals').click();
   assert.deepEqual(await reports.locator('.noc-key strong').allTextContents(),['12','36','12']);
   assert.equal(await page.locator('.noc-leaders b').first().textContent(),'36');
   await reports.locator('button.logout').click();
@@ -94,6 +97,13 @@ try {
   const image=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download KPI summary PNG'}).click();
   assert.equal((await image).suggestedFilename(),'noc-summary.png');
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download dashboard PDF'}).click();
+  const filePDF=await download;
+  assert.equal(filePDF.suggestedFilename(),'noc-summary.pdf');
+  const bytes=await readFile(await filePDF.path());
+  assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');
+  assert.match(bytes.toString('latin1'),/MediaBox \[0 0 842 595\]/);
   const pdf=await page.pdf({printBackground:true,preferCSSPageSize:true});
   assert.match(pdf.subarray(0,10).toString(),/^%PDF/);
   assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length,1);
@@ -283,6 +293,12 @@ try {
   await wifiAssignment.getByRole('button',{name:'Assign and register'}).click();
   await page.locator('#wifi-bindings').getByText('VoWiFi line 1',{exact:true}).waitFor();
   await capture('sim-bindings-vowifi');
+  await page.goto(new URL('#dashboard?preset=operations',fixture.url).href);
+  await page.locator('.panel-vowifi .ims-line').filter({hasText:'VoWiFi line 1'}).click();
+  await page.locator('.noc-dialog tbody tr').filter({hasText:'Waiting'}).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.noc-dialog').waitFor({state:'detached'});
+  await page.goto(new URL('#bindings',fixture.url).href);
   await page.locator('#wifi-bindings a[href="#vowifi"]').click();
   await page.getByText('VoWiFi line 1',{exact:true}).waitFor();
   await page.getByText(bankCard,{exact:true}).waitFor();

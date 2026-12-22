@@ -895,6 +895,9 @@ paths[dashboard_root+'/summary']['get']['description'] = (
     'The SIM binding count includes the current assignment when the gateway confirms its identity. '
     'gateway_reports groups recorded login, logout and card reset messages into up to 48 intervals. '
     'The latest event rows include their recorded count. Gateway uptime includes the measurement time. '
+    'vowifi_lines lists virtual lines separately for administrators in the group and SIM source scope. '
+    'It is null for other roles or physical line filters. Registration requires a current worker lease and SIP expiry. '
+    'Wallboards show only a numbered alias, assignment flag and state for each virtual line. '
     'Wallboards omit connected_slots and mask the channel and bank slot identifiers.'
 )
 operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot as CSV',params=dashboard_filters)
@@ -902,7 +905,7 @@ paths[dashboard_root+'/export']['get']['responses']['200']['content']={'text/csv
 operation('get',dashboard_root+'/events','Listen for scoped network snapshot invalidation',params=dashboard_filters)
 paths[dashboard_root+'/events']['get']['responses']['200']['content']={'text/event-stream':{'schema':{'type':'string'}}}
 operation('get',dashboard_root+'/drilldown','Read a bounded dashboard drilldown',
-          description='For gateway connections, state selects the configured transport (sms, sim or radmin). '
+          description='Use dataset=vowifi for the scoped virtual lines. For gateway connections, state selects the configured transport (sms, sim or radmin). '
                       'Use dataset=reports for Remote SIM message counts by interval or dataset=slots for connected '
                       'SIM Bank slots. The slot table excludes card identifiers.',params=dashboard_filters+[
     {'name':key,'in':'query','schema':{'type':'string'}} for key in ('dataset','item','state','limit','offset')])
