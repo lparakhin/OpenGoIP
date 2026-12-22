@@ -2,6 +2,17 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Telegram availability and serving network
+
+ALERT-01 to ALERT-03, TG-01, FWD-01 and LANG-01. The [monitor](../../goipcontrol/telegram_monitor.py) uses the assignment ID and generation with the SIM and line IDs. A new assignment cannot inherit an old incident. A change to the registration start time cancels the elapsed time for a pending loss. It does not duplicate an open incident. The existing thresholds remain 180 seconds for GSM, 120 seconds for GoIP and 30 seconds for SIM Bank service.
+
+The [inventory](../../goipcontrol/telegram_inventory.py) uses the same serving network evidence as the status command. The monitor saves the network label during confirmed registration. A logout cannot supply or replace that label. Both the scheduled check and recovery before an incoming SMS or call use the same alert format. Schema 97 accepts the extra state in the existing JSON document. Older incidents keep their IDs. The monitor omits an unavailable start time and shows **Unknown** for a missing network.
+
+* [Transition tests](../../tests_postgres/test_telegram_monitor.py) model the three alert pairs shown on 22 December. A simulated day with two gateways produced three distinct incidents and three matching recoveries. The first loss times are synthetic. The test also covers a new assignment of the same SIM, interrupted observations and 50 simultaneous losses across message boundaries.
+* [PostgreSQL tests](../../tests_postgres/test_telegram_sms.py) cover two workers that read the same state, a brief registration between checks, and recovery on another PLMN before SMS. The simulated Telegram provider also checks the message after rate limiting.
+
+`python3 tools/check_dev.py` passed 411 offline tests and 60 reference checks. `PYTHONPATH=tests_postgres:tests:. python3 -m unittest -v test_telegram_monitor test_telegram_sms test_network_observations test_external_integrations test_foundation` passed 100 tests with isolated PostgreSQL 16 schemas. `npm ci`, `npm run test:ui`, `python3 tools/build_openapi.py --check` and `uv build --offline --wheel` passed. The UI check covers the DOM. These tests did not contact Telegram or the gateways. Confirm live delivery and operator reporting on the installed system.
+
 ## Modem writes, registration gaps and Telegram order
 
 R3-2 to R3-5 cover ATREF-002, ATREF-004, ROAM-03, FWD-01, TG-01 and SEC-04. [Migration 097](../../goipcontrol/migrations/097_radio_and_telegram.sql) retains the next unsent part on upgrade from schema 96.

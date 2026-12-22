@@ -105,13 +105,20 @@ The monitor checks the inventory every 10 seconds. It starts a timer when it fir
 | GSM registration of the assigned SIM on an online GoIP channel | 3 minutes | **GSM REGISTRATION LOST** | **GSM REGISTRATION RESTORED** |
 | GoIP gateway connection | 2 minutes | **GATEWAY OFFLINE** | **GATEWAY RECOVERED** |
 | Individual channel on an online GoIP gateway | 2 minutes | **CHANNEL OFFLINE** | **CHANNEL RECOVERED** |
-| SIM Bank or SIM Bank slot | 30 seconds | **OFFLINE** | **RECOVERED** |
+| SIM Bank | 30 seconds | **SIM BANK OFFLINE** | **SIM BANK RECOVERED** |
+| SIM Bank slot | 30 seconds | **SIM SLOT OFFLINE** | **SIM SLOT RECOVERED** |
+
+🚨 identifies a loss of service. ✅ identifies recovery. Both messages show the same incident ID, the affected device and the check time in the configured time zone. **Since first loss** starts at the first observation of the outage. It includes the delay before the alert. For an incident that started before the upgrade, this time can be unavailable.
+
+The monitor saves the serving network while the assigned SIM has confirmed registration. **Last PLMN** shows the network before the loss. It can include the operator name, the MCC/MNC or both. The monitor can use the offline directory to identify a reported code. It never uses the home network from the IMSI as a substitute. Missing or conflicting evidence can produce **Unknown**. When the reported network changes, the recovery shows **Last PLMN** and **Current PLMN**. When they match, the recovery shows the network once.
 
 The alert time is the time of the check that opened the incident. For example, if the monitor first sees a loss of GSM registration at 15:06:00, it can open an incident at 15:09:00 or later. A card reset alone does not start the timer. The gateway must report loss of registration for the confirmed assignment.
 
 The gateway is online if its RADMIN connection or at least one channel is online. A channel can use an authenticated SMS Server or Remote SIM connection. A GSM alert includes **Gateway online**, the channel ID and the SIM reference. If the gateway goes offline, the monitor suppresses channel and GSM alerts. If only a channel goes offline, the monitor suppresses GSM alerts for that channel.
 
-If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. Each recovery message has the ID of the corresponding incident. A gateway recovery alone cannot close a GSM incident. The monitor must also confirm registration of the assigned SIM. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status`, SMS forwarding or incoming call alerts.
+If service returns before the threshold, the bot sends neither message. Separate interruptions do not add up. A change to the registration start time restarts a pending GSM timer. This includes a brief registration between checks. A new assignment of the same SIM starts a new baseline. It cannot inherit the previous timer, network or recovery.
+
+If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. An open incident keeps its ID. A gateway recovery alone cannot close a GSM incident. The monitor must also confirm registration of the assigned SIM. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status`, SMS forwarding or incoming call alerts.
 
 When an SMS or incoming call arrives, the server checks the latest authenticated report for the receiving line. If the gateway has already confirmed registration for the assigned SIM, the server queues any pending GSM recovery first. The SMS or call alone cannot establish registration. A missing or stale report or a failure to queue the recovery does not delay the incoming notification.
 
