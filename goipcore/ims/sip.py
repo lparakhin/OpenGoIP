@@ -13,6 +13,7 @@ from . import ProtocolError, require
 from .diagnostics import RegisterTrace, Trace
 from .dialog import MMTEL
 from .esp import SIP_UDP_LIMIT, Discard, Esp, check, parse_udp
+from .sip_keepalive import RegistrationKeepalive, interval_bounds, is_stun
 from .sip_tcp import ActiveFlow, PassiveFlow
 from .uicc import Resync
 
@@ -22,6 +23,15 @@ TOKEN = r"[a-zA-Z0-9.!%*_+'~-]+"
 T1, T2 = 0.5, 4
 TIMER_F = 64 * T1
 REG_EVENT_EXPIRES = 600000  # TS 24.229 §5.1.1.3, independent of the REGISTER grant.
+REGISTER_AGENT = 'OpenAI-VoWiFi-Java-TestUE/2.13.83'
+TEST_WLAN_NODE_ID = '020000000001'  # Step18 test value. Set the AP BSSID for a live WLAN.
+
+
+def wlan_node_id(value):
+    """TS 24.229 §7.2A.4.3. Only a 12-digit unicast BSSID can enter the header."""
+    if not re.fullmatch('[0-9a-fA-F]{12}', value) or int(value[:2], 16) & 1 or not int(value, 16):
+        raise ValueError('Use 12 hexadecimal digits for the WLAN access point BSSID.')
+    return value.lower()
 
 
 def parse_head(block):
@@ -62,13 +72,15 @@ def parse(data):
     return start, headers, body[:length]
 
 
-def stream_messages(stream):
+def stream_messages(stream, *, awaiting_pong=False):
     """Split a contiguous SIP stream. Wait for a complete ping or message before consuming it."""
     while stream:
         if stream.startswith(b'\r\n'):
-            if stream in (b'\r\n', b'\r\n\r'):
+            if stream == b'\r\n\r' or stream == b'\r\n' and not awaiting_pong:
                 return
             size = 4 if stream.startswith(b'\r\n\r\n') else 2
+            if size == 2:
+                awaiting_pong = False
         else:
             end = stream.find(b'\r\n\r\n')
             if end < 0:
@@ -85,11 +97,6 @@ def stream_messages(stream):
         message = bytes(stream[:size])
         del stream[:size]
         yield message
-
-
-def is_stun(data):
-    return (len(data) >= 20 and not data[0] & 0xc0 and data[4:8] == b'\x21\x12\xa4\x42'
-            and len(data) >= 20 + int.from_bytes(data[2:4]))
 
 
 def get(headers, name, default=None):
@@ -158,7 +165,8 @@ class Security:
         self.client, self.server = 20000 + randbelow(10000), 30000 + randbelow(10000)
         self.spi_c = randbelow(2**31 - 256)+256
         self.spi_s = randbelow(2**31)+2**31
-        suffix = f';prot=esp;mod=trans;spi-c={self.spi_c};spi-s={self.spi_s};port-c={self.client};port-s={self.server}'
+        suffix = (f';prot=esp;mod=trans;spi-c={self.spi_c:010d};spi-s={self.spi_s:010d}'
+                  f';port-c={self.client};port-s={self.server}')
         self.offer = ', '.join('ipsec-3gpp;alg=hmac-sha-1-96;ealg=' + alg + suffix for alg in ('aes-cbc', 'null'))
 
     def choose(self, headers):
@@ -311,8 +319,12 @@ class Transaction:
 
 
 class Registrar:
-    def __init__(self, profile, card, packets, link, trace=None, *, equipment=None):
+    def __init__(self, profile, card, packets, link, trace=None, *, equipment=None,
+                 wlan_id=TEST_WLAN_NODE_ID, offer_keep=True):
         self.trace = trace or Trace()
+        self.wlan_id = wlan_node_id(wlan_id)
+        self.offer_keep = offer_keep
+        self.keepalive = None
         self.instance = equipment.contact_parameter() if equipment else ''
         self.profile, self.card = profile, card
         self.packets, self.link = packets, link
@@ -381,16 +393,18 @@ class Registrar:
         s, p = self.security, self.profile
         endpoint = f'{self.packets.local}:{s.server if secure else self.plain}'
         capabilities = ';+g.3gpp.smsip;' + MMTEL + ';audio' if self.services else ''
+        keep = ';keep' if self.offer_keep else ''
         headers = [f'REGISTER sip:{p.domain} SIP/2.0',
-                   f'Via: SIP/2.0/UDP {endpoint};branch={self.branch};rport',
+                   f'Via: SIP/2.0/UDP {endpoint};branch={self.branch};rport{keep}',
                    f'From: <{p.impu}>;tag={self.tag}', f'To: <{p.impu}>', f'Call-ID: {self.call}',
                    f'CSeq: {self.sequence} REGISTER', f'Contact: <sip:{endpoint}>{self.instance}{capabilities}',
                    f'Expires: {expires}',
-                   'Max-Forwards: 70', 'User-Agent: OpenGoIP', 'P-Access-Network-Info: IEEE-802.11',
-                   'Authorization: ' + auth, 'Security-Client: ' + s.offer,
-                   'Supported: path, gruu', 'Require: sec-agree', 'Proxy-Require: sec-agree']
+                   'Max-Forwards: 70', 'User-Agent: ' + REGISTER_AGENT,
+                   'P-Access-Network-Info: IEEE-802.11;i-wlan-node-id=' + self.wlan_id,
+                   'Authorization: ' + auth, 'Security-Client: ' + s.offer]
         if secure:
             headers.append('Security-Verify: ' + s.verify)
+        headers.extend(['Require: sec-agree', 'Proxy-Require: sec-agree', 'Supported: path, gruu'])
         self.trace.event('deregister' if not expires else 'protected' if secure else 'register')
         data = serialize(headers)
         # TS 24.229 §4.2A also covers the initial request. Disconnect only on an existing path.
@@ -422,6 +436,10 @@ class Registrar:
             if result[0] == 200 and secure:
                 self.details.update(register_transport='TCP' if tcp else 'UDP',
                                     register_ms=round((monotonic() - tx.started) * 1000))
+                bounds = interval_bounds(result[1], tcp) if self.offer_keep else None
+                if bounds:
+                    require(not tcp or self.flow is not None, 'Missing IMS TCP registration flow.')
+                    self.keepalive = RegistrationKeepalive(bounds, self.flow if tcp else None, monotonic())
             return result
         finally:
             self.register_log = None
@@ -466,7 +484,12 @@ class Registrar:
         check((src, dst) == ports, 'UDP ports do not match the negotiated SA.')
         if secure and spi == s.spi_c and log:
             log.sample('Step18 compatibility · received UDP on the UE client port.')
-        check(not is_stun(data), 'STUN keepalive.')
+        if is_stun(data):
+            if secure and spi == s.spi_c and self.keepalive:
+                self.keepalive.stun_response(data, monotonic())
+            elif log:
+                log.sample('STUN keepalive.', ignored=True)
+            return
         return data, secure and spi == s.spi_s
 
     def dispatch(self, data, tcp, tx, *, server=False):
@@ -479,6 +502,9 @@ class Registrar:
                     self.flow.write(b'\r\n', monotonic())
                 else:
                     self.send(b'\r\n', secure)
+            elif (tcp and secure and not server and self.keepalive and self.keepalive.awaiting_pong
+                  and self.keepalive.flow is self.flow):
+                self.keepalive.schedule(monotonic())
             if tx:
                 tx.log.sample('CRLF keepalive.')
             return
@@ -546,7 +572,8 @@ class Registrar:
                     flow.tick(now)
                     deadline = min(deadline, flow.due)
             if self.flow:
-                for message in stream_messages(self.flow.stream):
+                awaiting = self.keepalive and self.keepalive.flow is self.flow and self.keepalive.awaiting_pong
+                for message in stream_messages(self.flow.stream, awaiting_pong=awaiting):
                     try:
                         result = self.dispatch(message, True, tx)
                     except Discard as error:
@@ -566,6 +593,8 @@ class Registrar:
                 deadline = min(deadline, tx.due)
             if self.services and self.registered:
                 deadline = min(deadline, self.services.tick(now, not tx))
+            if self.keepalive and self.registered:
+                deadline = min(deadline, self.keepalive.tick(now, self.send))
             try:
                 raw = self.link.receive_esp(deadline)
             except ProtocolError:
@@ -604,6 +633,7 @@ class Registrar:
 
     def register(self, refresh=False):
         p = self.profile
+        self.keepalive = None  # RFC 6223 §4.2.2. Renegotiate with each refresh.
         if refresh:
             self.trace.event('refresh')
             self.nc += 1
@@ -756,6 +786,7 @@ class Registrar:
                         self.details.update(contact_active=True, contact_until=(now + timedelta(seconds=remaining)).isoformat())
 
     def disconnect(self):
+        self.keepalive = None
         if self.registered and monotonic() < self.expires:
             if self.services and self.services.dialog and self.services.dialog.invite:
                 self.services.stop(self.services.dialog, monotonic(), disconnect=True)

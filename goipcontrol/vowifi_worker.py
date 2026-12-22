@@ -404,7 +404,9 @@ class Registration:
                 # Each additional authenticated P-CSCF can consume one initial Timer F.
                 # Lease renewal and user cancellation still run through Access.check.
                 self.until += len(packets.alternates) * TIMER_F
-                sip = Registrar(profile, uicc, packets, link, trace, equipment=equipment)
+                sip = Registrar(profile, uicc, packets, link, trace, equipment=equipment,
+                                wlan_id=self.settings.ims_wlan_node_id,
+                                offer_keep=self.settings.ims_sip_keepalive)
                 if self.line.get('services'):
                     sip.services = Services(sip, Store(self.settings, self.line))
                 sip.register()

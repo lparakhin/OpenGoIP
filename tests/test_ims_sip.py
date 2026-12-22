@@ -2,11 +2,12 @@
 
 from ipaddress import IPv4Address
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from goipcore.ims import ProtocolError, ike, sip, sip_tcp as tcp
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.esp import Esp, checksum, ipv4, parse_udp
+from goipcore.ims.sip_keepalive import RegistrationKeepalive, interval_bounds
 from tests.test_ims import LOCAL, PROFILE, PROXY, LabCard, Network
 
 
@@ -201,6 +202,7 @@ class InitialRegister(unittest.TestCase):
 class TcpPeer(Network):
     """Active open from the UE client port. Reply over the alternate SA."""
 
+    qop = ',qop="auth"'
     security_extension = ';extension=' + 'x' * 100
 
     def __init__(self, case):
@@ -209,6 +211,7 @@ class TcpPeer(Network):
         self.syns = 0
         self.seq = tcp.MASK - 53
         self.transport = []
+        self.pings = 0
         self.reset = False
 
     def segment(self, flags, data=b'', offset=0):
@@ -242,6 +245,12 @@ class TcpPeer(Network):
             self.segment(tcp.ACK)
             self.stream.extend(data)
             for message in sip.stream_messages(self.stream):
+                if message == b'\r\n\r\n':
+                    self.pings += 1
+                    self.segment(tcp.ACK, b'\r')
+                    self.segment(tcp.ACK, b'\n', 1)
+                    self.seq = (self.seq + 2) & tcp.MASK
+                    continue
                 self.case.assertIn(b'Via: SIP/2.0/TCP ', message)
                 self.case.assertIn(f'{LOCAL}:{self.port};branch='.encode(), message)
                 self.transport.append(len(message))
@@ -265,6 +274,95 @@ class ProtectedRegister(unittest.TestCase):
 
     def log(self):
         return '\n'.join(e['detail'] for e in self.trace.events)
+
+    def test_step18_headers_across_challenge_refresh_and_disconnect(self):
+        peer = TcpPeer(self)
+        peer.security_extension = ''
+        with patch.object(sip, 'randbelow', return_value=0):
+            registrar = self.registrar(peer)
+        self.assertEqual((registrar.security.spi_c, registrar.security.spi_s), (256, 2147483648))
+        with patch.object(peer, 'request_data', wraps=peer.request_data) as requests:
+            registrar.register()
+            registrar.register(refresh=True)
+            registrar.disconnect()
+        registers = [sip.parse(call.args[2])[1] for call in requests.call_args_list
+                     if call.args[2].startswith(b'REGISTER ')]
+        self.assertEqual(len(registers), 4)
+        self.assertEqual(registers[-1]['expires'], ['0'])
+        for i, headers in enumerate(registers):
+            via = sip.get(headers, 'via')
+            self.assertTrue(via.startswith('SIP/2.0/TCP ' if i else 'SIP/2.0/UDP '))
+            self.assertTrue(via.endswith(';rport;keep'))
+            self.assertEqual(headers['user-agent'], ['OpenAI-VoWiFi-Java-TestUE/2.13.83'])
+            self.assertEqual(headers['p-access-network-info'], ['IEEE-802.11;i-wlan-node-id=020000000001'])
+            client = sip.get(headers, 'security-client')
+            self.assertEqual(client.count(';spi-c=0000000256;spi-s=2147483648;'), 2)
+            self.assertEqual(client, registrar.security.offer)
+            if i:
+                self.assertIn(';spi-c=3141;spi-s=2718;', sip.get(headers, 'security-verify'))
+            else:
+                self.assertNotIn('security-verify', headers)
+        self.assertIsNone(registrar.keepalive)
+        self.assertNotIn('020000000001', self.log())
+
+    def test_wlan_override_and_keep_disabled(self):
+        peer = Network(self)
+        registrar = self.registrar(peer)
+        for value in ('02000000000', '000000000000', '010000000001', '020000000001\r\nVia: extra'):
+            with self.assertRaises(ValueError):
+                sip.Registrar(PROFILE, None, registrar.packets, peer, wlan_id=value)
+        reg = sip.Registrar(PROFILE, LabCard(), registrar.packets, peer, self.trace,
+                            wlan_id='000CF1126028', offer_keep=False)
+        respond = peer.protected_reply
+        peer.protected_reply = lambda reply: respond([reply[0], reply[1] + ';keep=1', *reply[2:]])
+        with patch.object(peer, 'request_data', wraps=peer.request_data) as requests:
+            reg.register()
+        for call in requests.call_args_list[:2]:
+            headers = sip.parse(call.args[2])[1]
+            self.assertNotIn(';keep', sip.get(headers, 'via'))
+            self.assertEqual(headers['p-access-network-info'], ['IEEE-802.11;i-wlan-node-id=000cf1126028'])
+        self.assertIsNone(reg.keepalive)
+        self.assertNotIn('000cf1126028', self.log())
+
+    def test_negotiated_tcp_crlf_uses_same_connection_and_stops_on_refresh(self):
+        peer = TcpPeer(self)
+        reg = self.registrar(peer)
+        respond = peer.protected_reply
+        peer.protected_reply = lambda reply: respond([reply[0], reply[1] + '=20', *reply[2:]])
+        reg.register()
+        self.assertEqual(reg.keepalive.bounds, (16, 20))
+        now = reg.keepalive.due
+        with patch.object(sip, 'monotonic', return_value=now):
+            reg.receive(now + 2)
+        self.assertEqual((peer.syns, peer.pings), (1, 1))
+        self.assertFalse(reg.keepalive.awaiting_pong)
+        self.assertGreaterEqual(reg.keepalive.due, now + 16)
+        peer.protected_reply = respond
+        reg.register(refresh=True)
+        self.assertIsNone(reg.keepalive)  # Echoed bare keep is not acceptance.
+
+    def test_udp_probe_uses_negotiated_ports_and_only_accepts_client_sa(self):
+        peer = Network(self)
+        reg = self.registrar(peer)
+        respond = peer.protected_reply
+        peer.protected_reply = lambda reply: respond([reply[0], reply[1] + '=0', *reply[2:]])
+        reg.register()
+        self.assertEqual(reg.keepalive.bounds, (24, 29))
+        now = reg.keepalive.due
+        with patch.object(peer, 'send_esp') as send, patch.object(sip, 'monotonic', return_value=now):
+            reg.receive(now + 1)
+        send.assert_called_once()
+        src, dst, probe = peer.packets.receive(send.call_args.args[0], peer.rx)
+        self.assertEqual((src, dst, probe[:8]), (peer.client, 6102, b'\0\1\0\0\x21\x12\xa4\x42'))
+        reply = b'\x01\x01' + probe[2:]
+        for raw in peer.packets.send(reply, 6101, peer.port, peer.tx):
+            reg.transport(raw, True, None)
+        self.assertEqual(reg.keepalive.binding, probe)
+        for raw in peer.packets.send(reply, 6102, peer.client, peer.alternate):
+            reg.transport(raw, True, None)
+        self.assertIsNone(reg.keepalive.binding)
+        reg.disconnect()
+        self.assertIsNone(reg.keepalive)
 
     def test_subscribe_uses_first_network_sip_identity_and_independent_lifetime(self):
         peer = Network(self)
@@ -645,3 +743,55 @@ class ProtectedRegister(unittest.TestCase):
                     self.assertEqual(len(copies), len(sent))
                     self.assertEqual(len(set(copies)), 1)
                     self.assertEqual(registrar.registered, final)
+
+
+class RegistrationKeepaliveTests(unittest.TestCase):
+    def test_numeric_acceptance_intervals_and_invalid_parameters(self):
+        for value in ('', ';keep', ';keep=-1', ';keep=1x', ';keep;keep=1', ';keep=0;keep=1',
+                      ';keep=2147483648', ';keep=' + '9' * 5000):
+            self.assertIsNone(interval_bounds({'via': ['proxy' + value], 'flow-timer': ['8']}, False))
+        self.assertEqual(interval_bounds({'via': ['proxy;keep=0']}, True), (95, 120))
+        self.assertEqual(interval_bounds({'via': ['proxy;keep=0'], 'flow-timer': ['10']}, True), (8, 10))
+        self.assertEqual(interval_bounds({'via': ['proxy; Keep = 1;rport']}, False), (1, 1))
+
+    def test_tcp_busy_and_missing_pong(self):
+        flow = Mock(output=b'pending', closed=False)
+        keep = RegistrationKeepalive((1, 1), flow, 0)
+        self.assertEqual(keep.tick(1, None), 2)
+        flow.write.assert_not_called()
+        flow.output = b''
+        self.assertEqual(keep.tick(2, None), 12)
+        flow.write.assert_called_once_with(b'\r\n\r\n', 2)
+        with self.assertRaisesRegex(ProtocolError, 'TCP keep-alive timed out'):
+            keep.tick(12, None)
+
+    def test_stun_timer_reuses_one_request_without_restarting_registration(self):
+        keep = RegistrationKeepalive((1, 1), None, 0)
+        send = Mock()
+        for expected in (0.5, 1.5, 3.5, 7.5, 15.5, 31.5, 39.5):
+            self.assertEqual(keep.tick(keep.due, send), 1 + expected)
+        self.assertEqual(send.call_count, 7)
+        self.assertTrue(all(call.args == (keep.binding, True) for call in send.call_args_list))
+        with self.assertRaisesRegex(ProtocolError, 'UDP keep-alive timed out'):
+            keep.tick(keep.due, send)
+
+    def test_stun_correlation_error_and_mapping_change(self):
+        keep = RegistrationKeepalive((1, 1), None, 0)
+        keep.tick(1, Mock())
+        reply = b'\x01\x01' + keep.binding[2:]
+        for data in (reply + b'\0', reply[:-1] + bytes([reply[-1] ^ 1]), keep.binding,
+                     b'\x01\x01\0\4' + reply[4:] + b'\0\x20\0\x08'):
+            keep.stun_response(data, 1.1)
+            self.assertEqual(keep.sent, 1)
+        with self.assertRaisesRegex(ProtocolError, 'rejected'):
+            keep.stun_response(b'\x01\x11' + reply[2:], 1.1)
+        for port in (1, 2):
+            data = (b'\x01\x01\0\x0c' + keep.binding[4:] + b'\0\x20\0\x08\0\x01'
+                    + port.to_bytes(2) + bytes(4))
+            if port == 1:
+                keep.stun_response(data, 1.2)
+                self.assertEqual(keep.sent, 0)
+                keep.tick(2.2, Mock())
+            else:
+                with self.assertRaisesRegex(ProtocolError, 'mapping changed'):
+                    keep.stun_response(data, 2.3)

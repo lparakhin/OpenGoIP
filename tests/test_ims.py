@@ -128,6 +128,9 @@ class Network:
     remote_selector = ike.ANY
     ealg = 'aes-cbc'
     security_extension = ''
+    # Keep the protected UDP fixture below 1301 bytes with the full Step18 headers.
+    # TcpPeer exercises the longer qop=auth challenge and response.
+    qop = ''
 
     def __init__(self, case, *, group=19, ca_file=None, variant=AUTO[0], early_auth=True):
         self.case = case
@@ -276,7 +279,7 @@ class Network:
             self.rx = Esp(2718, key, v.ik+bytes(4), 'sha1')
             self.nonce = b64encode(rand+autn).decode()
             reply = ['SIP/2.0 401 Unauthorized', *common,
-                     f'WWW-Authenticate: Digest realm="{PROFILE.domain}",nonce="{self.nonce}",algorithm=AKAv1-MD5,qop="auth"',
+                     f'WWW-Authenticate: Digest realm="{PROFILE.domain}",nonce="{self.nonce}",algorithm=AKAv1-MD5{self.qop}',
                      f'Security-Server: ipsec-3gpp;alg=hmac-sha-1-96;ealg={self.ealg};spi-c=3141;spi-s=2718;'
                      f'port-c=6101;port-s=6102{self.security_extension}']
             self.pending.extend(self.packets.send(sip.serialize(reply), 5060, src))
@@ -285,7 +288,9 @@ class Network:
         auth = sip.challenge({'www-authenticate': headers['authorization']})
         ha1 = hashlib.md5(f'{PROFILE.impi}:{PROFILE.domain}:'.encode() + v.res).hexdigest()
         ha2 = hashlib.md5(('REGISTER:sip:'+PROFILE.domain).encode()).hexdigest()
-        expected = hashlib.md5(':'.join((ha1, self.nonce, auth['nc'], auth['cnonce'], 'auth', ha2)).encode()).hexdigest()
+        self.case.assertEqual(auth.get('qop'), 'auth' if self.qop else None)
+        protection = (auth['nc'], auth['cnonce'], 'auth') if self.qop else ()
+        expected = hashlib.md5(':'.join((ha1, self.nonce, *protection, ha2)).encode()).hexdigest()
         self.case.assertEqual(auth['response'], expected)
         self.tested = True
         contact = sip.get(headers, 'contact')
