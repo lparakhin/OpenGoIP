@@ -37,6 +37,10 @@ ANY = bytes.fromhex('01000000070000100000ffff00000000ffffffff')
 # Match step18 tsAnyV4 on the initial request only, including its reserved octets.
 STEP18_ANY = bytes.fromhex('01000014') + ANY[4:]
 EMPTY = bytes(4)
+# RFC 7296 section 2.23. Without a detected NAT the ePDG can send ESP as IP protocol 50.
+# The connected UDP socket cannot receive it. An unspecified source never matches the
+# address that the ePDG sees, so both sides must use UDP encapsulation on port 4500.
+FORCE_ENCAPSULATION = ('0.0.0.0', 0)
 
 
 def chain(items):
@@ -550,14 +554,14 @@ class Ike:
         tried = {ke.group}
         ni = token_bytes(32)
 
-        def nat(address):
+        def nat(address, spis=spis):
             return hashlib.sha1(spis + IPv4Address(address[0]).packed + address[1].to_bytes(2)).digest()
 
         cookie = None
         cookie_groups = set()
         while True:
             items = [(SA, offers()), (KE, ke.payload), (NONCE, ni),
-                     notify(16388, nat(self.link.local)), notify(16389, nat(self.link.remote)),
+                     notify(16388, nat(FORCE_ENCAPSULATION)), notify(16389, nat(self.link.remote)),
                      notify(16430), notify(16431, bytes.fromhex('000200030004'))]
             if cookie is not None:
                 items.insert(0, notify(COOKIE, cookie))
@@ -594,6 +598,9 @@ class Ike:
         shared = ke.shared(one(parsed, KE))
         self.keys = Keys(self.response[:16], ni, nr, shared, suite)
         self.trace.event('ike_keys')
+        # Diagnostic only. The worker uses UDP encapsulation in all cases.
+        self.trace.nat_detection(*(hints[kind] == nat(address, self.response[:16]) if kind in hints else None
+                                   for kind, address in ((16389, self.link.local), (16388, self.link.remote))))
         self.link.natt()
         self.trace.natt(self.link.local[1])
 

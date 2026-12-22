@@ -2,6 +2,22 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## UDP encapsulation on a public address
+
+SIM-04, SSIM-07 and SEC-04. In `ims-log-20261222T105620Z.txt` the ePDG completed authentication. Two proxies then sent no reply to 21 REGISTER datagrams. The supplied capture contains the same 21 ESP packets from the server to UDP port 4500. The SPI is constant, the sequence numbers run from 1 to 21 and no packet is fragmented. The capture contains no inbound packets and no packets with IP protocol 50. Its filter is unknown.
+
+The source address in the capture is the public address of the VPS. The previous client sent the correct hash of this address in NAT_DETECTION_SOURCE_IP. [RFC 7296](https://www.rfc-editor.org/rfc/rfc7296) section 2.23 permits a peer that detects no NAT to send ESP without UDP. The worker cannot receive IP protocol 50. This explains the zero counter, but the capture does not prove it. An earlier registration with a different operator succeeded through UDP port 4500.
+
+- The [IKE client](../../goipcore/ims/ike.py) sends a source hash for an unspecified address. The ePDG then detects a NAT and must use UDP encapsulation. The strongSwan `encap` option uses [the same method](https://docs.strongswan.org/docs/6.0/features/natTraversal.html). The worker needs no raw socket or additional privilege.
+- The [log](../../goipcore/ims/diagnostics.py) compares the hashes from the ePDG with the socket addresses. It omits the hashes.
+- The [synthetic ePDG](../../tests/test_ims.py) drops its ESP replies unless it detects a NAT. With the previous source hash, the test stopped with `No response to SIP REGISTER`. With the change, registration completed for groups 14 and 19.
+
+- `python3 tools/check_dev.py` ran 391 offline tests. One module needed `psycopg` and passed separately in the locked environment.
+- `test_vowifi` and `test_vowifi_bank` passed 107 tests on isolated PostgreSQL 16.
+- `python3 tools/repository_checks.py --verify-manifest` passed.
+
+A live test must confirm the result. If the ePDG still sends no traffic, use the [capture procedure](../VOWIFI_EN.md#check-nat-detection).
+
 ## Step18 REGISTER headers
 
 SIM-04, SSIM-07 and SEC-04. Attempt 7 in `ims-log-20261222T100604Z.txt` completed ePDG authentication. The two initial SIP requests had 1191 and 1189 bytes. The worker sent 11 datagrams to each proxy and received no ESP packet in either SIP receive loop. The supplied tcpdump summary counted 22 packets. It gave no direction or payload information. These observations cannot establish the cause of the timeout.

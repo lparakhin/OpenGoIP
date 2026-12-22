@@ -216,6 +216,20 @@ The worker records the offered key exchange group, the received payload types in
 
 The worker starts with group 19. A valid request for a different supported group changes the key exchange and preserves the full proposal. A Vendor ID or a status notification can accompany the request. With an empty SPI, the worker ignores the Protocol ID. An invalid data length, a nonempty SPI, conflicting requests or an unsupported or repeated group stops the exchange. No card challenge or SIP REGISTER is necessary for this decision. The log gives the sizes in bytes and omits the SPI, cookie and raw notification data.
 
+#### Check NAT detection
+
+Find **NAT detection** after **Derived the IKE session keys**. **Local address unchanged** means that the ePDG sees the address and port of the worker socket. This is usual on a VPS with a public address. **Address translated** means that a NAT or a proxy is in the path.
+
+The worker always requests UDP encapsulation on port 4500. Without this request, an ePDG that detects no NAT can send ESP directly as IP protocol 50. The worker uses a UDP socket and cannot receive these packets.
+
+If the SIP summary still shows `0 ESP packets`, capture the traffic on the server. Replace the example address with the selected ePDG address.
+
+```bash
+tcpdump -ni any -w /root/ims-epdg.pcap 'host 192.0.2.10'
+```
+
+Do not filter by UDP port. Packets from the ePDG with IP protocol 50 show that it does not use UDP encapsulation. If the capture has no reply after REGISTER, the operator network did not return tunnel traffic to the server.
+
 If IKE_SA_INIT times out on UDP port 500, check the result for each socket in **IMS Log** or the TXT file.
 
 * **No datagrams reached this socket** means that the worker received no datagrams from the selected address and port. The log cannot show where the traffic stopped.

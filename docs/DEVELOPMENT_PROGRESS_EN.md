@@ -1,5 +1,9 @@
 # Development progress
 
+## UDP encapsulation on a public address
+
+SIM-04, SSIM-07 and SEC-04. The [IKE client](../goipcore/ims/ike.py) now requests UDP encapsulation for ESP when the server has a public address. The [stage report](stage_reports/15_RESULT_EN.md#udp-encapsulation-on-a-public-address) records the field capture, the synthetic reproduction and the test results. A live registration must still confirm the cause of the missing SIP replies.
+
 ## Step18 REGISTER headers
 
 SIM-04, SSIM-07 and SEC-04. The [registrar](../goipcore/ims/sip.py) uses the four Step18 header formats. The [keep-alive checks](../goipcore/ims/sip_keepalive.py) use the negotiated protected flow. See the [worker settings](VOWIFI_EN.md#step18-register-settings) and the [comparison with Step18 and 3GPP](stage_reports/15_RESULT_EN.md#step18-register-headers). Operator acceptance still requires a reply to the initial REGISTER and a successful protected registration.
