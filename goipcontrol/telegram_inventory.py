@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from goipcore.sim_identity import home_plmn, reference, single
 
 from . import gateway_sim, network_store, physical_sim
+from .ims_numbers import active_numbers, inventory_updates
 
 
 def stamp(db, at):
@@ -61,12 +62,15 @@ def radio(db, ids, now):
 
 def receipt(db, line, sim, report, now):
     if line is None:
-        return db.execute(
+        row = db.execute(
             "SELECT 'VoWiFi' AS gateway, 'IMS' AS channel, coalesce(b.wire_id::text,src.kind,'—') AS slot,"
             's.label,s.phone,s.imsi,s.iccid FROM sims s LEFT JOIN sim_sources src ON src.id=s.source_id '
             'LEFT JOIN slots sl ON sl.id=s.slot_id LEFT JOIN remote_sim_credentials b ON b.device_id=sl.device_id '
             'AND b.ordinal=sl.ordinal AND b.role=1 WHERE s.id=?', (sim,),
         ).fetchone()
+        if row:
+            row.update(inventory_updates(db, [sim]).get(sim, {}))
+        return row
     row = db.execute(
         "SELECT COALESCE(NULLIF(di.serial,''),NULLIF(d.serial,''),d.name) AS gateway,"
         'COALESCE(g.wire_id::text,c.wire_id,l.wire_id) AS channel,'
@@ -206,17 +210,20 @@ def inventory(db, now, *, details=True):
         'LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation '
         'LEFT JOIN current_slot_reports o ON o.slot_id=sl.id ORDER BY sl.ordinal'
     ).fetchall()
-    histories = physical_sim.detected(db, [port['sim_id'] for port in lines + slots if port['sim_id']])
-    reads = physical_sim.bank_usim_reads(db, [s['sim_id'] for s in slots if s['sim_id'] and s['iccid'] and not s['imsi']])
+    histories = physical_sim.histories(db, [port['sim_id'] for port in lines + slots if port['sim_id']])
+    ids = [s['sim_id'] for s in slots if s['sim_id'] and s['iccid']]
+    reads = physical_sim.bank_usim_reads(db, ids)
+    numbers = active_numbers(db, ids)
     for line in lines:
         if line['confirmed']:
-            line['observed_imsis'] = histories.get(line['sim_id'])
+            line.update(histories.get(line['sim_id'], {}))
     for slot in slots:
         device = devices[slot['device_id']]
         if slot['presence'] == 'present' and slot['iccid'] and slot['iccid'] == slot['saved_iccid']:
+            slot['phone'] = numbers.get(slot['sim_id'])
             if read := reads.get((slot['sim_id'], slot['id'], slot['iccid'])):
                 slot.update(imsi=read['imsi'], usim_read_at=read['last_seen'])
-            slot['observed_imsis'] = histories.get(slot['sim_id'])
+            slot.update(histories.get(slot['sim_id'], {}))
         slot['wire'] = str(slot['wire_id'] or f"{device['wire']}-{slot['ordinal']}")
         online = slot['connected']
         slot['login'] = availability(slot['last_seen'], online)
@@ -274,9 +281,11 @@ def port_details(device, port):
     imei = line['imei'] if line and (line['confirmed'] or device['kind'] == 'gateway') else None
     header.extend([f"IMSI: {field(card.get('imsi'))} · ICCID: {field(card.get('iccid'))}",
                    f"IMEI (last reported): {field(imei)}", f"SIM Operator (MCC/MNC): {operator}"])
+    if card.get('phone'):
+        header.append(f"MSISDN: {field(card['phone'], 24)}")
     if read_at := card.get('usim_read_at'):
         header.append(f"IMSI read from USIM: {read_at.isoformat(timespec='seconds')}")
-    if imsis := card.get('observed_imsis'):
+    if card.get('multi_imsi') and (imsis := card.get('observed_imsis')):
         header.append(f"Multi-IMSI ({len(imsis)} observed): " + ', '.join(imsis))
     return '\n'.join(header)
 
@@ -290,7 +299,9 @@ def port_summary(lookup, port):
         row += f" · ICCID: {field(port['iccid'])} · IMSI: {field(port['imsi'])}"
         if port.get('usim_read_at'):
             row += ' (USIM)'
-    if imsis := port.get('observed_imsis'):
+    if port.get('phone'):
+        row += f" · MSISDN: {field(port['phone'], 24)}"
+    if port.get('multi_imsi') and (imsis := port.get('observed_imsis')):
         row += f" · Multi-IMSI ({len(imsis)})"
     return row
 

@@ -409,6 +409,29 @@ class PhysicalSimTests(PhysicalSimCase):
         self.db.execute("UPDATE sims SET group_id='other' WHERE id='m'")
         self.assertIsNone(self.identities())
 
+    def test_direct_usim_read_supersedes_a_populated_bank_imsi_for_that_report_only(self):
+        self.report(1, B)
+        card = self.card()
+        at = self.start + timedelta(seconds=2)
+        self.assertTrue(physical_sim.remember(self.db, card['id'], ICCID, A, at, 'usim'))
+        self.seed_user()
+        with self.client() as portal:
+            self.login(portal)
+            for path in ('slots/slot', 'slots/slot/card', 'sims/' + card['id']):
+                result = portal.get('/api/v1/' + path).json()
+                self.assertEqual(result['imsi'], A)
+                self.assertEqual(datetime.fromisoformat(result['usim_read_at']), at)
+                self.assertEqual(result['observed_imsis'], [A, B])
+                self.assertNotIn('multi_imsi', result)
+            self.assertEqual(portal.get('/api/v1/sims/summary').json()['items'][0]['imsi_suffix'], A[-4:])
+            self.assertIn('IMSI: ' + A, telegram_inventory.status(self.db, at, 'slot 101'))
+            self.assertNotIn('Multi-IMSI', telegram_inventory.status(self.db, at, 'slot 101'))
+            self.assertEqual(self.card(), card)
+            self.report(3, C)
+            slot = portal.get('/api/v1/slots/slot').json()
+            self.assertEqual(slot['imsi'], C)
+            self.assertNotIn('usim_read_at', slot)
+
     def test_iccid_only_report_uses_direct_usim_read_without_changing_the_assignment(self):
         self.db.execute("INSERT INTO groups(id,name,created_at) VALUES ('fleet','Fleet',now())")
         self.db.execute("UPDATE devices SET group_id='fleet'")

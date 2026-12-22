@@ -47,17 +47,20 @@ def gateway_report(db, report, iccid, imsi):
 
 
 def bank_usim_reads(db, sim_ids):
-    """Fill an IMSI gap for display only. Match both the current slot and the card."""
+    """Prefer the current direct read, even after an identical bank report on the same connection."""
     if not sim_ids:
         return {}
     rows = db.execute(
         """SELECT s.id,s.slot_id,s.iccid,h.imsi,h.last_seen
            FROM sims s JOIN current_sim_inventory inv ON inv.id=s.id
            JOIN current_slot_reports o ON o.slot_id=s.slot_id AND o.presence='present' AND o.power='on'
-           JOIN physical_sim_imsis h ON h.sim_id=s.id AND h.iccid=s.iccid AND h.last_seen>=o.observed_at
+           JOIN physical_sim_imsis h ON h.sim_id=s.id AND h.iccid=s.iccid
                AND h.group_id IS NOT DISTINCT FROM s.group_id
+           LEFT JOIN simbank_native_slots n ON n.slot_id=o.slot_id AND n.observed_at=o.observed_at
+               AND n.usim_read_at=h.last_seen AND n.connection_id IS NOT NULL
            LEFT JOIN sim_sources p ON p.id=s.source_id
-           WHERE s.id=ANY(?) AND inv.bank_iccid=s.iccid AND inv.bank_imsi IS NULL
+           WHERE s.id=ANY(?) AND inv.bank_iccid=s.iccid
+             AND (h.last_seen>=o.observed_at OR n.usim_read_at IS NOT NULL)
              AND (p.kind='dbl_sim_bank' OR s.source_id IS NULL) AND h.last_source='usim'
              AND NOT EXISTS (SELECT 1 FROM softsim_profiles soft WHERE soft.sim_id=s.id)
              AND NOT EXISTS (SELECT 1 FROM sims x WHERE x.id<>s.id AND x.iccid=s.iccid
@@ -65,18 +68,20 @@ def bank_usim_reads(db, sim_ids):
              AND NOT EXISTS (SELECT 1 FROM physical_sim_imsis other
                              WHERE other.sim_id=s.id AND other.iccid=s.iccid
                                AND other.group_id IS NOT DISTINCT FROM s.group_id
-                               AND other.imsi<>h.imsi AND other.last_seen>=h.last_seen)""",
+                               AND other.imsi<>h.imsi AND other.last_seen>=h.last_seen
+                               AND (other.last_source<>'bank' OR other.imsi IS DISTINCT FROM n.imsi))""",
         (sim_ids,),
     )
     return {(r['id'], r['slot_id'], r['iccid']): r for r in rows}
 
 
-def detected(db, sim_ids):
-    """Return distinct reported IMSIs for visible cards, newest observation first."""
+def histories(db, sim_ids):
+    """Keep both observations. A bank/USIM disagreement alone cannot establish a profile switch."""
     if not sim_ids:
         return {}
     rows = db.execute(
-        'SELECT s.id,array_agg(h.imsi ORDER BY h.last_seen DESC,h.imsi) AS imsis '
+        'SELECT s.id,array_agg(h.imsi ORDER BY h.last_seen DESC,h.imsi) AS imsis,'
+        'array_agg(h.last_source) AS sources '
         'FROM sims s JOIN physical_sim_imsis h ON h.sim_id=s.id AND h.iccid=s.iccid '
         'AND h.group_id IS NOT DISTINCT FROM s.group_id '
         'LEFT JOIN sim_sources p ON p.id=s.source_id '
@@ -84,4 +89,14 @@ def detected(db, sim_ids):
         'AND NOT EXISTS (SELECT 1 FROM softsim_profiles soft WHERE soft.sim_id=s.id) '
         'GROUP BY s.id HAVING count(*)>1', (sim_ids,),
     )
-    return {row['id']: row['imsis'] for row in rows}
+    result = {}
+    for row in rows:
+        fields = {'observed_imsis': row['imsis']}
+        if len(row['imsis']) != 2 or set(row['sources']) != {'bank', 'usim'}:
+            fields['multi_imsi'] = True
+        result[row['id']] = fields
+    return result
+
+
+def detected(db, sim_ids):
+    return {key: value['observed_imsis'] for key, value in histories(db, sim_ids).items()}

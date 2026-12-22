@@ -222,7 +222,8 @@ def bank_slot_observations(db, user, slot_ids):
     if not slot_ids:
         return {}
     from goipcontrol.native_simbank import ASSIGNMENT_AVAILABILITY, slot_connection_status, slot_report_source
-    from goipcontrol.physical_sim import bank_usim_reads, detected
+    from goipcontrol.ims_numbers import active_numbers
+    from goipcontrol.physical_sim import bank_usim_reads, histories as card_histories
 
     rows = db.execute(
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
@@ -253,10 +254,11 @@ def bank_slot_observations(db, user, slot_ids):
     rows = rows.fetchall()
     histories, reads, timings = {}, {}, {}
     if user['role'] != 'viewer':
+        ids = [r['physical_id'] for r in rows if r['physical_id']]
+        numbers = active_numbers(db, ids)
         timings = slot_card_timing(db, user, slot_ids)
-        histories = detected(db, [r['physical_id'] for r in rows if r['physical_id']])
-        reads = bank_usim_reads(db, [r['physical_id'] for r in rows if r['physical_id']
-                                     and not r['imsi']])
+        histories = card_histories(db, ids)
+        reads = bank_usim_reads(db, ids)
     values = {}
     for item in rows:
         slot_id = item.pop('slot_id')
@@ -281,8 +283,7 @@ def bank_slot_observations(db, user, slot_ids):
             item['identity_read_at'] = item['identity_read_at'].isoformat()
         if read := reads.get((physical_id, slot_id, item['iccid'])):
             item.update(imsi=read['imsi'], usim_read_at=read['last_seen'].isoformat())
-        if imsis := histories.get(physical_id):
-            item.update(multi_imsi=True, observed_imsis=imsis)
+        item.update(histories.get(physical_id, {}))
         for key in ('observed_at', 'remote_sim_seen_at'):
             if item[key] is not None:
                 item[key] = item[key].isoformat()
@@ -292,7 +293,8 @@ def bank_slot_observations(db, user, slot_ids):
             item.pop('imsi')
             item.pop('phone')
         else:
-            # Backwards compatibility. A slot never borrows a missing field from inventory.
+            # Only the current card with a matching ICCID can supply an IMS observation.
+            item['phone'] = numbers.get(physical_id, item['phone'])
             item['saved_identifiers'] = []
         values[slot_id] = item
     return values
@@ -380,18 +382,25 @@ def inventory_status(db, user, collection, items):
     slot_fields = ('bank_sim_status', 'bank_sim_seen_at', 'bank_card_updated_at', 'bank_card_source')
     if collection == 'sims':
         from goipcontrol.native_simbank import bank_assignment_states
-        from goipcontrol.physical_sim import detected
+        from goipcontrol.ims_numbers import active_numbers
+        from goipcontrol.physical_sim import histories as card_histories
 
         sim_ids = [item['id'] for item in items]
-        histories = detected(db, sim_ids) if user['role'] != 'viewer' else {}
+        histories = card_histories(db, sim_ids) if user['role'] != 'viewer' else {}
         bank_cards = bank_assignment_states(db, sim_ids)
         bank_slots = bank_slot_observations(db, user, [item['slot_id'] for item in items if item.get('slot_id')])
+        numbers = {}
+        if user['role'] != 'viewer':
+            numbers = active_numbers(db, [item['id'] for item in items if not item.get('slot_id')])
         profiles = {profile['sim_id'] for profile in db.execute(
             'SELECT sim_id FROM softsim_profiles WHERE sim_id=ANY(?)', ([item['id'] for item in items],),
         )}
         # Display the bank value even if a reservation still pins a prior
         # IMSI. Never change the values used to authorize the card exchange.
         for item in items:
+            if item['id'] in numbers:
+                # The SoftSIM form must keep the original editable value.
+                item['ims_msisdn' if 'msisdn' in item else 'phone'] = numbers[item['id']]
             slot = bank_slots.get(item.get('slot_id'))
             if slot and slot['observation_source'] and 'iccid' in slot:
                 if not slot['iccid'] or slot['iccid'] != item['iccid']:
@@ -411,8 +420,7 @@ def inventory_status(db, user, collection, items):
         by_sim = {item['sim_id']: item['line_id'] for item in assignments}
         reports = binding_reports(db, [line_id for line_id in by_sim.values() if line_id])
         for item in items:
-            if imsis := histories.get(item['id']):
-                item.update(multi_imsi=True, observed_imsis=imsis)
+            item.update(histories.get(item['id'], {}))
             if slot := bank_slots.get(item.get('slot_id')):
                 item.update(bank_sim_status=slot['remote_sim_status'], bank_sim_seen_at=slot['remote_sim_seen_at'],
                             bank_card_updated_at=slot['observed_at'], bank_card_source=slot['observation_source'])

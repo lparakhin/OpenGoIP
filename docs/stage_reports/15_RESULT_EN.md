@@ -2,6 +2,28 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## VoWiFi line settings and SMS routing
+
+SIM-04, SIM-06, SSIM-07, SEC-04, IAM-01 and UI-02. The private test trace from 22 December 2026 recorded a successful protected REGISTER with forced UDP selected. Both NAT detection results in the reply matched. This trace cannot establish that the VPS is behind NAT or that forced UDP is necessary for every operator. No customer trace or equipment identifier is part of this delivery.
+
+The Step18 bundle uses the local address and port in `VowifiSession.java` lines 389–408. It moves to UDP 4500 after a NAT detection notification. The optional [IKE setting](../../goipcore/ims/ike.py) requests encapsulation of ESP. The SIP transport remains independent. [Migration 095](../../goipcontrol/migrations/095_vowifi_force_udp.sql) defaults to off. The [worker](../../goipcontrol/vowifi_worker.py) reads the saved setting at each registration. The temporary capture switch still applies only to its selected slot.
+
+The [portal](../../portal/app.js) uses the authorized modem reports in the current inventory. It copies a selected IMEI to the existing encrypted VoWiFi field. It sends no device command. The [public number check](../../goipcontrol/ims_numbers.py) requires a unique international number from the current protected P-Associated-URI identities. This does not change the Step18 SIP identity selection in `VowifiSession.java` line 1161.
+
+The trace showed an ICCID read with the bank IMSI at 11:26:32 UTC. At 11:31:46 UTC the IMS client read EF_IMSI in the USIM application with the same ICCID. REGISTER succeeded at 11:32:07 UTC. The SMBT32 reader uses the DF_GSM file path. The file table in `smb_sim` at file offset `0xfea4` identifies 6F07 under 7F20. See the [reader](../../research/firmware_analysis/results/smb_sim/annotated/0000d2e8_FUN_0000d2e8.c) and [decoder](../../research/firmware_analysis/results/smb_sim/annotated/0000d420_FUN_0000d420.c). The [USIM client](../../goipcore/ims/uicc.py) selects the USIM application before it reads 6F07, as Step18 does. These observations cannot establish the cause of the bank value or prove a profile switch. The [inventory](../../goipcontrol/physical_sim.py) previously used direct reads only to fill gaps. It now prefers a current read for the same slot and ICCID and retains the original assignment for ownership checks. The [worker](../../goipcontrol/vowifi_worker.py) records the read time on the native slot. Repeated A76 and A77 reports keep that time. The migration adds a trigger that clears it if the connection, credential generation, presence, power or either identifier changes.
+
+Step18 `UiccService.java` lines 121–125 and `VowifiSession.java` lines 1104–1110 distinguish the service URI, RP destination and TP recipient. See 3GPP TS 24.341 section 5.3.1.2. The [queue](../../goipcontrol/vowifi_services.py) resolves omitted fields under the registration lock and keeps the original idempotency fingerprint. The [sender](../../goipcore/ims/services.py) uses the IP-SM-GW URI or the SMS centre tel URI. The recipient stays in TP-DA. The worker does not infer a new route from an incoming message.
+
+The [VoWiFi tests](../../tests_postgres/test_vowifi.py) cover migration, settings, scoped number display, expiry, an authenticated test tunnel, RP-DA and TP-DA. The [inventory tests](../../tests_postgres/test_physical_sim.py) check direct reads, a later report, replacement and permissions. The [browser checks](../../tools/test_noc_browser.mjs) cover the gateway list, manual entry, both states of Force UDP and GoIP form isolation.
+
+Verification used isolated PostgreSQL databases, a synthetic SIP peer and a local HTTPS portal. The offline check against the archived session found one number in both public URI forms and no active number at expiry. No command went to customer equipment.
+
+- `python3 tools/check_dev.py` passed 404 tests and 60 reference checks.
+- `python -m unittest -v` passed 283 tests in three isolated PostgreSQL databases. The groups used `test_vowifi test_vowifi_bank`, `test_telegram_sms test_telegram_monitor test_physical_sim test_external_integrations` and `test_foundation test_pcsc_integration test_inventory_jobs test_softsim_integration test_subscription_activity test_slot_restart`.
+- `npm ci`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed, including desktop and mobile Chromium checks.
+- `python3 tools/build_openapi.py --check` passed. `uv build --offline --wheel` included the migration, number selection code and portal script.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` check the delivery. A live restart with the saved option and end-to-end MO SMS acceptance and delivery still require operator testing.
+
 ## IMS capture and ESP transport
 
 SIM-04, SSIM-07 and SEC-04. The previous capture for `ims-log-20261222T105620Z.txt` showed outbound UDP-encapsulated ESP. Its filter excluded native ESP. It cannot establish how the ePDG sent replies, or whether the replies reached the host.

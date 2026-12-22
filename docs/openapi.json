@@ -2524,7 +2524,7 @@
     "/api/v1/slots": {
       "get": {
         "summary": "List slots",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2788,7 +2788,7 @@
     "/api/v1/slots/{id}": {
       "get": {
         "summary": "Get slots",
-        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
+        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2917,7 +2917,7 @@
     "/api/v1/sims": {
       "get": {
         "summary": "List sims",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The SIM list, summary, counters and CSV use the same current inventory. Removed bank cards are excluded. The slot_id identifies the current physical slot. Other configured SIM sources remain visible within the user scope. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. The list includes the home network and visible gateway assignment. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The SIM list, summary, counters and CSV use the same current inventory. Removed bank cards are excluded. The slot_id identifies the current physical slot. Other configured SIM sources remain visible within the user scope. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. The list includes the home network and visible gateway assignment. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
         "responses": {
           "200": {
             "description": "Success",
@@ -3322,7 +3322,7 @@
     "/api/v1/sims/{id}": {
       "get": {
         "summary": "Get sims",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. assignment_eligible reports whether the SIM passes the card and slot checks for an edit or retry. assignment_available also requires that no assignment reserves the SIM. A pending release keeps the SIM reserved. An eligible free SIM Bank card can be selected while its slot is offline. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
         "responses": {
           "200": {
             "description": "Success",
@@ -13842,6 +13842,23 @@
                           "generation": {
                             "type": "integer"
                           },
+                          "force_udp": {
+                            "type": "boolean"
+                          },
+                          "ims_msisdn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Unique international number in the current P-Associated-URI identities."
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Current IMS number or the saved inventory number."
+                          },
                           "equipment_type": {
                             "enum": [
                               "IMEI",
@@ -14257,6 +14274,10 @@
                         "writeOnly": true,
                         "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it."
                       },
+                      "force_udp": {
+                        "type": "boolean",
+                        "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
+                      },
                       "services": {
                         "type": "boolean",
                         "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
@@ -14364,6 +14385,10 @@
                         "writeOnly": true,
                         "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it."
                       },
+                      "force_udp": {
+                        "type": "boolean",
+                        "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
+                      },
                       "services": {
                         "type": "boolean",
                         "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
@@ -14397,6 +14422,10 @@
                         "pattern": "^(?:[0-9]{15,16})?$",
                         "writeOnly": true,
                         "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it."
+                      },
+                      "force_udp": {
+                        "type": "boolean",
+                        "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
                       }
                     },
                     "required": [
@@ -14474,17 +14503,31 @@
                         "type": "string",
                         "pattern": "^(?:[0-9]{15,16})?$",
                         "writeOnly": true,
-                        "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it.",
-                        "minLength": 1
+                        "description": "IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it."
+                      },
+                      "force_udp": {
+                        "type": "boolean",
+                        "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
                       }
                     },
                     "required": [
                       "action",
                       "id",
-                      "generation",
-                      "equipment_identity"
+                      "generation"
                     ],
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "anyOf": [
+                      {
+                        "required": [
+                          "equipment_identity"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "force_udp"
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -14681,13 +14724,13 @@
                       "smsc": {
                         "type": "string",
                         "maxLength": 21,
-                        "description": "",
-                        "minLength": 1
+                        "description": "Omit or leave empty to use the SMS centre for the assignment.",
+                        "minLength": 0
                       },
                       "gateway": {
                         "type": "string",
                         "maxLength": 1024,
-                        "description": "",
+                        "description": "Omit to use the assigned IP-SM-GW. An empty string selects the SMS centre tel URI.",
                         "minLength": 0
                       }
                     },
@@ -14695,9 +14738,7 @@
                       "action",
                       "generation",
                       "recipient",
-                      "text",
-                      "smsc",
-                      "gateway"
+                      "text"
                     ],
                     "additionalProperties": false
                   },
@@ -14949,6 +14990,16 @@
                       ],
                       "description": "Saved equipment identity type only."
                     },
+                    "force_udp": {
+                      "type": "boolean"
+                    },
+                    "ims_msisdn": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Unique international number in the current P-Associated-URI identities."
+                    },
                     "source_name": {
                       "type": [
                         "string",
@@ -15091,6 +15142,10 @@
                                 },
                                 "initial_group": {
                                   "type": "integer"
+                                },
+                                "forced_udp": {
+                                  "type": "boolean",
+                                  "description": "The current IKE negotiation requested forced UDP encapsulation."
                                 },
                                 "pcscf": {
                                   "type": "array",
@@ -18543,7 +18598,7 @@
     "/api/v1/slots/{id}/card": {
       "get": {
         "summary": "Inspect card presence and power",
-        "description": "Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI, ICCID or ATR. For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access. If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI for this card. The bank report time is separate.",
+        "description": "Returns the latest scoped SMBT32 observation or current lab evidence. Viewers cannot read IMSI, ICCID or ATR. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.",
         "responses": {
           "200": {
             "description": "Success",
@@ -38859,7 +38914,7 @@
           "usim_read_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Time of a direct EF_IMSI read for this ICCID since the current slot report."
+            "description": "Time of the current direct EF_IMSI read for this slot and ICCID."
           },
           "remote_sim_seen_at": {
             "type": [
@@ -39371,6 +39426,13 @@
           },
           "admission": {
             "const": "not_admitted"
+          },
+          "ims_msisdn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Unique international number in the current P-Associated-URI identities."
           }
         },
         "required": [

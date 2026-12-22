@@ -222,6 +222,13 @@ try {
 
   await page.setViewportSize({width:1366,height:768});
   await page.goto(new URL('#bindings',fixture.url).href);
+  const imeiList='**/api/v1/lines?limit=500&offset=*';
+  let latestImei='123456789012345';
+  await page.route(imeiList,async route=>{
+    const response=await route.fetch(),json=await response.json();
+    json.items.forEach((line,i)=>{line.reported_imei=i<2?latestImei:'000000000000000';});
+    await route.fulfill({response,json});
+  });
   await page.getByRole('button',{name:/Assign SIM/}).first().click();
   const wifiAssignment=page.locator('#entity-form');
   await wifiAssignment.locator('[name="line_id"]').selectOption({label:'VoWiFi line'});
@@ -230,11 +237,22 @@ try {
   const freeCardId=await wifiCard.getAttribute('value');
   await wifiAssignment.locator('[name="sim_id"]').selectOption(freeCardId);
   const equipmentInput=wifiAssignment.getByLabel('IMEI or IMEISV (VoWiFi only)',{exact:true});
+  const imeiChoices=wifiAssignment.getByLabel('IMEI from a gateway');
+  const force=wifiAssignment.getByLabel('Force UDP');
+  assert.equal(await force.isChecked(),false);
+  await force.check();
+  assert.equal(await imeiChoices.locator('option').count(),2);
+  await imeiChoices.selectOption(latestImei);
+  assert.equal(await equipmentInput.inputValue(),latestImei);
   await equipmentInput.fill('1234567890123456');
+  assert.equal(await imeiChoices.inputValue(),'');
   await wifiAssignment.getByText(/The GoIP modem keeps its own IMEI/).waitFor();
   await wifiAssignment.locator('[name="line_id"]').selectOption({label:'Fixture gateway · line 3'});
   await equipmentInput.waitFor({state:'hidden'});
   assert.ok(await equipmentInput.isDisabled());
+  assert.ok(await imeiChoices.isDisabled());
+  assert.ok(await force.isDisabled());
+  assert.equal(await wifiAssignment.evaluate(form=>new FormData(form).has('force_udp')),false);
   assert.equal(await wifiAssignment.evaluate(form=>new FormData(form).has('equipment_identity')),false);
   assert.equal(await wifiAssignment.locator('[name="sim_id"]').inputValue(),freeCardId);
   assert.ok(await wifiAssignment.getByRole('button',{name:'Create job'}).isEnabled());
@@ -263,14 +281,21 @@ try {
   const wifiDetail=page.locator('.ims-line');
   await wifiDetail.getByText('IMS worker',{exact:true}).waitFor();
   await wifiDetail.getByText('IMEISV saved',{exact:true}).waitFor();
+  latestImei='123456789012346';
   assert.ok(!(await wifiDetail.textContent()).includes('1234567890123456'));
   await wifiDetail.getByRole('button',{name:'Settings',exact:true}).click();
   const equipmentForm=page.locator('#wifi-form');
   const equipmentNumber=equipmentForm.getByLabel('IMEI or IMEISV (VoWiFi only)',{exact:true});
   assert.equal(await equipmentNumber.inputValue(),'');
+  const savedForce=equipmentForm.getByLabel('Force UDP');
+  assert.ok(await savedForce.isChecked());
+  await savedForce.uncheck();
+  assert.ok(await equipmentForm.getByRole('button',{name:'Save settings'}).isEnabled());
   await equipmentNumber.fill('123');
   assert.equal(await equipmentNumber.evaluate(input=>input.checkValidity()),false);
-  await equipmentNumber.fill('123456789012345');
+  await equipmentForm.getByLabel('IMEI from a gateway').selectOption(latestImei);
+  assert.equal(await equipmentNumber.inputValue(),latestImei);
+  await page.unroute(imeiList);
   await capture('vowifi-equipment');
   await page.setViewportSize({width:390,height:740});
   await capture('vowifi-equipment-mobile');
@@ -294,7 +319,7 @@ try {
   await page.route(detailPath,async route=>{
     const response=await route.fetch(),json=await response.json();
     const now=Date.parse(json.checked_at),after=n=>new Date(now+n*1000).toISOString();
-    Object.assign(json,{state:'registered',worker:true,available:true,services:true,
+    Object.assign(json,{state:'registered',worker:true,available:true,services:true,ims_msisdn:'+15550123',smsc:'+15550124',
       session:{imsi:'001010000000001',application:'USIM',domain:'ims.example.test',country:'Test',operator:'Fixture',plmn:'00101',
         access:{epdg:'epdg.epc.mnc001.mcc001.pub.3gppnetwork.org',epdg_ip:'192.0.2.10',profile:'epcNoCert',
           ipv4:'192.0.2.20',pcscf:['192.0.2.30'],dns:['192.0.2.40'],local_udp_port:4500,
@@ -309,7 +334,7 @@ try {
     await route.fulfill({response,json});
   });
   await wifiDetail.getByRole('button',{name:'Refresh'}).click();
-  for(const field of ['Contact active','192.0.2.20','3h 50m · 13800 s','SIP 200 · TCP · 410 ms',
+  for(const field of ['MSISDN from IMS','+15550123','tel:+15550124','Contact active','192.0.2.20','3h 50m · 13800 s','SIP 200 · TCP · 410 ms',
     'sip:+15550123@ims.example.test','proxy.example.test','epcNoCert']){
     await wifiDetail.getByText(field,{exact:true}).first().waitFor();
   }
@@ -322,6 +347,7 @@ try {
   await page.unroute(detailPath);
   const restartForm=page.locator('#wifi-form');
   await restartForm.getByRole('button',{name:'Restart VoWiFi line'}).waitFor();
+  assert.equal(await restartForm.getByLabel('Force UDP').isChecked(),false);
   await restartForm.getByLabel('Remove saved IMEI',{exact:true}).check();
   assert.ok(await restartForm.locator('[name="equipment_identity"]').isDisabled());
   await restartForm.getByRole('button',{name:'Cancel'}).click();
@@ -1072,7 +1098,7 @@ try {
   await page.waitForFunction(()=>document.querySelector('#ussd-menu-form input')?.value==='');
   await page.locator('#modal').getByRole('button',{name:'Close',exact:true}).click();
   assert.deepEqual(requests,[
-    {action:'sms',recipient:'+55555',text:'A'.repeat(71),smsc:'+12345',gateway:'',generation:8},
+    {action:'sms',recipient:'+55555',text:'A'.repeat(71),generation:8},
     {action:'dial',destination:'+55555',duration_seconds:5,generation:8},
     {action:'ussd',command:'*111#',generation:8},
     {action:'reply',id:'ims-ussd',step_id:12,command:'1',generation:8}

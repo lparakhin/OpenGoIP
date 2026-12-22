@@ -556,7 +556,7 @@ class Ike:
 
         cookie = None
         cookie_groups = set()
-        # Only the opt-in lab run requests encapsulation with a mismatched source.
+        # A line setting or an explicit capture option can request UDP encapsulation.
         # Keep the actual destination, both SPIs and the same offer across retries.
         source = ('0.0.0.0', 0) if self.force_udp else self.link.local
         if self.trace.capture:
@@ -765,6 +765,7 @@ class Ike:
                                     local=str(local), proxies=[str(ip) for ip in proxies], suite=suite)
         self.access_info = {
             'epdg': profile.host, 'epdg_ip': self.link.remote[0], 'local_udp_port': self.link.local[1],
+            'forced_udp': self.force_udp,
             'profile': variant.name, 'initial_group': self.initial_group,
             'ike_integrity': 'SHA-256' if self.keys.suite[2] == 12 else 'SHA-1',
             'eap': "EAP-AKA'" if peer.method == 50 else 'EAP-AKA',

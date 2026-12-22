@@ -71,12 +71,22 @@ If the worker reports **Failed**, check the specified stage. Check the slot conn
 
 If the result is **Unknown**, check **IMS Log**. A worker can [recover a previously registered line](#automatic-recovery-after-a-restart). If the line stays **Unknown**, check the status of the operator session before you select **Restart**.
 
+## Choose the tunnel transport
+
+Each VoWiFi assignment has a **Force UDP** checkbox. Select it in **SIM bindings → Assign SIM** or **VoWiFi lines → Open → Settings**. This option requests UDP encapsulation of ESP on port 4500. It can help when a server has a public address and responses to tunneled traffic do not arrive. A successful registration with this option does not prove that the server is behind NAT.
+
+The default is off, including after an upgrade to schema 95. In this mode OpenGoIP uses the actual local address and port in the IKEv2 NAT detection request, as Step18 does. **Force UDP** changes the source notification for this line. It keeps the destination and network authentication checks. It does not select the SIP transport or change firewall rules.
+
+Select **Save settings** on a pending or stopped line. For an active line, **Save and restart** interrupts the session and requests one new registration. A restart or automatic recovery keeps the setting. Releasing the SIM clears it. **Line services** shows the saved setting. **NAT-T** shows **Forced** if the last negotiation used the option, including a temporary capture override.
+
 ## Set the equipment identity
 
 1. Select **VoWiFi lines → Open → Settings**. Check the SIM and source. You can also enter the number when you assign a SIM, register or restart a line.
 2. The optional **IMEI or IMEISV (VoWiFi only)** field applies only to IMS registration on the selected VoWiFi line. Enter 15 digits for IMEI or 16 for IMEISV. When you select a physical GoIP line, the form hides the field and omits the number. The GoIP modem keeps its own IMEI.
 3. Select **Save settings** on a stopped or pending line. A pending request keeps its place. On a stopped line, select **Register** when ready. On an active line, **Save and restart** interrupts the session and requests a new registration.
 4. To keep the saved number on restart, leave the input empty. To clear it, select **Remove saved IMEI** or **Remove saved IMEISV**. Release of the SIM clears the number.
+
+Use **IMEI from a gateway** to copy the IMEI of the assigned equipment. The list uses current gateway modem reports that you can read. It shows each valid 15-digit value once. You can edit the copy before you save it. A later change on the gateway does not change the saved copy. This action sends no command to the modem.
 
 The portal shows only the saved type. The number is encrypted with the gateway credential key and bound to the line ID. Protect the key when you back up or restore the database. Upgrades leave the number unset for existing lines.
 
@@ -94,10 +104,12 @@ Select the line name or **Open** in **VoWiFi lines**. The detail view reads the 
 |---|---|
 | Overview | **Registered** means that the protected REGISTER succeeded. **Contact active** requires a matching NOTIFY for this contact. The overview shows the tunnel IPv4 address, selected P-CSCF and time left on the registration. |
 | IMS registration | Check the selected public identity and its source, SIP result, transport, response time, registration times, granted lifetime, SUBSCRIBE response and last matching NOTIFY. The subscription and registration can have different lifetimes. |
-| SIM and subscription | Check the SIM source, worker, card access, ICCID and the IMSI used for registration. A different inventory IMSI appears separately. The home network comes from the IMSI and the local PLMN directory. |
+| SIM and subscription | Check the SIM source, worker, card access, ICCID, MSISDN and the IMSI used for registration. The home network comes from the IMSI and the local PLMN directory. |
 | Wi-Fi access and IPsec | Check the ePDG name and address, selected profile, local UDP port, EAP method, initial IKE group, tunnel protection, DNS and other P-CSCF addresses supplied by the network. |
 | SIP routing and protection | Check the public SIP and TEL identities, Service-Route hosts in order, client and server ports and IMS IPsec protection. The view omits routing tokens and private authentication data. |
 | Line services | Check the configured service mode, SMS service centre and gateway. The operator controls access to each service. |
+
+**MSISDN from IMS** requires a current, confirmed registration for the assigned SIM. OpenGoIP uses the unique international number from the public identities in `P-Associated-URI`. Matching `tel:` and `sip:` identities count once. When the number is ambiguous or the session expires, the portal uses the available inventory or card number. The IMS observation does not overwrite your saved number.
 
 When a line has no current registration, the view shows the SIM, worker, status and available diagnostic information. **Worker online** means that a worker for the SIM source has reported recently. It cannot confirm that a particular tunnel is still open. A 20-second timeout means that the worker stopped reporting for this line. A 60-second timeout means that a queued request did not start. Check **IMS Log** for the last completed step.
 
@@ -124,6 +136,8 @@ Use the same pages and **Line** selectors as for GoIP. A disabled VoWiFi option 
 | **Calls → New call** | Enter the destination and a duration from 1 to 60 seconds. Use **Hang up** to stop early. | The timer starts when the destination answers. The test sends silent media inside the tunnel. It does not use a microphone or play audio in the browser. |
 
 The worker reads EF_PSISMSC and EF_SMSP in DF_TELECOM on physical cards when available. It uses the SMS centre in the SoftSIM profile for software cards. A saved override applies to the current assignment. The gateway URI identifies the IMS service, the SMS centre number identifies the RP destination and the recipient identifies the TP destination. Keep the URI blank to use the SMS centre as a tel URI.
+
+For MO SMS, the server resolves the route when it accepts the request. An API client can omit `smsc` and `gateway` to use the assignment settings. The server requires a valid SMS centre. If the card supplies only the centre, the worker sends the SIP MESSAGE to `tel:` followed by that number. The TP destination stays the recipient. Repeating the same request with the same idempotency key cannot queue a second message.
 
 Only one outgoing operation can use the line at a time. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
 
@@ -266,12 +280,12 @@ If all addresses time out, check the operator session. Zero received ESP packets
 Use an authorized test host. This procedure captures all traffic that tcpdump can see in the host network namespace. The files can contain subscriber identities, message content, login data and traffic from other services. Check free space in `/root` for the data and the archive. Keep both private.
 
 1. Install the same revision of the worker and the collector. Check that the host has `tcpdump`.
-2. As root, run `python3 -u -m tools.capture_ims --seconds 300` from the repository. This command keeps the normal Step18 source address and port.
+2. As root, run `python3 -u -m tools.capture_ims --seconds 300` from the repository. This command keeps the transport setting of each line.
 3. For a test with forced ESP encapsulation, add `--force-udp-slot 118` to the same command. Replace 118 with the SIM Bank wire ID. Select one mode before the test.
 4. Wait for **READY**. Start one registration on the selected VoWiFi line. The collector sends no command to the card. It does not restart a line.
 5. Wait for the archive path. Check `summary.txt` and `tcpdump.log` for errors and packet loss. Keep the directory until you verify the archive. Remove both copies after the investigation.
 
-The switch applies to new IKE negotiations for the selected slot while the collector is active. It changes the source value for NAT detection in IKE_SA_INIT. It leaves the destination and authentication checks intact. The test does not change firewall rules. A tunnel that is already up keeps its negotiated state. Later connections use the normal setting after the capture ends.
+The switch applies to new IKE negotiations for the selected slot while the collector is active. It changes the source value for NAT detection in IKE_SA_INIT. It leaves the destination and authentication checks intact. The test does not change firewall rules. A tunnel that is already up keeps its negotiated state. Later connections use the saved [line setting](#choose-the-tunnel-transport). The collector counts forced requests across all lines.
 
 | File in `/root/ims-full-*.tar.gz` | Contents |
 |---|---|
@@ -316,7 +330,7 @@ If SUBSCRIBE returns SIP 403 after REGISTER returns SIP 200, the registration st
 ### Check the SIM identity before DNS
 
 1. Find the run number, source and slot. The **SIM** entries show reset time, file operations, card status words and response lengths. `SW 61xx` requests GET RESPONSE. Check its final status. A successful read can still return a different identity.
-2. Check the ICCID read from EF_ICCID against the assignment. For a SIM Bank or PC/SC card, an exact match lets the worker use the valid IMSI read from EF_IMSI automatically. A different IMSI needs no confirmation. The worker records the observation in the physical card history and keeps the inventory value unchanged.
+2. Check the ICCID read from EF_ICCID against the assignment. For a SIM Bank or PC/SC card, an exact match lets the worker use the valid IMSI read from EF_IMSI automatically. A different IMSI needs no confirmation. The worker records the observation in the physical card history. The inventory shows the current direct read for the same SIM Bank slot and ICCID. The saved assignment stays unchanged for ownership checks.
 3. Check **IMSI** for that run. **Assignment** shows the saved value. **SIM Bank** shows the last report on the same connection. **Not reported** means that the bank omitted the IMSI. PC/SC has no bank report. **USIM · Selected for IMS** shows the value used for registration. If the bank sent only a matching IMSI, the worker can fill the missing ICCID from the verified EF_ICCID read on that connection. A slot disconnect invalidates the report.
 4. A changed ICCID, an invalid IMSI or a change of slot connection or reader session stops registration. A conflicting bank IMSI without a matching ICCID in the same report still blocks the slot. SoftSIM retains its configured identity checks. Previous IMSIs in the history cannot authorize registration.
 5. If the worker cannot confirm the MNC length, check EF_AD and the subscription data for the current IMSI. A confirmed length for a previous IMSI does not apply. An error before DNS gives no information about the operator's access policy.

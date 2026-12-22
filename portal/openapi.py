@@ -267,11 +267,13 @@ for action in ('bind', 'create', 'assign', 'release', 'register', 'restart', 'di
         args['equipment_identity'] = {
             'type': 'string', 'pattern': '^(?:[0-9]{15,16})?$', 'writeOnly': True,
             'description': 'IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it.'}
-        if action == 'equipment':
-            required = tuple(args)
+        args['force_udp'] = {'type': 'boolean', 'description': 'Request UDP encapsulation of ESP on this assignment. '
+                             'Off for new assignments. Omit to keep the current setting.'}
     if action in ('bind','register'):
         args['services'] = {'type':'boolean','description':'Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration.'}
     wifi_ops.append({**request(args, required), 'additionalProperties': False})
+    if action == 'equipment':
+        wifi_ops[-1]['anyOf'] = [{'required': ['equipment_identity']}, {'required': ['force_udp']}]
 operation('get', wifi, 'List virtual lines, free SIMs and IMS workers',
           description='HTTPS administrators only. Lists free SIMs from all banks, enabled SoftSIM profiles and '
                       'identified cards in connected PC/SC readers. Does not contact cards or networks.')
@@ -287,6 +289,9 @@ wifi_source_label = {'type': ['string', 'null'], 'description': 'Bank and slot o
 wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label': wifi_source_label,
              'identified': {'type': 'boolean'}}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
+             'force_udp': {'type': 'boolean'},
+             'ims_msisdn': {'type': ['string', 'null'], 'description': 'Unique international number in the current P-Associated-URI identities.'},
+             'phone': {'type': ['string', 'null'], 'description': 'Current IMS number or the saved inventory number.'},
              'equipment_type': {'enum': ['IMEI', 'IMEISV', None], 'description': 'Saved equipment identity type only.'},
              'restart_pending': {'type': 'boolean'},
              'recovery_at': {'type': ['string', 'null'], 'format': 'date-time',
@@ -307,14 +312,16 @@ paths[wifi]['post']['responses']['200']['content']['application/json']['schema']
 service_requests = []
 for action, fields in {
         'sms': {'recipient':string(limit=21),'text':string('At most 3000 UTF-8 bytes.',3000),
-                'smsc':string(limit=21),'gateway':string(limit=1024,minLength=0)},
+                'smsc':string('Omit or leave empty to use the SMS centre for the assignment.',21,minLength=0),
+                'gateway':string('Omit to use the assigned IP-SM-GW. An empty string selects the SMS centre tel URI.',1024,minLength=0)},
         'ussd': {'command':string(limit=182)},
         'reply': {'id':string(),'step_id':{'type':'integer','minimum':1},'command':string(limit=182)},
         'close': {'id':string(),'step_id':{'type':'integer','minimum':1}},
         'dial': {'destination':string(limit=21),'duration_seconds':{'type':'integer','minimum':1,'maximum':60}},
         'hangup': {'id':string()}}.items():
     args = {'action':{'const':action},'generation':{'type':'integer','minimum':1},**fields}
-    service_requests.append({**request(args,tuple(args)),'additionalProperties':False})
+    required = tuple(k for k in args if k not in ('smsc', 'gateway'))
+    service_requests.append({**request(args,required),'additionalProperties':False})
 operation('post',wifi+'/{id}/services','Queue an IMS SMS, USSD request or outbound dial test',
           {'oneOf':service_requests},description='HTTPS administrators only. Use the current registration generation. '
           'A successful response confirms queuing only. Read the result in messages, USSD or calls. '
@@ -331,6 +338,7 @@ wifi_addresses = {'type': 'array', 'maxItems': 16, 'items': string(limit=1024)}
 wifi_access = request({
     **{k: string() for k in ('epdg', 'epdg_ip', 'profile', 'ike_integrity', 'eap', 'esp', 'esp_integrity', 'ipv4')},
     'local_udp_port': {'type': 'integer'}, 'initial_group': {'type': 'integer'},
+    'forced_udp': {'type': 'boolean', 'description': 'The current IKE negotiation requested forced UDP encapsulation.'},
     'pcscf': {**wifi_addresses, 'minItems': 1, 'description': 'The first address is the selected P-CSCF.'},
     'dns': wifi_addresses,
 })
@@ -350,7 +358,8 @@ wifi_session = request({
 }, ('imsi', 'plmn', 'domain', 'access', 'sip'))
 paths[wifi_details]['get']['responses']['200']['content']['application/json']['schema'] = request({
     **{k: deepcopy(wifi_line[k]) for k in ('id', 'sim_id', 'generation', 'state', 'reason', 'updated_at', 'services', 'restart_pending',
-                                'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker', 'recovery_at', 'equipment_type')},
+                                'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker', 'recovery_at', 'equipment_type',
+                                'force_udp', 'ims_msisdn')},
     **{k: wifi_optional for k in ('source_name', 'bank_name', 'phone', 'inventory_iccid', 'inventory_imsi')},
     'checked_at': string(format='date-time'), 'wire_id': {'type': ['integer', 'null']},
     'ordinal': {'type': ['integer', 'null']}, 'session': {'oneOf': [wifi_session, {'type': 'null'}]},
@@ -594,7 +603,7 @@ schemas['SIMBankSlotState'] = request({
     'saved_identifiers': {'type': 'array', 'maxItems': 0, 'deprecated': True,
                           'description': 'Always empty. Missing slot identifiers stay null.'},
     'usim_read_at': {'type': 'string', 'format': 'date-time',
-                     'description': 'Time of a direct EF_IMSI read for this ICCID since the current slot report.'},
+                     'description': 'Time of the current direct EF_IMSI read for this slot and ICCID.'},
     'remote_sim_seen_at': {'type': ['string', 'null'], 'format': 'date-time'},
     'remote_sim_status': {'enum': ['not_configured', 'waiting_registration', 'online', 'recent_udp', 'offline']},
 }, ('slot_id', 'synthetic', 'identified', 'presence', 'power'))
@@ -681,6 +690,7 @@ softsim_card_fields = {
 }
 schemas['SoftSIMProfile'] = request(softsim_card_fields)
 schemas['SoftSIMProfile']['required'] = list(softsim_card_fields)
+schemas['SoftSIMProfile']['properties']['ims_msisdn'] = deepcopy(wifi_line['ims_msisdn'])
 schemas['VirtualCardTemplate'] = request({
     'id': softsim_template, 'revision': softsim_version, 'algorithm': softsim_card_fields['algorithm'],
     'applications': softsim_card_fields['applications'],
@@ -1188,10 +1198,10 @@ for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
 paths['/api/v1/sims']['get']['description'] += ' The list includes the home network and visible gateway assignment.'
 for path in ('/api/v1/sims', '/api/v1/sims/{id}', '/api/v1/slots', '/api/v1/slots/{id}', '/api/v1/slots/{id}/card'):
     paths[path]['get']['description'] += (
-        ' For authorized operators, multi_imsi=true and observed_imsis (most recent first) indicate two or more '
-        'distinct IMSIs reported with the same physical ICCID. Missing fields mean insufficient evidence or access.'
-        ' If the bank reports only the ICCID, usim_read_at identifies a direct read of the displayed IMSI '
-        'for this card. The bank report time is separate.'
+        ' For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. '
+        'A discrepancy between one bank report and one USIM value alone does not set multi_imsi.'
+        ' A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. '
+        'usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.'
     )
 for path in ('/api/v1/lines', '/api/v1/lines/{id}'):
     paths[path]['get']['description'] += (

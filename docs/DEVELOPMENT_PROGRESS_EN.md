@@ -1,5 +1,11 @@
 # Development progress
 
+## VoWiFi line settings and SMS routing
+
+SIM-04, SIM-06, SSIM-07, SEC-04, IAM-01 and UI-02. [Schema 95](../goipcontrol/migrations/095_vowifi_force_udp.sql) saves Force UDP per assignment. The [portal](../portal/app.js) can copy the latest available IMEI from a gateway. The [inventory](../goipcontrol/physical_sim.py) prefers a fresh USIM read on the same slot and ICCID. It keeps both observations when the bank disagrees. [Number selection](../goipcontrol/ims_numbers.py) uses the confirmed registration. The [service queue](../goipcontrol/vowifi_services.py) can use the card SMS centre without form input.
+
+`python3 tools/check_dev.py` passed 404 offline tests and 60 reference checks. `npm ci`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser`, `python3 tools/build_openapi.py --check` and an offline wheel build passed. The PostgreSQL suites passed 283 tests. See the [PostgreSQL checks and remaining operator tests](stage_reports/15_RESULT_EN.md#vowifi-line-settings-and-sms-routing).
+
 ## IMS capture and ESP transport
 
 SIM-04, SSIM-07 and SEC-04. The [collector](../tools/capture_ims.py) puts the host capture, inner packets, initial REGISTER requests, worker events and database history in a private archive. The [slot option](VOWIFI_EN.md#collect-a-private-ims-trace) requests UDP encapsulation for a temporary test. See the [Step18 comparison and test record](stage_reports/15_RESULT_EN.md#ims-capture-and-esp-transport). A live operator test must still establish the return path and the SIP result.

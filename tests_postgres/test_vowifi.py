@@ -6,7 +6,8 @@ from time import monotonic, sleep
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from goipcontrol import native_simbank, physical_sim, remote_sim_registration, simbank_observations, telegram_sms, vowifi_worker as worker
+from goipcontrol import native_simbank, physical_sim, remote_sim_registration, simbank_observations
+from goipcontrol import telegram_inventory, telegram_sms, vowifi_worker as worker
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_connections import prune, prune_ims_history
@@ -31,6 +32,20 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_94_preserves_assignments_and_transport(self):
+        migrate(self.settings, target=94)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state) VALUES('old','Line','reserved','failed')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT state,sim_id,force_udp FROM vowifi_lines').fetchone(),
+                             dict(state='failed', sim_id='reserved', force_udp=False))
+            db.execute('UPDATE vowifi_lines SET force_udp=TRUE')
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertTrue(db.execute('SELECT force_udp FROM vowifi_lines').fetchone()['force_udp'])
+
     def test_from_93_existing_line_has_no_equipment_identity(self):
         migrate(self.settings, target=93)
         with Connection(self.settings) as db:
@@ -622,6 +637,60 @@ class Lines(SimFixture):
         with Connection(self.settings) as db:
             self.assertEqual(registration_card(db, job['sim_id'])['imsi'], job['card']['imsi'])
 
+    def test_bank_identity_and_mo_sms_follow_verified_card(self):
+        job = self.live_bank_job()
+        slot = job['card']['slot_id']
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET services=TRUE WHERE id=?", (job['id'],))
+        job['services'] = True
+        worker.observe_usim(self.settings, job, PROFILE.iccid, PROFILE.imsi)
+        store = Store(self.settings, job)
+        card = Mock()
+        card.sms_routes.return_value = ('+12025550144', None)
+        store.sms_defaults(card)
+        number = '+12025550123'
+        job['ims_session'] = dict(
+            imsi=PROFILE.imsi, iccid=PROFILE.iccid, plmn='00101',
+            sip=dict(register_code=200, expires_at='2099-01-01T00:00:00+00:00', contact_until=None,
+                     identities=['tel:'+number, 'sip:'+number+'@ims.test']))
+        worker.checkpoint(self.settings, job, 'registered')
+        for path in ('slots/'+slot, 'slots/'+slot+'/card', 'sims/'+job['sim_id']):
+            result = self.http.get('/api/v1/'+path).json()
+            self.assertEqual((result['imsi'], result['phone']), (PROFILE.imsi, number))
+        with Connection(self.settings) as db:
+            self.assertEqual(registration_card(db, job['sim_id']), job['card'])
+            self.assertIn('MSISDN: '+number, telegram_inventory.status(db, datetime.now().astimezone(), 'slot 801'))
+        self.post(f'vowifi-lines/{self.ident}/services', dict(
+            action='sms', generation=job['generation'], recipient='+12025550155', text='Fixture'))
+        sms_job = store.claim()
+        self.assertEqual((sms_job['smsc'], sms_job['recipient']), ('+12025550144', '+12025550155'))
+
+    def test_repeated_bank_identity_cannot_replace_the_usim_read_on_the_same_connection(self):
+        job = self.live_bank_job()
+        card = job['card']
+        slot = card['slot_id']
+        worker.observe_usim(self.settings, job, PROFILE.iccid, PROFILE.imsi)
+        with Connection(self.settings) as db:
+            entry = db.execute("SELECT device_id,ordinal,generation FROM remote_sim_credentials "
+                               "WHERE generation=?", (card['slot_generation'],)).fetchone()
+            for command, value in ((76, card['imsi']), (77, PROFILE.iccid)):
+                frame = Mock(command=command, sequence=command, payload=value.encode())
+                self.assertTrue(native_simbank.record(db, entry, frame, ('127.0.0.1', None), 'connection', True))
+                read = physical_sim.bank_usim_reads(db, [card['id']])
+                self.assertEqual(read[card['id'], slot, PROFILE.iccid]['imsi'], PROFILE.imsi)
+            self.assertEqual(registration_card(db, card['id']), card)
+        for path in ('slots/'+slot, 'sims/'+card['id']):
+            result = self.http.get('/api/v1/'+path).json()
+            self.assertEqual(result['imsi'], PROFILE.imsi)
+            self.assertNotIn('multi_imsi', result)
+        with Connection(self.settings) as db:
+            for change in ("connection_id='replacement'", "iccid=NULL", "imsi=NULL", "power='unknown'"):
+                with self.subTest(change=change), db.raw.transaction(force_rollback=True):
+                    db.execute(f"UPDATE simbank_native_slots SET {change} WHERE slot_id=?", (slot,))
+                    self.assertFalse(physical_sim.bank_usim_reads(db, [card['id']]))
+                    self.assertIsNone(db.execute("SELECT usim_read_at FROM simbank_native_slots "
+                                                 "WHERE slot_id=?", (slot,)).fetchone()['usim_read_at'])
+
     def test_three_distinct_imsis_and_no_reuse_of_another_subscribers_mnc_length(self):
         job = self.live_bank_job(report_iccid=True)
         self.assertIsNone(worker.observe_usim(self.settings, job, PROFILE.iccid, PROFILE.imsi))
@@ -631,6 +700,10 @@ class Lines(SimFixture):
         with Connection(self.settings) as db:
             self.assertEqual(physical_sim.detected(db, [job['sim_id']]),
                              {job['sim_id']: [PROFILE.imsi, '001010000000802']})
+        detail = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json()
+        self.assertEqual(detail['inventory_imsi'], PROFILE.imsi)
+        for path in ('slots/' + job['card']['slot_id'], 'sims/' + job['sim_id']):
+            self.assertEqual(self.http.get('/api/v1/' + path).json()['imsi'], PROFILE.imsi)
 
     def test_each_imsi_has_its_own_home_network_in_admin_log_only(self):
         job = self.live_bank_job(report_iccid=True, bank_imsi='250010000000001')
@@ -1003,8 +1076,10 @@ class Lines(SimFixture):
             self.assertIsNone(worker.claim(db, ['software_sim']))
         self.assertIn(sim, {c['id'] for c in self.page()['cards']})
 
-    def start(self, **options):
+    def start(self, *, card_smsc=None, **options):
         self.payload = soft.SoftSimTests.payload(self)
+        if card_smsc:
+            self.payload['smsc'] = card_smsc
         sim = self.post('software-sims', self.payload)['id']
         soft.SoftSimTests.activate(self, sim)
         self.action('delete')
@@ -1016,6 +1091,69 @@ class Lines(SimFixture):
             self.assertIsNone(worker.claim(db, ['software_sim']))
         card = CardChannel(SoftwareCard(self.settings, line))
         return worker.Registration(self.settings, line, card)
+
+    def test_ims_number_only_follows_the_current_registration(self):
+        from goipcontrol.external_api import project
+        session = self.start()
+        sim = session.line['sim_id']
+        number = '+12025550134'
+        session.line['ims_session'] = dict(
+            imsi='001010123456788', iccid=self.payload['iccid'], plmn='00101',
+            sip=dict(register_code=200, expires_at='2099-01-01T00:00:00+00:00', contact_until=None,
+                     identities=['tel:'+number, 'sip:'+number+'@ims.test']))
+        session.stage('registered')
+        details = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json()
+        self.assertEqual(details['ims_msisdn'], number)
+        line, = self.page()['items']
+        self.assertEqual((line['phone'], line['ims_msisdn']), (number, number))
+        self.assertNotIn('ims_session', line)
+        card = self.http.get('/api/v1/software-sims/'+sim).json()
+        self.assertEqual((card['ims_msisdn'], card['msisdn']), (number, ''))
+        def display():
+            return next(s['phone'] for s in self.http.get('/api/v1/sims').json()['items'] if s['id'] == sim)
+        self.assertEqual(display(), number)
+        with Connection(self.settings) as db:
+            record = db.execute('SELECT * FROM sims WHERE id=?', (sim,)).fetchone()
+            actor = dict(role='operator', scopes=['sim.identifiers.read'])
+            self.assertEqual(project(db, actor, 'sims', record)['phone'], number)
+            for other in (dict(actor, role='viewer'), dict(actor, scopes=[])):
+                self.assertNotIn('phone', project(db, other, 'sims', record))
+            self.assertFalse(record['phone'])
+        session.line['ims_session']['sip']['identities'].append('tel:+12025550135')
+        session.stage('registered')
+        self.assertFalse(display())
+        session.line['ims_session']['sip']['identities'].pop()
+        session.stage('registered')
+        self.assertEqual(display(), number)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
+        self.assertFalse(display())
+        self.assertIsNone(self.page()['items'][0]['ims_msisdn'])
+
+    def test_sms_defaults_are_resolved_once_for_the_registered_generation(self):
+        session = self.start(services=True)
+        store = Store(self.settings, session.line)
+        session.stage('registered')
+        api = f'vowifi-lines/{self.ident}/services'
+        outgoing = dict(action='sms', recipient='+12345', text='Fixture', generation=session.line['generation'])
+        self.post(api, outgoing, status=422)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET smsc='+98765',sms_gateway='sip:sc@ims.test'")
+        self.post(api, dict(outgoing, smsc=None), status=422)
+        self.post(api, dict(outgoing, recipient='+98765'), status=422)
+        headers = {**self.csrf, 'Idempotency-Key': uuid4().hex}
+        url = '/api/v1/' + api
+        reply = self.http.post(url, json=outgoing, headers=headers)
+        self.assertEqual(reply.status_code, 200, reply.text)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET smsc='+98766',sms_gateway=NULL")
+        self.assertEqual(self.http.post(url, json=outgoing, headers=headers).json(), reply.json())
+        job = store.claim()
+        self.assertEqual((job['smsc'], job['gateway'], job['recipient']), ('+98765','sip:sc@ims.test','+12345'))
+        store.update(job, 'submitted', 'RP-ACK')
+        self.post(api, dict(outgoing, smsc=''))
+        job = store.claim()
+        self.assertEqual((job['smsc'], job['gateway']), ('+98766', ''))
 
     def test_ims_services_share_goip_history_and_do_not_replay_after_a_session_change(self):
         session = self.start(services=True)
@@ -1400,10 +1538,10 @@ class Lines(SimFixture):
         self.assertNotIn('12025550129',log)
 
     def test_registered_worker_sends_one_sms_on_the_existing_tunnel(self):
-        session = self.start(services=True)
+        session = self.start(services=True, card_smsc='+98765')
         network = TcpPeer(self)
         original, receive = network.request_data, network.receive_esp
-        outgoing = dict(action='sms', recipient='+12345', smsc='+98765', gateway='', text='Test content',
+        outgoing = dict(action='sms', recipient='+12345', text='Test content',
                         generation=session.line['generation'])
         sent = []
         queued = []
@@ -1413,6 +1551,8 @@ class Lines(SimFixture):
             original(src, dst, data, protected)
             if start.startswith('MESSAGE '):
                 sent.append((protected,start,body[0]))
+                self.assertEqual(body[3:8], bytes.fromhex('04 91 89 67 f5'))  # RP-DA
+                self.assertEqual(body[11:16], bytes.fromhex('05 91 21 43 f5'))  # TP-DA
                 common = [key+': '+sip.get(headers,key) for key in ('via','call-id','cseq','to','from')]
                 accepted = sip.serialize(['SIP/2.0 202 Accepted',*common])
                 ack = sip.serialize(['MESSAGE sip:ue@example.test SIP/2.0',
@@ -2221,7 +2361,8 @@ class Lines(SimFixture):
 
     def test_equipment_lifecycle_and_worker_41101(self):
         digits = '1234567890123456'
-        session = self.start(equipment_identity=digits)
+        session = self.start(equipment_identity=digits, force_udp=True)
+        self.assertTrue(session.line['force_udp'])
         self.assertNotIn(digits.encode(), session.line['equipment_ciphertext'])
         self.assertEqual(load_equipment(self.settings, session.line).digits, digits)
         with self.assertRaises(ike.ProtocolError):
@@ -2240,6 +2381,8 @@ class Lines(SimFixture):
             details = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json()
             self.assertEqual(details['state'], 'registered')
             self.assertEqual(details['equipment_type'], 'IMEISV')
+            self.assertTrue(details['force_udp'])
+            self.assertTrue(details['session']['access']['forced_udp'])
             self.assertNotIn(digits, str(details))
             self.action('disconnect')
             session.heartbeat(True)
@@ -2274,7 +2417,12 @@ class Lines(SimFixture):
             self.assertNotIn(digits[:15], reply.text)
         self.post('vowifi-lines', body, status=409)
         self.assertEqual(self.page()['items'][0]['equipment_type'], 'IMEI')
+        self.assertTrue(self.page()['items'][0]['force_udp'])
+        self.action('equipment', status=422, force_udp=1)
+        self.action('equipment', status=422)
+        self.action('equipment', force_udp=False)
         self.action('restart')
+        self.assertFalse(self.page()['items'][0]['force_udp'])
         self.assertEqual(self.page()['items'][0]['equipment_type'], 'IMEI')
         self.action('equipment', equipment_identity='')
         self.assertIsNone(self.page()['items'][0]['equipment_type'])
