@@ -12,6 +12,7 @@ from cryptography.x509.verification import VerificationError
 
 from goipcore.ims import ProtocolError
 from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
+from goipcore.ims.capture import Capture
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
 from goipcore.ims.initial_auth import profile_order
@@ -389,6 +390,7 @@ class Registration:
                 while True:
                     trace.endpoint(link.remote[0])
                     ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir, equipment=equipment,
+                              force_udp=bool(trace.capture and trace.capture.force_udp(self.line['card'])),
                               responder_auth_mode=self.settings.ims_responder_auth_mode)
                     try:
                         packets = ike.connect(profile, uicc, self.stage, variant)
@@ -447,6 +449,16 @@ class RecoveryLimit(ProtocolError):
 
 
 def run(settings, line, broker, bank):
+    trace = line['trace']
+    trace.capture = Capture(line['id'], trace.generation)
+    try:
+        return run_registration(settings, line, broker, bank)
+    finally:
+        trace.capture.close()
+        trace.capture = None
+
+
+def run_registration(settings, line, broker, bank):
     started = monotonic_ns()
     session = None
     outcome = 'failed'
