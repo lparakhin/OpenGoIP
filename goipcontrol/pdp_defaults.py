@@ -3,6 +3,10 @@
 from goipcore import packet_data
 
 
+CHANGE_BUDGET = 190  # 160 s for activation and 30 s for readback
+LEASE_SECONDS = CHANGE_BUDGET + 20
+
+
 def settings(db, line, report):
     row = db.execute(
         'SELECT enabled,roaming,started_at,COALESCE(lease_until>clock_timestamp(),FALSE) AS busy,'
@@ -75,21 +79,47 @@ def reserve(db, run, profile, report):
     db.execute(
         'INSERT INTO line_pdp_defaults '
         '(line_id,binding_id,binding_generation,epoch,profile_id,session_id,started_at,lease_until,roaming) '
-        "VALUES(?,?,?,?,?,?,clock_timestamp(),clock_timestamp()+interval '280 seconds',?) "
+        "VALUES(?,?,?,?,?,?,clock_timestamp(),clock_timestamp()+? * interval '1 second',?) "
         'ON CONFLICT(line_id) DO UPDATE SET binding_id=EXCLUDED.binding_id,binding_generation=EXCLUDED.binding_generation,'
         'enabled=TRUE,roaming=EXCLUDED.roaming,epoch=EXCLUDED.epoch,profile_id=EXCLUDED.profile_id,'
         'recovery_apn=NULL,attached_since=NULL,recovery_used=?,wait_for_attach_since=NULL,'
         'session_id=EXCLUDED.session_id,started_at=EXCLUDED.started_at,lease_until=EXCLUDED.lease_until,reason=NULL',
         (run.admission.line_id, report['binding_id'], report['generation'], run.epoch,
-         profile, run.session_id, run.pdp.roaming, run.pdp.recovery_apn is not None),
+         profile, run.session_id, LEASE_SECONDS, run.pdp.roaming, run.pdp.recovery_apn is not None),
     )
+
+
+def reserve_change(db, run, session_seconds):
+    # A slow attach can precede activation. Extend only when the time left
+    # cannot cover activation and readback. A ping never renews the lease.
+    db.execute(
+        "UPDATE line_pdp_defaults SET lease_until=LEAST(started_at+? * interval '1 second',"
+        "clock_timestamp()+? * interval '1 second') WHERE line_id=? AND session_id=? "
+        "AND lease_until>clock_timestamp() AND lease_until<clock_timestamp()+? * interval '1 second'",
+        (session_seconds + 10, LEASE_SECONDS, run.admission.line_id, run.session_id, CHANGE_BUDGET),
+    )
+
+
+def defer_for_sms(db, run):
+    # Yield only between preflight reads. Never restart an interrupted write,
+    # a readback or a one-time recovery as a new default activation.
+    pdp = run.pdp
+    if run.write_sent or pdp.verify or pdp.recovery_apn is not None or pdp.resume_attached:
+        return False
+    return db.execute(
+        'SELECT 1 FROM lines l JOIN job_plans p USING(device_id) JOIN jobs j ON j.id=p.job_id '
+        "WHERE l.id=? AND j.kind='sms.send' AND j.status='queued' AND p.execution_mode='sms_native' LIMIT 1",
+        (run.admission.line_id,),
+    ).fetchone() is not None
 
 
 def finish(db, run, reason, *, stopped):
     if (run.pdp.verify or run.pdp).recovery_apn is not None:
         reason = 'Recovery after CME 148 · ' + reason
     db.execute(
-        'UPDATE line_pdp_defaults SET lease_until=NULL,reason=?,wait_for_attach_since=CASE WHEN ? THEN clock_timestamp() END '
+        'UPDATE line_pdp_defaults SET lease_until=NULL,reason=?,'
+        'started_at=CASE WHEN ? THEN NULL ELSE started_at END,'
+        'wait_for_attach_since=CASE WHEN ? THEN clock_timestamp() END '
         'WHERE line_id=? AND session_id=? AND lease_until>clock_timestamp()',
-        (reason, stopped and run.pdp.wait_for_attach, run.admission.line_id, run.session_id),
+        (reason, stopped and run.deferred_for_sms, stopped and run.pdp.wait_for_attach, run.admission.line_id, run.session_id),
     )

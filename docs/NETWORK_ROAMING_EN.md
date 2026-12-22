@@ -52,7 +52,9 @@ The worker saves the start time before sending the command. A timeout, an invali
 
 While **GoIP lines** is visible and the dialog is closed, both tables read the server every 30 seconds. Changing a filter or refreshing the list does not send a modem command.
 
-The original CREG timestamp stays visible while authenticated reports confirm the same registration. A logout, a different operator, a new SIM exchange or a replacement session invalidates the result. If gateway reports stop for 60 seconds, the portal no longer shows a current result. The next valid registration permits one new check. The separate 60-second limit for explicit registration denials still applies.
+The original CREG timestamp stays visible while authenticated reports confirm the same registration. A logout, a new SIM exchange, a change to the IMSI, ICCID, operator or UDP endpoint, or a new credential generation invalidates the result. After 60 seconds without a report the portal marks the observation stale. Dispatch still requires fresh evidence.
+
+The next valid report can confirm continuity after a short gap. By default a gap of 180 seconds starts a new registration period. Set `GOIP_REGISTRATION_GAP_SECONDS` to a positive integer to change this threshold. The 60-second limit for explicit registration denials still applies.
 
 The automatic check retains one normalized result per line for display. It does not create operator jobs, change activity permissions or add events to the network history.
 

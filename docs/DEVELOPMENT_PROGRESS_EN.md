@@ -1,5 +1,11 @@
 # Development progress
 
+## Modem writes, registration gaps and Telegram order
+
+R3-2 to R3-5 cover ATREF-002, ATREF-004, ROAM-03, FWD-01, TG-01 and SEC-04. [Schema 97](../goipcontrol/migrations/097_radio_and_telegram.sql) tracks modem writes until confirmation and saves the next Telegram send time. [Automatic PDP](../goipcontrol/pdp_defaults.py) yields to queued SMS during initial reads. [Registration continuity](../goipcontrol/gateway_sim.py) has a separate time limit from report freshness.
+
+`python3 tools/check_dev.py` passed 411 offline tests and 60 reference checks. `python -m unittest -v` passed 217 tests on PostgreSQL. OpenAPI and the offline wheel build passed. See the [firmware evidence, commands and remaining checks](stage_reports/15_RESULT_EN.md#modem-writes-registration-gaps-and-telegram-order).
+
 ## IKE loss recovery and operator backoff
 
 I1, I2, R5-4, R5-2 and R6-1 cover SIM-04, SSIM-07 and SEC-04. The [VoWiFi worker](../goipcontrol/vowifi_worker.py) reconnects a registered line when the ePDG stops responding. The [transport](../goipcore/ims/access.py) retains protected requests across packet and fragment loss. [Schema 96](../goipcontrol/migrations/096_epdg_backoff.sql) preserves the ePDG retry timer. Physical cards use the inventory MNC length for the current IMSI.

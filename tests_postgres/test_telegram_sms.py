@@ -62,6 +62,13 @@ class ForwardingTests(PostgresCase):
         data = self.portal.get('/api/v1/integration-deliveries').json()
         return data['items'][0]
 
+    def next_poll(self):
+        # Model the service's one-second delay without sleeping in tests.
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+        self.poll_at = max(now, getattr(self, 'poll_at', now)) + timedelta(seconds=1)
+        return self.worker.tick(self.poll_at)
+
     def call_report(self, kind, seq, fields, line=1):
         packet = f'{kind}:{seq};id:line{line};password:fixture-sms-key;{fields}'.encode()
         response = gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
@@ -149,8 +156,8 @@ class ForwardingTests(PostgresCase):
         self.call_report('STATE', 26, 'gsm_remain_state:INCOMING:777')
         self.call_report('STATE', 29, 'gsm_remain_state:INCOMING', line=2)
         for _ in range(3):
-            self.assertTrue(self.worker.tick())
-        self.assertFalse(self.worker.tick())
+            self.assertTrue(self.next_poll())
+        self.assertFalse(self.next_poll())
         first, second, hidden = [json.loads(c.args[2])['text'] for c in self.bot.call_args_list]
         self.assertIn('Duration: 0 s', first)
         self.assertIn('Hangup cause: Call rejected', first)
@@ -217,8 +224,8 @@ class ForwardingTests(PostgresCase):
         self.assertEqual(self.portal.get('/api/v1/call-history').json()['total'], 0)
         self.call_report('RECORD', 50, 'dir:1;num:777')
         self.assertTrue(self.worker.tick())
-        self.assertTrue(self.worker.tick())
-        self.assertFalse(self.worker.tick())
+        self.assertTrue(self.next_poll())
+        self.assertFalse(self.next_poll())
         recovery, incoming = [json.loads(c.args[2])['text'] for c in self.bot.call_args_list]
         self.assertIn('RECOVERED', recovery)
         self.assertIn('Caller: 777', incoming)
@@ -248,8 +255,8 @@ class ForwardingTests(PostgresCase):
         self.receive(2, body=part)  # UDP retry of the same report
         self.receive(3, body=part)  # New gateway report with identical text
         for _ in range(3):
-            self.assertEqual(self.worker.tick(), 1)
-        self.assertEqual(self.worker.tick(), 0)
+            self.assertEqual(self.next_poll(), 1)
+        self.assertEqual(self.next_poll(), 0)
         forwarded = [json.loads(call.args[2])['text'] for call in self.bot.call_args_list]
         self.assertEqual(len(forwarded), 3)
         self.assertEqual(sum(text.endswith(full) for text in forwarded), 1)
@@ -275,8 +282,8 @@ class ForwardingTests(PostgresCase):
         self.receive(5, kind='USSN')
         self.bot.assert_not_called()
         for _ in range(2):
-            self.assertEqual(self.worker.tick(), 1)
-        self.assertEqual(self.worker.tick(), 0)
+            self.assertEqual(self.next_poll(), 1)
+        self.assertEqual(self.next_poll(), 0)
         self.assertEqual(self.bot.call_count, 2)
         for i, call in enumerate(self.bot.call_args_list, 1):
             host, path, raw, _ = call.args
@@ -299,6 +306,51 @@ class ForwardingTests(PostgresCase):
                 for row in db.execute(f'SELECT * FROM {table}'):
                     self.assertNotIn(TOKEN, str(row))
                     self.assertNotIn(body, str(row))
+
+    def test_three_sms_parts_stay_together_before_call_alert_across_workers(self):
+        self.create()
+        self.receive(body='A' * 7100)
+        self.call_report('STATE', 20, 'gsm_remain_state:INCOMING:+12025550129')
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+        other = Worker(self.settings)
+        for i in range(3):
+            at = now + timedelta(seconds=i)
+            self.assertTrue(self.worker.tick(at))
+            self.assertIn(f'{i+1}/3', json.loads(self.bot.call_args.args[2])['text'])
+            self.assertFalse(other.tick(at + timedelta(milliseconds=999)))
+        self.assertTrue(other.tick(now + timedelta(seconds=3)))
+        self.assertIn('Caller: +12025550129', json.loads(self.bot.call_args.args[2])['text'])
+        self.assertEqual(self.bot.call_count, 4)
+
+    def test_two_topics_in_one_chat_share_the_cooldown(self):
+        self.create()
+        self.create(destination={**DESTINATION, 'thread_id': '15'})
+        self.receive()
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+        self.assertTrue(self.worker.tick(now))
+        other = Worker(self.settings)
+        self.assertFalse(other.tick(now + timedelta(milliseconds=999)))
+        self.assertTrue(other.tick(now + timedelta(seconds=1)))
+        self.assertEqual({json.loads(call.args[2])['message_thread_id'] for call in self.bot.call_args_list}, {13, 15})
+
+    def test_retry_after_server_error_blocks_only_its_chat(self):
+        self.create()
+        self.receive(1, body='first')
+        self.create(destination={'chat_id': '456'})
+        self.receive(2, body='second')
+        with Connection(self.settings) as db:
+            now = network_store.clock(db)
+        self.bot.side_effect = [(Result(503, 8), b''), ACK, ACK, ACK]
+        self.assertTrue(self.worker.tick(now))
+        self.assertTrue(self.worker.tick(now))
+        self.assertEqual(json.loads(self.bot.call_args.args[2])['chat_id'], '456')
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=5)))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=9)))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=10)))
+        self.assertEqual([json.loads(call.args[2])['text'].splitlines()[-1] for call in self.bot.call_args_list],
+                         ['first', 'second', 'first', 'second'])
 
     def test_unicode_parts_retry_only_the_unconfirmed_part(self):
         self.create()
@@ -408,7 +460,7 @@ class ForwardingTests(PostgresCase):
                     self.receive(seq, body='private body')
                     self.receive(seq, body='private body')
                 self.assertNotIn('private body', str(logs.output))
-            self.assertTrue(self.worker.tick())
+            self.assertTrue(self.next_poll())
             text = json.loads(self.bot.call_args.args[2])['text']
             self.assertIn('Incoming SMS', text)
             self.assertIn('private body', text)
@@ -483,7 +535,7 @@ class ForwardingTests(PostgresCase):
         self.create(detailed_sms=True, confirm_monitor=True)
         self.receive()
         for _ in range(2):
-            self.assertTrue(self.worker.tick())
+            self.assertTrue(self.next_poll())
             self.assertIn('GMT +05:45', json.loads(self.bot.call_args.args[2])['text'])
 
     def test_retention_preserves_pending_and_recent_replay(self):
@@ -506,7 +558,7 @@ class ForwardingTests(PostgresCase):
             self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_events').fetchone()['n'], 1)
             self.assertIsNone(db.execute('SELECT 1 FROM integration_delivery_attempts').fetchone())
             self.assertEqual(db.execute('SELECT status FROM integration_deliveries').fetchall(), [{'status': 'pending'}])
-        self.assertTrue(self.worker.tick())
+        self.assertTrue(self.next_poll())
 
     def test_rate_limit_applies_to_the_chat_and_unconfirmed_success_is_unknown(self):
         self.create()
@@ -826,12 +878,12 @@ class ForwardingTests(PostgresCase):
             self.assertEqual([r['event_type'] for r in rows], ['telegram.availability', 'sms.received'])
             self.assertEqual(rows[0]['next_at'], rows[1]['next_at'])
         self.bot.assert_not_called()
-        self.assertTrue(self.worker.tick())
+        self.assertTrue(self.next_poll())
         self.assertIn(recovery, json.loads(self.bot.call_args.args[2])['text'])
-        self.assertTrue(self.worker.tick())
+        self.assertTrue(self.next_poll())
         text = json.loads(self.bot.call_args.args[2])['text']
         self.assertTrue(text.startswith('MT SMS') and text.endswith('Welcome'))
-        self.assertFalse(self.worker.tick())
+        self.assertFalse(self.next_poll())
 
     def test_sms_does_not_confirm_registration_or_recover_another_sim(self):
         now, recovery = self.open_gsm_incident()
@@ -843,9 +895,9 @@ class ForwardingTests(PostgresCase):
             db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '61 seconds'")
         self.receive(3)
         for _ in range(3):
-            self.assertTrue(self.worker.tick())
+            self.assertTrue(self.next_poll())
             self.assertIn('MT SMS', json.loads(self.bot.call_args.args[2])['text'])
-        self.assertFalse(self.worker.tick())
+        self.assertFalse(self.next_poll())
         self.report_gsm(16, 'LOGIN')
         telegram_monitor.check_availability(self.settings, now + timedelta(seconds=8))
         self.assertTrue(self.worker.tick(now + timedelta(seconds=9)))
@@ -858,7 +910,7 @@ class ForwardingTests(PostgresCase):
         with patch.object(telegram_monitor, 'enqueue_report', side_effect=lambda db, *_: db.execute('SELECT 1/0')):
             with self.assertLogs('goipcontrol.telegram_monitor', level='WARNING'):
                 self.receive()
-        self.assertTrue(self.worker.tick())
+        self.assertTrue(self.next_poll())
         self.assertIn('MT SMS', json.loads(self.bot.call_args.args[2])['text'])
         telegram_monitor.check_availability(self.settings, now + timedelta(seconds=8))
         self.assertTrue(self.worker.tick(now + timedelta(seconds=9)))
@@ -947,12 +999,12 @@ class ForwardingTests(PostgresCase):
             db.execute("UPDATE gateway_credentials SET last_seen=?", (now + timedelta(seconds=200),))
         for seconds in (200, 210):
             telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
-        for state in ('CHANNEL OFFLINE', 'CHANNEL RECOVERED'):
-            self.assertTrue(self.worker.tick(now + timedelta(seconds=210)))
+        for offset, state in enumerate(('CHANNEL OFFLINE', 'CHANNEL RECOVERED')):
+            self.assertTrue(self.worker.tick(now + timedelta(seconds=210 + offset)))
             text = json.loads(self.bot.call_args.args[2])['text']
             self.assertIn(state, text)
             self.assertIn('Channel line1', text)
-        self.assertFalse(self.worker.tick(now + timedelta(seconds=210)))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=212)))
         self.assertFalse(telegram_monitor.poll(self.settings))
 
     def create_bank_slot(self):
@@ -989,7 +1041,7 @@ class ForwardingTests(PostgresCase):
                     db.execute('UPDATE simbank_native_slots SET iccid=?,imsi=?', reported)
                 updates.append(dict(message, text='/monitor' if len(updates) % 2 else '/status'))
                 self.poll_updates(*updates)
-                self.assertTrue(self.worker.tick())
+                self.assertTrue(self.next_poll())
                 text = json.loads(self.bot.call_args.args[2])['text']
                 self.assertIn(f'/slot 101 · ONLINE · SIM ONLINE · ICCID: {expected[0]} · IMSI: {expected[1]}',
                               text.splitlines())
@@ -1025,7 +1077,7 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
                          b'RECEIVE:48;id:line1;password:fixture-sms-key;srcnum:M;msg:from another port',
                          '127.0.0.1', 5678))
-        self.assertTrue(self.worker.tick())
+        self.assertTrue(self.next_poll())
         self.assertIn('IMSI: —', json.loads(self.bot.call_args.args[2])['text'])
 
     def test_addressed_command_and_second_update_in_one_batch(self):
@@ -1044,11 +1096,28 @@ class ForwardingTests(PostgresCase):
             db.execute("UPDATE telegram_monitors SET next_poll=clock_timestamp(),last_request=NULL")
         telegram_monitor.poll(self.settings)
         self.assertEqual(json.loads(self.bot.call_args.args[2])['offset'], 3)
-        self.assertTrue(self.worker.tick())
+        self.assertTrue(self.next_poll())
         self.assertIn('Read-only monitor', json.loads(self.bot.call_args.args[2])['text'])
 
 
 class MonitorUpgradeTests(PostgresCase):
+    def test_upgrade_96_keeps_the_next_unsent_part(self):
+        migrate(self.settings, target=96)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO integration_channels(id,provider,name,destination,telegram_token,secret_ref,key_id,"
+                       "enabled,event_types) VALUES('chat','telegram','West',?::jsonb,?,'','key',true,ARRAY['sms.received'])",
+                       (json.dumps(DESTINATION), bytes(64)))
+            db.execute("INSERT INTO integration_events(event_type,resource_type,resource_id,source_key,occurred_at,data) "
+                       "VALUES('integration.test','integration','chat','test:1',now(),'{}')")
+            db.execute("INSERT INTO integration_deliveries(id,channel_id,event_seq,revision,expires_at,part_index) "
+                       "SELECT 'queued','chat',seq,1,now()+interval '1 hour',2 FROM integration_events")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT status,part_index,telegram_next_at FROM integration_deliveries d '
+                                        'JOIN integration_channels c ON d.channel_id=c.id').fetchone(),
+                             dict(status='pending', part_index=2, telegram_next_at=None))
+            self.assertIsNone(db.execute('SELECT * FROM pending_radio_writes').fetchone())
+
     def test_upgrade_59_preserves_pending_delivery_and_operator_state(self):
         migrate(self.settings, target=59)
         with Connection(self.settings) as db:

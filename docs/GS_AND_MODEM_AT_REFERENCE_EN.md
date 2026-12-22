@@ -168,6 +168,14 @@ The portal requests one report when you expand the section unless the gateway re
 
 #### Automatic IPv4 activation
 
+Queued SMS jobs take priority. If an SMS enters the queue during the initial checks, the worker can stop before the first write. It releases the line when the gateway confirms `ATSTOP`. A later idle period permits the deferred check. After a write the worker first checks the result. It never repeats a write to make room for an SMS.
+
+The initial lease lasts 210 seconds. A slow session can need more time before the next write. If less than 190 seconds remain, the worker can renew the lease at dispatch, for up to 210 seconds from that point. The session limit remains 270 seconds with a 10-second lease margin. Completion releases the lease immediately. The automatic profiles support one line per gateway.
+
+The audit log records `pdp.auto_attach`, `pdp.auto_define` and `pdp.auto_activate` under `system` when the worker dispatches each change. An operator selection job keeps the original actor. The worker records `radio.auto_select` when it dispatches `AT+COPS=0`. The detail contains the line number and assignment generation. Read operations add no system entry.
+
+An entry with the suffix `_unknown` means the worker could not confirm the result. An explicit modem error is a known rejection. Check the line before requesting another change. The firmware can also select an operator on its own. The server audit covers only the commands that OpenGoIP dispatches.
+
 On a physical Remote SIM route, the worker waits for an SMS Server report at least 30 seconds after voice registration and the first card response. If the gateway reports a Remote SIM logout (A30), the 30-second wait also applies to that event. An open call in the current call history also defers the check.
 
 If the registered Remote SIM endpoint reports A30, the worker stops the current automatic registration or packet data check. Look for **Remote SIM (A30)** in **Last automatic check** if this interrupted a PDP session. A module login (A31) alone cannot resume the session. The worker needs a newer SMS Server report that confirms registration and a new voice registration result before automatic PDP activation. The logout also interrupts the attachment interval for recovery after error 148. It does not enable another activation attempt.
