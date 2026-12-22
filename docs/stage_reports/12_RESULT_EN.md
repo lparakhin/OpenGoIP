@@ -1,5 +1,23 @@
 # Stage 12 result
 
+## Operations dashboard and print layout
+
+DASH-02 to DASH-06, DASH-11 to DASH-15, DASH-20, DASH-21, DASH-24 to DASH-26 and DASH-37. The [operations view](../../portal/react/index.tsx) uses eight indicators and 11 panels. The [charts](../../portal/react/charts.tsx) preserve gaps and show isolated SMS observations. The [layout](../../portal/summary.css) uses the available width and a separate landscape print page. No external dashboard service or new schema is necessary.
+
+The [projection](../../goipcontrol/dashboard.py) uses the selected lines for Remote SIM message totals. It uses the current gateway credential generation for measured uptime. An administrator can see aggregate IMS registrations for all assignments or one group. The [API](../../goipcontrol/dashboard_api.py) removes slot details and channel identifiers from wallboard snapshots. See the [operator guide](../NOC_SUMMARY_EN.md#trace-a-registration-problem).
+
+| Check | Result |
+|---|---|
+| `python3 -m unittest -v test_dashboard test_foundation` with PostgreSQL | 20 tests passed. The [dashboard cases](../../tests_postgres/test_dashboard.py) cover 105 records with repeated reports, filtered counts, unknown card presence, uptime, IMS expiry and wallboard masking. |
+| `npm run build:portal` and `npm run check:portal` | TypeScript and the generated asset passed. |
+| `npm run test:ui` | 26 sections and 22 dialogs passed the English DOM checks. |
+| `npm run test:browser` | The [Chromium flows](../../tools/test_noc_browser.mjs) passed. The dashboard checks also passed after the final slot and chart changes. They include the report table, series visibility, PDF, saved layout, scope changes, failed refresh and recovery. The wallboard fit at 1600 × 900, 1920 × 1080 and 3840 × 2160. |
+| `python3 tools/check_dev.py` and `python3 tools/build_openapi.py --check` | 411 offline tests, 60 reference checks and the API contract passed. |
+
+The synthetic two-gateway view with six connected slots printed on one A4 landscape page. Other inventories can require more pages. The checks did not use a production VPS, live gateway data or a physical display wall.
+
+## Earlier stage results
+
 The FastAPI portal now opens the TypeScript and React NOC Summary. It has the dark operations layout, eight KPIs, time charts, site map, gateway matrix, SIM topology, incidents, and saved layouts. The common records tables also use React on FastAPI. Specialized management forms continue to use the existing portal components and job services. [NOC guide](../NOC_SUMMARY_EN.md)
 
 The inventory form keeps its actions visible while the fields scroll. The gateway form shows that live registration is unavailable in the portal deployment. The Chromium check uses a 390 × 680 viewport and verifies that the Save button is available before scrolling. It then saves a gateway through the normal API. [Browser check](../../tools/test_noc_browser.mjs)

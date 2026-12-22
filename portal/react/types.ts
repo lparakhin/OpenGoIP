@@ -2,6 +2,7 @@ export type User = { id: string; username: string; role: 'admin'|'operator'|'vie
 export type Api = <T>(path: string, options?: RequestInit) => Promise<T>;
 export type Filters = Record<string, string>;
 export type Point = {time: string; submitted: number|null; received: number|null; failed: number|null};
+export type ReportPoint = {time:string; login:number|null; logout:number|null; reset:number|null};
 export type Metric = {
   metric_id: string; title: string; unit: string; value: number|null; numerator: number|null;
   denominator: number|null; sample_count: number|null; unknown_count: number; previous: number|null;
@@ -15,10 +16,12 @@ export type Line = {
   remote_sim_path: string|null; slot_last_seen: string|null;
   sim_label: string|null; home_plmn: string|null; serving_plmn: string|null; home_operator: string|null;
   serving_operator: string|null; home_confidence: string; rat: string|null; observed_at: string|null;
-  observed_source: string|null; roaming_observed_at: string|null; signal: {value: number|null; unit: string}|null;
+  observed_source: string|null; roaming_observed_at: string|null; signal: {value: number|null; unit: string; bound?:string}|null;
+  channel:number|null; bank_slot:number|null; reports?:Partial<Record<'login'|'logout'|'reset',number>>;
   cell: {value_hex: string; bits: number}|null; lac: {hex:string}|null; tac: {hex:string}|null;
 };
-export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null; transports:Record<string,string> };
+export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null; transports:Record<string,string>;
+  uptime_seconds:number|null; uptime_at:string|null; uptime_fresh:boolean; boot_at:string|null };
 export type Service = {label:string;status:string;tone:'good'|'warn'|'neutral';detail?:string|null;transport?:string};
 export type Site = { id:string; name:string; country:string; longitude:number|null; latitude:number|null; location_source:string|null };
 export type Incident = {
@@ -33,12 +36,14 @@ export type Snapshot = {
   sms:{submitted:number;segments:number;reported:number;delivered:number;last:string|null;pending:number;received:number|null;failed:number|null};
   sites:Site[]; gateways:Gateway[]; lines:Line[]; incidents:Incident[];
   source_summary:{type:string;total:number;enabled:number;ready:number;connected_slots?:number}[];
+  connected_slots?:{bank:string;wire_id:number;presence:string;power:string;identity_read:string|null;last_seen:string|null}[];
   balances:{currency:string;health:string;count:number}[]; activity:{kind:string;state:string;count:number}[];
   queue_counts:Record<string,number>;
   services:Service[];
-  events:{time:string;gateway:string;ordinal:number;line_id:string;kind:string}[];
+  events:{time:string;gateway:string;ordinal:number;line_id:string;kind:string;count:number}[];
+  gateway_reports:ReportPoint[];
 };
-export type PanelId = 'traffic'|'map'|'network'|'matrix'|'topology'|'incidents'|'sources'|'queue'|'services'|'events';
+export type PanelId = 'traffic'|'map'|'network'|'matrix'|'topology'|'incidents'|'sources'|'queue'|'services'|'events'|'reports';
 export type PanelSetting = {id:PanelId; width:'normal'|'wide'};
 export type Settings = {
   panels:PanelSetting[]; theme:'dark'|'light'|'system'; start_page:string; refresh:number;
@@ -49,7 +54,7 @@ export type Inspect = (dataset:string, item?:string, title?:string, state?:strin
 
 export const panelTitles:Record<PanelId,string> = {
   traffic:'SMS activity',map:'Gateway sites',network:'Registration',matrix:'Gateway line matrix',topology:'Lines and SIM routes',
-  incidents:'Incidents',sources:'SIM providers',queue:'SMS queue',services:'Services',events:'Network events',
+  incidents:'Incidents',sources:'SIM providers',queue:'SMS queue',services:'Services',events:'Network events',reports:'Remote SIM reports',
 };
 export const providerNames:Record<string,string> = {
   gateway_local:'Gateway local',dbl_sim_bank:'SIM Bank',pcsc_reader:'PC/SC',software_sim:'SoftSIM',

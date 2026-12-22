@@ -892,14 +892,19 @@ paths[dashboard_root+'/summary']['get']['description'] = (
     'Gateway availability includes scoped SMS, Remote SIM and RADMIN evidence. The snapshot reports connected '
     'SIM Bank slots separately from ready SIMs and includes SMS period totals and service evidence. '
     'The CS registration count includes fresh authenticated gateway reports with roaming unknown. '
-    'The SIM binding count includes the current assignment when the gateway confirms its identity.'
+    'The SIM binding count includes the current assignment when the gateway confirms its identity. '
+    'gateway_reports groups recorded login, logout and card reset messages into up to 48 intervals. '
+    'The latest event rows include their recorded count. Gateway uptime includes the measurement time. '
+    'Wallboards omit connected_slots and mask the channel and bank slot identifiers.'
 )
 operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot as CSV',params=dashboard_filters)
 paths[dashboard_root+'/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}
 operation('get',dashboard_root+'/events','Listen for scoped network snapshot invalidation',params=dashboard_filters)
 paths[dashboard_root+'/events']['get']['responses']['200']['content']={'text/event-stream':{'schema':{'type':'string'}}}
 operation('get',dashboard_root+'/drilldown','Read a bounded dashboard drilldown',
-          description='For gateway connections, state selects the configured transport (sms, sim or radmin).',params=dashboard_filters+[
+          description='For gateway connections, state selects the configured transport (sms, sim or radmin). '
+                      'Use dataset=reports for Remote SIM message counts by interval or dataset=slots for connected '
+                      'SIM Bank slots. The slot table excludes card identifiers.',params=dashboard_filters+[
     {'name':key,'in':'query','schema':{'type':'string'}} for key in ('dataset','item','state','limit','offset')])
 layout_fields={'name':string(limit=80),'shared':{'type':'boolean'},'settings':{'type':'object'}}
 schemas['DashboardLayoutCreate']=request(layout_fields,('name','shared','settings'))

@@ -108,6 +108,14 @@ def seed_network_fixture(settings, actor):
         peer = ('192.0.2.17', 1234)
         gateway_registration.record(db, credential['generation'], peer)
         gateway_sim.record(db, credential, event, peer)
+        # Sparse report history with repeated logouts. No device traffic is sent.
+        db.execute(
+            "INSERT INTO device_connections(device_id,service,transport,result,endpoint,peer_ip,minute,"
+            "last_at,reason,count) SELECT ?,'sim','tcp','observed',1,'192.0.2.17',"
+            "date_trunc('minute',stamp),stamp,kind,n FROM generate_series(0,22,2) h "
+            "CROSS JOIN (VALUES ('module_logout',3,4),('card_reset_relay',1,3),('module_login',1,1)) "
+            "AS samples(kind,n,minutes) CROSS JOIN LATERAL "
+            "(SELECT now()-h*interval '1 hour'-minutes*interval '1 minute' AS stamp) AS observed", (device,))
 
 
 def postgres_fixture(password, credentials, tls_dir=None):

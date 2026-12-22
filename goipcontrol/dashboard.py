@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from portal.permissions import visibility
 from portal.resources import APIError
 
-from . import balance, network_store
+from . import balance, gateway_uptime, network_store
 from .gateway_sim import binding_reports
 from .simbank_observations import matches_card
 
@@ -46,7 +46,9 @@ REMOTE_SIM_ISSUES = {
     'softsim_group_mismatch': 'Assigned SoftSIM belongs to another group',
     'softsim_profile_required': 'The gateway requires a SoftSIM profile',
 }
-NATIVE_LINE_EVENTS = ('module_login', 'module_logout', 'card_reset_relay', 'softsim_data',
+REPORT_KINDS = {'module_login': 'login', 'module_logout': 'logout',
+                'card_reset_relay': 'reset', 'card_reset_repeat_relay': 'reset'}
+NATIVE_LINE_EVENTS = (*REPORT_KINDS, 'softsim_data',
                       'gateway_sim_disconnected', 'gateway_sim_idle_timeout', 'gateway_sim_frame_rejected',
                       'tcp_transport_timeout', 'tcp_peer_reset')
 BANK_SLOT_EVENTS = ('bank_slot_response_timeout', 'bank_slot_disconnected', 'bank_slot_frame_rejected',
@@ -180,7 +182,7 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
         elif gateway['observed_state'] == 'different_sim':
             observed_state, binding = 'different_sim', 'mismatch'
     native_report = state.get('registration_source') == 'gateway_report'
-    if (native_report or report.get('source') == 'CREG') and signal is None and gateway['line_rssi'] is not None:
+    if gateway and (native_report or report.get('source') == 'CREG') and signal is None and gateway['line_rssi'] is not None:
         signal = {'value': gateway['line_rssi'], 'unit': 'RSSI'}
     return {'id': context['line_id'], 'line_id': context['line_id'], 'gateway': context['gateway'], 'device_id': context['device_id'],
             'ordinal': context['ordinal'], 'enabled': bool(context['enabled']), 'site_id': context['site_id'],
@@ -197,6 +199,8 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'source_label': provider['name'] if provider else None,
             'binding_id': context['binding_id'], 'binding_generation': context['binding_generation'],
             'binding': binding, 'desired': context['desired_state'], 'observed': observed_state,
+            'channel': gateway['gateway_sim_wire_id'] if gateway else None,
+            'bank_slot': gateway['bank_sim_wire_id'] if gateway and provider and provider['kind']=='dbl_sim_bank' else None,
             'remote_sim_path': gateway['remote_sim_path'] if gateway and provider else None,
             'slot_last_seen': gateway['bank_sim_seen_at'] if gateway and provider else None,
             'observed_at': state['registration_observed_at'] if native_report else report.get('observed_at') or report.get('received_at'),
@@ -212,7 +216,9 @@ def inventory(db, user, filters, domain, now):
     sims = {row['id']: row for row in scope_records(db, user, 'sims')}
     visible_bindings = {row['id'] for row in scope_records(db, user, 'bindings')}
     gateway_filters = {key: value for key, value in filters.items() if key not in LINE_FILTERS}
-    candidates = [row for row in scope_records(db, user, 'devices') if row['kind'] == 'gateway']
+    devices = scope_records(db, user, 'devices')
+    candidates = [row for row in devices if row['kind'] == 'gateway']
+    visible_banks = {row['id'] for row in devices if row['kind'] == 'simbank'}
     gateways = {row['id']: row for row in candidates if matches({**row, 'device_id': row['id']}, gateway_filters)}
     catalog = network_store.registry(db)
     lines, available = [], []
@@ -253,6 +259,8 @@ def inventory(db, user, filters, domain, now):
         if not sim and gateway and context['desired_state'] == 'bound':
             provider = sources.get(assigned_sources.get(gateway['sim_id']))
         item = line_projection(context, observation, sim, provider, domain, current, gateway)
+        if provider and provider['device_id'] not in visible_banks:
+            item['bank_slot'] = None
         available.append(item)
         if matches(item, {key: value for key, value in filters.items() if key in LINE_FILTERS}):
             lines.append(item)
@@ -279,14 +287,19 @@ def transport(db, gateways, lines, now):
     observed = {}
     for row in evidence:
         observed.setdefault(row['device_id'], {})[row['kind']] = row
+    uptime = gateway_uptime.reports(db, list(gateways))
     cards = []
     for ident, gateway in gateways.items():
+        measurement = uptime.get(ident, {})
         endpoints = observed.get(ident, {})
         latest = max((value['observed'] for value in endpoints.values() if value['observed']), default=None)
         checks = [kind for kind in TRANSPORT_LABELS if endpoints.get(kind, {}).get('active') and gateway['enabled']]
         state = 'disabled' if not gateway['enabled'] else 'online' if checks else 'stale' if latest else 'unknown'
         cards.append({'id':ident,'name':gateway['name'],'site_id':gateway['site_id'],'state':state,
                       'model':gateway['model'],'firmware':gateway['firmware'],
+                      'uptime_seconds':measurement.get('seconds'), 'uptime_fresh':measurement.get('fresh', False),
+                      'uptime_at':datetime.fromisoformat(measurement['observed_at']).isoformat() if measurement.get('observed_at') else None,
+                      'boot_at':datetime.fromisoformat(measurement['boot_at']).isoformat() if measurement.get('boot_at') else None,
                       'transports': {kind: 'online' if kind in checks else 'stale' if row['observed'] else 'waiting_registration'
                                      for kind, row in endpoints.items()} if gateway['enabled'] else {},
                       'observed_at':latest.isoformat() if latest else None})
@@ -425,6 +438,15 @@ def service_states(db, user, gateways, lines, start, end, now, filters):
     ])
     if user['role'] == 'admin' and set(filters) <= {'group_id'}:
         group = filters.get('group_id')
+        # Virtual lines have a SIM owner but no physical gateway or CS registration.
+        ims = db.execute(
+            "SELECT count(*) AS assigned, count(*) FILTER (WHERE v.state='registered' AND v.lease_until>? "
+            "AND (v.ims_session #>> '{sip,expires_at}')::timestamptz>?) AS current "
+            "FROM vowifi_lines v JOIN sims s ON s.id=v.sim_id WHERE (?::text IS NULL OR s.group_id=?)",
+            (now, now, group, group)).fetchone()
+        if ims['assigned']:
+            services.append({'label':'VoWiFi · IMS','status':f'{ims["current"]} of {ims["assigned"]} registered',
+                             'tone':'good' if ims['current']==ims['assigned'] else 'neutral'})
         integrations = db.execute(
             'SELECT COUNT(*) FILTER(WHERE c.enabled) AS enabled FROM integration_channels c '
             'WHERE (?::text IS NULL OR c.group_id=?)', (group,group)).fetchone()['enabled']
@@ -499,7 +521,8 @@ def incidents(db, lines, now, devices, sites):
 def native_bank_slots(db, user, banks):
     predicate, args = visibility(db, user, 'devices')
     return {row['slot_id']: row for row in db.execute(
-        'SELECT n.slot_id,t.device_id,n.presence,n.iccid,n.imsi FROM simbank_native_slots n '
+        'SELECT n.slot_id,t.device_id,n.presence,n.iccid,n.imsi,devices.name AS bank,c.wire_id,'
+        'n.identity_read,n.power,c.last_seen FROM simbank_native_slots n '
         'JOIN remote_sim_credentials c ON c.generation=n.generation AND c.role=1 '
         'JOIN slots t ON t.id=n.slot_id AND t.device_id=c.device_id AND t.ordinal=c.ordinal '
         'JOIN devices ON devices.id=t.device_id '
@@ -563,11 +586,37 @@ def source_inventory(db, user, sources, sims, filters, lines, now):
                           (sim['id'],)).fetchall()
         for run in latest:
             activity[(run['kind'],run['state'])]+=1
+    slots = sorted((live_slots[key] for key in connected),key=lambda row:(row['bank'],row['wire_id']))
     return ([{'type':kind,'total':total[kind],'enabled':configured[kind],'ready':ready[kind],
               **({'connected_slots':len(connected)} if kind == 'dbl_sim_bank' else {})}
              for kind in ('gateway_local','dbl_sim_bank','pcsc_reader','software_sim')],
             [{'currency':key[0],'health':key[1],'count':amount} for key,amount in sorted(money.items())],
-            [{'kind':key[0],'state':key[1],'count':amount} for key,amount in sorted(activity.items())])
+            [{'kind':key[0],'state':key[1],'count':amount} for key,amount in sorted(activity.items())],
+            [{'bank':row['bank'],'wire_id':row['wire_id'],'presence':row['presence'],'power':row['power'],
+              'identity_read':row['identity_read'],'last_seen':row['last_seen'].isoformat() if row['last_seen'] else None}
+             for row in slots])
+
+
+def gateway_reports(db, lines, start, end):
+    """Count recorded messages, including repeats, independently of the recent event list."""
+    duration = (end - start).total_seconds()
+    step = max(60, ceil(duration / 48))
+    buckets = [{'time': (start + timedelta(seconds=i * step)).isoformat(),
+                'login': None, 'logout': None, 'reset': None} for i in range(ceil(duration / step))]
+    visible = {line['id']: line for line in lines}
+    for row in db.execute(
+        'SELECT l.id, floor(extract(epoch FROM (c.last_at - ?::timestamptz)) / ?)::int AS bucket, '
+        'c.reason, sum(c.count) AS messages FROM device_connections c '
+        'JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.endpoint '
+        "WHERE l.id=ANY(?) AND c.service='sim' AND c.reason=ANY(?) AND c.last_at>=? AND c.last_at<? "
+        'GROUP BY l.id,bucket,c.reason', (start, step, list(visible), list(REPORT_KINDS), start, end),
+    ):
+        key = REPORT_KINDS[row['reason']]
+        point = buckets[row['bucket']]
+        point[key] = (point[key] or 0) + row['messages']
+        counts = visible[row['id']].setdefault('reports', {})
+        counts[key] = counts.get(key, 0) + row['messages']
+    return buckets
 
 
 def network_events(db, user, lines, sims, start, end):
@@ -575,13 +624,13 @@ def network_events(db, user, lines, sims, start, end):
     binding_ids = [line['binding_id'] for line in lines if line['source'] == 'dbl_sim_bank' and line['desired'] == 'bound']
     predicate, args = visibility(db, user, 'devices')
     trends = db.execute(
-        'SELECT line_id,kind,stamp FROM ('
-        'SELECT n.line_id,n.kind,n.created_at AS stamp FROM network_events n '
+        'SELECT line_id,kind,stamp,messages FROM ('
+        'SELECT n.line_id,n.kind,n.created_at AS stamp,1 AS messages FROM network_events n '
         'WHERE n.line_id=ANY(?) AND (n.sim_id IS NULL OR n.sim_id=ANY(?)) AND n.created_at>=? AND n.created_at<? '
-        'UNION ALL SELECT l.id,c.reason,c.last_at FROM device_connections c '
+        'UNION ALL SELECT l.id,c.reason,c.last_at,c.count FROM device_connections c '
         'JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.endpoint '
         "WHERE l.id=ANY(?) AND c.service='sim' AND c.reason=ANY(?) AND c.last_at>=? AND c.last_at<? "
-        'UNION ALL SELECT b.line_id,c.reason,c.last_at FROM bindings b JOIN sims s ON s.id=b.sim_id '
+        'UNION ALL SELECT b.line_id,c.reason,c.last_at,c.count FROM bindings b JOIN sims s ON s.id=b.sim_id '
         'JOIN slots t ON t.id=s.slot_id JOIN devices ON devices.id=t.device_id '
         'JOIN device_connections c ON c.device_id=t.device_id AND c.endpoint=t.ordinal '
         "WHERE b.id=ANY(?) AND c.service='sim' AND c.reason=ANY(?) "
@@ -591,7 +640,7 @@ def network_events(db, user, lines, sims, start, end):
          binding_ids,list(BANK_SLOT_EVENTS),start,end,*args),
     )
     line_map = {line['id']:line for line in lines}
-    return [{'time':event['stamp'].isoformat(),'line_id':event['line_id'],'kind':event['kind'],
+    return [{'time':event['stamp'].isoformat(),'line_id':event['line_id'],'kind':event['kind'],'count':event['messages'],
              'gateway':line_map[event['line_id']]['gateway'],'ordinal':line_map[event['line_id']]['ordinal']} for event in trends]
 
 
@@ -612,7 +661,8 @@ def summary(db, user, query):
     site_devices = devices if set(filters) <= {'site_id', 'group_id'} else []
     incidents_now=incidents(db,lines,now,site_devices,sites)
     events=network_events(db,user,lines,sims,start,end)
-    ready,balances,activity=source_inventory(db,user,sources,sims,filters,lines,now)
+    reports=gateway_reports(db,lines,start,end)
+    ready,balances,activity,slots=source_inventory(db,user,sources,sims,filters,lines,now)
     registration=Counter(line['status'] for line in lines if line['enabled'] and line['freshness']=='fresh')
     total_lines=sum(line['enabled'] for line in lines)
     total_devices=sum(device['state']!='disabled' for device in devices)
@@ -663,11 +713,12 @@ def summary(db, user, query):
             'applied_filters':filters,'domain':domain,'effective_scope':'all' if user['role']=='admin' else 'assigned groups',
             'metrics':metrics,'series':points,'bucket_size':bucket,'sms':sms,'queue_counts':dict(pending),
             'gateways':devices,'lines':lines,'source_summary':ready,'balances':balances,'activity':activity,
+            'connected_slots':slots,
             'sites':[{key:row[key] for key in ('id','name','country','timezone','latitude','longitude','location_source')}
                      for row in sites.values() if row['id'] in visible_sites or (not filters and not devices)],
             'options':{'site_id':[[row['id'],row['name']] for row in sites.values()],
                        'group_id':[[row['id'],row['name']] for row in groups],
                        'device_id':[[row['id'],row['name']] for row in candidates],
                        'source_id':[[row['id'],row['name']] for row in sources.values()]},
-            'incidents':incidents_now,'events':events,'queue':queue[:100],
+            'incidents':incidents_now,'events':events,'gateway_reports':reports,'queue':queue[:100],
             'services':service_states(db,user,devices,line_ids,start,end,now,filters)}

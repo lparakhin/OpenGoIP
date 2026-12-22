@@ -55,6 +55,30 @@ class DashboardTests(NetworkFixture):
         self.assertEqual(self.metric(stale,'gateway_online_now')['status'],'stale')
         self.assertTrue(any(item['title']=='Registration observation expired' for item in stale['incidents']))
 
+    def test_gateway_reports_keep_multiplicity_beyond_timeline_and_respect_scope(self):
+        with Connection(self.settings) as db:
+            db.execute(
+                "INSERT INTO device_connections(device_id,service,transport,result,endpoint,peer_ip,minute,"
+                "last_at,reason,count) SELECT device_id,'sim','tcp_rc4','observed',ordinal,'127.0.0.1',"
+                "date_trunc('minute',now())-i*interval '1 minute',now()-i*interval '1 minute',"
+                "CASE i WHEN 1 THEN 'card_reset_relay' WHEN 2 THEN 'card_reset_repeat_relay' "
+                "WHEN 3 THEN 'module_login' ELSE 'module_logout' END,3 "
+                "FROM lines CROSS JOIN generate_series(1,105) i WHERE id=?", (self.line['id'],))
+        snapshot=self.read(ROOT+'summary',period='24h')
+        self.assertEqual(len(snapshot['events']),100)
+        self.assertEqual(snapshot['events'][0]['count'],3)
+        self.assertEqual(snapshot['lines'][0]['reports'],{'login':3,'logout':306,'reset':6})
+        points=snapshot['gateway_reports']
+        self.assertEqual(len(points),48)
+        self.assertIsNone(points[0]['login'])
+        self.assertEqual(sum(p['logout'] or 0 for p in points),306)
+        recent=self.read(ROOT+'drilldown',dataset='reports',period='15m')['items']
+        self.assertEqual(len(recent),15)
+        self.assertEqual(sum(p['logout'] or 0 for p in recent),33)
+        hidden=self.read(ROOT+'summary',line_id='not-visible')
+        self.assertFalse(hidden['events'])
+        self.assertTrue(all(p[k] is None for p in hidden['gateway_reports'] for k in ('login','logout','reset')))
+
     def test_scopes_layout_revisions_and_wallboard_expiry(self):
         self.post('users',{'username':'observer','password':'Local-Test-Password!','role':'viewer'})
         restricted=self.post('groups',{'name':'Other group'})['id']
@@ -86,6 +110,9 @@ class DashboardTests(NetworkFixture):
             self.assertEqual(snapshot.json()['applied_filters'],{'site_id':self.site})
             self.assertIsNone(snapshot.json()['lines'][0]['sim_label'])
             self.assertNotIn('options',snapshot.json())
+            self.assertNotIn('connected_slots',snapshot.json())
+            self.assertIsNone(snapshot.json()['lines'][0]['channel'])
+            self.assertIsNone(snapshot.json()['lines'][0]['bank_slot'])
             self.assertEqual(observer.get('/api/v1/sims',headers=terminal).status_code,403)
             self.assertEqual(observer.get(ROOT+'export',headers=terminal).status_code,403)
             self.command('dashboards/wallboard-sessions/'+session['id']+'/revoke','POST',{},client=observer,csrf=headers)
@@ -103,6 +130,8 @@ class DashboardTests(NetworkFixture):
             db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,source_ip,generation,nonce,"
                        "ciphertext,last_seen,radmin_connection_id) VALUES(?,'radmin',0,'fixture-radmin','','test-radmin',"
                        "?,? ,clock_timestamp()-interval '2 minutes','test-radmin-socket')", (device,bytes(12),b'fixture'))
+            db.execute("INSERT INTO gateway_uptime(generation,observed_at,boot_at,uptime_seconds) "
+                       "VALUES('test-radmin',now(),now()-interval '2 hours',7200)")
             db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
                        "data_format,generation,nonce,ciphertext,last_seen,tcp_connection_id) "
                        "VALUES(?,1,2,91,9101,'','tcp','long','test-sim',?,?,clock_timestamp(),'test-sim-socket')",
@@ -110,6 +139,9 @@ class DashboardTests(NetworkFixture):
         snapshot = self.read(ROOT+'summary',line_id=self.line['id'])
         self.assertEqual(self.metric(snapshot,'gateway_online_now')['value'],1)
         self.assertEqual(snapshot['gateways'][0]['transports'],{'sim':'online','radmin':'online'})
+        self.assertEqual(snapshot['gateways'][0]['uptime_seconds'],7200)
+        self.assertTrue(snapshot['gateways'][0]['uptime_fresh'])
+        self.assertEqual(snapshot['lines'][0]['channel'],9101)
         service = next(item for item in snapshot['services'] if item.get('transport')=='sim')
         self.assertEqual(service['status'],'1 of 1 gateways online')
         radmin = self.read(ROOT+'drilldown',dataset='gateways',state='radmin')['items']
@@ -135,8 +167,34 @@ class DashboardTests(NetworkFixture):
         sources = self.read(ROOT+'summary',site_id=self.site,source_id=bank)['source_summary']
         bank_source = next(item for item in sources if item['type']=='dbl_sim_bank')
         self.assertEqual((bank_source['connected_slots'],bank_source['total'],bank_source['ready']),(1,0,0))
+        slots=self.read(ROOT+'drilldown',dataset='slots',site_id=self.site,source_id=bank)['items']
+        self.assertEqual(len(slots),1)
+        self.assertTrue(slots[0].pop('last_seen'))
+        self.assertEqual(slots,[{'bank':'Fixture bank','wire_id':101,'presence':'unknown','power':'unknown',
+                                 'identity_read':None}])
+        self.assertFalse(self.read(ROOT+'summary',device_id=self.line['device_id'])['connected_slots'])
         scope = self.read(ROOT+'summary',device_id=self.line['device_id'])['source_summary']
         self.assertEqual(next(item for item in scope if item['type']=='dbl_sim_bank')['connected_slots'],0)
+
+    def test_ims_status_requires_valid_registration_and_active_worker(self):
+        card=self.post('sims',{'label':'Test IMS card','group_id':self.group})['id']
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,owner,lease_until,ims_session) VALUES "
+                       "('test','Test',?,'registered','worker',now()+interval '20 seconds',"
+                       "jsonb_build_object('sip',jsonb_build_object('expires_at',now()+interval '1 hour')))",(card,))
+        def ims(**filters):
+            return [item['status'] for item in self.read(ROOT+'summary',**filters)['services']
+                    if item['label']=='VoWiFi · IMS']
+        self.assertEqual(ims(group_id=self.group),['1 of 1 registered'])
+        self.assertFalse(ims(line_id=self.line['id']))
+        self.assertFalse(ims(group_id='other'))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second'")
+        self.assertEqual(ims(),['0 of 1 registered'])
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()+interval '20 seconds',"
+                       "ims_session=jsonb_build_object('sip',jsonb_build_object('expires_at',now()-interval '1 minute'))")
+        self.assertEqual(ims(),['0 of 1 registered'])
 
     def test_sms_cohort_delivery_and_inbound_dedup(self):
         async def exercise():

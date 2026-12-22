@@ -6,7 +6,9 @@ export function printScope(data:Snapshot,zone:string) {
     const name=data.options?.[key]?.find(([id])=>id===value)?.[1]||value;
     return label(key)+' '+name;
   });
-  return [data.effective_scope,zone,'As of '+data.as_of,'Window '+data.window.from+' to '+data.window.to,
+  const format=new Intl.DateTimeFormat('en-GB',{timeZone:zone,dateStyle:'medium',timeStyle:'medium'});
+  const stamp=(value:string)=>format.format(new Date(value));
+  return ['OpenGoIP',data.effective_scope,zone,'As of '+stamp(data.as_of),'Window '+stamp(data.window.from)+' – '+stamp(data.window.to),
     filters.length?filters.join(' · '):'All permitted objects'].join(' | ');
 }
 
@@ -37,7 +39,7 @@ export function saveSummaryImage(data:Snapshot,zone:string) {
     const value=item.metric_id==='server_health'?'Ready':item.value===null?'N/A':
       item.value.toLocaleString('en-GB')+(item.unit==='%'?'%':'');
     paint.fillStyle='#e6edf7';paint.font='650 46px system-ui';
-    paint.fillText(value+(item.denominator?' / '+item.denominator:''),x+16,top+91,315);
+    paint.fillText(value+(item.unit!=='%'&&item.denominator?' / '+item.denominator:''),x+16,top+91,315);
     paint.fillStyle='#a0afc4';paint.font='16px system-ui';
     paint.fillText(item.reason||item.detail||item.coverage||item.definition,x+16,top+128,313);
   });
