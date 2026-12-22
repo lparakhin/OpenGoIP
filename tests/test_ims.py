@@ -159,6 +159,13 @@ class Network:
     def __exit__(self, *_):
         pass
 
+    @staticmethod
+    def nat_hash(spis, address):
+        return hashlib.sha1(spis + IPv4Address(address[0]).packed + address[1].to_bytes(2)).digest()
+
+    def nat_notices(self, spis):
+        return [ike.notify(16388, self.nat_hash(spis, self.remote)), ike.notify(16389, self.nat_hash(spis, self.local))]
+
     def natt(self):
         self.mode = 'natt'
 
@@ -172,6 +179,9 @@ class Network:
         if exchange == ike.INIT:
             parsed = ike.parse(kind, raw[28:])
             self.req = raw
+            notices = {int.from_bytes(n[2:4]): n[4:] for n in parsed[ike.NOTIFY]}
+            # RFC 7296 section 2.23. This gateway sends plain ESP unless it detects a NAT.
+            self.udp_encapsulation = notices[16388] != self.nat_hash(raw[:16], self.local)
             ni, nr = ike.one(parsed, ike.NONCE), token_bytes(32)
             payload = ike.one(parsed, ike.KE)
             self.offered.append(int.from_bytes(payload[:2]))
@@ -192,7 +202,7 @@ class Network:
             self.derived = ike.Keys(spis, ni, nr, shared, ike.IKE[0])
             self.resp = ike.message(spis, 34, 32, 0, [
                 (33, ike.proposal(1, b'', ike.IKE[0], groups=(self.group,))),
-                (34, response), (40, nr)])
+                (34, response), (40, nr), *self.nat_notices(spis)])
             return self.resp
         self.case.assertEqual(self.mode, 'natt')
         k = self.derived
@@ -302,10 +312,31 @@ class Network:
         self.pending.extend(self.packets.send(sip.serialize(reply), 6101, self.port, self.tx))
 
     def receive_esp(self, _):
+        if not self.udp_encapsulation:
+            self.pending.clear()  # IP protocol 50 never reaches the UDP socket of the worker.
         return self.pending.pop(0) if self.pending else None
 
 
 class NativeTests(unittest.TestCase):
+    def test_public_address_requests_udp_encapsulation(self):
+        for group in (19, 14):
+            for local, translated in ((Network.local, False), (('198.51.100.7', 4096), True)):
+                with self.subTest(group=group, translated=translated):
+                    network, trace = Network(self, group=group), Trace()
+                    network.nat_notices = lambda spis: [
+                        ike.notify(16388, network.nat_hash(spis, network.remote)),
+                        ike.notify(16389, network.nat_hash(spis, local))]
+                    with patch.object(ike, 'system_roots', return_value=network.roots), \
+                            patch.object(trace, '_record') as record:
+                        packets = ike.Ike(network, trace).connect(PROFILE, LabCard(), lambda _: None)
+                        registrar = sip.Registrar(PROFILE, LabCard(), packets, network, trace)
+                        registrar.register()
+                    self.assertTrue(network.udp_encapsulation)
+                    self.assertTrue(registrar.registered)
+                    state = 'translated' if translated else 'unchanged'
+                    record.assert_any_call('IKE_SA_INIT', f'NAT detection · Local address {state} · '
+                                           'ePDG address unchanged · Request UDP encapsulation for ESP.')
+
     def test_equipment_encoding_and_step18_instance(self):
         for digits, wire in (('123456789012345', '00090121436587092143f0'),
                              ('1234567890123456', '0009022143658709214365')):
