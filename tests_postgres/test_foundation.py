@@ -24,6 +24,22 @@ from portal.api import dispatch
 
 
 class SettingsTests(unittest.TestCase):
+    def test_register_settings_use_step18_defaults_and_validate_the_bssid(self):
+        with patch.dict(os.environ, {'GOIP_DATABASE_URL': 'postgresql://test@localhost/test'}, clear=True):
+            self.assertEqual(Settings().ims_wlan_node_id, '020000000001')
+            self.assertTrue(Settings().ims_sip_keepalive)
+            os.environ['VOWIFI_IMS_SIP_KEEPALIVE'] = 'no'
+            self.assertFalse(Settings().ims_sip_keepalive)
+            os.environ['GOIP_IMS_SIP_KEEPALIVE'] = '1'
+            os.environ['GOIP_IMS_WLAN_NODE_ID'] = '000CF1126028'
+            settings = Settings()
+            self.assertTrue(settings.ims_sip_keepalive)
+            self.assertEqual(settings.ims_wlan_node_id, '000cf1126028')
+            self.assertNotIn(settings.ims_wlan_node_id, repr(settings))
+            os.environ['GOIP_IMS_WLAN_NODE_ID'] = '000cf1126028\r\nOther: invalid'
+            with self.assertRaises(ValidationError):
+                Settings()
+
     def test_ims_mode_defaults_to_step18_and_accepts_explicit_strict(self):
         with patch.dict(os.environ, {'GOIP_DATABASE_URL': 'postgresql://test@localhost/test'}, clear=True):
             self.assertEqual(Settings().ims_responder_auth_mode, 'interop')

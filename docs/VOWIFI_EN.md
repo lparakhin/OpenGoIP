@@ -238,6 +238,16 @@ The worker saves events with state and lease updates. An abrupt worker exit can 
 
 The administrator can compare full IMSIs in the portal when the physical ICCID matches. The comparison belongs to the last run on the displayed page. It expires with the corresponding event. The event text and TXT export omit subscriber numbers. The worker excludes authentication data, secret keys, APDUs, raw packets and SIP headers from both views.
 
+### Step18 REGISTER settings
+
+The worker uses the Step18 v2.13.83 test profile for SIP REGISTER. The default `i-wlan-node-id` is `020000000001`. This value comes from the test client. OpenGoIP cannot measure the access point BSSID from the VPS.
+
+For a WLAN test with a known access point, set `GOIP_IMS_WLAN_NODE_ID` in `/etc/opengoip/platform.env` to the BSSID of that access point. Use 12 hexadecimal digits without separators. This setting applies to all VoWiFi lines on the worker. The worker sends this value to the operator in `P-Access-Network-Info`. It excludes the value from the IMS log.
+
+By default, the worker offers SIP keep-alives in the top Via header. A protected REGISTER response with status 200 and a numeric `keep` value enables the checks. A bare `keep` in the response leaves them off. The worker uses STUN for UDP and CRLF for TCP inside the protected connection. It negotiates the checks again on refresh.
+
+To omit the offer, set `GOIP_IMS_SIP_KEEPALIVE=false`. This setting takes precedence over the Step18 environment variable `VOWIFI_IMS_SIP_KEEPALIVE`. It has no effect on IKE or NAT traversal. Apply changes during a maintenance window. Restarting `opengoip-vowifi.service` interrupts active VoWiFi lines.
+
 ### Check the initial REGISTER
 
 After `Verified final authentication`, check the selected P-CSCF and the number of available addresses. The worker uses the IPv4 addresses from the authenticated ePDG reply in network order. It excludes duplicates and addresses outside the tunnel traffic selectors.

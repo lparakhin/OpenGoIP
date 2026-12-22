@@ -2,6 +2,35 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Step18 REGISTER headers
+
+SIM-04, SSIM-07 and SEC-04. Attempt 7 in `ims-log-20261222T100604Z.txt` completed ePDG authentication. The two initial SIP requests had 1191 and 1189 bytes. The worker sent 11 datagrams to each proxy and received no ESP packet in either SIP receive loop. The supplied tcpdump summary counted 22 packets. It gave no direction or payload information. These observations cannot establish the cause of the timeout.
+
+### Comparison with the reference client
+
+The evidence comes from `vowifi_ims_java_pure_v2_13_83_step18_bundle.zip`. See `SipIms.java`, `SipKeepalive.java`, `VowifiSession.java` and lines 28, 31 and 91 in `selftest_v21383_step18.txt`. A static check of `SipIms.class` in `vowifi-ims-pure-java-v2.13.83-step18-java17.jar` confirmed all four format strings.
+
+The [Python registrar](../../goipcore/ims/sip.py) constructs REGISTER for the initial request, synchronization, protected request, refresh and release. It measures the complete message before it selects UDP or TCP.
+
+| Field | Reference and implementation |
+|---|---|
+| P-Access-Network-Info | TS 24.229 V16.10.0 sections 5.1.1.2 and 7.2A.4.3 specify the WLAN access information and BSSID format. Step18 uses the test value `IEEE-802.11;i-wlan-node-id=020000000001`. The [configuration](../VOWIFI_EN.md#step18-register-settings) accepts an actual unicast BSSID. |
+| Via | `SipIms.buildRegister` and `VowifiSession.applySipKeepaliveOffer` use `rport` followed by a bare `keep` by default. [RFC 6223](https://www.rfc-editor.org/rfc/rfc6223) sections 4 and 5 define negotiation and frequency. |
+| User-Agent | The compatibility string `OpenAI-VoWiFi-Java-TestUE/2.13.83` comes from `SipIms.UA`. The standards do not prescribe this product string. |
+| Security-Client | TS 33.203 V16.1.0 Annex H requires ten decimal digits for each SPI. Both offers follow `SipIms.spi10`. Leading zeros affect only the text. The worker preserves the negotiated values in Security-Verify. |
+
+The [keep-alive state](../../goipcore/ims/sip_keepalive.py) starts only after a matching protected 200 response with a numeric Via parameter. A nonzero value sets the interval range to 80–100 percent of the recommendation. For zero, Step18 uses a positive Flow-Timer or the defaults from RFC 5626 section 4.4. A refresh ends the previous agreement. The client sends probes only on the protected registration flow. A timeout ends the flow without a new card operation. This preserves the worker policy for unknown outcomes.
+
+The [synthetic peer](../../tests/test_ims.py) uses a short challenge for UDP and a challenge with `qop=auth` for TCP. The [SIP tests](../../tests/test_ims_sip.py) check both offers, the four headers, the transport boundary, renegotiation, split TCP replies and the STUN transaction. The [settings tests](../../tests_postgres/test_foundation.py) check the defaults, override order and invalid BSSIDs. A live test must still confirm a SIP challenge and protected 200 with a valid lifetime.
+
+### REGISTER header checks
+
+- `python3 tools/check_dev.py` passed 392 offline tests and 60 reference checks.
+- `python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 125 tests on PostgreSQL 16.2.
+- `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The UI test checks the DOM.
+- `python3 tools/build_openapi.py --check` and `uv build --offline --wheel` passed. The wheel contains the keep-alive module.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` check the delivery files. These checks do not confirm registration with a live operator.
+
 ## Initial IMS REGISTER
 
 SIM-04, SSIM-07 and SEC-04. The supplied `ims-log-20261222T093040Z.txt` showed EAP Success, final AUTH verification and an ESP tunnel. The initial REGISTER contained 1187 SIP bytes. The worker received no ESP packet during the transaction and recorded no UDP retransmission. The earlier packet builder split this request into two inner IPv4 fragments of 1140 and 95 bytes. The trace cannot establish the cause of the missing response.

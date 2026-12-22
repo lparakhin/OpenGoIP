@@ -1,5 +1,7 @@
 # Development stage status
 
+The [Step18 REGISTER settings](VOWIFI_EN.md#step18-register-settings) cover the WLAN node ID, Via keep-alive offer, User-Agent and decimal SPI format. The worker checks the protected registration flow only after the proxy accepts the offer. Schema 94 is unchanged. The [operator check](stage_reports/15_RESULT_EN.md#step18-register-headers) is still open.
+
 The [initial IMS REGISTER](VOWIFI_EN.md#check-the-initial-register) uses one UDP datagram for up to 1300 SIP bytes. Timer E repeats the transaction. If Timer F expires before the first challenge, the worker can try the next P-CSCF in the same tunnel. The IMS log shows the outbound packet sizes and fragment counts. No schema change is necessary.
 
 Schema 94 adds a [per-line equipment identity](VOWIFI_EN.md#set-the-equipment-identity) to VoWiFi. A valid 3GPP DEVICE_IDENTITY request can accompany an EAP Request. The worker waits for network authentication before it responds. See the [Step18 comparison](stage_reports/15_RESULT_EN.md#ims-equipment-identity) for test coverage and the remaining operator check.
