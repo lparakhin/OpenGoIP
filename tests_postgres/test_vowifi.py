@@ -32,6 +32,18 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_95_keeps_existing_assignments_without_backoff(self):
+        migrate(self.settings, target=95)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,force_udp) "
+                       "VALUES('existing','Line','reserved','failed',TRUE)")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT sim_id,force_udp,backoff_until,backoff_deactivated '
+                                        'FROM vowifi_lines').fetchone(),
+                             dict(sim_id='reserved', force_udp=True, backoff_until=None, backoff_deactivated=False))
+
     def test_from_94_preserves_assignments_and_transport(self):
         migrate(self.settings, target=94)
         with Connection(self.settings) as db:
@@ -372,13 +384,13 @@ class Lines(SimFixture):
             self.assertEqual(viewer.post('/api/v1/vowifi-lines', json={'action': 'create', 'name': 'x'},
                                          headers={**headers, 'Idempotency-Key': uuid4().hex}).status_code, 403)
 
-    def waiting_bank(self):
+    def waiting_bank(self, imsi='001010000000801'):
         bank = self.post('devices', {'name': 'Bank 8', 'kind': 'simbank', 'capacity': 1, 'group_id': self.group})['id']
         with Connection(self.settings) as db, db.write_transaction():
             remote_sim_registration.configure(db, dict(id=bank, kind='simbank'), bytes(32),
                                               dict(base_id=8, secret='fixture', source_ip='127.0.0.1'))
             slot = db.execute('SELECT id FROM slots WHERE device_id=?', (bank,)).fetchone()['id']
-        sim = self.post('sims', dict(label='Known card', group_id=self.group, slot_id=slot, imsi='001010000000801'))['id']
+        sim = self.post('sims', dict(label='Known card', group_id=self.group, slot_id=slot, imsi=imsi))['id']
         self.post('vowifi-lines', dict(action='create', name='VoWiFi line 1'))
         result = self.post('vowifi-lines', dict(action='bind', sim_id=sim))
         line = next(r for r in self.page()['items'] if r['id'] == result['id'])
@@ -472,16 +484,17 @@ class Lines(SimFixture):
         for private in (saved_imsi, other_iccid, PROFILE.imsi, PROFILE.iccid, USIM.hex(), 'AUTHENTICATE'):
             self.assertNotIn(private, output)
 
-    def live_bank_job(self, *, report_iccid=False, bank_imsi='001010000000802'):
-        slot, line = self.waiting_bank()
+    def live_bank_job(self, *, report_iccid=False, bank_imsi='001010000000802',
+                      assigned_imsi='001010000000801', width=3):
+        slot, line = self.waiting_bank(assigned_imsi)
         self.ident = line['id']
         with Connection(self.settings) as db:
             db.execute("UPDATE sims SET iccid=? WHERE slot_id=?", (PROFILE.iccid, slot))
             card = registration_card(db, line['sim_id'])
             stamp = identity_stamp(dict(card, sim_id=line['sim_id']))
             db.execute("INSERT INTO network_sim_evidence (sim_id,identity_stamp,evidence,changed_by) "
-                       "SELECT ?,?,jsonb_build_object('mnc_length',3),id FROM users WHERE username='admin'",
-                       (line['sim_id'], stamp))
+                       "SELECT ?,?,jsonb_build_object('mnc_length',?::integer),id FROM users WHERE username='admin'",
+                       (line['sim_id'], stamp, width))
             db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi,iccid) "
                        "SELECT ?,generation,'127.0.0.1','connection','present','on',?,? "
                        "FROM remote_sim_credentials WHERE role=1 AND wire_id=801",
@@ -494,7 +507,7 @@ class Lines(SimFixture):
                 status = native_simbank.bank_assignment_states(db, [line['sim_id']])
                 self.assertFalse(status[line['sim_id']]['assignment_available'])
             job = worker.claim(db, ['dbl_sim_bank'])
-            self.assertEqual(job['card']['confirmed_length'], 3)
+            self.assertEqual(job['card']['confirmed_length'], width)
             return job
 
     def test_bank_reset_timeout_is_visible_in_the_log_before_dns(self):
@@ -568,11 +581,7 @@ class Lines(SimFixture):
             bank_reconnected(db, job['card']['slot_generation'], 'new', db.execute('SELECT now() AS t').fetchone()['t'])
         self.assertEqual(self.log()['total'], before)
 
-    def test_live_imsi_drives_the_profile_without_rewriting_the_assignment(self):
-        job = self.live_bank_job()
-        with Connection(self.settings) as db:
-            self.assertIsNone(db.execute("SELECT iccid FROM simbank_native_slots WHERE slot_id=?",
-                                         (job['card']['slot_id'],)).fetchone()['iccid'])
+    def register_bank_card(self, job, ad):
         network = Network(self)
 
         def reply(vector):
@@ -583,7 +592,7 @@ class Lines(SimFixture):
             b'', bytes.fromhex('62048002000a'), bcd(PROFILE.iccid),
             bytes.fromhex('620782054221000b01'), b'\x61\x09\x4f\x07' + USIM,
             b'', bytes.fromhex('620480020009'), imsi_file(PROFILE.imsi),
-            bytes.fromhex('620480020011'), bytes(17), bytes.fromhex('620480020004'), bytes.fromhex('00000002'),
+            bytes.fromhex('620480020011'), bytes(17), bytes.fromhex('6204800200')+bytes([len(ad)]), ad,
             reply(network.tunnel_vector[2]), b'', reply(network.registration_vector[2]))]
         session = worker.Registration(self.settings, job, CardChannel(chip, bank=True))
         with patch.object(worker, 'Access', return_value=network) as access, \
@@ -595,7 +604,14 @@ class Lines(SimFixture):
         self.assertTrue(maintain.call_args.args[0].registered)
         self.assertEqual(access.call_args.args[0], PROFILE.host)
         connect.assert_called_once()
-        profile = connect.call_args.args[0]
+        return connect.call_args.args[0], chip
+
+    def test_live_imsi_drives_the_profile_without_rewriting_the_assignment(self):
+        job = self.live_bank_job()
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute("SELECT iccid FROM simbank_native_slots WHERE slot_id=?",
+                                         (job['card']['slot_id'],)).fetchone()['iccid'])
+        profile, chip = self.register_bank_card(job, bytes.fromhex('00000002'))
         self.assertEqual(profile, PROFILE)
         self.assertEqual(profile.identity(), PROFILE.identity())
         self.assertEqual(chip.transmit.call_count, 15)
@@ -690,6 +706,28 @@ class Lines(SimFixture):
                     self.assertFalse(physical_sim.bank_usim_reads(db, [card['id']]))
                     self.assertIsNone(db.execute("SELECT usim_read_at FROM simbank_native_slots "
                                                  "WHERE slot_id=?", (slot,)).fetchone()['usim_read_at'])
+
+    def test_physical_mnc_length_with_short_ef_ad(self):
+        job = self.live_bank_job(assigned_imsi=PROFILE.imsi, width=2)
+        card = job['card']
+        # Model a direct inventory value, without the separate network evidence field.
+        card['mnc_length'] = card.pop('confirmed_length')
+        with patch('goipcontrol.vowifi_cards.registration_card', return_value=card):
+            profile, _ = self.register_bank_card(job, bytes(3))
+        self.assertEqual(profile, PROFILE)
+
+    def test_manual_network_evidence_with_short_ef_ad(self):
+        job = self.live_bank_job(assigned_imsi=PROFILE.imsi, width=2)
+        profile, _ = self.register_bank_card(job, bytes(3))
+        self.assertEqual(profile, PROFILE)
+
+    def test_physical_mnc_length_must_agree_with_ef_ad(self):
+        job = self.live_bank_job(assigned_imsi=PROFILE.imsi, width=2)
+        card = job['card']
+        card['mnc_length'] = card.pop('confirmed_length')
+        with patch('goipcontrol.vowifi_cards.registration_card', return_value=card), \
+                self.assertRaisesRegex(ike.ProtocolError, 'MNC length'):
+            self.register_bank_card(job, bytes.fromhex('00000003'))
 
     def test_three_distinct_imsis_and_no_reuse_of_another_subscribers_mnc_length(self):
         job = self.live_bank_job(report_iccid=True)
@@ -1650,6 +1688,63 @@ class Lines(SimFixture):
 
         network.receive_esp = receive_then_delete
 
+    def test_lost_probes_reconnect_once_then_stop_without_worker_recovery(self):
+        session = self.start()
+        first, second = Network(self), Network(self)
+        second.tunnel_vector, second.registration_vector = vector2(2), vector2(3)
+        now = worker.monotonic()
+        pauses, probes = [], [[], []]
+
+        def drop(network, sent):
+            def receive(until):
+                nonlocal now
+                if network.pending:
+                    return network.pending.pop(0)
+                now = max(now, until)
+            network.receive_esp = receive
+            network.send_ike = sent.append
+
+        def advance(seconds):
+            nonlocal now
+            if not pauses:
+                row = self.page()['items'][0]
+                self.assertEqual((row['state'], row['reason']), ('ike', 'ePDG not responding. Reconnecting in 30 s.'))
+            pauses.append(seconds)
+            now += seconds
+
+        for network, sent in zip((first, second), probes):
+            drop(network, sent)
+        with patch.object(worker, 'Access', side_effect=[first, second]) as access, \
+                patch.object(ike, 'system_roots', side_effect=[first.roots, second.roots]), \
+                patch.object(worker, 'monotonic', new=lambda: now), \
+                patch.object(sip, 'monotonic', new=lambda: now), \
+                patch.object(ike, 'monotonic', new=lambda: now), patch.object(worker, 'sleep', side_effect=advance):
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(sum(pauses), 30)
+        self.assertEqual(access.call_count, 2)
+        for sent in probes:
+            self.assertEqual((len(sent), len(set(sent))), (3, 1))
+        self.assertNotEqual(first.req[:8], second.req[:8])
+        self.assertEqual(self.page()['items'][0]['state'], 'failed')
+        self.assertIn('15 minutes', self.page()['items'][0]['reason'])
+        self.assertEqual(self.download().count('Retransmit identical request'), 4)
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+
+    def test_next_permitted_loss_waits_sixty_seconds(self):
+        session = self.start()
+        session.peer_lost = True
+        now = [1000]
+        with patch.object(worker, 'sleep', side_effect=lambda delay: now.append(now[-1]+delay)), \
+                patch.object(worker, 'monotonic', new=lambda: now[-1]):
+            session.wait_for_reconnect(ike.AUTO[0])
+            self.assertEqual(now[-1], 1030)
+            with self.assertRaises(worker.RecoveryLimit):
+                session.wait_for_reconnect(ike.AUTO[0])
+            now.append(now[-1]+900)
+            session.wait_for_reconnect(ike.AUTO[0])
+            self.assertEqual(now[-1], 1990)
+
     def test_confirmed_delete_recovers_with_fresh_challenges_and_limits_flapping(self):
         session = self.start()
         variant = ike.AUTO[1]
@@ -2339,6 +2434,49 @@ class Lines(SimFixture):
         self.assertEqual(log.count('Retry once after 500 ms'), 1)
         self.assertEqual(log.count('No datagrams reached this socket'), 2)
         self.assertIn('No matching IKE_SA_INIT response', log)
+
+    def run_backoff(self, timer):
+        session = self.start()
+        network = Network(self)
+        def reply(raw):
+            if ike.header(raw)[1] == ike.INIT:
+                return Network.request(network, raw)
+            return network.derived.protect(1, ike.IKE_AUTH, 32, 1, [ike.notify(7), ike.notify(41041, timer)])
+        network.request = reply
+        self.simulate(session, network)
+        self.assertFalse(network.closed)
+        line = self.page()['items'][0]
+        self.assertEqual(line['state'], 'failed')
+        self.assertIn('BACKOFF_TIMER', line['reason'])
+        self.assertNotIn('Auto will try', self.download())
+        self.assertNotIn('AUTHENTICATE returned', self.download())
+
+    def test_backoff_survives_worker_change_and_blocks_register_and_restart(self):
+        self.run_backoff(b'\x01\x82')
+        self.action('register', status=409)
+        self.action('restart', status=409)
+        with Connection(self.settings) as db:
+            row = db.execute("SELECT extract(epoch from backoff_until-clock_timestamp()) AS remaining "
+                             "FROM vowifi_lines").fetchone()
+            self.assertTrue(45 < row['remaining'] <= 60)
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            db.execute("UPDATE vowifi_lines SET backoff_until=clock_timestamp()-interval '1 second'")
+        self.action('register')
+        with Connection(self.settings) as db:
+            self.assertIsNotNone(worker.claim(db, ['software_sim']))
+
+    def test_deactivated_backoff_ends_at_release(self):
+        self.run_backoff(b'\x01\xe0')
+        self.action('restart', status=409)
+        sim = self.page()['items'][0]['sim_id']
+        self.action('release')
+        self.post('vowifi-lines', dict(action='bind', sim_id=sim))
+        with Connection(self.settings) as db:
+            self.assertFalse(db.execute('SELECT backoff_deactivated FROM vowifi_lines').fetchone()['backoff_deactivated'])
+
+    def test_zero_backoff_stops_profile_iteration_and_permits_manual_register(self):
+        self.run_backoff(b'\x01\x00')
+        self.action('register')
 
     def test_auto_does_not_change_profile_on_timeout(self):
         session = self.start()

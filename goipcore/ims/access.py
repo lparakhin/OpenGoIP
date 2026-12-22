@@ -7,7 +7,7 @@ from time import monotonic, sleep
 
 from . import ProtocolError
 from .diagnostics import Trace
-from .ike import EMPTY, INIT, header
+from .ike import EMPTY, INIT, PeerLost, header
 
 
 class NetworkUnavailable(ProtocolError):
@@ -19,6 +19,8 @@ class InitUnreachable(NetworkUnavailable):
 
 
 INIT_WAITS = (1, 2, 4)
+REQUEST_RETRIES = (2, 6)
+REQUEST_TIMEOUT = 12
 INIT_BACKOFF_MS = 500
 UNREACHABLE = (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ECONNREFUSED, errno.ETIMEDOUT)
 
@@ -31,6 +33,7 @@ class Access:
         self.marker = b''
         self.keepalive = 0
         self.control = None
+        self.retry_at = []
         self.init_received = 0
         self.single_retry_available = False
         self.retry_pending = False
@@ -160,13 +163,32 @@ class Access:
         if not self.marker and header(data)[1] == INIT:
             return self.initial_request(data)
         self.check(True)
+        start = monotonic()
         self.send_ike(data)
-        self.deadline = monotonic() + 12
+        self.deadline = start + REQUEST_TIMEOUT
+        # One outstanding exchange. Keep its absolute schedule across all SKF fragments.
+        self.retry_at = [start + offset for offset in REQUEST_RETRIES]
         return self.response(data)
 
     def response(self, data, *, allow_timeout=False):
         _, exchange, _, mid = header(data)
-        while raw := self.datagram(self.deadline):
+        while True:
+            retry = not allow_timeout and bool(self.retry_at)
+            raw = self.datagram(self.retry_at[0] if retry else self.deadline)
+            if raw is None:
+                if not retry or monotonic() >= self.deadline:
+                    break
+                self.check(True)
+                now = monotonic()
+                if now >= self.deadline:
+                    break
+                self.retry_at.pop(0)
+                # Do not send a burst if ownership checks or scheduling took a long time.
+                while self.retry_at and self.retry_at[0] <= now:
+                    self.retry_at.pop(0)
+                self.trace.ike_retry(exchange, mid)
+                self.send_ike(data)
+                continue
             if not raw.startswith(self.marker):
                 continue
             raw = raw[len(self.marker):]
@@ -177,6 +199,8 @@ class Access:
         if allow_timeout:
             return None
         self.trace.event('ike_timeout')
+        if self.control is not None:
+            raise PeerLost('The ePDG did not answer the protected IKEv2 request.')
         raise NetworkUnavailable('The ePDG did not answer the IKEv2 request.')
 
     def receive_esp(self, until):

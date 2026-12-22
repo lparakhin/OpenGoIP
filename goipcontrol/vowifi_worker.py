@@ -14,7 +14,7 @@ from goipcore.ims import ProtocolError
 from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
 from goipcore.ims.capture import Capture
 from goipcore.ims.diagnostics import Trace
-from goipcore.ims.ike import Ike, PeerDelete, ProfileRejected
+from goipcore.ims.ike import Ike, OperatorBackoff, PeerDelete, PeerLost, ProfileRejected
 from goipcore.ims.initial_auth import profile_order
 from goipcore.ims.sip import TIMER_F, Registrar
 from goipcore.ims.services import Services
@@ -26,7 +26,7 @@ from .database import Connection, SchemaError, require_current_schema
 from .network_store import encoded, fingerprint
 from .settings import Settings
 from .vowifi import (append_events, bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, recovery_key,
-                     load_equipment, registration_card)
+                     load_equipment, log_time, registration_card)
 from .vowifi_cards import Interrupted, Unavailable, channel, current
 from .vowifi_bank import BankTimeout
 from .vowifi_services import Store
@@ -34,6 +34,7 @@ from .vowifi_services import Store
 LEASE = "clock_timestamp()+interval '20 seconds'"
 REGISTRATION_TIMEOUT = 120
 RECONNECT_DELAY = 10
+LOST_DELAYS = (30, 60)
 RECONNECT_INTERVAL = 15 * 60
 RECOVERY_DELAYS = (15, 60, 300)
 STABLE_SECONDS = 15 * 60
@@ -76,6 +77,7 @@ def claim(db, kinds, *, readers=None):
         for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services,recovery_key,recovery_tries,"
                               "equipment_ciphertext,force_udp "
                               "FROM vowifi_lines WHERE state IN ('queued','waiting') "
+                              "AND NOT backoff_deactivated AND (backoff_until IS NULL OR backoff_until<=clock_timestamp()) "
                               "AND (recovery_at IS NULL OR recovery_at<=clock_timestamp()) "
                               "ORDER BY updated_at FOR UPDATE SKIP LOCKED"):
             card = registration_card(db, row['sim_id'])
@@ -194,7 +196,7 @@ def observe_usim(settings, line, iccid, imsi):
                 WHERE slot_id=? AND generation=? AND connection_id=? AND presence='present' AND power='on'
                   AND iccid=? AND imsi IS NOT DISTINCT FROM ? AND observed_at<=?
             """, (at, card['slot_id'], card['slot_generation'], card['connection_id'], iccid, bank, at))
-        length = (card.get('confirmed_length') if imsi == card['imsi']
+        length = ((card['mnc_length'] or card.get('confirmed_length')) if imsi == card['imsi']
                   else confirmed_mnc_length(db, card['id'], iccid, imsi))
         append_events(db, line)
         # TXT streams detail only. Full IMSIs belong to the administrator comparison for this run.
@@ -225,7 +227,8 @@ def trace_atr_timeout(db, line, timeout):
         reset_event['atr_wait_generation'] = card['slot_generation']
 
 
-def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_unavailable=False, atr_timeout=None):
+def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_unavailable=False, atr_timeout=None,
+           backoff=None):
     # Serialize the timeout marker with admission of the next slot connection.
     with Connection(settings) as db, (db.write_transaction() if atr_timeout else db.raw.transaction()):
         # An expired worker must leave the line and its log to the expiry handler.
@@ -240,6 +243,17 @@ def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_un
                              "WHERE id=? AND owner=? AND lease_until>clock_timestamp() RETURNING state",
                              (outcome, retry, 'unknown' if retry else outcome, reason, line['id'], line['owner'])).fetchone()
         if updated:
+            if backoff is not None and backoff.seconds != 0:
+                # The owner update locked this assignment. A concurrent Restart must also wait.
+                timer = db.execute("""
+                    UPDATE vowifi_lines SET backoff_until=clock_timestamp()+?::integer*interval '1 second',
+                        backoff_deactivated=? WHERE id=? RETURNING backoff_until
+                """, (backoff.seconds, backoff.seconds is None, line['id'])).fetchone()
+                if timer['backoff_until']:
+                    reason += ' Retry after ' + log_time(timer['backoff_until']) + '.'
+                if updated['state'] != 'idle':
+                    db.execute("UPDATE vowifi_lines SET state='failed',reason=? WHERE id=?", (reason, line['id']))
+                    updated['state'] = 'failed'
             if updated['state'] == 'waiting':
                 line['trace'].event('restart')
             elif updated['state'] == 'idle':
@@ -278,6 +292,8 @@ class Registration:
         self.state, self.reason = 'card', None
         self.until = monotonic() + REGISTRATION_TIMEOUT
         self.last_reconnect = None
+        self.peer_lost = False
+        self.lost_delay = LOST_DELAYS[0]
         self.preference = None
         self.updated = 0
 
@@ -301,11 +317,10 @@ class Registration:
                               "AND lease_until>clock_timestamp()", (self.line['id'], self.line['owner'])).fetchone()
 
     def maintain(self, sip, ike):
-        """Return True only for a confirmed peer teardown between SIP transactions."""
+        """Recover only a confirmed session between REGISTER transactions."""
         self.until = sip.expires
         while sip.registered:
             self.heartbeat()
-            ike.check_peer()
             now = monotonic()
             if now >= sip.refresh:
                 self.line['refresh_pending'] = True
@@ -313,16 +328,18 @@ class Registration:
                 sip.register(refresh=True)
                 self.line['refresh_pending'] = False
                 self.until = sip.expires
-                continue
+                now = monotonic()
             ready = sip.ready and now < sip.event_until
             note = 'IMS contact active.' if ready else 'Service readiness is not confirmed.'
             if self.reason != note:
                 self.stage('registered', note)
             try:
+                ike.check_peer()
                 sip.receive(min(sip.refresh, now + 2))
-            except PeerDelete:
+            except (PeerDelete, PeerLost) as error:
                 if not sip.registered or monotonic() >= self.until:
                     raise
+                self.peer_lost = isinstance(error, PeerLost)
                 return True
         raise RegistrationEnded('The operator ended the registration.')
 
@@ -331,11 +348,17 @@ class Registration:
         now = monotonic()
         if self.last_reconnect is not None and now - self.last_reconnect < RECONNECT_INTERVAL:
             trace.event('reconnect_limit')
-            raise RecoveryLimit('The ePDG closed the tunnel again within 15 minutes. Automatic recovery stopped.')
-        ready = now + RECONNECT_DELAY
+            raise RecoveryLimit('The tunnel ended again within 15 minutes. Automatic recovery stopped.')
+        delay = self.lost_delay if self.peer_lost else RECONNECT_DELAY
+        ready = now + delay
         self.until = ready + REGISTRATION_TIMEOUT
-        trace.event('reconnect_wait')
-        self.stage('ike', 'The ePDG closed the tunnel. Reconnecting in 10 seconds.')
+        if self.peer_lost:
+            trace.peer_lost(delay)
+            self.lost_delay = LOST_DELAYS[1]
+            self.stage('ike', f'ePDG not responding. Reconnecting in {delay} s.')
+        else:
+            trace.event('reconnect_wait')
+            self.stage('ike', 'The ePDG closed the tunnel. Reconnecting in 10 seconds.')
         while (remaining := ready - monotonic()) > 0:
             sleep(min(remaining, 1))
             self.heartbeat()
@@ -472,6 +495,7 @@ def run_registration(settings, line, broker, bank):
     outcome = 'failed'
     network_unavailable = False
     atr_timeout = None
+    backoff = None
     trace = line['trace']
     trace.event('card')
     try:
@@ -484,6 +508,9 @@ def run_registration(settings, line, broker, bank):
     except (VerificationError, InvalidSignature):
         trace.event('trust_error')
         reason = 'The ePDG certificate or signature could not be verified.'
+    except OperatorBackoff as error:
+        backoff = error
+        reason = str(error)
     except (RegistrationEnded, RecoveryLimit) as error:
         reason = str(error)
     except BankTimeout as error:
@@ -507,7 +534,8 @@ def run_registration(settings, line, broker, bank):
         if isinstance(error, Interrupted):
             reason = 'The session stopped. Check the SIM source, reservation and worker lease.'
     finish(settings, line, outcome, reason, stage=session.state if session else 'card',
-           elapsed=monotonic_ns() - started, network_unavailable=network_unavailable, atr_timeout=atr_timeout)
+           elapsed=monotonic_ns() - started, network_unavailable=network_unavailable, atr_timeout=atr_timeout,
+           backoff=backoff)
 
 
 def serve(settings, broker=None, bank=None, *, stop=None):

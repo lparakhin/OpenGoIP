@@ -504,12 +504,18 @@ def change(db, body):
         return ident
 
     ident = body['id']
-    line = db.execute('SELECT * FROM vowifi_lines WHERE id=? FOR UPDATE', (ident,)).fetchone()
+    line = db.execute('SELECT *,backoff_until>clock_timestamp() AS deferred FROM vowifi_lines '
+                      'WHERE id=? FOR UPDATE', (ident,)).fetchone()
     if not line:
         raise APIError(404, 'VoWiFi line not found.')
     if body['generation'] != line['generation']:
         raise APIError(409, 'The line changed. Refresh the list.')
     sim = line['sim_id']
+    if action in ('register', 'restart'):
+        if line['backoff_deactivated']:
+            raise APIError(409, 'The ePDG deactivated the retry timer. Release the SIM before another attempt.')
+        if line['deferred']:
+            raise APIError(409, 'The ePDG requested a delay. Retry after ' + log_time(line['backoff_until']) + '.')
     state = 'idle'
     snapshot = None
     pending = line['state'] in ('waiting', 'queued')
@@ -547,7 +553,8 @@ def change(db, body):
     elif not sim:
         raise APIError(409, 'Assign a SIM first.')
     elif action == 'release':
-        db.execute('UPDATE vowifi_lines SET equipment_ciphertext=NULL,force_udp=FALSE WHERE id=?', (ident,))
+        db.execute('UPDATE vowifi_lines SET equipment_ciphertext=NULL,force_udp=FALSE,'
+                   'backoff_until=NULL,backoff_deactivated=FALSE WHERE id=?', (ident,))
         sim = None
     elif action == 'register':
         state, snapshot = registration_request(db, sim)

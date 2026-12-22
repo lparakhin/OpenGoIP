@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 96 retains the [ePDG backoff deadline](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) for a VoWiFi assignment. The worker retransmits protected IKE requests, checks peer liveness and uses the MNC length for the current IMSI when EF_AD lacks the fourth octet.
+
 Schema 95 adds [Force UDP for each VoWiFi assignment](VOWIFI_EN.md#choose-the-tunnel-transport). The administrator can copy a reported gateway IMEI or enter an IMEI or IMEISV. A confirmed IMS registration can supply the MSISDN. Current direct USIM reads take priority over older SIM Bank reports for that card. MO SMS can use the assigned SMS centre automatically. See the [verification report](stage_reports/15_RESULT_EN.md#vowifi-line-settings-and-sms-routing).
 
 The [private IMS trace](VOWIFI_EN.md#collect-a-private-ims-trace) records host traffic, inner packets and initial REGISTER requests. A test can request ESP over UDP on one SIM Bank slot. The default source address and port match Step18. Schema 94 is unchanged. The [operator check](stage_reports/15_RESULT_EN.md#ims-capture-and-esp-transport) remains open.
@@ -80,7 +82,7 @@ The [IMS worker](VOWIFI_EN.md#epdg-authentication-mode) uses step18 interoperabi
 
 The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) checks the first error Notify in a protected IKE_AUTH response. The IMS log shows the decision to change profiles. **VoWiFi lines** and **SIM bindings** number current assignments from 1. Registration and log access use the permanent line ID.
 
-VoWiFi supports [automatic recovery](VOWIFI_EN.md#recovery-after-a-tunnel-closes) after the ePDG confirms deletion of an active tunnel between REGISTER transactions. The worker waits 10 seconds and permits one recovery attempt per 15 minutes. A peer rekey keeps the current registration. Live operator acceptance remains open.
+VoWiFi supports [automatic recovery](VOWIFI_EN.md#recovery-after-a-tunnel-closes) after a confirmed tunnel deletion or exhausted liveness checks between REGISTER transactions. The delay is 10 seconds for deletion and 30 or 60 seconds for loss of contact. The worker permits one recovery attempt per 15 minutes. A peer rekey keeps the current registration. Live operator acceptance remains open.
 
 The [IMS worker](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) uses nine step18 profiles for initial IKE_AUTH. The [IMS log](VOWIFI_EN.md#ims-log) identifies each profile and the selected profile after SIP registration. Tests cover the first request, early rejection and folded SIP responses. Live operator acceptance remains open.
 

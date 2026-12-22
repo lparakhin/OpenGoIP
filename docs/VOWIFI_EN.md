@@ -194,11 +194,15 @@ The worker does not repeat interrupted messages, USSD requests, calls or SIM com
 
 ## Recovery after a tunnel closes
 
+The worker starts a liveness check after 60 seconds without fresh, authenticated inbound IKE or tunnel ESP traffic. It sends an empty protected INFORMATIONAL request. If the ePDG does not respond, the worker sends the same bytes and Message ID again. It waits at least 2, 4 and 9 seconds after the three sends. An authenticated packet can defer the next check. Only the matching reply acknowledges the request. Duplicates and NAT keepalives do not confirm liveness.
+
+If the checks time out between REGISTER transactions, **IMS Log** shows **ePDG not responding**. The first loss starts a 30-second wait. A later permitted loss starts a 60-second wait. The worker checks the lease and SIM reservation throughout the delay. It starts a fresh tunnel with the last successful profile. A second loss within 15 minutes stops recovery. Use **Disconnect** to cancel during the wait.
+
 The worker answers an ePDG request to replace the IKE SA or ESP Child SA. A DELETE for the old SA leaves the new one active. The IMS log shows the replacement under **CREATE_CHILD_SA**. A key change does not start SIM authentication or a new SIP registration.
 
 If the ePDG sends a protected DELETE for the active IKE SA or ESP Child SA between REGISTER transactions, the worker sends the response and closes the old connection. For an active registration it waits 10 seconds, then makes one connection attempt with the last successful profile. The worker keeps the line reservation and checks the SIM and lease again. The IMS status changes to **Connecting to the ePDG**. Select **Disconnect** to cancel during the delay.
 
-Check **IMS Log** for the delay, the profile and a new REGISTER result. The worker permits one automatic recovery attempt per 15 minutes on the running line. If the ePDG closes the new tunnel within that interval, the line shows **Failed**. The worker stops and records the reason. It does not cycle through the Auto profiles during recovery.
+Check **IMS Log** for the delay, the profile and a new REGISTER result. Both paths share a limit of one automatic recovery attempt per 15 minutes on the running line. If the new tunnel fails either check within that interval, the line shows **Failed**. The worker stops and records the reason. It does not cycle through the Auto profiles during recovery.
 
 The worker stops this reconnect procedure after a timeout, an authentication error, a certificate error or a SIP rejection. If the ePDG closes the tunnel while a REGISTER request is pending, check the operator session before you select **Register** again.
 
@@ -333,7 +337,7 @@ If SUBSCRIBE returns SIP 403 after REGISTER returns SIP 200, the registration st
 2. Check the ICCID read from EF_ICCID against the assignment. For a SIM Bank or PC/SC card, an exact match lets the worker use the valid IMSI read from EF_IMSI automatically. A different IMSI needs no confirmation. The worker records the observation in the physical card history. The inventory shows the current direct read for the same SIM Bank slot and ICCID. The saved assignment stays unchanged for ownership checks.
 3. Check **IMSI** for that run. **Assignment** shows the saved value. **SIM Bank** shows the last report on the same connection. **Not reported** means that the bank omitted the IMSI. PC/SC has no bank report. **USIM · Selected for IMS** shows the value used for registration. If the bank sent only a matching IMSI, the worker can fill the missing ICCID from the verified EF_ICCID read on that connection. A slot disconnect invalidates the report.
 4. A changed ICCID, an invalid IMSI or a change of slot connection or reader session stops registration. A conflicting bank IMSI without a matching ICCID in the same report still blocks the slot. SoftSIM retains its configured identity checks. Previous IMSIs in the history cannot authorize registration.
-5. If the worker cannot confirm the MNC length, check EF_AD and the subscription data for the current IMSI. A confirmed length for a previous IMSI does not apply. An error before DNS gives no information about the operator's access policy.
+5. If EF_AD has no fourth octet, the worker can use the inventory MNC length or the confirmed subscription length for the same IMSI. If EF_AD gives a different valid length, registration stops before DNS. A confirmed length for a previous IMSI does not apply.
 
 The administrator comparison shows the home operator, country and PLMN for each available IMSI. **Differs from USIM** identifies a different subscriber number even if the two operators are the same. The lookup uses the local catalog. A confirmed USIM prefix applies only to the same IMSI. If multiple prefixes match and the length is unknown, the operator can remain unknown. The reference does not identify a visited network. The TXT file omits all three IMSIs.
 
@@ -382,8 +386,14 @@ Without a saved preference, the native worker uses the Step18 Auto order. The fi
 
 Auto examines the first protected IKE_AUTH response on each new IKE SA. The worker checks integrity and assembles all fragments before it makes a decision.
 
+If an IKE_AUTH response or a fragment is missing, the worker retransmits the same protected request after 2 and 6 seconds from the first send. The 12-second deadline applies to the complete exchange. **Retransmit identical request** in **IMS Log** includes the Message ID. No new SIM authentication is necessary for these retransmissions.
+
+Notify 41041 (BACKOFF_TIMER) stops profile selection even when an error appears first. From schema 96, the line retains the retry deadline through worker and VPS restarts. Check the UTC time in the reason before you select **Register** or **Restart**. The deadline does not start a new registration automatically. A zero value permits a new request immediately. A deactivated timer blocks new attempts for the current SIM assignment until release. An invalid timer stops the run without setting a deadline.
+
+Notify 41101 (DEVICE_IDENTITY) also prevents a profile change. A valid request with EAP continues through the normal identity checks. An accompanying error or a terminal EAP Failure stops the run. For responses without either notification, the following rules apply.
+
 1. If the first error Notify is 7 or 24, Auto selects the next profile. The Notify can contain an SPI or other data. Status notifications do not change the order of errors.
-2. A valid EAP Failure also rejects the profile in the first response or immediately after an EAP Identity exchange before a challenge. This includes a Failure with Notify 9000 or 9001. Notify 41101 alone does not reject a profile. Other error notifications without a terminal Failure stop selection.
+2. A valid EAP Failure also rejects the profile in the first response or immediately after an EAP Identity exchange before a challenge. This includes a Failure with Notify 9000 or 9001. Other error notifications without a terminal Failure stop selection.
 3. If the decrypted response contains no payloads, Auto selects the next profile. A timeout or an incomplete response stops selection.
 
 The worker verifies any supplied responder authentication before a profile change. A certificate error or a failed integrity check stops selection. The worker cannot change profiles once it starts to process an AKA challenge.

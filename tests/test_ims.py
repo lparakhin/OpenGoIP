@@ -53,7 +53,10 @@ def initial_auth_replies():
         ('syntax_first', [ike.notify(7), ike.notify(36)], 'NEXT'),
         ('syntax_second', [ike.notify(36), ike.notify(7)], 'STOP'),
         ('syntax_status', [status, ike.notify(7), status], 'NEXT'),
-        ('syntax_timer', [ike.notify(7), ike.notify(41041)], 'NEXT'),
+        ('syntax_timer', [ike.notify(7), ike.notify(41041)], 'STOP'),
+        ('timer_first', [ike.notify(41041, b'\1\x82'), ike.notify(24)], 'STOP'),
+        ('syntax_identity', [ike.notify(7), device_request()], 'STOP'),
+        ('identity_rejected', [device_request(), ike.notify(24)], 'STOP'),
         ('syntax_challenge', [ike.notify(7), (ike.EAP, challenge(bytes(16)))], 'NEXT'),
         ('auth_failed', [ike.notify(24)], 'NEXT'),
         ('auth_data', [ike.notify(24, b'extra')], 'NEXT'),
@@ -61,7 +64,7 @@ def initial_auth_replies():
         ('failure_9000', [failure, ike.notify(9000)], 'NEXT'),
         ('failure_9001', [ike.notify(9001), failure], 'NEXT'),
         ('failure_status', [status, failure], 'NEXT'),
-        ('failure_device_request', [device_request(), failure], 'NEXT'),
+        ('failure_device_request', [device_request(), failure], 'STOP'),
         ('device_request', [device_request(), identity], 'KEEP'),
         ('reserved_identity', [device_request(3), identity], 'STOP'),
         ('duplicate_identity', [device_request(), device_request(), identity], 'STOP'),
@@ -391,7 +394,7 @@ class NativeTests(unittest.TestCase):
                          {ike.NOTIFY: [ike.notify(41101, identity.notification_data())[1]]})
 
     def test_device_request_cannot_recover_terminal_failure_after_identity(self):
-        for result_id, expected in ((3, ike.ProfileRejected), (8, ProtocolError)):
+        for result_id, expected in ((3, ike.FatalIkeAuth), (8, ProtocolError)):
             network = Network(self, early_auth=False)
             network.device_request, network.identity_round = 1, True
             client = ike.Ike(network, Trace(1), equipment=EquipmentIdentity('123456789012345'))
@@ -1008,6 +1011,22 @@ class NativeTests(unittest.TestCase):
         self.assertIsNone(k.unprotect(1, last, fragments))
         self.assertEqual(k.unprotect(1, fragment(1, parts[:5]), fragments), {36: [b'test'], 37: [bytes(33)]})
 
+        # Lose one fragment and then receive only the missing fragment on retry.
+        # The duplicate must not restart the deadline or discard the first fragment.
+        from goipcore.ims.access import Access
+        from unittest.mock import Mock, call
+        link = Access(PROFILE.host, lambda _: None, Trace(1))
+        link.sock, link.marker = Mock(), ike.EMPTY
+        link.datagram = Mock(side_effect=[ike.EMPTY+last, None, ike.EMPTY+last, None,
+                                          ike.EMPTY+fragment(1, parts[:5])])
+        client = ike.Ike(link, link.trace)
+        client.keys = k
+        with patch('goipcore.ims.access.monotonic', return_value=100):
+            self.assertEqual(client.exchange([]), {36: [b'test'], 37: [bytes(33)]})
+        self.assertEqual(link.datagram.call_args_list, [call(t) for t in (102, 102, 106, 106, 112)])
+        self.assertEqual(link.sock.send.call_args_list, [link.sock.send.call_args]*3)
+        self.assertEqual(client.outgoing, 2)
+
     def test_authenticated_peer_liveness(self):
         from unittest.mock import Mock
         client = ike.Ike(Mock())
@@ -1022,7 +1041,10 @@ class NativeTests(unittest.TestCase):
         client.probe_at = 0
         client.check_peer()
         client.probe_at = 0
-        with self.assertRaisesRegex(ProtocolError, 'liveness'):
+        for _ in range(2):
+            client.check_peer()
+            client.probe_at = 0
+        with self.assertRaisesRegex(ike.PeerLost, 'liveness'):
             client.check_peer()
 
     def test_reg_event_only_confirms_this_contact(self):
@@ -1235,14 +1257,15 @@ class NativeTests(unittest.TestCase):
         link.sock = Mock()
         initial = ike.message(bytes(16), ike.INIT, 8, 0, [ike.notify(16430)])
         answer = ike.message(bytes(16), ike.INIT, 32, 0, [ike.notify(16430)])
-        link.datagram = Mock(side_effect=[None, answer, None])
+        link.datagram = Mock(side_effect=[None, answer, None, None, None])
         self.assertEqual(link.request(initial), answer)
         self.assertEqual(link.sock.send.call_count, 2)
         auth = ike.message(bytes(16), ike.IKE_AUTH, 8, 1, [ike.notify(16430)])
         link.marker = bytes(4)
         with self.assertRaises(NetworkUnavailable):
             link.request(auth)
-        self.assertEqual(link.sock.send.call_count, 3)
+        self.assertEqual(link.sock.send.call_count, 5)
+        self.assertEqual([call.args[0] for call in link.sock.send.call_args_list[2:]], [bytes(4)+auth]*3)
 
     def test_udp_encapsulation_and_destination(self):
         from goipcore.ims.access import Access

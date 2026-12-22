@@ -124,6 +124,7 @@ class Packets:
         self.fragments = {}
         self.previous = None
         self.capture = None
+        self.on_authenticated = None
 
     def next_proxy(self):
         """Keep the live tunnel and its sequence numbers. Discard incomplete replies from the old peer."""
@@ -189,6 +190,9 @@ class Packets:
         if self.previous and int.from_bytes(data[:4]) == self.previous[1].spi:
             inbound = self.previous[1]
         protocol, ip = open_esp(inbound, data, 'Tunnel')
+        # The outer SA has checked integrity and the replay window, including for IP fragments.
+        if self.on_authenticated:
+            self.on_authenticated()
         if self.capture and protocol == 4:
             self.capture.emit('ipv4', ip, direction='rx', spi=inbound.spi,
                               seq=int.from_bytes(data[4:8]), esp_bytes=len(data))

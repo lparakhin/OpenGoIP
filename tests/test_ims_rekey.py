@@ -43,6 +43,54 @@ class PeerRekey(unittest.TestCase):
         self.assertEqual(len(self.sent), count+1)
         return self.sent[-1]
 
+    def test_liveness_waits_increase_and_late_reply_releases_the_window(self):
+        self.client.probe_at = 100
+        with patch.object(ike, 'monotonic') as clock:
+            for now, copies in ((99, 0), (100, 1), (101, 1), (102, 2), (105, 2), (106, 3), (114, 3)):
+                clock.return_value = now
+                self.client.check_peer()
+                self.assertEqual(len(self.sent), copies)
+            self.assertEqual(len(set(self.sent)), 1)
+            mid = ike.header(self.sent[0])[3]
+            self.client.control(self.keys.protect(1, ike.INFO, 32, mid, []))
+            self.assertIsNone(self.client.pending_probe)
+            self.assertEqual(self.client.probe_at, 174)
+            clock.return_value = 174
+            self.client.check_peer()
+            self.assertEqual(ike.header(self.sent[-1])[3], mid+1)
+
+    def test_fresh_authenticated_esp_and_ike_defer_probes_but_replays_do_not(self):
+        self.client.probe_at = 100
+        with patch.object(ike, 'monotonic') as clock:
+            clock.return_value = 99
+            raw = next(self.network.packets.send(b'active', 1, 2))
+            self.tunnel.receive(raw)
+            self.assertEqual(self.client.probe_at, 159)
+            clock.return_value = 130
+            with self.assertRaises(ProtocolError):
+                self.tunnel.receive(raw)
+            corrupt = next(self.network.packets.send(b'corrupt', 1, 2))
+            with self.assertRaises(ProtocolError):
+                self.tunnel.receive(corrupt[:-1]+bytes([corrupt[-1]^1]))
+            self.client.check_peer()
+            self.assertEqual((self.sent, self.client.probe_at), ([], 159))
+            peer = self.keys.protect(1, ike.INFO, 0, 0, [])
+            self.send(peer)
+            clock.return_value = 150
+            self.send(peer)
+            self.assertEqual(self.client.probe_at, 190)
+            clock.return_value = 190
+            self.client.check_peer()
+            pending = self.client.pending_probe
+            clock.return_value = 191
+            self.tunnel.receive(next(self.network.packets.send(b'alive', 1, 2)))
+            clock.return_value = 210
+            self.client.check_peer()
+            self.assertEqual(self.client.pending_probe, pending)
+            self.assertEqual(len(self.sent), 3)
+            self.client.control(self.keys.protect(1, ike.INFO, 32, pending, []))
+            self.assertIsNone(self.client.pending_probe)
+
     def test_child_without_pfs(self):
         self.check_child(None)
 
