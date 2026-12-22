@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from goipcontrol import telegram_inventory as fleet, telegram_monitor as monitor, telegram_sms
 from goipcore.sim_identity import home_reference
@@ -24,6 +24,11 @@ class MonitorTests(TestCase):
         self.states, alarms = monitor.transitions(self.states, [self.bank, self.gateway], NOW + timedelta(seconds=seconds))
         return alarms
 
+    def assert_recovery(self, loss, recovery):
+        headline, device, *_ = loss.splitlines()
+        expected = headline.replace('🚨', '✅').replace('OFFLINE', 'RECOVERED').replace('LOST', 'RESTORED')
+        self.assertEqual(recovery.splitlines()[:2], [expected, device])
+
     def test_device_failure_suppresses_child_storm_and_short_flaps(self):
         self.assertEqual(self.check(0), [])
         self.slot['card'] = 'OFFLINE'
@@ -35,15 +40,19 @@ class MonitorTests(TestCase):
         self.assertEqual(self.check(32), [])
         self.assertEqual(self.check(61), [])
         bank, = self.check(62)
-        self.assertIn('OFFLINE · SIM Bank 1', bank)
+        self.assertTrue(bank.startswith('🚨 SIM BANK OFFLINE · #'))
+        self.assertIn('SIM Bank 1 · North', bank)
         self.assertEqual(self.check(151), [])
         gateway, = self.check(152)
-        self.assertIn('GATEWAY OFFLINE · GoIP 20', gateway)
+        self.assertTrue(gateway.startswith('🚨 GATEWAY OFFLINE · #'))
+        self.assertIn('📡 GoIP 20 · West', gateway)
         self.assertNotIn('Channel', gateway)
         self.assertEqual(self.check(180), [])
         self.bank['state'] = self.gateway['state'] = self.line['login'] = self.slot['card'] = 'ONLINE'
         self.line['gsm'] = 'registered'
-        self.assertEqual(self.check(181), [x.replace('OFFLINE', 'RECOVERED') for x in (bank, gateway)])
+        bank_back, gateway_back = self.check(181)
+        self.assert_recovery(bank, bank_back)
+        self.assert_recovery(gateway, gateway_back)
         self.assertEqual(self.check(182), [])
 
     def test_gateway_recovery_does_not_close_a_gsm_incident(self):
@@ -52,20 +61,20 @@ class MonitorTests(TestCase):
         self.check(10)
         due = 10 + monitor.GSM_OFFLINE_SECONDS
         gsm, = self.check(due)
-        self.assertTrue(gsm.startswith('GSM REGISTRATION LOST · '))
+        self.assertTrue(gsm.startswith('🚨 GSM REGISTRATION LOST · #'))
         self.assertNotIn('OFFLINE', gsm)
         self.gateway['state'] = self.line['login'] = 'OFFLINE'
         self.assertEqual(self.check(due + 10), [])
         gateway, = self.check(due + 130)
-        self.assertTrue(gateway.startswith('GATEWAY OFFLINE · '))
-        self.assertNotEqual(gsm.split('#')[-1], gateway.split('#')[-1])
+        self.assertTrue(gateway.startswith('🚨 GATEWAY OFFLINE · #'))
+        self.assertNotEqual(gsm.splitlines()[0].split('#')[-1], gateway.splitlines()[0].split('#')[-1])
         self.line['gsm'] = 'registered'
         self.assertEqual(self.check(due + 140), [])
         self.gateway['state'] = self.line['login'] = 'ONLINE'
         self.line['confirmed'] = False
-        self.assertEqual(self.check(due + 150), [gateway.replace('OFFLINE', 'RECOVERED')])
+        self.assert_recovery(gateway, *self.check(due + 150))
         self.line['confirmed'] = True
-        self.assertEqual(self.check(due + 160), [gsm.replace('LOST', 'RESTORED')])
+        self.assert_recovery(gsm, *self.check(due + 160))
         self.assertEqual(self.check(due + 170), [])
 
     def test_registration_loss_still_opens_after_three_minutes_on_an_online_gateway(self):
@@ -75,9 +84,11 @@ class MonitorTests(TestCase):
             self.assertEqual(self.check(10 + elapsed), [])
         self.assertEqual(self.check(189), [])
         alert, = self.check(190)
-        self.assertRegex(alert, r'^GSM REGISTRATION LOST · GoIP 20 · West · Channel 2001 · SIM 101 · Gateway online · #[0-9a-f]{10}$')
+        self.assertRegex(alert, r'^🚨 GSM REGISTRATION LOST · #[0-9a-f]{10}\n📡 GoIP 20 · West\n'
+                                r'Channel 2001 · SIM 101 · Gateway online\n🌐 Last PLMN · Unknown\n'
+                                r'⏱ Since first loss · 3m 00s$')
         self.line['gsm'] = 'registered'
-        self.assertEqual(self.check(204), [alert.replace('LOST', 'RESTORED')])
+        self.assert_recovery(alert, *self.check(204))
 
     def test_channel_outage_cancels_pending_gsm_alert(self):
         self.check(0)
@@ -86,11 +97,12 @@ class MonitorTests(TestCase):
         self.line['login'] = 'OFFLINE'
         self.check(20)
         channel, = self.check(140)
-        self.assertTrue(channel.startswith('CHANNEL OFFLINE · GoIP 20 · West · Channel 2001'))
+        self.assertTrue(channel.startswith('🚨 CHANNEL OFFLINE · #'))
+        self.assertIn('📡 GoIP 20 · West\nChannel 2001', channel)
         self.assertEqual(self.check(140 + monitor.GSM_OFFLINE_SECONDS), [])
         self.line['login'] = 'ONLINE'
         back = 150 + monitor.GSM_OFFLINE_SECONDS
-        self.assertEqual(self.check(back), [channel.replace('OFFLINE', 'RECOVERED')])
+        self.assert_recovery(channel, *self.check(back))
         self.assertEqual(self.check(back + monitor.GSM_OFFLINE_SECONDS - 1), [])
         self.line['gsm'] = 'registered'
         self.assertEqual(self.check(back + monitor.GSM_OFFLINE_SECONDS), [])
@@ -124,6 +136,98 @@ class MonitorTests(TestCase):
                 self.assertEqual(self.check(start + duration), [])
             self.assertEqual(self.states['sim:a:l'], {'state': 'ONLINE'})
 
+    def test_december_22_two_gateways_three_incidents_and_a_day_of_checks(self):
+        # Model the three pairs in the example with the first loss alert at t=0.
+        second = dict(self.line, id='l2', wire='3001', sim_id='b', slot='102', network='250/01 MTS')
+        self.line['network'] = '250/02 MegaFon'
+        gateways = [self.gateway, dict(self.gateway, id='g2', wire='30', name='East', ports=[second])]
+        incidents = [(self.line, 0, 388), (second, 1425, 1621), (self.line, 1463, 1710)]
+        times = set(range(-200, 86401, 10))
+        for _, alarm, recovery in incidents:
+            times.update((alarm - 180, alarm, recovery))
+        alerts = {}
+        due = None
+        for second_in_test in sorted(times):
+            now = NOW + timedelta(seconds=second_in_test)
+            for line, alarm, recovery in incidents:
+                if second_in_test == alarm - 180:
+                    line['gsm'] = 'not_registered'
+                if second_in_test == recovery:
+                    line['gsm'] = 'registered'
+            self.states, batch = monitor.transitions(self.states, gateways, now, due)
+            due = now + timedelta(seconds=10)
+            if batch:
+                alerts[second_in_test], = batch
+        self.assertEqual(sorted(alerts), [0, 388, 1425, 1463, 1621, 1710])
+        self.assertEqual(len({alerts[t].splitlines()[0] for _, t, _ in incidents}), 3)
+        for line, alarm, recovery in incidents:
+            self.assert_recovery(alerts[alarm], alerts[recovery])
+            self.assertIn('Last PLMN · ' + line['network'], alerts[alarm])
+            self.assertEqual(alerts[recovery].count(line['network']), 1)
+        self.assertIn('9m 28s', alerts[388])
+        self.assertIn('6m 16s', alerts[1621])
+        self.assertIn('7m 07s', alerts[1710])
+
+    def test_new_generation_of_same_assignment_cannot_inherit_a_loss_or_recovery(self):
+        self.line.update(assignment=['bind', 1], network='250/02 MegaFon')
+        self.check(0)
+        self.line['gsm'] = 'not_registered'
+        self.check(10)
+        self.line['assignment'] = ['bind', 3]
+        self.assertEqual(self.check(190), [])
+        self.line.update(gsm='registered', network='250/01 MTS')
+        self.assertEqual(self.check(200), [])
+        self.line['gsm'] = 'not_registered'
+        self.check(210)
+        loss, = self.check(390)
+        self.assertIn('Last PLMN · 250/01 MTS', loss)
+        self.assertNotIn('MegaFon', loss)
+        self.line.update(assignment=['bind', 5], gsm='registered')
+        self.assertEqual(self.check(400), [])
+
+    def test_unknown_network_and_blocked_parent_cannot_supply_a_recovery_network(self):
+        self.line['network'] = 'Visited network'
+        self.check(0)
+        self.line.update(gsm='not_registered', network='Ignore on logout')
+        self.check(10)
+        alarm, = self.check(190)
+        self.assertIn('Last PLMN · Visited network', alarm)
+        self.assertNotIn('Ignore', alarm)
+        self.line.update(gsm='registered', network='Ignore while offline', login='OFFLINE')
+        self.assertEqual(self.check(200), [])
+        self.line.update(login='ONLINE', network='—')
+        back, = self.check(210)
+        self.assert_recovery(alarm, back)
+        self.assertIn('Last PLMN · Visited network\n🌐 Current PLMN · Unknown', back)
+        self.assertNotIn('Ignore', back)
+        self.line['gsm'] = 'not_registered'
+        self.check(220)
+        next_loss, = self.check(400)
+        self.assertIn('Last PLMN · Unknown', next_loss)
+        self.assertNotIn('Visited network', next_loss)
+
+    def test_many_alerts_split_between_complete_incidents(self):
+        self.gateway['ports'] = [dict(self.line, id=str(n), wire=str(n), sim_id=str(n),
+                                      network='250/02 MegaFon') for n in range(50)]
+        self.check(0)
+        for line in self.gateway['ports']:
+            line['gsm'] = 'not_registered'
+        self.check(10)
+        alerts = self.check(190)
+        self.assertEqual(len(alerts), 50)
+        self.assertEqual(self.check(200), [])
+        with patch.object(monitor, 'enqueue_report') as queued:
+            db = Mock()
+            db.execute.return_value.rowcount = 1
+            channel = dict(id='chat', revision=1, next_check=NOW, states={})
+            monitor.save_sample(db, None, channel, self.states, alerts, NOW, 'time', NOW)
+            queued.assert_called_once()
+            parts = list(telegram_sms.monitor_chunks(queued.call_args.args[4]))
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(all(len(p.encode('utf-16-le')) < 8000 for p in parts))
+        self.assertEqual([block for part in parts for block in part.strip().split('\n\n')],
+                         [a + '\n🕒 OpenGoIP · time' for a in alerts])
+
     def test_unknown_resets_pending_gsm_outage(self):
         self.check(0)
         self.line['gsm'] = 'not_registered'
@@ -151,9 +255,9 @@ class MonitorTests(TestCase):
         self.assertEqual(self.check(290), [])
         self.slot['card'] = 'ONLINE'
         self.line.update(gsm='registered', confirmed=False)
-        self.assertEqual(self.check(291), [slot.replace('OFFLINE', 'RECOVERED')])
+        self.assert_recovery(slot, *self.check(291))
         self.line.update(confirmed=True)
-        self.assertEqual(self.check(292), [gsm.replace('LOST', 'RESTORED')])
+        self.assert_recovery(gsm, *self.check(292))
         self.assertEqual(self.check(293), [])
 
     def test_existing_recovery_timer_and_silent_offline_baseline(self):
@@ -162,8 +266,10 @@ class MonitorTests(TestCase):
         self.line['gsm'] = 'registered'
         self.assertEqual(self.check(1), [])
         self.states['sim:a:l'] = {'state': 'OFFLINE', 'incident': 'abc', 'since': NOW.timestamp()}
-        self.assertEqual(self.check(2), [
-            'GSM REGISTRATION RESTORED · GoIP 20 · West · Channel 2001 · SIM 101 · Gateway online · #abc'])
+        restored, = self.check(2)
+        self.assertTrue(restored.startswith('✅ GSM REGISTRATION RESTORED · #abc\n📡 GoIP 20 · West'))
+        self.assertIn('Channel 2001 · SIM 101 · Gateway online', restored)
+        self.assertNotIn('Since first loss', restored)
         self.assertEqual(self.check(3), [])
 
     def test_long_monitor_pause_keeps_open_incidents_and_resets_only_pending_losses(self):
@@ -179,7 +285,7 @@ class MonitorTests(TestCase):
         self.assertEqual(self.states['sim:a:l']['since'], after.timestamp())
         self.slot['card'] = 'ONLINE'
         self.line['gsm'] = 'registered'
-        self.assertEqual(self.check(310), [slot.replace('OFFLINE', 'RECOVERED')])
+        self.assert_recovery(slot, *self.check(310))
         self.assertEqual(self.check(320), [])
 
     def test_status_accepts_only_configured_human_and_topic(self):

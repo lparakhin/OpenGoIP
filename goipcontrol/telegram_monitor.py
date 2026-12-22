@@ -1,5 +1,6 @@
 """Read-only Bot API requests and availability transitions for opted-in Telegram chats."""
 
+from dataclasses import dataclass
 from datetime import timedelta
 import json
 import logging
@@ -21,7 +22,8 @@ BANK_OFFLINE_SECONDS = 30
 GATEWAY_ALERTS = ('GATEWAY OFFLINE', 'GATEWAY RECOVERED')
 CHANNEL_ALERTS = ('CHANNEL OFFLINE', 'CHANNEL RECOVERED')
 GSM_ALERTS = ('GSM REGISTRATION LOST', 'GSM REGISTRATION RESTORED')
-BANK_ALERTS = ('OFFLINE', 'RECOVERED')
+BANK_ALERTS = ('SIM BANK OFFLINE', 'SIM BANK RECOVERED')
+SLOT_ALERTS = ('SIM SLOT OFFLINE', 'SIM SLOT RECOVERED')
 COMMAND = re.compile(r'/(status|monitor|slot|line|help|start)(?:@([A-Za-z0-9_]{5,32}))?(?: (all|[A-Za-z0-9_.:-]{1,80}))?')
 HELP = ('OpenGoIP · Read-only monitor\n/status — SIM banks and GoIP gateways\n'
         '/status all — all slots and lines\n/slot ID — one SIM slot\n/line ID — one GoIP channel')
@@ -40,26 +42,67 @@ def enqueue_report(db, settings, channel, kind, text, now, source):
         db.execute('UPDATE integration_deliveries SET expires_at=? WHERE id=?', (now + life, delivery['id']))
 
 
+@dataclass(frozen=True)
+class Observation:
+    key: str
+    parent: str | None
+    label: str
+    state: str
+    delay: int
+    titles: tuple[str, str]
+    assignment: list | None = None
+    network: str | None = None
+    registration_since: str | None = None
+
+
 def observations(devices):
     for d in devices:
         gateway = d['kind'] == 'gateway'
         kind = 'GoIP' if gateway else 'SIM Bank'
         delay = GOIP_OFFLINE_SECONDS if gateway else BANK_OFFLINE_SECONDS
         parent = 'device:' + d['id']
-        name = f"{kind} {d['wire']} · {fleet.field(d['name'])}"
-        yield parent, None, name, d['state'], delay, GATEWAY_ALERTS if gateway else BANK_ALERTS
+        icon = '📡' if gateway else '🗄️'
+        name = f"{icon} {kind} {d['wire']} · {fleet.field(d['name'])}"
+        yield Observation(parent, None, name, d['state'], delay, GATEWAY_ALERTS if gateway else BANK_ALERTS)
         for port in d['ports']:
             if 'card' in port:
-                yield 'slot:' + port['id'], parent, name + ' · SIM Slot ' + port['wire'], port['card'], delay, BANK_ALERTS
+                yield Observation('slot:' + port['id'], parent, name + '\nSIM Slot ' + port['wire'],
+                                  port['card'], delay, SLOT_ALERTS)
                 continue
-            label = name + ' · Channel ' + fleet.field(port['wire'])
-            yield 'line:' + port['id'], parent, label, port['login'], delay, CHANNEL_ALERTS
+            label = name + '\nChannel ' + fleet.field(port['wire'])
+            yield Observation('line:' + port['id'], parent, label, port['login'], delay, CHANNEL_ALERTS)
             if port['sim_id']:
                 state = 'ONLINE' if port['confirmed'] and port['gsm'] == 'registered' else (
                     'OFFLINE' if port['confirmed'] and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
-                yield ('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
-                       label + ' · SIM ' + fleet.field(port['slot']) + ' · Gateway online',
-                       state, GSM_OFFLINE_SECONDS, GSM_ALERTS)
+                since = port.get('registration_since')
+                network = port.get('network')
+                yield Observation('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
+                                  label + ' · SIM ' + fleet.field(port['slot']) + ' · Gateway online',
+                                  state, GSM_OFFLINE_SECONDS, GSM_ALERTS, port.get('assignment'),
+                                  network if state == 'ONLINE' and network != '—' else None,
+                                  since.isoformat() if since else None)
+
+
+def alert_text(sample, incident, stamp):
+    recovery = sample.state == 'ONLINE'
+    icon = '✅' if recovery else '🚨'
+    title = sample.titles[1] if recovery else sample.titles[0]
+    lines = [f"{icon} {title} · #{incident['incident']}", sample.label]
+    if sample.titles == GSM_ALERTS:
+        previous = incident.get('network')
+        if recovery and previous and previous == sample.network:
+            lines.append(f'🌐 PLMN · {previous}')
+        else:
+            lines.append(f"🌐 Last PLMN · {previous or 'Unknown'}")
+            if recovery:
+                lines.append(f"🌐 Current PLMN · {sample.network or 'Unknown'}")
+    # Older open incidents have an ID but no reliable first-loss timestamp.
+    if 'started' in incident:
+        minutes, seconds = divmod(max(0, int(stamp - incident['started'])), 60)
+        hours, minutes = divmod(minutes, 60)
+        duration = f'{hours}h ' if hours else ''
+        lines.append(f'⏱ Since first loss · {duration}{minutes}m {seconds:02d}s')
+    return '\n'.join(lines)
 
 
 def transitions(previous, devices, now, next_check=None):
@@ -69,8 +112,15 @@ def transitions(previous, devices, now, next_check=None):
     # but restart pending timers if more than three check intervals passed.
     missed = next_check is not None and now - next_check > timedelta(seconds=2 * CHECK_SECONDS)
     states, blocked, alerts = {}, set(), []
-    for key, parent, label, current, delay, (loss, recovery) in observations(devices):
+    for sample in observations(devices):
+        key, parent, current = sample.key, sample.parent, sample.state
         before = previous.get(key)
+        # A release and a new assignment of the same SIM can occur between polls.
+        if before and 'assignment' in before and before['assignment'] != sample.assignment:
+            before = None
+        item = {'state': current}
+        if sample.assignment is not None:
+            item['assignment'] = sample.assignment
         if current == 'DISABLED':
             blocked.add(key)
             continue
@@ -78,23 +128,32 @@ def transitions(previous, devices, now, next_check=None):
             blocked.add(key)
         if parent in blocked or current == 'UNKNOWN':
             if before:
-                states[key] = {k: v for k, v in before.items() if k != 'since'}
+                states[key] = {k: v for k, v in before.items() if k not in ('since', 'registration_since')}
             continue
-        if not before or before['state'] == current:
-            states[key] = {'state': current}
+        if current == 'ONLINE':
+            if sample.network:
+                item['network'] = sample.network
+            states[key] = item
             if before and before.get('incident'):
-                states[key]['incident'] = before['incident']
+                alerts.append(alert_text(sample, before, stamp))
             continue
-        since = stamp if missed else before.get('since', stamp)
-        if current == 'OFFLINE' and stamp - since < delay:
-            states[key] = {**before, 'since': since}
+        if not before or before['state'] == 'OFFLINE':
+            states[key] = {**(before or {}), **item}
             continue
-        item = states[key] = {'state': current}
-        if current == 'OFFLINE':
-            incident = item['incident'] = uid()[:10]
-            alerts.append(f'{loss} · {label} · #{incident}')
-        elif before.get('incident'):
-            alerts.append(f"{recovery} · {label} · #{before['incident']}")
+        # A fresh LOGOUT after a short LOGIN must start a new timer even if the
+        # monitor saw only the two LOGOUT reports. Never reopen an active incident.
+        changed = before.get('registration_since') != sample.registration_since
+        since = stamp if missed or changed else before.get('since', stamp)
+        if before.get('network'):
+            item['network'] = before['network']
+        states[key] = item
+        if stamp - since < sample.delay:
+            item.update(state='ONLINE', since=since)
+            if sample.registration_since:
+                item['registration_since'] = sample.registration_since
+            continue
+        item.update(incident=uid()[:10], started=since)
+        alerts.append(alert_text(sample, item, stamp))
     return states, alerts
 
 
@@ -109,7 +168,7 @@ def save_sample(db, settings, channel, states, alerts, now, stamp, next_check):
          network_store.encoded(channel['states'])),
     )
     if changed.rowcount and alerts:
-        text = 'OpenGoIP · ' + stamp + '\n' + '\n'.join(alerts)
+        text = '\n\n'.join(f'{alert}\n🕒 OpenGoIP · {stamp}' for alert in alerts)
         enqueue_report(db, settings, channel, 'availability', text, now, uid())
 
 
@@ -162,7 +221,7 @@ def check_availability(settings, now=None):
             ).fetchall()
             if not channels:
                 return
-            devices = fleet.inventory(db, now, details=False)
+            devices = fleet.inventory(db, now, view='monitor')
             stamp = fleet.stamp(db, now)
         for channel in channels:
             states, alerts = transitions(channel['states'], devices, now, channel['next_check'])

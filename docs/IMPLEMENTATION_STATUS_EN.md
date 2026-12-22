@@ -1,5 +1,7 @@
 # Development stage status
 
+[Telegram availability alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show the elapsed time and the serving PLMN for GSM incidents. The monitor checks the assignment generation and registration start time before it opens a GSM incident. This change uses schema 97. See the [monitor tests](stage_reports/15_RESULT_EN.md#telegram-availability-and-serving-network).
+
 Schema 97 adds [modem write auditing and SMS priority](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) and [ordered Telegram forwarding](INTEGRATIONS_EN.md#forward-all-incoming-sms-to-telegram). A [short gap between authenticated reports](NETWORK_ROAMING_EN.md) no longer schedules a new registration check by itself. See the [firmware evidence and tests](stage_reports/15_RESULT_EN.md#modem-writes-registration-gaps-and-telegram-order).
 
 Schema 96 retains the [ePDG backoff deadline](VOWIFI_EN.md#automatic-selection-of-the-initial-ims-profile) for a VoWiFi assignment. The worker retransmits protected IKE requests, checks peer liveness and uses the MNC length for the current IMSI when EF_AD lacks the fourth octet.

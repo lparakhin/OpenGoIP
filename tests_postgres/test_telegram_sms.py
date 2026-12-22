@@ -801,9 +801,9 @@ class ForwardingTests(PostgresCase):
         self.assertEqual(details['telegram_error'], 'update_conflict')
         self.assertFalse(self.worker.tick())
 
-    def report_gsm(self, seq, status, imsi='250010123456789'):
+    def report_gsm(self, seq, status, imsi='250010123456789', operator='25002'):
         packet = (f'req:{seq};id:line1;pass:fixture-sms-key;imsi:{imsi};'
-                  f'gsm_status:{status};signal:17;pro:25002;').encode()
+                  f'gsm_status:{status};signal:17;pro:{operator};').encode()
         self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
                                                          packet, '127.0.0.1', 1234))
 
@@ -816,7 +816,8 @@ class ForwardingTests(PostgresCase):
             baseline = offline_at - timedelta(seconds=12)
             db.execute('UPDATE telegram_monitors SET next_check=?', (baseline,))
         telegram_monitor.check_availability(self.settings, baseline)
-        self.report_gsm(13, 'LOGOUT')
+        # A logout can include a different or empty operator. Only the previous LOGIN is evidence.
+        self.report_gsm(13, 'LOGOUT', operator='25099')
         for elapsed in range(0, seconds - 4, 10):
             telegram_monitor.check_availability(self.settings, offline_at + timedelta(seconds=elapsed))
         self.assertFalse(self.worker.tick())
@@ -833,7 +834,11 @@ class ForwardingTests(PostgresCase):
         with Connection(self.settings) as db:
             self.assertIsNone(db.execute("SELECT 1 FROM integration_events WHERE event_type='telegram.availability'").fetchone())
             states = db.execute('SELECT states FROM telegram_monitors').fetchone()['states']
-            self.assertEqual([v for k, v in states.items() if k.startswith('sim:')], [{'state': 'ONLINE'}])
+            state, = [v for k, v in states.items() if k.startswith('sim:')]
+            self.assertEqual(state['state'], 'ONLINE')
+            self.assertEqual(state['network'], '250/02 MegaFon')
+            self.assertNotIn('since', state)
+            self.assertNotIn('incident', state)
 
     def test_monitor_downtime_does_not_count_as_continuous_loss(self):
         now = self.pending_gsm_outage(44)
@@ -846,22 +851,77 @@ class ForwardingTests(PostgresCase):
                        (json.dumps(row['states']),))
             telegram_monitor.check_availability(self.settings, now)
             state = db.execute('SELECT states FROM telegram_monitors').fetchone()['states'][key]
-            self.assertEqual(state, {'state': 'ONLINE', 'since': now.timestamp()})
+            self.assertEqual(state['state'], 'ONLINE')
+            self.assertEqual(state['since'], now.timestamp())
+            self.assertEqual(state['network'], '250/02 MegaFon')
         self.assertFalse(self.worker.tick())
+
+    def test_registration_between_checks_restarts_only_the_pending_gsm_timer(self):
+        now = self.pending_gsm_outage(174)
+        def sample(seconds):
+            at = now + timedelta(seconds=seconds)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_credentials SET last_seen=? WHERE protocol='sms' AND line=1", (at,))
+                db.execute("UPDATE gateway_sim_observations SET observed_at=?", (at,))
+            telegram_monitor.check_availability(self.settings, at)
+
+        # Both packets arrive between checks. The latest status is again LOGOUT.
+        self.report_gsm(14, 'LOGIN')
+        self.report_gsm(15, 'LOGOUT', operator='')
+        for seconds in range(6, 186, 10):
+            sample(seconds)
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=185)))
+        sample(186)
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=186)))
+        self.assertIn('🌐 Last PLMN · 250/02 MegaFon', json.loads(self.bot.call_args.args[2])['text'])
+        self.report_gsm(16, 'LOGOUT', operator='25099')
+        for seconds in range(196, 406, 10):
+            sample(seconds)
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=406)))
+        self.report_gsm(17, 'LOGIN', operator='New network')
+        sample(406)
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=406)))
+        self.assertIn('🌐 Current PLMN · New network', json.loads(self.bot.call_args.args[2])['text'])
+        self.assertEqual(self.bot.call_count, 2)
+
+    def test_overlapping_checks_can_publish_only_one_loss_and_one_recovery(self):
+        now = self.pending_gsm_outage(184)
+        original = telegram_monitor.transitions
+        # Let a second worker commit the same sample before the first one writes.
+        def finish_other_check(*args):
+            with patch.object(telegram_monitor, 'transitions', original):
+                telegram_monitor.check_availability(self.settings, args[2])
+            return original(*args)
+        with patch.object(telegram_monitor, 'transitions', side_effect=finish_other_check):
+            telegram_monitor.check_availability(self.settings, now)
+            self.report_gsm(14, 'LOGIN')
+            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=10))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=10)))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=11)))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=12)))
+        lost, back = [json.loads(c.args[2])['text'].splitlines()[0] for c in self.bot.call_args_list]
+        self.assertTrue(lost.startswith('🚨 GSM REGISTRATION LOST · #'))
+        self.assertEqual(back, lost.replace('🚨', '✅').replace('LOST', 'RESTORED'))
 
     def open_gsm_incident(self):
         now = self.pending_gsm_outage(telegram_monitor.GSM_OFFLINE_SECONDS + 4)
         telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
         self.assertTrue(self.worker.tick())
-        offline = json.loads(self.bot.call_args.args[2])['text'].splitlines()[1]
-        self.assertTrue(offline.startswith('GSM REGISTRATION LOST · GoIP'))
+        offline = json.loads(self.bot.call_args.args[2])['text']
+        self.assertRegex(offline, r'^🚨 GSM REGISTRATION LOST · #[0-9a-f]{10}\n📡 GoIP ')
         self.assertIn('Channel line1 · SIM Bench · Gateway online', offline)
+        self.assertIn('🌐 Last PLMN · 250/02 MegaFon', offline)
+        self.assertNotIn('250/99', offline)
+        self.assertNotIn('250/01', offline)
+        self.assertIn('⏱ Since first loss · 3m 00s', offline)
+        self.assertIn('🕒 OpenGoIP · ', offline)
+        self.assertIn('(GMT ', offline)
         self.bot.reset_mock()
-        return now, offline.replace('REGISTRATION LOST', 'REGISTRATION RESTORED')
+        return now, '✅ GSM REGISTRATION RESTORED · #' + offline.splitlines()[0].split('#')[1]
 
     def test_confirmed_gsm_recovery_precedes_sms_and_invalidates_concurrent_sample(self):
         now, recovery = self.open_gsm_incident()
-        self.report_gsm(14, 'LOGIN')
+        self.report_gsm(14, 'LOGIN', operator='25001')
         original = telegram_monitor.transitions
         def receive_during_sample(*args):
             sample = original(*args)
@@ -879,7 +939,9 @@ class ForwardingTests(PostgresCase):
             self.assertEqual(rows[0]['next_at'], rows[1]['next_at'])
         self.bot.assert_not_called()
         self.assertTrue(self.next_poll())
-        self.assertIn(recovery, json.loads(self.bot.call_args.args[2])['text'])
+        restored = json.loads(self.bot.call_args.args[2])['text']
+        self.assertIn(recovery, restored)
+        self.assertIn('🌐 Last PLMN · 250/02 MegaFon\n🌐 Current PLMN · 250/01 MTS', restored)
         self.assertTrue(self.next_poll())
         text = json.loads(self.bot.call_args.args[2])['text']
         self.assertTrue(text.startswith('MT SMS') and text.endswith('Welcome'))
@@ -945,8 +1007,9 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.worker.tick(now + timedelta(seconds=12)))
         self.assertFalse(self.worker.tick(now + timedelta(seconds=13)))
         first, other_chat, retry, sms = [json.loads(c.args[2]) for c in self.bot.call_args_list]
-        self.assertIn('CHANNEL RECOVERED · GoIP', first['text'])
-        self.assertIn('Channel line1 · #first', first['text'])
+        self.assertTrue(first['text'].startswith('✅ CHANNEL RECOVERED · #first\n📡 GoIP'))
+        self.assertIn('\nChannel line1\n', first['text'])
+        self.assertNotIn('#second', first['text'])
         self.assertEqual(first, retry)
         self.assertEqual(str(other_chat['chat_id']), '456')
         self.assertIn('Incoming SMS', other_chat['text'])
@@ -961,8 +1024,8 @@ class ForwardingTests(PostgresCase):
         for seconds in range(0, 191, 10):
             telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
         self.assertTrue(self.worker.tick(now + timedelta(seconds=190)))
-        _, outage = json.loads(self.bot.call_args.args[2])['text'].splitlines()
-        self.assertTrue(outage.startswith('GATEWAY OFFLINE · GoIP '))
+        outage = json.loads(self.bot.call_args.args[2])['text']
+        self.assertRegex(outage, r'^🚨 GATEWAY OFFLINE · #[0-9a-f]{10}\n📡 GoIP ')
         self.assertNotIn('GSM', outage)
         self.assertFalse(self.worker.tick(now + timedelta(seconds=190)))
         self.report_gsm(13, 'LOGOUT')
@@ -977,8 +1040,10 @@ class ForwardingTests(PostgresCase):
         self.assertIn('GSM registration: NOT REGISTERED', detail)
         telegram_monitor.check_availability(self.settings, back)
         self.assertTrue(self.worker.tick(back))
-        _, recovery = json.loads(self.bot.call_args.args[2])['text'].splitlines()
-        self.assertEqual(recovery, outage.replace('OFFLINE', 'RECOVERED'))
+        recovery = json.loads(self.bot.call_args.args[2])['text']
+        self.assertEqual(recovery.splitlines()[:2],
+                         outage.replace('🚨', '✅').replace('OFFLINE', 'RECOVERED').splitlines()[:2])
+        self.assertNotIn('GSM', recovery)
         self.assertFalse(self.worker.tick(back))
 
     def test_debounced_alert_and_recovery(self):
@@ -1063,7 +1128,9 @@ class ForwardingTests(PostgresCase):
         for seconds in (11, 21, 31, 42):
             telegram_monitor.check_availability(self.settings, now + timedelta(seconds=seconds))
         self.assertTrue(self.worker.tick(now + timedelta(seconds=43)))
-        self.assertIn('OFFLINE · SIM Bank 1 · SMB Test · SIM Slot 101', json.loads(self.bot.call_args.args[2])['text'])
+        text = json.loads(self.bot.call_args.args[2])['text']
+        self.assertTrue(text.startswith('🚨 SIM SLOT OFFLINE · #'))
+        self.assertIn('SIM Bank 1 · SMB Test\nSIM Slot 101', text)
 
     def test_local_card_details_and_unverified_peer(self):
         self.create(detailed_sms=True, confirm_monitor=True)

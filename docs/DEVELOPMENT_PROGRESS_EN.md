@@ -1,5 +1,11 @@
 # Development progress
 
+## Telegram availability and serving network
+
+ALERT-01 to ALERT-03, TG-01, FWD-01 and LANG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) separates successive registration losses and SIM assignments. [Availability alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show the affected service, elapsed time and incident ID. GSM alerts identify the serving network before the loss and after recovery when available.
+
+`python3 tools/check_dev.py` passed 411 offline tests and 60 reference checks. The PostgreSQL suites passed 100 tests. See [test commands and pending live checks](stage_reports/15_RESULT_EN.md#telegram-availability-and-serving-network).
+
 ## Modem writes, registration gaps and Telegram order
 
 R3-2 to R3-5 cover ATREF-002, ATREF-004, ROAM-03, FWD-01, TG-01 and SEC-04. [Schema 97](../goipcontrol/migrations/097_radio_and_telegram.sql) tracks modem writes until confirmation and saves the next Telegram send time. [Automatic PDP](../goipcontrol/pdp_defaults.py) yields to queued SMS during initial reads. [Registration continuity](../goipcontrol/gateway_sim.py) has a separate time limit from report freshness.

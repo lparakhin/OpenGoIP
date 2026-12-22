@@ -115,6 +115,10 @@ def availability(seen, live):
     return 'ONLINE' if live else 'OFFLINE' if seen else 'UNKNOWN'
 
 
+def assignment(report):
+    return [report['binding_id'], report['generation']]
+
+
 def receiving_gateway(db, line_id, report, sim_id, now):
     """Project one online path from a fresh SMS login and its verified SIM report."""
     row = db.execute(
@@ -135,12 +139,16 @@ def receiving_gateway(db, line_id, report, sim_id, now):
         slot = report['bank_sim_wire_id'] or f"{row['bank_base'] or row['bank_id']}-{row['slot_ordinal']}"
     port = dict(id=line_id, wire=report['gateway_sim_wire_id'] or row['wire_id'], login='ONLINE',
                 sim_id=sim_id, confirmed=bool(sim_id), gsm=report['line_gsm_state'], slot=slot)
+    if sim_id:
+        port.update(assignment=assignment(report), network=serving(report, radio(db, [line_id], now)[line_id]))
     return dict(id=row['id'], name=row['name'], wire=row['base'] or row['id'],
                 kind='gateway', state='ONLINE', ports=[port])
 
 
-def inventory(db, now, *, details=True):
+def inventory(db, now, *, view='details'):
     """Use inventory IDs, native Remote SIM connections and authenticated SMS reports."""
+    details = view == 'details'
+    monitor = view == 'monitor'
     devices = {}
     for d in db.execute(
         "SELECT d.id,d.name,d.kind,d.capacity,COALESCE(NULLIF(i.model,''),d.model) AS model,"
@@ -155,9 +163,11 @@ def inventory(db, now, *, details=True):
     lines = db.execute(
         "SELECT l.id,l.device_id,l.ordinal,COALESCE(g.wire_id::text,c.wire_id,l.wire_id) AS wire,"
         'c.last_seen AS sms_seen,g.last_seen AS sim_seen,g.transport,g.line_session_id IS NOT NULL AS connected,'
+        'o.registration_since,'
         'CASE WHEN m.generation IN (c.generation,g.generation) THEN m.imei END AS imei,'
         's.imsi,s.iccid,s.slot_id,s.id AS sim_id,s.label,p.mnc_length,src.kind AS source '
         'FROM lines l LEFT JOIN remote_sim_credentials g ON g.device_id=l.device_id AND g.ordinal=l.ordinal AND g.role=2 '
+        'LEFT JOIN gateway_sim_observations o ON o.line_id=l.id '
         "LEFT JOIN gateway_credentials c ON c.device_id=l.device_id AND c.line=l.ordinal AND c.protocol='sms' "
         'LEFT JOIN line_modem_reports m ON m.line_id=l.id '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state='bound' "
@@ -167,7 +177,12 @@ def inventory(db, now, *, details=True):
     ).fetchall()
     ids = [line['id'] for line in lines]
     reports = gateway_sim.binding_reports(db, ids, include_local_card=True)
-    snapshots = radio(db, ids, now) if ids and details else {}
+    # Resolve visited networks in one batch while the assigned SIM is still registered.
+    radio_ids = ids if details else [
+        key for key, r in reports.items() if monitor and r['observed_state'] == 'bound' and r['gateway_report_fresh']
+        and r['line_gsm_state'] == 'registered'
+    ]
+    snapshots = radio(db, radio_ids, now) if radio_ids else {}
     bindings = {}
     for line in lines:
         device = devices[line['device_id']]
@@ -179,15 +194,17 @@ def inventory(db, now, *, details=True):
         line['cell'] = report['line_cell_info']
         line['signal'] = report['line_rssi']
         line['confirmed'] = report['observed_state'] == 'bound' and report['gateway_report_fresh']
+        line['assignment'] = assignment(report)
         if not report['binding_id'] or line['confirmed']:
             line['imsi'] = line['imsi'] or report['gateway_imsi']
             line['iccid'] = line['iccid'] or report['gateway_iccid']
         else:
             line['imsi'] = line['iccid'] = None
         line['slot'] = 'SoftSIM' if line['source'] == 'software_sim' else line['label']
-        if details:
-            snapshot = snapshots[line['id']]
+        snapshot = snapshots.get(line['id'])
+        if snapshot:
             line['network'] = serving(report, snapshot)
+        if details:
             subscription = snapshot['subscription'] if snapshot['sim_id'] == line['sim_id'] else {}
             if subscription.get('home_plmn'):
                 line['home'] = network(subscription['home_plmn'], subscription['home_operator'])
@@ -210,10 +227,10 @@ def inventory(db, now, *, details=True):
         'LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation '
         'LEFT JOIN current_slot_reports o ON o.slot_id=sl.id ORDER BY sl.ordinal'
     ).fetchall()
-    histories = physical_sim.histories(db, [port['sim_id'] for port in lines + slots if port['sim_id']])
+    histories = {} if monitor else physical_sim.histories(db, [port['sim_id'] for port in lines + slots if port['sim_id']])
     ids = [s['sim_id'] for s in slots if s['sim_id'] and s['iccid']]
-    reads = physical_sim.bank_usim_reads(db, ids)
-    numbers = active_numbers(db, ids)
+    reads = {} if monitor else physical_sim.bank_usim_reads(db, ids)
+    numbers = {} if monitor else active_numbers(db, ids)
     for line in lines:
         if line['confirmed']:
             line.update(histories.get(line['sim_id'], {}))
@@ -309,7 +326,7 @@ def port_summary(lookup, port):
 def status(db, now, command):
     action, _, target = command.partition(' ')
     summary = action in ('status', 'monitor') and not target
-    devices = inventory(db, now, details=not summary)
+    devices = inventory(db, now, view='summary' if summary else 'details')
     blocks = ['OpenGoIP · ' + stamp(db, now)]
     for kind, heading, name, lookup in (('simbank', 'SIM Bank', 'Bank', 'slot'), ('gateway', 'GoIP', 'GoIP', 'line')):
         group = [d for d in devices if d['kind'] == kind]
