@@ -222,13 +222,7 @@ Find **NAT detection** after **Derived the IKE session keys**. **Local address u
 
 The worker always requests UDP encapsulation on port 4500. Without this request, an ePDG that detects no NAT can send ESP directly as IP protocol 50. The worker uses a UDP socket and cannot receive these packets.
 
-If the SIP summary still shows `0 ESP packets`, capture the traffic on the server. Replace the example address with the selected ePDG address.
-
-```bash
-tcpdump -ni any -w /root/ims-epdg.pcap 'host 192.0.2.10'
-```
-
-Do not filter by UDP port. Packets from the ePDG with IP protocol 50 show that it does not use UDP encapsulation. If the capture has no reply after REGISTER, the operator network did not return tunnel traffic to the server.
+If the SIP summary still shows `0 ESP packets`, [collect a private IMS trace](#collect-a-private-ims-trace) and check `all.pcap` for packets from the ePDG. IP protocol 50 shows that the ePDG does not use UDP encapsulation. If the trace has no reply after REGISTER, no tunnel traffic returned to the server.
 
 If IKE_SA_INIT times out on UDP port 500, check the result for each socket in **IMS Log** or the TXT file.
 
@@ -274,6 +268,29 @@ After `Verified final authentication`, check the selected P-CSCF and the number 
 If Timer F expires before a final response to the first REGISTER, the worker tries the next eligible P-CSCF in the same tunnel. Each address gets one initial transaction with a 32-second deadline. A new proxy gets a new Call-ID and starts at CSeq 1. The worker ignores late replies from the previous address. A rejection, an authentication error or a timeout after the challenge cannot start this procedure.
 
 If all addresses time out, check the operator session. Zero received ESP packets means that no ESP packet reached the SIP receive loop during that transaction. The count cannot identify where a packet was lost.
+
+### Collect a private IMS trace
+
+Use an authorized test host. This procedure captures all traffic that tcpdump can see in the host network namespace. The files can contain subscriber identities, message content, login data and traffic from other services. Check free space in `/root` for the data and the archive. Keep both private.
+
+1. Install the same revision of the worker and the collector. Check that the host has `tcpdump`.
+2. As root, run `python3 -u -m tools.capture_ims --seconds 300` from the repository.
+3. Wait for **READY**. Start one registration on the selected VoWiFi line. The collector sends no command to the card. It does not restart a line.
+4. Wait for the archive path. Check `summary.txt` and `tcpdump.log` for errors and packet loss. Keep the directory until you verify the archive. Remove both copies after the investigation.
+
+The capture does not change firewall rules or the tunnel settings. The worker [requests UDP encapsulation](#check-nat-detection) for every tunnel.
+
+| File in `/root/ims-full-*.tar.gz` | Contents |
+|---|---|
+| `all.pcap` | All interfaces that `tcpdump -i any -s 0` monitors, with no packet filter. Check IP protocol 50, UDP ports 500 and 4500, ICMP and fragments in both directions. |
+| `inner.pcap` | Inner IPv4 packets at the client side of the ePDG tunnel. The separate security association with the IMS proxy still protects subsequent SIP traffic. |
+| `register-*.sip` | Exact initial SIP request bytes for each proxy that the client tries before the challenge. |
+| `ims-live.jsonl` | Local worker events with UTC timestamps, line ID, attempt number, UDP socket traffic counts and sizes, NAT detection results, SPI values and inner packet numbers. The portal sample limit does not apply. |
+| `ims-events.csv` and `ims.txt` | All retained database events across lines and attempts, with all columns in the CSV and readable event text in the TXT file. The database cannot recover packets from an earlier attempt. |
+| `lines.csv` and `services.export` | Line state and session details, plus the retained system journals for the SIM Bank listener and SoftSIM worker. |
+| `before.txt` and `after.txt` | Revision, interface, route, firewall, UDP and service information. |
+
+Check `forced_udp` in `nat_request`. A value of `true` confirms the client setting. In `nat_detection`, `true` indicates an address and port match, `false` indicates a mismatch and `null` indicates an absent notification. Compare traffic with the negotiated inbound SPI before you attribute a packet to this line. The response notifications alone cannot establish which transport the peer used for ESP.
 
 ### Check the protected REGISTER response
 

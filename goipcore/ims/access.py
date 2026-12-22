@@ -119,22 +119,35 @@ class Access:
         self.keepalive = monotonic() + 18
 
     def send_ike(self, raw):
-        self.sock.send(self.marker + raw)
+        data = self.marker + raw
+        self.sock.send(data)
+        self.record_datagram('tx', data)
 
     def send_esp(self, raw):
         self.sock.send(raw)
+        self.record_datagram('tx', raw)
+
+    def record_datagram(self, direction, raw):
+        if self.trace.capture:
+            natt = bool(self.marker)
+            kind = ('keepalive' if raw == b'\xff' else 'short' if len(raw) < 8 else
+                    'esp' if natt and not raw.startswith(EMPTY) else 'ike')
+            self.trace.capture.emit('udp', direction=direction, protocol=kind, size=len(raw),
+                                    local=self.local, peer=(self.remote[0], 4500 if natt else self.remote[1]))
 
     def datagram(self, until):
         while (now := monotonic()) < until:
             self.check(False)
             if self.marker and now >= self.keepalive:
                 self.sock.send(b'\xff')
+                self.record_datagram('tx', b'\xff')
                 self.keepalive = now + 18
             self.sock.settimeout(min(1.0, until-now))
             try:
                 raw = self.sock.recv(65535)
             except TimeoutError:
                 continue
+            self.record_datagram('rx', raw)
             if not self.marker:
                 # Count even short datagrams from the connected peer. Do not
                 # keep their contents or count packets rejected by the OS.

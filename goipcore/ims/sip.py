@@ -411,6 +411,9 @@ class Registrar:
         tcp = len(data) > SIP_UDP_LIMIT and (expires > 0 or self.flow is not None and not self.flow.closed)
         if tcp:
             data = data.replace(b'Via: SIP/2.0/UDP ', b'Via: SIP/2.0/TCP ', 1)
+        if self.trace.capture and not secure and self.sequence == 1 and expires:
+            self.trace.capture.emit('initial_register', data, transport='TCP' if tcp else 'UDP',
+                                    proxy=str(self.packets.proxy), local_port=self.plain)
         if not expires:
             return self.send_tcp(data) if tcp else self.send(data, secure)
         tx = Transaction(self.trace, self.sequence, secure, tcp, data,

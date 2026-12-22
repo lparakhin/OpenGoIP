@@ -532,9 +532,10 @@ class RetiringIke:
 
 
 class Ike:
-    def __init__(self, link, trace=None, *, ca_dir=None, equipment=None,
+    def __init__(self, link, trace=None, *, ca_dir=None, equipment=None, force_udp=True,
                  responder_auth_mode=ResponderAuthMode.INTEROP_DEFERRED_EAP_MSK):
         self.trace = trace or Trace()
+        self.force_udp = force_udp
         self.equipment = equipment
         self.pending_identity = None
         self.ca_dir = ca_dir
@@ -554,14 +555,19 @@ class Ike:
         tried = {ke.group}
         ni = token_bytes(32)
 
-        def nat(address, spis=spis):
-            return hashlib.sha1(spis + IPv4Address(address[0]).packed + address[1].to_bytes(2)).digest()
+        def nat(address, pair=spis):
+            return hashlib.sha1(pair + IPv4Address(address[0]).packed + address[1].to_bytes(2)).digest()
 
         cookie = None
         cookie_groups = set()
+        # Keep the actual destination, both SPIs and the same offer across retries.
+        source = FORCE_ENCAPSULATION if self.force_udp else self.link.local
+        if self.trace.capture:
+            self.trace.capture.emit('nat_request', initiator_spi=spis[:8].hex(), peer=self.link.remote,
+                                    local=self.link.local, forced_udp=self.force_udp)
         while True:
             items = [(SA, offers()), (KE, ke.payload), (NONCE, ni),
-                     notify(16388, nat(FORCE_ENCAPSULATION)), notify(16389, nat(self.link.remote)),
+                     notify(16388, nat(source)), notify(16389, nat(self.link.remote)),
                      notify(16430), notify(16431, bytes.fromhex('000200030004'))]
             if cookie is not None:
                 items.insert(0, notify(COOKIE, cookie))
@@ -573,7 +579,8 @@ class Ike:
             order = []
             parsed = parse(kind, self.response[28:], init_order=order)
             self.trace.init_reply(order)
-            hints = dict(notices(parsed, self.trace, 'IKE_SA_INIT'))
+            notifications = notices(parsed, self.trace, 'IKE_SA_INIT')
+            hints = dict(notifications)
             if INVALID_KE in hints:
                 # RFC 7296 section 1.2. Keep the full offer on every retry.
                 group = int.from_bytes(hints[INVALID_KE])
@@ -590,6 +597,17 @@ class Ike:
                 continue
             break
         require(self.response[8:16] != bytes(8))
+
+        # RFC 7296 §2.23. Compare the reply against both endpoints before switching ports.
+        def matches(code, address):
+            values = [value for kind, value in notifications if kind == code]
+            return nat(address, self.response[:16]) in values if values else None
+
+        if self.trace.capture:
+            self.trace.capture.emit('nat_detection', peer=self.link.remote, local=self.link.local,
+                                    forced_udp=self.force_udp,
+                                    source_matches=matches(16388, self.link.remote),
+                                    destination_matches=matches(16389, self.link.local))
         _, suite = selected(one(parsed, SA), group=ke.group)
         self.initial_group = ke.group
         self.trace.ike_suite(suite, ke.group)
@@ -599,8 +617,7 @@ class Ike:
         self.keys = Keys(self.response[:16], ni, nr, shared, suite)
         self.trace.event('ike_keys')
         # Diagnostic only. The worker uses UDP encapsulation in all cases.
-        self.trace.nat_detection(*(hints[kind] == nat(address, self.response[:16]) if kind in hints else None
-                                   for kind, address in ((16389, self.link.local), (16388, self.link.remote))))
+        self.trace.nat_detection(matches(16389, self.link.local), matches(16388, self.link.remote))
         self.link.natt()
         self.trace.natt(self.link.local[1])
 
@@ -748,6 +765,10 @@ class Ike:
         self.esp_suite = suite
         self.selectors = tsr, tsi  # Order for an ePDG-initiated exchange.
         self.packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite), alternates=proxies[1:])
+        self.packets.capture = self.trace.capture
+        if self.trace.capture:
+            self.trace.capture.emit('child_sa', inbound_spi=incoming, outbound_spi=outgoing,
+                                    local=str(local), proxies=[str(ip) for ip in proxies], suite=suite)
         self.access_info = {
             'epdg': profile.host, 'epdg_ip': self.link.remote[0], 'local_udp_port': self.link.local[1],
             'profile': variant.name, 'initial_group': self.initial_group,
