@@ -31,6 +31,9 @@ VENDOR_ID, TSI, TSR, SK, CP, EAP = range(43, 49)
 INVALID_KE, COOKIE = 17, 16390
 SKF = 53
 INIT, IKE_AUTH, CREATE_CHILD_SA, INFO = 34, 35, 36, 37
+PROBE_IDLE = 60
+PROBE_WAITS = (2, 4, 9)
+BACKOFF_TIMER = 41041
 IKE = ((12, 128, 12, 5), (12, 128, 2, 2))
 CHILD = ((20, 128, 0), (20, 256, 0), (12, 128, 12), (12, 256, 12), (12, 128, 2))
 ANY = bytes.fromhex('01000000070000100000ffff00000000ffffffff')
@@ -195,8 +198,29 @@ class PeerDelete(ProtocolError):
     """The authenticated peer deleted the active SA and we sent the reply."""
 
 
+class PeerLost(ProtocolError):
+    """The protected request exhausted its retransmission budget."""
+
+
+class OperatorBackoff(FatalIkeAuth):
+    """TS 24.302 section 8.2.9.1. A deactivated timer has no time-based expiry."""
+
+    def __init__(self, data):
+        if len(data) != 2 or data[0] != 1:
+            raise FatalIkeAuth('Invalid BACKOFF_TIMER (41041) encoding.')
+        unit, value = divmod(data[1], 32)
+        # TS 24.008 table 10.5.163a, received in a protected IKE_AUTH response.
+        self.seconds = None if unit == 7 else (600, 3600, 36000, 2, 30, 60, 1152000)[unit] * value
+        detail = ('Timer deactivated. Release the SIM before another attempt.' if self.seconds is None
+                  else f'Wait {self.seconds} s before another connection.' if self.seconds
+                  else 'The timer is zero. A new registration is permitted.')
+        super().__init__('The ePDG sent BACKOFF_TIMER (41041). ' + detail)
+
+
 def check_initial_reply(items, decoded, trace):
     """Apply the step18 pre-AKA decisions to the first protected IKE_AUTH reply."""
+    if any(code in (BACKOFF_TIMER, DEVICE_IDENTITY) for code, _ in decoded):
+        return
     first = next((code for code, _ in decoded if 0 < code < 16384), None)
     if first in (7, 24):
         raise ProfileRejected(f'The ePDG rejected the initial profile. IKE_AUTH {notify_label(first)}.')
@@ -247,6 +271,11 @@ def notices(items, trace, stage, *, initial=False, challenge=False, identity_id=
     if stage == 'IKE_SA_INIT' and any(code in (INVALID_KE, COOKIE) for code, _ in decoded):
         check_init_hint(items, decoded)
         return decoded
+    if stage == 'IKE_AUTH' and any(code == BACKOFF_TIMER for code, _ in decoded):
+        timers = [body for body in items[NOTIFY] if int.from_bytes(body[2:4]) == BACKOFF_TIMER]
+        if len(timers) != 1 or timers[0][1] != 0:
+            raise FatalIkeAuth('Invalid BACKOFF_TIMER (41041) notification.')
+        raise OperatorBackoff(timers[0][4:])
     if initial:
         check_initial_reply(items, decoded, trace)
     if identity_id is not None and EAP in items:
@@ -254,20 +283,22 @@ def notices(items, trace, stage, *, initial=False, challenge=False, identity_id=
         if len(raw) == 4 and raw[0] == 4 and raw[2:] == b'\x00\x04':
             trace.eap(4)
             require(raw[1] == identity_id, 'Unexpected EAP Failure identifier.')
+            if any(code == DEVICE_IDENTITY for code, _ in decoded):
+                raise FatalIkeAuth('The ePDG returned EAP Failure with a device identity request.')
             trace.event('identity_rejected')
             raise ProfileRejected('The ePDG returned EAP Failure after Identity and before the AKA challenge.')
     if challenge and any(code == 24 for code, _ in decoded):
         trace.event('challenge_rejected')
     fatal_auth = stage == 'IKE_AUTH' and any(code in (1, 7, 24) for code, _ in decoded)
     for kind, _ in decoded:
-        if kind < 16384 or kind == 41041:
+        if kind < 16384 or kind == BACKOFF_TIMER:
             # A terminating Notify prevents exchange() from reaching the normal EAP trace.
             # Record an accompanying result without accepting it or changing error precedence.
             if stage == 'IKE_AUTH' and len(items.get(EAP, ())) == 1:
                 raw = items[EAP][0]
                 if len(raw) == 4 and raw[2:] == b'\0\4' and raw[0] in (3, 4):
                     trace.eap(raw[0])
-            reason = {41041: 'The operator requested a delay before another connection.',
+            reason = {BACKOFF_TIMER: 'The operator requested a delay before another connection.',
                       11001: 'The ePDG reports an access type restriction for this subscriber.',
                       7: 'The ePDG reported a message format or policy error. Notify 7 does not identify a field.',
                       24: ('The ePDG rejected authentication after the EAP Challenge response.'
@@ -544,6 +575,8 @@ class Ike:
         self.incoming = 0
         self.cached = None
         self.pending_probe = None
+        self.probe_request = None
+        self.probe_count = 0
 
     def initialize(self):
         spis = token_bytes(8) + bytes(8)
@@ -677,7 +710,8 @@ class Ike:
                         self.pending_identity = requested
                 except FatalIkeAuth as error:
                     try:
-                        if isinstance(error, ProfileRejected) and AUTH in items:
+                        if AUTH in items and (isinstance(error, ProfileRejected) or
+                                              (mid == 1 and isinstance(error, OperatorBackoff))):
                             require(profile is not None)
                             self.verify_responder(items, profile)
                     finally:
@@ -755,11 +789,12 @@ class Ike:
         proxies = tuple(ip for ip in config[20] if selector_includes(tsr, ip))
         require(selector_includes(tsi, local) and proxies, 'The ePDG traffic selectors exclude the IMS endpoint.')
         proxy = proxies[0]
-        self.probe_at = monotonic() + 60
+        self.peer_active()
         self.esp_suite = suite
         self.selectors = tsr, tsi  # Order for an ePDG-initiated exchange.
         self.packets = Packets(local, proxy, *self.keys.child(incoming, outgoing, suite), alternates=proxies[1:])
         self.packets.capture = self.trace.capture
+        self.packets.on_authenticated = self.peer_active
         if self.trace.capture:
             self.trace.capture.emit('child_sa', inbound_spi=incoming, outbound_spi=outgoing,
                                     local=str(local), proxies=[str(ip) for ip in proxies], suite=suite)
@@ -782,15 +817,32 @@ class Ike:
         if self.packets:
             self.packets.expire()
 
+    def peer_active(self):
+        # RFC 7296 sections 2.3 and 2.4. Fresh traffic defers DPD. Only
+        # the matching response frees the outstanding request's Message ID.
+        self.probe_at = monotonic() + PROBE_IDLE
+
+    def clear_probe(self):
+        self.pending_probe = self.probe_request = None
+        self.probe_count = 0
+
     def check_peer(self):
         self.expire_old()
         if monotonic() < self.probe_at:
             return
-        require(self.pending_probe is None, 'The ePDG stopped answering protected liveness checks.')
-        self.pending_probe = self.outgoing
-        self.outgoing += 1
-        self.link.send_ike(self.keys.protect(self.side, INFO, sender_flags(self.side), self.pending_probe, []))
-        self.probe_at = monotonic() + 15
+        if self.pending_probe is None:
+            self.pending_probe = self.outgoing
+            self.outgoing += 1
+            self.probe_request = self.keys.protect(self.side, INFO, sender_flags(self.side), self.pending_probe, [])
+        elif self.probe_count == len(PROBE_WAITS):
+            self.keys = None
+            self.clear_probe()
+            raise PeerLost('The ePDG stopped answering protected liveness checks.')
+        else:
+            self.trace.ike_retry(INFO, self.pending_probe)
+        self.link.send_ike(self.probe_request)
+        self.probe_at = monotonic() + PROBE_WAITS[self.probe_count]
+        self.probe_count += 1
 
     def rekey(self, items):
         """Prepare new SAs without changing state until the old SA has protected the response."""
@@ -892,9 +944,9 @@ class Ike:
         except (ProtocolError, ValueError):
             # Invalid traffic must not cancel a probe, advance a window or change either SA.
             return
-        self.probe_at = monotonic() + 60
-        self.pending_probe = None
+        self.peer_active()
         if probe:
+            self.clear_probe()
             notices(items, self.trace, 'INFORMATIONAL')
             return
         reply, replacement, close = [], None, False
@@ -923,6 +975,7 @@ class Ike:
         self.incoming += 1
         self.cached = data, answer
         if isinstance(replacement, Keys):
+            self.clear_probe()
             self.retired = RetiringIke(self.keys, self.side, self.incoming, self.cached, monotonic()+60)
             self.keys, self.side = replacement, 1
             self.incoming = self.outgoing = 0
@@ -943,7 +996,10 @@ class Ike:
             raise ProtocolError('The ePDG closed the tunnel.')
 
     def close(self):
-        if getattr(self, 'keys', None):
-            self.link.send_ike(self.keys.protect(self.side, INFO, sender_flags(self.side), self.outgoing,
-                                                [(DELETE, IKE_DELETE)]))
+        if self.packets:
+            self.packets.on_authenticated = None
+        keys, self.keys = getattr(self, 'keys', None), None
+        if keys and self.pending_probe is None:
+            self.link.send_ike(keys.protect(self.side, INFO, sender_flags(self.side), self.outgoing,
+                                            [(DELETE, IKE_DELETE)]))
             self.trace.event('delete')

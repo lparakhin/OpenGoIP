@@ -1,5 +1,11 @@
 # Development progress
 
+## IKE loss recovery and operator backoff
+
+I1, I2, R5-4, R5-2 and R6-1 cover SIM-04, SSIM-07 and SEC-04. The [VoWiFi worker](../goipcontrol/vowifi_worker.py) reconnects a registered line when the ePDG stops responding. The [transport](../goipcore/ims/access.py) retains protected requests across packet and fragment loss. [Schema 96](../goipcontrol/migrations/096_epdg_backoff.sql) preserves the ePDG retry timer. Physical cards use the inventory MNC length for the current IMSI.
+
+`python3 tools/check_dev.py` passed 411 offline tests and 60 reference checks. `python -m unittest -v` passed 155 tests with isolated PostgreSQL databases. The OpenAPI check and offline wheel build passed. See the [test record and remaining MTS check](stage_reports/15_RESULT_EN.md#ike-loss-recovery-and-operator-backoff).
+
 ## VoWiFi line settings and SMS routing
 
 SIM-04, SIM-06, SSIM-07, SEC-04, IAM-01 and UI-02. [Schema 95](../goipcontrol/migrations/095_vowifi_force_udp.sql) saves Force UDP per assignment. The [portal](../portal/app.js) can copy the latest available IMEI from a gateway. The [inventory](../goipcontrol/physical_sim.py) prefers a fresh USIM read on the same slot and ICCID. It keeps both observations when the bank disagrees. [Number selection](../goipcontrol/ims_numbers.py) uses the confirmed registration. The [service queue](../goipcontrol/vowifi_services.py) can use the card SMS centre without form input.

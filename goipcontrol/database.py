@@ -114,6 +114,7 @@ MIGRATIONS = (
     Migration(93, '093_ims_atr_reconnect.sql'),
     Migration(94, '094_ims_equipment.sql'),
     Migration(95, '095_vowifi_force_udp.sql'),
+    Migration(96, '096_epdg_backoff.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

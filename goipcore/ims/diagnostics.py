@@ -241,6 +241,13 @@ class Trace:
         kind = 'Send' if number == 1 else 'Retransmit identical request'
         self._record('IKE_SA_INIT', f'{kind} · {number:d}/{total:d} · Wait {seconds:d} s.')
 
+    def ike_retry(self, exchange, mid):
+        stage = {35: 'IKE_AUTH', 36: 'CREATE_CHILD_SA', 37: 'INFORMATIONAL'}.get(exchange, 'IKEv2')
+        self._record(stage, f'Retransmit identical request · Message ID {mid:d}.')
+
+    def peer_lost(self, seconds):
+        self._record('IMS', f'ePDG not responding. Reconnecting in {seconds:d} s.')
+
     def init_timeout(self, received):
         detail = (f'UDP 500 · Datagrams received {received:d} · Matching responses 0.' if received else
                   'UDP 500 · No datagrams reached this socket from the selected ePDG.')
