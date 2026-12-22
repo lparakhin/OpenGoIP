@@ -390,7 +390,6 @@ class Registration:
                 while True:
                     trace.endpoint(link.remote[0])
                     ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir, equipment=equipment,
-                              force_udp=bool(trace.capture and trace.capture.force_udp(self.line['card'])),
                               responder_auth_mode=self.settings.ims_responder_auth_mode)
                     try:
                         packets = ike.connect(profile, uicc, self.stage, variant)

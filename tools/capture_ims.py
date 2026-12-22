@@ -64,10 +64,8 @@ def snapshot(path):
 def listener(account):
     # Only root can create this path. An exclusive lock also protects stale socket cleanup.
     path = Path(SOCKET_PATH)
-    marker = Path(SOCKET_PATH + '.slot')
     with Path(SOCKET_PATH + '.lock').open('a') as lock, socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as server:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        marker.unlink(missing_ok=True)
         if path.is_socket() and path.lstat().st_uid == os.getuid():
             path.unlink()
         server.bind(str(path))
@@ -78,16 +76,7 @@ def listener(account):
             server.setblocking(False)
             yield server
         finally:
-            marker.unlink(missing_ok=True)
             path.unlink(missing_ok=True)
-
-
-def select_slot(account, slot):
-    marker = Path(SOCKET_PATH + '.slot')
-    with marker.open('xb') as file:
-        file.write(f'{os.getpid()} {slot}'.encode())
-    os.chown(marker, -1, account.pw_gid)
-    marker.chmod(0o640)
 
 
 class Writer:
@@ -154,7 +143,7 @@ def collect(server, uid, writer, proc, seconds):
                     key.fileobj.close()
 
 
-def capture(folder, account, seconds, force_udp_slot=None):
+def capture(folder, account, seconds):
     log = folder / 'tcpdump.log'
     with ExitStack() as files:
         server = files.enter_context(listener(account))
@@ -173,13 +162,9 @@ def capture(folder, account, seconds, force_udp_slot=None):
                 time.sleep(0.1)
             else:
                 raise RuntimeError('tcpdump did not confirm startup.')
-            if force_udp_slot is not None:
-                select_slot(account, force_udp_slot)
             print(f'READY for {seconds} seconds. Start one VoWiFi registration now.', flush=True)
             collect(server, account.pw_uid, writer, proc, seconds)
         finally:
-            if force_udp_slot is not None:
-                Path(SOCKET_PATH + '.slot').unlink(missing_ok=True)
             if proc.poll() is None:
                 proc.send_signal(signal.SIGINT)
             try:
@@ -199,7 +184,7 @@ def journal(folder):
                        stdout=output, check=True)
 
 
-def run(folder, account, seconds, force_udp_slot=None):
+def run(folder, account, seconds):
     notes = []
 
     def report(message):
@@ -215,14 +200,11 @@ def run(folder, account, seconds, force_udp_slot=None):
             report(f'Incomplete {name} - {error}')
 
     step('initial snapshot', snapshot, folder / 'before.txt')
-    if force_udp_slot is not None:
-        report(f'Request UDP encapsulation on new IKE sessions for SIM Bank slot {force_udp_slot} only.')
-    writer = step('capture', capture, folder, account, seconds, force_udp_slot)
+    writer = step('capture', capture, folder, account, seconds)
     if writer:
         report(f'Inner packets {writer.packets}, initial REGISTER files {writer.registers}, '
                f'live events {writer.frames}, reported local losses {writer.dropped}')
-        if force_udp_slot is not None:
-            report(f'New IKE negotiations with forced UDP selected for slot {force_udp_slot} - {writer.forced}')
+        report(f'New IKE negotiations with forced UDP - {writer.forced}')
         if not writer.registers:
             report('No new initial REGISTER. Check ims-live.jsonl and ims.txt.')
         if writer.dropped:
@@ -247,12 +229,9 @@ def run(folder, account, seconds, force_udp_slot=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seconds', default=300, type=int)
-    parser.add_argument('--force-udp-slot', type=int, help='Request ESP over UDP for this SIM Bank wire ID during capture.')
     args = parser.parse_args()
     if os.getuid() != 0 or not 1 <= args.seconds <= 3600:
         parser.error('Run as root and select 1 to 3600 seconds.')
-    if args.force_udp_slot is not None and not 1 <= args.force_udp_slot <= 0xffffffff:
-        parser.error('Select a SIM Bank wire ID from 1 to 4294967295.')
     os.umask(0o077)
     os.environ['LC_ALL'] = 'C'
     account = pwd.getpwnam('opengoip')
@@ -261,7 +240,7 @@ def main():
     subprocess.run([*PSQL, EVENTS + ' LIMIT 0'], cwd='/', check=True, stdout=subprocess.DEVNULL)
     folder = Path(tempfile.mkdtemp(prefix='ims-full-', dir='/root'))
     print(f'Private capture directory {folder}', flush=True)
-    run(folder, account, args.seconds, args.force_udp_slot)
+    run(folder, account, args.seconds)
 
 
 if __name__ == '__main__':

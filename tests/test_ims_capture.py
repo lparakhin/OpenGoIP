@@ -133,38 +133,18 @@ class DiagnosticCapture(unittest.TestCase):
     def test_real_source_and_all_peer_notifications_use_the_correct_spis(self):
         self.trace.capture = Mock()
         peer = PublicPeer(self)
-        ike.Ike(peer, self.trace).initialize()
+        ike.Ike(peer, self.trace, force_udp=False).initialize()
         self.assertIn(detection(peer.req[:16], peer.local), peer.req)
         self.assertIn(detection(peer.req[:16], peer.remote), peer.req)
         self.trace.capture.emit.assert_any_call('nat_detection', peer=peer.remote, local=peer.local,
                                                 forced_udp=False, source_matches=True, destination_matches=True)
-
-    def test_force_udp_is_temporary_and_specific_to_one_bank_slot(self):
-        card = {'kind': 'dbl_sim_bank', 'wire_id': 118}
-        marker = Path(capture.SOCKET_PATH + '.slot')
-        marker.write_text(f'{os.getpid()} 118')
-        self.assertFalse(self.sink.force_udp(card))
-        with collector.listener(self.account):
-            self.trace.event('card')
-            self.assertFalse(self.sink.force_udp(card))
-            collector.select_slot(self.account, 118)
-            self.assertTrue(self.sink.force_udp(card))
-            for other in (dict(card, wire_id=117), dict(card, kind='software_sim'),
-                          dict(card, kind='pcsc_reader'), {}):
-                self.assertFalse(self.sink.force_udp(other))
-            marker.write_text('0 118')
-            self.assertFalse(self.sink.force_udp(card))
-        self.assertFalse(marker.exists())
-        self.assertFalse(self.sink.force_udp(card))
-        marker.write_text(f'{os.getpid()} 118')
-        self.assertFalse(self.sink.force_udp(card))
 
     def test_force_udp_changes_only_the_source_notification_across_group_retry(self):
         peer = PublicPeer(self, group=14)
         self.trace.capture = Mock()
         with patch.object(ike, 'system_roots', return_value=peer.roots), \
                 patch.object(peer, 'request', wraps=peer.request) as requests:
-            packets = ike.Ike(peer, self.trace, force_udp=True).connect(PROFILE, LabCard(), lambda _: None)
+            packets = ike.Ike(peer, self.trace).connect(PROFILE, LabCard(), lambda _: None)
             registrar = sip.Registrar(PROFILE, LabCard(), packets, peer, self.trace)
             registrar.register()
         self.assertTrue(registrar.registered)

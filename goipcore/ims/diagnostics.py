@@ -269,6 +269,12 @@ class Trace:
                    f'The ePDG requested {EQUIPMENT_TYPES[kind]} (DEVICE_IDENTITY).')
         self._record(stage, message)
 
+    def nat_detection(self, local, remote):
+        """Compare the ePDG hashes with the socket addresses. Never log a hash or an address."""
+        state = {True: 'address unchanged', False: 'address translated', None: 'not reported'}
+        self._record('IKE_SA_INIT', f'NAT detection · Local {state[local]} · ePDG {state[remote]} · '
+                     'Request UDP encapsulation for ESP.')
+
     def natt(self, port):
         self._record('IKEv2', f'NAT-T uses local UDP port {port:d} and ePDG port 4500.')
 

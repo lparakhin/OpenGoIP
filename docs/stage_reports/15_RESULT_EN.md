@@ -2,17 +2,40 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## UDP encapsulation on a public address
+
+SIM-04, SSIM-07 and SEC-04. In `ims-log-20261222T105620Z.txt` the ePDG completed authentication. Two proxies then sent no reply to 21 REGISTER datagrams. The supplied capture contains the same 21 ESP packets from the server to UDP port 4500. The SPI is constant, the sequence numbers run from 1 to 21 and no packet is fragmented. The capture contains no inbound packets and no packets with IP protocol 50. Its filter excluded native ESP.
+
+The source address in the capture is the public address of the VPS. The previous client sent the correct hash of this address in NAT_DETECTION_SOURCE_IP. [RFC 7296](https://www.rfc-editor.org/rfc/rfc7296) section 2.23 permits a peer that detects no NAT to send ESP without UDP. The worker cannot receive IP protocol 50. This explains the zero counter, but the capture does not prove it. An earlier registration with a different operator succeeded through UDP port 4500.
+
+- The [IKE client](../../goipcore/ims/ike.py) sends a source hash for an unspecified address. The ePDG then detects a NAT and must use UDP encapsulation. The strongSwan `encap` option uses [the same method](https://docs.strongswan.org/docs/6.0/features/natTraversal.html). The worker needs no raw socket or additional privilege.
+- The [log](../../goipcore/ims/diagnostics.py) compares the hashes from the ePDG with the socket addresses. It omits the hashes.
+- The [synthetic ePDG](../../tests/test_ims.py) drops its ESP replies unless it detects a NAT. With the previous source hash, the test stopped with `No response to SIP REGISTER`. With the change, registration completed for groups 14 and 19.
+
+- `python3 tools/check_dev.py` passed 401 offline tests and 60 reference checks after the merge with `2753831f`.
+- `test_vowifi` and `test_vowifi_bank` passed 107 tests on isolated PostgreSQL 16.
+- `python3 tools/repository_checks.py --verify-manifest` passed.
+
+A live test confirmed registration with this method. In the private trace `ims-full-d54zwkgo`, revision `2753831f` sent the same mismatched source hash for slot 118:
+
+- The ePDG hashes matched both real endpoints. There was no NAT in the path.
+- The ePDG returned ESP on UDP port 4500. The first REGISTER received SIP 401 after 525 ms.
+- The protected TCP REGISTER received SIP 200 with a lifetime of 3600 seconds. SUBSCRIBE received SIP 200 and NOTIFY confirmed the contact.
+- The ePDG answered four liveness checks before the capture ended.
+
+The trace has no comparison run without the mismatch. The return of native ESP in the failed attempts is an inference. The equipment identity type also differed between the attempts. Refresh, services and other operators need separate checks.
+
 ## IMS capture and ESP transport
 
 SIM-04, SSIM-07 and SEC-04. The previous capture for `ims-log-20261222T105620Z.txt` showed outbound UDP-encapsulated ESP. Its filter excluded native ESP. It cannot establish how the ePDG sent replies, or whether the replies reached the host.
 
 Step18 `VowifiSession.java` in `vowifi_ims_java_pure_v2_13_83_step18_bundle.zip` uses the local address and port in the source notification. It switches to port 4500 on receipt of a NAT detection notification. OpenGoIP uses UDP 4500 after IKE_SA_INIT and reads a connected UDP socket. This socket cannot receive native ESP. [RFC 7296 section 2.23](https://www.rfc-editor.org/rfc/rfc7296#section-2.23) permits independent transport choices without a NAT and requires UDP encapsulation when a NAT is detected. Full NAT traversal support also requires reception of both ESP forms.
 
-PR 18 at `6d8c4bd7` proposed a source mismatch on every connection. The [IKE client](../../goipcore/ims/ike.py) keeps the Step18 source by default. The [test option](../VOWIFI_EN.md#collect-a-private-ims-trace) limits the mismatch to one SIM Bank wire ID during a local capture. It preserves the destination and the authentication exchange. The client checks all peer source notifications and both response SPIs. A missing notification has its own result.
+PR 18 at `6d8c4bd7` proposed a source mismatch on every connection. The [IKE client](../../goipcore/ims/ike.py) kept the Step18 source by default in this revision. The [test option](../VOWIFI_EN.md#collect-a-private-ims-trace) limited the mismatch to one SIM Bank wire ID during a local capture. It preserved the destination and the authentication exchange. The [field result](#udp-encapsulation-on-a-public-address) made the option unnecessary. The client checks all peer source notifications and both response SPIs. A missing notification has its own result.
 
-The [worker](../../goipcontrol/vowifi_worker.py) sends optional diagnostics over a [nonblocking local socket](../../goipcore/ims/capture.py). The [collector](../../tools/capture_ims.py) checks the service account. The worker checks the root peer and the process ID on the temporary slot file. The local files have no portal download route. The capture does not export private keys or card secrets from memory. It can contain sensitive network data.
+The [worker](../../goipcontrol/vowifi_worker.py) sends optional diagnostics over a [nonblocking local socket](../../goipcore/ims/capture.py). The [collector](../../tools/capture_ims.py) checks the service account. The worker checks the root peer. The local files have no portal download route. The capture does not export private keys or card secrets from memory. It can contain sensitive network data.
 
-The [synthetic tests](../../tests/test_ims_capture.py) check the source and destination, multiple notifications, group negotiation, slot isolation, socket ownership, disconnects, backpressure, packet framing, exact REGISTER bytes and a partial archive after interruption. A local test used PostgreSQL 16.2 with 1001 events, a synthetic registration and a substitute for tcpdump. It verified the archive contents, mode 0600 and cleanup. No operator traffic was sent.
+The [synthetic tests](../../tests/test_ims_capture.py) check the source and destination, multiple notifications, group negotiation, socket ownership, disconnects, backpressure, packet framing, exact REGISTER bytes and a partial archive after interruption. A local test used PostgreSQL 16.2 with 1001 events, a synthetic registration and a substitute for tcpdump. It verified the archive contents, mode 0600 and cleanup. No operator traffic was sent.
 
 - `python3 tools/check_dev.py` passed 401 offline tests and 60 reference checks.
 - `python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 125 PostgreSQL tests.

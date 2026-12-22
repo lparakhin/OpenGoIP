@@ -216,6 +216,14 @@ The worker records the offered key exchange group, the received payload types in
 
 The worker starts with group 19. A valid request for a different supported group changes the key exchange and preserves the full proposal. A Vendor ID or a status notification can accompany the request. With an empty SPI, the worker ignores the Protocol ID. An invalid data length, a nonempty SPI, conflicting requests or an unsupported or repeated group stops the exchange. No card challenge or SIP REGISTER is necessary for this decision. The log gives the sizes in bytes and omits the SPI, cookie and raw notification data.
 
+#### Check NAT detection
+
+Find **NAT detection** after **Derived the IKE session keys**. **Local address unchanged** means that the ePDG sees the address and port of the worker socket. This is usual on a VPS with a public address. **Address translated** means that a NAT or a proxy is in the path.
+
+The worker always requests UDP encapsulation on port 4500. Without this request, an ePDG that detects no NAT can send ESP directly as IP protocol 50. The worker uses a UDP socket and cannot receive these packets.
+
+If the SIP summary still shows `0 ESP packets`, [collect a private IMS trace](#collect-a-private-ims-trace) and check `all.pcap` for packets from the ePDG. IP protocol 50 shows that the ePDG does not use UDP encapsulation. If the trace has no reply after REGISTER, no tunnel traffic returned to the server.
+
 If IKE_SA_INIT times out on UDP port 500, check the result for each socket in **IMS Log** or the TXT file.
 
 * **No datagrams reached this socket** means that the worker received no datagrams from the selected address and port. The log cannot show where the traffic stopped.
@@ -266,12 +274,11 @@ If all addresses time out, check the operator session. Zero received ESP packets
 Use an authorized test host. This procedure captures all traffic that tcpdump can see in the host network namespace. The files can contain subscriber identities, message content, login data and traffic from other services. Check free space in `/root` for the data and the archive. Keep both private.
 
 1. Install the same revision of the worker and the collector. Check that the host has `tcpdump`.
-2. As root, run `python3 -u -m tools.capture_ims --seconds 300` from the repository. This command keeps the normal Step18 source address and port.
-3. For a test with forced ESP encapsulation, add `--force-udp-slot 118` to the same command. Replace 118 with the SIM Bank wire ID. Select one mode before the test.
-4. Wait for **READY**. Start one registration on the selected VoWiFi line. The collector sends no command to the card. It does not restart a line.
-5. Wait for the archive path. Check `summary.txt` and `tcpdump.log` for errors and packet loss. Keep the directory until you verify the archive. Remove both copies after the investigation.
+2. As root, run `python3 -u -m tools.capture_ims --seconds 300` from the repository.
+3. Wait for **READY**. Start one registration on the selected VoWiFi line. The collector sends no command to the card. It does not restart a line.
+4. Wait for the archive path. Check `summary.txt` and `tcpdump.log` for errors and packet loss. Keep the directory until you verify the archive. Remove both copies after the investigation.
 
-The switch applies to new IKE negotiations for the selected slot while the collector is active. It changes the source value for NAT detection in IKE_SA_INIT. It leaves the destination and authentication checks intact. The test does not change firewall rules. A tunnel that is already up keeps its negotiated state. Later connections use the normal setting after the capture ends.
+The capture does not change firewall rules or the tunnel settings. The worker [requests UDP encapsulation](#check-nat-detection) for every tunnel.
 
 | File in `/root/ims-full-*.tar.gz` | Contents |
 |---|---|

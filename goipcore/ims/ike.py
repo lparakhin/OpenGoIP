@@ -37,6 +37,10 @@ ANY = bytes.fromhex('01000000070000100000ffff00000000ffffffff')
 # Match step18 tsAnyV4 on the initial request only, including its reserved octets.
 STEP18_ANY = bytes.fromhex('01000014') + ANY[4:]
 EMPTY = bytes(4)
+# RFC 7296 section 2.23. Without a detected NAT the ePDG can send ESP as IP protocol 50.
+# The connected UDP socket cannot receive it. An unspecified source never matches the
+# address that the ePDG sees, so both sides must use UDP encapsulation on port 4500.
+FORCE_ENCAPSULATION = ('0.0.0.0', 0)
 
 
 def chain(items):
@@ -528,7 +532,7 @@ class RetiringIke:
 
 
 class Ike:
-    def __init__(self, link, trace=None, *, ca_dir=None, equipment=None, force_udp=False,
+    def __init__(self, link, trace=None, *, ca_dir=None, equipment=None, force_udp=True,
                  responder_auth_mode=ResponderAuthMode.INTEROP_DEFERRED_EAP_MSK):
         self.trace = trace or Trace()
         self.force_udp = force_udp
@@ -556,9 +560,8 @@ class Ike:
 
         cookie = None
         cookie_groups = set()
-        # Only the opt-in lab run requests encapsulation with a mismatched source.
         # Keep the actual destination, both SPIs and the same offer across retries.
-        source = ('0.0.0.0', 0) if self.force_udp else self.link.local
+        source = FORCE_ENCAPSULATION if self.force_udp else self.link.local
         if self.trace.capture:
             self.trace.capture.emit('nat_request', initiator_spi=spis[:8].hex(), peer=self.link.remote,
                                     local=self.link.local, forced_udp=self.force_udp)
@@ -594,12 +597,13 @@ class Ike:
                 continue
             break
         require(self.response[8:16] != bytes(8))
-        if self.trace.capture:
-            # RFC 7296 §2.23. Compare the reply against both endpoints before switching ports.
-            def matches(code, address):
-                values = [value for kind, value in notifications if kind == code]
-                return nat(address, self.response[:16]) in values if values else None
 
+        # RFC 7296 §2.23. Compare the reply against both endpoints before switching ports.
+        def matches(code, address):
+            values = [value for kind, value in notifications if kind == code]
+            return nat(address, self.response[:16]) in values if values else None
+
+        if self.trace.capture:
             self.trace.capture.emit('nat_detection', peer=self.link.remote, local=self.link.local,
                                     forced_udp=self.force_udp,
                                     source_matches=matches(16388, self.link.remote),
@@ -612,6 +616,8 @@ class Ike:
         shared = ke.shared(one(parsed, KE))
         self.keys = Keys(self.response[:16], ni, nr, shared, suite)
         self.trace.event('ike_keys')
+        # Diagnostic only. The worker uses UDP encapsulation in all cases.
+        self.trace.nat_detection(matches(16389, self.link.local), matches(16388, self.link.remote))
         self.link.natt()
         self.trace.natt(self.link.local[1])
 

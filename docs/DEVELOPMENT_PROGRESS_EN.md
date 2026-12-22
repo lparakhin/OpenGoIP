@@ -1,8 +1,12 @@
 # Development progress
 
+## UDP encapsulation on a public address
+
+SIM-04, SSIM-07 and SEC-04. The [IKE client](../goipcore/ims/ike.py) now requests UDP encapsulation for ESP when the server has a public address. The [stage report](stage_reports/15_RESULT_EN.md#udp-encapsulation-on-a-public-address) records the field capture, the synthetic reproduction and the test results. A field test on one SIM Bank slot completed the protected registration.
+
 ## IMS capture and ESP transport
 
-SIM-04, SSIM-07 and SEC-04. The [collector](../tools/capture_ims.py) puts the host capture, inner packets, initial REGISTER requests, worker events and database history in a private archive. The [slot option](VOWIFI_EN.md#collect-a-private-ims-trace) requests UDP encapsulation for a temporary test. See the [Step18 comparison and test record](stage_reports/15_RESULT_EN.md#ims-capture-and-esp-transport). A live operator test must still establish the return path and the SIP result.
+SIM-04, SSIM-07 and SEC-04. The [collector](../tools/capture_ims.py) puts the host capture, inner packets, initial REGISTER requests, worker events and database history in a private archive. The first version had a slot option for a temporary UDP encapsulation test. All tunnels now request it. See the [Step18 comparison and test record](stage_reports/15_RESULT_EN.md#ims-capture-and-esp-transport).
 
 `python3 tools/check_dev.py` passed 401 offline tests and 60 reference checks. The four PostgreSQL suites passed 125 tests. A collector test used 1001 database events, a simulated peer and a substitute for tcpdump.
 

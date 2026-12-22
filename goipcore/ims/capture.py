@@ -49,26 +49,6 @@ class Capture:
                 sock.close()
         return True
 
-    def force_udp(self, card):
-        # A stale file cannot select a slot without the same live root collector.
-        if self.sock is None or card.get('kind') != 'dbl_sim_bank' or not card.get('wire_id'):
-            return False
-        try:
-            pid, uid, _ = peer_credentials(self.sock)
-            with open(SOCKET_PATH + '.slot', 'rb') as marker:
-                if uid != COLLECTOR_UID or os.fstat(marker.fileno()).st_uid != uid:
-                    return False
-                if marker.read(64) != f"{pid} {card['wire_id']}".encode():
-                    return False
-            try:
-                self.sock.recv(1, socket.MSG_PEEK)
-            except BlockingIOError:
-                # Only a live, idle collector would block. A closed socket returns EOF.
-                return True
-            return False
-        except OSError:
-            return False
-
     def emit(self, kind, payload=b'', **fields):
         try:
             if self.sock is None and not self.connect():
