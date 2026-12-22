@@ -74,7 +74,7 @@ If the result is **Unknown**, check **IMS Log**. A worker can [recover a previou
 ## Set the equipment identity
 
 1. Select **VoWiFi lines → Open → Settings**. Check the SIM and source. You can also enter the number when you assign a SIM, register or restart a line.
-2. Enter the IMEI (15 digits) or IMEISV (16 digits) for this equipment. Use digits only. OpenGoIP does not read the number from a SIM or a GoIP port.
+2. The optional **IMEI or IMEISV (VoWiFi only)** field applies only to IMS registration on the selected VoWiFi line. Enter 15 digits for IMEI or 16 for IMEISV. When you select a physical GoIP line, the form hides the field and omits the number. The GoIP modem keeps its own IMEI.
 3. Select **Save settings** on a stopped or pending line. A pending request keeps its place. On a stopped line, select **Register** when ready. On an active line, **Save and restart** interrupts the session and requests a new registration.
 4. To keep the saved number on restart, leave the input empty. To clear it, select **Remove saved IMEI** or **Remove saved IMEISV**. Release of the SIM clears the number.
 

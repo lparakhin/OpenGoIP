@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-21",
+  "generated_on": "2026-12-22",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 99129,
-      "sha256": "2e5197c1cecf78cb2e1e760df1030a385abc532b7df42ccb899f0d06540bb247"
+      "bytes": 99500,
+      "sha256": "95cfc8cc323f6d2a2082a3f383d6744191e8a9f951b840a43f10d76f7e74fd83"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -595,8 +595,8 @@
     },
     {
       "path": "docs/VOWIFI_EN.md",
-      "bytes": 48740,
-      "sha256": "f1005d3033da4cef84757d028a7333a8952705c50bb59c5c64f0fcd60589f05f"
+      "bytes": 48870,
+      "sha256": "43716b1938b2771fd1bae9a16a677bbfe044c8133b50ed91388a1c612a4eeb37"
     },
     {
       "path": "docs/compatibility_audit_probes.json",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 490801,
-      "sha256": "0e7ae022b5e263c4bdf4832063e58390ebd68f67843ca47745df1e4baf69a63d"
+      "bytes": 491319,
+      "sha256": "609591a8cbe5cd2f398e403a036b35b91658374503a225512e5fb2d3ed77aac4"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1990,8 +1990,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 353798,
-      "sha256": "70a396c4d37f200edde59cb5b6b9f805ff0cf8c8bd5c896eca025b74b18ecf81"
+      "bytes": 353906,
+      "sha256": "7943cbf04b40b821e089b6ec75c2eb73222ceecf8344489c5344ecb2206e45ce"
     },
     {
       "path": "portal/auth.py",
@@ -132105,8 +132105,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 133022,
-      "sha256": "ede82f5bcfdae7129060b7dd35629ef703f2d583ec53b85bd9b3b13d1207a7b8"
+      "bytes": 133371,
+      "sha256": "6a25321ff76ba4f931a3c1e8ce0c3a55bb9296379c03b1a70ffd5f5ce1082bc8"
     },
     {
       "path": "tools/test_postgres.sh",

@@ -21,6 +21,8 @@ The [synthetic ePDG](../../tests/test_ims.py) checks framing, both identity type
 
 ### Equipment identity verification
 
+UI-02 and SEC-04. The [assignment and settings forms](../../portal/app.js) label the input **IMEI or IMEISV (VoWiFi only)** and explain that the GoIP modem keeps its own IMEI. The [browser test](../../tools/test_noc_browser.mjs) fills the field before switching to a physical GoIP line. It checks that the field is hidden, disabled and absent from the submitted form data. The label also appears in the settings dialog at 390 pixels. This clarification leaves the database, modem and IMS protocol behavior unchanged.
+
 - `python tools/check_dev.py` passed 378 offline tests and 60 reference checks.
 - `python -m unittest -v test_vowifi test_vowifi_bank test_pcsc_integration test_foundation` passed 123 PostgreSQL tests, including the upgrade from schema 93. The equipment lifecycle test also passed with two initial Notify 24 responses and the third profile on group 14.
 - After `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. Chromium exercised initial entry, replacement, removal controls, the waiting assignment and the line settings on a narrow screen.

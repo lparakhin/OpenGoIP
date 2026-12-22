@@ -2159,10 +2159,12 @@ function imsLineView(item){
 
 function imsEquipmentField(kind){
   return `<div data-equipment>
-    <label>IMEI or IMEISV<input name="equipment_identity" inputmode="numeric" autocomplete="off"
+    <label>IMEI or IMEISV (VoWiFi only)<input name="equipment_identity" inputmode="numeric" autocomplete="off"
+      aria-describedby="ims-equipment-hint"
       pattern="[0-9]{15,16}" title="Enter 15 or 16 digits" placeholder="${kind?'Keep saved '+esc(kind):'Optional'}"></label>
-    <small class="muted">Use the equipment assigned to this line. Enter 15 digits for IMEI or 16 for IMEISV.
-      OpenGoIP encrypts the number and uses it for IMS registration.</small>
+    <small class="muted" id="ims-equipment-hint">Enter 15 digits for IMEI or 16 for IMEISV.
+      OpenGoIP encrypts this number and uses it only for IMS registration on this VoWiFi line.
+      The GoIP modem keeps its own IMEI.</small>
     ${kind?`<label class="ims-remove"><input type="checkbox" name="clear_equipment"> Remove saved ${esc(kind)}</label>`:''}
   </div>`;
 }

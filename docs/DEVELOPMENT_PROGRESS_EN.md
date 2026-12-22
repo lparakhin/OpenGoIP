@@ -2,6 +2,8 @@
 
 ## IMS equipment identity
 
+UI-02 and SEC-04. The [equipment field](VOWIFI_EN.md#set-the-equipment-identity) identifies the selected VoWiFi line as its only scope. The [Chromium test](../tools/test_noc_browser.mjs) enters a number before selecting a physical GoIP line and checks that the form omits it. See the [verification record](stage_reports/15_RESULT_EN.md#equipment-identity-verification).
+
 SIM-04, SSIM-07, SEC-04 and UI-02. Schema 94 adds encrypted IMEI or IMEISV settings per VoWiFi assignment. The worker handles a 3GPP DEVICE_IDENTITY request after network authentication. The [evidence and tests](stage_reports/15_RESULT_EN.md#ims-equipment-identity) cover the Step18 exchange, terminal EAP Failure, the SIP instance and the two differences between the standards and the Java helpers. See the [operator instructions](VOWIFI_EN.md#set-the-equipment-identity). Live operator acceptance remains open.
 
 `python tools/check_dev.py` passed 378 offline tests and 60 reference checks. The four PostgreSQL suites passed 123 tests. The portal build check, DOM and Chromium tests, OpenAPI check, wheel build and manifest verification passed.

@@ -229,13 +229,18 @@ try {
   const wifiCard=wifiAssignment.locator('option').filter({hasText:bankCard});
   const freeCardId=await wifiCard.getAttribute('value');
   await wifiAssignment.locator('[name="sim_id"]').selectOption(freeCardId);
+  const equipmentInput=wifiAssignment.getByLabel('IMEI or IMEISV (VoWiFi only)',{exact:true});
+  await equipmentInput.fill('1234567890123456');
+  await wifiAssignment.getByText(/The GoIP modem keeps its own IMEI/).waitFor();
   await wifiAssignment.locator('[name="line_id"]').selectOption({label:'Fixture gateway · line 3'});
-  const equipmentInput=wifiAssignment.locator('[name="equipment_identity"]');
   await equipmentInput.waitFor({state:'hidden'});
+  assert.ok(await equipmentInput.isDisabled());
+  assert.equal(await wifiAssignment.evaluate(form=>new FormData(form).has('equipment_identity')),false);
   assert.equal(await wifiAssignment.locator('[name="sim_id"]').inputValue(),freeCardId);
   assert.ok(await wifiAssignment.getByRole('button',{name:'Create job'}).isEnabled());
   await wifiAssignment.locator('[name="line_id"]').selectOption({label:'VoWiFi line'});
   assert.equal(await wifiAssignment.locator('[name="sim_id"]').inputValue(),freeCardId);
+  await equipmentInput.clear();
   await capture('assign-vowifi');
   await equipmentInput.fill('1234567890123456');
   await wifiAssignment.getByRole('button',{name:'Assign and register'}).click();
@@ -261,7 +266,7 @@ try {
   assert.ok(!(await wifiDetail.textContent()).includes('1234567890123456'));
   await wifiDetail.getByRole('button',{name:'Settings',exact:true}).click();
   const equipmentForm=page.locator('#wifi-form');
-  const equipmentNumber=equipmentForm.locator('[name="equipment_identity"]');
+  const equipmentNumber=equipmentForm.getByLabel('IMEI or IMEISV (VoWiFi only)',{exact:true});
   assert.equal(await equipmentNumber.inputValue(),'');
   await equipmentNumber.fill('123');
   assert.equal(await equipmentNumber.evaluate(input=>input.checkValidity()),false);
