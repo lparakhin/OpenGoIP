@@ -33,6 +33,7 @@ try {
   const console = new VirtualConsole();
   const failures = [];
   let softsimWrites = 0;
+  let pptpRestarts = 0;
   const pptpDevice = 'a'.repeat(32);
   const pptpSerial = 'GOIP1E1BT160110648';
   const pptp = {available: true, active: false, enabled: true, server: '192.0.2.10',
@@ -71,6 +72,15 @@ try {
           return Response.json({items: [{id: pptpDevice, kind: 'gateway', enabled: 1, name: 'PPTP test gateway'}]});
         }
         if (backend === 'postgres' && String(path).startsWith('/api/v1/server/pptp')) {
+          if (path === '/api/v1/server/pptp/restart') {
+            assert.equal(options.method, 'POST');
+            assert.ok(options.headers['Idempotency-Key']);
+            assert.ok(options.headers['X-CSRF-Token']);
+            assert.deepEqual(JSON.parse(options.body), {confirm: true});
+            pptpRestarts++;
+            if (pptpRestarts === 2) return Response.json({error:'Restart failed.'}, {status:503});
+            return Response.json({ok:true});
+          }
           if (path === '/api/v1/server/pptp/peers/' + pptpDevice) {
             if (options.method === 'DELETE') {
               pptp.peers = pptp.peers.filter(peer => peer.device_id !== pptpDevice);
@@ -256,6 +266,8 @@ try {
       }
     }
     if (hash === '#pptp') {
+      const restart = document.querySelector('#pptp-restart');
+      assert.equal(restart.hidden, true);
       assert.equal(document.querySelector('#pptp-listener').textContent, 'Failed');
       assert.match(document.querySelector('#pptp-diagnostic').textContent, /\/dev\/net\/tun/);
       assert.equal(document.querySelector('#pptp-sim-server').hidden, true);
@@ -263,6 +275,7 @@ try {
       pptp.enabled = false;
       pptp.listener_state = 'disabled';
       await waitFor(() => document.querySelector('#pptp-listener')?.textContent === 'Disabled', 'PPTP disabled');
+      assert.equal(restart.hidden, true);
       assert.match(document.querySelector('#pptp-firewall-source-help').textContent, /restores missing rules automatically/);
       assert.equal(document.querySelector('#pptp-firewall-apply').disabled, true);
       pptp.enabled = true;
@@ -271,6 +284,27 @@ try {
       document.querySelector('#pptp-start').click();
       assert.equal(document.querySelector('#pptp-listener').textContent, 'Starting');
       await waitFor(() => document.querySelector('#pptp-listener')?.textContent === 'Running', 'PPTP startup retry');
+      assert.equal(restart.hidden, false);
+      const originalConfirm = window.confirm;
+      let warning;
+      window.confirm = text => { warning = text; return false; };
+      restart.click();
+      assert.match(warning, /disconnects all gateways and SIM Banks/);
+      assert.equal(pptpRestarts, 0);
+      window.confirm = () => true;
+      restart.click();
+      assert.equal(document.querySelector('#pptp-listener').textContent, 'Restarting');
+      assert.ok(restart.disabled && document.querySelector('#pptp-toggle').disabled);
+      restart.click();
+      await waitFor(() => !restart.disabled, 'PPTP restart');
+      assert.equal(pptpRestarts, 1);
+      assert.equal(document.querySelector('#pptp-listener').textContent, 'Running');
+      assert.match(document.querySelector('#pptp-result').textContent, /PPTP restarted/);
+      restart.click();
+      await waitFor(() => !restart.disabled, 'PPTP status after restart failure');
+      assert.equal(document.querySelector('#pptp-result').textContent, 'Restart failed.');
+      assert.equal(pptpRestarts, 2);
+      window.confirm = originalConfirm;
       assert.equal(document.querySelector('#pptp-replacements').hidden, true);
       pptp.session_replacements = [{username: pptpSerial, previous_ip: '192.0.2.100', new_ip: '192.0.2.200',
         throttled: true, observed_at: 1700000000}];
@@ -329,8 +363,11 @@ try {
       assert.match(document.querySelector('#pptp-unmatched').textContent, /No account matched the PPTP username.*denied access/);
       document.querySelector('#modal [data-open-device-setup]').focus();
       pptp.ntp_synchronized = false;
+      pptp.device_status[pptpDevice].failure.reason = 'blocked';
       pptp.device_status[pptpDevice].last_ntp_at = 1767225659;
       await waitFor(() => card().includes('00:00:59'), 'Last NTP request on an active tunnel');
+      assert.match(card(), /skipped the password check.*did not extend the block/);
+      assert.match(row().textContent, /Online/);
       assert.equal(document.activeElement.dataset.openDeviceSetup, pptpDevice);
       assert.match(document.querySelector('#pptp-clock').textContent, /NTP paused/);
       pptp.peers[0].connected = false;

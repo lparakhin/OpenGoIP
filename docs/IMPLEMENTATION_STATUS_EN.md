@@ -1,5 +1,7 @@
 # Development stage status
 
+Administrators can [restart the running PPTP listener](NATIVE_DEPLOYMENT_EN.md#restart-the-pptp-listener) in **Platform → Device VPN** after confirmation. The restart disconnects all PPTP tunnels and clears temporary sign-in blocks. It preserves device accounts. Schema 104 is unchanged. Live verification is pending.
+
 [Incoming IMS calls](VOWIFI_EN.md#incoming-ims-calls) use the UE client security association for protected UDP replies. IMS Log separates receipt, call storage and SIP responses. [Automatic recovery](VOWIFI_EN.md#automatic-recovery-after-a-restart) can verify an assigned SMBT32 card when the bank reconnects without either identifier. Schema 104 is unchanged. Live verification is pending.
 
 Schema 104 adds a confirmed DH group preference for each home ePDG name and IPv4 address. [IKE_SA_INIT](VOWIFI_EN.md#check-an-ike_sa_init-reply) starts with the Step18 group 14 proposal set on a new endpoint. An explicit Notify 14 can trigger a new proposal set and a change of address before authentication. IMS Log lists the algorithms and retry decisions.

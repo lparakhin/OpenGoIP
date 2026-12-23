@@ -1,10 +1,11 @@
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import runpy
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -167,6 +168,40 @@ class PptpTests(PostgresCase):
             waiting, accounts = pptp_api.account_settings(db, bytes.fromhex('45' * 32))
         self.assertIn({'device_id': self.gateway, 'reason': 'serial_missing'}, waiting)
         self.assertIsNone(accounts[self.gateway])
+
+    def test_restart_requires_confirmation_admin_and_one_request_per_key(self):
+        body = {'confirm': True}
+        reply = pptp_api.decode_reply({'status': 200, 'data': {'restarted': True}})
+        with self.client() as client, patch.object(pptp_api, 'service', return_value=reply) as service:
+            viewer = {**self.login(client, 'viewer'), 'Idempotency-Key': uuid4().hex}
+            self.assertEqual(client.post(pptp_api.RESTART, headers=viewer, json=body).status_code, 403)
+            csrf = self.login(client)
+            self.assertEqual(client.post(pptp_api.RESTART, json=body).status_code, 403)
+            self.assertEqual(client.post(pptp_api.RESTART, headers=csrf, json=body).status_code, 400)
+            headers = {**csrf, 'Idempotency-Key': uuid4().hex}
+            for invalid in ({}, {'confirm': False}, {'confirm': 1}, {**body, 'unit': 'other'}):
+                self.assertEqual(client.post(pptp_api.RESTART, headers=headers, json=invalid).status_code, 422)
+            service.assert_not_called()
+            for _ in range(2):
+                result = client.post(pptp_api.RESTART, headers=headers, json=body)
+                self.assertEqual(result.status_code, 200, result.text)
+                self.assertEqual(result.json(), {'ok': True})
+            service.assert_called_once_with({'action': 'restart'})
+        with Connection(self.settings) as db:
+            rows = db.execute("SELECT actor,entity_id,detail FROM audit WHERE action='pptp.restart'").fetchall()
+            self.assertEqual(rows, [{'actor': 'admin', 'entity_id': 'server', 'detail': ''}])
+
+    def test_lost_restart_reply_cannot_repeat_the_restart(self):
+        with self.client() as client, patch.object(pptp_api, 'service', side_effect=TimeoutError) as service:
+            headers = {**self.login(client), 'Idempotency-Key': uuid4().hex}
+            for _ in range(2):
+                result = client.post(pptp_api.RESTART, headers=headers, json={'confirm': True})
+                self.assertEqual(result.status_code, 503)
+                self.assertIn('Could not confirm', result.json()['error'])
+            service.assert_called_once_with({'action': 'restart'})
+        with Connection(self.settings) as db:
+            events = db.execute("SELECT action FROM audit WHERE action LIKE 'pptp.restart%'").fetchall()
+            self.assertEqual(events, [{'action': 'pptp.restart_unconfirmed'}])
 
     def test_firewall_apply_requires_admin_and_records_the_action(self):
         firewall = {'backend': 'nftables', 'tcp_1723': 'present', 'gre': 'missing', 'source_guard': 'missing',
@@ -575,6 +610,46 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             original = path.rename(self.runtime / 'original')
             path.symlink_to(original)
             self.assertEqual(host['recent_replacements'](), [])
+
+    def test_controller_restarts_only_the_running_listener_and_preserves_accounts(self):
+        host = self.load_host()
+        state = {'enabled': True, 'peers': {'bank': {'address': '10.243.84.10'}}, 'revoked': ['bank']}
+        path = self.runtime / 'state.json'
+        path.write_text(json.dumps(state))
+        command = Mock()
+        running = ({'ActiveState': 'active'},)
+        units = Mock(return_value=running)
+        with patch.dict(host['control'].__globals__, {'STATE': self.runtime, 'command': command, 'unit_status': units}):
+            with patch('sys.stdin', Mock(buffer=BytesIO(b'{"action":"restart"}\n'))), patch('sys.stdout', StringIO()) as out:
+                host['control']('192.0.2.10')
+            self.assertEqual(json.loads(out.getvalue()), {'status': 200, 'data': {'restarted': True}})
+            command.assert_called_once_with('/usr/bin/systemctl', 'restart', 'opengoip-pptp.service', timeout=25)
+            self.assertEqual(path.read_text(), json.dumps(state))
+            command.reset_mock()
+            with self.assertRaises(host['RequestError']):
+                host['desired_state'](state, {'action': 'restart', 'unit': 'other'})
+            with self.assertRaises(host['RequestError']) as disabled:
+                host['restart_listener']({**state, 'enabled': False})
+            self.assertEqual(disabled.exception.status, 409)
+            units.return_value = ({'ActiveState': 'inactive'},)
+            with self.assertRaises(host['RequestError']) as stopped:
+                host['restart_listener'](state)
+            self.assertEqual(stopped.exception.status, 409)
+            command.assert_not_called()
+
+    def test_controller_does_not_repeat_or_report_a_failed_restart_as_success(self):
+        host = self.load_host()
+        running = ({'ActiveState': 'active'},)
+        failed = ({'ActiveState': 'failed', 'Result': 'timeout'},)
+        for error in (None, subprocess.TimeoutExpired('systemctl', 25)):
+            command = Mock(side_effect=error)
+            units = Mock(side_effect=[running, failed])
+            with patch.dict(host['restart_listener'].__globals__,
+                            {'STATE': self.runtime, 'command': command, 'unit_status': units}):
+                with self.assertRaises(host['RequestError']) as failure:
+                    host['restart_listener']({'enabled': True})
+                self.assertEqual(failure.exception.status, 503)
+                command.assert_called_once()
 
     def test_failed_listener_restart_restores_last_saved_state(self):
         host = self.load_host()

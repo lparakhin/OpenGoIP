@@ -1111,6 +1111,10 @@ for endpoint in ('/api/v1/server/pptp', '/api/v1/server/pptp/status'):
     }
 operation('patch', '/api/v1/server/pptp', 'Enable or disable the native PPTP listener', 'PptpServerUpdate',
           description='HTTPS administrator session only. Accounts use each device\'s own RADMIN credential.')
+operation('post', '/api/v1/server/pptp/restart', 'Restart the running PPTP listener',
+          {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
+          description='HTTPS administrator session only. This disconnects all PPTP tunnels and clears temporary '
+                      'sign-in blocks. Device accounts and the enabled setting stay the same.')
 operation('post', '/api/v1/server/pptp/firewall', 'Apply the firewall rules for the running PPTP server',
           description='HTTPS administrator session only. An empty JSON object is required. '
                       'Applies host firewall rules and preserves existing authenticated tunnels.')

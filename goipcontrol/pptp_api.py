@@ -19,6 +19,7 @@ from .remote_sim_registration import TRANSPORTS
 
 ROOT = '/api/v1/server/pptp'
 FIREWALL = ROOT + '/firewall'
+RESTART = ROOT + '/restart'
 STATUS = ROOT + '/status'
 PEER = re.compile(ROOT + r'/peers/([0-9a-f]{32})')
 SOCKET_PATH = '/run/opengoip-pptp-control.sock'
@@ -57,6 +58,8 @@ def decode_reply(reply):
     if reply['status'] != 200:
         raise APIError(reply['status'], reply['error'])
     result = reply['data']
+    if result.get('restarted') is True:
+        return {'restarted': True}
     projection = {'tunnel_sources': result['tunnel_sources']} if 'tunnel_sources' in result else {}
     if result.get('synchronized'):
         return {'available': True, **projection}
@@ -216,6 +219,11 @@ def dispatch(db, settings, user, method, path, body, idem):
         if method == 'PATCH' and path == ROOT and body.keys() == {'enabled'} and type(body['enabled']) is bool:
             request = {'action': 'enable', 'enabled': body['enabled']}
             target = 'server'
+        elif method == 'POST' and path == RESTART:
+            if body.keys() != {'confirm'} or body['confirm'] is not True:
+                raise APIError(422, 'Confirm the restart of all PPTP tunnels.')
+            request = {'action': 'restart'}
+            target = 'server'
         elif method == 'POST' and path == FIREWALL and body == {}:
             request = {'action': 'apply_firewall'}
             target = 'server'
@@ -244,12 +252,15 @@ def update(db, settings, user, method, path, request, target, idem):
                           (user['id'],)).fetchone()
         if live is None:
             raise APIError(403, 'Administrator permissions are required')
-        previous = db.execute('SELECT fingerprint FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
+        previous = db.execute('SELECT fingerprint,response FROM idempotency WHERE actor_id=? AND scope=? AND idem=?',
                               (live['id'], scope, idem)).fetchone()
         if previous:
             if not hmac.compare_digest(previous['fingerprint'], fingerprint):
                 raise APIError(409, 'Idempotency-Key was used with different content')
-            return {'ok': True}
+            result = json.loads(previous['response'])
+            if 'error' in result:
+                raise APIError(503, result['error'])
+            return result
         action = request['action']
         if action in ('revoke_peer', 'restore_peer') and not db.execute(
             "SELECT id FROM devices WHERE id=? AND kind IN ('gateway','simbank')", (target,),
@@ -257,9 +268,27 @@ def update(db, settings, user, method, path, request, target, idem):
             raise APIError(404, 'Select a GoIP gateway or SIM Bank')
         if action == 'enable' and request['enabled']:
             sync_accounts(db, wrapping)
-        store_tunnel_sources(db, service(request))
+        result = {'ok': True}
+        if action == 'restart':
+            # A lost reply can follow an actual restart. Do not disconnect the
+            # devices again if the client repeats the same request.
+            try:
+                if service(request).get('restarted') is not True:
+                    raise ValueError('Missing restart confirmation')
+            except APIError as error:
+                if error.status != 503:
+                    raise
+                result = {'error': error.message}
+            except (OSError, ValueError, KeyError, TypeError):
+                result = {'error': 'Could not confirm the PPTP restart. Check the listener status.'}
+            if 'error' in result:
+                action = 'restart_unconfirmed'
+        else:
+            store_tunnel_sources(db, service(request))
         detail = str(request['enabled']).lower() if action == 'enable' else ''
         audit(db, live, 'pptp.' + action, target, detail)
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)',
-                   (live['id'], scope, idem, fingerprint, '{"ok":true}'))
-    return {'ok': True}
+                   (live['id'], scope, idem, fingerprint, json.dumps(result)))
+    if 'error' in result:
+        raise APIError(503, result['error'])
+    return result

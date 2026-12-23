@@ -1,5 +1,11 @@
 # Development progress
 
+## Restart the PPTP listener
+
+UI-02, OPS-05, DIST-05 and SEC-04. Administrators can [restart PPTP](NATIVE_DEPLOYMENT_EN.md#restart-the-pptp-listener) from **Device VPN**. The [portal](../portal/app.js) warns that all tunnels will disconnect. It also explains why a refused sign-in during a temporary block changes the time of the last refusal. The [controller](../deploy/native/opengoip-pptp) preserves device accounts. The [API](../goipcontrol/pptp_api.py) records a confirmed restart or an uncertain result.
+
+`python3 tools/check_dev.py` passed 423 application tests and 60 reference checks. `python3 -m unittest -v test_pptp test_foundation` passed 35 tests with local PostgreSQL. [Stage 15](stage_reports/15_RESULT_EN.md#restart-the-pptp-listener) lists the API and interface checks. The tests used a simulated systemd service. A live restart and device reconnection remain unverified.
+
 ## Incoming IMS calls and SIM Bank recovery
 
 SIM-04, SIM-06, SIM-07, INV-01, SEC-04 and UI-02. [Protected SIP responses](../goipcore/ims/sip.py) use the UE client port for UDP. The [slot reader](../goipcontrol/slot_identity.py) can check a waiting recovery when the bank sends neither identifier. The [stage report](stage_reports/15_RESULT_EN.md#incoming-ims-calls-and-sim-bank-recovery) lists the protocol, database and portal checks. The local peers accepted the replies and the worker saved one call per initial request. The previous field log cannot establish whether the operator sent the missing INVITE.
