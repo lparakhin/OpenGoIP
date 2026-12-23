@@ -1,5 +1,11 @@
 # Development progress
 
+## Manual gateway restarts and GSM log capture
+
+UI-02, SEC-04, INV-01, COMP-P0-06, API-02, SIM-06 and SIM-07. [Schema 107](../goipcontrol/migrations/107_telnet_source.sql) and the [collector](../goipcontrol/system_logs.py) track the actual RADMIN terminal source. The gateway shows a mismatch with the assigned tunnel and uses only the saved web admin login. The [line worker](../goipcontrol/line_restart.py) accepts a confirmed C40 for an active SIM route and retains C61. The whole-gateway command is C60. The [Stage 15 report](stage_reports/15_RESULT_EN.md#manual-gateway-restarts-and-gsm-log-capture) records the original Scheduler branches, firmware evidence, test commands and limits.
+
+`python3 tools/check_dev.py` passed 428 application tests and 60 reference checks. PostgreSQL passed 39 tests, including a change from a public connection to the assigned terminal address during a pending collection. `python3 tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. The field operator confirmed the route change. Sign-in stopped before the old collector confirmed console access. Verify the new Telnet negotiation, log entries and cellular registration on the equipment.
+
 ## GST gateway diagnostics and line status
 
 INV-01, UI-02, SEC-04, COMP-P0-06, API-02, SIM-06 and SIM-07. [Schema 106](../goipcontrol/migrations/106_gateway_32_ports.sql) adds 32-line gateway reports. [SIMTEST and RADMIN GSM diagnostics](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin) support the reviewed GST profiles. The collector requests `infogsmall` for all gateway lines. The line card separates GSM reports, control availability and current card activity. The [GST dispatcher](../research/firmware_analysis/results/gst_smb_module/annotated/0000d0d4_FUN_0000d0d4.c#L110) supports the per-line C61 command. An administrator must request the restart.

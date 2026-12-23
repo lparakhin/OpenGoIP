@@ -20,7 +20,7 @@ from psycopg_pool import ConnectionPool
 
 from goipcontrol import (
     card_diagnostics, device_connections, gateway_registration, gateway_sim, jobs, native_sim_relay, native_softsim,
-    remote_sim_listener, simbank_observations,
+    line_restart, remote_sim_listener, simbank_observations,
 )
 from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
@@ -1166,6 +1166,23 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 while admin.get(path).json()['remote_sim_path'] != 'relay_confirming':
                                     await asyncio.sleep(0.02)
                             gateway_report(2003, imsi, 'LOGIN')
+                            if mode == 'tcp_rc4':
+                                # An old A50 and a fresh heartbeat must not confirm C40.
+                                request = {'confirm': True, 'reinitialize_sim': True}
+                                reset_id = write('POST', f'lines/{line}/restart', request)['job_id']
+                                relay = listener.relay
+                                lease, entry, packet = line_restart.next_remote(relay, WRAPPING_KEY)
+                                self.assertEqual(lease.job_id, reset_id)
+                                self.assertIsNone(line_restart.send_remote(relay, entry, packet))
+                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                                self.assertIsNone(line_restart.next_remote(relay, WRAPPING_KEY))
+                                with Connection(self.settings) as db:
+                                    db.execute("UPDATE job_attempts SET lease_until=now() WHERE job_id=?", (reset_id,))
+                                relay.queue.recover()
+                                result = admin.get('/api/v1/jobs/' + reset_id).json()
+                                self.assertEqual(result['status'], 'unknown')
+                                self.assertIn('A50', result['reason'])
+                                self.assertIsNone(line_restart.next_remote(relay, WRAPPING_KEY))
                         release = write('POST', path.removeprefix('/api/v1/') + '/actions',
                                         {'action': 'release', 'expected_generation': generation})
                         maintenance = asyncio.create_task(listener.relay.maintenance())
@@ -2656,7 +2673,39 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 1, ID)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
+                if passive == 'gst':
+                    # A reconnect did not request a card reset. Only a separate administrator
+                    # confirmation can send one C40, even after repeated startup reports.
+                    target = '/api/v1/lines/' + line['id']
+                    self.assertTrue(client.get(target).json()['can_reinitialize_sim'])
+                    header = {**headers, 'Idempotency-Key': 'one-reset'}
+                    request = {'confirm': True, 'reinitialize_sim': True}
+                    reply = client.post(target + '/restart', json=request, headers=header)
+                    self.assertEqual(reply.status_code, 202, reply.text)
+                    reset_id = reply.json()['job_id']
+                    self.assertEqual(client.post(target + '/restart', json=request, headers=header).json()['job_id'], reset_id)
+                    self.assertEqual(client.post(target + '/restart', json={'confirm': True}, headers=header).status_code, 409)
+                    relay = connections.relay
+                    lease, entry, packet = line_restart.next_remote(relay, WRAPPING_KEY)
+                    self.assertEqual(lease.job_id, reset_id)
+                    self.assertIsNone(line_restart.send_remote(relay, entry, packet))
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                    await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 21)
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                    self.assertIsNone(line_restart.next_remote(relay, WRAPPING_KEY))
+                    self.assertEqual(client.get('/api/v1/jobs/' + reset_id).json()['status'], 'dispatching')
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                if passive == 'gst':
+                    async with asyncio.timeout(4):
+                        while True:
+                            self.assertIsNone(line_restart.next_remote(relay, WRAPPING_KEY))
+                            result = client.get('/api/v1/jobs/' + reset_id).json()
+                            if result['status'] != 'dispatching':
+                                break
+                            await asyncio.sleep(0.05)
+                    self.assertEqual(result['status'], 'succeeded')
+                    self.assertIn('A50', result['reason'])
+                    self.assertEqual(client.get(binding_path).json()['generation'], 1)
                 await exchange(bank_writer, module_reader, bank_id, wire.BANK, 11, bank_id, destination=ID)
                 async with asyncio.timeout(3):
                     while True:

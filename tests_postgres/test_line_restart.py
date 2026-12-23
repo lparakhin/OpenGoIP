@@ -239,7 +239,8 @@ class LineRestartTests(PostgresCase):
             headers = {**self.login(operator, 'operator'), 'Idempotency-Key': 'forbidden'}
             self.assertEqual(operator.post(self.path, json={'confirm': True}, headers=headers).status_code, 403)
         headers = {**self.headers, 'Idempotency-Key': 'bad'}
-        for body in ({}, {'confirm': 1}, {'confirm': True, 'command': 60}):
+        for body in ({}, {'confirm': 1}, {'confirm': True, 'command': 60},
+                     {'reinitialize_sim': True}, {'confirm': True, 'reinitialize_sim': 1}):
             self.assertEqual(self.admin.post(self.path, json=body, headers=headers).status_code, 422)
         self.restart(409)
         self.enroll('sms')
@@ -276,6 +277,20 @@ class LineRestartTests(PostgresCase):
         asyncio.run(self.tcp('tcp_rc4'))
         self.path = '/api/v1/devices/' + self.device + '/restart'
         self.restart(409)
+
+    def test_gst_70_15_machine_restart_uses_remote_sim_only(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15' WHERE id=?", (self.device,))
+        self.enroll('sms')
+        self.report(1, 'LOGOUT')
+        body = {'confirm': True, 'reinitialize_sim': True}
+        headers = {**self.headers, 'Idempotency-Key': 'reset'}
+        self.assertEqual(self.admin.post(self.path, json=body, headers=headers).status_code, 409)
+        self.path = '/api/v1/devices/' + self.device + '/restart'
+        self.assertEqual(self.admin.post(self.path, json=body, headers=headers).status_code, 422)
+        self.restart(409)
+        self.enroll('tcp_rc4')
+        asyncio.run(self.tcp('tcp_rc4', whole=True))
 
     def test_gateway_restart_needs_new_tcp_connection(self):
         self.path = '/api/v1/devices/' + self.device + '/restart'

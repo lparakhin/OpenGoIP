@@ -1,6 +1,6 @@
 import asyncio
 import re
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from pydantic import SecretStr
@@ -17,6 +17,22 @@ import test_native_remote_web
 
 
 class GsmLoginUpgradeTests(PostgresCase):
+    def test_terminal_source_upgrade_retains_registration_without_inventing_a_peer(self):
+        migrate(self.settings, target=106)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('gst','gst','gateway',4,now()::text)")
+            db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext,"
+                       "telnet_registered_at) VALUES('gst','radmin',0,'gst','before',repeat('1',12)::bytea,'old',now())")
+            migrate(self.settings)
+            row = db.execute('SELECT telnet_registered_at,telnet_peer_ip FROM gateway_credentials').fetchone()
+            self.assertIsNotNone(row['telnet_registered_at'])
+            self.assertIsNone(row['telnet_peer_ip'])
+            self.assertTrue(system_logs.registered(self.settings, 'before', '192.0.2.1', uuid4()))
+            db.execute("UPDATE gateway_credentials SET generation='after'")
+            self.assertEqual(db.execute('SELECT telnet_registered_at,telnet_connection_id,telnet_peer_ip '
+                                        'FROM gateway_credentials').fetchone(),
+                             dict(telnet_registered_at=None, telnet_connection_id=None, telnet_peer_ip=None))
+
     def test_existing_gsm_credentials_are_retired_without_losing_logs_or_shell_access(self):
         migrate(self.settings, target=101)
         with Connection(self.settings) as db:
@@ -30,7 +46,8 @@ class GsmLoginUpgradeTests(PostgresCase):
                            (mode,mode))
             shell = db.execute("SELECT * FROM device_system_logs WHERE mode='shell'").fetchone()
             migrate(self.settings)
-            self.assertEqual(shell,db.execute("SELECT * FROM device_system_logs WHERE mode='shell'").fetchone())
+            self.assertEqual(dict(shell, login_stage=None, login_timeout=None),
+                             db.execute("SELECT * FROM device_system_logs WHERE mode='shell'").fetchone())
             gsm = db.execute("SELECT * FROM device_system_logs WHERE mode='gsm'").fetchone()
             self.assertEqual(gsm['state'],'stopped')
             self.assertIsNone(gsm['nonce'])
@@ -191,6 +208,143 @@ class SystemLogTests(PostgresCase):
         self.enroll(True)
         self.write(self.path,action,status=409)
         self.assertEqual(self.status()['state'],'off')
+
+    def test_gst_waits_for_matching_terminal_even_with_working_web_over_pptp(self):
+        self.enroll(pinned=False, capacity=4, firmware='GST1610-1.01-70-15')
+        self.web_login()
+        public, tunnel = '192.0.2.42', '10.243.84.13'
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES(?,?::inet)", (self.device,tunnel))
+            db.execute("UPDATE gateway_credentials SET peer_ip=?::inet", (tunnel,))
+        first, second = uuid4(), uuid4()
+        self.assertTrue(system_logs.registered(self.settings, self.gen, public, first))
+        self.write(self.path, {'action':'start-gsm'})
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, public))
+        status = self.status()
+        self.assertEqual((status['terminal_ip'],status['tunnel_ip'],status['terminal_allowed']), (public,tunnel,False))
+        self.assertEqual((status['state'],status['checked_at']), ('waiting',None))
+        # A new tunnel takes the queued request. A late close or a second public
+        # registration cannot displace it, and there is no second start action.
+        self.assertTrue(system_logs.registered(self.settings, self.gen, tunnel, second))
+        system_logs.unregistered(self.settings, self.gen, first)
+        self.assertFalse(system_logs.registered(self.settings, self.gen, public, uuid4()))
+        self.assertFalse(system_logs.registered(self.settings, self.gen, public, first, heartbeat=True))
+        self.assertTrue(self.status()['terminal_allowed'])
+        self.assertEqual(self.status()['terminal_ip'], tunnel)
+        row = system_logs.claim(self.settings, self.gen, tunnel)
+        self.assertIsNotNone(row)
+        system_logs.save(self.settings, self.wrapping, row, {'infogsmall':[b'GSM2 +CREG: 0,3']}, ())
+        self.assertIn('GSM2 +CREG',self.portal.get(self.route+'/entries').json()['text'])
+        system_logs.unregistered(self.settings, self.gen, second)
+        self.assertIsNone(self.status()['terminal_allowed'])
+        self.assertIsNone(self.status()['terminal_ip'])
+        self.assertTrue(system_logs.registered(self.settings, self.gen, public, uuid4()))
+        with Connection(self.settings) as db, db.write_transaction():
+            pause_restored_access(db,107)
+            self.assertIsNone(db.execute('SELECT telnet_peer_ip FROM gateway_credentials').fetchone()['telnet_peer_ip'])
+
+    def test_waiting_gsm_collection_switches_to_the_assigned_tunnel_without_a_second_start(self):
+        self.enroll(pinned=False, capacity=4, firmware='GST1610-1.01-70-15')
+        self.web_login()
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES(?,'10.243.84.13')", (self.device,))
+
+        async def exercise():
+            channels = system_logs.Channels(self.settings, self.wrapping)
+            entry = {'generation':self.gen, 'wire_id':'log-device'}
+            closed = asyncio.Event()
+
+            async def close():
+                closed.set()
+
+            async def idle():
+                await closed.wait()
+                return b''
+
+            public = Mock(tail=b'', read=idle, close=close, write=AsyncMock())
+            pptp = Mock(tail=b'', write=AsyncMock(), read=AsyncMock(side_effect=[
+                b'Login: ', b'Password: ', b'Enter command: ', b'GSM2 +CREG: 0,3\r\n', b'']))
+            task = asyncio.create_task(channels.park(entry, '192.0.2.42', public, self.key))
+            while not self.status()['terminal_ip']:
+                await asyncio.sleep(.02)
+            self.write(self.path, {'action':'start-gsm'})
+            self.assertEqual(self.status()['state'], 'waiting')
+            await channels.park(entry, '10.243.84.13', pptp, self.key)
+            await task
+            public.write.assert_not_awaited()
+            self.assertEqual([a.args[0] for a in pptp.write.await_args_list],
+                             [b'\xff\xfd\x03', b'ctlcmd\r\n', b'synthetic-log-credential\r\n', b'infogsmall\r\n'])
+            self.assertIn('GSM2 +CREG: 0,3', self.portal.get(self.route+'/entries').json()['text'])
+            self.assertEqual(self.status()['state'],'disconnected')
+
+        asyncio.run(asyncio.wait_for(exercise(), 6))
+
+    def test_interrupted_gsm_sign_in_reports_the_stage_without_replaying_credentials(self):
+        self.enroll(capacity=4, firmware='GST1610-1.01-70-15')
+        self.web_login()
+        for stage, packets, timeout in [
+            ('terminal', [b''], False),
+            ('login', [b'\xff\xfb\x03Start login\r\n', b''], False),
+            ('password', [b'Login: ', TimeoutError()], True),
+            ('command', [b'Login: ',b'Password: ',b''], False),
+        ]:
+            with self.subTest(stage=stage):
+                self.write(self.path, {'action':'start-gsm'})
+                self.assertIsNone(self.status()['login_stage'])
+                row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+                stream = Mock(write=AsyncMock(),read=AsyncMock(side_effect=packets))
+                asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+                status = self.status()
+                self.assertEqual((status['state'],status['login_stage'],status['login_timeout']),
+                                 ('unconfirmed',stage,timeout))
+                sent = [a.args[0] for a in stream.write.await_args_list]
+                self.assertEqual(sent.count(b'synthetic-log-credential\r\n'), int(stage=='command'))
+                self.assertNotIn(b'infogsmall\r\n',sent)
+                with Connection(self.settings) as db:
+                    db.execute("UPDATE device_system_logs SET due_at=now()-interval '2 minutes'")
+                self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+
+    def test_gst_start_on_existing_terminal_and_keep_first_report_on_stop(self):
+        self.enroll(capacity=4, firmware='GST1610-1.01-70-15')
+        self.web_login()
+
+        async def exercise():
+            handler = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'))
+            async with await asyncio.start_server(handler.handle, '127.0.0.1', 0) as listener:
+                reader, writer = await asyncio.open_connection(*listener.sockets[0].getsockname())
+                tx, rx = RC4(self.key), RC4(self.key)
+
+                async def expect(data):
+                    self.assertEqual(rx.update(await reader.readexactly(len(data))), data)
+
+                try:
+                    writer.write(tx.update(b'TELNET: log-device\n'))
+                    while not (at := self.status()['registered_at']):
+                        await asyncio.sleep(.02)
+                    writer.write(tx.update(b'TELNET: log-device\n'))
+                    while self.status()['registered_at'] == at:
+                        await asyncio.sleep(.02)
+                    await asyncio.sleep(.1)
+                    self.write(self.path, {'action':'start-gsm'})
+                    await expect(b'\xff\xfd\x03')
+                    writer.write(tx.update(b'Start login\r\nLogin: '))
+                    await expect(b'ctlcmd\r\n')
+                    writer.write(tx.update(b'Password: '))
+                    await expect(b'synthetic-log-credential\r\n')
+                    writer.write(tx.update(b'*****\r\nEnter command: '))
+                    await expect(b'infogsmall\r\n')
+                    writer.write(tx.update(b'infogsmall\r\nGSM2 +CREG: 0,3\r\n'))
+                    async with asyncio.timeout(2):
+                        while not self.status()['size_bytes']:
+                            await asyncio.sleep(.03)
+                    self.write(self.path, {'action':'stop'})
+                    self.assertIn('GSM2 +CREG: 0,3', self.portal.get(self.route+'/entries').json()['text'])
+                finally:
+                    writer.close()
+                    await writer.wait_closed()
+                    await reader.read()
+
+        asyncio.run(asyncio.wait_for(exercise(), 7))
 
     def test_gst_console_reads_first_and_last_line_on_one_stream(self):
         self.enroll(capacity=32, firmware='GST1610-1.01-70-19-clcclog')
@@ -358,7 +512,7 @@ class SystemLogTests(PostgresCase):
             try:
                 await send(b'TEL')
                 await send(b'NET: log-device\n')
-                self.assertEqual(await read(2), b'\xff\xf1')
+                self.assertEqual(await read(3), b'\xff\xfd\x03')
                 self.assertFalse(broker.idle)
                 await send(b'\xff\xfb')
                 await send(b'\x01Start login\r\ndo exec: /sbin/loginlimit\r\nLog')
@@ -382,6 +536,9 @@ class SystemLogTests(PostgresCase):
                         await send(f'GSM{last_line} registered\r\n'.encode())
                     while self.status()['state']!='collecting':
                         await asyncio.sleep(.2)
+                    if last_line > 1:
+                        while f'GSM{last_line} registered' not in self.portal.get(self.route+'/entries').json()['text']:
+                            await asyncio.sleep(.1)
                     self.write(self.path, {'action':'stop'})
                     self.assertEqual(await reader.read(1), b'')
                     return

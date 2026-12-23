@@ -95,6 +95,10 @@ OpenGoIP adds a [35-second reconnect interval](REMOTE_SIM_REGISTRATION_EN.md#bin
 
 GS device rsmsg_create - Other implementation with different parameters, it cannot be replaced server struct. Repeats startup/keepalive/data differ by callsite. Retained extracts support retry-budget verification.20ms is not an APDU timeout. SMS UDP at its intervals, RADMIN at its continuous TCP stream.
 
+### Manual restart observations
+
+The [line worker](../goipcontrol/line_restart.py) sends C40 to one modem on an active Remote SIM route only after administrator confirmation. A new A50 on that route after dispatch confirms a reset request. Check ATR, card data and network registration separately. A3 or a previous A50 cannot complete this job. The normal single-modem restart uses C61. The whole-gateway request uses C60 on one Remote SIM connection. See the [Scheduler and firmware evidence](stage_reports/15_RESULT_EN.md#manual-gateway-restarts-and-gsm-log-capture) and [operating procedure](NATIVE_DEPLOYMENT_EN.md#restart-one-goip-modem).
+
 ## 5. Reset, stream and provider contract
 
 R: controller stores session_epoch and binding_generation locally; these fields are not in legacy wire packet. Any asynchronous callback contains both versions. At reset create a new card_epoch, cancel the unfinished exchange, clear volatile stream/parser; keep durable EF and AKA state. If the same native reset is repeated within the recognized retry window, do not create multiple physical resets without profile rule.. After expiry/rebind, the old callbacks is rejected. One reset does not establish successful GSM registration.

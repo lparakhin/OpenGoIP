@@ -137,6 +137,9 @@ class UptimeTests(PostgresCase):
         self.assertFalse(report['history'])
         self.assertEqual([(x['kind'], x['count']) for x in report['activity']],
                          [('modem_cycle', 1), ('gateway_sim_reconnected', 2)])
+        with Connection(self.settings) as db:
+            db.execute("UPDATE jobs SET payload=? WHERE id='restart'", ('{"reinitialize_sim":true}',))
+        self.assertEqual(self.report()['activity'][0]['kind'], 'modem_sim_reset')
 
     def test_bounded_history_survives_disable(self):
         self.write(self.config, self.login_data)

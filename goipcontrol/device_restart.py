@@ -83,7 +83,9 @@ def validate(db, device, job, mode):
     ).fetchone():
         raise jobs.QueueError('Check the hardware profile and the reported firmware.')
     if device['kind'] == 'gateway':
-        if device['firmware'] not in jobs.RESTART_FIRMWARE:
+        if not jobs.gateway_restart_supported(device, mode):
+            if device['firmware'] in jobs.GST_REMOTE_RESTART:
+                raise jobs.QueueError('Connect this gateway to Remote SIM to restart it.')
             raise jobs.QueueError('Read the gateway firmware. This version has no verified device restart.')
     elif device['kind'] != 'simbank' or mode != 'sim_native' or not db.execute(native_simbank.SMBT32, (ident,)).fetchone():
         raise jobs.QueueError('Restart requires an identified SMBT32 bank with Remote SIM.')

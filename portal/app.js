@@ -4690,6 +4690,7 @@ document.addEventListener('click',event=>{
 
 function restartDialog(item,resource){
   let title,name,hint;
+  const choice=resource==='lines'&&item.can_reinitialize_sim&&!item.restart_job_id;
   if(resource==='devices'){
     const bank=item.kind==='simbank',unit=bank?'slot':'line';
     title=bank?'Restart SIM Bank':'Restart GoIP gateway';
@@ -4697,7 +4698,7 @@ function restartDialog(item,resource){
     const count=Number(item.capacity);
     hint=`This will restart the entire ${bank?'SIM Bank':'gateway'} (${count} ${unit}${count===1?'':'s'}). `+
       (bank?'Every connected gateway will temporarily lose access to its SIMs in this bank. ':
-        'All lines will temporarily lose cellular service. ')+
+        'All lines will temporarily lose cellular service. With Remote SIM, the gateway receives one C60 command. ')+
       'SIM assignments will stay saved.';
   }else{
     const slot=resource==='slots';
@@ -4709,11 +4710,21 @@ function restartDialog(item,resource){
   }
   modal(title,`<form id="restart-form" data-resource="${resource}" data-id="${esc(item.id)}">
     <p><strong>${esc(name)}</strong></p>
+    ${choice?`<label>Restart method<select name="restart_method">
+      <option value="restart">Restart modem (C61)</option>
+      <option value="sim">Restart modem and reinitialize SIM (C40)</option>
+    </select></label>`:''}
     <p data-restart-hint>${hint}</p>
     <p role="status" aria-live="polite"></p>
     <div class="modal-actions"><button type="button" data-close>Cancel</button>
     <button class="primary" type="submit">Restart</button></div></form>`);
   const form=$('#restart-form');
+  if(choice)form.elements.restart_method.addEventListener('change',event=>{
+    const reset=event.target.value==='sim';
+    form.querySelector('[data-restart-hint]').textContent=hint+(reset?
+      ' OpenGoIP will wait for a new SIM reset request (A50). Check cellular registration separately.':'');
+    form.querySelector('[type=submit]').textContent=reset?'Restart and reinitialize SIM':'Restart';
+  });
   if(item.restart_job_id)void watchRestart(form,item.restart_job_id);
 }
 
@@ -4771,6 +4782,7 @@ const bootCauses={
 };
 const gatewayActivity={
   modem_cycle:'Modem restarted after a line request',modem_ack:'Modem restart acknowledged',
+  modem_sim_reset:'C40 sent · New SIM reset request (A50) confirmed',
   gateway_sim_reconnected:'Remote SIM reconnected',gateway_sim_disconnected:'Remote SIM disconnected',
   gateway_sim_idle_timeout:'Remote SIM idle timeout'
 };
@@ -4896,16 +4908,18 @@ function systemLogPanel(r){
   return `<details class="system-log" data-system-log="${esc(r.id)}">
     <summary>System log · RADMIN Telnet</summary>
     <p data-log-status aria-live="polite">Checking collection status…</p>
+    <p class="operation-note" data-log-source hidden></p>
+    <p class="field-hint" data-log-empty hidden></p>
     <form id="system-log-form" autocomplete="off">
-      ${r.kind==='gateway'?`<details data-gsm-login hidden>
-        <summary>GoIP GSM diagnostics · ctlcmd</summary>
+      ${r.kind==='gateway'?`<div data-gsm-login hidden>
+        <strong>GoIP GSM diagnostics · ctlcmd</strong>
         <p class="field-hint" data-gsm-help></p>
         <p class="field-hint">The infogsmall command starts GSM diagnostics for all physical lines on this gateway. It replaces the current diagnostic stream and switches off SIP tracing.
           The collector can restart GSM diagnostics after a confirmed session disconnects. Stopping closes the connection.
           Device debug settings may remain active.</p>
-        <div class="modal-actions"><button type="submit" value="start-gsm" hidden>Start GSM diagnostics</button></div>
-      </details>`:''}
-      <details data-service-login hidden>
+        <div class="modal-actions"><button type="submit" class="primary" value="start-gsm" hidden>Start GSM diagnostics</button></div>
+      </div>`:''}
+      ${r.kind==='simbank'?`<details data-service-login hidden>
         <summary>Set up automatic collection</summary>
         <p class="field-hint">Use a service account with shell access on this device. OpenGoIP encrypts the saved login.
           A failed sign-in stops automatic attempts. Use a protected management network.</p>
@@ -4914,7 +4928,7 @@ function systemLogPanel(r){
           <label>Service password<input type="password" name="password" maxlength="128" autocomplete="new-password"></label>
         </div>
         <div class="modal-actions"><button type="submit" value="start">Start collection</button></div>
-      </details>
+      </details>`:''}
       <div class="modal-actions">
         <button type="submit" value="download" formnovalidate hidden>Download log</button>
         <button type="submit" value="stop" formnovalidate hidden>Stop collection</button>
@@ -4922,8 +4936,8 @@ function systemLogPanel(r){
       </div>
       <p class="error" role="alert"></p>
     </form>
-    <p class="field-hint" data-shell-note hidden>The service shell reads files and kernel messages every 30 seconds. The server keeps up to 256 KiB of filtered text.
-      Stopping keeps the log and the monitoring login. It removes any separate service login. Review the file before sharing it.</p>
+    <p class="field-hint" data-log-note hidden>${r.kind==='simbank'?'The service shell reads files and kernel messages every 30 seconds. Stopping removes the service login. ':''}The server keeps up to 256 KiB of filtered text.
+      Stopping keeps the log and the web login. Review the file before sharing it.</p>
   </details>`;
 }
 const logStates={
@@ -4935,6 +4949,14 @@ const logStates={
 };
 function logPath(panel){
   return 'devices/'+encodeURIComponent(panel.dataset.systemLog)+'/system-log';
+}
+function logSignInProblem(status){
+  const step={terminal:'before any Telnet reply',login:'before the Login prompt',
+    password:'before the Password prompt',command:'before the Enter command prompt',shell:'before shell confirmation'}[status.login_stage];
+  if(!step)return status.mode==='gsm'?'Sign-in unconfirmed. Check the Telnet connection and the saved web admin login.':logStates.unconfirmed;
+  const cause=status.login_timeout?'Timed out':'Connection interrupted';
+  return cause+' '+step+'. '+(['terminal','login','password'].includes(status.login_stage)?
+    'No password was sent. Check the device Telnet service.':'Sign-in unconfirmed. Automatic attempts paused.');
 }
 async function refreshSystemLog(panel){
   if(!panel?.open||!panel.isConnected)return;
@@ -4949,23 +4971,40 @@ async function refreshSystemLog(panel){
       !status.supported?'Check RADMIN, the device serial number and the supported firmware.':
       !status.pinned?'Assign a PPTP peer or a fixed RADMIN source address.':
       status.mode==='gsm'&&status.state==='denied'?'Login rejected. Check the web admin password under Device setup → Web login.':
+      status.state==='unconfirmed'?logSignInProblem(status):
       status.mode==='gsm'&&status.state==='console'?'The console did not accept infogsmall or returned an unexpected prompt. Collection paused.':
       logStates[status.state]||'Unknown';
-    target.textContent=[message,status.mode==='gsm'?'GSM diagnostics':status.mode==='shell'?'System files':'',status.registered_at?'Last Telnet registration '+date(status.registered_at,true)+' UTC':
-      (status.state==='off'?'No Telnet registration recorded':''),status.received_at?'Last read '+date(status.received_at,true)+' UTC':'',
+    target.textContent=[message,status.mode==='gsm'?'GSM diagnostics':status.mode==='shell'?'System files':'',
+      status.terminal_ip?'Telnet source '+status.terminal_ip:'',status.registered_at?'Last Telnet registration '+date(status.registered_at,true)+' UTC':
+      (status.state==='off'?'No Telnet registration recorded':''),status.checked_at?'Last attempt '+date(status.checked_at,true)+' UTC':'',
+      status.received_at?'Last read '+date(status.received_at,true)+' UTC':'',
       status.saved_at?'Last entry '+date(status.saved_at,true)+' UTC':'',status.size_bytes+' bytes'].filter(Boolean).join(' · ');
+    const source=panel.querySelector('[data-log-source]');
+    source.hidden=!status.supported||status.terminal_allowed!==false;
+    source.textContent='OpenGoIP cannot send a password to this Telnet source. '+
+      (status.tunnel_ip?'Expected PPTP address '+status.tunnel_ip+'. Check Device VPN and confirm that you have another way to reach the device. When the VPN is online, set the RADMIN server on the device to 10.243.84.1 (TCP 1920). Keep the PPTP server address unchanged.':
+        'Use the assigned PPTP tunnel or configure a trusted fixed address under Device setup → RADMIN.')+
+      (status.enabled&&status.state==='waiting'?' Collection will start when an authorized channel connects.':'');
     const gsm=panel.querySelector('[data-gsm-login]');
     if(gsm){
       gsm.hidden=!ready;
       gsm.querySelector('[data-gsm-help]').textContent=status.web_login_available?
         'OpenGoIP signs in as ctlcmd with the web admin password saved for this gateway.':
         'Save the web admin login under Device setup → Web login to start GSM diagnostics.';
-      gsm.querySelector('[value="start-gsm"]').hidden=!status.web_login_available;
+      const active=status.mode==='gsm'&&status.enabled&&['waiting','login','collecting','empty','disconnected'].includes(status.state);
+      gsm.querySelector('[value="start-gsm"]').hidden=!status.web_login_available||active;
     }
     const login=panel.querySelector('[data-service-login]');
-    login.hidden=!ready;
-    panel.querySelector('[data-shell-note]').hidden=!ready;
-    login.querySelector('summary').textContent=status.enabled?'Replace service login':'Set up automatic collection';
+    if(login){
+      login.hidden=!ready;
+      login.querySelector('summary').textContent=status.enabled?'Replace service login':'Set up automatic collection';
+    }
+    panel.querySelector('[data-log-note]').hidden=!ready;
+    panel.dataset.serviceActive=String(status.mode==='shell'&&status.enabled);
+    const empty=panel.querySelector('[data-log-empty]');
+    empty.hidden=!!status.size_bytes||!ready||!gsm||!status.web_login_available||status.terminal_allowed===false||status.mode==='shell'&&status.enabled;
+    empty.textContent=status.enabled?'Download log appears here when the first entry arrives. You can download during collection.':
+      'No entries to download. Select Start GSM diagnostics. Download log appears here after the first entry.';
     panel.querySelector('[value="download"]').hidden=!status.size_bytes;
     panel.querySelector('[value="stop"]').hidden=!status.enabled;
     panel.querySelector('[value="delete"]').hidden=status.state==='off';
@@ -4974,7 +5013,9 @@ async function refreshSystemLog(panel){
 async function systemLogAction(form,action){
   const panel=form.closest('[data-system-log]'),path=logPath(panel),error=form.querySelector('[role=alert]');
   error.textContent='';
-  if(action==='delete'&&!window.confirm('Stop collection and permanently delete this device log and service login?'))return;
+  const serviceActive=panel.dataset.serviceActive==='true';
+  if(action==='delete'&&!window.confirm(serviceActive?'Stop collection and permanently delete this device log and service login?':
+    'Stop collection and permanently delete this device log? The saved web login will stay in place.'))return;
   const buttons=form.querySelectorAll('button');
   buttons.forEach(b=>b.disabled=true);
   try{
@@ -4989,7 +5030,8 @@ async function systemLogAction(form,action){
     }
     const body={action};
     if(action==='start-gsm'){
-      if(!window.confirm('Start GSM diagnostics on all lines as ctlcmd with this gateway’s saved web admin password? This interrupts other diagnostic streams and stops SIP tracing.'))return;
+      const replace=serviceActive?' This replaces the existing system file collector and removes its service login.':'';
+      if(!window.confirm('Start GSM diagnostics on all lines as ctlcmd with this gateway’s saved web admin password?'+replace+' This interrupts other diagnostic streams and stops SIP tracing.'))return;
     }
     if(action==='start'){
       body.username=form.elements.username.value;
@@ -5235,7 +5277,7 @@ function lineStatus(record){
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>(key!=='observed_imsis'||record.multi_imsi)&&
-      !['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
+      !['text','redacted_text','password','can_manage_assignment','can_restart_assignment','can_reinitialize_sim',
       'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id',
       'uptime','simtest','bank_read','card_timing','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
@@ -5640,6 +5682,11 @@ if(form.id==='restart-form'){
   form.querySelector('[data-close]').textContent='Close';
   try{
     const body=form.dataset.resource==='slots'?{confirm:true,read_identifiers:true}:{confirm:true};
+    const method=form.elements.restart_method;
+    if(method){
+      method.disabled=true;
+      if(method.value==='sim')body.reinitialize_sim=true;
+    }
     const result=await api(form.dataset.resource+'/'+encodeURIComponent(form.dataset.id)+'/restart',
       {method:'POST',body:JSON.stringify(body)});
     if(form.isConnected&&$('#modal').open)await watchRestart(form,result.job_id);

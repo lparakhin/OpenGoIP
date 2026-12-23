@@ -59,6 +59,41 @@ class TelnetLogTests(TestCase):
 
 
 class GsmConsoleTests(IsolatedAsyncioTestCase):
+    async def test_gst_busybox_negotiation_leaves_the_login_line_empty(self):
+        # GST1610-1.01-70-15 sends DO ECHO, DO NAWS, DO LFLOW, WILL ECHO,
+        # WILL SUPPRESS-GO-AHEAD. Its ordinary option reader consumes triples.
+        stream = AsyncMock()
+        stream.read.side_effect = [
+            b'\xff\xfd\x01\xff\xfd\x1f\xff',
+            b'\xfd\x21\xff\xfb\x01\xff\xfb\x03Start login\r\n',
+            b'do exec: /sbin/loginlimit\r\nLogin: ', b'ctlcmd\r\nPassword: ', b'*****\r\nEnter command: ']
+        client = Telnet(stream)
+        await client.login(b'ctlcmd', b'fixture', AsyncMock(), gsm=True)
+        sent = [a.args[0] for a in stream.write.await_args_list]
+        self.assertEqual(sent[0], b'\xff\xfd\x03')
+        output = b''.join(sent)
+        while output.startswith(b'\xff'):
+            output = output[3:]
+        self.assertEqual(output, b'ctlcmd\r\nfixture\r\n')
+        self.assertEqual(b''.join(sent).count(b'\xff\xfd\x03'), 1)
+        self.assertIsNone(client.login_stage)
+
+    async def test_first_complete_report_is_available_before_stream_goes_idle(self):
+        stream = AsyncMock()
+        stream.read.side_effect = [b'infogsmall\r\nGSM2 +CREG: 0,', b'3\r\n', AssertionError('late flush')]
+        feed = Telnet(stream).gsm_batches()
+        self.assertEqual(await anext(feed), [b'GSM2 +CREG: 0,3'])
+        await feed.aclose()
+
+    async def test_last_diagnostics_before_menu_are_preserved(self):
+        stream = AsyncMock()
+        stream.read.side_effect = [b'infogsmall\r\nGSM4 searching\r\nLogin: \r\nignore after prompt\r\n']
+        feed = Telnet(stream).gsm_batches()
+        self.assertEqual(await anext(feed), [b'GSM4 searching'])
+        with self.assertRaisesRegex(LogError, 'console'):
+            await anext(feed)
+        stream.write.assert_awaited_once_with(b'infogsmall\r\n')
+
     async def test_console_refusal_never_sends_a_second_command(self):
         for reply in (b'Login: ', b'Enter command: ', b'unknown command', b'sh: infogsmall: not found'):
             with self.subTest(reply=reply):

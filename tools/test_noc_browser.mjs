@@ -529,6 +529,7 @@ try {
     for (const row of json.items) {
       if (row.serving_operator==='Fixture carrier') Object.assign(row,{
         bank_sim_status:'offline',pdp_active:true,pdp_addresses:['192.0.2.12','2001:db8::1'],pdp_observed_at:row.last_seen,
+        can_reinitialize_sim:true,
       });
     }
     await route.fulfill({response,json});
@@ -544,7 +545,6 @@ try {
   await liveLine.getByText('GPRS attached',{exact:true}).waitFor();
   await liveLine.getByText('PDP active',{exact:true}).waitFor();
   assert.deepEqual(await liveLine.locator('.line-addresses code').allTextContents(),['192.0.2.12','2001:db8::1']);
-  await page.unroute(linesPattern);
   await liveLine.getByRole('cell',{name:'17',exact:true}).waitFor();
   const operatorBadge=page.locator('#records-table .network-r[aria-label="Roaming"]');
   await operatorBadge.waitFor();
@@ -559,9 +559,35 @@ try {
   const restartDialog=page.getByRole('dialog').filter({has:page.locator('#restart-form')});
   await restartDialog.getByText('Restart modem',{exact:true}).waitFor();
   await restartDialog.getByText(/SIM assignment/).waitFor();
+  const restartMethod=restartDialog.getByRole('combobox',{name:'Restart method'});
+  assert.equal(await restartMethod.inputValue(),'restart');
   await capture('line-restart');
   await restartDialog.getByRole('button',{name:'Cancel'}).click();
   await restartDialog.waitFor({state:'hidden'});
+  const resetPath='**/api/v1/lines/'+carrierLineId+'/restart';
+  const resets=[];
+  await page.route(resetPath,route=>{
+    resets.push(route.request().postDataJSON());
+    return route.fulfill({status:202,json:{job_id:'fixture-line-reset'}});
+  });
+  await page.route('**/api/v1/jobs/fixture-line-reset',route=>route.fulfill({
+    json:{status:'succeeded',reason:'The modem requested a new SIM reset (A50).'},
+  }));
+  await liveLine.getByRole('button',{name:'Restart',exact:true}).click();
+  await restartMethod.selectOption('sim');
+  await restartDialog.getByText(/wait for a new SIM reset request/).waitFor();
+  await capture('line-reinitialize');
+  assert.equal(resets.length,0);
+  await restartDialog.getByRole('button',{name:'Restart and reinitialize SIM'}).click();
+  await restartDialog.getByText(/modem requested a new SIM reset/).waitFor();
+  assert.deepEqual(resets,[{confirm:true,reinitialize_sim:true}]);
+  const beforeRefresh=await liveLine.elementHandle();
+  await page.unroute(linesPattern);
+  await restartDialog.getByRole('button',{name:'Close',exact:true}).last().click();
+  await restartDialog.waitFor({state:'hidden'});
+  await page.waitForFunction(row=>!row.isConnected,beforeRefresh);
+  await page.locator('#network-panel').getByText('Registered while roaming',{exact:true}).waitFor();
+  await page.unroute(resetPath);
   // Both lists must follow a background CREG result without opening a line.
   const draftFilter=page.locator('#network-filters input[name="home_plmn"]');
   await draftFilter.fill('00101');
@@ -1715,27 +1741,29 @@ try {
   await statusComparison.scrollIntoViewIfNeeded();
   await capture('gateway-xml');
   const logRoute='**/api/v1/devices/uptimefixture/system-log',logWrites=[];
-  const logState={supported:true,pinned:true,enabled:false,state:'off',size_bytes:0,web_login_available:false};
-  await page.route(logRoute,async route=>{
+  // An existing collector must remain manageable after the gateway login form is removed.
+  const logState={supported:true,pinned:true,enabled:true,state:'collecting',mode:'shell',size_bytes:100,web_login_available:false};
+  const serveLog=async route=>{
     if(route.request().method()==='POST'){
       const data=route.request().postDataJSON();
       logWrites.push(data);
       const enabled=['start','start-gsm'].includes(data.action);
-      const mode=data.action==='start-gsm'?'gsm':'shell';
+      const mode=data.action==='start-gsm'?'gsm':data.action==='start'?'shell':logState.mode;
       Object.assign(logState,{enabled,mode,state:enabled?'collecting':'stopped',size_bytes:100});
       return route.fulfill({json:{ok:true}});
     }
     return route.fulfill({json:logState});
-  });
+  };
+  await page.route(logRoute,serveLog);
   await page.route(logRoute+'/entries',route=>route.fulfill({json:{text:'Kernel started'}}));
   const logPanel=page.locator('[data-system-log]');
+  const checkGatewayLog=async()=>{
+    assert.equal(await logPanel.locator('input, [data-service-login], button[value="start"]').count(),0);
+    assert.equal(await logPanel.getByText(/service shell/i).count(),0);
+  };
   await logPanel.getByText('System log · RADMIN Telnet').click();
-  await logPanel.getByText('Set up automatic collection').click();
-  await logPanel.getByLabel('Service username').fill('logger');
-  await logPanel.getByLabel('Service password').fill('fixture-only');
-  await logPanel.getByRole('button',{name:'Start collection'}).click();
   await logPanel.getByText(/Collecting · System files · 100 bytes/).waitFor();
-  assert.equal(await logPanel.getByLabel('Service password').inputValue(),'');
+  await checkGatewayLog();
   await logPanel.scrollIntoViewIfNeeded();
   await capture('system-log');
   const logDownload=page.waitForEvent('download');
@@ -1743,26 +1771,30 @@ try {
   assert.match((await logDownload).suggestedFilename(),/^system-log-uptimefixture-.*txt$/);
   await logPanel.getByRole('button',{name:'Stop collection'}).click();
   await logPanel.getByText(/Stopped · System files · 100 bytes/).waitFor();
-  assert.deepEqual(logWrites,[{action:'start',username:'logger',password:'fixture-only'},{action:'stop'}]);
-  await logPanel.getByText('GoIP GSM diagnostics · ctlcmd').click();
+  assert.deepEqual(logWrites,[{action:'stop'}]);
+  await logPanel.getByText('GoIP GSM diagnostics · ctlcmd').waitFor();
   const gsmSetup=logPanel.locator('[data-gsm-login]');
   await gsmSetup.getByText(/Save the web admin login/).waitFor();
   assert.equal(await gsmSetup.locator('input').count(),0);
   assert.equal(await gsmSetup.locator('button').isVisible(),false);
-  logState.web_login_available=true;
+  Object.assign(logState,{web_login_available:true,mode:'gsm',state:'unconfirmed',enabled:true,
+    login_stage:'terminal',login_timeout:false});
   await logPanel.getByText('System log · RADMIN Telnet').click();
   await logPanel.getByText('System log · RADMIN Telnet').click();
   await gsmSetup.getByText(/signs in as ctlcmd/).waitFor();
+  await logPanel.getByText(/Connection interrupted before any Telnet reply. No password was sent/).waitFor();
   await gsmSetup.scrollIntoViewIfNeeded();
   await capture('gsm-monitor-login');
   page.once('dialog',dialog=>dialog.dismiss());
   await logPanel.getByRole('button',{name:'Start GSM diagnostics'}).click();
-  assert.equal(logWrites.length,2);
+  assert.equal(logWrites.length,1);
   page.once('dialog',dialog=>dialog.accept());
   await logPanel.getByRole('button',{name:'Start GSM diagnostics'}).click();
   await logPanel.getByText(/Collecting · GSM diagnostics · 100 bytes/).waitFor();
-  assert.deepEqual(logWrites[2],{action:'start-gsm'});
-  assert.equal(await gsmSetup.locator('input').count(),0);
+  assert.equal(await logPanel.locator('[value="start-gsm"]').isVisible(),false);
+  await logPanel.getByRole('button',{name:'Download log'}).waitFor();
+  assert.deepEqual(logWrites[1],{action:'start-gsm'});
+  await checkGatewayLog();
   await page.unroute(logRoute+'/entries');
 
   await uptimePanel.getByText('Check a device log for a reboot cause').click();
@@ -1778,6 +1810,9 @@ try {
   Object.assign(sampleGateway,{model:'',simtest:{enabled:false,supported:true,connected:true,automatic:false}});
   Object.assign(logState,{enabled:false,registered_at:'2026-12-23T19:50:25Z',mode:null,state:'off',size_bytes:0});
   for(const [ports,build] of [[4,'15'],[32,'19-clcclog']]){
+    Object.assign(logState,ports===4?
+      {terminal_ip:'192.0.2.42',tunnel_ip:'10.243.84.13',terminal_allowed:false,mode:'gsm',state:'stopped'}:
+      {terminal_ip:'10.243.84.13',tunnel_ip:'10.243.84.13',terminal_allowed:true,mode:null,state:'off'});
     Object.assign(sampleGateway,{capacity:ports,reported_capacity:ports,firmware:'GST1610-1.01-70-'+build});
     await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
     await uptimeRow.getByText(ports+' · Detected',{exact:true}).waitFor();
@@ -1786,10 +1821,18 @@ try {
     await uptimePanel.getByText('Monitoring settings').click();
     assert.equal(await automatic.isChecked(),false);
     await logPanel.getByText('System log · RADMIN Telnet').click();
-    await logPanel.getByText('GoIP GSM diagnostics · ctlcmd').click();
+    await logPanel.getByText('GoIP GSM diagnostics · ctlcmd').waitFor();
+    if(ports===4){
+      await logPanel.getByText(/Telnet source 192\.0\.2\.42/).waitFor();
+      await logPanel.getByText(/Expected PPTP address 10\.243\.84\.13.*10\.243\.84\.1 \(TCP 1920\)/).waitFor();
+    }else{
+      await logPanel.getByText(/No entries to download/).waitFor();
+      assert.equal(await logPanel.locator('[data-log-source]').isVisible(),false);
+    }
+    assert.equal(await logPanel.locator('[value="download"]').isVisible(),false);
     await gsmSetup.getByText(/infogsmall.*all physical lines/).waitFor();
     await gsmSetup.getByRole('button',{name:'Start GSM diagnostics'}).waitFor();
-    assert.equal(await gsmSetup.locator('input').count(),0);
+    await checkGatewayLog();
     await gsmSetup.scrollIntoViewIfNeeded();
     await capture('gateway-diagnostics-'+ports);
     await page.keyboard.press('Escape');
@@ -1803,7 +1846,8 @@ try {
   await testPanel.getByText(/current SIMTEST state is unknown/).waitFor();
   await logPanel.getByText('System log · RADMIN Telnet').click();
   await logPanel.getByText(/received the Telnet registration.*19:50:25 UTC · 0 bytes/).waitFor();
-  assert.equal(await logPanel.locator('[data-shell-note]').isVisible(),false);
+  assert.equal(await logPanel.locator('[data-log-note]').isVisible(),false);
+  await checkGatewayLog();
   assert.equal(await logPanel.getByRole('button').count(),0);
   await page.keyboard.press('Escape');
   await page.unroute(logRoute);
@@ -1855,6 +1899,21 @@ try {
   await bankHistoryPanel.getByText('s1_gsm',{exact:true}).waitFor();
   await bankHistoryPanel.locator('summary').click();
   await page.unroute(slotHistoryRoute);
+  const bankLogRoute='**/api/v1/devices/*/system-log';
+  Object.assign(logState,{supported:true,enabled:false,state:'off',mode:null,registered_at:null,size_bytes:0,web_login_available:false,
+    terminal_ip:'10.243.84.11',tunnel_ip:'10.243.84.11',terminal_allowed:true});
+  await page.route(bankLogRoute,serveLog);
+  await logPanel.getByText('System log · RADMIN Telnet').click();
+  await logPanel.getByText('Set up automatic collection').click();
+  assert.equal(await logPanel.locator('[data-gsm-login]').count(),0);
+  await logPanel.getByLabel('Service username').fill('logger');
+  await logPanel.getByLabel('Service password').fill('fixture-only');
+  await logPanel.getByRole('button',{name:'Start collection'}).click();
+  await logPanel.getByText(/Collecting · System files · Telnet source 10\.243\.84\.11 · 100 bytes/).waitFor();
+  assert.deepEqual(logWrites.at(-1),{action:'start',username:'logger',password:'fixture-only'});
+  assert.equal(await logPanel.getByLabel('Service password').inputValue(),'');
+  await logPanel.getByText('System log · RADMIN Telnet').click();
+  await page.unroute(bankLogRoute);
   await page.locator('#modal').getByRole('button',{name:'Device setup',exact:true}).click();
   await currentSettings.getByLabel('Remote SIM base ID').waitFor();
   assert.equal(await settings.getByRole('button',{name:'SMS Server',exact:true}).count(),0);
