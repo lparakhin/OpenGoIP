@@ -414,7 +414,9 @@ restart_path = '/api/v1/lines/{id}/restart'
 operation('post', restart_path, 'Restart one GoIP modem',
           {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
           description='HTTPS administrators only. Uses the active Remote SIM session or a unique SMS Server '
-                      'endpoint. Keeps the SIM assignment. Follow the returned job for startup or reconnection.')
+                      'endpoint. The built-in profile for GST1610-1.01-70-15, -19 and -19-clcclog requires Remote SIM '
+                      'and sends C61 only to the selected line. Keeps the SIM assignment. '
+                      'Follow the returned job for startup or reconnection.')
 paths[restart_path]['post']['responses']['202'] = {
     'description': 'The line restart is queued.',
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
@@ -432,9 +434,10 @@ paths[slot_restart]['post']['responses']['202'] = {
 }
 
 radio_path = '/api/v1/lines/{id}/radio'
-operation('get', radio_path, 'Inspect GoIP-1 line radio controls',
-          description='Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM '
-                      'report for the current confirmed SIM assignment. This request sends no commands to the modem.')
+operation('get', radio_path, 'Inspect line registration and radio controls',
+          description='Requires an HTTPS administrator session. A current GSM report can be available even when '
+                      'the hardware profile does not permit radio commands. Radio jobs and settings require a '
+                      'confirmed SIM assignment. This request sends no commands to the modem.')
 operation('post', radio_path, 'Queue a GoIP-1 radio operation or save IPv4 preferences', 'RadioRequest',
           description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
@@ -450,6 +453,7 @@ operation('post', radio_path, 'Queue a GoIP-1 radio operation or save IPv4 prefe
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'profile_supported': {'type': 'boolean', 'description': 'The current line profile permits radio commands.'},
     'available': {'type': 'boolean', 'description': 'The line can read the modem settings.'},
     'reason': {'type': ['string', 'null']},
     'binding_id': string(), 'binding_generation': {'type': 'integer', 'minimum': 1},
@@ -476,7 +480,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'observed': {'type': 'array', 'items': request({
         'target': radio_target, 'observed_at': string(format='date-time'), 'observation': radio_observation,
     }, ('target', 'observed_at', 'observation'))},
-}, ('available', 'operator_recovery', 'bcch_supported', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
+}, ('available', 'profile_supported', 'operator_recovery', 'bcch_supported', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
 paths[radio_path]['post']['responses']['200'] = {
     'description': 'Saved automatic IPv4 preferences for this assignment.',
     'content': {'application/json': {'schema': request({'pdp_defaults': pdp_defaults}, ('pdp_defaults',))}},
@@ -524,6 +528,7 @@ line_status_description = (
     'Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. '
     'It includes at, reason and a nullable TCP delivery event from the same endpoint. '
     'remote_sim_path describes the current assignment for users who can see it. '
+    'sim_source_kind identifies the provider of an assigned SIM that the caller can view. '
     'gateway_sim_state shows the current Remote SIM session state over TCP or UDP. '
     'gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time.'
 )
@@ -1434,7 +1439,8 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
     {**request({'action': {'enum': ['stop','delete']}}, ('action',)), 'additionalProperties': False}
 ]}, description='HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. '
                 'Use start with a separate service login to read system files. Use start-gsm without credentials '
-                'to sign in as ctlcmd with the GoIP-1 monitoring password for admin. This replaces the active debug '
+                'to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall '
+                'once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug '
                 'stream and disables SIP tracing. Stop removes any service login. Delete also removes the log. '
                 'Both actions keep the gateway monitoring login.')
 operation('get', log_path, 'Read device log collection status')
@@ -1459,7 +1465,8 @@ operation('post', '/api/v1/devices/{id}/simtest', 'Configure SIMTEST or request 
               {**request({'enabled': {'const': False}}, ('enabled',)), 'additionalProperties': False},
               {**request({'check': {'const': True}}, ('check',)), 'additionalProperties': False},
           ]}, description='HTTPS administrators only. For the first check, supply a web login or use the saved '
-          'uptime login on this gateway by sending only automatic. Auto-enable is off by default. '
+          'uptime login on this gateway by sending only automatic. SIMTEST applies to the whole device, '
+          'including all lines on supported 1, 4, 8, 16 and 32-port gateways. Auto-enable is off by default. '
           'Stopping SIMTEST leaves uptime checks unchanged. Check requests are asynchronous.')
 simtest_report = request({
     **{k: {'type': 'boolean'} for k in ('enabled', 'supported', 'connected', 'fresh', 'automatic')},
@@ -1540,12 +1547,13 @@ setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
 for resource, properties in (
     ('devices', {'simtest': simtest_report, 'bank_read': bank_read, 'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
                  'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time'),
-                 'reported_capacity': {'type': 'integer', 'enum': [1, 4, 8, 16],
+                 'reported_capacity': {'type': 'integer', 'enum': [1, 4, 8, 16, 32],
                                        'description': 'Physical lines in the first complete gateway status report.'},
                  'capacity_source': {'enum': ['xml', 'html']}, 'capacity_at': string(format='date-time')}),
     ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
                                       limit=15, pattern='^[0-9]{15}$'),
                'imei_report_source': {'type': 'string', 'enum': ['sms', 'sim']},
+               'sim_source_kind': string('Provider type of the assigned SIM. Only visible with access to the assignment.'),
                'dial_ready': {'type': 'boolean', 'description': 'The assigned SIM is registered and the gateway has the dial test profile.'},
                'ussd_menu_supported': {'type': 'boolean', 'description': 'The admitted gateway firmware supports operator USSD replies.'},
                'imei_reported_at': string(format='date-time')}),
@@ -1653,6 +1661,9 @@ paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['applicat
                               pattern='^[0-9A-F]{2}( [0-9A-F]{2}){0,254}$'),
         'status': string('Card status word for this profile.', 5, pattern='^(90 00|91 [0-9A-F]{2})$'),
     }, ('at', 'cla', 'profile_hex', 'status')),
+    'awaiting_reset': {'const': True, 'description': 'The current connection has no card reset yet.'},
+    'prior_event_count': {'type': 'integer', 'minimum': 1, 'maximum': 24,
+                          'description': 'Number of initial entries from before the current card exchange.'},
     'previous_assignment': {'const': True, 'description': 'The entries belong to an earlier assignment.'},
     'startup': {'type': 'array', 'maxItems': 128, 'description': 'First events after the latest SoftSIM reset on this assignment. '
                 'Only headers, procedure bytes, status words, metadata and file paths are included.',

@@ -8,26 +8,10 @@ from html.parser import HTMLParser
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from portal.resources import APIError, audit
-from . import gateway_registration as registration
+from . import device_identity, gateway_registration as registration
 
 PAGE = '/default/en_US/simtest.html'
-# A status report can supply missing inventory fields, but cannot override a conflict.
-DEVICES = """
-SELECT d.id,d.kind,d.enabled=1 AS available,c.generation,c.radmin_connection_id IS NOT NULL AS connected,
-       hw.serial,hw.firmware,
-       COALESCE(hw.serial<>'' AND (
-          (d.kind='gateway' AND d.capacity=1 AND hw.firmware IN
-           ('GHSFVT-1.1-68-2','GHSFVT-1.1-68-9','GHSFVT-1.1-68-10','GHSFVT-1.1-68-11'))
-          OR (d.kind='simbank' AND hw.firmware='SMBT32-1.01-4-10' AND d.capacity BETWEEN 1 AND 32))
-       AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id
-            AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=hw.firmware))
-       AND (i.serial IS NULL OR i.serial='' OR i.serial=hw.serial)
-       AND (i.firmware IS NULL OR i.firmware='' OR i.firmware=hw.firmware),false) AS supported
-FROM devices d JOIN gateway_credentials c ON c.device_id=d.id AND c.protocol='radmin'
-LEFT JOIN device_identity_reports i ON i.device_id=d.id
-CROSS JOIN LATERAL (SELECT COALESCE(NULLIF(d.serial,''),i.serial,'') AS serial,
-                           COALESCE(NULLIF(d.firmware,''),i.firmware,'') AS firmware) hw
-"""
+DEVICES = device_identity.monitoring_devices()
 
 
 def reports(db, device_ids):

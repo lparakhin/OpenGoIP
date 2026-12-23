@@ -1305,7 +1305,8 @@
                                   1,
                                   4,
                                   8,
-                                  16
+                                  16,
+                                  32
                                 ],
                                 "description": "Physical lines in the first complete gateway status report."
                               },
@@ -2152,7 +2153,8 @@
                         1,
                         4,
                         8,
-                        16
+                        16,
+                        32
                       ],
                       "description": "Physical lines in the first complete gateway status report."
                     },
@@ -2439,7 +2441,7 @@
     "/api/v1/lines": {
       "get": {
         "summary": "List lines",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, gsm_state is awaiting_sim_report and radio fields and last_seen are null. A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. registration_reject supplies the source, time and optional numeric cause for visible assignments. For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, and the nullable serving_plmn and home_operator. The operator name does not contain the badge. Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. It includes at, reason and a nullable TCP delivery event from the same endpoint. remote_sim_path describes the current assignment for users who can see it. gateway_sim_state shows the current Remote SIM session state over TCP or UDP. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_available is true only when no assignment reserves this line. An offline device, a pending confirmation or a pending release keeps the line reserved. packet_attached reports GPRS attach. pdp_active is true for at least one active context, false for a confirmed inactive list and null for unknown state. pdp_addresses contains only assigned addresses from active contexts. pdp_observed_at is the time of the last available PDP check for this assignment and registration. Reading the list sends no modem commands. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, gsm_state is awaiting_sim_report and radio fields and last_seen are null. A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. registration_reject supplies the source, time and optional numeric cause for visible assignments. For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, and the nullable serving_plmn and home_operator. The operator name does not contain the badge. Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. It includes at, reason and a nullable TCP delivery event from the same endpoint. remote_sim_path describes the current assignment for users who can see it. sim_source_kind identifies the provider of an assigned SIM that the caller can view. gateway_sim_state shows the current Remote SIM session state over TCP or UDP. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. assignment_available is true only when no assignment reserves this line. An offline device, a pending confirmation or a pending release keeps the line reserved. packet_attached reports GPRS attach. pdp_active is true for at least one active context, false for a confirmed inactive list and null for unknown state. pdp_addresses contains only assigned addresses from active contexts. pdp_observed_at is the time of the last available PDP check for this assignment and registration. Reading the list sends no modem commands. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2469,6 +2471,11 @@
                                   "sms",
                                   "sim"
                                 ]
+                              },
+                              "sim_source_kind": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "Provider type of the assigned SIM. Only visible with access to the assignment."
                               },
                               "dial_ready": {
                                 "type": "boolean",
@@ -2719,7 +2726,7 @@
     "/api/v1/lines/{id}": {
       "get": {
         "summary": "Get lines",
-        "description": "The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, gsm_state is awaiting_sim_report and radio fields and last_seen are null. A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. registration_reject supplies the source, time and optional numeric cause for visible assignments. For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, and the nullable serving_plmn and home_operator. The operator name does not contain the badge. Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. It includes at, reason and a nullable TCP delivery event from the same endpoint. remote_sim_path describes the current assignment for users who can see it. gateway_sim_state shows the current Remote SIM session state over TCP or UDP. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. Bearer access requires HTTPS, the operation scope, and current group access. assignment_available is true only when no assignment reserves this line. An offline device, a pending confirmation or a pending release keeps the line reserved. packet_attached reports GPRS attach. pdp_active is true for at least one active context, false for a confirmed inactive list and null for unknown state. pdp_addresses contains only assigned addresses from active contexts. pdp_observed_at is the time of the last available PDP check for this assignment and registration. Reading the list sends no modem commands. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
+        "description": "The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, gsm_state is awaiting_sim_report and radio fields and last_seen are null. A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. registration_reject supplies the source, time and optional numeric cause for visible assignments. For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, and the nullable serving_plmn and home_operator. The operator name does not contain the badge. Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. It includes at, reason and a nullable TCP delivery event from the same endpoint. remote_sim_path describes the current assignment for users who can see it. sim_source_kind identifies the provider of an assigned SIM that the caller can view. gateway_sim_state shows the current Remote SIM session state over TCP or UDP. gateway_sim_wire_id and gateway_sim_seen_at identify the enrolled line and the last accepted registration time. Bearer access requires HTTPS, the operation scope, and current group access. assignment_available is true only when no assignment reserves this line. An offline device, a pending confirmation or a pending release keeps the line reserved. packet_attached reports GPRS attach. pdp_active is true for at least one active context, false for a confirmed inactive list and null for unknown state. pdp_addresses contains only assigned addresses from active contexts. pdp_observed_at is the time of the last available PDP check for this assignment and registration. Reading the list sends no modem commands. Visible SIM Bank slots include bank_sim_status, bank_sim_seen_at, bank_card_updated_at, and bank_card_source. These values come from the same observation as the slots view.",
         "responses": {
           "200": {
             "description": "Success",
@@ -2740,6 +2747,11 @@
                         "sms",
                         "sim"
                       ]
+                    },
+                    "sim_source_kind": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "Provider type of the assigned SIM. Only visible with access to the assignment."
                     },
                     "dial_ready": {
                       "type": "boolean",
@@ -16581,7 +16593,7 @@
     "/api/v1/lines/{id}/restart": {
       "post": {
         "summary": "Restart one GoIP modem",
-        "description": "HTTPS administrators only. Uses the active Remote SIM session or a unique SMS Server endpoint. Keeps the SIM assignment. Follow the returned job for startup or reconnection.",
+        "description": "HTTPS administrators only. Uses the active Remote SIM session or a unique SMS Server endpoint. The built-in profile for GST1610-1.01-70-15, -19 and -19-clcclog requires Remote SIM and sends C61 only to the selected line. Keeps the SIM assignment. Follow the returned job for startup or reconnection.",
         "responses": {
           "200": {
             "description": "Success",
@@ -16956,8 +16968,8 @@
     },
     "/api/v1/lines/{id}/radio": {
       "get": {
-        "summary": "Inspect GoIP-1 line radio controls",
-        "description": "Requires an HTTPS administrator session. Returns radio jobs, modem settings and the GSM report for the current confirmed SIM assignment. This request sends no commands to the modem.",
+        "summary": "Inspect line registration and radio controls",
+        "description": "Requires an HTTPS administrator session. A current GSM report can be available even when the hardware profile does not permit radio commands. Radio jobs and settings require a confirmed SIM assignment. This request sends no commands to the modem.",
         "responses": {
           "200": {
             "description": "Success",
@@ -16966,6 +16978,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "profile_supported": {
+                      "type": "boolean",
+                      "description": "The current line profile permits radio commands."
+                    },
                     "available": {
                       "type": "boolean",
                       "description": "The line can read the modem settings."
@@ -17191,6 +17207,7 @@
                   },
                   "required": [
                     "available",
+                    "profile_supported",
                     "operator_recovery",
                     "bcch_supported",
                     "bcch_manual_available",
@@ -36452,7 +36469,7 @@
     "/api/v1/devices/{id}/system-log": {
       "post": {
         "summary": "Start or stop collection, or delete the device log",
-        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the GoIP-1 monitoring password for admin. This replaces the active debug stream and disables SIP tracing. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login.",
+        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login.",
         "responses": {
           "200": {
             "description": "Success",
@@ -36975,7 +36992,7 @@
     "/api/v1/devices/{id}/simtest": {
       "post": {
         "summary": "Configure SIMTEST or request a fresh check",
-        "description": "HTTPS administrators only. For the first check, supply a web login or use the saved uptime login on this gateway by sending only automatic. Auto-enable is off by default. Stopping SIMTEST leaves uptime checks unchanged. Check requests are asynchronous.",
+        "description": "HTTPS administrators only. For the first check, supply a web login or use the saved uptime login on this gateway by sending only automatic. SIMTEST applies to the whole device, including all lines on supported 1, 4, 8, 16 and 32-port gateways. Auto-enable is off by default. Stopping SIMTEST leaves uptime checks unchanged. Check requests are asynchronous.",
         "responses": {
           "200": {
             "description": "Success",
@@ -38261,6 +38278,16 @@
                         "profile_hex",
                         "status"
                       ]
+                    },
+                    "awaiting_reset": {
+                      "const": true,
+                      "description": "The current connection has no card reset yet."
+                    },
+                    "prior_event_count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 24,
+                      "description": "Number of initial entries from before the current card exchange."
                     },
                     "previous_assignment": {
                       "const": true,

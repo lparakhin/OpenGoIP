@@ -295,6 +295,42 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertFalse(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.2'))
             self.assertTrue(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.3'))
 
+    def test_gst_line_reports_registration_without_radio_control(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+
+            def post(path, body):
+                return admin.post(path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
+
+            device = post('/api/v1/devices', {'kind': 'gateway', 'name': 'GST', 'capacity': 4,
+                                               'firmware': 'GST1610-1.01-70-15'}).json()['id']
+            config = {'protocol': 'sms', 'base_id': 'GST', 'lines': [1, 2, 3, 4], 'secret': 'fixture-sms-key'}
+            saved = post(f'/api/v1/devices/{device}/registration', config)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            paths = {r['ordinal']: '/api/v1/lines/' + r['id'] for r in admin.get('/api/v1/lines').json()['items']
+                     if r['device_id'] == device}
+            for line, state, signal in [(1, 'LOGOUT', 22), (4, 'LOGIN', 30)]:
+                packet = (f'req:12;id:GST{line:02d};pass:fixture-sms-key;gsm_status:{state};'
+                          f'voip_status:LOGIN;signal:{signal};pro:Fixture;').encode()
+                self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                                   packet, '127.0.0.1', 1234))
+                path = paths[line]
+                item = admin.get(path).json()
+                view = admin.get(path + '/radio').json()
+                self.assertFalse(view['available'])
+                self.assertFalse(view['profile_supported'])
+                self.assertNotIn('GoIP-1', view['reason'])
+                self.assertEqual(item['signal'], signal)
+                self.assertEqual(item['gsm_state'], 'registered' if line == 4 else 'not_registered')
+                self.assertEqual(view['gateway_report'], {'registration': item['gsm_state'],
+                                                          'observed_at': item['last_seen'],
+                                                          'operator_name': 'Fixture' if line == 4 else None})
+                self.assertEqual(post(path + '/radio', {'target': 'operator', 'action': 'read'}).status_code, 409)
+            self.assertIsNone(admin.get(paths[2] + '/radio').json()['gateway_report'])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '61 seconds'")
+            self.assertIsNone(admin.get(paths[4] + '/radio').json()['gateway_report'])
+
     def test_line_status_uses_current_authenticated_gateway_report(self):
         with self.client() as admin:
             headers = self.login(admin)

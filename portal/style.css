@@ -167,6 +167,7 @@
 .stk-menu button{display:flex;align-items:baseline;text-align:left;gap:10px;white-space:normal}
 .stk-menu button span{font-variant-numeric:tabular-nums;color:var(--teal);min-width:2ch}
 .stk-menu button:disabled{opacity:1;color:var(--muted);background:transparent;cursor:default}
+.line-radio.radio-unsupported :is(h3,.line-radio-grid,[data-pdp]){display:none}
 .line-radio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
 .line-radio-grid fieldset{align-self:start;margin:0;border:1px solid var(--line);border-radius:8px;min-width:0;padding:12px}
 .line-radio-grid fieldset legend{padding:0 6px;font-weight:600}

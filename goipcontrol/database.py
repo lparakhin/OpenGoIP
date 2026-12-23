@@ -124,6 +124,7 @@ MIGRATIONS = (
     Migration(103, '103_bank_slot_diagnostics.sql'),
     Migration(104, '104_epdg_ike_groups.sql'),
     Migration(105, '105_gateway_ports.sql'),
+    Migration(106, '106_gateway_32_ports.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

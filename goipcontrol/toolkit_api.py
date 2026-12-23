@@ -24,6 +24,13 @@ def context(db, settings, actor, line_id):
     row(db, 'lines', line_id, actor)
     card = toolkit_store.current(db, line_id)
     if not card:
+        report = binding_reports(db, [line_id]).get(line_id, {})
+        if report.get('sim_id'):
+            row(db, 'sims', report['sim_id'], actor)
+            if report.get('source_kind') == 'software_sim':
+                return None, None, 'The SIM Toolkit menu is unavailable for SoftSIM.'
+            if report.get('remote_sim_path') == 'relay_wait_reset':
+                return None, None, 'Remote SIM is online. Waiting for the gateway to request a card reset.'
         return None, None, 'Waiting for an active physical SIM Bank connection.'
     row(db, 'sims', card['sim_id'], actor)
     profile, issue = radio_endpoint(db, settings, line_id, 'operator')

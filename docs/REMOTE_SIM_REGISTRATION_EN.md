@@ -116,9 +116,17 @@ If A200 opens the route, the server completes that peer type exchange on the sam
 
 ### Restore a physical SIM assignment
 
-The relay keeps the same SIM and line reserved when either endpoint reconnects. For an established pair, A1 renews the session. On a module startup report (A3), the relay checks the current assignment and the bank session before it sends C91 with flag 1. This confirms the Remote SIM path. The gateway must still confirm the card and cellular registration.
+The relay keeps the same SIM and line reserved when either endpoint reconnects. For an established pair, A1 renews the session. On a module startup report (A3), the relay checks the current assignment and the bank session before it sends C91 with flag 1. C91 reports server readiness. The gateway must still request a reset and confirm the card and cellular registration.
 
 OpenGoIP sends no automatic C40 when it restores a confirmed physical SIM or SoftSIM assignment. For a physical SIM, this also applies if the first exchange stopped after dispatch. The first dispatch of a new assignment and a manual **Restart** retain their modem restart procedures. See the [Scheduler 1.21 comparison](stage_reports/15_RESULT_EN.md#restore-the-physical-sim-path-and-check-packet-service).
+
+### Check a GST line after reconnection
+
+On GST1610-1.01-70-15, the [Remote SIM dispatcher](../research/firmware_analysis/results/gst_smb_module/annotated/0000d0d4_FUN_0000d0d4.c#L51) handles C40 for a modem restart and C61 for a single module. It has no C91 branch. Check for an [A50 reset request](../research/firmware_analysis/results/gst_smb_module/annotated/00009dd8_FUN_00009dd8.c#L63) on the current session, then the bank ATR and the first card response. SoftSIM supplies its own ATR. If the line stays idle without a reset, an administrator can [restart that modem](NATIVE_DEPLOYMENT_EN.md#restart-one-goip-modem) once. A restart interrupts service on the selected line. OpenGoIP does not send C61 on reconnection.
+
+For a physical SIM with Long Command on a supported GST gateway, a recognized T=0 ATR permits passive display of command headers and status words. OpenGoIP forwards the original payload without a local APDU retry. For example, `6C 26` after `80 F2 00 00 00` specifies a response length of 38 bytes for STATUS. It gives no network rejection cause. Check the latest GSM report separately.
+
+### Check the assignment and the card exchange
 
 After a new assignment, the server checks registration for that assignment even if the SMS session and operator stay the same. [Automatic IPv4 activation](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation) requires current card and registration reports. A1 and C91 alone cannot start activation.
 

@@ -256,7 +256,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         bank_identity_current = report['bank_slot_connected'] and report['bank_slot_presence'] == 'present'
         values[report['line_id']] = {
             'device_id': report['device_id'], 'binding_id': report['binding_id'], 'sim_id': report['sim_id'],
-            'sim_alias': report['sim_alias'],
+            'sim_alias': report['sim_alias'], 'source_kind': report['source_kind'],
             'generation': report['generation'], 'desired_state': report['desired_state'], 'observed_state': observed,
             'binding_state': binding_state(report, observed, fresh),
             'registration_state': registration,

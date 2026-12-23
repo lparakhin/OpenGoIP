@@ -319,10 +319,12 @@ class NativeRemoteWebTests(PostgresCase):
                                            (html + '</table>').encode(), view='web'))
             return self.portal.get(path).json()
         self.assertEqual(read('unit', [1, 3, 4, 5])['capacity'], 1)
-        self.assertEqual(read('unit', range(1, 33))['capacity'], 1)
-        self.assertEqual(read('other', range(1, 17))['capacity'], 1)
-        item = read('unit', range(1, 5))
-        self.assertEqual((item['capacity'], item['capacity_source']), (4, 'html'))
+        for count in (31, 33):
+            self.assertEqual(read('unit', range(1, count + 1))['capacity'], 1)
+        self.assertEqual(read('other', range(1, 33))['capacity'], 1)
+        item = read('unit', range(1, 33))
+        self.assertEqual((item['capacity'], item['capacity_source']), (32, 'html'))
+        self.assertEqual(read('unit', range(1, 5))['capacity'], 32)
 
     def test_read_device_details_from_gateway_and_bank_status_pages(self):
         gateway_xml = b'<status><sn>FixtureGoIP01</sn><version>Fixture-1.2</version><model>GoIP-1</model></status>'

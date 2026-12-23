@@ -266,6 +266,17 @@ class LineRestartTests(PostgresCase):
             self.enroll(mode)
             asyncio.run(self.tcp(mode))
 
+    def test_gst_70_15_restart_requires_remote_sim_and_targets_one_modem(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15' WHERE id=?", (self.device,))
+        self.enroll('sms')
+        self.report(1, 'LOGOUT')
+        self.restart(409)
+        self.enroll('tcp_rc4')
+        asyncio.run(self.tcp('tcp_rc4'))
+        self.path = '/api/v1/devices/' + self.device + '/restart'
+        self.restart(409)
+
     def test_gateway_restart_needs_new_tcp_connection(self):
         self.path = '/api/v1/devices/' + self.device + '/restart'
         self.enroll('tcp')

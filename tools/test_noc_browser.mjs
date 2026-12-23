@@ -820,6 +820,31 @@ try {
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   await Promise.all([updatedLines,updatedNetwork]);
   const beforeReopen=radioRequests.length;
+  const inventoryLine=/\/api\/v1\/lines\/[^/]+$/;
+  await page.route(inventoryLine,async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),gsm_state:'not_registered',roaming_state:'unknown',
+      last_seen:'2026-01-17T10:00:34Z',signal:22,sim_source_kind:'software_sim',serving_operator:'Previous carrier',gateway_sim_state:'online'}});
+  });
+  radioState.profile_supported=false;
+  radioState.available=false;
+  radioState.reason='Radio control is unavailable for this hardware profile.';
+  await liveLine.getByRole('button',{name:'Open',exact:true}).click();
+  await lineDetails.getByText(radioState.reason).waitFor();
+  const gstSummary=lineDetails.locator('[data-line-summary]');
+  await gstSummary.getByText('Not registered',{exact:true}).waitFor();
+  await gstSummary.getByText('Online',{exact:true}).waitFor();
+  await gstSummary.getByText('22',{exact:true}).waitFor();
+  await gstSummary.getByText('17/01, 10:00:34',{exact:true}).waitFor();
+  assert.equal(await gstSummary.getByText('Previous carrier').count(),0);
+  assert.equal(await operatorRadio.count(),0);
+  assert.ok(!await lineDetails.locator('[data-pdp]').isVisible());
+  assert.equal(radioRequests.length,beforeReopen);
+  assert.equal(await lineDetails.locator('[data-toolkit]').count(),0);
+  await capture('line-passive-registration');
+  await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+  await page.unroute(inventoryLine);
+  delete radioState.profile_supported;
   radioState.available=false;
   radioState.reason='Waiting for the line to register with the SMS Server.';
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
@@ -855,7 +880,6 @@ try {
   assert.ok(await automaticOperator.isChecked());
   assert.deepEqual(radioRequests.slice(beforeReopen+4),[{target:'operator',action:'apply',mode:'auto'}]);
   // A failed read must not leave the earlier Automatic setting or carrier on screen.
-  const inventoryLine=/\/api\/v1\/lines\/[^/]+$/;
   await page.route(inventoryLine,async route=>{
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),gsm_state:'denied',
@@ -1108,6 +1132,15 @@ try {
     {...startupCommand('00 A4 08 04 04','3F00/7FFF/6F07'),file_name:'EF_IMSI'},startupStatus('61 18'),
   ];
   const startupPath=/\/api\/v1\/lines\/[^/]+\/apdu(?:\?|$)/;
+  await page.route(startupPath,route=>route.fulfill({json:{connected:true,awaiting_reset:true,
+    prior_event_count:2,items:[startupCommand('80 F2 00 00 00'),startupStatus('6C 26')]}}),{times:1});
+  await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
+  await apdu.getByText('No APDU exchange on this connection yet.').waitFor();
+  await profile.getByText(/No card reset reported on this connection/).waitFor();
+  assert.equal(await apdu.getByText(/^Current SIM path/).count(),0);
+  assert.ok(!await apdu.getByText('6C 26',{exact:true}).isVisible());
+  await apdu.getByText(/^Earlier card exchange/).click();
+  await apdu.getByText('6C 26',{exact:true}).waitFor();
   await page.route(startupPath,route=>route.fulfill({json:{connected:true,items:[],
     card_timing:{waiting_for:'card',waiting_since:updatedKc.at,elapsed_ms:6300,authentication_at:updatedKc.at}}}),{times:1});
   await apdu.getByRole('button',{name:'Refresh APDU',exact:true}).click();
@@ -1711,7 +1744,7 @@ try {
   await logPanel.getByRole('button',{name:'Stop collection'}).click();
   await logPanel.getByText(/Stopped · System files · 100 bytes/).waitFor();
   assert.deepEqual(logWrites,[{action:'start',username:'logger',password:'fixture-only'},{action:'stop'}]);
-  await logPanel.getByText('GoIP-1 GSM diagnostics · ctlcmd').click();
+  await logPanel.getByText('GoIP GSM diagnostics · ctlcmd').click();
   const gsmSetup=logPanel.locator('[data-gsm-login]');
   await gsmSetup.getByText(/Save the web admin login/).waitFor();
   assert.equal(await gsmSetup.locator('input').count(),0);
@@ -1742,7 +1775,26 @@ try {
   await saveCause.click();
   await uptimePanel.waitFor({state:'hidden'});
   assert.deepEqual(monitorWrites[4],{boot_at:'2026-12-20T17:44:18Z',cause:'scheduled'});
-  Object.assign(sampleGateway,{capacity:4,reported_capacity:4,firmware:'GST1610-1.01-70-15',model:'',
+  Object.assign(sampleGateway,{model:'',simtest:{enabled:false,supported:true,connected:true,automatic:false}});
+  Object.assign(logState,{enabled:false,registered_at:'2026-12-23T19:50:25Z',mode:null,state:'off',size_bytes:0});
+  for(const [ports,build] of [[4,'15'],[32,'19-clcclog']]){
+    Object.assign(sampleGateway,{capacity:ports,reported_capacity:ports,firmware:'GST1610-1.01-70-'+build});
+    await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
+    await uptimeRow.getByText(ports+' · Detected',{exact:true}).waitFor();
+    await uptimeRow.locator('button.name').click();
+    await testPanel.getByRole('button',{name:'Monitor only'}).waitFor();
+    await uptimePanel.getByText('Monitoring settings').click();
+    assert.equal(await automatic.isChecked(),false);
+    await logPanel.getByText('System log · RADMIN Telnet').click();
+    await logPanel.getByText('GoIP GSM diagnostics · ctlcmd').click();
+    await gsmSetup.getByText(/infogsmall.*all physical lines/).waitFor();
+    await gsmSetup.getByRole('button',{name:'Start GSM diagnostics'}).waitFor();
+    assert.equal(await gsmSetup.locator('input').count(),0);
+    await gsmSetup.scrollIntoViewIfNeeded();
+    await capture('gateway-diagnostics-'+ports);
+    await page.keyboard.press('Escape');
+  }
+  Object.assign(sampleGateway,{capacity:4,reported_capacity:4,firmware:'Unknown',
     simtest:{enabled:false,supported:false,connected:true}});
   Object.assign(logState,{supported:false,enabled:false,registered_at:'2026-12-23T19:50:25Z',mode:null,state:'off',size_bytes:0});
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();

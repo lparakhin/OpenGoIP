@@ -1,5 +1,11 @@
 # Development progress
 
+## GST gateway diagnostics and line status
+
+INV-01, UI-02, SEC-04, COMP-P0-06, API-02, SIM-06 and SIM-07. [Schema 106](../goipcontrol/migrations/106_gateway_32_ports.sql) adds 32-line gateway reports. [SIMTEST and RADMIN GSM diagnostics](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin) support the reviewed GST profiles. The collector requests `infogsmall` for all gateway lines. The line card separates GSM reports, control availability and current card activity. The [GST dispatcher](../research/firmware_analysis/results/gst_smb_module/annotated/0000d0d4_FUN_0000d0d4.c#L110) supports the per-line C61 command. An administrator must request the restart.
+
+`python3 tools/check_dev.py` passed 425 application tests and 60 reference checks. The [Stage 15 report](stage_reports/15_RESULT_EN.md#gst-gateway-diagnostics-and-line-status) lists the commands, 207 PostgreSQL tests, five GST template checks and the Chromium results. Equipment checks remain open for command acceptance, SIMTEST readings, resets and cellular registration.
+
 ## SMS settings for multiple lines
 
 INV-01, UI-02, SEC-04, SMS-02 and API-02. The [GST SMS form](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/sms_setting.html#L891) copies the SMS password and increments the ID. OpenGoIP shows the actual physical line suffixes before it saves [the SMS credentials](../goipcontrol/gateway_registration.py). One request covers all lines without SMS credentials. The gateway card keeps monitoring controls. The web login form is in **Device setup**.

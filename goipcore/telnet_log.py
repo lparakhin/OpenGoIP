@@ -5,6 +5,9 @@ import secrets
 
 
 IAC, WILL, WONT, DO, DONT, SB, SE = 255, 251, 252, 253, 254, 250, 240
+GSM_COMMAND = b'infogsmall'
+GSM_REFUSED = re.compile(rb'(?im)^[ \t]*(?:unknown command|invalid command)|\b' +
+                         GSM_COMMAND + rb': (?:not found|permission denied)')
 LOGIN = re.compile(rb'(?im)^[ \t]*login:[ \t]*$')
 PASSWORD = re.compile(rb'(?im)^[ \t]*password:[ \t]*$')
 DENIED = re.compile(rb'(?im)^(?:[ \t]*login:|.*(?:login incorrect|authentication failed|access denied))')
@@ -106,7 +109,7 @@ class Telnet:
 
     async def gsm_batches(self):
         """One vendor diagnostic, only after an explicit selection and the ctlcmd prompt."""
-        await self.stream.write(b'infogsm1\r\n')
+        await self.stream.write(GSM_COMMAND + b'\r\n')
         partial, self.pending = self.pending, b''
         loop = asyncio.get_running_loop()
         while True:
@@ -129,14 +132,17 @@ class Telnet:
                 if reply:
                     await self.stream.write(reply)
                 data = partial + data
-                if COMMAND.search(data) or DENIED.search(data) or re.search(
-                        rb'(?im)^(?:unknown command|invalid command|infogsm1: not found)', data):
+                if COMMAND.search(data) or DENIED.search(data) or GSM_REFUSED.search(data):
                     raise LogError('console')
                 parts = data.split(b'\n')
                 partial = parts.pop()
                 if len(partial) > 4096:
                     raise LogError('invalid')
-                lines.extend(line for line in parts if line.strip() not in (b'', b'infogsm1'))
+                lines.extend(line for line in parts if line.strip() not in (b'', GSM_COMMAND))
+                # A burst from all modules can exceed the 256-line snapshot limit.
+                while len(lines) >= 256:
+                    yield lines[:256]
+                    del lines[:256]
             yield lines
 
     async def snapshot(self, kind):

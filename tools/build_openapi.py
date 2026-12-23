@@ -38,12 +38,18 @@ if __name__ == '__main__':
     if set(uptime['oneOf'][1]['required']) != {'enabled', 'simtest_automatic'}:
         parser.exit(1, 'Document how to change SIMTEST with the saved gateway login.\n')
     gateway = paths['/api/v1/devices/{id}']['get']['responses']['200']['content']['application/json']['schema']['properties']
-    if gateway['reported_capacity']['enum'] != [1, 4, 8, 16] or not {'capacity_source', 'capacity_at'} <= gateway.keys():
+    if gateway['reported_capacity']['enum'] != [1, 4, 8, 16, 32] or not {'capacity_source', 'capacity_at'} <= gateway.keys():
         parser.exit(1, 'Document gateway line discovery and its source.\n')
     for collection in ('devices', 'lines', 'slots'):
         path = f'/api/v1/{collection}/{{id}}/restart'
         if '202' not in paths[path]['post']['responses']:
             parser.exit(1, f'{path} must document the queued job response.\n')
+    console = paths['/api/v1/devices/{id}/system-log']['post']
+    choices = console['requestBody']['content']['application/json']['schema']['oneOf']
+    if 'infogsmall' not in console['description'] or not any(
+            option['properties'] == {'action': {'const': 'start-gsm'}} and option['additionalProperties'] is False
+            for option in choices):
+        parser.exit(1, 'Document infogsmall and keep the diagnostic command and credentials server-side.\n')
     slot = document['components']['schemas']['SIMBankSlotState']['properties']
     if not {'slot_atr', 'slot_atr_at', 'slot_atr_source', 'identity_read', 'identity_note', 'identity_read_at'} <= slot.keys():
         parser.exit(1, 'Document the answer to reset for the current SIM Bank slot.\n')

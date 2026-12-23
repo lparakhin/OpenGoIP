@@ -11,26 +11,27 @@ from uuid import uuid4
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from goipcore.telnet_log import LogError, Telnet
+from goipcore.telnet_log import GSM_COMMAND, LogError, Telnet
 from portal.resources import APIError, audit
-from . import gateway_registration as registration, gateway_uptime, simtest
+from . import device_identity, gateway_registration as registration, gateway_uptime
 from .database import Connection
 
 
 INTERVAL = 30
 MAX_BYTES = 256 * 1024
 GSM_USER = b'ctlcmd'
+DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 DEVICE = f"""
     SELECT d.*,c.telnet_registered_at,c.source_ip IS NOT NULL OR p.address IS NOT NULL AS pinned,
            d.kind='gateway' AND {WEB_READY} AS web_login_available
-    FROM ({simtest.DEVICES}) d JOIN gateway_credentials c USING(generation)
+    FROM ({DEVICES}) d JOIN gateway_credentials c USING(generation)
     LEFT JOIN gateway_uptime u USING(generation)
     LEFT JOIN pptp_tunnel_sources p ON p.device_id=d.id WHERE d.id=?
 """
 # A legacy transport key alone cannot authorize release of a service password.
 ELIGIBLE = f"""
-    FROM device_system_logs s JOIN ({simtest.DEVICES}) d USING(generation)
+    FROM device_system_logs s JOIN ({DEVICES}) d USING(generation)
     JOIN gateway_credentials c USING(generation)
     LEFT JOIN gateway_uptime u ON s.mode='gsm' AND u.generation=s.generation AND u.nonce=s.nonce
     WHERE d.generation=? AND d.available AND d.supported
@@ -80,7 +81,7 @@ def configure(db, settings, user, ident, body, idem):
         gsm = action == 'start-gsm' and body.keys() == {'action'}
         if gsm or (action == 'start' and body.keys() == {'action','username','password'}):
             if gsm and device['kind'] != 'gateway':
-                raise APIError(409, 'GSM console diagnostics require a supported GoIP-1.')
+                raise APIError(409, 'GSM console diagnostics require a supported GoIP gateway.')
             if not (device['available'] and device['supported'] and settings.secure_cookie and device['pinned']):
                 raise APIError(409, 'Check the hardware profile and the RADMIN source address or PPTP assignment.')
             if gsm:
@@ -310,7 +311,7 @@ async def collect(settings, key, row, stream, transport_key):
             async for lines in client.gsm_batches():
                 await authorize()
                 if lines or asyncio.get_running_loop().time() >= refresh:
-                    await asyncio.to_thread(save, settings, key, row, {'infogsm1':lines}, (password, transport_key))
+                    await asyncio.to_thread(save, settings, key, row, {GSM_COMMAND.decode('ascii'): lines}, (password, transport_key))
                     refresh = asyncio.get_running_loop().time() + INTERVAL
                     if row['state'] == 'collecting':
                         state = 'disconnected'

@@ -53,8 +53,6 @@ def validate(body):
 
 
 def radio_endpoint(db, settings, line_id, target):
-    if settings.gateway_wrapping_key is None:
-        return None, 'Configure the native SMS Server.'
     endpoint = db.execute(
         'SELECT p.id AS profile_id, (c.peer_port IS NOT NULL AND '
         "c.last_seen>clock_timestamp()-interval '60 seconds') AS online FROM lines l "
@@ -66,8 +64,10 @@ def radio_endpoint(db, settings, line_id, target):
     profile_id = endpoint['profile_id'] if endpoint else None
     if issue := sms_profiles.radio_profile_issue(profile_id, target):
         return None, issue
+    if settings.gateway_wrapping_key is None:
+        return profile_id, 'Configure the native SMS Server.'
     if not endpoint['online']:
-        return None, 'Waiting for the line to register with the SMS Server.'
+        return profile_id, 'Waiting for the line to register with the SMS Server.'
     return profile_id, None
 
 
@@ -75,11 +75,21 @@ def read(db, settings, user, line_id):
     require_admin(user)
     row(db, 'lines', line_id, user)
     profile_id, reason = radio_endpoint(db, settings, line_id, 'operator')
-    report = binding_reports(db, [line_id]).get(line_id, {}) if reason is None else {}
+    # A gateway reports GSM status independently of support for active modem commands.
+    report = binding_reports(db, [line_id]).get(line_id, {})
+    gateway = None
+    if report.get('line_gsm_state') in ('registered', 'not_registered'):
+        gateway = {'registration': report['line_gsm_state'], 'observed_at': report['line_observed_at'],
+                   'operator_name': report['line_operator'] if report['line_gsm_state'] == 'registered' else None}
+        if report['line_packet_attached'] is not None:
+            gateway['packet_attached'] = report['line_packet_attached']
+        if report['line_creg'] and report['line_creg']['fresh']:
+            gateway['creg_stat'] = report['line_creg']['stat']
     reason = reason or sim_issue(report)
     if reason:
-        return {'available': False, 'reason': reason, 'operations': [], 'observed': [],
-                'gateway_report': None, 'bcch_supported': False, 'bcch_manual_available': False,
+        return {'available': False, 'profile_supported': profile_id is not None, 'reason': reason,
+                'operations': [], 'observed': [], 'registration_reject': report.get('registration_reject'),
+                'gateway_report': gateway, 'bcch_supported': False, 'bcch_manual_available': False,
                 'operator_recovery': False}
     bcch_supported = sms_profiles.radio_profile_issue(profile_id, 'bcch') is None
     scope = (line_id, report['binding_id'], report['generation'], profile_id)
@@ -112,15 +122,8 @@ def read(db, settings, user, line_id):
         for target, record in settings_by_target.items()
         if record['status'] == 'succeeded' and (record['observation'] or {}).get('mode') not in (None, 'unknown')
     ]
-    gateway = None
-    if report.get('line_gsm_state') in ('registered', 'not_registered'):
-        gateway = {'registration': report['line_gsm_state'], 'observed_at': report['line_observed_at'],
-                   'operator_name': report['line_operator'] if report['line_gsm_state'] == 'registered' else None}
-        if report['line_packet_attached'] is not None:
-            gateway['packet_attached'] = report['line_packet_attached']
-        if report['line_creg'] and report['line_creg']['fresh']:
-            gateway['creg_stat'] = report['line_creg']['stat']
-    return {'available': True, 'reason': None, 'operations': history, 'observed': observed,
+    return {'available': True, 'profile_supported': True, 'reason': None,
+            'operations': history, 'observed': observed,
             'pdp_defaults': pdp_defaults.settings(db, line_id, report),
             'binding_id': report['binding_id'], 'binding_generation': report['generation'],
             'gateway_report': gateway, 'registration_reject': report['registration_reject'],

@@ -22,6 +22,35 @@ LABELS = {
 GATEWAY_CELL_IDS = {'sn': 'serial', 'version': 'firmware', 'model': 'model'}
 FIELDS = ('serial', 'firmware', 'model')
 PORT_FIELD = re.compile(r'l([0-9]+)_(status_line|gsm_status|gsm_sim|module_status(?:_voip|_gsm)?)')
+GATEWAY_PORTS = (1, 4, 8, 16, 32)
+GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1',
+                'GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog')
+
+
+def monitoring_devices(*, telnet=False):
+    """Use the same identity and profile checks at configuration and dispatch."""
+    # The GS image has the console scripts for eight modules, but no SIMTEST form.
+    legacy = ("OR (d.kind='gateway' AND d.capacity IN (1, 4, 8) AND hw.firmware='GS-4.01-102')"
+              if telnet else "")
+    # A status report can supply missing inventory fields, but cannot override a conflict.
+    return f"""
+SELECT d.id,d.kind,d.enabled=1 AS available,c.generation,c.radmin_connection_id IS NOT NULL AS connected,
+       hw.serial,hw.firmware,
+       COALESCE(hw.serial<>'' AND (
+          (d.kind='gateway' AND d.capacity=1 AND hw.firmware IN
+           ('GHSFVT-1.1-68-2','GHSFVT-1.1-68-9','GHSFVT-1.1-68-10','GHSFVT-1.1-68-11'))
+          OR (d.kind='gateway' AND d.capacity IN {GATEWAY_PORTS} AND hw.firmware IN {GST_FIRMWARE})
+          {legacy}
+          OR (d.kind='simbank' AND hw.firmware='SMBT32-1.01-4-10' AND d.capacity BETWEEN 1 AND 32))
+       AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id
+            AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=hw.firmware))
+       AND (i.serial IS NULL OR i.serial='' OR i.serial=hw.serial)
+       AND (i.firmware IS NULL OR i.firmware='' OR i.firmware=hw.firmware),false) AS supported
+FROM devices d JOIN gateway_credentials c ON c.device_id=d.id AND c.protocol='radmin'
+LEFT JOIN device_identity_reports i ON i.device_id=d.id
+CROSS JOIN LATERAL (SELECT COALESCE(NULLIF(d.serial,''),i.serial,'') AS serial,
+                           COALESCE(NULLIF(d.firmware,''),i.firmware,'') AS firmware) hw
+"""
 
 
 def physical_lines(names):
@@ -36,7 +65,7 @@ def physical_lines(names):
             if field.startswith('module_status'):
                 field = 'module_status'
             groups.setdefault(field, set()).add(int(number))
-    if groups and (count := len(next(iter(groups.values())))) in (1, 4, 8, 16):
+    if groups and (count := len(next(iter(groups.values())))) in GATEWAY_PORTS:
         if all(ports == set(range(1, count + 1)) for ports in groups.values()):
             return count
     return None

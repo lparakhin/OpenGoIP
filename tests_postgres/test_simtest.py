@@ -1,5 +1,6 @@
 """Loopback device pages only. No external gateway or SIM Bank."""
 import asyncio
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 from uuid import uuid4
@@ -452,7 +453,6 @@ class SimtestTests(PostgresCase):
 
     def test_all_slot_fields_follow_the_smbt32_template(self):
         import re
-        from pathlib import Path
         from goipcontrol import device_status
 
         template = (Path(__file__).resolve().parents[1] / 'research/firmware_analysis/extracted'
@@ -581,14 +581,56 @@ class SimtestTests(PostgresCase):
             self.config(self.bank, dict(self.login_data, password='updated'))
             self.assertEqual(report(), {'slots': [], 'events': []})
 
+    def test_gst_device_scope_and_pending_port_discovery(self):
+        for count, suffix in ((1,'18-1'), (4,'15'), (8,'18'), (16,'19'), (32,'19-clcclog')):
+            with self.subTest(count=count):
+                firmware = 'GST1610-1.01-70-' + suffix
+                unit = self.add('gateway', count, f'Unit{count}', firmware, f'fixture-{count}')
+                self.write(f'devices/{unit[0]}/uptime',
+                           {'enabled': True, 'username':'admin', 'password':'fixture-web-login'})
+                state = self.report(unit)
+                self.assertTrue(state['supported'])
+                self.assertFalse(state['enabled'])
+                self.config(unit, {'automatic': False})
+                self.assertTrue(self.report(unit)['uses_uptime'])
+                check = worker.claim(self.settings, unit)
+                self.assertFalse(worker.finish(self.settings, check, 'ok', False, uptime_seconds=60))
+                # A SIMTEST check must not suppress the initial status XML request.
+                self.assertTrue(gateway_uptime.claim(self.settings, unit)['base_xml'])
+                self.assertFalse(worker.reserve(self.settings, check, True))
+        self.config(unit, {'automatic': True})
+        with Connection(self.settings) as db:
+            db.execute("""
+                INSERT INTO gateway_call_history(id,line_id,credential_generation,peer_ip,peer_port,
+                    direction,first_at,updated_at)
+                SELECT 'last-line',id,'fixture','127.0.0.1',44444,'incoming',now(),now()
+                FROM lines WHERE device_id=? AND ordinal=32
+            """, (unit[0],))
+        for _ in range(2):
+            self.advance(unit)
+            self.assertFalse(worker.finish(self.settings, worker.claim(self.settings, unit), 'ok', False))
+        self.assertEqual(self.report(unit)['result'], 'busy')
+
     def test_native_gateway_and_bank(self):
+        gst = self.add('gateway', 32, 'Unit32', 'GST1610-1.01-70-19-clcclog', 'gst-fixture')
+        self.write(f'devices/{gst[0]}/uptime', {'enabled':True, 'username':'admin', 'password':'fixture-web-login'})
+        root = Path(__file__).resolve().parents[1] / 'research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US'
+        frame = (root / 'frame.html').read_bytes()
+        template = (root / 'simtest_content.html').read_bytes()
+        frame = frame.replace(b'<%include $(content)>', template[template.index(b'<form'):])
+        frame = frame.replace(b'$(SN)', b'Unit32').replace(b'$(@version)', b'GST1610-1.01-70-19-clcclog')
+        checkbox = b"$(TEST_CNSIM='1'?'checked':'')"
+
         async def exercise(identity):
-            self.config(identity, dict(self.login_data, automatic=True))
+            self.config(identity, {'automatic':True} if identity == gst else dict(self.login_data, automatic=True))
             broker = NativeBroker()
             listener = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'), broker)
             bank = identity == self.bank
-            wire = b'smb-fixture' if bank else b'synthetic-device'
+            wire = {self.gw:b'synthetic-device', self.bank:b'smb-fixture', gst:b'gst-fixture'}[identity]
             banner = b'' if bank else GATEWAY
+            off, on = banner + OFF, banner + ON
+            if identity == gst:
+                off, on = frame.replace(checkbox, b''), frame.replace(checkbox, b'checked')
             async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
                 async def cycle(*replies):
                     self.advance(identity)
@@ -604,19 +646,19 @@ class SimtestTests(PostgresCase):
                     await worker.poll(self.settings, self.wrapping, broker, identity)
                     return await peer
                 get = (b'GET /default/en_US/simtest.html', b'')
-                self.assertEqual(await cycle(response(banner+OFF)), [get])
+                self.assertEqual(await cycle(response(off)), [get])
                 preflight = [response(BANK)] if bank else []
                 extra = [(b'GET /default/en_US/status.html', b'')] if bank else []
                 # A dropped submit response must lead to a separate read, never another POST.
-                requests = await cycle(response(banner+OFF), *preflight, b'' if bank else response(banner+ON))
+                requests = await cycle(response(off), *preflight, b'' if bank else response(on))
                 self.assertEqual(requests,[get, *extra, (b'POST /default/en_US/simtest.html', b'test_cnsim=on')])
                 self.assertEqual(self.report(identity)['outcome'],'pending')
-                self.assertEqual(await cycle(response(banner+ON)),[get])
+                self.assertEqual(await cycle(response(on)),[get])
                 state = self.report(identity)
                 self.assertEqual(state['outcome'],'confirmed')
                 self.assertEqual(state['restorations'], 1)
                 self.assertTrue(state['active'])
                 self.assertIsNotNone(state['estimated_end'])
                 await broker.close()
-        for identity in (self.gw, self.bank):
+        for identity in (self.gw, self.bank, gst):
             asyncio.run(asyncio.wait_for(exercise(identity), 15))
