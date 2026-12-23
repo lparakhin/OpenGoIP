@@ -1,0 +1,264 @@
+import asyncio
+import re
+from unittest.mock import patch
+from uuid import uuid4
+
+from pydantic import SecretStr
+
+from goipcore.remote import RC4
+from goipcontrol import system_logs
+from goipcontrol.database import Connection, migrate
+from goipcontrol.device_networks import DeviceNetworks
+from goipcontrol.gateway_listener import RadminConnections
+from goipcontrol.native_remote_web import NativeBroker
+from goipcontrol.postgres_backup import pause_restored_access
+from test_foundation import PostgresCase
+import test_native_remote_web
+
+
+class SystemLogTests(PostgresCase):
+    write = test_native_remote_web.NativeRemoteWebTests.write
+    key = b'synthetic-radmin-key'
+    wrapping = bytes.fromhex('ab' * 32)
+    login_data = {'action':'start', 'username':'logger', 'password':'synthetic-log-credential'}
+
+    def setUp(self):
+        super().setUp()
+        self.settings.gateway_wrapping_key = SecretStr(self.wrapping.hex())
+        migrate(self.settings, target=100)
+        self.seed_user()
+        self.portal = self.enterContext(self.client())
+        migrate(self.settings)
+        self.csrf = self.login(self.portal)
+
+    def enroll(self, bank=False, pinned=True):
+        self.device = self.write('devices', {'name':'Local bank' if bank else 'Local gateway', 'kind':'simbank' if bank else 'gateway',
+            'capacity':32 if bank else 1, 'serial':'SMB-LOCAL' if bank else 'GOIP-LOCAL',
+            'firmware':'SMBT32-1.01-4-10' if bank else 'GHSFVT-1.1-68-9'})['id']
+        self.path = 'devices/'+self.device+'/system-log'
+        self.route = '/api/v1/'+self.path
+        self.reg = {'protocol':'radmin','line':0,'wire_id':'log-device','secret':self.key.decode()}
+        if pinned:
+            self.reg['source_ip'] = '127.0.0.1'
+        self.write('devices/'+self.device+'/registration', self.reg)
+        with Connection(self.settings) as db:
+            self.gen = db.execute("UPDATE gateway_credentials SET radmin_connection_id='current-web' "
+                                  "WHERE device_id=? RETURNING generation", (self.device,)).fetchone()['generation']
+
+    def status(self):
+        response = self.portal.get(self.route)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertNotIn('synthetic-log-credential', response.text)
+        return response.json()
+
+    def test_scoped_login_idempotency_and_restore(self):
+        self.enroll(pinned=False)
+        self.write(self.path, self.login_data, status=409)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES(?,'10.243.84.10')", (self.device,))
+        self.assertEqual(self.status()['state'], 'off')
+        self.write(self.path, dict(self.login_data, command='anything'), status=422)
+        self.write(self.path, dict(self.login_data, password='two\nlines'), status=422)
+        headers = {**self.csrf, 'Idempotency-Key':uuid4().hex}
+        for data,code in [(self.login_data,200),(self.login_data,200),({'action':'stop'},409)]:
+            self.assertEqual(self.portal.post(self.route, json=data, headers=headers).status_code, code)
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.claim(self.settings, self.gen, '10.243.84.11')
+        row = system_logs.claim(self.settings, self.gen, '10.243.84.10')
+        self.assertIsNotNone(row)
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '10.243.84.10'))
+        self.seed_user('viewer','viewer')
+        with self.client() as viewer:
+            csrf = self.login(viewer,'viewer')
+            self.assertEqual(viewer.get(self.route).status_code, 403)
+            self.assertEqual(viewer.get(self.route+'/entries').status_code, 403)
+            self.assertEqual(viewer.post(self.route, json=self.login_data, headers={
+                **csrf,'Idempotency-Key':uuid4().hex}).status_code, 403)
+        self.write(self.path, {'action':'stop'})
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.authorized(self.settings, row)
+        self.write(self.path, self.login_data)
+        with Connection(self.settings) as db, db.write_transaction():
+            pause_restored_access(db,101)
+            self.assertIsNone(db.execute('SELECT 1 FROM device_system_logs').fetchone())
+
+    def test_disabled_channel_is_passive_and_keeps_web_identity(self):
+        self.enroll()
+        async def exercise():
+            handler = RadminConnections(self.settings,self.wrapping,DeviceNetworks('127.0.0.0/8'))
+            async with await asyncio.start_server(handler.handle,'127.0.0.1',0) as listener:
+                reader, writer = await asyncio.open_connection(*listener.sockets[0].getsockname())
+                writer.write(RC4(self.key).update(b'TELNET: log-device\n'*2))
+                await writer.drain()
+                while not self.status()['registered_at']:
+                    await asyncio.sleep(.02)
+                self.assertEqual(self.status()['state'], 'off')
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(reader.read(1), .15)
+                writer.close()
+                await writer.wait_closed()
+                while handler.logs.idle:
+                    await asyncio.sleep(.01)
+        asyncio.run(asyncio.wait_for(exercise(), 5))
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT last_seen,radmin_connection_id FROM gateway_credentials').fetchone()
+            self.assertIsNone(row['last_seen'])
+            self.assertEqual(row['radmin_connection_id'], 'current-web')
+
+    def test_login_timeout_stays_paused_and_read_recovery_is_fenced(self):
+        self.enroll()
+        self.write(self.path, self.login_data)
+        first = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_system_logs SET due_at=now()-interval '2 minutes'")
+        self.assertEqual(self.status()['state'], 'unconfirmed')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.write(self.path, self.login_data)
+        second = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.save(self.settings, self.wrapping, first, {'kernel':[b'old']}, ())
+        system_logs.save(self.settings, self.wrapping, second, {}, ())
+        self.assertEqual(self.status()['state'], 'empty')
+        system_logs.finish(self.settings, second, 'disconnected')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_system_logs SET due_at=now()-interval '2 minutes'")
+        current = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.assertNotEqual(second['session_id'],current['session_id'])
+        system_logs.save(self.settings, self.wrapping, current, {'kernel':[b'ready']}, ())
+        self.assertEqual(self.status()['state'], 'collecting')
+        self.write(self.path, {'action':'delete'})
+        self.assertEqual(self.status()['state'],'off')
+        self.assertEqual(self.portal.get(self.route+'/entries').status_code,404)
+
+    def test_goip_diagnostic_console_requires_selection_and_cannot_target_bank(self):
+        self.enroll()
+        action = {'action':'start-gsm','password':self.login_data['password']}
+        self.write(self.path,dict(self.login_data,username='ctlcmd'),status=422)
+        self.write(self.path,dict(action,command='other'),status=422)
+        self.write(self.path,action)
+        self.assertEqual(self.status()['mode'],'gsm')
+        asyncio.run(asyncio.wait_for(self.session(False, gsm=True), 12))
+        answer = self.portal.get(self.route+'/entries')
+        self.assertIn('infogsm1',answer.json()['text'])
+        self.assertEqual(answer.json()['text'].count('GSM1 reboot!'),2)
+        self.assertNotIn('private-payload',answer.text)
+        self.assertNotIn('synthetic-log-credential',answer.text)
+        self.assertEqual(self.status()['state'],'stopped')
+        with Connection(self.settings) as db:
+            db.execute('DELETE FROM gateway_credentials WHERE device_id=?',(self.device,))
+        self.enroll(True)
+        self.write(self.path,action,status=409)
+        self.assertEqual(self.status()['state'],'off')
+
+    def test_failed_auth_is_not_replayed(self):
+        self.enroll()
+        self.write(self.path, self.login_data)
+        asyncio.run(asyncio.wait_for(self.session(False, denied=True), 8))
+        self.assertEqual(self.status()['state'], 'denied')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_system_logs SET due_at=now()-interval '1 hour'")
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.assertEqual(self.portal.get(self.route+'/entries').status_code,404)
+
+    def test_goip_and_bank_collect_through_separate_connections(self):
+        for bank in (False,True):
+            with self.subTest(bank=bank):
+                self.enroll(bank)
+                self.write(self.path, self.login_data)
+                with patch.object(system_logs,'INTERVAL',0.15):
+                    asyncio.run(asyncio.wait_for(self.session(bank), 10))
+                self.assertEqual(self.status()['state'], 'stopped')
+                answer = self.portal.get(self.route+'/entries')
+                self.assertEqual(answer.status_code, 200, answer.text)
+                text = answer.json()['text']
+                self.assertEqual(text.count('It is time to reboot!'), 1)
+                self.assertIn('new event', text)
+                for secret in ('synthetic-log-credential','secret-value','123456789012345','synthetic-radmin-key'):
+                    self.assertNotIn(secret, text)
+                with Connection(self.settings) as db:
+                    row = db.execute("SELECT * FROM device_system_logs").fetchone()
+                    self.assertIsNone(row['ciphertext'])
+                    self.assertNotIn(b'new event', row['archive'])
+                    self.assertNotIn('synthetic-log-credential',str(db.execute('SELECT * FROM audit').fetchall()))
+                    self.assertEqual(db.execute('SELECT radmin_connection_id AS id FROM gateway_credentials '
+                                                'WHERE device_id=?',(self.device,)).fetchone()['id'],'current-web')
+                self.write('devices/'+self.device+'/registration',dict(self.reg,secret='new-transport-password'))
+                self.assertEqual(self.status()['state'],'off')
+                self.assertEqual(self.portal.get(self.route+'/entries').status_code,404)
+                with Connection(self.settings) as db:
+                    db.execute('DELETE FROM gateway_credentials WHERE device_id=?',(self.device,))
+
+    async def session(self, bank, denied=False, gsm=False):
+        broker = NativeBroker()
+        handler = RadminConnections(self.settings,self.wrapping,DeviceNetworks('127.0.0.0/8'),broker)
+        async with await asyncio.start_server(handler.handle,'127.0.0.1',0) as listener:
+            reader, writer = await asyncio.open_connection(*listener.sockets[0].getsockname())
+            tx, rx = RC4(self.key), RC4(self.key)
+            async def send(payload):
+                writer.write(tx.update(payload))
+                await writer.drain()
+
+            async def read(n):
+                return rx.update(await reader.readexactly(n))
+
+            async def command():
+                buf = bytearray()
+                while not buf.endswith(b'\r\n'):
+                    buf.extend(await read(1))
+                return bytes(buf)
+
+            try:
+                await send(b'TEL')
+                await send(b'NET: log-device\n')
+                self.assertEqual(await read(2), b'\xff\xf1')
+                self.assertFalse(broker.idle)
+                await send(b'\xff\xfb')
+                await send(b'\x01Start login\r\ndo exec: /sbin/loginlimit\r\nLog')
+                self.assertEqual(await read(3), b'\xff\xfd\x01')
+                await send(b'in: ')
+                username = b'ctlcmd' if gsm else b'logger'
+                self.assertEqual(await command(), username + b'\r\n')
+                await send(username + b'\r\nPassword: ')
+                self.assertEqual(await command(), b'synthetic-log-credential\r\n')
+                if gsm:
+                    await send(b'*****\r\nEnter comm')
+                    await send(b'and: ')
+                    self.assertEqual(await command(), b'infogsm1\r\n')
+                    await send(b'infogsm1\r\nGSM1 reboot!\r\nSMS private-payload\r\n'
+                               b'synthetic-log-credential\r\nGSM1 reboot!\r\n')
+                    while self.status()['state']!='collecting':
+                        await asyncio.sleep(.2)
+                    self.write(self.path, {'action':'stop'})
+                    self.assertEqual(await reader.read(1), b'')
+                    return
+                if denied:
+                    await send(b'*****\r\nLogin: ')
+                    self.assertEqual(await reader.read(1), b'')
+                    return
+                await send(b'*****\r\n/ # ')
+                probe = await command()
+                tag = re.search(rb"'OG'([0-9a-f]{16})",probe)[1]
+                await send(probe + b'OG'+tag+b'\r\n/ # ')
+                path = b'/tmp/log/scheduler.svc.log' if bank else b'/tmp/log/ata.svc.log'
+                for n in range(2):
+                    line = await command()
+                    self.assertIn(path,line)
+                    self.assertIn(b'tail -c 8192',line)
+                    tag = b'OG' + re.search(rb"'OG'([0-9a-f]{16})",line)[1]
+                    await send(line + b'\r\n'+tag+path+b'\r\nIt is time to reboot!\r\n'
+                               b'Authorization: secret-value\r\n123456789012345\r\n'
+                               b'synthetic-log-credential\r\nsynthetic-radmin-key\r\n' +
+                               (b'new event\r\n' if n else b'') + tag+b'END\r\n/ # ')
+                while True:
+                    data = self.portal.get(self.route+'/entries').text
+                    if 'new event' in data:
+                        break
+                    await asyncio.sleep(.01)
+                self.write(self.path, {'action':'stop'})
+                self.assertEqual(await reader.read(1), b'')
+            finally:
+                writer.close()
+                await writer.wait_closed()
+                await broker.close()

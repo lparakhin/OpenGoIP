@@ -1,5 +1,11 @@
 # Development progress
 
+## Device logs through RADMIN
+
+REM-01, INV-01, SEC-01 to SEC-06, UI-02 and LANG-01. [Schema 101](../goipcontrol/migrations/101_device_system_logs.sql) separates terminal registration from HTTP status. The [collector](../goipcontrol/system_logs.py) checks the selected device and source before sign-in. The [operator guide](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) records the supplier login convention and its model limits. The [Stage 15 results](stage_reports/15_RESULT_EN.md#device-logs-through-radmin) include the evidence and commands.
+
+`python3 tools/check_dev.py` passed 419 tests and 60 reference checks. The focused PostgreSQL run passed 42 tests. `npm run check:portal`, `python3 tools/build_openapi.py --check`, `npm run test:ui` with both backends and `npm run test:browser` in Chromium passed. These checks use simulated devices. The actual service accounts and diagnostic output on the installed hardware remain unverified.
+
 ## Automatic RADMIN status comparisons and reboot evidence
 
 DASH-11 to DASH-15, ROAM-01 to ROAM-04, INV-01, REM-01, FUNC-06, SEC-04, SEC-07, UI-02 and LANG-01. [Schema 100](../goipcontrol/migrations/100_gateway_diagnostics.sql) separates the lifetime of a cell lookup from the lifetime of radio evidence. The [gateway](../goipcontrol/gateway_gsm.py) and [bank](../goipcontrol/device_status.py) compare a fixed XML status response with the native observations available at dispatch. The [device dialog](../portal/app.js) shows UTC timestamps and individual IMSI and ICCID comparison results. It separates Linux boots from modem and Remote SIM activity.

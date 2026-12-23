@@ -1603,6 +1603,49 @@ try {
   assert.equal(await statusComparison.getByRole('button').count(),0);
   await statusComparison.scrollIntoViewIfNeeded();
   await capture('gateway-xml');
+  const logRoute='**/api/v1/devices/uptimefixture/system-log',logWrites=[];
+  const logState={supported:true,pinned:true,enabled:false,state:'off',size_bytes:0};
+  await page.route(logRoute,async route=>{
+    if(route.request().method()==='POST'){
+      const data=route.request().postDataJSON();
+      logWrites.push(data);
+      const enabled=['start','start-gsm'].includes(data.action);
+      const mode=data.action==='start-gsm'?'gsm':'shell';
+      Object.assign(logState,{enabled,mode,state:enabled?'collecting':'stopped',size_bytes:100});
+      return route.fulfill({json:{ok:true}});
+    }
+    return route.fulfill({json:logState});
+  });
+  await page.route(logRoute+'/entries',route=>route.fulfill({json:{text:'Kernel started'}}));
+  const logPanel=page.locator('[data-system-log]');
+  await logPanel.getByText('System log · RADMIN Telnet').click();
+  await logPanel.getByText('Set up automatic collection').click();
+  await logPanel.getByLabel('Service username').fill('logger');
+  await logPanel.getByLabel('Service password').fill('fixture-only');
+  await logPanel.getByRole('button',{name:'Start collection'}).click();
+  await logPanel.getByText(/Collecting · System files · 100 bytes/).waitFor();
+  assert.equal(await logPanel.getByLabel('Service password').inputValue(),'');
+  await logPanel.scrollIntoViewIfNeeded();
+  await capture('system-log');
+  const logDownload=page.waitForEvent('download');
+  await logPanel.getByRole('button',{name:'Download log'}).click();
+  assert.match((await logDownload).suggestedFilename(),/^system-log-uptimefixture-.*txt$/);
+  await logPanel.getByRole('button',{name:'Stop collection'}).click();
+  await logPanel.getByText(/Stopped · System files · 100 bytes/).waitFor();
+  assert.deepEqual(logWrites,[{action:'start',username:'logger',password:'fixture-only'},{action:'stop'}]);
+  await logPanel.getByText('GoIP-1 GSM diagnostics · ctlcmd').click();
+  await logPanel.getByLabel('Web admin password for ctlcmd').fill('local-gsm-test');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await logPanel.getByRole('button',{name:'Start GSM diagnostics'}).click();
+  assert.equal(logWrites.length,2);
+  page.once('dialog',dialog=>dialog.accept());
+  await logPanel.getByRole('button',{name:'Start GSM diagnostics'}).click();
+  await logPanel.getByText(/Collecting · GSM diagnostics · 100 bytes/).waitFor();
+  assert.deepEqual(logWrites[2],{action:'start-gsm',password:'local-gsm-test'});
+  assert.equal(await logPanel.getByLabel('Web admin password for ctlcmd').inputValue(),'');
+  await page.unroute(logRoute);
+  await page.unroute(logRoute+'/entries');
+
   await uptimePanel.getByText('Check a device log for a reboot cause').click();
   const evidence=uptimePanel.locator('#boot-evidence');
   await evidence.getByRole('combobox').selectOption({index:1});

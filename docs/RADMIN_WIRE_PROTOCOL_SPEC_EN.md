@@ -14,6 +14,12 @@ Device opens outgoing TCP to server RADMIN. The server stores this connection as
 
 Strings or an open web tunnel do not establish the ability to change every setting in every modem profile. Typed config adapter must read and check the form firmware, then execute read-back.. The voice remains a separate phase.
 
+### OpenGoIP system log collection (schema 101)
+
+The [GoIP-1 launcher](../research/firmware_analysis/extracted/goip1_root/usr/bin/start_radm) and [bank launcher](../research/firmware_analysis/extracted/smb_base_lzma/bin/start_radm) supply separate local HTTP and terminal destinations. The [gateway registration routine](../research/firmware_analysis/results/g1_radmcli/annotated/0000a650_FUN_0000a650.c) and [bank registration routine](../research/firmware_analysis/results/smb_radmcli/annotated/0000a650_FUN_0000a650.c) select the `TELNET` prefix for the terminal. The native listener separates that prefix from `RADMIN`. A Telnet connection cannot replace the web stream or refresh its online status. The standalone web parser continues to reject other modes. OpenGoIP does not accept `RLOGIN`.
+
+The [collector](../goipcontrol/system_logs.py) waits for device-specific authorization before it sends application data. It requires a supported hardware identity and a fixed RADMIN source address or a matching PPTP peer. The [Telnet client](../goipcore/telnet_log.py) starts negotiation with IAC NOP and checks each prompt. The administrator chooses either the fixed log reader or the GoIP-1 GSM diagnostic command. The portal accepts no command text, path, host or port. See the [operating procedure and evidence limits](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin).
+
 ## 2. TCP registration and cryptography
 
 Plaintext registration: `RADMIN: <device-id>\n` (real LF byte0A, no symbols backslash-n transmitted). Similarly, RLOGIN/TELNET.. ID - text, not LE32 native SIM ID. Identity key broker: device-id + mode + configured tenant mapping. Each compound has its own RC4 state objects, but legacy deployment uses configured shared key..

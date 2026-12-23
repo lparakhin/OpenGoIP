@@ -1,0 +1,57 @@
+from unittest import TestCase
+
+from goipcore.remote import Registration
+from goipcore.telnet_log import Telnet
+from goipcontrol.system_logs import clean, merge, MAX_BYTES
+
+
+class TelnetLogTests(TestCase):
+    def test_terminal_mode_requires_explicit_opt_in(self):
+        for prefix in (b'TELNET: ', b'RLOGIN: '):
+            with self.assertRaises(ValueError):
+                Registration({'g'}).feed(prefix + b'g\n')
+        with self.assertRaises(ValueError):
+            Registration({'g'}, accept_telnet=True).feed(b'RLOGIN: g\n')
+        with self.assertRaises(ValueError):
+            Registration({'g'}, accept_telnet=True).feed(b'TELNET: b\n')
+        for mode in (b'TELNET', b'RADMIN'):
+            packet = mode + b': g\n'
+            for split in range(len(packet)):
+                parser = Registration({'g'}, accept_telnet=True)
+                self.assertIsNone(parser.feed(packet[:split]))
+                self.assertEqual(parser.feed(packet[split:] + b'xyz'), ('g', b'xyz'))
+                self.assertEqual(parser.telnet, mode == b'TELNET')
+
+    def test_negotiation_and_subnegotiation_do_not_supply_prompts(self):
+        client = Telnet(None)
+        received, sent = bytearray(), bytearray()
+        for value in (b'\xff\xfb\x01\xff\xfd\x01\xff\xfa\x18Login:\xff\xf0'
+                      b'\xff\xfd\x03\xff\xfd\x03\xff\xfb\x22OK\r\n\xff\xff'):
+            data, answer = client.decode(bytes([value]))
+            received.extend(data)
+            sent.extend(answer)
+        self.assertEqual(received, b'OK\n\xff')
+        self.assertEqual(sent, b'\xff\xfd\x01\xff\xfc\x01\xff\xfb\x03\xff\xfe\x22')
+
+    def test_sensitive_lines_and_controls(self):
+        for data in (b'Password: hidden', b'cookie=abcd', b'AT+CGATT?', b'SMS received',
+                     b'APDU bytes', b'auth: x', b'nonce=abcdef', b'Authorization: Basic abcd',
+                     b'pass\x1b[34mword', b'echo private-string', b'SIMDATA', b'\x00' * 2048):
+            self.assertIsNone(clean(data, (b'private-string',)))
+        self.assertEqual(clean(b'\x1b[34mGSM1 reboot!\x1b[0m', ()), 'GSM1 reboot!')
+        self.assertEqual(clean(b'number +12345678901', ()), 'number [number]')
+
+    def test_rolling_limit_and_duplicate_lines(self):
+        prev, text, changed = merge({}, '', {'kernel':[b'first', b'second', b'second']}, (), 'T')
+        self.assertTrue(changed)
+        prev, text, changed = merge(prev, text, {'kernel':[b'second', b'second']}, (), 'T')
+        self.assertFalse(changed)
+        prev, text, changed = merge(prev, text, {'kernel':[b'second', b'second', b'third']}, (), 'T')
+        self.assertEqual(text.count('second'), 2)
+        self.assertIn('third',text)
+        for i in range(10):
+            data = [('normal event ' + str(i) + ' ' + str(j) + ' x' * 120).encode() for j in range(250)]
+            prev, text, changed = merge(prev, text, {'kernel':data}, (), 'T')
+        self.assertLessEqual(len(text.encode()),MAX_BYTES)
+        self.assertNotIn('first', text)
+        self.assertIn('normal event 9 249',text)

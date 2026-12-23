@@ -22,7 +22,7 @@ from portal.openapi import contract
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import card_diagnostics, channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
 from . import device_connections, device_setup, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
-from . import gateway_calls, gateway_uptime, simtest, line_restart, operations, pptp_api, radio_api, toolkit_api, vowifi
+from . import system_logs, gateway_calls, gateway_uptime, simtest, line_restart, operations, pptp_api, radio_api, toolkit_api, vowifi
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
@@ -298,6 +298,15 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if match := USSD_TRANSCRIPT.fullmatch(path):
             from .ussd_sessions import transcript
             return response(transcript(db, user, match[1]))
+        if match := re.fullmatch(r'/api/v1/devices/([^/]+)/system-log(/entries)?', path):
+            if request.scope['scheme'] != 'https' or wallboard is not None:
+                raise APIError(403, 'System logs require an HTTPS administrator session.')
+            if method == 'GET':
+                return response(system_logs.report(db, settings, user, match[1], download=bool(match[2])))
+            if method != 'POST' or match[2]:
+                raise APIError(405, 'Use POST for log settings and GET to read the log.')
+            return response(system_logs.configure(db, settings, user, match[1], body,
+                                                  request.headers.get('idempotency-key')))
         if match := re.fullmatch(r'/api/v1/devices/([^/]+)/simtest', path):
             if request.scope['scheme'] != 'https' or wallboard is not None:
                 raise APIError(403, 'SIMTEST settings require an HTTPS administrator session.')

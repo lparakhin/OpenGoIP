@@ -1379,6 +1379,28 @@ device_action['description'] += ' Only an administrator can delete a device. Del
 operation('delete', gateway_registration_route, 'Revoke device registration credentials',
           request(revocation_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
 
+log_path = '/api/v1/devices/{id}/system-log'
+operation('post', log_path, 'Start or stop collection, or delete the device log', body={'oneOf': [
+    {**request({'action': {'const': 'start'}, 'username': string(limit=48, writeOnly=True),
+                'password': string(limit=128, writeOnly=True)}, ('action','username','password')),
+     'additionalProperties': False},
+    {**request({'action': {'const': 'start-gsm'}, 'password': string(limit=128, writeOnly=True)},
+               ('action','password')), 'additionalProperties': False},
+    {**request({'action': {'enum': ['stop','delete']}}, ('action',)), 'additionalProperties': False}
+]}, description='HTTPS administrators only. Use a separate service login. Stop removes credentials and retains the log. '
+                'Delete removes both. The device must have a fixed RADMIN source or a matched PPTP peer. '
+                'Only start-gsm selects the GoIP-1 ctlcmd console. It replaces the active debug stream and disables SIP tracing.')
+operation('get', log_path, 'Read device log collection status')
+operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')
+paths[log_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'enabled': {'type': 'boolean'}, 'supported': {'type': 'boolean'}, 'pinned': {'type': 'boolean'},
+    'mode': {'enum':['shell','gsm',None]}, 'state': string(limit=32), 'size_bytes': {'type':'integer','minimum':0,'maximum':262144},
+    **{field:{'type':['string','null'],'format':'date-time'} for field in ('registered_at','checked_at','received_at','saved_at')}
+})
+paths[log_path+'/entries']['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'text': string('Filtered log with UTC receipt times.', limit=262144)
+}, ('text',))
+
 operation('post', '/api/v1/devices/{id}/simtest', 'Configure SIMTEST or request a fresh check',
           {'oneOf': [
               {**request({'automatic': {'type': 'boolean', 'default': False},
