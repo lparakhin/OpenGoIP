@@ -128,6 +128,9 @@ def empty_database(db):
 
 
 def pause_restored_access(db, version):
+    if version >= 101:
+        db.execute('DELETE FROM device_system_logs')
+        db.execute('UPDATE gateway_credentials SET telnet_registered_at=NULL WHERE telnet_registered_at IS NOT NULL')
     if version >= 100:
         db.execute('DELETE FROM gateway_gsm_reads')
     if version >= 90:

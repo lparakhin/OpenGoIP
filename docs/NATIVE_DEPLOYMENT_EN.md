@@ -247,7 +247,7 @@ Open **GoIP gateways** and select **Open**. **Reboot history** lists Linux boot 
 3. In the HTTPS portal, an administrator can open **Check a device log for a reboot cause**. Match the gateway and clock to one Linux boot in UTC. Paste only the lines immediately before that boot. The browser checks for a scheduled reboot, a network traffic timeout, a service failure or a remote reboot request. A modem-only event, conflicting causes and generic messages leave the cause unknown.
 4. Review the match and select **Save probable cause**. Only the boot timestamp and the cause code go to the server. **Clear cause** removes the annotation. The operator selects the boot manually. OpenGoIP cannot verify the time or origin of the snippet.
 
-The inspected status pages provide current observations. `reboot_status.xml` returns a reboot key for the firmware interface. It has no history or cause field. The OpenGoIP RADMIN broker provides web access only.
+The inspected status pages provide current observations. `reboot_status.xml` returns a reboot key for the firmware interface. It has no history or cause field. The OpenGoIP web broker only serves HTTP. The [system log collector](#collect-device-logs-over-radmin) handles the separate Telnet registration.
 
 The [GoIP-1](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/rc) and [bank](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/rc) startup scripts select TCP 13000 for Telnet when `FTN` differs from `1`. The login program is `loginlimit`. The scripts do not establish that the port is reachable or that an account has shell access. Use an authorized service account on an isolated management LAN only. Telnet transmits credentials in clear text. The inspected builds showed no running configuration for an SSH server.
 
@@ -256,6 +256,37 @@ The VPS journal covers the OpenGoIP listeners and workers.
 ```sh
 journalctl --utc -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service -u opengoip@cell-lookup.service --since '3 hours ago' --no-pager
 ```
+
+## Collect device logs over RADMIN
+
+Schema 101 adds automatic log collection for GoIP-1 GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11 and SIM Bank SMBT32-1.01-4-10. Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
+
+1. Check the device serial number and firmware. Configure its RADMIN registration and a fixed allowed source address or a matching OpenGoIP PPTP peer.
+2. As an administrator, open the HTTPS portal. Select **GoIP gateways** or **SIM Bank**. Select **Open** on the device and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
+3. Choose one supported mode below. You must authorize collection for each device separately. Neither mode changes a password. The collector does not try the saved web password.
+4. After the first entries arrive, select **Download log**. Review the file before sharing it. **Stop collection** removes the saved service login and retains the log. **Delete log** removes both. A replacement RADMIN registration or a database restore clears the saved collection state.
+
+### GoIP diagnostic console
+
+The supplier guide `inst-GoIP-xx.pdf`, published by NEVO-ASS on 21 June 2019, covers GoIP-4, GoIP-8, GoIP-16 and GoIP-32 on page 4. Section 3 on pages 14–16 describes the PC interface and Telnet TCP 13000. At `Login:`, enter `ctlcmd`. At `Password:`, enter the **current password of the web admin account**. The success prompt is `Enter command:`. The guide lists `infogsmx` for module x, `infogsmall` for all modules and `infosip` for SIP. The guide does not establish support on a GoIP-1 or SIM Bank.
+
+For the inspected GoIP-1 builds, open **Tools → User Management → Administration Level** (`/default/en_US/tools.html?type=password`) to change the web admin password. Enter **New Password** and **Confirm Password**, then select **Change**. This changes the admin login for the web interface. If you change it, update each saved monitoring login that uses it. You do not need to change a working password to use this feature.
+
+* The [GoIP-1 menu](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/include/tools_sidebar.html), [form](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/include/change_password.html) and [handler](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/change_password.csp) confirm the web setting `ADMIN_PASSWORD`. This form has no separate Telnet password field.
+* The [GoIP-1 login script](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/cli2.sh) prints `Start login` and starts `/sbin/loginlimit`. The same script runs on the [bank](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/cli2.sh) and [GST1610](../research/firmware_analysis/extracted/gst_base/etc/init.d/cli2.sh). This banner identifies the login step. It does not confirm a successful login. The [startup script](../research/firmware_analysis/extracted/goip1_root/sbin/network) prepares it at boot. The packaged `lglm` data was identical in the four GoIP-1 builds and the inspected bank. The GST1610-1.01-70-18 package differs. These files do not establish which password the running login program accepts.
+* Check the supplier login on the isolated management LAN first. If `Login:` appears again, stop. Check the model, account and service access with the supplier. A command console does not imply Linux shell access.
+* For GoIP-1 only, select **GoIP-1 GSM diagnostics · ctlcmd**. Enter the current web admin password and select **Start GSM diagnostics**. Confirm the change only if the device can interrupt other diagnostics. The collector requires the exact command prompt before sending [`infogsm1`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsm1). This command ends the preceding diagnostic stream, switches off SIP tracing and starts GSM tracing for module 1. The firmware also has [`infosip`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infosip). The collector never sends it. Closing the connection can leave device debug settings active. Check them with the supplier if necessary.
+* The bank has no confirmed GSM console command. OpenGoIP rejects GSM diagnostic requests for banks. It never uses the gateway login convention to sign in to a bank.
+
+### System files and kernel messages
+
+For a supported gateway or bank with an authorized service shell, select **Set up automatic collection**. Enter that service username and password. Select **Start collection**. This mode requires a shell prompt, a working shell and `tail`. It reads a [fixed list of files](../goipcore/telnet_log.py) and kernel messages every 30 seconds. Each read takes up to 8192 bytes per source. Repeated tails are merged. A restricted menu cannot supply these files.
+
+### Storage and failure handling
+
+OpenGoIP stores the encrypted login and a separate encrypted rolling log in PostgreSQL on the VPS. Each device retains up to 256 KiB of filtered text. Entries use UTC receipt times. Filtering removes common credentials, identifiers, message payloads and terminal control codes. A file can still contain private information. High traffic, rotation, incomplete lines and a reboot between reads can cause gaps. The collector does not store raw Telnet sessions. The service journal on the VPS contains worker events only.
+
+A refused or unconfirmed login pauses further attempts. After a successful collection, a connection loss allows a new session after 60 seconds. In GSM mode a new session can restart the diagnostic stream. An unsupported prompt, an unrecognized command or excessive data pauses collection. Check the device and the selected mode before starting it again.
 
 ## Monitor SIMTEST
 

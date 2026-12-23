@@ -430,7 +430,12 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .device-status table{font-size:12px;min-width:0}
 .device-status th,.device-status td{padding:7px 5px;border-color:var(--line)}
 .device-status th{background:var(--bg);color:var(--muted)}
-.device-status,.simtest-panel,.gateway-uptime{padding:16px;margin-block:16px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+.system-log summary{cursor:pointer;color:var(--teal);font-weight:600}
+.system-log .modal-actions{flex-wrap:wrap;gap:8px;margin-block:12px}
+.system-log [hidden]{display:none}
+.system-log .uptime-login{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.system-log input{width:100%;min-width:0}
+.system-log,.device-status,.simtest-panel,.gateway-uptime{padding:16px;margin-block:16px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
 .uptime-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .uptime-heading .badge{white-space:normal;line-height:1.5}
 .uptime-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:14px;margin-top:16px}

@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 101 adds [device logs over RADMIN](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin). Administrators can enable a fixed log reader for a supported GoIP-1 or SIM Bank with a service shell. GoIP-1 also has a separate option for the supplier diagnostic console. The supplier guide covers multiport gateways. Live verification of the account and diagnostic output on the installed hardware is pending.
+
 Schema 100 preserves cell attempts across operator label changes. Monitored GoIP-1 gateways and SMBT32 banks [compare automatic XML reads with native reports](NATIVE_DEPLOYMENT_EN.md#compare-xml-with-native-reports). The gateway panel separates Linux boot history from modem and Remote SIM activity and accepts [operator-reviewed log evidence](NATIVE_DEPLOYMENT_EN.md#identify-a-reboot). Device log collection requires separate service access. Live firmware validation remains open.
 
 [Gateway sites and route status](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map) use the same registration observation for each GoIP line. The [Telegram monitor](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) checks the current voice result before it closes an incident. A single LOGIN with no operator and no modem confirmation requires another report. Schema 99 is unchanged.

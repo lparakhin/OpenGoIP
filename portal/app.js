@@ -1501,6 +1501,7 @@ function watchInventory(spec,ticket,params,previous,renderRows){
     const slot=spec.table==='slots'&&!document.hidden&&$('#modal').open&&$('#modal-content [data-slot-summary]');
     const uptime=spec===specs.gateways&&!document.hidden&&$('#modal').open&&$('#modal-content [data-uptime]');
     const simtest=spec.table==='devices'&&!document.hidden&&$('#modal').open&&$('#modal-content [data-simtest]');
+    if(spec.table==='devices'&&!document.hidden&&$('#modal').open)void refreshSystemLog($('#modal-content [data-system-log]'));
     if(uptime||simtest){
       try{
         const id=simtest?.dataset.simtest||uptime.dataset.uptime;
@@ -4782,6 +4783,112 @@ function simtestSwitch(r){
 function sharedMonitoring(r){
   return r.kind==='gateway'&&(r.uptime?.enabled||r.uptime?.supported);
 }
+function systemLogPanel(r){
+  if(me.role!=='admin'||location.protocol!=='https:')return '';
+  return `<details class="system-log" data-system-log="${esc(r.id)}">
+    <summary>System log · RADMIN Telnet</summary>
+    <p data-log-status aria-live="polite">Checking collection status…</p>
+    <form id="system-log-form" autocomplete="off">
+      ${r.kind==='gateway'?`<details data-gsm-login hidden>
+        <summary>GoIP-1 GSM diagnostics · ctlcmd</summary>
+        <p class="field-hint">The supplier uses the current web admin password for the ctlcmd account.
+          Check this login on your model first. This form does not change the device password.</p>
+        <label>Web admin password for ctlcmd<input type="password" name="gsm_password" maxlength="128" autocomplete="new-password"></label>
+        <p class="field-hint">Starting infogsm1 replaces any current diagnostic stream and switches off SIP tracing.
+          The collector can restart it after a confirmed session disconnects. Stopping closes the connection.
+          Device debug settings may remain active.</p>
+        <div class="modal-actions"><button type="submit" value="start-gsm">Start GSM diagnostics</button></div>
+      </details>`:''}
+      <details data-service-login hidden>
+        <summary>Set up automatic collection</summary>
+        <p class="field-hint">Use a service account with shell access on this device. OpenGoIP encrypts the saved login.
+          A failed sign-in stops automatic attempts. Use a protected management network.</p>
+        <div class="uptime-login">
+          <label>Service username<input name="username" maxlength="48" autocomplete="off"></label>
+          <label>Service password<input type="password" name="password" maxlength="128" autocomplete="new-password"></label>
+        </div>
+        <div class="modal-actions"><button type="submit" value="start">Start collection</button></div>
+      </details>
+      <div class="modal-actions">
+        <button type="submit" value="download" formnovalidate hidden>Download log</button>
+        <button type="submit" value="stop" formnovalidate hidden>Stop collection</button>
+        <button type="submit" value="delete" formnovalidate hidden>Delete log</button>
+      </div>
+      <p class="error" role="alert"></p>
+    </form>
+    <p class="field-hint">The service shell reads files and kernel messages every 30 seconds. The server keeps up to 256 KiB of filtered text.
+      Stopping removes the login and keeps the log. Review the file before sharing it.</p>
+  </details>`;
+}
+const logStates={
+  off:'Off', stopped:'Stopped', waiting:'Waiting for the Telnet channel',login:'Signing in',
+  denied:'Login rejected. Check the service account.',unconfirmed:'Sign-in unconfirmed. Check service access before restarting.',
+  collecting:'Collecting',empty:'Connected. No readable log entries.',disconnected:'Disconnected. Waiting for the device.',
+  console:'Diagnostic command unavailable or unexpected console. Check the selected mode.',invalid:'Unexpected terminal response. Collection paused.',
+  credential_error:'Cannot open the encrypted data. Check the server key.'
+};
+function logPath(panel){
+  return 'devices/'+encodeURIComponent(panel.dataset.systemLog)+'/system-log';
+}
+async function refreshSystemLog(panel){
+  if(!panel?.open||!panel.isConnected)return;
+  const target=panel.querySelector('[data-log-status]');
+  const requestId=(panel.logRequest||0)+1;
+  panel.logRequest=requestId;
+  try{
+    const status=await api(logPath(panel),{cache:'no-store'});
+    if(!panel.isConnected||panel.logRequest!==requestId)return;
+    const ready=status.supported&&status.pinned;
+    const message=!status.supported?'Check RADMIN, the device serial number and the supported firmware.':
+      !status.pinned?'Assign a PPTP peer or a fixed RADMIN source address.':logStates[status.state]||'Unknown';
+    target.textContent=[message,status.mode==='gsm'?'GSM diagnostics':status.mode==='shell'?'System files':'',status.registered_at?'Last Telnet registration '+date(status.registered_at,true)+' UTC':
+      (status.state==='off'?'No Telnet registration recorded':''),status.received_at?'Last read '+date(status.received_at,true)+' UTC':'',
+      status.saved_at?'Last entry '+date(status.saved_at,true)+' UTC':'',status.size_bytes+' bytes'].filter(Boolean).join(' · ');
+    const gsm=panel.querySelector('[data-gsm-login]');
+    if(gsm)gsm.hidden=!ready;
+    const login=panel.querySelector('[data-service-login]');
+    login.hidden=!ready;
+    login.querySelector('summary').textContent=status.enabled?'Replace service login':'Set up automatic collection';
+    panel.querySelector('[value="download"]').hidden=!status.size_bytes;
+    panel.querySelector('[value="stop"]').hidden=!status.enabled;
+    panel.querySelector('[value="delete"]').hidden=status.state==='off';
+  }catch(error){if(panel.logRequest===requestId)target.textContent=error.message;}
+}
+async function systemLogAction(form,action){
+  const panel=form.closest('[data-system-log]'),path=logPath(panel),error=form.querySelector('[role=alert]');
+  error.textContent='';
+  if(action==='delete'&&!window.confirm('Stop collection and permanently delete this device log and service login?'))return;
+  const buttons=form.querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+  try{
+    if(action==='download'){
+      const data=await api(path+'/entries',{cache:'no-store'});
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([data.text],{type:'text/plain;charset=utf-8'}));
+      link.download='system-log-'+panel.dataset.systemLog+'-'+Date.now()+'.txt';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+      return;
+    }
+    const body={action};
+    if(action==='start-gsm'){
+      body.password=form.elements.gsm_password.value;
+      if(!body.password){error.textContent='Enter the current web admin password.';return;}
+      if(!window.confirm('Start GSM diagnostics? This changes the device debug settings and interrupts other diagnostic streams.'))return;
+    }
+    if(action==='start'){
+      body.username=form.elements.username.value;
+      body.password=form.elements.password.value;
+      if(!body.username||!body.password){error.textContent='Enter both service login fields.';return;}
+    }
+    await api(path,{method:'POST',body:JSON.stringify(body)});
+    form.reset();
+    panel.querySelectorAll('details').forEach(section=>section.open=false);
+    await refreshSystemLog(panel);
+  }catch(e){error.textContent=e.message;}
+  finally{buttons.forEach(b=>b.disabled=false);}
+}
+
 function statusPanel(r){
   const bank=r.kind==='simbank',enabled=bank?r.simtest?.enabled:r.uptime?.enabled;
   if(!enabled)return '';
@@ -5096,7 +5203,7 @@ function detail(id){
     return;
   }
   if(s===specs.gateways&&summaryEnabled)diagnostics=uptimePanel(r);
-  if(s.table==='devices'&&summaryEnabled)diagnostics+=`<div data-xml-snapshot>${statusPanel(r)}</div>`+simtestPanel(r);
+  if(s.table==='devices'&&summaryEnabled)diagnostics+=`<div data-xml-snapshot>${statusPanel(r)}</div>`+systemLogPanel(r)+simtestPanel(r);
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
     diagnostics=`<div data-line-cards="${esc(r.sim_id||'')}">${lineCardSections(r)}</div>`;
@@ -5108,6 +5215,16 @@ function detail(id){
     }
   }
   modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);
+  const logs=$('#modal-content [data-system-log]');
+  if(logs){
+    logs.addEventListener('toggle',()=>void refreshSystemLog(logs));
+    logs.addEventListener('keydown',e=>{
+      if(e.key==='Enter'&&e.target.matches('input')){
+        e.preventDefault();
+        e.target.closest('details').querySelector('button').click();
+      }
+    });
+  }
   if(radio)void loadLineRadio($('#modal-content [data-line-radio]'));
 }
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label>${summaryEnabled?'<p class="field-hint">The time zone sets the timestamps for Telegram SMS, status reports and alerts.</p>':''}<label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">${summaryEnabled?'Daily cleanup removes eligible integration events and deliveries after this period. The IMS log uses this period only if the server administrator enables IMS cleanup. SMS, jobs and audit records are kept.':'This development server saves the value without running cleanup.'}</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
@@ -5195,6 +5312,11 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-')||form.id.startsWith('integration-'))return;
+if(form.id==='system-log-form'){
+  const action=e.submitter?.value;
+  if(action)await systemLogAction(form,action);
+  return;
+}
 if(form.id==='boot-evidence'){
   const cause=e.submitter?.value==='clear'?'unknown':classifyGatewayLog(form.querySelector('[data-log]').value).cause;
   if(!cause)return;

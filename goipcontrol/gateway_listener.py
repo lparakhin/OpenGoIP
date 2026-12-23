@@ -12,7 +12,7 @@ from portal.db import uid
 
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
-from . import gateway_uptime, simtest_worker, device_connections, device_restart, gateway_registration as registration, gateway_sim, native_sms
+from . import system_logs, gateway_uptime, simtest_worker, device_connections, device_restart, gateway_registration as registration, gateway_sim, native_sms
 from .native_remote_web import NativeBroker, TcpStream, create_app as create_remote_app, device_host
 from .remote_lease import NATIVE_LOOPBACK_PORT, native_config
 from .sms_live import NativeSms
@@ -69,7 +69,7 @@ def radmin_candidates(settings, key, source):
         except InvalidTag:
             continue
         by_key.setdefault(secret, {})[item['wire_id']] = item
-    return [(entries, remote.RC4(secret), remote.Registration(set(entries)), secret)
+    return [(entries, remote.RC4(secret), remote.Registration(set(entries), accept_telnet=True), secret)
             for secret, entries in by_key.items()]
 
 
@@ -90,7 +90,7 @@ async def receive_radmin(reader, find_candidates):
                     pending.append((entries, cipher, parser, secret))
                 else:
                     wire_id, tail = result
-                    return entries[wire_id], cipher, secret, tail
+                    return dict(entries[wire_id], telnet=parser.telnet), cipher, secret, tail
             candidates = pending
             packet = await reader.read(256) if candidates else b''
     return None
@@ -169,6 +169,7 @@ class RadminConnections:
                                       registered_limit=REGISTERED_LIMIT)
         self.active = {}
         self.broker = broker
+        self.logs = system_logs.Channels(settings, key)
 
     async def handle(self, reader, writer):
         peer = writer.get_extra_info('peername')
@@ -182,6 +183,12 @@ class RadminConnections:
         try:
             result = await receive_radmin(reader, lambda: asyncio.to_thread(radmin_candidates, self.settings,
                                                                             self.key, peer[0]))
+            if result and result[0]['telnet']:
+                terminal, incoming, secret, tail = result
+                if self.admission.promote(writer):
+                    stream = remote.RadminStream(TcpStream(reader, writer), incoming, secret, tail)
+                    await self.logs.park(terminal, peer[0], stream, secret)
+                return
             accepted = (await asyncio.to_thread(accept_radmin, self.settings, result[0], peer, connection_id,
                                                 promote=lambda: self.admission.promote(writer))
                         if result is not None else False)

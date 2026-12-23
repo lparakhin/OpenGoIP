@@ -28,7 +28,9 @@ class RC4:
         return bytes(out)
 
 class Registration:
-    def __init__(self, allowed_ids: set[str], max_line=256):
+    def __init__(self, allowed_ids: set[str], max_line=256, *, accept_telnet=False):
+        self.accept_telnet = accept_telnet
+        self.telnet = False
         self.allowed_ids = frozenset(allowed_ids)
         self.max_line = max_line
         self.buffer = bytearray()
@@ -47,8 +49,11 @@ class Registration:
             raise ValueError('Registration is too long')
         line = bytes(self.buffer[:newline])
         prefix = b'RADMIN: '
+        if self.accept_telnet and line.startswith(b'TELNET: '):
+            prefix = b'TELNET: '
+            self.telnet = True
         if not line.startswith(prefix):
-            raise ValueError('Only RADMIN web mode is allowed in phase 1')
+            raise ValueError('Unsupported RADMIN mode')
         name = line[len(prefix):].decode('ascii')
         if not WIRE_ID.fullmatch(name) or name not in self.allowed_ids:
             raise ValueError('Device not found in the inventory')
