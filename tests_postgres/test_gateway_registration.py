@@ -39,6 +39,67 @@ class GatewayRegistrationTests(PostgresCase):
         result = client.post(self.path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
         self.assertEqual(result.status_code, 200, result.text)
 
+    def test_sms_series_preserves_configured_lines_and_uses_physical_numbers(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+
+            def post(path, body, idem=None):
+                return admin.post(path, json=body, headers={**headers, 'Idempotency-Key': idem or uuid4().hex})
+
+            created = post('/api/v1/devices', {'kind': 'gateway', 'name': 'Sixteen ports', 'capacity': 16})
+            self.assertEqual(created.status_code, 200, created.text)
+            path = f"/api/v1/devices/{created.json()['id']}/registration"
+            body = {'protocol': 'sms', 'base_id': '007B', 'lines': list(range(1, 17)),
+                    'source_ip': '127.0.0.1', 'secret': 'common-sms-fixture'}
+            existing = {'protocol': 'sms', 'line': 2, 'wire_id': 'custom-02', 'source_ip': '127.0.0.2',
+                        'secret': 'existing-sms-fixture'}
+            self.assertEqual(post(path, existing).status_code, 200)
+            self.assertEqual(post(path, body).status_code, 409)
+            self.assertEqual(len(admin.get(path).json()['items']), 1)
+            body['lines'].remove(2)
+            result = post(path, body, 'series')
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(post(path, body, 'series').status_code, 200)
+            self.assertEqual(post(path, {**body, 'base_id': '999'}, 'series').status_code, 409)
+            self.assertEqual(post(path, body).status_code, 409)
+            response = admin.get(path)
+            self.assertNotIn(body['secret'], response.text)
+            entries = response.json()['items']
+            self.assertEqual(len(entries), 16)
+            self.assertEqual([entries[i-1]['wire_id'] for i in (1, 2, 3, 9, 10, 16)],
+                             ['007B01', 'custom-02', '007B03', '007B09', '007B10', '007B16'])
+            for entry in entries:
+                config = existing if entry['line'] == 2 else body
+                self.assertEqual(entry['source_ip'], config['source_ip'])
+                packet = f"req:9;id:{entry['wire_id']};pass:{config['secret']};".encode()
+                self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1'*32),
+                                                                  packet, config['source_ip']))
+            with Connection(self.settings) as db:
+                self.assertNotIn(body['secret'], str(db.execute('SELECT * FROM audit').fetchall()))
+
+    def test_sms_series_validates_preview_and_rolls_back_on_last_conflict(self):
+        with self.client() as admin:
+            headers = self.login(admin)
+
+            def post(path, body):
+                return admin.post(path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
+
+            created = post('/api/v1/devices', {'kind': 'gateway', 'name': 'Four ports', 'capacity': 4})
+            path = f"/api/v1/devices/{created.json()['id']}/registration"
+            body = {'protocol': 'sms', 'base_id': '90113', 'lines': [1, 2, 3, 4], 'secret': 'common-key'}
+            self.assertEqual(post(self.path, {**body, 'lines': [1]}).status_code, 422)
+            for invalid in ({'lines': []}, {'lines': [1, 1]}, {'lines': [True]}, {'lines': [1, 5]},
+                            {'lines': [2, 1]}, {'line': 1}, {'base_id': 'x' * 63}, {'base_id': 'a;b'},
+                            {'base_id': 123}, {'secret': ''}, {'secret': 'x' * 65}, {'source_ip': 'invalid'}):
+                self.assertEqual(post(path, {**body, **invalid}).status_code, 422, invalid)
+            self.assertEqual(post(self.path, {'protocol': 'sms', 'line': 1, 'wire_id': '9011304',
+                                             'secret': 'reserved-key'}).status_code, 200)
+            self.assertEqual(post(path, body).status_code, 409)
+            self.assertEqual(admin.get(path).json()['items'], [])
+            self.assertEqual(post(path, {**body, 'base_id': '90114'}).status_code, 200)
+            self.assertEqual([x['wire_id'] for x in admin.get(path).json()['items']],
+                             ['9011401', '9011402', '9011403', '9011404'])
+
     def test_bad_packet_and_processing_error_have_distinct_diagnostics(self):
         async def exercise():
             udp = gateway_listener.SmsDatagrams(self.settings, bytes.fromhex('a1' * 32), DeviceNetworks('127.0.0.0/8'))

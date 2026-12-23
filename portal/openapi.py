@@ -1350,6 +1350,17 @@ gateway_credentials = request({
     **gateway_transport, 'wire_id': string(limit=128), 'source_ip': source_field,
     'secret': string('Leave empty to keep the saved password.', limit=128, writeOnly=True, minLength=0),
 }, ('protocol', 'line', 'wire_id', 'secret'))
+sms_series = request({
+    'protocol': {'type': 'string', 'const': 'sms'},
+    'base_id': string('SMS ID before the two-digit physical line number. Keep leading zeros.', limit=62,
+                      pattern='^[!-:<-~]+$'),
+    'lines': {'type': 'array', 'minItems': 1, 'maxItems': 99, 'uniqueItems': True,
+              'items': {'type': 'integer', 'minimum': 1, 'maximum': 99},
+              'description': 'All physical lines without SMS credentials, in ascending order.'},
+    'source_ip': source_field,
+    'secret': string('SMS password for the listed lines.', limit=64, writeOnly=True, pattern='^[!-:<-~]+$'),
+}, ('protocol', 'base_id', 'lines', 'secret'))
+sms_series['additionalProperties'] = False
 remote_sim_credentials = request({
     'protocol': {'type': 'string', 'const': 'sim'}, 'line': {'type': 'integer', 'const': 0},
     'base_id': {'type': 'integer', 'minimum': 1, 'maximum': 42949672},
@@ -1362,8 +1373,11 @@ remote_sim_credentials = request({
                     'description': 'The default is Long for a gateway and empty for a SIMbank. Omit to keep the saved format.'},
 }, ('protocol', 'line', 'base_id', 'secret'))
 operation('post', gateway_registration_route, 'Configure device registration',
-          {'oneOf': [gateway_credentials, remote_sim_credentials]},
-          description='Administrator access over HTTPS. Remote SIM provisions all lines or slots of the device.')
+          {'oneOf': [gateway_credentials, remote_sim_credentials, sms_series]},
+          description='Administrator access over HTTPS. Remote SIM provisions all lines or slots of the device. '
+          'For gateways with 2 to 99 lines, SMS can append 01 through 99 to a base ID. '
+          'The server saves the listed lines together and preserves existing credentials. '
+          'A changed list or conflicting ID returns 409 and saves no lines.')
 revocation_transport = {
     'protocol': {'type': 'string', 'enum': ['sms', 'radmin', 'sim']},
     'line': {**gateway_transport['line'], 'description': 'Physical line for SMS. Use 0 for RADMIN or Remote SIM.'},

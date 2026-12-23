@@ -262,7 +262,17 @@
 }
 .device-setup-service > label,.setup-checkbox { display: flex; gap: 8px; align-items: center; }
 .device-setup-service > label > input,.setup-checkbox > input { width: auto; margin: 0; }
-[data-setup-fields-all], [data-setup-fields] { border: 0; padding: 0; margin: 0; min-width: 0; }
+[data-setup-fields-all], [data-setup-fields], [data-sms-series], [data-setup-sms-rows] { border: 0; padding: 0; margin: 0; min-width: 0; }
+.device-setup-service [hidden] { display: none; }
+.sms-id-preview {
+    display: grid; grid-template-columns: repeat(auto-fit,minmax(min(185px,100%),1fr));
+    gap: 6px; margin: 10px 0; padding: 0; list-style: none;
+}
+.sms-id-preview li {
+    display: grid; grid-template-columns: auto minmax(0,1fr); align-items: baseline; gap: 8px;
+    border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; color: var(--muted);
+}
+.sms-id-preview code { overflow-wrap: anywhere; text-align: right; color: var(--ink); }
 .device-setup-line { border: 1px solid var(--line); border-radius: 6px; margin: 10px 0; min-width: 0; }
 .credential-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .credential-field .credential-eye { align-self: end; margin-bottom: 2px; display: grid; place-items: center; padding: 8px; }
