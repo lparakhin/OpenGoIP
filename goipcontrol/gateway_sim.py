@@ -298,6 +298,13 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
             'dial_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['dial_admitted'],
             'dial_admitted': report['dial_admitted'],
         }
+        # A modem can report cached identifiers and LOGOUT after a reconnect
+        # before it requests A50. Keep this evidence out of SIM authorization.
+        if awaiting_sim and fresh and active and report['matches'] and not report['mismatch']:
+            values[report['line_id']]['modem_report'] = {
+                'registration': report['registration'], 'rssi': report['rssi'],
+                'observed_at': report['observed_at'].isoformat(),
+            }
         if location and show_line_radio and report['location_since']:
             values[report['line_id']]['line_location_since'] = report['location_since'].isoformat()
     return values

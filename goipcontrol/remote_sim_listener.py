@@ -9,6 +9,7 @@ from functools import partial
 from ipaddress import IPv4Address
 import hmac
 import logging
+import re
 import socket
 import struct
 from time import monotonic
@@ -45,6 +46,14 @@ PLAIN_TCP_REPORT_GAP = 0.100
 PLAIN_TCP_PARTIAL_HEADER_GAP = 0.250
 MODULE_PATH_REQUESTS = {50: 'card_reset_pending', 200: 'peer_type_pending'}
 MODULE_REPORTS = {**dict.fromkeys(wire.MODULE_TEXT_REPORTS, 'gateway_diagnostic'), wire.MODULE_SMS_ID: 'gateway_sms_id'}
+# GST sends these through the same LOG channel as calls and SIM identifiers.
+# Store fixed event names only. A71 never changes registration or SIM state.
+MODULE_LOG_EVENTS = {
+    b'SIMDisable': 'module_sim_disable_report',
+    b'GoIP Disable SIM': 'module_sim_disable_request',
+    b'operator ': 'module_operator_empty',
+    b'CSQ ': 'module_signal_empty',
+}
 BANK_STATE_REPORTS = {
     10: 'bank_sim_change_report', 11: 'bank_sim_unavailable_report', 93: 'bank_enable_report',
     76: 'bank_imsi_report', 77: 'bank_iccid_report',
@@ -85,6 +94,16 @@ class Rejected:
     wire_id: int | None = None
     role: int | None = None
     command: int | None = None
+
+
+def module_log_event(payload):
+    if event := MODULE_LOG_EVENTS.get(payload):
+        return event
+    if re.fullmatch(rb'CSQ (?:[0-9]|[12][0-9]|3[01]|99)', payload):
+        return 'module_signal_report'
+    if re.fullmatch(rb'operator [!-~][ -~]{0,62}', payload):
+        return 'module_operator_report'
+    return MODULE_REPORTS[wire.MODULE_LOG]
 
 
 def reject(reason, normalized=b''):
@@ -136,6 +155,8 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             startup_identities = pending_bank.get((peer, entry['generation']), (None, {}))[1]
     path_request = MODULE_PATH_REQUESTS.get(frame.command)
     observation = wire.MODULE_STATE.get(frame.command) or MODULE_REPORTS.get(frame.command)
+    if frame.command == wire.MODULE_LOG and established:
+        observation = module_log_event(frame.payload)
     # A bank can send its startup ATR before A1 and before its identity reports.
     early_card_data = (frame.command == 0 and frame.source_role == wire.BANK
                        and not established)

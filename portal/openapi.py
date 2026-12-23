@@ -523,6 +523,9 @@ line_status_description = (
     'The PostgreSQL response includes GSM state, raw RSSI, serving operator, cell information, and GPRS attachment from '
     'the latest authenticated SMS keepalive. If the assigned SIM has no matching report from the current card exchange, '
     'gsm_state is awaiting_sim_report and radio fields and last_seen are null. '
+    'For a visible active assignment with matching identifiers but no confirmed exchange, '
+    'modem_report gives registration, nullable rssi and observed_at from a fresh gateway report '
+    'after assignment. This report does not confirm the SIM or authorize service. '
     'A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. '
     'registration_reject supplies the source, time and optional numeric cause for visible assignments. '
     'For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). '
@@ -1278,7 +1281,9 @@ binding_action['responses']['200'] = {'description':'Local assignment removed. T
 
 connection_route = '/api/v1/device-connections'
 operation('get', connection_route, 'Read recent device connection events',
-          description='Administrator access. Shows the socket address and port and Remote SIM diagnostics. Rejected packets can contain unverified wire IDs.',
+          description='Administrator access. Shows the socket address and port and Remote SIM diagnostics. '
+                      'For recognized A71 reports, reason identifies a signal, operator or SIM disable message. '
+                      'It excludes the payload. Rejected packets can contain unverified wire IDs.',
           params=tuple({'name': name, 'in': 'query', 'schema': schema} for name, schema in (
               ('device_id', string()), ('service', {'enum': ['radmin', 'sms', 'sim', 'provision']}),
               ('result', {'enum': ['accepted', 'rejected', 'closed', 'pending', 'observed']}),

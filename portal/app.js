@@ -48,6 +48,7 @@ Object.assign(statusNames,{not_configured:'Not configured',waiting_registration:
   starting:'Starting',stopping:'Stopping'});
 Object.assign(captions,{forward_failed:'Telegram forwarding',smsc:'Service centre',sender_timestamp:'Reported send time',last_bank_timeout:'Last SIM Bank timeout'});
 Object.assign(statusNames,{denied:'Registration denied',submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
+  modem_not_registered:'Modem · Not registered',modem_registered:'Modem · Registered',modem_unknown:'Modem · Unknown',
   unsupported_encoding:'Unsupported encoding',
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
@@ -140,7 +141,7 @@ const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     softsim_route_wait:'Waiting for the SoftSIM worker and the authenticated GoIP line.',
     softsim_atr_sent:'The SoftSIM answered reset. Waiting for the gateway to read the SIM identifiers.',
     relay_transport_unsupported:'For plain TCP, set SIM Data Format to Long Command on the gateway.',
-    relay_wait_reset:'SIM path open. Waiting for a gateway reset request.',
+    relay_wait_reset:'Waiting for the modem to request a SIM reset (A50).',
     relay_reset:'Reset sent to SIM Bank. Waiting for its reset response.',
     relay_atr_received:'Reset response forwarded to GoIP. Waiting for the card exchange.',
     relay_confirming:'SIM data passed. Waiting for the gateway to report the assigned card.',
@@ -177,7 +178,13 @@ const bankTimeoutLabels={
   bank_card_tcp_unacked:'TCP acknowledgment of the card request was pending at timeout'
 };
 
+function pendingModem(record){
+  return record.gsm_state==='awaiting_sim_report'?record.modem_report:null;
+}
+
 function lineRegistration(record){
+  const modem=pendingModem(record);
+  if(modem)return 'modem_'+modem.registration;
   if(record.roaming_state==='roaming')return 'registered_roaming';
   if(record.roaming_state==='home')return 'registered_home';
   return record.gsm_state;
@@ -220,7 +227,10 @@ function cell(key,value,record=null){
     return read.length===2?'ICCID and IMSI':read.length?read[0].toUpperCase()+' only':'None';
   }
   if(key==='forward_failed'&&value)return '<span class="badge bad">Could not queue forwarding to one or more Telegram chats.</span>';
-  if(key==='gsm_state'&&record)value=lineRegistration(record);
+  if(key==='gsm_state'&&record){
+    value=lineRegistration(record);
+    if(pendingModem(record))return badge(value==='modem_not_registered'?'not_registered':'awaiting_sim_report',statusNames[value]);
+  }
   if(key==='serving_operator'&&record?.roaming_badge){
     return esc(value||'—')+' '+roamingHtml(roamingIndicator(record));
   }
@@ -705,6 +715,9 @@ async function connectionPage(spec,ticket){
     stale_connection:'Newer connection is active',registration_required:'Register before sending a SIM command',
     card_reset_pending:'SIM reset requested. The card path is unavailable.',peer_type_pending:'Peer type requested. The card path is unavailable.',
     gateway_diagnostic:'Gateway diagnostic report',gateway_sms_id:'Gateway reported its SMS Client ID',
+    module_sim_disable_report:'Modem reported SIMDisable',module_sim_disable_request:'Gateway reported GoIP Disable SIM',
+    module_operator_report:'Modem reported an operator',module_operator_empty:'Empty modem operator report',
+    module_signal_report:'Modem reported a CSQ value',module_signal_empty:'Empty modem CSQ report',
     module_login:'Gateway reported GSM login',module_logout:'Gateway reported GSM logout',
     module_call_state:'Gateway reported call state',
     peer_type_relay:'Peer type message forwarded',card_reset_relay:'SIM reset forwarded to bank',
@@ -1678,6 +1691,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       return ref?entityName(ref,value):value==null||value===''?'—':String(value);
     };
     const renderRows=items=>items.map(record=>({id:record.id,name:record.name,forwardFailed:record.forward_failed===true,roaming:roamingIndicator(record),
+      simStep:s.table==='lines'&&record.gsm_state==='awaiting_sim_report'?simPaths[record.remote_sim_path]:undefined,
       bank:record.bank_sim_status?{state:record.bank_sim_status,label:slotConnectionNames[record.bank_sim_status]}:undefined,
       packet:s.table==='lines'?{attached:record.packet_attached,active:record.pdp_active,
         checked:record.pdp_observed_at?date(record.pdp_observed_at,true):null}:undefined,
@@ -1689,6 +1703,8 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       col.name==='gateway_boot'?date(record.uptime?.boot_at,true):
       col.name==='line_id'&&record.vowifi_id?'wifi:'+record.vowifi_id:
       col.name==='gsm_state'?lineRegistration(record):
+      col.name==='signal'&&pendingModem(record)?record.modem_report.rssi:
+      col.name==='last_seen'&&pendingModem(record)?record.modem_report.observed_at:
       col.name==='card_identification'?slotIdentity(record):
       col.name==='imsi'&&(record.usim_read_at||record.multi_imsi)?[record.imsi||'—',
         record.usim_read_at&&imsiNote(record),record.multi_imsi&&'Multi-IMSI ('+record.observed_imsis.length+')'].filter(Boolean).join(' · '):
@@ -4910,6 +4926,7 @@ function systemLogPanel(r){
     <p data-log-status aria-live="polite">Checking collection status…</p>
     <p class="operation-note" data-log-source hidden></p>
     <p class="field-hint" data-log-empty hidden></p>
+    ${r.kind==='gateway'?`<p class="field-hint"><a data-close href="#connections?device_id=${encodeURIComponent(r.id)}&amp;service=sim&amp;result=observed">Remote SIM events</a> include modem reports even when Telnet is offline.</p>`:''}
     <form id="system-log-form" autocomplete="off">
       ${r.kind==='gateway'?`<div data-gsm-login hidden>
         <strong>GoIP GSM diagnostics · ctlcmd</strong>
@@ -5257,14 +5274,16 @@ function uptimePanel(r){
 }
 
 function lineStatus(record){
+  const modem=pendingModem(record);
   const operator=record.gsm_state==='registered'&&record.serving_operator
     ?cell('serving_operator',record.serving_operator,record):'—';
   return `<div class="uptime-heading"><strong>Cellular registration</strong>
       <div>${cell('gsm_state',record.gsm_state||'unknown',record)}</div></div>
+    ${modem?'<p class="field-hint">The modem reported its network state. The current SIM exchange is still unconfirmed.</p>':''}
     <div class="uptime-values">
       <div><small>Serving operator</small><strong>${operator}</strong></div>
-      <div><small>Signal · RSSI</small><strong>${esc(record.signal??'—')}</strong></div>
-      <div><small>Last GSM report · UTC</small><strong>${esc(date(record.last_seen,true))}</strong></div>
+      <div><small>Signal · RSSI</small><strong>${esc((modem?modem.rssi:record.signal)??'—')}</strong></div>
+      <div><small>Last GSM report · UTC</small><strong>${esc(date(modem?.observed_at??record.last_seen,true))}</strong></div>
     </div>
     <div class="uptime-values">
       <div><small>Remote SIM connection</small>${badge(record.gateway_sim_state||'unknown')}</div>

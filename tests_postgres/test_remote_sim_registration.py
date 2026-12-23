@@ -310,7 +310,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                 report = admin.get('/api/v1/device-connections', params={
                     'result': 'observed', 'device_id': self.gateway,
                 }).json()['items']
-                self.assertEqual({(item['native_command'], item['native_payload_bytes']) for item in report if item['transport']==tcp},
+                reasons = {item['reason'] for item in report if item['native_command']==71 and item['transport']==tcp}
+                self.assertEqual(reasons, {'gateway_diagnostic', 'module_signal_empty', 'module_signal_report',
+                                           'module_operator_empty', 'module_operator_report',
+                                           'module_sim_disable_report', 'module_sim_disable_request'})
+                self.assertNotIn('Fixture carrier', str(report))
+                self.assertEqual({(item['native_command'], item['native_payload_bytes']) for item in report
+                                  if item['transport']==tcp and (item['native_command']!=71 or item['reason']=='gateway_diagnostic')},
                                  {(20, 0), (21, 0), (30, 0), (71, len(b'fixture xV!C diagnostic')),
                                   (72, 15), (73, 14), (74, 0)})
                 self.assertTrue(any(item['native_command'] == 73 and item['reason'] == 'gateway_sms_id'
@@ -1083,7 +1089,23 @@ class RemoteSimRegistrationTests(PostgresCase):
                             ):
                                 gateway_report(seq, identity, status, reported_iccid=serial)
                                 self.assertNotEqual(admin.get(path).json()['observed_state'], 'bound')
+                                pending = admin.get('/api/v1/lines/' + line).json()
+                                self.assertEqual(pending['gsm_state'], 'awaiting_sim_report')
+                                if seq in (14, 15):
+                                    self.assertNotIn('modem_report', pending)
+                            self.assertEqual(pending['remote_sim_path'], 'relay_wait_reset')
+                            self.assertEqual(pending['modem_report'], {
+                                'registration': 'not_registered', 'rssi': 17,
+                                'observed_at': admin.get(path).json()['gateway_observed_at'],
+                            })
+                            self.assertEqual(pending['registration_state'], 'unknown')
+                            self.assertFalse(pending['ussd_ready'] or pending['dial_ready'])
+                            with Connection(self.settings) as db:
+                                db.execute("UPDATE gateway_sim_observations SET observed_at=now()-interval '61 seconds' "
+                                           "WHERE line_id=?", (line,))
+                            self.assertNotIn('modem_report', admin.get('/api/v1/lines/' + line).json())
                             gateway_report(17, imsi, 'LOGIN', reported_iccid='89010000000000000001')
+                            self.assertNotIn('modem_report', admin.get('/api/v1/lines/' + line).json())
                             resumed = admin.get(path).json()
                             self.assertEqual(resumed['gateway_report_phase'], 'after_reconnect')
                             self.assertEqual((resumed['observed_state'], resumed['registration_state']), ('bound', 'registered'))
@@ -1447,6 +1469,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             line_path = '/api/v1/lines/' + line
             previous = admin.get(line_path).json()
             self.assertEqual(previous['gsm_state'], 'awaiting_sim_report')
+            self.assertNotIn('modem_report', previous)
             self.assertFalse(previous['ussd_ready'])
             self.assertFalse(previous['dial_ready'])
             for field in ('signal', 'serving_operator', 'cell_info', 'packet_attached', 'last_seen'):
@@ -1486,6 +1509,10 @@ class RemoteSimRegistrationTests(PostgresCase):
             gateway_report(21, '250020123456701', 'LOGIN', reported_iccid=card['iccid'])
             self.assertNotIn('observed_imsis', admin.get('/api/v1/sims/' + card['id']).json())
             gateway_report(22, imsi, 'LOGIN')
+            modem = admin.get(line_path).json()
+            self.assertEqual(modem['modem_report']['registration'], 'registered')
+            self.assertEqual(modem['registration_state'], 'unknown')
+            self.assertFalse(modem['ussd_ready'] or modem['dial_ready'])
             async with asyncio.timeout(3):
                 while True:
                     binding = admin.get(path).json()
@@ -2798,7 +2825,10 @@ class RemoteSimRegistrationTests(PostgresCase):
                 writer.write(start[8:] + self.packet(ID, 30, wire.MODULE, mode) + peer_type + reset + report[:26])
                 await writer.drain()
                 sms_id = self.packet(ID, wire.MODULE_SMS_ID, wire.MODULE, mode, payload=b'fixture-sms-id')
-                writer.write(report[26:] + self.packet(ID, 21, wire.MODULE, mode) + imei + sms_id + followup)
+                diagnostics = b''.join(self.packet(ID, wire.MODULE_LOG, wire.MODULE, mode, payload=message)
+                                       for message in (b'SIMDisable', b'GoIP Disable SIM', b'operator ', b'CSQ ',
+                                                       b'operator Fixture carrier', b'CSQ 22'))
+                writer.write(report[26:] + diagnostics + self.packet(ID, 21, wire.MODULE, mode) + imei + sms_id + followup)
                 await writer.drain()
                 replies = await asyncio.wait_for(reader.readexactly(len(start) + len(followup)), 5)
                 self.assertEqual(replies, start + followup)

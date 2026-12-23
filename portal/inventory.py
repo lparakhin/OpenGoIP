@@ -510,6 +510,8 @@ def inventory_status(db, user, collection, items):
             item.update(roaming.get(item['id'], {}))
             item.update(packets.get(item['id'], {}))
             if report['binding_id'] in allowed:
+                if 'modem_report' in report:
+                    item['modem_report'] = report['modem_report']
                 if item['id'] in resets:
                     item['can_reinitialize_sim'] = True
                 if report['binding_id'] in timeouts:

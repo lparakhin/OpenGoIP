@@ -1,5 +1,11 @@
 # Development progress
 
+## Modem reports before SIM confirmation
+
+UI-02, SEC-04, INV-01, API-02, SIM-06 and SIM-07. The [line API](../goipcontrol/gateway_sim.py) separates a fresh, matching modem report from the state of the assigned SIM. The [portal](../portal/app.js) shows RSSI, time and the pending SIM step. The [Remote SIM listener](../goipcontrol/remote_sim_listener.py) identifies selected A71 messages without storing their text. The [Stage 15 report](stage_reports/15_RESULT_EN.md#modem-reports-before-sim-confirmation) records the GST timer evidence, PostgreSQL command and field limits.
+
+`python3 tools/check_dev.py` passed 428 application tests and 60 reference checks. All 41 selected PostgreSQL tests passed. `python3 tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` passed. Verify the recurrent disconnections, the local Telnet prompt and GSM login on the gateway. The update sends no automatic reset.
+
 ## Manual gateway restarts and GSM log capture
 
 UI-02, SEC-04, INV-01, COMP-P0-06, API-02, SIM-06 and SIM-07. [Schema 107](../goipcontrol/migrations/107_telnet_source.sql) and the [collector](../goipcontrol/system_logs.py) track the actual RADMIN terminal source. The gateway shows a mismatch with the assigned tunnel and uses only the saved web admin login. The [line worker](../goipcontrol/line_restart.py) accepts a confirmed C40 for an active SIM route and retains C61. The whole-gateway command is C60. The [Stage 15 report](stage_reports/15_RESULT_EN.md#manual-gateway-restarts-and-gsm-log-capture) records the original Scheduler branches, firmware evidence, test commands and limits.

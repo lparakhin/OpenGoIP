@@ -523,6 +523,10 @@ try {
   await page.getByText('No VoWiFi lines',{exact:true}).waitFor();
   await checkViewport(390,680);
   const linesPattern=/\/api\/v1\/lines(\?.*)?$/;
+  const pendingSim={gsm_state:'awaiting_sim_report',binding_state:'awaiting_confirmation',roaming_state:'unknown',
+    remote_sim_path:'relay_wait_reset',gateway_sim_state:'online',serving_operator:null,last_seen:null,signal:null,
+    packet_attached:null,pdp_active:null,pdp_addresses:[],bank_sim_status:'online',
+    modem_report:{registration:'not_registered',observed_at:'2026-01-17T10:01:05Z',rssi:23}};
   await page.route(linesPattern,async route=>{
     const response=await route.fetch();
     const json=await response.json();
@@ -868,8 +872,34 @@ try {
   assert.equal(radioRequests.length,beforeReopen);
   assert.equal(await lineDetails.locator('[data-toolkit]').count(),0);
   await capture('line-passive-registration');
+  await page.route(linesPattern,async route=>{
+    const response=await route.fetch();
+    const json=await response.json();
+    Object.assign(json.items.find(row=>row.id===carrierLineId),pendingSim);
+    await route.fulfill({response,json});
+  });
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   await page.unroute(inventoryLine);
+  await liveLine.getByText('Modem · Not registered',{exact:true}).waitFor();
+  await liveLine.getByText(/request a SIM reset \(A50\)/).waitFor();
+  await liveLine.getByRole('cell',{name:'23',exact:true}).waitFor();
+  await liveLine.getByText('17/01, 10:01',{exact:true}).waitFor();
+  await checkViewport(1920,1080);
+  await capture('line-waiting-for-reset');
+  await checkViewport(390,680);
+  await page.route(inventoryLine,async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),...pendingSim}});
+  });
+  await liveLine.getByRole('button',{name:'Open',exact:true}).click();
+  await gstSummary.getByText('Modem · Not registered',{exact:true}).waitFor();
+  await gstSummary.getByText('17/01, 10:01:05',{exact:true}).waitFor();
+  await gstSummary.getByText(/current SIM exchange is still unconfirmed/).waitFor();
+  await gstSummary.getByText(/request a SIM reset \(A50\)/).waitFor();
+  await page.unroute(linesPattern);
+  await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+  await page.unroute(inventoryLine);
+  await liveLine.getByText('Modem · Not registered',{exact:true}).waitFor({state:'detached'});
   delete radioState.profile_supported;
   radioState.available=false;
   radioState.reason='Waiting for the line to register with the SMS Server.';
@@ -1783,6 +1813,8 @@ try {
   await logPanel.getByText('System log · RADMIN Telnet').click();
   await gsmSetup.getByText(/signs in as ctlcmd/).waitFor();
   await logPanel.getByText(/Connection interrupted before any Telnet reply. No password was sent/).waitFor();
+  assert.equal(await logPanel.getByRole('link',{name:'Remote SIM events'}).getAttribute('href'),
+    '#connections?device_id=uptimefixture&service=sim&result=observed');
   await gsmSetup.scrollIntoViewIfNeeded();
   await capture('gsm-monitor-login');
   page.once('dialog',dialog=>dialog.dismiss());

@@ -1,5 +1,7 @@
 # Development stage status
 
+The [line list and card](REMOTE_SIM_REGISTRATION_EN.md#check-a-gst-line-after-reconnection) can show the latest modem report while a Remote SIM exchange is pending. The [connection log](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) identifies selected A71 messages without Telnet. Schema 107 and hardware command behavior are unchanged. See the [field limits](stage_reports/15_RESULT_EN.md#modem-reports-before-sim-confirmation).
+
 Schema 107 records the [RADMIN Telnet source](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin) separately from the web source. The gateway card identifies an address mismatch before login.
 
 [Gateway restart controls](NATIVE_DEPLOYMENT_EN.md#restart-one-goip-modem) support an explicit C40 for an active SIM assignment, C61 for one modem and C60 for the entire gateway. The gateway log panel uses only the saved web admin login. See the [verification report](stage_reports/15_RESULT_EN.md#manual-gateway-restarts-and-gsm-log-capture) for device test limits.
