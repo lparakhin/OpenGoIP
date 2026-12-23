@@ -14,6 +14,12 @@ Device opens outgoing TCP to server RADMIN. The server stores this connection as
 
 Strings or an open web tunnel do not establish the ability to change every setting in every modem profile. Typed config adapter must read and check the form firmware, then execute read-back.. The voice remains a separate phase.
 
+### Physical gateway lines (schema 105)
+
+The [gateway status worker](../goipcontrol/gateway_uptime.py) uses a free RADMIN web connection and the saved device web login. For a gateway with an unknown line count, the first scheduled read requests `/default/en_US/status.xml?type=base`. The supported GHSFVT GoIP-1 profiles use the regular `/default/en_US/status.html` read. A missing XML resource permits the next scheduled HTML read. A rejected login stops the checks. An authorized browser session takes priority and can also supply status data.
+
+The [parser](../goipcontrol/device_identity.py) reads direct children of `status` in XML or the cell IDs in a completed HTML table. The [GST template](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/status.xml#L24) uses `TELPORT` to include each physical line. The [HTML table](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/status_list.html) includes a cell for a line with no SIM. All recognized columns must have the same consecutive indices from 1 through 1, 4, 8 or 16. The values in these cells describe line state. They do not determine the count. The first accepted count, source and UTC time stay fixed for the device. RADMIN registration alone supplies no count.
+
 ### OpenGoIP system log collection (schemas 101 and 102)
 
 The [GoIP-1 launcher](../research/firmware_analysis/extracted/goip1_root/usr/bin/start_radm) and [bank launcher](../research/firmware_analysis/extracted/smb_base_lzma/bin/start_radm) supply separate local HTTP and terminal destinations. The [gateway registration routine](../research/firmware_analysis/results/g1_radmcli/annotated/0000a650_FUN_0000a650.c) and [bank registration routine](../research/firmware_analysis/results/smb_radmcli/annotated/0000a650_FUN_0000a650.c) select the `TELNET` prefix for the terminal. The native listener separates that prefix from `RADMIN`. A Telnet connection cannot replace the web stream or refresh its online status. The standalone web parser continues to reject other modes. OpenGoIP does not accept `RLOGIN`.

@@ -24,9 +24,14 @@ POLL_SECONDS = 120
 TOLERANCE = timedelta(seconds=6)
 # The standard GHSFVT status page includes frame.html, which runs getuptime.
 UPTIME = re.compile(rb'\bvar\s+uptime_s\s*=\s*(["\'])([0-9]{1,10})(?:\.[0-9]{1,6})?\1\s*;')
-SUPPORTED = (
-    "d.kind='gateway' AND d.capacity=1 AND d.firmware IN "
+GSM_PROFILE = (
+    "d.capacity=1 AND d.firmware IN "
     "('GHSFVT-1.1-68-2','GHSFVT-1.1-68-9','GHSFVT-1.1-68-10','GHSFVT-1.1-68-11') "
+)
+# A read of the gateway status requires no modem profile. Retain the identity
+# and profile checks and keep the GoIP-1 GSM supplement separate.
+SUPPORTED = (
+    "d.kind='gateway' "
     "AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id "
     "AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=d.firmware)) "
     "AND NOT EXISTS (SELECT 1 FROM device_identity_reports i WHERE i.device_id=d.id AND "
@@ -106,7 +111,7 @@ def configure(db, settings, user, ident, body, idem):
         if not entry or device['kind'] != 'gateway':
             raise APIError(409, 'Configure RADMIN for this GoIP gateway first.')
         if enabled and not (entry['supported'] and device['enabled'] and settings.server_ipv4 and settings.secure_cookie):
-            raise APIError(409, 'Check the GoIP-1 firmware, device identity and native HTTPS remote web settings.')
+            raise APIError(409, 'Check the gateway identity, profile and native HTTPS remote web settings.')
         generation = entry['generation']
         if evidence:
             save_cause(db, generation, body)
@@ -195,7 +200,8 @@ def due(settings, generations):
     with Connection(settings) as db:
         return db.execute(
             "SELECT a.device_id,u.generation FROM gateway_uptime u JOIN gateway_credentials a USING(generation) "
-            f"WHERE u.generation=ANY(?) AND ({DUE} OR {gateway_gsm.DUE}) "
+            "JOIN devices d ON d.id=a.device_id "
+            f"WHERE u.generation=ANY(?) AND ({DUE} OR ({GSM_PROFILE} AND {gateway_gsm.DUE})) "
             f"UNION SELECT d.id,d.generation {device_status.BANK_SOURCE} AND d.generation=ANY(?)",
             (generations, POLL_SECONDS, generations),
         ).fetchall()
@@ -207,7 +213,7 @@ def claim(settings, identity):
         bank = device_status.claim(db, identity, IDLE_DEVICE.format(generation='d.generation'))
         if bank:
             return bank
-        gsm = gateway_gsm.claim(db, identity, f'{SUPPORTED} AND {IDLE}')
+        gsm = gateway_gsm.claim(db, identity, f'{SUPPORTED} AND {GSM_PROFILE} AND {IDLE}')
         if gsm:
             return gsm
         return db.execute(
@@ -216,12 +222,14 @@ def claim(settings, identity):
             "WHERE d.id=? AND c.generation=? AND c.protocol='radmin' AND c.generation=u.generation "
             f"AND c.radmin_connection_id IS NOT NULL AND d.enabled=1 AND {SUPPORTED} AND {DUE} "
             f"AND {IDLE} "
-            "RETURNING u.generation,u.nonce,u.ciphertext,u.checked_at,d.firmware,d.serial",
+            "RETURNING u.generation,u.nonce,u.ciphertext,u.checked_at,d.firmware,d.serial,d.id AS device_id,"
+            f"(u.result IS NULL AND NOT ({GSM_PROFILE}) AND NOT EXISTS (SELECT 1 FROM device_identity_reports i "
+            "WHERE i.device_id=d.id AND i.reported_capacity IS NOT NULL)) AS base_xml",
             (*identity, POLL_SECONDS),
         ).fetchone()
 
 
-def finish(settings, check, status, seconds=None):
+def finish(settings, check, status, seconds=None, fields=None):
     if check.get('kind') == 'simbank':
         return device_status.finish(settings, check, status, seconds)
     if check.get('gsm'):
@@ -231,25 +239,37 @@ def finish(settings, check, status, seconds=None):
             'UPDATE gateway_uptime SET result=? WHERE generation=? AND nonce=? AND checked_at=?',
             (status, check['generation'], check['nonce'], check['checked_at']),
         )
+        if saved.rowcount and fields:
+            device_identity.save(db, check['device_id'], check['checked_at'], fields,
+                                 key=registration.wrapping_key(settings))
         if saved.rowcount and seconds is not None:
             observe(db, check['generation'], check['checked_at'], seconds)
 
 
 def measurement(check, status, payload):
+    base = check.get('base_xml', False)
     if status in (401, 403):
         return 'denied', None
+    # Firmware without the XML resource can supply the line table in the
+    # next scheduled HTML read. Never retry a rejected login.
+    if base and status == 404:
+        return 'unavailable', None
     if status != 200:
         return ('unavailable' if status >= 500 else 'invalid'), None
-    seconds = parse(payload)
-    if seconds is None:
-        return 'invalid', None
+    seconds = None if base else parse(payload)
     try:
-        fields = device_identity.parse('gateway', payload, html=True)
+        fields = device_identity.parse('gateway', payload, html=not base)
     except ValueError:
+        if base and payload.lstrip().startswith((b'<?xml', b'<status>')):
+            return 'unavailable', None
         return 'invalid', None
     if any(check.get(k) and v != check[k] for k, v in fields.items() if k in ('serial', 'firmware')):
         return 'identity_changed', None
-    return 'ok', seconds
+    if base and not fields:
+        return 'unavailable', None
+    if not base and seconds is None and not fields.get('reported_capacity'):
+        return 'invalid', None
+    return 'ok', seconds, fields
 
 
 async def poll(settings, key, broker, identity):
@@ -279,6 +299,8 @@ async def poll(settings, key, broker, identity):
             target, read = device_status.BANK_TARGET, device_status.measurement
         elif check.get('gsm'):
             target, read = gateway_gsm.TARGET, gateway_gsm.measurement
+        elif check.get('base_xml'):
+            target = device_identity.TARGETS['gateway']
         _, stream, host = broker.idle.pop(ident)
         broker.active.add(stream)
         try:

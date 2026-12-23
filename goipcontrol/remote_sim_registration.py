@@ -4,6 +4,7 @@ import hmac
 import os
 import re
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from goipcore import sim_transport as wire
@@ -68,7 +69,27 @@ def credentials(body, kind):
     return base_id, transport, source, secret.encode('ascii'), encryption_key.encode('ascii'), data_format
 
 
-def configure(db, device, key, body):
+def extend_gateway(db, device, key):
+    """Extend an existing gateway-wide base ID without rotating any live endpoint."""
+    entry = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal LIMIT 1',
+                       (device['id'],)).fetchone()
+    if not entry:
+        return True
+    if not key:
+        return False
+    try:
+        password, cipher = decrypt(key, entry)
+        body = {name: entry[name] for name in ('base_id', 'source_ip', 'transport', 'data_format')}
+        body.update(secret=password.decode('ascii'), encryption_key=cipher.decode('ascii'))
+        # A conflicting wire ID must neither displace its owner nor roll back line discovery.
+        with db.raw.transaction():
+            configure(db, device, key, body, extend_only=True)
+    except (APIError, InvalidTag, ValueError, db.integrity_error):
+        return False
+    return True
+
+
+def configure(db, device, key, body, *, extend_only=False):
     base_id, transport, source, password, encryption_key, data_format = credentials(body, device['kind'])
     table, role = ('lines', wire.MODULE) if device['kind'] == 'gateway' else ('slots', wire.BANK)
     endpoints = db.execute(f'SELECT ordinal FROM {table} WHERE device_id=? ORDER BY ordinal',
@@ -79,13 +100,16 @@ def configure(db, device, key, body):
     # a live route when only the last observed TCP/UDP mode differs.
     saved = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal',
                        (device['id'],)).fetchall()
-    if len(saved) == len(endpoints) and all(
+    unchanged = len(saved) <= len(endpoints) and all(
         (row['ordinal'], row['role'], row['base_id'], row['source_ip'], row['data_format']) ==
         (endpoint['ordinal'], role, base_id, source, data_format)
         and row['transport'].endswith('_rc4') == bool(encryption_key)
         and hmac.compare_digest(b'\0'.join(decrypt(key, row)), password + b'\0' + encryption_key)
         for row, endpoint in zip(saved, endpoints)
-    ):
+    )
+    if extend_only and (not unchanged or len(saved) != device['capacity']):
+        raise APIError(409, 'Review the Remote SIM settings for this gateway')
+    if unchanged and len(saved) == len(endpoints):
         return
     if source is not None and transport.endswith('_rc4'):
         others = db.execute(
@@ -97,7 +121,7 @@ def configure(db, device, key, body):
             raise APIError(422, 'Too many encrypted SIM endpoints share this source address')
 
     prepared = []
-    for entry in endpoints:
+    for entry in endpoints[len(saved) if unchanged else 0:]:
         ordinal = entry['ordinal']
         wire_id = base_id * 100 + ordinal
         try:
@@ -110,7 +134,8 @@ def configure(db, device, key, body):
         prepared.append((device['id'], ordinal, role, base_id, wire_id, source, transport, data_format,
                          generation, nonce, encrypted))
 
-    db.execute('DELETE FROM remote_sim_credentials WHERE device_id=?', (device['id'],))
+    if not unchanged:
+        db.execute('DELETE FROM remote_sim_credentials WHERE device_id=?', (device['id'],))
     for values in prepared:
         db.execute(
             'INSERT INTO remote_sim_credentials '

@@ -190,8 +190,7 @@ try {
   await save.click();
   assert.equal((await created).status(),200);
   await page.getByText('Inventory browser gateway',{exact:true}).waitFor();
-  await page.getByText('Inventory browser gateway',{exact:true}).click();
-  await page.getByRole('button',{name:'Device setup',exact:true}).click();
+  await page.getByRole('row').filter({hasText:'Inventory browser gateway'}).getByRole('button',{name:'Device setup',exact:true}).click();
   const settings=page.locator('.device-settings');
   const currentSettings=settings.locator('form:visible');
   const selectSettings=async name=>{
@@ -1492,8 +1491,16 @@ try {
   await page.goto(new URL('#gateways',fixture.url).href);
   const gatewayRow=page.getByRole('row').filter({hasText:'BrowserGST0123'});
   await gatewayRow.getByText('Waiting for registration',{exact:true}).waitFor();
-  async function checkDeviceDelete(row,label){
+  async function checkDeviceDelete(row,label,hasRadmin){
+    const menu=row.getByRole('button',{name:'More actions'});
     const remove=row.getByRole('button',{name:'Delete',exact:true});
+    const id=await row.locator('button.name').getAttribute('data-detail');
+    assert.equal(await row.getByRole('button',{name:'Device setup'}).getAttribute('data-open-device-setup'),id);
+    const web=row.getByRole('button',{name:'Web interface'});
+    if(hasRadmin)assert.equal(await web.getAttribute('data-id'),id);
+    else assert.equal(await web.count(),0);
+    assert.equal(await row.getByRole('button',{name:/^(Open|Backup)$/}).count(),0);
+    assert.equal(await page.locator('#select-all, [data-action="bulk"]').count(),0);
     const viewport=page.viewportSize();
     const table=page.locator('#records-table');
     for(const width of [1440,390]){
@@ -1502,26 +1509,38 @@ try {
       // Playwright click() can scroll a clipped cell that a user cannot scroll.
       // Scroll only the outer table and check the actual pointer target.
       await table.evaluate(element=>{element.scrollLeft=element.scrollWidth;});
-      assert.ok(await remove.evaluate(button=>{
+      assert.ok(await menu.evaluate(button=>{
         const cell=button.closest('td');
         const box=button.getBoundingClientRect();
         return cell.scrollWidth<=cell.clientWidth+1&&box.right<=innerWidth&&box.left>=0&&
           document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===button;
+      }),label+' menu is clipped at '+width+' px');
+      await menu.click();
+      await remove.waitFor();
+      assert.equal(await remove.getAttribute('data-id'),id);
+      assert.equal(await row.getByRole('button',{name:'Read device details'}).count(),Number(hasRadmin));
+      assert.ok(await remove.evaluate(button=>{
+        const box=button.getBoundingClientRect();
+        return box.right<=innerWidth&&box.left>=0&&box.top>=0&&box.bottom<=innerHeight&&
+          document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===button;
       }),label+' is clipped at '+width+' px');
+      await page.keyboard.press('Escape');
+      await remove.waitFor({state:'hidden'});
     }
     await page.setViewportSize(viewport);
     await table.evaluate(element=>{element.scrollLeft=0;});
     await row.locator('button.name').click();
     await page.locator('#modal').getByRole('button',{name:label,exact:true}).click();
     const form=page.locator('#action-form');
-    assert.equal(await form.getAttribute('data-id'),await remove.getAttribute('data-id'));
+    assert.equal(await form.getAttribute('data-id'),id);
     assert.match(await page.locator('#modal').innerText(),label==='Delete gateway'?/call history/:/slots/);
     await form.getByRole('button',{name:'Cancel'}).click();
     await row.waitFor();
   }
-  await checkDeviceDelete(gatewayRow,'Delete gateway');
+  await checkDeviceDelete(gatewayRow,'Delete gateway',true);
   const sampleGateway={
     id:'uptimefixture',name:'Test gateway',kind:'gateway',capacity:1,firmware:'GHSFVT-1.1-68-9',
+    reported_capacity:1,capacity_source:'xml',capacity_at:'2026-12-20T17:43:09Z',
     model:'GoIP-1',enabled:1,transport_state:'online',registration:{radmin:'2026-12-20T17:48:00Z'},
     simtest:{enabled:false,supported:true,connected:true,automatic:false},
     uptime:{enabled:false,supported:true,fresh:true,connected:true,seconds:241,
@@ -1529,6 +1548,10 @@ try {
       history:[{basis:'drop',boot_at:'2026-12-20T17:44:18Z',previous_seconds:7236,seconds:241,interval_seconds:7310}]}};
   const uptimeList='**/api/v1/devices?*kind=gateway*';
   await page.route(uptimeList,route=>route.fulfill({json:{total:1,items:[sampleGateway]}}));
+  await page.route('**/api/v1/devices/uptimefixture/setup',route=>route.fulfill({json:{
+    kind:'gateway',capacity:sampleGateway.capacity,serial:'',setup:null,credential_store_ready:true,
+    web_login_saved:sampleGateway.uptime.enabled,items:[{protocol:'radmin',line:0}],sim:[]
+  }}));
   const monitorWrites=[];
   await page.route('**/api/v1/devices/uptimefixture/uptime',route=>{
     const data=route.request().postDataJSON();
@@ -1537,7 +1560,7 @@ try {
       sampleGateway.uptime.history[0].log_cause=data.cause;
       return route.fulfill({json:{ok:true}});
     }
-    sampleGateway.uptime.enabled=true;
+    sampleGateway.uptime.enabled=data.enabled;
     if(data.simtest_automatic||sampleGateway.simtest.enabled){
       Object.assign(sampleGateway.simtest,{enabled:true,uses_uptime:true,automatic:data.simtest_automatic,
         active:true,fresh:true,observed_at:'2026-12-20T17:48:19Z',result:'ok'});
@@ -1546,16 +1569,17 @@ try {
   });
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   const uptimeRow=page.getByRole('row').filter({hasText:'Test gateway'});
+  await uptimeRow.getByText('1 · Detected',{exact:true}).waitFor();
   await uptimeRow.getByText('00:04:01',{exact:true}).waitFor();
   await uptimeRow.getByText(/17:44:18/).waitFor();
-  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  await uptimeRow.locator('button.name').click();
   const uptimePanel=page.locator('.gateway-uptime');
+  await uptimePanel.getByText(/1 physical line · RADMIN XML/).waitFor();
   await uptimePanel.getByText('Uptime decreased',{exact:true}).waitFor();
   await uptimePanel.getByText('02:01:50',{exact:true}).waitFor();
-  await uptimePanel.getByText('Set up monitoring').click();
+  assert.equal(await uptimePanel.getByLabel('Web username').count(),0);
   const automatic=uptimePanel.getByRole('switch',{name:'Auto-enable SIMTEST'});
-  assert.equal(await automatic.isChecked(),false);
-  assert.equal(await page.locator('#modal').getByLabel('Web password').count(),1);
+  assert.equal(await page.locator('#modal').getByLabel('Web password').count(),0);
   const uptimeViewport=page.viewportSize();
   for(const size of [uptimeViewport,{width:390,height:844}]){
     await checkViewport(size.width,size.height);
@@ -1563,13 +1587,17 @@ try {
     await capture(size===uptimeViewport?'gateway-uptime':'gateway-uptime-mobile');
   }
   await checkViewport(uptimeViewport.width,uptimeViewport.height);
-  await uptimePanel.getByLabel('Web username').fill('user');
-  await uptimePanel.getByLabel('Web password').fill('test-login');
-  await uptimePanel.getByRole('button',{name:'Enable checks'}).click();
-  await uptimePanel.waitFor({state:'hidden'});
+  await uptimePanel.getByText('Set up web login').click();
+  const webLogin=settings.locator('[data-device-pane=web]');
+  await webLogin.waitFor();
+  assert.equal(await settings.getByRole('button',{name:'Web login',exact:true}).getAttribute('aria-pressed'),'true');
+  await webLogin.getByLabel('Web username').fill('user');
+  await webLogin.getByLabel('Web password').fill('test-login');
+  await webLogin.getByRole('button',{name:'Save web login'}).click();
+  await webLogin.waitFor({state:'hidden'});
   assert.equal(sampleGateway.uptime.enabled,true);
-  assert.deepEqual(monitorWrites,[{enabled:true,username:'user',password:'test-login',simtest_automatic:false}]);
-  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  assert.deepEqual(monitorWrites,[{enabled:true,username:'user',password:'test-login'}]);
+  await uptimeRow.locator('button.name').click();
   const testPanel=page.locator('.simtest-panel');
   assert.equal(await testPanel.locator('input').count(),0);
   await testPanel.getByRole('button',{name:'Monitor only'}).waitFor();
@@ -1595,35 +1623,34 @@ try {
   await testPanel.waitFor({state:'hidden'});
   await uptimeRow.getByText('Enabled · Auto',{exact:true}).waitFor();
   assert.deepEqual(monitorWrites[1],{enabled:true,simtest_automatic:true});
-  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  await uptimeRow.locator('button.name').click();
   await uptimePanel.getByText('Monitoring settings').click();
   assert.equal(await automatic.isChecked(),true);
-  await uptimePanel.getByText('Change web login').click();
-  await uptimePanel.getByLabel('Web username').fill('new-user');
-  await saveMonitoring.click();
-  await uptimePanel.getByText('Enter both web login fields.').waitFor();
-  assert.equal(monitorWrites.length,2);
-  await uptimePanel.getByLabel('Web password').fill('replacement-login');
-  await uptimePanel.getByText('Change web login').click();
   await automatic.uncheck();
   await saveMonitoring.click();
   await uptimePanel.waitFor({state:'hidden'});
   assert.deepEqual(monitorWrites[2],{enabled:true,simtest_automatic:false});
-  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
-  await uptimePanel.getByText('Monitoring settings').click();
-  await uptimePanel.getByText('Change web login').click();
-  await uptimePanel.getByLabel('Web username').fill('new-user');
-  await uptimePanel.getByLabel('Web password').fill('replacement-login');
-  await saveMonitoring.click();
-  await uptimePanel.waitFor({state:'hidden'});
-  assert.deepEqual(monitorWrites[3],{enabled:true,username:'new-user',password:'replacement-login',simtest_automatic:false});
+  await uptimeRow.locator('button.name').click();
+  await page.locator('#modal').getByRole('button',{name:'Device setup',exact:true}).click();
+  await selectSettings('Web login');
+  await webLogin.getByText(/Web login saved/).waitFor();
+  assert.equal(await webLogin.getByLabel('Web password').inputValue(),'');
+  await webLogin.getByLabel('Web username').fill('new-user');
+  const saveLogin=webLogin.getByRole('button',{name:'Save web login'});
+  await saveLogin.click();
+  assert.equal(await webLogin.getByLabel('Web password').evaluate(input=>input.validity.valueMissing),true);
+  assert.equal(monitorWrites.length,3);
+  await webLogin.getByLabel('Web password').fill('replacement-login');
+  await saveLogin.click();
+  await webLogin.waitFor({state:'hidden'});
+  assert.deepEqual(monitorWrites[3],{enabled:true,username:'new-user',password:'replacement-login'});
   sampleGateway.uptime.gsm_read={checked_at:'2026-12-20T17:49:01Z',result:'ok',snapshot:{
     xml:{registered:true,operator:'MTS-RUS',rssi:16,cell:21242,lac:435},
     api:{registered:true,operator:'MTS',rssi:15,cell:21242,lac:435},api_at:'2026-12-20T17:48:58Z',
     differences:['rssi'],identity:true,matches:{imsi:true,iccid:null}}};
   sampleGateway.uptime.activity=[{kind:'gateway_sim_reconnected',ordinal:1,count:2,at:'2026-12-20T17:49:01Z'}];
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
-  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  await uptimeRow.locator('button.name').click();
   await uptimePanel.getByText('Remote SIM reconnected',{exact:true}).waitFor();
   const statusComparison=page.locator('.device-status');
   await statusComparison.getByText('GSM XML vs SMS Server API',{exact:true}).waitFor();
@@ -1695,6 +1722,7 @@ try {
   assert.deepEqual(monitorWrites[4],{boot_at:'2026-12-20T17:44:18Z',cause:'scheduled'});
   await page.unroute(uptimeList);
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
+  await gatewayRow.getByRole('button',{name:'More actions'}).click();
   await gatewayRow.getByRole('button',{name:'Restart',exact:true}).click();
   await restartDialog.getByText('Restart GoIP gateway',{exact:true}).waitFor();
   await restartDialog.getByText(/BrowserGST0123/).waitFor();
@@ -1702,6 +1730,7 @@ try {
   await capture('gateway-restart');
   await restartDialog.getByRole('button',{name:'Cancel'}).click();
   await restartDialog.waitFor({state:'hidden'});
+  await gatewayRow.getByRole('button',{name:'More actions'}).click();
   await gatewayRow.getByRole('button',{name:'Delete',exact:true}).click();
   await page.locator('#action-form').getByRole('button',{name:'Delete',exact:true}).click();
   await gatewayRow.waitFor({state:'detached'});
@@ -1739,7 +1768,7 @@ try {
   await bankHistoryPanel.getByText('s1_gsm',{exact:true}).waitFor();
   await bankHistoryPanel.locator('summary').click();
   await page.unroute(slotHistoryRoute);
-  await page.getByRole('button',{name:'Device setup',exact:true}).click();
+  await page.locator('#modal').getByRole('button',{name:'Device setup',exact:true}).click();
   await currentSettings.getByLabel('Remote SIM base ID').waitFor();
   assert.equal(await settings.getByRole('button',{name:'SMS Server',exact:true}).count(),0);
   assert.equal(await currentSettings.getByLabel('SIM Data Format').count(),0);
@@ -1772,8 +1801,9 @@ try {
   await currentSettings.getByLabel('Remote Server Key',{exact:true}).waitFor();
   await currentSettings.getByRole('button',{name:'Close',exact:true}).click();
   const bankRow=page.getByRole('row').filter({hasText:'14501'});
-  await checkDeviceDelete(bankRow,'Delete SIM Bank');
+  await checkDeviceDelete(bankRow,'Delete SIM Bank',false);
   assert.equal(await bankRow.getByRole('button',{name:'Read SIM cards',exact:true}).count(),0);
+  await bankRow.getByRole('button',{name:'More actions'}).click();
   const restartBank=bankRow.getByRole('button',{name:'Restart',exact:true});
   const restartBankId=await restartBank.getAttribute('data-id');
   await restartBank.click();
@@ -1795,7 +1825,7 @@ try {
   await restartDialog.getByText(/device reconnected/).waitFor();
   await restartDialog.getByRole('button',{name:'Close',exact:true}).last().click();
   await restartDialog.waitFor({state:'hidden'});
-  await bankRow.getByRole('button',{name:'Open',exact:true}).click();
+  await bankRow.locator('button.name').click();
   await page.route('**/api/v1/slots?*device_id=*',async route=>{
     const response=await route.fetch(),json=await response.json();
     Object.assign(json.items[0],{iccid:null,imsi:'001010000000801',identified:true,

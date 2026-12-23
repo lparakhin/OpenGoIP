@@ -8,7 +8,7 @@ type RecordRow = {id:string;name?:string;actions:Action[];values:unknown[];forwa
   roaming?:{name:string;tooltip:string;stale:boolean}|null};
 type Column = {name:string;title:string};
 type Props = {
-  columns:Column[]; rows:RecordRow[]; selection:boolean;
+  columns:Column[]; rows:RecordRow[]; devices:boolean;
   format:(key:string,value:unknown)=>string; statuses:Record<string,string>;
 };
 
@@ -28,13 +28,31 @@ function PacketStatus({attached,active,checked}:Packet) {
   </div>;
 }
 
-function Records({columns,rows,selection,format,statuses}:Props) {
+function DeviceActions({id,name,actions}:RecordRow) {
+  const more=actions.filter(({operation})=>operation!=='setup'&&operation!=='remote-web');
+  const target='device-actions-'+id;
+  return <div className="row-actions">
+    {actions.some(a=>a.operation==='setup')&&<button type="button" data-open-device-setup={id}>Device setup</button>}
+    {actions.some(a=>a.operation==='remote-web')&&<button type="button" data-op="remote-web" data-id={id}>Web interface</button>}
+    {more.length>0&&<>
+      <button type="button" popoverTarget={target} title="More actions" aria-label="More actions">•••</button>
+      <div id={target} popover="auto" role="group" aria-label={'Actions for '+name} className="device-more"
+        onClick={event=>event.currentTarget.hidePopover()}>
+        {more.map(action=><button type="button" key={action.operation} data-op={action.operation} data-id={id}>
+          {action.label}
+        </button>)}
+      </div>
+    </>}
+  </div>;
+}
+
+function Records({columns,rows,devices,format,statuses}:Props) {
+  const showActions=!devices||rows.some(row=>row.actions.length>0);
   return <table>
-    <thead><tr>{selection&&<th><input type="checkbox" id="select-all" aria-label="Select all"/></th>}
-      {columns.map(col=><th key={col.name} scope="col">{col.title}</th>)}<th scope="col">Actions</th></tr></thead>
+    <thead><tr>
+      {columns.map(col=><th key={col.name} scope="col">{col.title}</th>)}{showActions&&<th scope="col">Actions</th>}</tr></thead>
     <tbody>{rows.map(row=><tr key={row.id}
       className={row.values[columns.findIndex(column=>column.name==='presence')]==='present'?'slot-present':undefined}>
-      {selection&&<td><input type="checkbox" className="row-select" value={row.id} aria-label={'Select '+(row.name||row.id)}/></td>}
       {columns.map((column,index)=>{
         const value=row.values[index], key=column.name;
         const cell=key==='pdp_addresses'?
@@ -57,10 +75,10 @@ function Records({columns,rows,selection,format,statuses}:Props) {
             aria-label={row.roaming.name} title={row.roaming.tooltip}>R</span></>}
         </td>;
       })}
-      <td><div className="row-actions"><button type="button" data-detail={row.id}>Open</button>
+      {showActions&&<td>{devices?<DeviceActions {...row}/>:<div className="row-actions"><button type="button" data-detail={row.id}>Open</button>
         {row.actions.map(action=>action.operation==='wire'?<button type="button" key={action.operation} data-wire={row.id}>{action.label}</button>:
           <button type="button" key={action.operation} data-op={action.operation} data-id={row.id}>{action.label}</button>)}
-      </div></td>
+      </div>}</td>}
     </tr>)}</tbody>
   </table>;
 }

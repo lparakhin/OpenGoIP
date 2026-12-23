@@ -40,6 +40,11 @@ def token(key, token_id):
 def read(db, settings, user, ident):
     result = registration.read(db, settings, user, ident)
     device = registration.device(db, user, ident)
+    if device['kind'] == 'gateway':
+        result['web_login_saved'] = bool(db.execute(
+            "SELECT 1 FROM gateway_credentials c JOIN gateway_uptime u USING(generation) "
+            "WHERE c.device_id=? AND c.protocol='radmin' AND u.ciphertext IS NOT NULL", (ident,),
+        ).fetchone())
     setup = db.execute(
         'SELECT server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id,last_download::text AS last_download '
         'FROM device_setup WHERE device_id=?', (ident,),
@@ -246,6 +251,9 @@ def write(db, settings, user, ident, body, idem, portal_host=None, *, preference
 
 
 def render(db, key, ident, server, source, profile, refresh, capacity, radmin, sms, sim):
+    _, minimum, maximum = PROFILES[profile]
+    if not minimum <= capacity <= maximum:
+        raise APIError(422, 'Select an Auto-provision profile for the detected line count')
     values = {'AUTOCFG_REFRESH': str(refresh)}
     if radmin or sms:
         entries = {(entry['protocol'], entry['line']): entry for entry in db.execute(

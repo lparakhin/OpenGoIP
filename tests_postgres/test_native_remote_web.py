@@ -31,7 +31,7 @@ class NativeRemoteWebTests(PostgresCase):
         self.portal = self.enterContext(TestClient(create_app(self.settings), base_url=self.config.portal_origin))
         self.csrf = self.login(self.portal)
         self.device = self.write('devices', {
-            'name': 'Native fixture', 'kind': 'gateway', 'capacity': 1, 'host': '192.168.2.15',
+            'name': 'Native fixture', 'kind': 'gateway', 'host': '192.168.2.15',
         })['id']
         self.write(f'devices/{self.device}/registration', {
             'protocol': 'radmin', 'line': 0, 'wire_id': 'synthetic-device', 'secret': self.key.decode(),
@@ -258,6 +258,71 @@ class NativeRemoteWebTests(PostgresCase):
             'protocol': 'radmin', 'line': 0, 'wire_id': 'synthetic-bank', 'secret': 'rotated-fixture-key',
         })
         self.assertEqual(self.portal.get(slot_path).json()['presence'], 'unknown')
+
+    def test_gateway_ports_come_from_status_not_serial_or_number_of_live_sims(self):
+        setup = f'devices/{self.device}/registration'
+        self.write(setup, {'line': 0, 'protocol': 'sim', 'base_id': 560, 'secret': 'fixture-only',
+                           'transport': 'tcp_rc4', 'encryption_key': 'fixture-key'})
+        self.write(setup, {'line': 1, 'protocol': 'sms', 'wire_id': 'fixture-sms', 'secret': 'fixture-sms-key'})
+        with Connection(self.settings) as db:
+            first = db.execute('SELECT id,wire_id FROM lines WHERE ordinal=1').fetchone()
+            original = db.execute('SELECT * FROM remote_sim_credentials WHERE ordinal=1').fetchone()
+        path = '/api/v1/devices/' + self.device
+        # A deliberately misleading serial is retained for identity checks only.
+        xml = b'<status><sn>GOIP16Fixture</sn><version>GST1610-1.01-70-15</version><model/>'
+        target = b'/default/en_US/status.xml?type=base'
+        asyncio.run(self.read_identity(b'synthetic-device', target, xml + b'</status>'))
+        self.assertNotIn('reported_capacity', self.portal.get(path).json())
+        for count in (4, 4, 1, 8, 16):
+            with self.subTest(count=count):
+                rows = ''.join(f'<l{i}_status_line>N</l{i}_status_line><l{i}_gsm_status>N</l{i}_gsm_status>'
+                               for i in range(1, count + 1))
+                asyncio.run(self.read_identity(b'synthetic-device', target, xml + rows.encode() + b'</status>'))
+                item = self.portal.get(path).json()
+                self.assertEqual((item['reported_capacity'], item['capacity_source']), (4, 'xml'))
+                self.assertEqual(item['capacity'], 4)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT id,wire_id FROM lines WHERE ordinal=1').fetchone(), first)
+            self.assertEqual(db.execute('SELECT * FROM remote_sim_credentials WHERE ordinal=1').fetchone(), original)
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM gateway_credentials WHERE protocol='sms'").fetchone()['n'], 1)
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM audit WHERE action='gateway.lines.expanded'").fetchone()['n'], 1)
+        settings = self.portal.get(path + '/setup').json()
+        self.assertEqual([e['wire_id'] for e in settings['sim']], list(range(56001, 56005)))
+        self.write(setup, {'line': 4, 'protocol': 'sms', 'wire_id': 'last-sms', 'secret': 'fixture-last-key'})
+
+    def test_remote_sim_conflict_keeps_discovered_lines_and_all_previous_credentials(self):
+        setup = {'line': 0, 'protocol': 'sim', 'base_id': 560, 'secret': 'fixture-only', 'transport': 'tcp'}
+        self.write(f'devices/{self.device}/registration', setup)
+        other = self.write('devices', {'name': 'Other gateway', 'kind': 'gateway', 'capacity': 3})['id']
+        self.write(f'devices/{other}/registration', dict(setup, base_id=561))
+        with Connection(self.settings) as db:
+            # A pre-existing endpoint occupies the third ID. Insertion of the
+            # second ID must roll back together with the failed third one.
+            db.execute('UPDATE remote_sim_credentials SET base_id=560,wire_id=56003 WHERE device_id=? AND ordinal=3',
+                       (other,))
+            query = 'SELECT * FROM remote_sim_credentials ORDER BY wire_id'
+            previous = db.execute(query).fetchall()
+        xml = '<status>'+''.join(f'<l{i}_gsm_status>N</l{i}_gsm_status>' for i in range(1, 5))+'</status>'
+        asyncio.run(self.read_identity(b'synthetic-device', b'/default/en_US/status.xml?type=base', xml.encode()))
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute(query).fetchall(), previous)
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM lines WHERE device_id=?',
+                                        (self.device,)).fetchone()['n'], 4)
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM audit WHERE action='gateway.lines.sim_setup_required'").fetchone()['n'], 1)
+
+    def test_html_status_port_count_and_identity_fences(self):
+        path = '/api/v1/devices/' + self.device
+        def read(serial, numbers):
+            html = f'<table><tr><td id="sn">{serial}</td></tr>'
+            html += ''.join(f'<tr><td id="l{i}_gsm_sim">N</td></tr>' for i in numbers)
+            asyncio.run(self.read_identity(b'synthetic-device', b'/default/en_US/status.html',
+                                           (html + '</table>').encode(), view='web'))
+            return self.portal.get(path).json()
+        self.assertEqual(read('unit', [1, 3, 4, 5])['capacity'], 1)
+        self.assertEqual(read('unit', range(1, 33))['capacity'], 1)
+        self.assertEqual(read('other', range(1, 17))['capacity'], 1)
+        item = read('unit', range(1, 5))
+        self.assertEqual((item['capacity'], item['capacity_source']), (4, 'html'))
 
     def test_read_device_details_from_gateway_and_bank_status_pages(self):
         gateway_xml = b'<status><sn>FixtureGoIP01</sn><version>Fixture-1.2</version><model>GoIP-1</model></status>'

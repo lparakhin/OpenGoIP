@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from goipcontrol import gateway_gsm, gateway_sim, gateway_uptime as uptime
+from goipcontrol import device_identity, gateway_gsm, gateway_sim, gateway_uptime as uptime
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
@@ -15,6 +15,40 @@ from goipcontrol.postgres_backup import pause_restored_access
 from test_foundation import PostgresCase
 import test_native_remote_web
 from test_remote_lab import response
+
+
+class GatewayPortUpgradeTests(PostgresCase):
+    def test_existing_gateways_wait_for_complete_status_and_keep_their_lines(self):
+        migrate(self.settings, target=104)
+        stamp = datetime.now(UTC)
+        models = (1, 4, 8, 16)
+        with Connection(self.settings) as db, db.write_transaction():
+            for count in models:
+                ident = f'fixture-{count}'
+                db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES(?,?,'gateway',1,now()::text)",
+                           (ident, ident))
+                db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES(?,?,1,?)", (ident, ident, ident))
+                db.execute("INSERT INTO device_identity_reports VALUES(?,'GOIP8Fixture','','',?)", (ident, stamp))
+        migrate(self.settings)
+        with Connection(self.settings) as db, db.write_transaction():
+            for count in models:
+                ident = f'fixture-{count}'
+                def report(size, at):
+                    rows = ''.join(f'<l{i}_gsm_status>N</l{i}_gsm_status>' for i in range(1, size + 1))
+                    fields = device_identity.parse('gateway', f'<status>{rows}</status>'.encode())
+                    device_identity.save(db, ident, at, fields)
+                report(16, stamp - timedelta(seconds=1))
+                self.assertIsNone(db.execute('SELECT reported_capacity FROM device_identity_reports WHERE device_id=?',
+                                             (ident,)).fetchone()['reported_capacity'])
+                report(count, stamp + timedelta(seconds=1))
+                report(1, stamp + timedelta(seconds=2))
+                report(16, stamp + timedelta(seconds=3))
+                device = db.execute('SELECT capacity,reported_capacity,capacity_at FROM devices d '
+                                    'JOIN device_identity_reports i ON i.device_id=d.id WHERE id=?', (ident,)).fetchone()
+                self.assertEqual(device, dict(capacity=count, reported_capacity=count, capacity_at=stamp + timedelta(seconds=1)))
+                lines = db.execute('SELECT * FROM lines WHERE device_id=? ORDER BY ordinal', (ident,)).fetchall()
+                self.assertEqual([line['ordinal'] for line in lines], list(range(1, count + 1)))
+                self.assertEqual(lines[0]['id'], ident)
 
 
 class UptimeTests(PostgresCase):
@@ -213,6 +247,65 @@ class UptimeTests(PostgresCase):
                 self.assertIsNone(db.execute('SELECT 1 FROM gateway_gsm_reads').fetchone())
                 self.assertIsNone(db.execute('SELECT ciphertext FROM gateway_uptime').fetchone()['ciphertext'])
 
+    def test_web_login_discovers_four_ports_on_an_idle_registration(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='',profile_id=NULL,firmware='GST1610-1.01-70-15' WHERE id=?",
+                       (self.device,))
+        self.write(self.config, self.login_data)
+        setup = self.portal.get('/api/v1/' + self.path + '/setup')
+        self.assertTrue(setup.json()['web_login_saved'])
+        self.assertNotIn(self.login_data['password'], setup.text)
+
+        async def exercise():
+            broker = NativeBroker()
+            listener = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'), broker)
+            rows = ''.join(f'<l{i}_status_line>N</l{i}_status_line>' for i in range(1, 5))
+            xml = f'<status><version>GST1610-1.01-70-15</version>{rows}</status>'
+            async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
+                address = server.sockets[0].getsockname()
+                peer = asyncio.create_task(self.device_exchange(address, response(xml.encode())))
+                async with broker.waiting:
+                    await broker.waiting.wait_for(lambda: self.device in broker.idle)
+                await uptime.poll(self.settings, self.wrapping, broker, self.identity)
+                head, body = await peer
+                self.assertIn(b'GET /default/en_US/status.xml?type=base HTTP/1.1', head)
+                self.assertFalse(body)
+            await broker.close()
+        asyncio.run(asyncio.wait_for(exercise(), 12))
+        item = self.portal.get('/api/v1/' + self.path).json()
+        self.assertEqual((item['capacity'], item['reported_capacity'], item['capacity_source']), (4, 4, 'xml'))
+        self.assertFalse(item['simtest']['supported'])
+        self.assertFalse(uptime.due(self.settings, [self.generation]))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")
+            db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture'")
+        claim = uptime.claim(self.settings, self.identity)
+        self.assertFalse(claim['base_xml'])
+        self.write(self.config, {'enabled': False})
+        uptime.finish(self.settings, claim, 'ok', 25, {'reported_capacity': 16, 'capacity_source': 'html'})
+        self.assertEqual(self.portal.get('/api/v1/' + self.path).json()['capacity'], 4)
+        self.assertFalse(self.portal.get('/api/v1/' + self.path + '/setup').json()['web_login_saved'])
+
+    def test_missing_xml_uses_next_html_check_and_rejected_login_stops(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='',profile_id=NULL,firmware='' WHERE id=?", (self.device,))
+            db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture'")
+        self.write(self.config, self.login_data)
+        claim = uptime.claim(self.settings, self.identity)
+        self.assertTrue(claim['base_xml'])
+        self.assertEqual(uptime.measurement(claim, 200, b'<status><l1_gsm_status/>'), ('unavailable', None))
+        self.assertEqual(uptime.measurement(claim, 401, b''), ('denied', None))
+        uptime.finish(self.settings, claim, *uptime.measurement(claim, 404, b''))
+        self.assertFalse(uptime.due(self.settings, [self.generation]))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")
+        claim = uptime.claim(self.settings, self.identity)
+        self.assertFalse(claim['base_xml'])
+        html = '<table>'+''.join(f'<tr><td id="l{i}_gsm_sim"></td></tr>' for i in range(1, 9))+'</table>'
+        uptime.finish(self.settings, claim, *uptime.measurement(claim, 200, html.encode()))
+        item = self.portal.get('/api/v1/' + self.path).json()
+        self.assertEqual((item['capacity'], item['capacity_source']), (8, 'html'))
+
     def test_status_get_and_credential_rejection(self):
         async def exercise():
             broker = NativeBroker()
@@ -262,6 +355,11 @@ class UptimeTests(PostgresCase):
         asyncio.run(asyncio.wait_for(exercise(), 12))
 
     def test_parser(self):
+        for rows in ('<l1_status_line/><l2_status_line/>', '<l1_gsm_status/><l5_gsm_status/>',
+                     '<l1_status_line/><l1_gsm_status/><l2_gsm_status/>',
+                     '<l1_gsm_status/><l01_gsm_status/>', '<model>GoIP16</model><sn>GOIP16TEST</sn>'):
+            fields = device_identity.parse('gateway', f'<status>{rows}</status>'.encode())
+            self.assertNotIn('reported_capacity', fields)
         self.assertEqual(uptime.parse(b'var uptime_s="0.05";'), 0)
         for data in (b'var uptime_s="$(UPTIME)";', b'var uptime_s="-2";', b'var uptime_s="12";'*2,
                      b'var uptime_s="9999999999";', b'var uptime_s="";', b'00:19:42', b"var uptime_s='500\";"):
