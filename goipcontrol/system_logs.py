@@ -13,23 +13,29 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from goipcore.telnet_log import LogError, Telnet
 from portal.resources import APIError, audit
-from . import gateway_registration as registration, simtest
+from . import gateway_registration as registration, gateway_uptime, simtest
 from .database import Connection
 
 
 INTERVAL = 30
 MAX_BYTES = 256 * 1024
+GSM_USER = b'ctlcmd'
+WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 DEVICE = f"""
-    SELECT d.*,c.telnet_registered_at,c.source_ip IS NOT NULL OR p.address IS NOT NULL AS pinned
+    SELECT d.*,c.telnet_registered_at,c.source_ip IS NOT NULL OR p.address IS NOT NULL AS pinned,
+           d.kind='gateway' AND {WEB_READY} AS web_login_available
     FROM ({simtest.DEVICES}) d JOIN gateway_credentials c USING(generation)
+    LEFT JOIN gateway_uptime u USING(generation)
     LEFT JOIN pptp_tunnel_sources p ON p.device_id=d.id WHERE d.id=?
 """
 # A legacy transport key alone cannot authorize release of a service password.
 ELIGIBLE = f"""
     FROM device_system_logs s JOIN ({simtest.DEVICES}) d USING(generation)
     JOIN gateway_credentials c USING(generation)
+    LEFT JOIN gateway_uptime u ON s.mode='gsm' AND u.generation=s.generation AND u.nonce=s.nonce
     WHERE d.generation=? AND d.available AND d.supported
-      AND s.serial=d.serial AND s.firmware=d.firmware AND s.ciphertext IS NOT NULL
+      AND s.serial=d.serial AND s.firmware=d.firmware AND s.nonce IS NOT NULL
+      AND (s.mode='shell' OR (d.kind='gateway' AND {WEB_READY}))
       AND device_source_allowed(d.id,c.source_ip,?)
       AND (c.source_ip IS NOT NULL OR EXISTS(
           SELECT 1 FROM pptp_tunnel_sources p WHERE p.device_id=d.id AND p.address=?::inet))
@@ -38,6 +44,14 @@ ELIGIBLE = f"""
 
 def aad(row, purpose):
     return json.dumps(['system-log', purpose, row['generation'], row['serial'], row['firmware']]).encode()
+
+
+def gsm_password(key, generation, nonce, ciphertext):
+    login = AESGCM(key).decrypt(nonce, ciphertext, gateway_uptime.aad(generation))
+    name, _, password = login.partition(b':')
+    if name != b'admin' or not re.fullmatch(rb'[ -~]{1,128}', password):
+        raise LogError('credential_error')
+    return password
 
 
 def configure(db, settings, user, ident, body, idem):
@@ -63,20 +77,31 @@ def configure(db, settings, user, ident, body, idem):
             raise APIError(409, 'Configure RADMIN first.')
         gen = device['generation']
         action = body.get('action')
-        gsm = action == 'start-gsm' and body.keys() == {'action','password'}
+        gsm = action == 'start-gsm' and body.keys() == {'action'}
         if gsm or (action == 'start' and body.keys() == {'action','username','password'}):
             if gsm and device['kind'] != 'gateway':
                 raise APIError(409, 'GSM console diagnostics require a supported GoIP-1.')
             if not (device['available'] and device['supported'] and settings.secure_cookie and device['pinned']):
                 raise APIError(409, 'Check the hardware profile and the RADMIN source address or PPTP assignment.')
-            name, password = ('ctlcmd' if gsm else body['username']), body['password']
-            if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,48}', name)
-                    or not isinstance(password, str) or not re.fullmatch(r'[ -~]{1,128}', password)):
-                raise APIError(422, 'Enter a service username and a printable ASCII password.')
-            if not gsm and name == 'ctlcmd':
-                raise APIError(422, 'Select GoIP GSM diagnostics to use the command console.')
-            nonce = os.urandom(12)
-            ciphertext = AESGCM(key).encrypt(nonce, (name+'\n'+password).encode(), aad(device, 'gsm' if gsm else 'login'))
+            if gsm:
+                web = db.execute("SELECT nonce,ciphertext FROM gateway_uptime u WHERE generation=? "
+                                 f"AND {WEB_READY} FOR SHARE", (gen,)).fetchone()
+                if not web:
+                    raise APIError(409, 'Set up the gateway web admin login in Monitoring settings first.')
+                try:
+                    gsm_password(key, gen, web['nonce'], web['ciphertext'])
+                except (InvalidTag, LogError):
+                    raise APIError(409, 'Update the web admin login in Monitoring settings first.') from None
+                nonce, ciphertext = web['nonce'], None
+            else:
+                name, password = body['username'], body['password']
+                if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,48}', name)
+                        or not isinstance(password, str) or not re.fullmatch(r'[ -~]{1,128}', password)):
+                    raise APIError(422, 'Enter a service username and a printable ASCII password.')
+                if name.encode() == GSM_USER:
+                    raise APIError(422, 'Select GoIP GSM diagnostics to use the command console.')
+                nonce = os.urandom(12)
+                ciphertext = AESGCM(key).encrypt(nonce, (name+'\n'+password).encode(), aad(device, 'login'))
             saved = db.execute("""
                 INSERT INTO device_system_logs AS s(generation,serial,firmware,mode,nonce,ciphertext,state)
                 VALUES(?,?,?,?,?,?,'waiting') ON CONFLICT(generation) DO UPDATE SET
@@ -92,7 +117,7 @@ def configure(db, settings, user, ident, body, idem):
         elif action == 'delete' and body.keys() == {'action'}:
             db.execute('DELETE FROM device_system_logs WHERE generation=?', (gen,))
         else:
-            raise APIError(422, 'Select start, stop or delete.')
+            raise APIError(422, 'Check the action and the required fields for this log mode.')
         audit(db, live, 'device.system_log.'+action, ident)
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (live['id'], scope, idem, fingerprint, '{"ok":true}'))
     return {'ok': True}
@@ -127,6 +152,7 @@ def report(db, settings, user, ident, download=False):
     supported = bool(device and device['supported'] and device['available'] and
                      (not row or aad(row, 'login') == aad(device, 'login')))
     return {'supported': supported, 'pinned': bool(device and device['pinned']),
+            'web_login_available': bool(supported and device['web_login_available']),
             'mode': row['mode'] if row else None,
             'registered_at': (device['telnet_registered_at'].isoformat()
                               if device and device['telnet_registered_at'] else None),
@@ -185,7 +211,7 @@ def registered(settings, generation, source):
 
 def claim(settings, generation, source):
     with Connection(settings) as db, db.raw.transaction():
-        row = db.execute("SELECT s.*,d.kind " + ELIGIBLE + """
+        row = db.execute("SELECT s.*,d.kind,u.ciphertext AS web_ciphertext " + ELIGIBLE + """
             AND state IN ('waiting','disconnected','collecting','empty')
             AND due_at<=clock_timestamp() FOR UPDATE OF s SKIP LOCKED
         """, (generation, source, source)).fetchone()
@@ -267,8 +293,12 @@ async def collect(settings, key, row, stream, transport_key):
     state = 'unconfirmed'
     try:
         gsm = row['mode'] == 'gsm'
-        login = AESGCM(key).decrypt(row['nonce'], row['ciphertext'], aad(row, 'gsm' if gsm else 'login'))
-        username, password = login.split(b'\n', 1)
+        if gsm:
+            username = GSM_USER
+            password = gsm_password(key, row['generation'], row['nonce'], row['web_ciphertext'])
+        else:
+            login = AESGCM(key).decrypt(row['nonce'], row['ciphertext'], aad(row, 'login'))
+            username, password = login.split(b'\n', 1)
         client = Telnet(stream)
         async with asyncio.timeout(15):
             await authorize()

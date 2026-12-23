@@ -1384,16 +1384,18 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
     {**request({'action': {'const': 'start'}, 'username': string(limit=48, writeOnly=True),
                 'password': string(limit=128, writeOnly=True)}, ('action','username','password')),
      'additionalProperties': False},
-    {**request({'action': {'const': 'start-gsm'}, 'password': string(limit=128, writeOnly=True)},
-               ('action','password')), 'additionalProperties': False},
+    {**request({'action': {'const': 'start-gsm'}}, ('action',)), 'additionalProperties': False},
     {**request({'action': {'enum': ['stop','delete']}}, ('action',)), 'additionalProperties': False}
-]}, description='HTTPS administrators only. Use a separate service login. Stop removes credentials and retains the log. '
-                'Delete removes both. The device must have a fixed RADMIN source or a matched PPTP peer. '
-                'Only start-gsm selects the GoIP-1 ctlcmd console. It replaces the active debug stream and disables SIP tracing.')
+]}, description='HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. '
+                'Use start with a separate service login to read system files. Use start-gsm without credentials '
+                'to sign in as ctlcmd with the GoIP-1 monitoring password for admin. This replaces the active debug '
+                'stream and disables SIP tracing. Stop removes any service login. Delete also removes the log. '
+                'Both actions keep the gateway monitoring login.')
 operation('get', log_path, 'Read device log collection status')
 operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')
 paths[log_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'enabled': {'type': 'boolean'}, 'supported': {'type': 'boolean'}, 'pinned': {'type': 'boolean'},
+    'web_login_available': {'type': 'boolean', 'description': 'The gateway has a saved monitoring login. GSM startup verifies that the web user is admin.'},
     'mode': {'enum':['shell','gsm',None]}, 'state': string(limit=32), 'size_bytes': {'type':'integer','minimum':0,'maximum':262144},
     **{field:{'type':['string','null'],'format':'date-time'} for field in ('registered_at','checked_at','received_at','saved_at')}
 })

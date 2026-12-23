@@ -263,8 +263,10 @@ Schema 101 adds automatic log collection for GoIP-1 GHSFVT-1.1-68-2, 68-9, 68-10
 
 1. Check the device serial number and firmware. Configure its RADMIN registration and a fixed allowed source address or a matching OpenGoIP PPTP peer.
 2. As an administrator, open the HTTPS portal. Select **GoIP gateways** or **SIM Bank**. Select **Open** on the device and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
-3. Choose one supported mode below. You must authorize collection for each device separately. Neither mode changes a password. The collector does not try the saved web password.
-4. After the first entries arrive, select **Download log**. Review the file before sharing it. **Stop collection** removes the saved service login and retains the log. **Delete log** removes both. A replacement RADMIN registration or a database restore clears the saved collection state.
+3. Choose one supported mode below. Authorize collection for each device separately. The GSM console uses the saved gateway monitoring password after confirmation. The service shell requires its own login. Neither mode changes a device password.
+4. After the first entries arrive, select **Download log**. Review the file before sharing it. **Stop collection** removes the service login or the GSM link and retains the log. **Delete log** also removes the log. Both actions keep the gateway monitoring login. A replacement RADMIN registration or a database restore clears the saved collection state.
+
+Schema 102 removes any separate GSM password saved in schema 101. It stops those GSM sessions and keeps their logs. Select **Start GSM diagnostics** once to authorize use of the monitoring login. The upgrade keeps service shell settings.
 
 ### GoIP diagnostic console
 
@@ -275,8 +277,24 @@ For the inspected GoIP-1 builds, open **Tools → User Management → Administra
 * The [GoIP-1 menu](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/include/tools_sidebar.html), [form](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/include/change_password.html) and [handler](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/change_password.csp) confirm the web setting `ADMIN_PASSWORD`. This form has no separate Telnet password field.
 * The [GoIP-1 login script](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/cli2.sh) prints `Start login` and starts `/sbin/loginlimit`. The same script runs on the [bank](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/cli2.sh) and [GST1610](../research/firmware_analysis/extracted/gst_base/etc/init.d/cli2.sh). This banner identifies the login step. It does not confirm a successful login. The [startup script](../research/firmware_analysis/extracted/goip1_root/sbin/network) prepares it at boot. The packaged `lglm` data was identical in the four GoIP-1 builds and the inspected bank. The GST1610-1.01-70-18 package differs. These files do not establish which password the running login program accepts.
 * Check the supplier login on the isolated management LAN first. If `Login:` appears again, stop. Check the model, account and service access with the supplier. A command console does not imply Linux shell access.
-* For GoIP-1 only, select **GoIP-1 GSM diagnostics · ctlcmd**. Enter the current web admin password and select **Start GSM diagnostics**. Confirm the change only if the device can interrupt other diagnostics. The collector requires the exact command prompt before sending [`infogsm1`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsm1). This command ends the preceding diagnostic stream, switches off SIP tracing and starts GSM tracing for module 1. The firmware also has [`infosip`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infosip). The collector never sends it. Closing the connection can leave device debug settings active. Check them with the supplier if necessary.
+* A field report from one gateway showed `Enter command:` after the operator signed in as `ctlcmd`. The console returned to `Login:` after `help`. This observation confirms access to that console only. It does not identify which password store the device used.
+* For GoIP-1, save the gateway web login for `admin` under **Gateway uptime → Set up monitoring**. If the login is already saved, skip this step. To update the login, use **Monitoring settings → Change web login**.
+* Under **System log · RADMIN Telnet**, open **GoIP-1 GSM diagnostics · ctlcmd**. Select **Start GSM diagnostics**. Confirm only if the device can interrupt other diagnostics. The server uses the saved web admin password for that gateway and the fixed Telnet user `ctlcmd`. The browser sends the action only. The collector waits for `Enter command:` before sending `infogsm1`.
+* Changing the saved admin password revokes the previous session. The next permitted connection uses the new password. A failed or uncertain login stays paused until an administrator starts diagnostics again. Turning off uptime monitoring or changing the saved web user to another account stops GSM collection. This does not stop a separate service shell.
 * The bank has no confirmed GSM console command. OpenGoIP rejects GSM diagnostic requests for banks. It never uses the gateway login convention to sign in to a bank.
+
+#### GoIP-1 diagnostic commands
+
+Enter one command per session. To record the output in PuTTY, select **Session → Logging → All session output** and choose a local log file before you open the session. Use an isolated management network. Protect the file as it can contain subscriber information. Running a command can interrupt the OpenGoIP stream or a manual session.
+
+| Command | Effect in the GoIP-1 script | Evidence |
+| --- | --- | --- |
+| [`infogsm1`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsm1) | Start GSM tracing for module 1 and turn off SIP tracing. | Supplier guide, page 15, and firmware |
+| [`infosip`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infosip) | Start SIP tracing and turn off GSM tracing. | Supplier guide, page 15, and firmware |
+| [`infogsmsip`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsmsip) | Set `GSM_DEBUG=17` and `SIP_DEBUG=1` and start the combined stream. | Firmware only. Console acceptance is unverified. |
+| [`infogsmclose`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsmclose) | Stop the diagnostic stream and turn off both traces. | Firmware only. Console acceptance is unverified. |
+
+OpenGoIP sends only `infogsm1` in GSM mode. Closing the connection can leave debugging active. The guide also lists `infogsmall` for multiport units. The inspected GoIP-1 builds have no matching script.
 
 ### System files and kernel messages
 
@@ -284,7 +302,7 @@ For a supported gateway or bank with an authorized service shell, select **Set u
 
 ### Storage and failure handling
 
-OpenGoIP stores the encrypted login and a separate encrypted rolling log in PostgreSQL on the VPS. Each device retains up to 256 KiB of filtered text. Entries use UTC receipt times. Filtering removes common credentials, identifiers, message payloads and terminal control codes. A file can still contain private information. High traffic, rotation, incomplete lines and a reboot between reads can cause gaps. The collector does not store raw Telnet sessions. The service journal on the VPS contains worker events only.
+OpenGoIP stores a separate encrypted rolling log in PostgreSQL on the VPS. The GSM link refers to the current monitoring login without copying the password. OpenGoIP encrypts any independent service shell login. Each device retains up to 256 KiB of filtered text. Entries use UTC receipt times. Filtering removes common credentials, identifiers, message payloads and terminal control codes. A file can still contain private information. High traffic, rotation, incomplete lines and a reboot between reads can cause gaps. The collector does not store raw Telnet sessions. The service journal on the VPS contains worker events only.
 
 A refused or unconfirmed login pauses further attempts. After a successful collection, a connection loss allows a new session after 60 seconds. In GSM mode a new session can restart the diagnostic stream. An unsupported prompt, an unrecognized command or excessive data pauses collection. Check the device and the selected mode before starting it again.
 
