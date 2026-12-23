@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 102 links [GoIP-1 GSM diagnostics](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) to the encrypted monitoring login on the same gateway. The start action accepts no credentials. An operator reported the `ctlcmd` command prompt on one gateway. Automated collection still needs hardware verification.
+
 Schema 101 adds [device logs over RADMIN](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin). Administrators can enable a fixed log reader for a supported GoIP-1 or SIM Bank with a service shell. GoIP-1 also has a separate option for the supplier diagnostic console. The supplier guide covers multiport gateways. Live verification of the account and diagnostic output on the installed hardware is pending.
 
 Schema 100 preserves cell attempts across operator label changes. Monitored GoIP-1 gateways and SMBT32 banks [compare automatic XML reads with native reports](NATIVE_DEPLOYMENT_EN.md#compare-xml-with-native-reports). The gateway panel separates Linux boot history from modem and Remote SIM activity and accepts [operator-reviewed log evidence](NATIVE_DEPLOYMENT_EN.md#identify-a-reboot). Device log collection requires separate service access. Live firmware validation remains open.

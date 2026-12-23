@@ -122,6 +122,7 @@ def configure(db, settings, user, ident, body, idem):
             # A login rotation invalidates any old read or pending submission.
             db.execute('UPDATE device_simtest SET nonce=?,off_at=NULL,checked_at=NULL,result=NULL,'
                        'due_at=clock_timestamp() WHERE generation=? AND ciphertext IS NULL', (nonce, generation))
+            update_gsm_login(db, generation, nonce if name == 'admin' else None)
             audit(db, live, 'gateway.uptime.enabled', ident)
         elif not enabled:
             if db.execute('DELETE FROM device_simtest WHERE generation=? AND ciphertext IS NULL',
@@ -129,6 +130,7 @@ def configure(db, settings, user, ident, body, idem):
                 audit(db, live, 'device.simtest.disabled', ident)
             db.execute('UPDATE gateway_uptime SET nonce=NULL,ciphertext=NULL,result=NULL,checked_at=NULL '
                        'WHERE generation=?', (generation,))
+            update_gsm_login(db, generation, None)
             audit(db, live, 'gateway.uptime.disabled', ident)
         elif not db.execute('SELECT 1 FROM gateway_uptime WHERE generation=? AND nonce IS NOT NULL',
                             (generation,)).fetchone():
@@ -137,6 +139,17 @@ def configure(db, settings, user, ident, body, idem):
             simtest.link_uptime(db, ident, generation, body['simtest_automatic'], settings, live)
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (live['id'], scope, idem, fingerprint, '{"ok":true}'))
     return {'ok': True}
+
+
+def update_gsm_login(db, generation, nonce):
+    # Revoke the old session before a new login can be used. Never repeat an uncertain sign-in.
+    db.execute("""
+        UPDATE device_system_logs SET nonce=?, session_id=NULL,
+            state=CASE WHEN ?::bytea IS NULL THEN 'stopped' WHEN state='login' THEN 'unconfirmed'
+                       WHEN state IN ('collecting','empty') THEN 'waiting' ELSE state END,
+            due_at=CASE WHEN state IN ('collecting','empty') THEN clock_timestamp() ELSE due_at END
+        WHERE generation=? AND mode='gsm' AND nonce IS NOT NULL
+    """, (nonce, nonce, generation))
 
 
 def observe(db, generation, at, seconds):

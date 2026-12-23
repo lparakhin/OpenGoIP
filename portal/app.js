@@ -4791,13 +4791,11 @@ function systemLogPanel(r){
     <form id="system-log-form" autocomplete="off">
       ${r.kind==='gateway'?`<details data-gsm-login hidden>
         <summary>GoIP-1 GSM diagnostics · ctlcmd</summary>
-        <p class="field-hint">The supplier uses the current web admin password for the ctlcmd account.
-          Check this login on your model first. This form does not change the device password.</p>
-        <label>Web admin password for ctlcmd<input type="password" name="gsm_password" maxlength="128" autocomplete="new-password"></label>
+        <p class="field-hint" data-gsm-help></p>
         <p class="field-hint">Starting infogsm1 replaces any current diagnostic stream and switches off SIP tracing.
           The collector can restart it after a confirmed session disconnects. Stopping closes the connection.
           Device debug settings may remain active.</p>
-        <div class="modal-actions"><button type="submit" value="start-gsm">Start GSM diagnostics</button></div>
+        <div class="modal-actions"><button type="submit" value="start-gsm" hidden>Start GSM diagnostics</button></div>
       </details>`:''}
       <details data-service-login hidden>
         <summary>Set up automatic collection</summary>
@@ -4817,7 +4815,7 @@ function systemLogPanel(r){
       <p class="error" role="alert"></p>
     </form>
     <p class="field-hint">The service shell reads files and kernel messages every 30 seconds. The server keeps up to 256 KiB of filtered text.
-      Stopping removes the login and keeps the log. Review the file before sharing it.</p>
+      Stopping keeps the log and the monitoring login. It removes any separate service login. Review the file before sharing it.</p>
   </details>`;
 }
 const logStates={
@@ -4845,7 +4843,13 @@ async function refreshSystemLog(panel){
       (status.state==='off'?'No Telnet registration recorded':''),status.received_at?'Last read '+date(status.received_at,true)+' UTC':'',
       status.saved_at?'Last entry '+date(status.saved_at,true)+' UTC':'',status.size_bytes+' bytes'].filter(Boolean).join(' · ');
     const gsm=panel.querySelector('[data-gsm-login]');
-    if(gsm)gsm.hidden=!ready;
+    if(gsm){
+      gsm.hidden=!ready;
+      gsm.querySelector('[data-gsm-help]').textContent=status.web_login_available?
+        'OpenGoIP signs in as ctlcmd with the web admin password saved for this gateway.':
+        'Save the web admin login under Gateway uptime → Monitoring settings to start GSM diagnostics.';
+      gsm.querySelector('[value="start-gsm"]').hidden=!status.web_login_available;
+    }
     const login=panel.querySelector('[data-service-login]');
     login.hidden=!ready;
     login.querySelector('summary').textContent=status.enabled?'Replace service login':'Set up automatic collection';
@@ -4872,9 +4876,7 @@ async function systemLogAction(form,action){
     }
     const body={action};
     if(action==='start-gsm'){
-      body.password=form.elements.gsm_password.value;
-      if(!body.password){error.textContent='Enter the current web admin password.';return;}
-      if(!window.confirm('Start GSM diagnostics? This changes the device debug settings and interrupts other diagnostic streams.'))return;
+      if(!window.confirm('Start GSM diagnostics as ctlcmd with this gateway’s saved web admin password? This interrupts other diagnostic streams and stops SIP tracing.'))return;
     }
     if(action==='start'){
       body.username=form.elements.username.value;
@@ -4981,7 +4983,7 @@ function uptimePanel(r){
       <details data-login><summary>Change web login</summary>${monitoringLogin(false)}</details>`:
       `<p class="field-hint">Enter the gateway web login to enable uptime checks. OpenGoIP encrypts the login.${standalone?' Leave both fields empty to keep the current SIMTEST login when you save SIMTEST only.':''}</p>
       ${monitoringLogin(true)}`}
-      ${u.enabled?`<p class="field-hint">Turning off checks removes the saved gateway login${t?.uses_uptime?' and stops SIMTEST monitoring':''}.</p>`:''}
+      ${u.enabled?`<p class="field-hint">Turning off checks removes the saved gateway login and stops GSM diagnostics${t?.uses_uptime?' and SIMTEST monitoring':''}.</p>`:''}
       <p class="error" role="alert"></p>
       <div class="modal-actions">
         <button type="submit" class="primary" value="on">${u.enabled?'Save settings':'Enable checks'}</button>

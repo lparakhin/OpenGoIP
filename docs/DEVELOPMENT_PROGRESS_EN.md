@@ -1,5 +1,9 @@
 # Development progress
 
+## Use the saved gateway admin login for GSM diagnostics
+
+REM-01, INV-01, SEC-01 to SEC-06, UI-02 and LANG-01. [Schema 102](../goipcontrol/migrations/102_gsm_monitor_login.sql) links GSM collection to the current monitoring login without a second password. An administrator confirms the first use on each gateway. The [operating procedure](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) records the observed console behavior and the [stage report](stage_reports/15_RESULT_EN.md#share-the-monitoring-login-with-goip-1-diagnostics) lists the checks. `python3 tools/check_dev.py` passed 419 application tests and 60 reference checks. The focused PostgreSQL run passed 46 tests. `npm run test:browser` passed in Chromium. The simulated connection does not verify live hardware behavior.
+
 ## Device logs through RADMIN
 
 REM-01, INV-01, SEC-01 to SEC-06, UI-02 and LANG-01. [Schema 101](../goipcontrol/migrations/101_device_system_logs.sql) separates terminal registration from HTTP status. The [collector](../goipcontrol/system_logs.py) checks the selected device and source before sign-in. The [operator guide](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) records the supplier login convention and its model limits. The [Stage 15 results](stage_reports/15_RESULT_EN.md#device-logs-through-radmin) include the evidence and commands.

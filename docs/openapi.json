@@ -35952,7 +35952,7 @@
     "/api/v1/devices/{id}/system-log": {
       "post": {
         "summary": "Start or stop collection, or delete the device log",
-        "description": "HTTPS administrators only. Use a separate service login. Stop removes credentials and retains the log. Delete removes both. The device must have a fixed RADMIN source or a matched PPTP peer. Only start-gsm selects the GoIP-1 ctlcmd console. It replaces the active debug stream and disables SIP tracing.",
+        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the GoIP-1 monitoring password for admin. This replaces the active debug stream and disables SIP tracing. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login.",
         "responses": {
           "200": {
             "description": "Success",
@@ -36127,18 +36127,10 @@
                     "properties": {
                       "action": {
                         "const": "start-gsm"
-                      },
-                      "password": {
-                        "type": "string",
-                        "maxLength": 128,
-                        "description": "",
-                        "writeOnly": true,
-                        "minLength": 1
                       }
                     },
                     "required": [
-                      "action",
-                      "password"
+                      "action"
                     ],
                     "additionalProperties": false
                   },
@@ -36182,6 +36174,10 @@
                     },
                     "pinned": {
                       "type": "boolean"
+                    },
+                    "web_login_available": {
+                      "type": "boolean",
+                      "description": "The gateway has a saved monitoring login. GSM startup verifies that the web user is admin."
                     },
                     "mode": {
                       "enum": [

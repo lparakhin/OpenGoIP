@@ -16,6 +16,28 @@ from test_foundation import PostgresCase
 import test_native_remote_web
 
 
+class GsmLoginUpgradeTests(PostgresCase):
+    def test_existing_gsm_credentials_are_retired_without_losing_logs_or_shell_access(self):
+        migrate(self.settings, target=101)
+        with Connection(self.settings) as db:
+            for mode in ('gsm','shell'):
+                db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES(?,?,'gateway',1,now()::text)",
+                           (mode,mode))
+                db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext) "
+                           "VALUES(?,'radmin',0,?,?,repeat('1',12)::bytea,'placeholder')", (mode,mode,mode))
+                db.execute("INSERT INTO device_system_logs(generation,mode,serial,firmware,nonce,ciphertext,state,archive) "
+                           "VALUES(?,?,'fixture','firmware',repeat('2',12)::bytea,'old-login','collecting','archive')",
+                           (mode,mode))
+            shell = db.execute("SELECT * FROM device_system_logs WHERE mode='shell'").fetchone()
+            migrate(self.settings)
+            self.assertEqual(shell,db.execute("SELECT * FROM device_system_logs WHERE mode='shell'").fetchone())
+            gsm = db.execute("SELECT * FROM device_system_logs WHERE mode='gsm'").fetchone()
+            self.assertEqual(gsm['state'],'stopped')
+            self.assertIsNone(gsm['nonce'])
+            self.assertIsNone(gsm['ciphertext'])
+            self.assertEqual(gsm['archive'],b'archive')
+
+
 class SystemLogTests(PostgresCase):
     write = test_native_remote_web.NativeRemoteWebTests.write
     key = b'synthetic-radmin-key'
@@ -25,6 +47,7 @@ class SystemLogTests(PostgresCase):
     def setUp(self):
         super().setUp()
         self.settings.gateway_wrapping_key = SecretStr(self.wrapping.hex())
+        self.settings.server_ipv4 = '192.0.2.20'
         migrate(self.settings, target=100)
         self.seed_user()
         self.portal = self.enterContext(self.client())
@@ -44,6 +67,9 @@ class SystemLogTests(PostgresCase):
         with Connection(self.settings) as db:
             self.gen = db.execute("UPDATE gateway_credentials SET radmin_connection_id='current-web' "
                                   "WHERE device_id=? RETURNING generation", (self.device,)).fetchone()['generation']
+
+    def web_login(self, username='admin', password='synthetic-log-credential'):
+        self.write(f'devices/{self.device}/uptime', {'enabled':True, 'username':username, 'password':password})
 
     def status(self):
         response = self.portal.get(self.route)
@@ -134,11 +160,24 @@ class SystemLogTests(PostgresCase):
 
     def test_goip_diagnostic_console_requires_selection_and_cannot_target_bank(self):
         self.enroll()
-        action = {'action':'start-gsm','password':self.login_data['password']}
+        action = {'action':'start-gsm'}
+        self.assertFalse(self.status()['web_login_available'])
+        self.write(self.path,action,status=409)
+        self.web_login('user')
+        self.write(self.path,action,status=409)
+        self.web_login()
+        self.assertTrue(self.status()['web_login_available'])
+        self.write(self.path,dict(action,password='override'),status=422)
+        self.write(self.path,dict(action,username='other'),status=422)
         self.write(self.path,dict(self.login_data,username='ctlcmd'),status=422)
         self.write(self.path,dict(action,command='other'),status=422)
         self.write(self.path,action)
         self.assertEqual(self.status()['mode'],'gsm')
+        with Connection(self.settings) as db:
+            row = db.execute("SELECT s.ciphertext,s.nonce=u.nonce AS linked FROM device_system_logs s "
+                             "JOIN gateway_uptime u USING(generation)").fetchone()
+            self.assertEqual(row, {'ciphertext': None, 'linked': True})
+            self.assertNotIn('synthetic-log-credential',str(db.execute('SELECT * FROM audit').fetchall()))
         asyncio.run(asyncio.wait_for(self.session(False, gsm=True), 12))
         answer = self.portal.get(self.route+'/entries')
         self.assertIn('infogsm1',answer.json()['text'])
@@ -146,11 +185,85 @@ class SystemLogTests(PostgresCase):
         self.assertNotIn('private-payload',answer.text)
         self.assertNotIn('synthetic-log-credential',answer.text)
         self.assertEqual(self.status()['state'],'stopped')
+        self.assertTrue(self.status()['web_login_available'])
         with Connection(self.settings) as db:
             db.execute('DELETE FROM gateway_credentials WHERE device_id=?',(self.device,))
         self.enroll(True)
         self.write(self.path,action,status=409)
         self.assertEqual(self.status()['state'],'off')
+
+    def test_gsm_follows_web_rotation_and_stops_on_revocation(self):
+        self.enroll()
+        self.web_login()
+        self.write(self.path,{'action':'start-gsm'})
+        def claim():
+            return system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        first = claim()
+        system_logs.save(self.settings,self.wrapping,first,{'infogsm1':[b'first entry']},())
+        self.web_login(password='second:password:example')
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.authorized(self.settings,first)
+        second = claim()
+        self.assertNotEqual(first['nonce'],second['nonce'])
+        self.assertEqual(system_logs.gsm_password(self.wrapping,self.gen,second['nonce'],second['web_ciphertext']),
+                         b'second:password:example')
+        self.web_login()
+        self.assertEqual(self.status()['state'],'unconfirmed')
+        self.assertIsNone(claim())
+        self.write(self.path,{'action':'start-gsm'})
+        third = claim()
+        self.write(f'devices/{self.device}/uptime',{'enabled':False})
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.authorized(self.settings,third)
+        self.assertEqual(self.status()['state'],'stopped')
+        self.assertFalse(self.status()['web_login_available'])
+        self.assertIn('first entry',self.portal.get(self.route+'/entries').json()['text'])
+        self.web_login()
+        self.assertIsNone(claim())
+        self.write(self.path, self.login_data)
+        shell = claim()
+        self.web_login('user')
+        self.write(f'devices/{self.device}/uptime',{'enabled':False})
+        system_logs.authorized(self.settings,shell)
+
+    def test_gsm_requires_current_monitor_credential_and_pinned_source(self):
+        self.enroll(pinned=False)
+        self.web_login()
+        self.write(self.path,{'action':'start-gsm'},status=409)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES(?,'10.243.84.10')", (self.device,))
+            db.execute("UPDATE gateway_uptime SET result='denied'")
+            self.assertFalse(self.status()['web_login_available'])
+            self.write(self.path,{'action':'start-gsm'},status=409)
+            db.execute("UPDATE gateway_uptime SET result=NULL,ciphertext='bad'")
+            self.write(self.path,{'action':'start-gsm'},status=409)
+            self.web_login()
+            self.write(self.path,{'action':'start-gsm'})
+            self.assertIsNone(system_logs.claim(self.settings,self.gen,'127.0.0.1'))
+            row = system_logs.claim(self.settings,self.gen,'10.243.84.10')
+            self.assertIsNotNone(row)
+            self.web_login('user')
+            self.assertEqual(self.status()['state'],'stopped')
+            with self.assertRaises(system_logs.Revoked):
+                system_logs.authorized(self.settings,row)
+
+    def test_gsm_refusal_survives_login_rotation_and_request_replay(self):
+        self.enroll()
+        self.web_login()
+        headers = {**self.csrf, 'Idempotency-Key':uuid4().hex}
+        body = {'action':'start-gsm'}
+        self.assertEqual(self.portal.post(self.route,json=body,headers=headers).status_code,200)
+        asyncio.run(asyncio.wait_for(self.session(False, gsm=True, denied=True),8))
+        self.assertEqual(self.status()['state'],'denied')
+        self.web_login(password='new-web-credential')
+        self.assertEqual(self.portal.post(self.route,json=body,headers=headers).status_code,200)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_system_logs SET due_at=now()-interval '1 hour'")
+        self.assertIsNone(system_logs.claim(self.settings,self.gen,'127.0.0.1'))
+        self.assertEqual(self.status()['state'],'denied')
+        self.assertNotIn('new-web-credential', self.portal.get(self.route).text)
+        self.write(self.path,body)
+        self.assertEqual(self.status()['state'],'waiting')
 
     def test_failed_auth_is_not_replayed(self):
         self.enroll()
@@ -222,6 +335,10 @@ class SystemLogTests(PostgresCase):
                 self.assertEqual(await command(), username + b'\r\n')
                 await send(username + b'\r\nPassword: ')
                 self.assertEqual(await command(), b'synthetic-log-credential\r\n')
+                if denied:
+                    await send(b'*****\r\nLogin: ')
+                    self.assertEqual(await reader.read(1), b'')
+                    return
                 if gsm:
                     await send(b'*****\r\nEnter comm')
                     await send(b'and: ')
@@ -231,10 +348,6 @@ class SystemLogTests(PostgresCase):
                     while self.status()['state']!='collecting':
                         await asyncio.sleep(.2)
                     self.write(self.path, {'action':'stop'})
-                    self.assertEqual(await reader.read(1), b'')
-                    return
-                if denied:
-                    await send(b'*****\r\nLogin: ')
                     self.assertEqual(await reader.read(1), b'')
                     return
                 await send(b'*****\r\n/ # ')

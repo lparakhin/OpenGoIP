@@ -1604,7 +1604,7 @@ try {
   await statusComparison.scrollIntoViewIfNeeded();
   await capture('gateway-xml');
   const logRoute='**/api/v1/devices/uptimefixture/system-log',logWrites=[];
-  const logState={supported:true,pinned:true,enabled:false,state:'off',size_bytes:0};
+  const logState={supported:true,pinned:true,enabled:false,state:'off',size_bytes:0,web_login_available:false};
   await page.route(logRoute,async route=>{
     if(route.request().method()==='POST'){
       const data=route.request().postDataJSON();
@@ -1634,15 +1634,24 @@ try {
   await logPanel.getByText(/Stopped · System files · 100 bytes/).waitFor();
   assert.deepEqual(logWrites,[{action:'start',username:'logger',password:'fixture-only'},{action:'stop'}]);
   await logPanel.getByText('GoIP-1 GSM diagnostics · ctlcmd').click();
-  await logPanel.getByLabel('Web admin password for ctlcmd').fill('local-gsm-test');
+  const gsmSetup=logPanel.locator('[data-gsm-login]');
+  await gsmSetup.getByText(/Save the web admin login/).waitFor();
+  assert.equal(await gsmSetup.locator('input').count(),0);
+  assert.equal(await gsmSetup.locator('button').isVisible(),false);
+  logState.web_login_available=true;
+  await logPanel.getByText('System log · RADMIN Telnet').click();
+  await logPanel.getByText('System log · RADMIN Telnet').click();
+  await gsmSetup.getByText(/signs in as ctlcmd/).waitFor();
+  await gsmSetup.scrollIntoViewIfNeeded();
+  await capture('gsm-monitor-login');
   page.once('dialog',dialog=>dialog.dismiss());
   await logPanel.getByRole('button',{name:'Start GSM diagnostics'}).click();
   assert.equal(logWrites.length,2);
   page.once('dialog',dialog=>dialog.accept());
   await logPanel.getByRole('button',{name:'Start GSM diagnostics'}).click();
   await logPanel.getByText(/Collecting · GSM diagnostics · 100 bytes/).waitFor();
-  assert.deepEqual(logWrites[2],{action:'start-gsm',password:'local-gsm-test'});
-  assert.equal(await logPanel.getByLabel('Web admin password for ctlcmd').inputValue(),'');
+  assert.deepEqual(logWrites[2],{action:'start-gsm'});
+  assert.equal(await gsmSetup.locator('input').count(),0);
   await page.unroute(logRoute);
   await page.unroute(logRoute+'/entries');
 
