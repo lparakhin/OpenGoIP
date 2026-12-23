@@ -95,7 +95,7 @@ class ForwardingTests(PostgresCase):
         for notification in sent.values():
             self.assertNotIn('parse_mode', notification)
             self.assertTrue(notification['link_preview_options']['is_disabled'])
-            for text in ('Incoming call', 'Caller: +12025550129', 'Bench', 'Line 1', 'GMT +03:00'):
+            for text in ('Incoming call', 'Caller: +12025550129', 'Bench', 'Line 1', 'GMT +00:00'):
                 self.assertIn(text, notification['text'])
             for text in ('SMS Text', 'SMSC', 'Duration:', 'Hangup cause:', '+12025550102'):
                 self.assertNotIn(text, notification['text'])
@@ -699,7 +699,7 @@ class ForwardingTests(PostgresCase):
             self.assertNotIn(b'250010123456789', row['sealed'])
         self.assertTrue(self.worker.tick())
         text = json.loads(self.bot.call_args.args[2])['text']
-        for field in ('MT SMS', 'GMT +03:00', 'SMSC Number: +12025550100', 'Source Number: 9333',
+        for field in ('MT SMS', 'GMT +00:00', 'SMSC Number: +12025550100', 'Source Number: 9333',
                       '250/02', 'Receive GoIP: West', 'GoIP Channel: line1', 'MSISDN: +12025550101',
                       'IMSI: 250010123456789', 'ICCID: 8912345678901234567', 'Plain <text> & details'):
             self.assertIn(field, text)

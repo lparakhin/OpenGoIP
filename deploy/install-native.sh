@@ -458,7 +458,7 @@ systemctl enable opengoip-vowifi.service ||
     printf '%s\n' 'Warning: could not enable opengoip-vowifi.service.' >&2
 systemctl enable --now opengoip.target
 if $keep_pptp; then
-    systemctl start opengoip@{remote-sim-listen,gateway-listen,serve,provision-listen,telegram-forward}.service \
+    systemctl start opengoip@{remote-sim-listen,gateway-listen,serve,provision-listen,telegram-forward,cell-lookup}.service \
         opengoip-pptp-sync.timer opengoip-prune.timer
     systemctl start opengoip-vowifi.service || true
 fi

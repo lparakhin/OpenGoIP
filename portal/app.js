@@ -6,7 +6,7 @@ let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
 const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing',succeeded:'Completed',simulated:'Simulation complete',bound:'Confirmed',registered:'Registered',not_registered:'Not registered',unbound:'Unbound',assignment_requested:'Assign SIM',awaiting_confirmation:'Awaiting gateway confirmation',different_sim:'Different SIM on line',observation_stale:'Gateway report expired',card_unavailable:'Card unavailable',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
-const labels={simtest:'SIMTEST',gateway_uptime:'Uptime',gateway_boot:'Last boot · MSK',name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',reported_imei:'Modem IMEI',imei_report_source:'IMEI source',imei_reported_at:'IMEI observed at',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
+const labels={simtest:'SIMTEST',gateway_uptime:'Uptime',gateway_boot:'Last boot · UTC',name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',reported_imei:'Modem IMEI',imei_report_source:'IMEI source',imei_reported_at:'IMEI observed at',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
  dashboard:{title:'Platform overview',desc:'Infrastructure status and recent activity.',icon:'grid'},
  gateways:{title:'GoIP gateways',desc:'Gateway inventory, physical lines, and connection status.',table:'devices',filter:'kind=gateway',create:'Add gateway',icon:'device',cols:['name','serial','firmware','model','capacity','transport_state','peer_ip']},
@@ -64,7 +64,7 @@ const fields={
  sims:[['label','text',true],['iccid'],['imsi'],['phone'],['operator'],['group_id','groups'],['slot_id','slots']],
  bindings:[['sim_id','sims',true],['line_id','lines',true]],messages:[['line_id','lines',true],['recipient','text',true],['text','textarea',true]],
  ussd:[['line_id','lines',true],['command','text',true]],remotes:[['device_id','devices',true]],configs:[['device_id','devices',true],['name','text',true],['text','textarea',true]],
- groups:[['name','text',true],['description','textarea']],schedules:[['name','text',true],['group_id','groups'],['timezone','text',true,'Europe/Moscow'],['interval_minutes','number',true,60]],
+ groups:[['name','text',true],['description','textarea']],schedules:[['name','text',true],['group_id','groups'],['timezone','text',true,'UTC'],['interval_minutes','number',true,60]],
  contacts:[['name','text',true],['phone','text',true],['group_id','groups']],templates:[['name','text',true],['text','textarea',true]],
  webhooks:[['name','text',true],['url','url',true]],users:[['username','text',true],['password','password',true],['role','role',true,'viewer']]
 };
@@ -72,7 +72,7 @@ function icon(type='grid'){const paths={grid:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H
 function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
-function date(value,seconds=false){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:seconds===true?'2-digit':undefined,timeZone:'Europe/Moscow'}).format(new Date(value));}catch{return value;}}
+function date(value,seconds=false){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:seconds===true?'2-digit':undefined,timeZone:'UTC'}).format(new Date(value));}catch{return value;}}
 function badge(value,label){let cls=['online','sent','delivered','running','active','present','registered','registered_home','registered_roaming','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(label||statusNames[value]||value||'—')}</span>`;}
 function route(){const key=location.hash.slice(1).split('?')[0];if(key==='vowifi'&&(!summaryEnabled||me?.role!=='admin'))return 'dashboard';return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
@@ -255,13 +255,13 @@ async function load(){
     }
     if(key==='remotes'&&summaryEnabled){
       await radminPage(s,ticket);
-      if(ticket===requestSerial)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+      if(ticket===requestSerial)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · UTC';
       return;
     }
     if(key==='vowifi'){await wifiPage(s,ticket);return;}
     if(key==='pptp'){
       await pptpPage(s,ticket);
-      if(ticket===requestSerial)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+      if(ticket===requestSerial)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · UTC';
       return;
     }
     await lookups();
@@ -275,7 +275,7 @@ async function load(){
     else if(key==='sim-summary')await subscriptionPage(s,ticket);
     else if(key==='webhooks'&&summaryEnabled)await integrationsPage(s,ticket);
     else await listPage(s,ticket);
-    $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+    $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · UTC';
   }catch(e){if(ticket===requestSerial)$('#content').innerHTML=pageHead(s)+`<div class="notice">${esc(e.message)}</div>`;}
 }
 async function dashboard(s){const d=await api('dashboard');const cards=[['Devices',d.counts.devices,'Online: '+d.counts.online,'device'],['GoIP lines',d.counts.lines,'Physical lines in the inventory','lines'],['SIM cards',d.counts.sims,'SIM cards are counted separately from slots','sim'],['Jobs',d.counts.jobs,'Operations with a complete history','clock']];$('#content').innerHTML=pageHead(s)+notice()+`<div class="kpis">${cards.map(([label,value,note,i])=>`<div class="kpi"><span class="kpi-label">${label}</span><div class="kpi-icon">${icon(i)}</div><div class="kpi-value">${value}</div><span class="kpi-note">${note}</span></div>`).join('')}</div><div class="grid-two"><section class="panel"><div class="panel-title"><h2>Recent activity</h2><a href="#audit">View all activity →</a></div>${d.recent_audit.length?`<div class="timeline">${d.recent_audit.map(e=>`<div class="event"><span class="dot"></span><div><p>${esc(e.action)} <span class="muted">· ${esc(e.actor)}</span></p><small>${date(e.created_at)} · ${esc(e.entity_id.slice(0,12))}</small></div></div>`).join('')}</div>`:'<div class="empty"><h3>Activity will appear here</h3><p>Add devices to start platform setup.</p></div>'}</section><section class="panel"><div class="panel-title"><h2>Platform components</h2></div><div class="module-row"><div>Portal and API<small>Accounts, inventory, and audit log</small></div>${badge('running')}</div>${['SIM / Remote SIM','SMS / USSD','Remote web-access'].map(x=>`<div class="module-row"><div>${x}<small>Waiting for adapter connection</small></div>${badge('waiting_adapter')}</div>`).join('')}<div class="module-row"><div>Voice / Relay<small>Next phase</small></div><span class="badge">Phase 2</span></div></section></div><section class="panel"><div class="panel-title"><h2>Getting started</h2><small>Recommended order</small></div><div class="module-row"><div>01 · Add gateways and SIM Bank<small>Physical lines and slots are created automatically.</small></div><a href="#gateways">Devices →</a></div><div class="module-row"><div>02 · Specify cards and Wire ID lines<small>Use actual identifiers from a verified profile.</small></div><a href="#sims">SIM cards →</a></div><div class="module-row"><div>03 · Connect verified adapters<small>Jobs remain queued until a device worker is available.</small></div><a href="#jobs">Job queue →</a></div></section>`;}
@@ -315,7 +315,7 @@ async function pptpPage(spec,ticket){
     </section>
     <section class="panel">
       <div class="panel-title"><h2>Device accounts</h2><span id="pptp-summary" class="muted"></span></div>
-      <p class="operation-note">Use the device serial number and its RADMIN key for PPTP. All times use Moscow time (UTC+3). A PPTP service restart clears session details and sign-in errors.</p>
+      <p class="operation-note">Use the device serial number and its RADMIN key for PPTP. All times use UTC. A PPTP service restart clears session details and sign-in errors.</p>
       <div id="pptp-unmatched" class="pptp-refusal" hidden></div>
       <div class="toolbar">
         <input id="pptp-search" type="search" aria-label="Search PPTP accounts" placeholder="Search by device, username, IP or status">
@@ -869,9 +869,9 @@ function networkRadio(report){
 }
 
 const cardExchangeTime=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',
-    minute:'2-digit',second:'2-digit',fractionalSecondDigits:3,timeZone:'Europe/Moscow'});
+    minute:'2-digit',second:'2-digit',fractionalSecondDigits:3,timeZone:'UTC'});
 const cardCommandTime=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',
-    fractionalSecondDigits:3,timeZone:'Europe/Moscow'});
+    fractionalSecondDigits:3,timeZone:'UTC'});
 const cardExchangeNotes={
     fragment:['Data fragment','Unclassified bytes in the card exchange.'],
     procedure:['Procedure byte','Controls the T=0 transfer of command or response data.'],
@@ -1538,7 +1538,7 @@ function watchInventory(spec,ticket,params,previous,renderRows){
             previous=fresh;
           }
           if(spec.table==='lines')await networkPanel(ticket,!!$('#network-filters'));
-          else $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+          else $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · UTC';
         }
       }catch{/* Keep the last snapshot on a transient connection error. */}
     }
@@ -1707,7 +1707,7 @@ function showGatewayCall(item,unmatched=false){
   if(unmatched){
     const reason=item.duration_seconds==null?'End report':'Duration report · 0 s';
     modal('Unmatched gateway report',`<dl class="operation-details">
-      <dt>Line</dt><dd>${esc(callSource(item))}</dd><dt>Received · MSK</dt><dd>${date(item.first_at,true)}</dd>
+      <dt>Line</dt><dd>${esc(callSource(item))}</dd><dt>Received · UTC</dt><dd>${date(item.first_at,true)}</dd>
       <dt>Report</dt><dd>${reason}</dd>
       ${item.cause?`<dt>Cause</dt><dd>${esc(item.cause)}</dd>`:''}</dl>
       <p class="field-hint">The gateway sent no matching call start, number or connection report. This event does not confirm a call.</p>`);
@@ -1729,13 +1729,13 @@ function showGatewayCall(item,unmatched=false){
   modal('Call details',`<dl class="operation-details">${fields.map(([name,value])=>
     `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
     <p class="field-hint">${item.vowifi_id?
-      'Times use MSK. The line number applies at the time of the call. Ringing time does not count as talk time.':
-      'Times show when the SMS Server received each report (MSK). The gateway reports the duration separately.'}</p>`);
+      'Times use UTC. The line number applies at the time of the call. Ringing time does not count as talk time.':
+      'Times show when the SMS Server received each report (UTC). The gateway reports the duration separately.'}</p>`);
 }
 function gatewayHistory(data,unmatched=false){
   const {items,total,offset,limit}=data;
   const warnings=data.disabled_line_ids.map(id=>esc(entityName('lines',id)));
-  const headers=['First report · MSK','Line','Direction','Number','Last event','Duration','Hangup cause','Details'];
+  const headers=['First report · UTC','Line','Direction','Number','Last event','Duration','Hangup cause','Details'];
   const notice=data.unmatched_total||unmatched?
     `<p class="operation-note">${unmatched?'End reports without a matching call.':'Excluded end reports without a matching call · '+data.unmatched_total}
       <button type="button" data-call-view="${unmatched?'calls':'unmatched'}">${unmatched?'Back to calls':'View reports'}</button></p>`:'';
@@ -2089,7 +2089,7 @@ function imsFacts(entries){
 
 function imsRecoveryHint(item){
   if(!item.recovery_at)return '';
-  const at='From '+date(item.recovery_at,true)+' MSK.';
+  const at='From '+date(item.recovery_at,true)+' UTC.';
   if(!item.worker)return at+' Waiting for the IMS worker.';
   if(!item.available)return at+(item.kind==='pcsc_reader'?' Waiting for the identified card in the reader.':
     item.kind==='dbl_sim_bank'?' Waiting for the assigned SIM Bank slot.':' Check the SIM source.');
@@ -2249,7 +2249,7 @@ function imsLineDetails(line,promptAction){
         return;
       }
       content.innerHTML=imsLineView(data);
-      status.textContent='Updated '+date(data.checked_at,true)+' · MSK';
+      status.textContent='Updated '+date(data.checked_at,true)+' · UTC';
       settingsButton.disabled=restartButton.disabled=data.restart_pending;
       const open=action=>{
         clearTimeout(timer);
@@ -2434,7 +2434,7 @@ async function wifiPage(spec,ticket,bindingPanel=null){
         <th>Updated</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`:
         '<div class="empty"><h3>No VoWiFi lines</h3><p>In SIM bindings, select Assign SIM and then VoWiFi line. IMS registration starts automatically.</p></div>'}
       </section>`;
-    if(!bindingPanel)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+    if(!bindingPanel)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · UTC';
     for(const control of root.querySelectorAll('[data-wifi]'))control.onclick=()=>{
       const action=control.dataset.wifi;
       const line=lines[control.closest('tr').dataset.index];
@@ -2535,12 +2535,12 @@ async function integrationsPage(spec,ticket){
     const name=channels.items.find(channel=>channel.id===draft.channel_id)?.name||'SMS reply';
     const expired=new Date(draft.expires_at)<=new Date();
     const control=draft.job_id?`<a href="#jobs">View jobs</a>`:expired?'Expired':action('preview',draft.id,'Preview');
-    return `<div class="module-row"><div>${esc(name)}<small>${draft.job_id?'Job '+esc(draft.job_id):'Valid until '+date(draft.expires_at)+' MSK'}</small></div><div>${control}</div></div>`;
+    return `<div class="module-row"><div>${esc(name)}<small>${draft.job_id?'Job '+esc(draft.job_id):'Valid until '+date(draft.expires_at)+' UTC'}</small></div><div>${control}</div></div>`;
   });
   const notifications=deliveries?.items.map(delivery=>{
     const channel=channels.items.find(item=>item.id===delivery.channel_id);
     const hint=channel?.forward_sms&&telegramDeliveryHints[delivery.last_code];
-    return `<div class="module-row"><div>${esc(channel?.name||'Connection')}<small>${esc(delivery.status)} · ${delivery.attempts} attempts · ${date(delivery.created_at)} MSK</small>
+    return `<div class="module-row"><div>${esc(channel?.name||'Connection')}<small>${esc(delivery.status)} · ${delivery.attempts} attempts · ${date(delivery.created_at)} UTC</small>
       ${hint?`<small>${esc(hint)}</small>`:''}</div>${action('delivery',delivery.id,'Details')}</div>`;
   });
   const add=administrative?`<div class="integration-actions">
@@ -2825,7 +2825,7 @@ document.addEventListener('click',async event=>{
       modal('Telegram pairing code',`<p>Send this command from your Telegram account in the configured chat within five minutes.</p><pre class="detail-text" data-integration-sensitive>${esc('/pair '+pair.pairing_code)}</pre>`);
     }else if(action==='delivery'){
       const delivery=await api('integration-deliveries/'+id);
-      const attempts=delivery.history.map(attempt=>`<li>Attempt ${attempt.number} · ${esc(attempt.result_code??'pending')} · ${date(attempt.started_at)} MSK</li>`);
+      const attempts=delivery.history.map(attempt=>`<li>Attempt ${attempt.number} · ${esc(attempt.result_code??'pending')} · ${date(attempt.started_at)} UTC</li>`);
       const replay=['acknowledged','unknown','expired','failed_terminal','suspended'].includes(delivery.status);
       modal('Delivery history',`<p>Event ${esc(delivery.event_id)}</p><p>${esc(delivery.status)} · ${esc(delivery.last_code??'pending')}</p>
         ${attempts.length?`<ul>${attempts.join('')}</ul>`:''}${replay?`<div class="modal-actions"><button class="primary" data-integration="replay" data-id="${esc(id)}">Replay notification</button></div>`:''}`);
@@ -2869,7 +2869,7 @@ function watchSubscriptions(spec,ticket,previous,query){
         if(!active())return;
         if(ready()){
           const inventory=Object.fromEntries(cards.items.map(card=>[card.id,card]));
-          $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · MSK';
+          $('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · UTC';
           if(JSON.stringify(previous)!==JSON.stringify(fresh)||JSON.stringify(inventory)!==JSON.stringify(cache.sims)){
             cache.sims=inventory;
             await subscriptionPage(spec,ticket,fresh);
@@ -2941,7 +2941,7 @@ async function showPolicies(){
   modal('Activity policies',`${rows||'<p>No activity policies</p>'}${me.role==='admin'?'<div class="modal-actions"><button data-subscription="add" class="primary">Add policy</button></div>':''}`);
 }
 function subscriptionEditor(record){
-  const initial=record?.spec||{actions:{sms:{mode:'interval',seconds:86400,timezone:'Europe/Moscow',destination:'',qualify:'submitted',text:''}}};
+  const initial=record?.spec||{actions:{sms:{mode:'interval',seconds:86400,timezone:'UTC',destination:'',qualify:'submitted',text:''}}};
   modal(record?'Edit activity policy':'Add activity policy',`<form id="subscription-policy" data-id="${esc(record?.id||'')}" data-revision="${record?.revision||0}">
     <label>Name<input name="name" required value="${esc(record?.name||'')}"></label>
     ${record?'':'<label>Scope<select name="scope"><option value="all">All SIM cards</option><option value="group">Group</option><option value="sim">SIM</option></select></label><label data-scope hidden>Scope member<select name="subject"><option value="">Select scope member</option></select></label>'}
@@ -3289,7 +3289,7 @@ function sessionApduLog(session){
       <button type="button" class="small" data-download-apdus>Download APDU log</button>
     </div>
     ${flaggedCount?'<p class="muted">Anomaly marks a command or response error. Review marks a sequence to check. Info is excluded from the count.</p>':''}
-    <p>Oldest first · Moscow time · Command · Header · Status word</p>
+    <p>Oldest first · UTC · Command · Header · Status word</p>
     <ol>${rows}</ol><p class="muted" hidden>No matching commands in this log.</p>
     <small>Download includes all retained commands and notes without command or response data.</small></details>`;
 }
@@ -4654,10 +4654,10 @@ function uptimeReadings(r){
     <span class="badge ${state}">${esc(uptimeStatus(r))}</span></div>
     ${u?.observed_at?`<div class="uptime-values">
       <div><small>${u.fresh?'Uptime at last check':'Last known uptime'}</small><strong>${uptimeDuration(u.seconds)}</strong></div>
-      <div><small>Last boot · MSK</small><strong>${date(u.boot_at,true)}</strong></div>
-      <div><small>Measured · MSK</small><strong>${date(u.observed_at,true)}</strong></div>
+      <div><small>Last boot · UTC</small><strong>${date(u.boot_at,true)}</strong></div>
+      <div><small>Measured · UTC</small><strong>${date(u.observed_at,true)}</strong></div>
     </div>`:'<p class="field-hint">No uptime reading yet. A connection loss alone does not confirm a reboot.</p>'}
-    ${history.length?`<h4>Reboot history · MSK</h4>
+    ${history.length?`<h4>Reboot history · UTC</h4>
     <div class="table-wrap"><table><thead><tr><th>Boot time</th><th>Since prior boot</th><th>Uptime before → after</th><th>Evidence</th></tr></thead>
     <tbody>${history.map(h=>`<tr><td data-label="Boot time">${date(h.boot_at,true)}</td>
       <td data-label="Since prior boot">${uptimeDuration(h.interval_seconds)}</td>
@@ -4697,11 +4697,11 @@ function simtestReadings(r){
   else if(t.outcome==='pending')note='Waiting for the device to confirm activation.';
   return `<div class="uptime-heading"><strong>SIMTEST</strong><span class="badge ${tone}">${esc(state)}</span></div>
     ${t?.enabled?`<div class="uptime-values">
-      <div><small>Last check · MSK</small><strong>${date(t.checked_at,true)}</strong></div>
+      <div><small>Last check · UTC</small><strong>${date(t.checked_at,true)}</strong></div>
       <div><small>Auto-enable</small><strong>${paused?'Paused':t.automatic?'On':'Off'}</strong></div>
       <div><small>Estimated time left</small><strong>${state==='Enabled'&&remaining>0?remaining+' min':'—'}</strong></div>
-      <div><small>Last attempt · MSK</small><strong>${date(t.attempted_at,true)}</strong></div>
-      <div><small>Last activation · MSK</small><strong>${date(t.restored_at,true)}</strong></div>
+      <div><small>Last attempt · UTC</small><strong>${date(t.attempted_at,true)}</strong></div>
+      <div><small>Last activation · UTC</small><strong>${date(t.restored_at,true)}</strong></div>
       <div><small>Confirmed activations</small><strong>${Number(t.restorations)||0}</strong></div>
     </div>`:''}
     ${note?`<p class="field-hint">${esc(note)}</p>`:''}`;

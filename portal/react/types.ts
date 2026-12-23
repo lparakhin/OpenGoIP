@@ -23,7 +23,7 @@ export type Line = {
 // Wallboards receive an alias, assignment and state only.
 export type VirtualLine = {
   name:string; state:string; assigned:boolean; id?:string; source?:string|null; source_id?:string|null; source_label?:string|null;
-  bank_slot?:number|null; expires_at?:string|null; updated_at?:string;
+  bank_slot?:number|null; home_operator?:string|null; expires_at?:string|null; updated_at?:string;
 };
 export type Gateway = { id:string; name:string; site_id:string|null; state:string; observed_at:string|null; transports:Record<string,string>;
   uptime_seconds:number|null; uptime_at:string|null; uptime_fresh:boolean; boot_at:string|null };
@@ -35,13 +35,19 @@ export type Incident = {
   reported_at:string|null; acknowledged:boolean; suppressed:boolean; suppressed_until:string|null;
   suppression_reason:string|null;
 };
+export type CellEstimate = {
+  line_id:string; gateway:string; ordinal:number; device_id:string; status:string;
+  observed_at?:string; checked_at?:string; plmn?:string|null; rat?:string; area?:number; cell?:number;
+  latitude?:number|null; longitude?:number|null; accuracy_m?:number|null; operator?:string; manual?:boolean;
+};
 export type Snapshot = {
+  cell_locations?:{enabled:boolean;items:CellEstimate[]};
   snapshot_id:string; as_of:string; window:{from:string;to:string;mode:'live'|'history'}; effective_scope:string;
   domain:string; applied_filters:Filters; options?:Record<string,[string,string][]>; metrics:Metric[]; series:Point[];
   sms:{submitted:number;segments:number;reported:number;delivered:number;last:string|null;pending:number;received:number|null;failed:number|null};
   sites:Site[]; gateways:Gateway[]; vowifi_lines:VirtualLine[]|null; lines:Line[]; incidents:Incident[];
   source_summary:{type:string;total:number;enabled:number;ready:number;connected_slots?:number}[];
-  connected_slots?:{bank:string;wire_id:number;presence:string;power:string;identity_read:string|null;last_seen:string|null}[];
+  connected_slots?:{bank:string;wire_id:number;home_operator:string|null;presence:string;power:string;identity_read:string|null;last_seen:string|null}[];
   balances:{currency:string;health:string;count:number}[]; activity:{kind:string;state:string;count:number}[];
   queue_counts:Record<string,number>;
   services:Service[];

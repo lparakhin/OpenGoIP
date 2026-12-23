@@ -1,5 +1,11 @@
 # Development progress
 
+## Live routes and gateway cell locations
+
+DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-19, DASH-20, DASH-24 to DASH-26, DASH-37, ROAM-01 to ROAM-04 and LANG-01. The [operations view](../portal/react/operations.tsx) shows the home operator for each identified SIM, including the VoWiFi list. [Schema 98](../goipcontrol/migrations/098_cell_locations.sql) sets UTC defaults. The [worker](../goipcontrol/cell_locations.py) reads current serving cells and caches approximate locations after an administrator enables lookup.
+
+`python3 tools/check_dev.py` passed 415 offline tests and 60 reference checks. The dashboard, network, foundation, Telegram and integration suites passed 97 tests with PostgreSQL. [Stage 12](stage_reports/12_RESULT_EN.md#live-routes-and-gateway-cell-locations) records the commands, wire vectors, UI checks and limits of the external service test.
+
 ## Roaming and home operator in Telegram alerts
 
 ALERT-01 to ALERT-03, TG-01, FWD-01, ROAM-01 to ROAM-04 and LANG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) keeps the last confirmed voice roaming indication with its serving network. [GSM alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show the home SIM operator separately. A new registration needs fresh confirmation for **R**.

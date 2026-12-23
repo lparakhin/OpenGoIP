@@ -34,6 +34,8 @@ def main():
     enqueue.add_argument('job_id')
     commands.add_parser('run-simulation', help='Recover expired attempts and execute one synthetic job')
     commands.add_parser('subscription-tick', help='Plan due balance and activity jobs without transmitting')
+    lookup = commands.add_parser('cell-lookup', help='Configure or run WLOC gateway cell lookup')
+    lookup.add_argument('action', nargs='?', default='run', choices=('enable', 'disable', 'status', 'run'))
     commands.add_parser('telegram-forward', help='Deliver incoming SMS to administrator-approved Telegram chats')
     commands.add_parser('integration-tick', help='Send one due notification to a configured destination')
     commands.add_parser('prune-device-connections', help='Prune connection logs and integration history')
@@ -85,6 +87,9 @@ def main():
             with Connection(settings) as db:
                 require_current_schema(db)
             print(json.dumps({'created': len(Scheduler(settings).tick())}))
+        elif args.command == 'cell-lookup':
+            from .cell_locations import command
+            command(settings, args.action)
         elif args.command == 'telegram-forward':
             from threading import Thread
             from time import sleep

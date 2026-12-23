@@ -560,3 +560,51 @@
   .noc-wallboard.noc-console .panel-incidents .noc-incidents { max-height:10em; }
   .noc-wallboard.noc-console .ims-line svg { width:1.5em; }
 }
+
+/* The trace represents a confirmed path. Stopped paths have no moving marks. */
+.noc-clock small,.flow-age { color:var(--noc-muted); font-weight:500; font-size:.86em; }
+.noc-clock small { font-size:.58em; letter-spacing:.03em; }
+.flow-age,.flow-node > span { font-variant-numeric:tabular-nums; }
+.flow-roaming { margin-left:.3em; color:var(--noc-blue); }
+.noc-mode .ims-line { grid-template-columns:auto minmax(0,1.35fr) minmax(0,1fr); overflow-wrap:anywhere; }
+.ims-line .ims-operator { color:var(--noc-accent); font-weight:650; font-size:.95em; }
+.noc .noc-slots span { white-space:normal; overflow-wrap:anywhere; min-width:0; }
+.noc-refresh-track { height:2px; position:relative; margin-bottom:-2px; pointer-events:none; }
+.noc-refresh-track i { position:absolute; inset:0; transform-origin:left; background:var(--noc-accent); opacity:.52; }
+.branch-flow { display:none; }
+.noc-map { background:radial-gradient(ellipse at center,color-mix(in srgb,var(--noc-blue) 6%,transparent),transparent 80%); }
+.noc-map g[class] { cursor:zoom-in; }
+.noc-map .estimated-cell,.noc-site-list .estimate-cell { color:var(--noc-good); }
+.noc-map .estimated-area,.noc-site-list .estimate-area { color:var(--noc-warn); }
+.noc-map .estimated-area circle:first-child { stroke-dasharray:2 2; }
+.noc-map-caption { display:flex; align-items:center; gap:5px; }
+.noc-mode .noc .noc-map-caption button { margin-left:auto; padding:2px 6px; font-size:11px; }
+.noc .noc-site-list { max-height:136px; }
+.noc-site-list li { align-items:center; flex-wrap:wrap; }
+.noc-site-list li>:first-child { flex:1; min-width:min(160px,100%); overflow-wrap:anywhere; }
+.map-selected { background:var(--noc-deep); }
+.noc-mode .noc .map-evidence button { background:none; border:none; color:var(--noc-accent); padding:0; }
+.map-evidence small { font-size:11px; margin:2px 0; display:block; }
+.map-code { display:flex; flex:1 1 100%; gap:4px; align-items:flex-end; flex-wrap:wrap; }
+.map-code label { flex:1; font-size:12px; }
+.map-code input { display:block; width:100%; min-width:90px; }
+@keyframes noc-progress { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+@keyframes noc-direction { 0%{left:-36%;opacity:0} 18%,82%{opacity:1} 100%{left:36%;opacity:0} }
+@keyframes noc-branch { to{stroke-dashoffset:-100} }
+@keyframes noc-echo { 0%{opacity:.9;transform:scale(.8)} 90%,100%{opacity:0;transform:scale(1.95)} }
+@keyframes noc-reading { from{opacity:.58;transform:translateY(3px)} to{opacity:1;transform:none} }
+@keyframes noc-beat { 0%,100%{box-shadow:0 0 0 0 transparent} 45%{box-shadow:0 0 0 5px color-mix(in srgb,currentColor 19%,transparent)} }
+@media screen and (prefers-reduced-motion:no-preference) {
+  .noc[data-live=true] .noc-refresh-track i { animation:noc-progress linear both; }
+  .noc[data-live=true] .noc-live.active::before,.noc[data-live=true] .ims-line b.up::before { animation:noc-beat 2.4s ease-in-out infinite; }
+  .noc[data-live=true] .flow-node + .flow-node.up::after { animation:noc-direction 2.4s linear infinite; }
+  .noc[data-live=true] .flow-node:nth-child(3)::after { animation-delay:-1.6s; }
+  .noc[data-live=true] .flow-node:nth-child(4)::after { animation-delay:-.8s; }
+  .noc[data-live=true] .branch.up .branch-flow { display:block; stroke-dasharray:5 95; stroke-width:2.6; stroke-linecap:round; animation:noc-branch 2.4s linear infinite; }
+  .noc[data-live=true] .noc-map g[class] circle:first-child { animation:noc-echo 2.8s ease-out infinite; }
+  .noc[data-live=true] :is(.noc-chart,.noc-spark) .latest { filter:drop-shadow(0 0 3px currentColor); }
+  .noc[data-live=true] :is(.noc-chart,.noc-spark,.link-gauges,.noc-ring) :is(path,circle,rect) {
+    transition:d .52s ease,cy .52s ease,y .52s ease,height .52s ease,stroke-dasharray .6s ease,stroke-dashoffset .6s ease; }
+  .noc[data-live=true] :is(.noc-metric-value,.noc-key strong) { animation:noc-reading .45s ease-out; }
+}
+@media print { .noc-refresh-track,.map-code,.noc-map-caption button { display:none; } }

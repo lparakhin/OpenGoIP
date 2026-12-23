@@ -116,7 +116,7 @@ Look for echo requests from the device and replies from `10.243.84.1`. If the ru
 
 In **Device VPN → Device accounts**, search by device name, PPTP username, IP address or connection status. The list shows up to 20 accounts on each page. Select a row or use **Open** to see the account. The card updates while it is open. Close it to return to the same search.
 
-**Connected at** shows when the VPS opened the IPv4 tunnel. Times use Moscow time (UTC+3). The card shows the addresses, duration, MS-CHAPv2 authentication and last NTP request. **Session encryption** shows the MPPE strength that the two endpoints agreed to use. TX is from the VPS to the device and RX is from the device to the VPS. After disconnection, **Last session encryption** describes the previous session. This field does not show the maximum strength that the server supports. The [firmware checks](stage_reports/15_RESULT_EN.md#pptp-account-list-and-client-encryption-settings) explain why some devices use 40-bit MPPE.
+**Connected at** shows when the VPS opened the IPv4 tunnel. Times use UTC. The card shows the addresses, duration, MS-CHAPv2 authentication and last NTP request. **Session encryption** shows the MPPE strength that the two endpoints agreed to use. TX is from the VPS to the device and RX is from the device to the VPS. After disconnection, **Last session encryption** describes the previous session. This field does not show the maximum strength that the server supports. The [firmware checks](stage_reports/15_RESULT_EN.md#pptp-account-list-and-client-encryption-settings) explain why some devices use 40-bit MPPE.
 
 **Last refused sign-in** gives the time, client address and reason for the last refusal for that account. A failed attempt can occur while the tunnel is online. Check the exact case of the serial number and compare **PPTP Password** on the device with its RADMIN **Remote Server Key**.
 
@@ -148,7 +148,7 @@ The native PPTP service includes a time server for GoIP gateways and SIM Banks. 
 
 1. In **Platform → Device VPN**, check that **VPS clock** shows **Synchronized** and the device card shows **Online**.
 2. On the device, open **Configurations → Preferences** and set **Time Server** to `10.243.84.1`. Save the setting. The numeric address works without DNS. The device uses its own time zone to display the time and run scheduled operations.
-3. Check **Last NTP request** on the device card. The portal shows the time in Moscow time (UTC+3). A dash means that the listener has no request time for this device. The time remains available after the tunnel reconnects. A PPTP service restart clears it. Check the clock on the device to confirm that it applied the time.
+3. Check **Last NTP request** on the device card. The portal shows the time in UTC. A dash means that the listener has no request time for this device. The time remains available after the tunnel reconnects. A PPTP service restart clears it. Check the clock on the device to confirm that it applied the time.
 
 The server accepts basic 48-byte NTP client requests on UDP 123 from the assigned address on each authenticated tunnel. The installer and the firewall timer manage the rules. Keep UDP 123 closed in the provider firewall. Devices that connect directly without PPTP need a time server that they can reach on their network.
 
@@ -174,6 +174,25 @@ The browser connects to the same OpenGoIP IP address on HTTPS port 8443. The dev
 
 The session lasts up to five minutes. Use **Close session** in **Remote access** to end the latest session that you opened for the device. **Device connections** shows registration diagnostics. **Audit log** shows access events.
 
+## Enable gateway cell lookup
+
+Schema 98 sets the default time zone to UTC for the portal, Summary and notifications. It converts the previous `Europe/Moscow` display default and saved dashboard layouts with that zone to UTC. The update preserves other layout zones, site settings, existing schedules and the host clock.
+
+The optional service starts with OpenGoIP. External queries are off until an administrator enables them. For each eligible gateway line without fixed site coordinates, the worker sends the radio technology, serving MCC/MNC, LAC or TAC and cell ID with fixed protocol metadata to Apple WLOC over HTTPS. The service can see the public source address of the connection. The request excludes SIM and device identifiers, names, credentials and messages. The worker reads existing observations. It sends no commands to the modem.
+
+Run these commands as root to enable lookups and inspect the results.
+
+```sh
+opengoip-admin cell-lookup enable
+systemctl is-active opengoip@cell-lookup.service
+sleep 30
+opengoip-admin cell-lookup status
+```
+
+The status command groups lines by result. `cell` means a matching cell. `area` means only the wider area is available. For `no_plmn`, check **Set MCC/MNC** in [Gateway sites](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map). For `no_cell`, wait for a fresh report with both area and cell ID. For `unavailable` or `http_error`, check DNS and outbound HTTPS to `gs-loc.apple.com`. This interface can change without notice.
+
+The cache uses one key for each complete radio and cell tuple. The worker retains a cell match for 24 hours, an area estimate for 6 hours and an empty result for 1 hour. It retries service errors after 10 minutes. A line must still report the same cell for a cached match to appear. Run `opengoip-admin cell-lookup disable` to stop new requests and clear cached results. This leaves fixed site coordinates intact.
+
 ## Monitor gateway uptime
 
 Use **GoIP gateways** to check when Linux last started on a GoIP-1. Automatic checks support GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11. The upgrade to schema 80 leaves automatic checks off. Set up each gateway separately.
@@ -183,7 +202,7 @@ Use **GoIP gateways** to check when Linux last started on a GoIP-1. Automatic ch
 3. Enter the username and password for the gateway web interface. Use an account that can read the status page. Keep the device connection on a trusted network or VPN. Keep these credentials separate from the portal login and the Remote Server Key.
 4. Select **Enable checks**. Wait for the first reading. The server normally reads the status page every two minutes. When linked SIMTEST checks supply a valid uptime, the server uses that reading and defers the next status request. An open remote web session has priority. The server waits if the gateway has no free RADMIN connection.
 
-The **Uptime** column shows the value at the last measurement. The server subtracts this value from the measurement time to estimate **Last boot**. The portal shows times in Moscow time (UTC+03). The first reading sets the reference time. A reading more than five minutes old is stale. An interruption to SMS, Remote SIM or RADMIN alone cannot add a reboot to the history.
+The **Uptime** column shows the value at the last measurement. The server subtracts this value from the measurement time to estimate **Last boot**. The portal shows times in UTC. The first reading sets the reference time. A reading more than five minutes old is stale. An interruption to SMS, Remote SIM or RADMIN alone cannot add a reboot to the history.
 
 Select **Open** to see the last 32 detected boots and the interval between boot times. **Uptime decreased** indicates a drop in the Linux counter. **Estimated after a gap** means the calculated boot time is later than the previous reading, but the counter has already reached or exceeded its previous value. The history cannot identify the cause of a reboot or count multiple starts during a gap. Keep the server clock synchronized.
 
@@ -319,7 +338,7 @@ Select **View reports** to inspect an unmatched hangup or a duration of zero wit
 Schema 81 starts a call history for GoIP lines that send reports to **SMS Server**. The listener uses the existing per-line SMS Server ID and password. It needs no SIP account. Installation does not change gateway settings. The history starts when the listener receives reports after the upgrade.
 
 1. Open **Calls** → **Call history**. Select **Incoming**, **Outgoing** or **Unknown**. Select a line or enter part of a number. Select **Apply filters**. The first page refreshes every five seconds while the page is visible and no dialog is open.
-2. Select **Open** to see the line, confirmed SIM if available, number, direction, alerting, connection and end times, duration and hangup cause. Times show receipt at the server in Moscow time (UTC+03). The gateway reports duration in seconds. A dash means no value was received. A duration of zero alone cannot prove that the user missed the call.
+2. Select **Open** to see the line, confirmed SIM if available, number, direction, alerting, connection and end times, duration and hangup cause. Times show receipt at the server in UTC. The gateway reports duration in seconds. A dash means no value was received. A duration of zero alone cannot prove that the user missed the call.
 3. If a GoIP line has no reports, check its SMS Server registration. A warning identifies lines that report `disable_status:1`. Administrators can inspect **Device connections** for authenticated call events. The portal does not send a command to enable reports.
 
 Schema 82 adds [incoming VoWiFi calls](VOWIFI_EN.md#incoming-ims-calls) to the same history. Check that the VoWiFi line is registered with services. The worker waits for the network to end a ringing call. The portal shows the line number at receipt and records the end of the IMS session if the connection fails.
@@ -354,7 +373,7 @@ Use this query to see events in chronological order. Each row gives the last eve
 
 ```bash
 runuser -u postgres -- psql -X -d opengoip -P pager=off -v slot=101 -v line=9011101 <<'SQL'
-SELECT to_char(last_at AT TIME ZONE 'Europe/Moscow','HH24:MI:SS.MS') AS msk,
+SELECT to_char(last_at AT TIME ZONE 'UTC','HH24:MI:SS.MS') AS utc,
        wire_id, peer_port, result, native_command, native_payload_bytes, reason, count
 FROM device_connections
 WHERE service='sim' AND last_at >= now() - interval '10 minutes'
@@ -557,7 +576,7 @@ To inspect complete wire bytes, start a packet capture on the VPS as root. The f
 apt-get update && apt-get install -y tcpdump
 umask 077
 capture=$(mktemp /root/opengoip-devices.XXXXXX.pcap)
-TZ=Europe/Moscow date --iso-8601=seconds
+TZ=UTC date --iso-8601=seconds
 printf 'Capture file %s\n' "$capture"
 timeout --signal=INT 180s tcpdump -i any -nn -s 0 -U -w "$capture" \
   '(tcp port 1920 or tcp port 56012 or tcp port 56212 or udp port 44444 or udp port 56011 or udp port 56211)' || test "$?" -eq 124

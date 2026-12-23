@@ -298,7 +298,7 @@ try {
       row().querySelector('button').click();
       assert.equal(document.querySelectorAll('#modal [data-pptp-device]').length, 1);
       assert.equal(document.querySelector('#modal [data-open-device-setup]').dataset.openDeviceSetup, pptpDevice);
-      assert.match(card(), /Connected at01\/01, 03:00:00/);
+      assert.match(card(), /Connected at01\/01, 00:00:00/);
       assert.match(card(), /MPPE · TX 128-bit \/ RX 40-bit/);
       assert.match(card(), /MS-CHAPv2/);
       assert.equal(document.querySelector('#pptp-clock').textContent, 'Synchronized');
@@ -311,7 +311,7 @@ try {
       document.querySelector('#modal [data-open-device-setup]').focus();
       pptp.ntp_synchronized = false;
       pptp.device_status[pptpDevice].last_ntp_at = 1767225659;
-      await waitFor(() => card().includes('03:00:59'), 'Last NTP request on an active tunnel');
+      await waitFor(() => card().includes('00:00:59'), 'Last NTP request on an active tunnel');
       assert.equal(document.activeElement.dataset.openDeviceSetup, pptpDevice);
       assert.match(document.querySelector('#pptp-clock').textContent, /NTP paused/);
       pptp.peers[0].connected = false;
@@ -321,8 +321,8 @@ try {
       assert.match(card(), /Offline/);
       assert.match(card(), /Last session encryption/);
       assert.match(row().textContent, /Offline/);
-      assert.match(row().textContent, /03:00:59/);
-      assert.match(card(), /Last NTP request01\/01, 03:00:59/);
+      assert.match(row().textContent, /00:00:59/);
+      assert.match(card(), /Last NTP request01\/01, 00:00:59/);
       assert.match(card(), /different capitalization/);
       assert.equal(document.querySelector('[data-pptp-since]'), null);
       assert.equal(document.querySelector('#content input[type=password]'), null);

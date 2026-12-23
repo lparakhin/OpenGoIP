@@ -43,7 +43,7 @@ The empty catalogue is shown as empty. Addition GoIP does not mean that it is de
 - Mass operation shows a list of selected devices and creates a separate task for each.
 - In technical details, wire ID and reason are allowed; the average user sees states in plain words.
 - Mobile navigation is curtailed; tables are available with horizontal scrolling.
-- Time is stored at UTC; current UI displays MSK. Setting timezone is already saved, its application to all displays is a separate revision.
+- The portal stores and displays time in UTC by default. Dashboard layouts and schedules can use an explicit time zone.
 - Do not replace delivery_state with a successful shipment. The value of unknown is not green.
 
 ## Device card: target composition

@@ -41,5 +41,5 @@ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'audit append only'); END;
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 INSERT OR IGNORE INTO settings VALUES('portal_name','GoIP Control');
-INSERT OR IGNORE INTO settings VALUES('timezone','Europe/Moscow');
+INSERT OR IGNORE INTO settings VALUES('timezone','UTC');
 INSERT OR IGNORE INTO settings VALUES('retention_days','90');

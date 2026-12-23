@@ -116,6 +116,7 @@ MIGRATIONS = (
     Migration(95, '095_vowifi_force_udp.sql'),
     Migration(96, '096_epdg_backoff.sql'),
     Migration(97, '097_radio_and_telegram.sql'),
+    Migration(98, '098_cell_locations.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
@@ -132,6 +133,8 @@ class Connection:
         self.pool = pool
         self.raw = (pool.getconn(timeout=3) if pool is not None else
                     psycopg.connect(settings.database_url.get_secret_value(), **CONNECTION_OPTIONS))
+        if self.raw.info.parameter_status('TimeZone') not in ('UTC', 'Etc/UTC'):
+            self.raw.execute("SET TIME ZONE 'UTC'")
 
     def __enter__(self):
         return self

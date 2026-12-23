@@ -6,6 +6,7 @@ Requires=postgresql.service opengoip-migrate.service opengoip-ports.service
 PartOf=opengoip.target
 
 [Service]
+Environment=TZ=UTC
 Type=exec
 User=opengoip
 Group=opengoip

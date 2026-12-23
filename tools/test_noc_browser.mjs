@@ -66,6 +66,15 @@ try {
   assert.match(await page.locator('.panel-topology').textContent(),/Fixture carrier.*17 RSSI/);
   assert.equal(await page.locator('.noc-links .good').count(),1);
   assert.match(await page.locator('.panel-vowifi').textContent(),/No VoWiFi lines/);
+  assert.match(await page.locator('.noc-clock').textContent(),/UTC/);
+  assert.match(await page.locator('.flow-list').textContent(),/MTS/);
+  assert.equal(await page.locator('.noc').getAttribute('data-live'),'true');
+  const movement=()=>page.locator('.flow-path .flow-node.up').evaluateAll(nodes=>
+    nodes.map(node=>getComputedStyle(node,'::after').animationName));
+  assert.ok((await movement()).includes('noc-direction'),JSON.stringify(await movement()));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.ok(!(await movement()).includes('noc-direction'));
+  await page.emulateMedia({reducedMotion:'no-preference'});
   const reports=page.locator('.panel-reports');
   assert.ok(await reports.locator('.noc-area').count()>0);
   await reports.getByText('Show intervals').click();
@@ -118,6 +127,7 @@ try {
   const pull='**/api/v1/dashboards/summary?*';
   await page.getByRole('button',{name:'Pause',exact:true}).click();
   await page.getByRole('button',{name:'Resume',exact:true}).waitFor();
+  assert.equal(await page.locator('.noc').getAttribute('data-live'),'false');
   let releaseScope;
   const pendingScope=new Promise(resolve=>{releaseScope=resolve;});
   await page.route(pull,async route=>{await pendingScope;await route.continue();});
@@ -294,6 +304,34 @@ try {
   await page.locator('#wifi-bindings').getByText('VoWiFi line 1',{exact:true}).waitFor();
   await capture('sim-bindings-vowifi');
   await page.goto(new URL('#dashboard?preset=operations',fixture.url).href);
+  await page.locator('.panel-vowifi .ims-line').first().waitFor();
+  assert.match(await page.locator('.panel-vowifi .ims-operator').first().textContent(),/TEST · Slot 2/);
+  assert.match(await page.locator('.flow-list').textContent(),/TEST.*Slot 2/);
+  const cellSnapshot=async route=>{
+    const incoming=await route.fetch();
+    const snapshot=await incoming.json();
+    snapshot.cell_locations={enabled:true,items:[
+      {line_id:'a',gateway:'Test A',ordinal:1,status:'cell',rat:'GSM',plmn:'26202',area:350,cell:9761,
+        latitude:51.0774,longitude:13.7226,accuracy_m:2302,checked_at:snapshot.as_of},
+      {line_id:'b',gateway:'Test B',ordinal:2,status:'area',rat:'LTE',plmn:'26202',area:351,cell:103230,
+        latitude:50.9,longitude:13.92,accuracy_m:25000,checked_at:snapshot.as_of},
+      {line_id:'c',gateway:'Test C',ordinal:1,status:'no_plmn',manual:true,operator:'Carrier',rat:'GSM',area:8,cell:232}
+    ]};
+    await route.fulfill({response:incoming,json:snapshot});
+  };
+  await page.route(pull,cellSnapshot);
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.locator('.noc-map .estimated-cell').waitFor();
+  assert.equal(await page.locator('.noc-map .estimated-area').count(),1);
+  assert.match(await page.locator('.panel-map').textContent(),/area only.*±25000 m/);
+  await page.locator('.noc-site-list li').filter({hasText:'Test A'}).getByText('Locate').click();
+  await page.getByRole('button',{name:'World view'}).click();
+  await page.getByRole('button',{name:'Set MCC/MNC'}).click();
+  await page.getByLabel('Serving PLMN for Carrier').fill('26202');
+  await page.locator('.map-code').getByText('Cancel').click();
+  await page.locator('.panel-map').scrollIntoViewIfNeeded();
+  await capture('wloc-estimates');
+  await page.unroute(pull,cellSnapshot);
   await page.locator('.panel-vowifi .ims-line').filter({hasText:'VoWiFi line 1'}).click();
   await page.locator('.noc-dialog tbody tr').filter({hasText:'Waiting'}).waitFor();
   await page.keyboard.press('Escape');
@@ -935,7 +973,7 @@ try {
   const beforeReattach=radioRequests.length;
   const priorGateway=radioState.gateway_report;
   radioState.gateway_report={...priorGateway,registration:'registered',packet_attached:true,observed_at:'2026-01-17T10:14:00Z'};
-  await pdp.getByText(/Gateway · 17\/01, 13:14:00 · GPRS attached.*Packet service changed/).waitFor();
+  await pdp.getByText(/Gateway · 17\/01, 10:14:00 · GPRS attached.*Packet service changed/).waitFor();
   assert.equal(await pdp.getByText('Detached',{exact:true}).count(),0);
   assert.equal(radioRequests.length,beforeReattach);
   radioState.gateway_report=priorGateway;
@@ -949,9 +987,9 @@ try {
   await capture('pdp-recovery');
   Object.assign(radioState.pdp_defaults,{recovery_pending:false,reason:'Packet service unconfirmed (CGREG 2, CGATT 1).'});
   await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
-  await pdp.getByText(/Last automatic check · 17\/01, 13:00:00 · Packet service unconfirmed/).waitFor();
+  await pdp.getByText(/Last automatic check · 17\/01, 10:00:00 · Packet service unconfirmed/).waitFor();
   await pdp.getByText(/Recovery after CME 148/).waitFor({state:'hidden'});
-  await pdp.locator('[data-pdp-status]').filter({hasText:/Modem · 17\/01, 13:00:\d\d/}).waitFor();
+  await pdp.locator('[data-pdp-status]').filter({hasText:/Modem · 17\/01, 10:00:\d\d/}).waitFor();
   await pdp.getByText(/expected 15, received 16/).waitFor();
   await pdp.getByText(/APN editing is unavailable/).waitFor();
   await pdp.getByText('Attached',{exact:true}).waitFor();
@@ -1211,7 +1249,7 @@ try {
   await historyPanel.getByRole('button',{name:'Apply filters'}).click();
   await historyPanel.getByText('Normal call clearing').waitFor();
   await historyPanel.getByRole('button',{name:'Open',exact:true}).click();
-  await page.locator('#modal').getByText('20/12, 14:04:18',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('20/12, 11:04:18',{exact:true}).waitFor();
   await capture('gateway-call-details');
   await page.locator('#modal [data-close]').first().click();
   await page.unroute(historyList);
@@ -1455,7 +1493,7 @@ try {
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   const uptimeRow=page.getByRole('row').filter({hasText:'Test gateway'});
   await uptimeRow.getByText('00:04:01',{exact:true}).waitFor();
-  await uptimeRow.getByText(/20:44:18/).waitFor();
+  await uptimeRow.getByText(/17:44:18/).waitFor();
   await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
   const uptimePanel=page.locator('.gateway-uptime');
   await uptimePanel.getByText('Uptime decreased',{exact:true}).waitFor();
@@ -1681,9 +1719,9 @@ try {
   },{times:1});
   await page.getByText('8901000000000000802',{exact:true}).waitFor({timeout:20000});
   assert.equal(await savedSlot.count(),0);
-  const usimSlot=page.getByRole('row').filter({hasText:'001010000000802 · Last USIM read · 01/03, 13:15'});
+  const usimSlot=page.getByRole('row').filter({hasText:'001010000000802 · Last USIM read · 01/03, 10:15'});
   await usimSlot.getByRole('button',{name:'Open',exact:true}).click();
-  await page.locator('#modal').getByText('Last USIM read · 01/03, 13:15',{exact:true}).waitFor();
+  await page.locator('#modal').getByText('Last USIM read · 01/03, 10:15',{exact:true}).waitFor();
   await page.locator('#modal').getByText('ICCID only',{exact:true}).waitFor();
   await page.locator('#modal [data-close]').first().click();
 

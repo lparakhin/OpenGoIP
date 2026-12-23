@@ -58,19 +58,19 @@ fi
 runuser -u postgres -- psql -X -d opengoip -P pager=off -v ON_ERROR_STOP=1 \
     -v line_wire="$line_wire" -v slot_wire="$slot_wire" -v softsim_only="$softsim_only" <<'SQL'
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
-SET LOCAL TIME ZONE 'Europe/Moscow';
+SET LOCAL TIME ZONE 'UTC';
 SET LOCAL statement_timeout = '5s';
 SELECT max(version) AS schema_version, max(version) >= 41 AS has_card_diagnostics FROM schema_version \gset
 \echo Database schema :schema_version
 SELECT transaction_timestamp() AS snapshot_at;
 
 \if :softsim_only
-\echo 'Selected SoftSIM line (Moscow time)'
+\echo 'Selected SoftSIM line (UTC)'
 SELECT wire_id, transport, data_format, last_seen AS last_registration, last_command,
        line_session_id IS NOT NULL AS session_active
 FROM remote_sim_credentials WHERE role=2 AND wire_id=:'line_wire'::bigint;
 \else
-\echo 'Selected endpoints (Moscow time)'
+\echo 'Selected endpoints (UTC)'
 SELECT c.role, c.wire_id, c.transport, c.last_seen AS last_registration, c.last_command,
        COALESCE(c.line_session_id, n.connection_id) IS NOT NULL AS session_active,
        n.peer_port AS bank_port, o.presence, o.power, o.observed_at AS last_card_update

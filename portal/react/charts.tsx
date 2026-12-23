@@ -4,7 +4,7 @@ import { feature } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import land from 'world-atlas/land-110m.json';
 
-import type { Inspect, Site, Snapshot } from './types';
+import type { CellEstimate, Inspect, Site, Snapshot } from './types';
 import { label, time } from './types';
 
 const smsSeries = [['submitted','Submitted'],['received','Received'],['failed','Failed / unknown']] as const;
@@ -95,7 +95,7 @@ function History<K extends string>({data,reports,points,series,amounts,zone,insp
         title={name==='failed'?'Failed or unknown SMS submission attempts':title}
         aria-pressed={!hidden.includes(name)} disabled={wallboard||!hasPoints||amounts[name]===null}
         onClick={()=>setHidden(values=>values.includes(name)?values.filter(key=>key!==name):[...values,name])}>
-        <span>{title}</span><strong>{amounts[name]?.toLocaleString('en-GB')??'N/A'}</strong></button>)}</div>
+        <span>{title}</span><strong key={amounts[name]}>{amounts[name]?.toLocaleString('en-GB')??'N/A'}</strong></button>)}</div>
     {hasPoints?<div className="noc-chart-wrap">
       <div className="noc-axis-y">{ticks.slice().reverse().map(tick=><span key={tick}>{tick}</span>)}</div>
       <div className="noc-plot"><svg viewBox="0 0 600 100" preserveAspectRatio="none" className="noc-chart" role="img"
@@ -121,7 +121,7 @@ function History<K extends string>({data,reports,points,series,amounts,zone,insp
             const value=point[name];
             if(value===null)return null;
             if((!reports||trend)&&(points[i-1]?.[name]!=null||points[i+1]?.[name]!=null)){
-              return <circle key={i} cx={x(i)} cy={y(value)} r="2.7"/>;
+              return <circle key={i} className={i===points.length-1?'latest':undefined} cx={x(i)} cy={y(value)} r="2.7"/>;
             }
             const size=width*.86/keys.length;
             return <rect key={i} x={x(i)+(index-keys.length/2)*size} width={size*.94} y={y(value)} height={100-y(value)}/>;
@@ -144,28 +144,97 @@ function History<K extends string>({data,reports,points,series,amounts,zone,insp
   </>;
 }
 
-export function SiteMap({sites,gateways,wallboard,select,edit}:{sites:Site[];gateways:Snapshot['gateways'];wallboard:boolean;
-    select:(id:string)=>void;edit?:(site:Site)=>void}) {
-  const mapped=sites.filter(site=>site.latitude!==null&&site.longitude!==null);
+const lookupText:Record<string,string>={
+  no_cell:'Waiting for a fresh LAC or TAC and cell ID',no_plmn:'Serving MCC/MNC required',conflict:'Conflicting network reports',
+  unsupported:'Cell format unconfirmed',unregistered:'No current registration',pending:'Looking up cell…',disabled:'Cell lookup off',
+  missing:'Cell absent from WLOC',no_location:'No coordinates for this cell',unavailable:'WLOC unreachable',
+  http_error:'WLOC request failed',invalid_reply:'Invalid WLOC reply'
+};
+type ChangeCode=(row:CellEstimate,plmn:string|null)=>Promise<void>;
+function OperatorCode({row,change}:{row:CellEstimate;change:ChangeCode}) {
+  const [editing,setEditing]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  async function save(value:string|null) {
+    setBusy(true);setError('');
+    try {await change(row,value);setEditing(false);}
+    catch(e){setError((e as Error).message);}
+    finally{setBusy(false);}
+  }
+  if(!editing)return <button type="button" onClick={()=>setEditing(true)}>{row.plmn?'Edit':'Set'} MCC/MNC</button>;
+  return <form className="map-code" onSubmit={e=>{e.preventDefault();void save(String(new FormData(e.currentTarget).get('code')));}}>
+    <label>Serving PLMN for {row.operator} · map only
+      <input inputMode="numeric" name="code" defaultValue={row.plmn||''} pattern="[0-9]{5,6}" required placeholder="MCCMNC" maxLength={6}/></label>
+    <button disabled={busy}>Save</button>
+    {row.plmn&&<button type="button" disabled={busy} onClick={()=>void save(null)}>Clear</button>}
+    <button type="button" onClick={()=>setEditing(false)}>Cancel</button>
+    {error&&<small role="alert">{error}</small>}
+  </form>;
+}
+
+export function SiteMap({sites,gateways,wallboard,select,edit,cells,zone,changeCode,inspect}:{sites:Site[];gateways:Snapshot['gateways'];wallboard:boolean;
+    select:(id:string)=>void;edit?:(site:Site)=>void;cells?:Snapshot['cell_locations'];zone:string;changeCode?:ChangeCode;inspect:Inspect}) {
+  const [focus,setFocus]=useState('');
+  const points:{key:string;xy:[number,number];title:string;tone:string}[]=[];
+  for(const site of sites) {
+    if(site.latitude===null||site.longitude===null)continue;
+    const xy=mapProjection([site.longitude,site.latitude]);
+    const online=gateways.some(device=>device.site_id===site.id&&device.state==='online');
+    if(xy)points.push({key:site.id,xy,title:site.name+' · '+site.location_source,tone:online?'site-online':'site-unconfirmed'});
+  }
+  const configured=points.length;
+  const rows=cells?.items||[];
+  for(const row of rows){
+    if(row.latitude==null||row.longitude==null)continue;
+    const xy=mapProjection([row.longitude,row.latitude]);
+    if(xy)points.push({key:row.line_id,xy,title:row.gateway+' · WLOC '+row.status+' · ±'+row.accuracy_m+' m',tone:'estimated-'+row.status});
+  }
+  const chosen=points.find(p=>p.key===focus);
+  const zoom=chosen?5:1;
+  const [cx,cy]=chosen?.xy||[250,124];
+  const estimated=points.length-configured;
   return <>
-    <svg viewBox="24 12 452 224" className="noc-map" role="img" aria-label="World map with configured gateway sites">
+    <svg viewBox="24 12 452 224" className="noc-map" role="img" aria-label="Gateway sites and approximate serving cell locations">
       {[52,112,172,232].map(y=><line key={y} x1="24" x2="476" y1={y} y2={y}/>)}
-      {[72,132,192,252,312,372,432].map(x=><line key={x} y1="12" y2="236" x1={x} x2={x}/>)}
-      <path d={landPath}/>
-      {mapped.map(site=>{
-        const xy=mapProjection([site.longitude!,site.latitude!]);
-        const online=gateways.some(device=>device.site_id===site.id&&device.state==='online');
-        return xy&&<g key={site.id} className={online?'site-online':'site-unconfirmed'}>
-          <circle cx={xy[0]} cy={xy[1]} r="7"/><circle cx={xy[0]} cy={xy[1]} r="3.5"/>
-          <title>{site.name} · {site.location_source}</title>
-        </g>;
-      })}
+      {[72,132,192,252,312,372,432].map(x=><line key={x} x1={x} x2={x} y1="12" y2="236"/>)}
+      <g transform={'translate(250 124) scale('+zoom+') translate('+(-cx)+' '+(-cy)+')'}>
+        <path vectorEffect="non-scaling-stroke" d={landPath}/>
+        {points.map(point=><g key={point.key} className={point.tone}
+          transform={'translate('+point.xy.join(' ')+') scale('+1/zoom+')'}
+          onClick={wallboard?undefined:()=>setFocus(chosen===point?'':point.key)}>
+          <circle r="7"/><circle r="3.5"/><title>{point.title}</title>
+        </g>)}
+      </g>
     </svg>
-    <p className="noc-map-caption">{mapped.length?mapped.length+' of '+sites.length+' sites mapped':sites.length?'No site coordinates configured':'No sites in this scope.'}</p>
-    {!wallboard&&sites.length>0&&<ul className="noc-site-list">{sites.map(site=><li key={site.id}>
-      <button type="button" onClick={()=>select(site.id)}>{site.name} <small>{site.country} · {site.location_source||'Location unavailable'}</small></button>
-      {edit&&<button type="button" onClick={()=>edit(site)} aria-label={'Edit location for '+site.name}>Edit</button>}
-    </li>)}</ul>}
+    <div className="noc-map-caption">
+      {configured} configured · {estimated} estimated{cells&&!cells.enabled?' · WLOC off':''}
+      {chosen&&<button type="button" onClick={()=>setFocus('')}>World view</button>}
+      {!sites.length&&!rows.length&&' · No locations in this scope'}
+    </div>
+    {!wallboard&&<ul className="noc-site-list">
+      {sites.map(site=><li key={site.id}>
+        <button type="button" onClick={()=>select(site.id)}>{site.name} <small>{site.country} · {site.location_source||'No fixed coordinates'}</small></button>
+        {site.latitude!==null&&<button type="button" onClick={()=>setFocus(site.id)}>Locate</button>}
+        {edit&&<button type="button" onClick={()=>edit(site)} aria-label={'Edit location for '+site.name}>Edit</button>}
+      </li>)}
+      {rows.map(row=>{
+        const located=row.latitude!=null&&row.longitude!=null;
+        const id=row.gateway+' · '+row.ordinal;
+        return <li key={row.line_id} className={row.line_id===chosen?.key?'map-selected':''}>
+          <div className="map-evidence">
+            <button type="button" onClick={()=>inspect('lines',row.line_id,'GoIP line')}>{id}</button>
+            {row.rat&&<small>{[row.rat,row.operator,row.plmn,row.manual&&row.plmn?'Manual code':'',
+              (row.rat==='LTE'||row.rat==='NR'?'TAC ':'LAC ')+row.area,'Cell '+row.cell].filter(Boolean).join(' · ')}</small>}
+            <small className={'estimate-'+row.status}>{located?
+              'WLOC · Approx. '+(row.status==='area'?'area only':'cell')+' · '+row.latitude!.toFixed(5)+', '+row.longitude!.toFixed(5)+' · ±'+row.accuracy_m+' m':
+              lookupText[row.status]||'Location unavailable'}</small>
+            {row.checked_at&&<small>Checked {time(row.checked_at,zone,true)} · {zone}</small>}
+          </div>
+          {located&&<button type="button" onClick={()=>setFocus(row.line_id)}>Locate</button>}
+          {row.manual&&changeCode&&<OperatorCode key={row.operator} change={changeCode} row={row}/>}
+        </li>;
+      })}
+    </ul>}
   </>;
 }
 

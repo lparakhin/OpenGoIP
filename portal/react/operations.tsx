@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Inspect, Line, Service, Snapshot, VirtualLine} from './types';
 import {label,providerNames,time} from './types';
@@ -39,13 +40,25 @@ function sourceName(line:Line|VirtualLine) {
   return line.source_label||(line.source&&providerNames[line.source])||('assigned' in line&&!line.assigned?'Unassigned':'Unknown source');
 }
 
-export function RouteGraph({data,inspect,wallboard,signal}:{data:Snapshot;inspect:Inspect;wallboard:boolean;signal:(line:Line)=>ReactNode}) {
+function elapsed(from:string,now:number) {
+  const age=Math.max(0,Math.floor((now-Date.parse(from))/1000));
+  return age<60?age+'s':age<3600?Math.floor(age/60)+'m '+age%60+'s':Math.floor(age/3600)+'h '+Math.floor(age%3600/60)+'m';
+}
+
+function expires(until:string,now:number) {
+  const left=Math.max(0,Math.ceil((Date.parse(until)-now)/1000));
+  return Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+}
+
+export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;now:number;inspect:Inspect;wallboard:boolean;signal:(line:Line)=>ReactNode}) {
+  const [offset,setOffset]=useState(0);
   const attention=new Set(data.incidents.filter(item=>!item.suppressed).map(item=>item.line_id));
   const virtual=data.vowifi_lines||[];
   const physical=[...data.lines].sort((a,b)=>Number(attention.has(b.id))-Number(attention.has(a.id)));
   const paths:(VirtualLine|Line)[]=[...physical.slice(0,2),...virtual.slice(0,1),...physical.slice(2),...virtual.slice(1)];
   if(!paths.length)return <p className="noc-empty">No lines match this scope.</p>;
-  const routes=paths.slice(0,3);
+  const start=offset<paths.length?offset:0;
+  const routes=paths.slice(start,start+3);
   const shared=routes.length===3&&routes[0].source_id&&routes.every(r=>r.source_id===routes[0].source_id);
   return <div className="flow-map">
     <ul className={'noc-route-list flow-list'+(shared?' common-source':'')}>
@@ -58,17 +71,24 @@ export function RouteGraph({data,inspect,wallboard,signal}:{data:Snapshot;inspec
         const source=ims?(assigned?'assigned':'quiet'):nodeTone(binding);
         const dataset=ims?'vowifi':'lines';
         const slot=line.bank_slot?'Slot '+line.bank_slot:assigned?'Assigned SIM':'SIM';
+        const card=line.home_operator&&assigned&&!wallboard?line.home_operator:slot;
+        const seen=!ims&&line.slot_last_seen;
+        const status=label(binding);
         return <li key={dataset+(ims?line.id||line.name:line.id)}>
           {shared&&index!==1&&<svg className={'branch '+source} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path vectorEffect="non-scaling-stroke" d="M0 100 C58 100 42 0 100 0"/>
+            <path className="branch-flow" pathLength="100" vectorEffect="non-scaling-stroke" d="M0 100 C58 100 42 0 100 0"/>
           </svg>}
           <button type="button" className="flow-path" disabled={wallboard} onClick={()=>inspect(dataset,line.id,ims?'VoWiFi line':'GoIP line')}>
             <Node icon="bank" name={wallboard&&ims?'SIM source':sourceName(line)} detail={line.source?providerNames[line.source]:'—'} tone="quiet"/>
-            <Node icon="sim" name={slot} detail={label(binding)} tone={source}/>
+            <Node icon="sim" name={card} detail={<span title={seen?status+' · Last slot report '+seen:status}>
+              {card!==slot?slot+' · ':''}{status}</span>} tone={source}/>
             <Node icon={ims?'wifi':'radio'} name={ims?line.name:line.gateway}
-              detail={ims?'Virtual line':line.channel?'Channel '+line.channel:'Line '+line.ordinal} tone={end}/>
+              detail={ims?'Virtual line':<>{line.channel?'Channel '+line.channel:'Line '+line.ordinal}
+                {!wallboard&&line.observed_at&&<span className="flow-age" title="Time since registration report"> · {elapsed(line.observed_at,now)}</span>}</>} tone={end}/>
             <Node icon={ims?'ims':'globe'} name={ims?'IMS':line.serving_operator||line.serving_plmn||'Unknown PLMN'}
-              detail={<>{label(state)}{!ims&&signal(line)}</>} tone={end}/>
+              detail={<>{label(state)}{ims&&line.expires_at&&<span className="flow-age"> · SIP {expires(line.expires_at,now)}</span>}
+                {!ims&&line.roaming_badge==='current'&&<b className="flow-roaming" title="Roaming">R</b>}{!ims&&signal(line)}</>} tone={end}/>
           </button>
         </li>;
       })}
@@ -76,7 +96,8 @@ export function RouteGraph({data,inspect,wallboard,signal}:{data:Snapshot;inspec
     {!wallboard&&<div className="noc-panel-actions">
       <button onClick={()=>inspect('lines',undefined,'GoIP lines')}>GoIP lines · {physical.length}</button>
       {data.vowifi_lines&&<button onClick={()=>inspect('vowifi',undefined,'VoWiFi lines')}>VoWiFi lines · {virtual.length}</button>}
-      {paths.length>routes.length&&<small>Showing {routes.length} of {paths.length} routes</small>}
+      {paths.length>3&&<button type="button" onClick={()=>setOffset(start+3<paths.length?start+3:0)}>
+        {start+1}–{start+routes.length} of {paths.length} · {start+3<paths.length?'Next':'First'} routes</button>}
     </div>}
   </div>;
 }
@@ -89,7 +110,9 @@ export function VirtualLines({lines,inspect,wallboard,zone}:{lines:VirtualLine[]
       {rows.map(line=><button className="ims-line" type="button" disabled={wallboard} key={line.id||line.name}
         onClick={()=>inspect('vowifi',line.id,'VoWiFi line')}>
         <Icon name="wifi"/>
-        <span><strong>{line.name}</strong>{!wallboard&&<small>{sourceName(line)}{line.bank_slot?' · Slot '+line.bank_slot:''}</small>}</span>
+        <span><strong>{line.name}</strong>{!wallboard&&<>
+          <small className="ims-operator">{[line.home_operator,line.bank_slot?'Slot '+line.bank_slot:null].filter(Boolean).join(' · ')}</small>
+          <small>{sourceName(line)}</small></>}</span>
         <span><b className={nodeTone(line.state)}>{label(line.state)}</b>
           {line.expires_at?<small>SIP until {time(line.expires_at,zone,true)}</small>:
             line.updated_at&&<small>Updated {time(line.updated_at,zone,true)}</small>}</span>

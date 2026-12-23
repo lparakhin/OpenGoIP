@@ -24,3 +24,5 @@ curl -fsSL https://raw.githubusercontent.com/pbakondy/mcc-mnc-list/97bc165252bb9
 echo "42b5a970ce0fe1046428bc6aeadc3ae0459abccaec6efb907dc7a00ecaa5fa45  $source_file" | sha256sum --check &&
 python3 tools/sync_mcc_mnc.py "$source_file" --check
 ```
+
+The WLOC client in `goipcore/wloc.py` uses the wire description and public test vectors in [smartoptimus/als at 10ef2e87](https://github.com/smartoptimus/als/tree/10ef2e87831d9e33eb01d19c93c365c45e0fe55f) (CC0 1.0). The client has no runtime dependency on that repository. Apple operates the external WLOC service. The reference license does not grant rights to the service or its data.

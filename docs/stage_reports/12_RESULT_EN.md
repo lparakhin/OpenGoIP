@@ -1,5 +1,21 @@
 # Stage 12 result
 
+## Live routes and gateway cell locations
+
+DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-19, DASH-20, DASH-24 to DASH-26, DASH-37, ROAM-01 to ROAM-04 and LANG-01. The [dashboard projection](../../goipcontrol/dashboard.py) separates SIM operator labels from the serving network. [Routes and VoWiFi](../../portal/react/operations.tsx) use the same labels. The [map](../../portal/react/charts.tsx) distinguishes fixed sites, cell matches and area estimates. The [background worker](../../goipcontrol/cell_locations.py) accepts current cell observations, checks the deployment policy and releases its database connection before HTTPS. The [administration endpoint](../../goipcontrol/dashboard_api.py) limits manual serving codes to the current text operator and line.
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py` | 415 offline tests and 60 reference checks passed. [Protocol tests](../../tests/test_wloc.py) verify GSM, UMTS, LTE and NR request bytes against the four public examples in [smartoptimus/als](https://github.com/smartoptimus/als/tree/10ef2e87831d9e33eb01d19c93c365c45e0fe55f). They exercise signed coordinates, neighbours, area fallback, invalid frames and missing coordinates. |
+| `python3 -m unittest -v test_dashboard test_network_observations test_foundation test_telegram_sms test_external_integrations` | 97 PostgreSQL tests passed. [Dashboard tests](../../tests_postgres/test_dashboard.py) verify IMS and slot labels, filters and masking, the lookup policy, caching, network timeout, changed operator, missing registration and configured site priority. |
+| `python3 -m unittest -v test_dashboard.DashboardMigrationTests` | Both upgrade checks passed, including conversion of the former display default and preservation of local schedules. A separate connection check with `PGOPTIONS='-c timezone=Europe/Moscow'` returned UTC. |
+| `python3 -m goipcontrol migrate` and `python3 -m goipcontrol cell-lookup` | On a private database the CLI enabled, reported and disabled lookup. The service command with no action stayed active until the test timeout. No production service was started. |
+| `python3 tools/build_openapi.py --check`, `bash -n deploy/install-native.sh`, `uv build --offline --wheel` | The contract, shell syntax and package build passed. The wheel contains the WLOC client, worker, migration and updated portal. |
+| `npm ci`, `npm run build:portal`, `npm run check:portal` and `npm run test:ui` | TypeScript, generated assets and DOM checks passed for 26 sections and 22 dialogs. |
+| `npm run test:browser` | [Chromium checks](../../tools/test_noc_browser.mjs) passed. They cover carrier labels on routes and VoWiFi rows, pause and reduced motion, cell and area markers, location controls, UTC dates and wallboards up to 3840 × 2160. |
+
+The proxy returned HTTP 403 while opening an HTTPS tunnel to Apple WLOC for a public sample. The live endpoint, hardware reports and VPS deployment remain unverified. Network tests used synthetic responses. [Deployment instructions](../NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup) describe the data sent, retention and disable command.
+
 ## VoWiFi lines and operations console
 
 DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-20, DASH-24 to DASH-26 and DASH-37. The [dashboard](../../goipcontrol/dashboard.py) lists virtual lines in inventory order before it applies SIM group and source filters. A valid worker lease and SIP expiry are necessary for the registered state. The [API](../../goipcontrol/dashboard_api.py) masks virtual lines on wallboards. The [operations view](../../portal/react/operations.tsx) combines the route diagram, per-line VoWiFi status and transport gauges with the [report trend](../../portal/react/charts.tsx). The [PDF download](../../portal/react/export.ts) uses a fixed viewport and the visible scope. No database migration or external dashboard service is necessary.
