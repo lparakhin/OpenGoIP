@@ -35,14 +35,21 @@ The base Compose file publishes the portal. The additional file publishes UDP 44
 ## Configure the gateway
 
 1. Add the gateway to inventory with its actual number of lines. Open its details and select **Device setup**.
-2. In **SMS Server**, select the physical line. Enter the **SMS Client ID** and **Password** that the gateway will use on the SMS page of that line. Set **SMS Server IP** on the gateway to the listener address that the gateway can reach. Set **SMS Server Port** to 44444.
+2. In **SMS Server**, select a physical line or [configure all lines without SMS credentials](#generate-sms-client-ids). Use the same ID and password on the SMS page of each corresponding gateway line. Set **SMS Server IP** to the listener address that the gateway can reach. Set **SMS Server Port** to 44444.
 3. In **RADMIN**, enter the **Remote Server ID** and **Remote Server Key** that the gateway will use in Preferences. Set **Remote Server** on the gateway to the listener address that the gateway can reach. Set **Remote Server Port** to 1920. Enable **Remote Control**.
 4. For each transport, leave the source IPv4 address empty for a gateway with a changing address. Use a unique SMS Client ID or RADMIN ID for each unrestricted registration. To restrict registration to one fixed address, enter the IPv4 address seen by the listener. Save the portal credentials before changing the destination on the gateway.
 5. Check **Last accepted registration** for each transport. The portal reports authentication evidence. SMS submission, cellular registration, and remote web access have separate acceptance checks.
 
 The **SMPP SMSC** settings belong to a separate service. Use separate credentials for each transport. The portal encrypts credentials at rest and displays metadata and the last acceptance time. Use **Revoke credentials** to remove an admission. Retain the wrapping key with the approved server secrets during backup and recovery.
 
-For a SIMbank with RADMIN support, open **Device setup → RADMIN**. Use its own ID, key, and source IPv4 address. For a gateway with multiple lines, repeat the **SMS Server** step for each configured SMS client ID. [SMBT32 RADMIN client](../research/firmware_analysis/results/smb_radmcli/annotated/0000a650_FUN_0000a650.c#L46-L54)
+For a SIM Bank with RADMIN support, open **Device setup → RADMIN**. Use its own ID, key, and source IPv4 address. [SMBT32 RADMIN client](../research/firmware_analysis/results/smb_radmcli/annotated/0000a650_FUN_0000a650.c#L46-L54)
+
+### Generate SMS Client IDs
+
+1. Check the physical line count in **GoIP gateways**. Open **Device setup → SMS Server**. Select **All unconfigured lines**. This option appears on gateways with 2 to 99 lines when at least one line has no SMS credentials.
+2. Enter the **SMS base ID** without a line number. Keep any leading zeros. Check the preview. For example, base `90113` gives `9011301` through `9011304` on a four-port gateway. If line 2 already has credentials, the preview shows lines 1, 3 and 4. Line 3 keeps suffix `03`.
+3. Enter the **SMS password** once. The password and optional source restriction apply to the lines in the preview. Select **Save credentials**. The server saves all listed lines together. If the list changes or an ID conflicts, reopen **Device setup** and check the preview. Existing lines keep their credentials.
+4. To change one line, select its physical number. To change the gateway web login, use **Device setup → Web login**. The SMS base ID and password are independent of Remote SIM, RADMIN and the web login.
 
 ## Verify the bench
 

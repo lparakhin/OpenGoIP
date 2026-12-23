@@ -87,11 +87,11 @@ def configure(db, settings, user, ident, body, idem):
                 web = db.execute("SELECT nonce,ciphertext FROM gateway_uptime u WHERE generation=? "
                                  f"AND {WEB_READY} FOR SHARE", (gen,)).fetchone()
                 if not web:
-                    raise APIError(409, 'Set up the gateway web admin login in Monitoring settings first.')
+                    raise APIError(409, 'Save the gateway admin login under Device setup → Web login first.')
                 try:
                     gsm_password(key, gen, web['nonce'], web['ciphertext'])
                 except (InvalidTag, LogError):
-                    raise APIError(409, 'Update the web admin login in Monitoring settings first.') from None
+                    raise APIError(409, 'Update the admin login under Device setup → Web login first.') from None
                 nonce, ciphertext = web['nonce'], None
             else:
                 name, password = body['username'], body['password']

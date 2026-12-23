@@ -19,6 +19,11 @@ if __name__ == '__main__':
         parser.exit(1, 'Document the shared read-only call history.\n')
     if 'post' not in paths.get('/api/v1/dashboards/cell-operator', {}):
         parser.exit(1, 'Document the line-specific serving network code for the map.\n')
+    registration = paths['/api/v1/devices/{id}/registration']['post']['requestBody']['content']['application/json']['schema']
+    if not any(set(option['required']) == {'protocol', 'lines', 'base_id', 'secret'}
+               and option['properties']['secret']['writeOnly'] and option['properties']['base_id']['type'] == 'string'
+               for option in registration['oneOf']):
+        parser.exit(1, 'Document automatic SMS IDs and protect the common SMS password.\n')
     diagnostics = paths.get('/api/v1/devices/{id}/slot-diagnostics', {})
     sample = document['components']['schemas']['BankSlotSample']['properties']['fields']
     if set(diagnostics) != {'get'} or len(sample['required']) != 34:

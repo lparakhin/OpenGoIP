@@ -202,6 +202,10 @@ try {
   await currentSettings.getByLabel('Use Encryption Key').check();
   assert.equal(await currentSettings.getByLabel('Encryption Key',{exact:true}).getAttribute('type'),'password');
   await selectSettings('SMS Server');
+  assert.equal(await currentSettings.getByLabel('Physical line').inputValue(),'0');
+  await currentSettings.getByLabel('SMS base ID').fill('007');
+  assert.deepEqual(await currentSettings.locator('[data-sms-line]').allTextContents(),['00701','00702']);
+  await capture('sms-id-preview-mobile');
   await currentSettings.getByLabel('Physical line').selectOption('2');
   await currentSettings.getByLabel('SMS Client ID').fill('browser-sms-line-2');
   assert.equal(await currentSettings.getByLabel('SMS password',{exact:true}).getAttribute('type'),'password');
@@ -214,7 +218,20 @@ try {
   await currentSettings.getByText('Waiting for registration',{exact:true}).waitFor();
   await currentSettings.getByLabel('Physical line').selectOption('1');
   assert.equal(await currentSettings.getByLabel('SMS Client ID').inputValue(),'');
+  await currentSettings.getByLabel('Physical line').selectOption('0');
+  await currentSettings.getByLabel('SMS base ID').fill('007');
+  assert.deepEqual(await currentSettings.locator('[data-sms-line]').allTextContents(),['00701']);
+  await currentSettings.getByLabel('SMS password',{exact:true}).fill('browser-sms-common');
+  const seriesSaved=page.waitForResponse(response=>response.url().endsWith('/registration')&&response.request().method()==='POST');
+  await currentSettings.getByRole('button',{name:'Save credentials'}).click();
+  const seriesResponse=await seriesSaved;
+  assert.equal(seriesResponse.status(),200);
+  assert.deepEqual(seriesResponse.request().postDataJSON(),{protocol:'sms',base_id:'007',lines:[1],secret:'browser-sms-common',source_ip:null});
+  await currentSettings.getByText('Waiting for registration',{exact:true}).waitFor();
+  assert.equal(await currentSettings.getByLabel('SMS Client ID').inputValue(),'00701');
+  assert.equal(await currentSettings.getByLabel('Physical line').locator('[value="0"]').count(),0);
   await currentSettings.getByLabel('Physical line').selectOption('2');
+  assert.equal(await currentSettings.getByLabel('SMS Client ID').inputValue(),'browser-sms-line-2');
   assert.equal(await currentSettings.getByLabel('Source IPv4 address (optional)').inputValue(),'198.51.100.40');
   await checkViewport(320,680);
   assert.ok(await settings.evaluate(element=>element.scrollWidth<=element.clientWidth+1));
@@ -1431,11 +1448,14 @@ try {
   assert.equal(await remoteKey.getAttribute('type'),'text');
   await form.getByRole('button',{name:'Hide Remote Server Key',exact:true}).click();
   await sms.check();
-  for(let i=1;i<=4;i++){
-    const line=form.getByRole('group',{name:`Line ${i}`,exact:true});
-    await line.getByLabel('SMS Client ID').fill(`BrowserGST0123-${i}`);
-    await line.getByLabel('SMS password',{exact:true}).fill(`browser-sms-${i}`);
-  }
+  const autoIds=form.getByRole('checkbox',{name:'Generate SMS Client IDs'});
+  await autoIds.uncheck();
+  await form.getByRole('group',{name:'Line 2',exact:true}).getByLabel('SMS Client ID').fill('manual-id');
+  await autoIds.check();
+  await form.getByLabel('SMS base ID').fill('BrowserGST0123-');
+  assert.deepEqual(await form.locator('[data-sms-line]').allTextContents(),
+    ['BrowserGST0123-01','BrowserGST0123-02','BrowserGST0123-03','BrowserGST0123-04']);
+  await form.locator('[data-sms-series]').getByLabel('SMS password',{exact:true}).fill('browser-sms-common');
   await sim.check();
   await form.getByLabel('Remote SIM base ID').fill('602');
   await form.getByLabel('SIM password',{exact:true}).fill('browser-sim-secret');
@@ -1478,7 +1498,7 @@ try {
   assert.equal(await savedRemoteKey.inputValue(),'browser-masked-edit');
   await selectSettings('SMS Server');
   await currentSettings.getByLabel('Physical line').selectOption('4');
-  assert.equal(await currentSettings.getByLabel('SMS Client ID').inputValue(),'BrowserGST0123-4');
+  assert.equal(await currentSettings.getByLabel('SMS Client ID').inputValue(),'BrowserGST0123-04');
   await currentSettings.getByRole('button',{name:'Close',exact:true}).click();
   await page.goto(new URL('#remotes',fixture.url).href);
   const enrolled=page.getByRole('row').filter({hasText:'BrowserGST0123'});
@@ -1587,7 +1607,9 @@ try {
     await capture(size===uptimeViewport?'gateway-uptime':'gateway-uptime-mobile');
   }
   await checkViewport(uptimeViewport.width,uptimeViewport.height);
-  await uptimePanel.getByText('Set up web login').click();
+  assert.equal(await uptimePanel.getByRole('button',{name:/web login/i}).count(),0);
+  await page.locator('#modal').getByRole('button',{name:'Device setup',exact:true}).click();
+  await selectSettings('Web login');
   const webLogin=settings.locator('[data-device-pane=web]');
   await webLogin.waitFor();
   assert.equal(await settings.getByRole('button',{name:'Web login',exact:true}).getAttribute('aria-pressed'),'true');
@@ -1599,6 +1621,7 @@ try {
   assert.deepEqual(monitorWrites,[{enabled:true,username:'user',password:'test-login'}]);
   await uptimeRow.locator('button.name').click();
   const testPanel=page.locator('.simtest-panel');
+  assert.equal(await uptimePanel.getByRole('button',{name:/web login/i}).count(),0);
   assert.equal(await testPanel.locator('input').count(),0);
   await testPanel.getByRole('button',{name:'Monitor only'}).waitFor();
   await uptimePanel.getByText('Monitoring settings').click();
@@ -1707,7 +1730,6 @@ try {
   await logPanel.getByText(/Collecting · GSM diagnostics · 100 bytes/).waitFor();
   assert.deepEqual(logWrites[2],{action:'start-gsm'});
   assert.equal(await gsmSetup.locator('input').count(),0);
-  await page.unroute(logRoute);
   await page.unroute(logRoute+'/entries');
 
   await uptimePanel.getByText('Check a device log for a reboot cause').click();
@@ -1720,6 +1742,19 @@ try {
   await saveCause.click();
   await uptimePanel.waitFor({state:'hidden'});
   assert.deepEqual(monitorWrites[4],{boot_at:'2026-12-20T17:44:18Z',cause:'scheduled'});
+  Object.assign(sampleGateway,{capacity:4,reported_capacity:4,firmware:'GST1610-1.01-70-15',model:'',
+    simtest:{enabled:false,supported:false,connected:true}});
+  Object.assign(logState,{supported:false,enabled:false,registered_at:'2026-12-23T19:50:25Z',mode:null,state:'off',size_bytes:0});
+  await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
+  await uptimeRow.getByText('4 · Detected',{exact:true}).waitFor();
+  await uptimeRow.locator('button.name').click();
+  await testPanel.getByText(/current SIMTEST state is unknown/).waitFor();
+  await logPanel.getByText('System log · RADMIN Telnet').click();
+  await logPanel.getByText(/received the Telnet registration.*19:50:25 UTC · 0 bytes/).waitFor();
+  assert.equal(await logPanel.locator('[data-shell-note]').isVisible(),false);
+  assert.equal(await logPanel.getByRole('button').count(),0);
+  await page.keyboard.press('Escape');
+  await page.unroute(logRoute);
   await page.unroute(uptimeList);
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   await gatewayRow.getByRole('button',{name:'More actions'}).click();

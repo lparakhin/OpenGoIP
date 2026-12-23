@@ -1,5 +1,11 @@
 # Development progress
 
+## SMS settings for multiple lines
+
+INV-01, UI-02, SEC-04, SMS-02 and API-02. The [GST SMS form](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/sms_setting.html#L891) copies the SMS password and increments the ID. OpenGoIP shows the actual physical line suffixes before it saves [the SMS credentials](../goipcontrol/gateway_registration.py). One request covers all lines without SMS credentials. The gateway card keeps monitoring controls. The web login form is in **Device setup**.
+
+`python3 tools/check_dev.py` passed 423 application tests and 60 reference checks. The six [PostgreSQL test modules](stage_reports/15_RESULT_EN.md#sms-settings-for-multiple-lines) passed 137 tests. Chromium verified generated IDs, manual settings and the saved login. Local checks reproduced the separate uptime, SIMTEST and Telnet states on a four-line GST profile. The GST1610-1.01-70-15 device test remains open.
+
 ## Physical gateway lines and device actions
 
 INV-01, UI-02, UI-03, SEC-04, SIM-04 and DIST-05. The [GST firmware template](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/status.xml#L24) includes a status row for each physical port. [Schema 105](../goipcontrol/migrations/105_gateway_ports.sql) records the first verified count, source and time. The [inventory update](../goipcontrol/device_identity.py) keeps existing lines. The [native portal](../portal/react/records.tsx) opens the card from the device name. It provides direct access to setup and remote web sessions. **•••** contains the other permitted actions.

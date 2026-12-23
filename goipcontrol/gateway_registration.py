@@ -127,6 +127,33 @@ def material(body, protocol, line):
     return wire_id, secret.encode('ascii'), source_ip
 
 
+def configure_missing_sms(db, user, inventory, key, body):
+    """Create only the SMS accounts in the administrator's preview."""
+    ident = inventory['id']
+    base, lines = body['base_id'], body['lines']
+    if not 2 <= inventory['capacity'] <= 99:
+        raise APIError(422, 'Automatic SMS IDs require 2 to 99 physical lines')
+    if not isinstance(base, str) or not re.fullmatch(r'[!-:<-~]{1,62}', base):
+        raise APIError(422, 'Use 1 to 62 printable ASCII characters without spaces or semicolons for the SMS base ID')
+    if not isinstance(body['secret'], str) or not 1 <= len(body['secret']) <= 64:
+        raise APIError(422, 'Enter an SMS password with 1 to 64 characters')
+    if (not isinstance(lines, list) or not 1 <= len(lines) <= inventory['capacity']
+            or any(type(n) is not int or not 1 <= n <= inventory['capacity'] for n in lines)
+            or lines != sorted(set(lines))):
+        raise APIError(422, 'Select the unconfigured physical lines in order')
+    missing = db.execute(
+        "SELECT l.ordinal FROM lines l WHERE l.device_id=? AND NOT EXISTS ("
+        "SELECT 1 FROM gateway_credentials c WHERE c.device_id=l.device_id AND c.protocol='sms' AND c.line=l.ordinal) "
+        "ORDER BY l.ordinal", (ident,),
+    ).fetchall()
+    if lines != [row['ordinal'] for row in missing]:
+        raise APIError(409, 'SMS settings changed. Reopen Device setup and check the line list.')
+    for line in lines:
+        configure(db, user, ident, 'sms', line, key, {
+            'wire_id': f'{base}{line:02d}', 'secret': body['secret'], 'source_ip': body.get('source_ip'),
+        })
+
+
 def write(db, settings, user, device_id, method, body, idem, https):
     if not https:
         raise APIError(403, 'Gateway provisioning requires HTTPS')
@@ -135,8 +162,11 @@ def write(db, settings, user, device_id, method, body, idem, https):
         raise APIError(400, 'Required: Idempotency-Key')
     required = {'protocol', 'line'}
     optional = set()
+    auto_sms = method == 'POST' and body.get('protocol') == 'sms' and 'lines' in body
     if method == 'POST':
-        if body.get('protocol') == 'sim':
+        if auto_sms:
+            required = {'protocol', 'base_id', 'lines', 'secret'}
+        elif body.get('protocol') == 'sim':
             required |= remote_sim_registration.REQUIRED_FIELDS
             optional |= remote_sim_registration.FIELDS - remote_sim_registration.REQUIRED_FIELDS
         else:
@@ -144,7 +174,7 @@ def write(db, settings, user, device_id, method, body, idem, https):
         optional.add('source_ip')
     if not required <= body.keys() <= required | optional:
         raise APIError(422, 'Complete the fields for this gateway registration operation')
-    protocol, line = target(body)
+    protocol, line = ('sms', None) if auto_sms else target(body)
     try:
         with db.write_transaction():
             live = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1',
@@ -177,6 +207,8 @@ def write(db, settings, user, device_id, method, body, idem, https):
                                          (device_id, protocol, line))
                 if removed.rowcount:
                     audit(db, live, 'gateway.registration.revoked', device_id)
+            elif auto_sms:
+                configure_missing_sms(db, live, inventory, key, body)
             elif protocol == 'sim':
                 entry = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal LIMIT 1',
                                    (device_id,)).fetchone()

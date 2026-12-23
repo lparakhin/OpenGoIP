@@ -171,7 +171,7 @@ If the portal shows **NTP paused**, check `timedatectl show -p NTPSynchronized -
 ## Add equipment and check its connection
 
 1. Open **GoIP gateways** or **SIM Bank** and select **Add gateway** or **Add SIM Bank**.
-2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Use **Inventory options** to reserve lines or slots before the first status report. Enable **SMS Server** or **Remote SIM** if the device uses those services. Enter the SMS Client ID and password for each enabled line.
+2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Use **Inventory options** to reserve lines or slots before the first status report. Enable **SMS Server** or **Remote SIM** if the device uses those services. On a multiport gateway, use **Generate SMS Client IDs** to enter one SMS base ID and password. Clear this option to set each line separately.
 3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Device & Auto-provision**, enter the serial number, enable Auto-provision, and use **Copy Provision Server URL** after you save the settings.
 4. Open **Device connections**. Filter by device, service, or result. The log shows the source IPv4 address and port seen by the listener. For devices behind NAT, these are the public endpoint values. A Remote SIM rejection can also show its cause, reported wire ID, and message number. Use **All devices** to see these attempts.
 
@@ -190,7 +190,7 @@ Select a device name to open its card. Administrators can select **Device setup*
 
 Schema 105 preserves existing lines and assignments. OpenGoIP accepts 1, 4, 8 or 16 consecutive line numbers from a complete status table. It ignores gaps, conflicting columns and filtered reports. The first valid count stays fixed. If the inventory already contains more lines, the list shows both counts and preserves all records. The serial number helps verify device identity. It does not specify the count.
 
-OpenGoIP adds missing lines and extends an existing Remote SIM base ID if the new endpoints are valid. If the audit log shows `gateway.lines.sim_setup_required`, check **Device setup → Remote SIM**. Configure the SMS Client ID and password separately for each new line that uses SMS Server. If you use Auto-provision, check that the selected profile supports the detected count.
+OpenGoIP adds missing lines and extends an existing Remote SIM base ID if the new endpoints are valid. If the audit log shows `gateway.lines.sim_setup_required`, check **Device setup → Remote SIM**. In **Device setup → SMS Server**, select [All unconfigured lines](GATEWAY_REGISTRATION_EN.md#generate-sms-client-ids) to generate SMS Client IDs for the new lines. If you use Auto-provision, check that the selected profile supports the detected count.
 
 ### Remove a gateway or SIM Bank from the inventory
 
