@@ -1,6 +1,6 @@
 # Set up GoIP devices with Auto-provision
 
-Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry and the credentials for the selected services. For a device in inventory, open **Device setup** in its details. Select **Remote SIM**, **SMS Server**, or **RADMIN** to edit the credentials and check the last accepted registration. **SMS Server** appears on gateways. Open **Device & Auto-provision** to edit the serial number and firmware profile.
+Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry and the credentials for the selected services. For a device in inventory, select **Device setup** in its row. Select **Remote SIM**, **SMS Server**, or **RADMIN** to edit the credentials and check the last accepted registration. **SMS Server** appears on gateways. Use **Web login** on a gateway to [detect the physical lines](NATIVE_DEPLOYMENT_EN.md#detect-physical-gateway-lines). Open **Device & Auto-provision** to edit the serial number and firmware profile. Check that the profile supports the detected line count before you publish it.
 
 ## Start the listeners
 

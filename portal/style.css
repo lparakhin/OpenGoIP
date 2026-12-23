@@ -336,8 +336,26 @@
 .traffic-filters .toolbar,.toolbar:has(#connection-filters),#connection-filters { align-items: flex-end; }
 .traffic-filters label,.connection-log small { display: block; }
 .operation-note { margin: 12px 16px; color: var(--muted); }
-.device-inventory .row-actions { min-width: 220px; flex-wrap: wrap; gap: 6px; }
+.device-inventory td:has(.row-actions) { max-width: none; }
+.device-inventory .row-actions { width: max-content; gap: 6px; }
 .device-inventory .row-actions button { padding: 6px 9px; font-size: 12px; }
+.device-inventory .device-more {
+    background: #172331; color: var(--ink); padding: 5px;
+    border: 1px solid #3a4a61; border-radius: 10px;
+    max-height: calc(100dvh - 16px); box-shadow: 0 8px 28px #0006;
+}
+@supports (position-area: bottom span-left) {
+    .device-inventory .device-more {
+        position-area: bottom span-left; justify-self: end; inset: auto; margin: 4px 0;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+}
+.ops-active .device-inventory .row-actions .device-more button {
+    display: block; width: 100%; padding: 9px 14px; text-align: left;
+    border: 0; border-radius: 5px; font-size: 13px;
+}
+.ops-active .device-inventory .row-actions .device-more button:is(:hover,:focus-visible) { background: #283b50; }
+.ops-active .device-inventory .row-actions .device-more button[data-op="delete"] { color: #ffbdc8; }
 .device-detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 .device-detail-actions [data-op="delete"] { margin-left: auto; }
 .ops-active .device-inventory button[data-op="delete"],

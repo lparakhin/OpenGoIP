@@ -1,5 +1,11 @@
 # Development progress
 
+## Physical gateway lines and device actions
+
+INV-01, UI-02, UI-03, SEC-04, SIM-04 and DIST-05. The [GST firmware template](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/status.xml#L24) includes a status row for each physical port. [Schema 105](../goipcontrol/migrations/105_gateway_ports.sql) records the first verified count, source and time. The [inventory update](../goipcontrol/device_identity.py) keeps existing lines. The [native portal](../portal/react/records.tsx) opens the card from the device name. It provides direct access to setup and remote web sessions. **•••** contains the other permitted actions.
+
+`python3 tools/check_dev.py` passed 423 application tests and 60 reference checks. `python3 -m unittest -v test_gateway_uptime test_native_remote_web test_device_setup test_foundation test_simtest` passed 54 PostgreSQL tests, including the upgrade from schema 104, automatic RADMIN reads and the HTML fallback. The [Stage 15 report](stage_reports/15_RESULT_EN.md#physical-gateway-lines-and-device-actions) lists the browser checks and the remaining physical test on GST1610-1.01-70-15.
+
 ## Device actions and PPTP field lengths
 
 INV-01, UI-02, UI-03, SEC-04 and DIST-05. The [device list](../portal/style.css) clipped the last buttons in the Actions column. The buttons now wrap. An administrator can also [open the delete confirmation](NATIVE_DEPLOYMENT_EN.md#remove-a-gateway-or-sim-bank-from-the-inventory) from the device card. The gateway confirmation warns about the loss of call history.

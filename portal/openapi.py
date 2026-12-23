@@ -13,7 +13,7 @@ def request(properties,required=()):
     return {'type':'object','properties':properties,'required':list(required)}
 
 schemas={
- 'DeviceCreate':request({'name':string(),'kind':{'type':'string','enum':['gateway','simbank']},'model':string(),'firmware':string(),'host':string(),'serial':string(),'capacity':{'type':'integer','minimum':1,'maximum':256,'default':16},'group_id':refid(),'secret_ref':string('Secret reference, not the key value.')},['name','kind']),
+ 'DeviceCreate':request({'name':string(),'kind':{'type':'string','enum':['gateway','simbank']},'model':string(),'firmware':string(),'host':string(),'serial':string(),'capacity':{'type':'integer','minimum':1,'maximum':256,'description':'Initial inventory count. The native server starts with one gateway line or 16 bank slots if omitted.'},'group_id':refid(),'secret_ref':string('Secret reference, not the key value.')},['name','kind']),
  'SIMCreate':request({'label':string(),'iccid':string('Empty or18–22digits.',pattern='^([0-9]{18,22})?$'),'imsi':string('Empty or5–15digits.',pattern='^([0-9]{5,15})?$'),'phone':string(),'operator':string(),'group_id':refid(),'slot_id':refid()},['label']),
  'BindingCreate':request({'sim_id':refid(),'line_id':refid()},['sim_id','line_id']),
  'MessageCreate':request({'line_id':refid(),'recipient':string(pattern='^\\+?[0-9]{3,20}$'),'text':string('At most3000 UTF-8bytes, not only characters.',3000)},['line_id','recipient','text']),
@@ -1492,7 +1492,8 @@ operation('post', '/api/v1/devices/{id}/uptime', 'Configure gateway checks or an
           'the device log to annotate a reboot. Use unknown to clear it. For monitoring, supply both login fields or use the saved gateway login. '
           'Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing '
           'checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep '
-          'the SIMTEST policy. Disabling uptime deletes its login and stops linked checks.')
+          'the SIMTEST policy. Saving a web login starts read-only gateway status checks over RADMIN. '
+          'A complete report can add physical lines. Disabling uptime deletes its login and stops linked checks.')
 uptime_event = request({
     'boot_at': string(format='date-time'), 'observed_at': string(format='date-time'),
     'previous_at': string(format='date-time'), 'previous_seconds': {'type': 'integer'},
@@ -1524,7 +1525,10 @@ setup_secret = string('Leave empty to keep the saved credential.', 128, minLengt
 setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
 for resource, properties in (
     ('devices', {'simtest': simtest_report, 'bank_read': bank_read, 'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
-                 'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time')}),
+                 'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time'),
+                 'reported_capacity': {'type': 'integer', 'enum': [1, 4, 8, 16],
+                                       'description': 'Physical lines in the first complete gateway status report.'},
+                 'capacity_source': {'enum': ['xml', 'html']}, 'capacity_at': string(format='date-time')}),
     ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
                                       limit=15, pattern='^[0-9]{15}$'),
                'imei_report_source': {'type': 'string', 'enum': ['sms', 'sim']},
@@ -1565,6 +1569,7 @@ operation('get', setup_route, 'Read device setup', description='Administrator ac
 paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {
     'type': 'object', 'properties': {**registration_metadata['properties'],
         'capacity': {'type': 'integer'}, 'serial': string(), 'server_address': {'type': ['string', 'null'], 'format': 'ipv4'},
+        'web_login_saved': {'type': 'boolean', 'description': 'Gateway only. The current RADMIN registration has a saved web login.'},
         'setup': {'type': ['object', 'null'], 'properties': {
             **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim')},
             'server_ip': setup_fields['server_ip'], 'source_ip': source_restriction,

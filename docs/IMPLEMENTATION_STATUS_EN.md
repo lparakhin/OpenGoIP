@@ -1,6 +1,6 @@
 # Development stage status
 
-The [gateway and SIM Bank lists](NATIVE_DEPLOYMENT_EN.md#remove-a-gateway-or-sim-bank-from-the-inventory) wrap the actions in each row. Administrators can also open the delete confirmation from the device card. The API, permissions and schema 104 are unchanged.
+Schema 105 records the [physical gateway line count](NATIVE_DEPLOYMENT_EN.md#detect-physical-gateway-lines) from the first complete RADMIN status table. OpenGoIP supports 1, 4, 8 and 16 lines. An administrator can save the web login under **Device setup → Web login**. Select the equipment name to open its card. The gateway and SIM Bank lists group maintenance commands under **•••**. See [Stage 15](stage_reports/15_RESULT_EN.md#physical-gateway-lines-and-device-actions) for verification and field limits.
 
 Administrators can [restart the running PPTP listener](NATIVE_DEPLOYMENT_EN.md#restart-the-pptp-listener) in **Platform → Device VPN** after confirmation. The restart disconnects all PPTP tunnels and clears temporary sign-in blocks. It preserves device accounts. Schema 104 is unchanged. Live verification is pending.
 

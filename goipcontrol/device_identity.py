@@ -5,6 +5,10 @@ import re
 from xml.etree import ElementTree
 
 from goipcore.sim_identity import IMEI, identity
+from portal.db import uid
+from portal.resources import audit
+
+from . import remote_sim_registration
 
 
 GATEWAY_STATUS = '/default/en_US/status.xml'
@@ -17,6 +21,25 @@ LABELS = {
 }
 GATEWAY_CELL_IDS = {'sn': 'serial', 'version': 'firmware', 'model': 'model'}
 FIELDS = ('serial', 'firmware', 'model')
+PORT_FIELD = re.compile(r'l([0-9]+)_(status_line|gsm_status|gsm_sim|module_status(?:_voip|_gsm)?)')
+
+
+def physical_lines(names):
+    """TELPORT controls the presence of these rows, even with no SIM or registration."""
+    groups = {}
+    for name in names:
+        if match := PORT_FIELD.fullmatch(name):
+            number, field = match.groups()
+            if len(number) > 2 or number.startswith('0'):
+                return None
+            # A warning changes the ID of the module cell in the same column.
+            if field.startswith('module_status'):
+                field = 'module_status'
+            groups.setdefault(field, set()).add(int(number))
+    if groups and (count := len(next(iter(groups.values())))) in (1, 4, 8, 16):
+        if all(ports == set(range(1, count + 1)) for ports in groups.values()):
+            return count
+    return None
 
 
 class StatusPage(HTMLParser):
@@ -26,8 +49,13 @@ class StatusPage(HTMLParser):
         self.labels = LABELS[kind]
         self.ids = GATEWAY_CELL_IDS if kind == 'gateway' else {}
         self.rows = []
+        self.port_fields = []
+        self.ports_complete = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == 'td' and (field := dict(attrs).get('id')) and PORT_FIELD.fullmatch(field):
+            self.port_fields.append(field)
+            self.ports_complete = False
         if tag == 'tr':
             self.rows.append(([], None))
         elif tag == 'td' and self.rows:
@@ -39,6 +67,8 @@ class StatusPage(HTMLParser):
             cell[1].append(data)
 
     def handle_endtag(self, tag):
+        if tag == 'table' and self.port_fields:
+            self.ports_complete = True
         if not self.rows:
             return
         if tag == 'td':
@@ -64,6 +94,7 @@ def parse(kind, payload, *, html=False):
         page.feed(text)
         page.close()
         reported = page.fields
+        ports = physical_lines(page.port_fields) if kind == 'gateway' and page.ports_complete else None
     else:
         if re.search(r'<!\s*(?:DOCTYPE|ENTITY)', text, flags=re.IGNORECASE):
             raise ValueError('Unexpected declarations in gateway status')
@@ -73,6 +104,7 @@ def parse(kind, payload, *, html=False):
             raise ValueError('Unreadable gateway status') from error
         if root.tag != 'status':
             raise ValueError('Unexpected gateway status')
+        ports = physical_lines(node.tag for node in root)
         reported = {key: {(node.text or '').strip() for node in root.findall(tag) if not len(node)}
                     for key, tag in zip(FIELDS, ('sn', 'version', 'model'), strict=True)}
     result = {}
@@ -83,25 +115,53 @@ def parse(kind, payload, *, html=False):
         pattern = r'[A-Za-z0-9][A-Za-z0-9._:/+() -]{0,95}' if field != 'serial' else r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}'
         if re.fullmatch(pattern, value) and value.lower() not in ('unknown', 'none', 'null', '0'):
             result[field] = value
+    if ports and all(len(reported[name]) <= 1 for name in ('serial', 'firmware')):
+        result['reported_capacity'] = ports
+        result['capacity_source'] = 'html' if html else 'xml'
     return result
 
 
-def save(db, device_id, observed_at, values):
+def save(db, device_id, observed_at, values, *, key=None):
     report = db.execute(
         'INSERT INTO device_identity_reports (device_id,serial,firmware,model,observed_at) VALUES(?,?,?,?,?) '
         "ON CONFLICT (device_id) DO UPDATE SET serial=COALESCE(NULLIF(EXCLUDED.serial,''),device_identity_reports.serial),"
         "firmware=COALESCE(NULLIF(EXCLUDED.firmware,''),device_identity_reports.firmware),"
         "model=COALESCE(NULLIF(EXCLUDED.model,''),device_identity_reports.model),observed_at=EXCLUDED.observed_at "
-        'WHERE device_identity_reports.observed_at<=EXCLUDED.observed_at RETURNING serial,firmware,model',
+        'WHERE device_identity_reports.observed_at<=EXCLUDED.observed_at RETURNING serial,firmware,model,reported_capacity',
         (device_id, *(values.get(field, '') for field in FIELDS), observed_at),
     ).fetchone()
     if report:
-        db.execute(
+        device = db.execute(
             "UPDATE devices SET serial=COALESCE(NULLIF(serial,''),?), "
             "firmware=CASE WHEN profile_id IS NULL AND firmware='' THEN ? ELSE firmware END, "
-            "model=CASE WHEN profile_id IS NULL AND model='' THEN ? ELSE model END WHERE id=?",
+            "model=CASE WHEN profile_id IS NULL AND model='' THEN ? ELSE model END WHERE id=? "
+            "RETURNING id,kind,capacity,serial,firmware,enabled",
             (report['serial'], report['firmware'], report['model'], device_id),
-        )
+        ).fetchone()
+        # A status subset cannot change a confirmed hardware layout.
+        if (device['kind'] == 'gateway' and device['enabled'] and report['reported_capacity'] is None
+                and values.get('reported_capacity')
+                and all(not report[k] or report[k] == device[k] for k in ('serial', 'firmware'))):
+            save_ports(db, device, observed_at, values['reported_capacity'], values['capacity_source'], key)
+
+
+def save_ports(db, device, observed_at, count, source, key):
+    ident = device['id']
+    db.execute('UPDATE device_identity_reports SET reported_capacity=?,capacity_source=?,capacity_at=? '
+               'WHERE device_id=?', (count, source, observed_at, ident))
+    previous = device['capacity']
+    # A smaller report cannot retire inventory, bindings or historical line IDs.
+    if count <= previous:
+        return
+    db.execute('UPDATE devices SET capacity=? WHERE id=?', (count, ident))
+    for ordinal in range(previous + 1, count + 1):
+        db.execute('INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES(?,?,?,?) '
+                   'ON CONFLICT (device_id,ordinal) DO NOTHING',
+                   (uid(), ident, ordinal, f'{ident}:{ordinal}'))
+    actor = {'username': 'system'}
+    audit(db, actor, 'gateway.lines.expanded', ident, f'{previous} to {count} via {source}')
+    if not remote_sim_registration.extend_gateway(db, device, key):
+        audit(db, actor, 'gateway.lines.sim_setup_required', ident)
 
 
 def save_imei(db, device_id, ordinal, source, generation, value):

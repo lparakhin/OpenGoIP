@@ -329,7 +329,8 @@ def create_app(settings, config, broker):
                     raise APIError(502, 'The device status page did not contain equipment details')
                 if await authorize(identity_report=(observed_at, values)) != identity:
                     raise APIError(403, 'The remote web lease ended')
-                labels = {'serial': 'Serial number', 'firmware': 'Firmware', 'model': 'Model'}
+                labels = {'serial': 'Serial number', 'firmware': 'Firmware', 'model': 'Model',
+                          'reported_capacity': 'Physical line rows', 'capacity_source': 'Status format'}
                 fields = '\n'.join(f'{labels[key]}: {value}' for key, value in values.items())
                 return PlainTextResponse('Device details saved. Refresh the device list in the portal.\n\n' + fields,
                                          headers=POLICY)
@@ -365,6 +366,10 @@ def create_app(settings, config, broker):
                 if kind in device_identity.TARGETS and (html_status or kind == 'gateway'):
                     try:
                         values = device_identity.parse(kind, payload, html=html_status)
+                        # A filtered view can include just one channel.
+                        if kind == 'gateway' and query not in (b'', b'type=base', b'type=list', b'type=all'):
+                            values.pop('reported_capacity', None)
+                            values.pop('capacity_source', None)
                     except ValueError:
                         values = {}
                     seconds = gateway_uptime.parse(payload) if html_status and kind == 'gateway' else None

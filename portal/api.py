@@ -133,7 +133,7 @@ def create(db,user,kind,body):
     elif kind=='devices':
         device_kind=text(body,'kind',required=True)
         if device_kind not in ('gateway','simbank'):raise APIError(422,'Invalid device type')
-        capacity=integer(body,'capacity',16,1,256)
+        capacity=integer(body,'capacity',1 if scoped and device_kind=='gateway' else 16,1,256)
         db.execute('INSERT INTO devices(id,name,kind,model,firmware,host,serial,capacity,group_id,secret_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
             (ident,text(body,'name',required=True),device_kind,text(body,'model'),text(body,'firmware'),text(body,'host'),text(body,'serial'),capacity,foreign(db,body,'group_id','groups',True),text(body,'secret_ref'),created))
         if scoped and ('site_id' in body or 'profile_id' in body):

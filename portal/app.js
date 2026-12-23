@@ -6,7 +6,7 @@ let simSummaryFilters={};
 let summaryEnabled=false, summaryAssets, closeSummary, closeRecords;
 const oldSummaryTitle='Platform overview';
 const statusNames={unknown:'Unknown',present:'Present',absent:'Empty',on:'On',off:'Off',online:'Online',offline:'Offline',waiting_adapter:'Waiting for adapter',issued:'Grant issued',ready:'Ready',active:'Active',expired:'Expired',revoked:'Closed',queued:'Queued',claimed:'Claimed',dispatching:'Executing',succeeded:'Completed',simulated:'Simulation complete',bound:'Confirmed',registered:'Registered',not_registered:'Not registered',unbound:'Unbound',assignment_requested:'Assign SIM',awaiting_confirmation:'Awaiting gateway confirmation',different_sim:'Different SIM on line',observation_stale:'Gateway report expired',card_unavailable:'Card unavailable',release_requested:'Release requested',released:'Released',sent:'Sent',delivered:'Delivered',failed:'Failed',cancelled:'Cancelled',running:'Running',incoming:'Incoming',outgoing:'Outgoing'};
-const labels={simtest:'SIMTEST',gateway_uptime:'Uptime',gateway_boot:'Last boot · UTC',name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',reported_imei:'Modem IMEI',imei_report_source:'IMEI source',imei_reported_at:'IMEI observed at',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
+const labels={reported_capacity:'Physical lines reported',capacity_at:'Line count detected · UTC',capacity_source:'Line count source',simtest:'SIMTEST',gateway_uptime:'Uptime',gateway_boot:'Last boot · UTC',name:'Name',kind:'Type',model:'Model',firmware:'Firmware',host:'Address',serial:'Serial number',reported_serial:'Reported serial number',reported_model:'Reported model',reported_firmware:'Reported firmware',reported_imei:'Modem IMEI',imei_report_source:'IMEI source',imei_reported_at:'IMEI observed at',hardware_reported_at:'Last equipment report',gateway_iccid:'ICCID reported by gateway',gateway_imsi:'IMSI reported by gateway',remote_sim_path:'Remote SIM path',gateway_sim_wire_id:'Remote SIM line ID',bank_sim_wire_id:'Remote SIM slot ID',gateway_sim_seen_at:'Line Remote SIM registration',bank_sim_seen_at:'Slot Remote SIM registration',capacity:'Lines / slots',group_id:'Group',secret_ref:'Secret reference',label:'Label SIM',iccid:'ICCID',imsi:'IMSI',phone:'MSISDN',operator:'Operator override',home_country:'Home country',home_operator:'Home operator',serving_operator:'Serving operator',slot_id:'Slot',sim_id:'SIM',line_id:'GoIP line',device_id:'Device',recipient:'Recipient',text:'Text',command:'Command USSD',timezone:'Time zone',interval_minutes:'Interval, minutes',username:'User',password:'Password',role:'Role',description:'Description',url:'HTTPS URL',wire_id:'Wire ID'};
 const specs={
  dashboard:{title:'Platform overview',desc:'Infrastructure status and recent activity.',icon:'grid'},
  gateways:{title:'GoIP gateways',desc:'Gateway inventory, physical lines, and connection status.',table:'devices',filter:'kind=gateway',create:'Add gateway',icon:'device',cols:['name','serial','firmware','model','capacity','transport_state','peer_ip']},
@@ -206,7 +206,13 @@ function slotIdentity(record){
 function imsiNote(record){
   return 'Last USIM read · '+date(record.usim_read_at);
 }
+function gatewayCapacity({capacity,reported_capacity:reported}){
+  if(!reported)return capacity+' · Inventory';
+  return capacity+(reported===capacity?' · Detected':' · Gateway reports '+reported);
+}
 function cell(key,value,record=null){
+  if(key==='capacity_source')return value==='xml'?'RADMIN · XML':'RADMIN · HTML';
+  if(key==='capacity'&&record?.kind==='gateway'&&summaryEnabled)return esc(gatewayCapacity(record));
   if(key==='line_id'&&record?.vowifi_id)return esc(entityName('lines','wifi:'+record.vowifi_id));
   if(key==='imsi'&&record?.usim_read_at)return esc(value)+'<br><small>'+esc(imsiNote(record))+'</small>';
   if(key==='identified'&&record&&'iccid' in record){
@@ -1521,7 +1527,11 @@ function watchInventory(spec,ticket,params,previous,renderRows){
         const id=simtest?.dataset.simtest||uptime.dataset.uptime;
         const fresh=await api('devices/'+encodeURIComponent(id),{cache:'no-store'});
         if(active()&&$('#modal').open&&fresh.id===id){
-          if(uptime?.isConnected)uptime.innerHTML=uptimeReadings(fresh);
+          if(uptime?.isConnected){
+            uptime.innerHTML=uptimeReadings(fresh);
+            const grid=$('#modal-content .detail-grid[data-gateway-details]');
+            if(grid&&grid.dataset.gatewayDetails===id)grid.innerHTML=detailFields({...currentRows.find(row=>row.id===id),...fresh},false);
+          }
           if(simtest?.isConnected)simtest.innerHTML=simtestReadings(fresh);
           const comparison=$('#modal-content [data-xml-snapshot]');
           if(comparison&&(simtest?.isConnected||uptime?.isConnected)){
@@ -1550,7 +1560,7 @@ function watchInventory(spec,ticket,params,previous,renderRows){
           }
         }
       }catch{/* Keep the last snapshot on a transient connection error. */}
-    }else if(visible()&&!(spec.table==='devices'&&document.querySelector('.row-select:checked'))){
+    }else if(visible()&&!(spec.table==='devices'&&'showPopover' in HTMLElement.prototype&&document.querySelector('.device-more:popover-open'))){
       try{
         const fresh=await api(spec.table+'?'+params,{cache:'no-store'});
         if(!active())return;
@@ -1622,17 +1632,17 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
   if(summaryEnabled)await loadSummaryAssets();
   if(ticket!==requestSerial)return;
   closeRecords?.();closeRecords=null;currentRows=data.items;
-  const selection=s.table==='devices', canCreate=s.create&&editable(s.table);
+  const devices=s.table==='devices', selection=devices&&!summaryEnabled, canCreate=s.create&&editable(s.table);
   const slotColumns=['power',...(me.role==='viewer'?[]:['iccid','imsi','phone','card_identification']),'observed_at','remote_sim_status','assignment_available','remote_sim_seen_at'];
   const names=summaryEnabled&&s.table==='lines'?lineColumns:summaryEnabled&&s.table==='slots'?[...s.cols,...slotColumns]:
     s.cols.filter(name=>(summaryEnabled||!['home_country','home_operator','binding_state','registration_state','gateway_observed_at','reported_imei','remote_sim_path'].includes(name))
       &&(me.role!=='viewer'||!['iccid','imsi','phone','reported_imei'].includes(name)));
 
   if(summaryEnabled&&s===specs.gateways)names.splice(names.indexOf('peer_ip'),0,'gateway_uptime','gateway_boot');
-  if(summaryEnabled&&selection)names.splice(names.indexOf('peer_ip'),0,'simtest');
+  if(summaryEnabled&&devices)names.splice(names.indexOf('peer_ip'),0,'simtest');
   const columns=names.map(name=>({name,title:(s.table==='lines'&&lineLabels[name])||labels[name]||captions[name]||name}));
   const actions=summaryEnabled?[]:data.items.map(record=>recordActions(s,record));
-  const table=summaryEnabled?`<div id="records-table" class="table-wrap${selection?' device-inventory':''}"></div>`:
+  const table=summaryEnabled?`<div id="records-table" class="table-wrap${devices?' device-inventory':''}"></div>`:
     `<div class="table-wrap"><table><thead><tr>${selection?'<th><input type="checkbox" id="select-all" aria-label="Select all"></th>':''}
     ${columns.map(col=>`<th>${esc(col.title)}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${data.items.map((r,i)=>
     `<tr>${selection?`<td><input class="row-select" type="checkbox" value="${r.id}" aria-label="Select ${esc(r.name)}"></td>`:''}
@@ -1674,10 +1684,11 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       col.name==='card_identification'?slotIdentity(record):
       col.name==='imsi'&&(record.usim_read_at||record.multi_imsi)?[record.imsi||'—',
         record.usim_read_at&&imsiNote(record),record.multi_imsi&&'Multi-IMSI ('+record.observed_imsis.length+')'].filter(Boolean).join(' · '):
-      selection&&col.name==='transport_state'?deviceConnection(record):
-      selection&&record['reported_'+col.name]?record['reported_'+col.name]:
+      devices&&col.name==='transport_state'?deviceConnection(record):
+      devices&&col.name==='capacity'&&record.kind==='gateway'?gatewayCapacity(record):
+      devices&&record['reported_'+col.name]?record['reported_'+col.name]:
       col.name==='desired_state'&&record.desired_state==='bound'?'assignment_requested':record[col.name]),actions:recordActions(s,record)}));
-    closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows:renderRows(data.items),selection,format,statuses:statusNames});
+    closeRecords=window.GoIPSummary.mountRecords($('#records-table'),{columns,rows:renderRows(data.items),devices,format,statuses:statusNames});
     if(['devices','lines','slots','sims'].includes(s.table))watchInventory(s,ticket,params,data,renderRows);
   }
   if((!summaryEnabled||!data.items.length)&&['slots','sims'].includes(s.table))watchInventory(s,ticket,params,data,null);
@@ -2000,10 +2011,11 @@ function recordActions(s,r){
     if(s.table==='lines')add('wire','Wire ID');
   }
   if(['devices','sims','users'].includes(s.table)&&me.role==='admin')add(r.enabled?'disable':'enable',r.enabled?'Disable':'Enable');
-  if(s.table==='devices')add('config_backup','Backup');
-  if(summaryEnabled&&s.table==='devices'&&r.enabled){
+  if(!summaryEnabled&&s.table==='devices')add('config_backup','Backup');
+  if(summaryEnabled&&s.table==='devices'&&me.role==='admin')add('setup','Device setup');
+  if(summaryEnabled&&s.table==='devices'&&r.enabled&&Object.hasOwn(r.registration||{},'radmin')){
     add('remote-web','Web interface');
-    if(Object.hasOwn(r.registration||{},'radmin'))add('read-device-info','Read device details');
+    add('read-device-info','Read device details');
   }
   if(s.table==='devices'&&summaryEnabled&&me.role==='admin')add('delete','Delete');
   return list;
@@ -3746,6 +3758,7 @@ function createForm(){
     <input type="hidden" name="kind" value="${bank?'simbank':'gateway'}">
     <label>Serial number<input name="serial" maxlength="64"></label>
     <p class="field-hint">OpenGoIP uses this serial number as the PPTP username.</p>
+    ${bank?'':'<p class="field-hint">After you save the gateway, enter its web login in Device setup. OpenGoIP detects 1, 4, 8 or 16 physical lines over RADMIN. You can set the initial count in Inventory options.</p>'}
     <fieldset data-setup-fields-all>${setupSections(bank?32:1,bank?'sim':'radmin')}</fieldset>
     <details data-inventory-details><summary>Inventory options</summary>
       <label><input type="checkbox" data-enable-setup checked> Set up device connections</label>
@@ -3908,6 +3921,25 @@ function firmwareProfiles(kind,count){
   return profiles;
 }
 
+function webLoginPane(data,id){
+  const ready=data.items.some(item=>item.protocol==='radmin');
+  const saved=data.web_login_saved;
+  return `<form id="web-login-form" class="device-settings-form" data-id="${esc(id)}" data-device-pane="web" autocomplete="off" hidden>
+    <div class="entity-form-fields">
+      ${ready?`<p class="field-hint">${saved?'Web login saved. Enter both fields to replace it.':'Use the login for the gateway web interface. OpenGoIP encrypts it on the server.'}</p>
+        ${monitoringLogin(true)}
+        <p class="field-hint">OpenGoIP reads gateway status over RADMIN to detect physical lines and monitor uptime. Saving the login keeps the current SIMTEST settings.</p>
+        ${saved?'<p class="field-hint">Removing the login stops uptime checks, linked SIMTEST monitoring and GSM diagnostics.</p>':''}`:
+        '<p class="field-hint">Save the RADMIN credentials for this gateway first.</p>'}
+    </div>
+    <p class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-close>Close</button>
+      ${ready?'<button type="submit" class="primary" value="on">Save web login</button>':''}
+      ${saved?'<button type="submit" value="off" formnovalidate>Remove web login</button>':''}
+    </div>
+  </form>`;
+}
+
 function preferencesPane(data,id){
   const setup=data.setup;
   const enabled=Boolean(setup?.provision_url);
@@ -3986,10 +4018,18 @@ function replaceDeviceSetupPane(form,data,id,line){
 
 async function refreshDeviceSetupPane(form,id,line){
   const data=await api('devices/'+encodeURIComponent(id)+'/setup');
-  if(form.isConnected&&$('#modal').open)replaceDeviceSetupPane(form,data,id,line);
+  if(form.isConnected&&$('#modal').open){
+    const web=form.parentElement.querySelector('[data-device-pane="web"]');
+    if(web&&form.dataset.protocol==='radmin'){
+      const visible=!web.hidden;
+      web.outerHTML=webLoginPane(data,id);
+      if(visible)selectDeviceSetupPane('web');
+    }
+    replaceDeviceSetupPane(form,data,id,line);
+  }
 }
 
-async function showDeviceSetup(id){
+async function showDeviceSetup(id,initialPane='sim'){
   const ticket=requestSerial;
   const data=await api('devices/'+encodeURIComponent(id)+'/setup');
   if(ticket!==requestSerial)return;
@@ -3999,22 +4039,23 @@ async function showDeviceSetup(id){
     return;
   }
   const services=Object.entries(deviceServices).filter(([name])=>name!=='sms'||data.kind==='gateway');
-  const tabs=[...services,['general','Device & Auto-provision']].map(([name,label])=>
+  const web=data.kind==='gateway';
+  const tabs=[...services,...(web?[['web','Web login']]:[]),['general','Device & Auto-provision']].map(([name,label])=>
     `<button type="button" data-setup-tab="${name}">${label}</button>`).join('');
   const forms=services.map(([protocol])=>credentialPane(data,id,protocol,
     data.items.find(item=>item.protocol==='sms')?.line??1)).join('');
   modal('Device setup',`<div class="device-settings">${address}
     <div class="device-settings-tabs" role="group" aria-label="Device settings">${tabs}</div>
-    ${forms}${preferencesPane(data,id)}</div>`);
+    ${forms}${web?webLoginPane(data,id):''}${preferencesPane(data,id)}</div>`);
   for(const form of $('#modal-content').querySelectorAll('[data-device-pane]'))bindDeviceSetupPane(form,data,id);
-  selectDeviceSetupPane('sim');
+  selectDeviceSetupPane(initialPane);
 }
 
 
 $('#modal').addEventListener('close',()=>{
   const forms=$('#modal-content').querySelectorAll('#entity-form,.device-settings-form');
   for(const form of forms){
-    for(const input of form.querySelectorAll('[data-credential],[data-revealed],[data-provision-url]'))input.value='';
+    for(const input of form.querySelectorAll('[data-credential],[data-revealed],[data-provision-url],#web-login-form input'))input.value='';
     for(const button of form.querySelectorAll('[data-eye]'))maskCredential(button);
   }
 });
@@ -4668,12 +4709,12 @@ function uptimeStatus(r){
   const u=r.uptime;
   if(!u)return 'Configure RADMIN to read uptime.';
   if(!r.enabled)return 'Gateway disabled';
-  if(!u.supported)return 'Check the hardware profile and reported firmware. Automatic checks require a supported GoIP-1.';
+  if(!u.supported)return 'Check the hardware profile and reported firmware.';
   if(!u.enabled)return 'Automatic checks off';
   if(uptimeIssues[u.result])return uptimeIssues[u.result];
   if(!u.connected)return 'Waiting for RADMIN';
   if(!u.checked_at)return 'Waiting for the first check';
-  return u.fresh?'Automatic checks on':'Waiting for a fresh reading';
+  return u.fresh?'Automatic checks on':!u.observed_at?'Waiting for the first uptime reading':'Waiting for a fresh reading';
 }
 const bootCauses={
   scheduled:'Scheduled reboot',network:'Network traffic timeout',service:'Service recovery failed',remote:'Remote reboot request'
@@ -4730,6 +4771,7 @@ function uptimeReadings(r){
   const state=!u?.enabled?'':!r.enabled||!u.supported||uptimeIssues[u.result]?'bad':u.fresh&&u.connected?'good':'warn';
   return `<div class="uptime-heading"><strong>Gateway uptime</strong>
     <span class="badge ${state}">${esc(uptimeStatus(r))}</span></div>
+    ${r.reported_capacity?`<p class="field-hint">Gateway status · ${esc(r.reported_capacity)} physical line${r.reported_capacity===1?'':'s'} · RADMIN ${esc(r.capacity_source.toUpperCase())} · ${date(r.capacity_at,true)} UTC${r.capacity>r.reported_capacity?`. Inventory still contains ${esc(r.capacity)} lines. Check the gateway before you use the extra lines.`:''}</p>`:''}
     ${u?.observed_at?`<div class="uptime-values">
       <div><small>${u.fresh?'Uptime at last check':'Last known uptime'}</small><strong>${uptimeDuration(u.seconds)}</strong></div>
       <div><small>Last boot · UTC</small><strong>${date(u.boot_at,true)}</strong></div>
@@ -4769,7 +4811,7 @@ function simtestReadings(r){
   const remaining=t?.estimated_end?Math.ceil((Date.parse(t.estimated_end)-Date.now())/60000):0;
   let note='';
   if(!t)note='Configure RADMIN to monitor SIMTEST.';
-  else if(!t.supported)note='Check the device serial number and firmware on the Status page.';
+  else if(!t.supported)note=r.kind==='gateway'&&r.capacity>1?'SIMTEST monitoring is unavailable on this gateway.':'Check the device serial number and firmware on the Status page.';
   else if(t.result==='denied'||t.result==='credential_error')note='Checks paused. Update the device web login.';
   else if(t.result==='invalid'||t.result==='identity_changed')note='Checks paused. Verify the device and firmware before you check again.';
   else if(paused)note='Activation unconfirmed. Automatic activation is paused. Check the device, then save Auto-enable off and turn it on again.';
@@ -4863,7 +4905,7 @@ async function refreshSystemLog(panel){
       gsm.hidden=!ready;
       gsm.querySelector('[data-gsm-help]').textContent=status.web_login_available?
         'OpenGoIP signs in as ctlcmd with the web admin password saved for this gateway.':
-        'Save the web admin login under Gateway uptime → Monitoring settings to start GSM diagnostics.';
+        'Save the web admin login under Device setup → Web login to start GSM diagnostics.';
       gsm.querySelector('[value="start-gsm"]').hidden=!status.web_login_available;
     }
     const login=panel.querySelector('[data-service-login]');
@@ -5024,7 +5066,7 @@ function bindSlotHistory(panel){
 }
 function statusPanel(r){
   const bank=r.kind==='simbank',enabled=bank?r.simtest?.enabled:r.uptime?.enabled;
-  if(!enabled)return '';
+  if(!enabled||(!bank&&r.capacity>1))return '';
   const row=bank?r.bank_read:r.uptime?.gsm_read;
   const labels={ok:'Received',pending:'Reading',interrupted:'Interrupted',denied:'Web login rejected',
     identity_changed:'SIM identity mismatch',unverified:'SIM identity unconfirmed',conflict:'Conflicting GSM report',
@@ -5103,23 +5145,17 @@ function simtestPanel(r){
 function uptimePanel(r){
   const u=r.uptime,t=r.simtest;
   const configure=me.role==='admin'&&location.protocol==='https:'&&(u?.enabled||(u?.supported&&r.enabled));
-  const combined=t?.supported&&u?.supported&&r.enabled;
-  const standalone=combined&&t.enabled&&!u.enabled;
+  const policy=configure&&t?.supported&&(u.enabled||t.enabled);
   return `<section class="gateway-uptime"><div data-uptime="${esc(r.id)}">${uptimeReadings(r)}</div>
     ${bootEvidence(r)}
-    ${configure?`<details><summary>${u.enabled||standalone?'Monitoring settings':'Set up monitoring'}</summary>
+    ${configure?`<button type="button" data-open-device-setup="${esc(r.id)}" data-initial-pane="web">${u.enabled?'Change web login':'Set up web login'}</button>`:''}
+    ${policy?`<details><summary>Monitoring settings</summary>
     <form id="uptime-form" data-id="${esc(r.id)}">
-      ${combined?simtestSwitch(r):''}
-      ${u.enabled?`<p class="field-hint">${combined&&t.enabled&&!t.uses_uptime?'Saving replaces the separate SIMTEST login with the saved gateway login.':combined?'Uptime and SIMTEST use the saved gateway web login.':'The gateway web login is saved.'}</p>
-      <details data-login><summary>Change web login</summary>${monitoringLogin(false)}</details>`:
-      `<p class="field-hint">Enter the gateway web login to enable uptime checks. OpenGoIP encrypts the login.${standalone?' Leave both fields empty to keep the current SIMTEST login when you save SIMTEST only.':''}</p>
-      ${monitoringLogin(true)}`}
-      ${u.enabled?`<p class="field-hint">Turning off checks removes the saved gateway login and stops GSM diagnostics${t?.uses_uptime?' and SIMTEST monitoring':''}.</p>`:''}
+      ${simtestSwitch(r)}
+      ${u.enabled&&t.enabled&&!t.uses_uptime?'<p class="field-hint">Saving replaces the separate SIMTEST login with the saved gateway web login.</p>':''}
       <p class="error" role="alert"></p>
       <div class="modal-actions">
-        <button type="submit" class="primary" value="on">${u.enabled?'Save settings':'Enable checks'}</button>
-        ${standalone?'<button type="submit" value="save" formnovalidate>Save SIMTEST only</button>':''}
-        ${u.enabled?'<button type="submit" value="off" formnovalidate>Turn off checks</button>':''}
+        <button type="submit" class="primary" value="${u.enabled?'on':'save'}">Save settings</button>
       </div>
     </form></details>`:''}</section>`;
 }
@@ -5360,7 +5396,7 @@ function detail(id){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
     }
   }
-  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
+  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''} ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
   const historyPanel=$('#modal-content [data-slot-history]');
   if(historyPanel)bindSlotHistory(historyPanel);
   const logs=$('#modal-content [data-system-log]');
@@ -5379,7 +5415,7 @@ async function serverPage(s){const data=await api('server');$('#content').innerH
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.setupTab){
     selectDeviceSetupPane(button.dataset.setupTab);return;
   }if(button.dataset.openDeviceSetup){
-    await showDeviceSetup(button.dataset.openDeviceSetup);return;
+    await showDeviceSetup(button.dataset.openDeviceSetup,button.dataset.initialPane);return;
   }if(button.dataset.hardwareSettings){
     await showHardwareProfile(button.dataset.hardwareSettings);return;
   }if(button.dataset.nativeProfile){
@@ -5482,15 +5518,15 @@ if(form.id==='boot-evidence'){
   finally{buttons.forEach(b=>b.disabled=false);}
   return;
 }
-if(form.id==='simtest-form'||form.id==='uptime-form'){
-  const action=e.submitter?.value||(form.id==='uptime-form'?'on':'save');
-  const uptime=form.id==='uptime-form'&&action!=='save';
+if(form.id==='simtest-form'||form.id==='uptime-form'||form.id==='web-login-form'){
+  const action=e.submitter?.value||(form.id==='simtest-form'?'save':'on');
+  const uptime=form.id!=='simtest-form'&&action!=='save';
+  if(action==='off'&&uptime&&!window.confirm('Remove the saved web login and stop all checks that use it?'))return;
   const data=new FormData(form),error=form.querySelector('[role=alert]');
   error.textContent='';
   const body=action==='off'?{enabled:false}:action==='check'?{check:true}:uptime?{enabled:true}:{automatic:data.has('automatic')};
   if(action==='on'&&form.elements.namedItem('automatic'))body.simtest_automatic=data.has('automatic');
-  const change=form.querySelector('[data-login]');
-  if((action==='on'||action==='save')&&(!change||change.open)&&(data.get('username')||data.get('password'))){
+  if((action==='on'||action==='save')&&(data.get('username')||data.get('password'))){
     if(!data.get('username')||!data.get('password')){
       error.textContent='Enter both web login fields.';return;
     }
@@ -5509,7 +5545,8 @@ if(form.id==='simtest-form'||form.id==='uptime-form'){
       $('#modal').close();
       await load();
     }
-    if(uptime)toast(action==='off'?'Gateway checks off. Web login removed.':'Monitoring settings saved.');
+    if(form.id==='web-login-form')toast(action==='off'?'Gateway checks off. Web login removed.':'Web login saved. Waiting for gateway status over RADMIN.');
+    else if(uptime)toast('Monitoring settings saved.');
     else toast(action==='off'?'SIMTEST monitoring stopped.':'SIMTEST settings saved.');
   }catch(e){error.textContent=e.message;}
   finally{buttons.forEach(b=>b.disabled=false);}

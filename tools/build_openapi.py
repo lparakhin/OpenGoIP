@@ -32,6 +32,9 @@ if __name__ == '__main__':
         parser.exit(1, 'Keep the uptime web login write-only.\n')
     if set(uptime['oneOf'][1]['required']) != {'enabled', 'simtest_automatic'}:
         parser.exit(1, 'Document how to change SIMTEST with the saved gateway login.\n')
+    gateway = paths['/api/v1/devices/{id}']['get']['responses']['200']['content']['application/json']['schema']['properties']
+    if gateway['reported_capacity']['enum'] != [1, 4, 8, 16] or not {'capacity_source', 'capacity_at'} <= gateway.keys():
+        parser.exit(1, 'Document gateway line discovery and its source.\n')
     for collection in ('devices', 'lines', 'slots'):
         path = f'/api/v1/{collection}/{{id}}/restart'
         if '202' not in paths[path]['post']['responses']:

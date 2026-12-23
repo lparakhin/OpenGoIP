@@ -312,7 +312,9 @@ class LeaseAuthority:
                     return device['kind']
                 observed_at, values = identity_report
                 if values:
-                    device_identity.save(db, lease['device_id'], observed_at, values)
+                    key = self.settings.gateway_wrapping_key
+                    device_identity.save(db, lease['device_id'], observed_at, values,
+                                         key=bytes.fromhex(key.get_secret_value()) if key else None)
                 if uptime is not None:
                     device = row(db, 'devices', lease['device_id'])
                     if device['kind'] == 'gateway' and (not device['serial'] or values.get('serial') == device['serial']):

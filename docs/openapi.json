@@ -1298,6 +1298,28 @@
                                 "maxLength": 256,
                                 "description": "",
                                 "format": "date-time"
+                              },
+                              "reported_capacity": {
+                                "type": "integer",
+                                "enum": [
+                                  1,
+                                  4,
+                                  8,
+                                  16
+                                ],
+                                "description": "Physical lines in the first complete gateway status report."
+                              },
+                              "capacity_source": {
+                                "enum": [
+                                  "xml",
+                                  "html"
+                                ]
+                              },
+                              "capacity_at": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "format": "date-time"
                               }
                             }
                           }
@@ -2119,6 +2141,28 @@
                       "description": ""
                     },
                     "hardware_reported_at": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "format": "date-time"
+                    },
+                    "reported_capacity": {
+                      "type": "integer",
+                      "enum": [
+                        1,
+                        4,
+                        8,
+                        16
+                      ],
+                      "description": "Physical lines in the first complete gateway status report."
+                    },
+                    "capacity_source": {
+                      "enum": [
+                        "xml",
+                        "html"
+                      ]
+                    },
+                    "capacity_at": {
                       "type": "string",
                       "maxLength": 256,
                       "description": "",
@@ -37086,7 +37130,7 @@
     "/api/v1/devices/{id}/uptime": {
       "post": {
         "summary": "Configure gateway checks or annotate one reboot",
-        "description": "HTTPS administrators only. Send the exact history boot_at and a probable cause from the device log to annotate a reboot. Use unknown to clear it. For monitoring, supply both login fields or use the saved gateway login. Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep the SIMTEST policy. Disabling uptime deletes its login and stops linked checks.",
+        "description": "HTTPS administrators only. Send the exact history boot_at and a probable cause from the device log to annotate a reboot. Use unknown to clear it. For monitoring, supply both login fields or use the saved gateway login. Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep the SIMTEST policy. Saving a web login starts read-only gateway status checks over RADMIN. A complete report can add physical lines. Disabling uptime deletes its login and stops linked checks.",
         "responses": {
           "200": {
             "description": "Success",
@@ -37469,6 +37513,10 @@
                         "null"
                       ],
                       "format": "ipv4"
+                    },
+                    "web_login_saved": {
+                      "type": "boolean",
+                      "description": "Gateway only. The current RADMIN registration has a saved web login."
                     },
                     "setup": {
                       "type": [
@@ -38503,7 +38551,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 256,
-            "default": 16
+            "description": "Initial inventory count. The native server starts with one gateway line or 16 bank slots if omitted."
           },
           "group_id": {
             "type": [

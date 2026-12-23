@@ -171,16 +171,31 @@ If the portal shows **NTP paused**, check `timedatectl show -p NTPSynchronized -
 ## Add equipment and check its connection
 
 1. Open **GoIP gateways** or **SIM Bank** and select **Add gateway** or **Add SIM Bank**.
-2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Open **Inventory options** to change the physical count. Enable **SMS Server** or **Remote SIM** if the device uses those services. Enter the SMS Client ID and password for each enabled line.
+2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Use **Inventory options** to reserve lines or slots before the first status report. Enable **SMS Server** or **Remote SIM** if the device uses those services. Enter the SMS Client ID and password for each enabled line.
 3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Device & Auto-provision**, enter the serial number, enable Auto-provision, and use **Copy Provision Server URL** after you save the settings.
 4. Open **Device connections**. Filter by device, service, or result. The log shows the source IPv4 address and port seen by the listener. For devices behind NAT, these are the public endpoint values. A Remote SIM rejection can also show its cause, reported wire ID, and message number. Use **All devices** to see these attempts.
 
 The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes connection events older than seven days. The same timer applies the server [retention policy](INTEGRATIONS_EN.md#integration-history) to integration events and deliveries.
 
+Select a device name to open its card. Administrators can select **Device setup** in the row. **Web interface** opens the firmware interface for an enabled device with RADMIN credentials. **More actions** (**•••**) contains **Read device details** and the permitted maintenance actions. **Disable** changes the inventory record. Use **Restart** to request a device restart. Each of these changes requires confirmation.
+
+### Detect physical gateway lines
+
+1. Sign in to the HTTPS portal as an administrator. Open **GoIP gateways** and find the gateway. Keep its existing inventory record.
+2. Check **Device setup → RADMIN**. The gateway must connect to the server with the configured ID and key.
+3. Open **Device setup → Web login**. If the correct login is already saved, keep it. Otherwise, enter the username and password for the gateway web interface and select **Save web login**. Use an account that can read the status page.
+4. Close any open remote web session for the gateway. Wait for a free RADMIN connection. Check **Lines / slots** in the list. Select the gateway name to see the source and UTC time of detection.
+
+**Inventory** shows the line count stored before detection. A new gateway starts with one line unless you specify a count. **Detected** means that the inventory agrees with the first complete status report. An empty SIM slot or a line without cellular registration still counts. For example, a gateway with four physical ports and one active SIM shows **4 · Detected**.
+
+Schema 105 preserves existing lines and assignments. OpenGoIP accepts 1, 4, 8 or 16 consecutive line numbers from a complete status table. It ignores gaps, conflicting columns and filtered reports. The first valid count stays fixed. If the inventory already contains more lines, the list shows both counts and preserves all records. The serial number helps verify device identity. It does not specify the count.
+
+OpenGoIP adds missing lines and extends an existing Remote SIM base ID if the new endpoints are valid. If the audit log shows `gateway.lines.sim_setup_required`, check **Device setup → Remote SIM**. Configure the SMS Client ID and password separately for each new line that uses SMS Server. If you use Auto-provision, check that the selected profile supports the detected count.
+
 ### Remove a gateway or SIM Bank from the inventory
 
 1. As an administrator, open **GoIP gateways** or **SIM Bank**. Select the device name.
-2. At the bottom of the device card, select **Delete gateway** or **Delete SIM Bank**. You can also select **Delete** in the **Actions** column of the device list.
+2. At the bottom of the device card, select **Delete gateway** or **Delete SIM Bank**. You can also select **••• → Delete** in the device row.
 3. Check the device name before you confirm. Deleting a gateway removes its lines and their call history. Deleting a bank removes its slots. Both operations remove the saved connections. If other records prevent removal, use **Disable** to keep the device in the inventory.
 
 To change the VPN password, keep the device and use **Device setup → RADMIN**. **Revoke** in **Device VPN** revokes PPTP access and keeps the inventory record.
@@ -234,18 +249,18 @@ Schema 100 keeps the same lookup key when an operator label disappears and retur
 
 ## Monitor gateway uptime
 
-Use **GoIP gateways** to check when Linux last started on a GoIP-1. Automatic checks support GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11. The upgrade to schema 80 leaves automatic checks off. Set up each gateway separately.
+Use **GoIP gateways** to check when Linux last started. This check requires a gateway status page with an uptime counter. Set up each gateway separately.
 
-1. Check that the gateway has an active RADMIN connection. Check its serial number and firmware in the inventory. If these values are missing, use **Read device details**.
-2. Sign in to the HTTPS portal as an administrator. Select **GoIP gateways** → **Open** → **Set up monitoring**.
+1. Check that the gateway has an active RADMIN connection. Check its serial number and firmware in the inventory. If these values are missing, use **••• → Read device details**.
+2. Sign in to the HTTPS portal as an administrator. Select **GoIP gateways → Device setup → Web login**.
 3. Enter the username and password for the gateway web interface. Use an account that can read the status page. Keep the device connection on a trusted network or VPN. Keep these credentials separate from the portal login and the Remote Server Key.
-4. Select **Enable checks**. Wait for the first reading. The server normally reads the status page every two minutes. When linked SIMTEST checks supply a valid uptime, the server uses that reading and defers the next status request. An open remote web session has priority. The server waits if the gateway has no free RADMIN connection.
+4. Select **Save web login**. The first read can collect the line count from XML. Wait for the next HTML status read to see the uptime. The server normally reads the status page every two minutes. When linked SIMTEST checks supply a valid uptime, the server uses that reading and defers the next status request. An open remote web session has priority. The server waits if the gateway has no free RADMIN connection.
 
 The **Uptime** column shows the value at the last measurement. The server subtracts this value from the measurement time to estimate **Last boot**. The portal shows times in UTC. The first reading sets the reference time. A reading more than five minutes old is stale. An interruption to SMS, Remote SIM or RADMIN alone cannot add a reboot to the history.
 
-Select **Open** to see the last 32 detected boots and the interval between boot times. **Uptime decreased** indicates a drop in the Linux counter. **Estimated after a gap** means the calculated boot time is later than the previous reading, but the counter has already reached or exceeded its previous value. The history cannot identify the cause of a reboot or count multiple starts during a gap. Keep the server clock synchronized.
+Select the gateway name to see the last 32 detected boots and the interval between boot times. **Uptime decreased** indicates a drop in the Linux counter. **Estimated after a gap** means the calculated boot time is later than the previous reading, but the counter has already reached or exceeded its previous value. The history cannot identify the cause of a reboot or count multiple starts during a gap. Keep the server clock synchronized.
 
-If the gateway rejects the login, checks stop. In **Monitoring settings**, open **Change web login**, enter both fields and select **Save settings**. Linked SIMTEST checks use the new login. **Turn off checks** removes this login and linked SIMTEST monitoring. It keeps the uptime readings. When you open the gateway status page through an authorized remote web session, the server can also save a reading without a stored login. A database restore removes the login. Replacement or removal of the RADMIN registration clears both the login and the readings.
+If the gateway rejects the login, checks stop. Open **Device setup → Web login**, enter both fields and select **Save web login**. Linked SIMTEST checks use the new login. **Remove web login** removes this login and stops linked SIMTEST monitoring and GSM diagnostics. It keeps the uptime readings. When you open the gateway status page through an authorized remote web session, the server can also save a reading without a stored login. A database restore removes the login. Replacement or removal of the RADMIN registration clears both the login and the readings.
 
 ### Compare XML with native reports
 
@@ -275,7 +290,7 @@ Only the HTTPS administrator endpoint `GET /api/v1/devices/{id}/slot-diagnostics
 
 ### Identify a reboot
 
-Open **GoIP gateways** and select **Open**. **Reboot history** lists Linux boot estimates. **Modem and Remote SIM** lists accepted line restart requests, observed cycles after a request, TCP reconnections and connection losses. A count groups equivalent transport events within one minute. A GSM logout or a SIM reset alone cannot identify a reboot.
+Open **GoIP gateways** and select the gateway name. **Reboot history** lists Linux boot estimates. **Modem and Remote SIM** lists accepted line restart requests, observed cycles after a request, TCP reconnections and connection losses. A count groups equivalent transport events within one minute. A GSM logout or a SIM reset alone cannot identify a reboot.
 
 1. Collect the device log before rebooting. The inspected GoIP-1 and SIM Bank service managers refer to `/tmp/log/*.svc.log`. Files in `/tmp` can disappear on restart. A restricted service console can omit file access. Ask the equipment provider for an authorized console or a service export if required.
 2. With authorized shell access on the device, check `ls -l /tmp/log` and read only the relevant service log. On GoIP-1, also check `/var/log/messages` or `/flash/log/messages` if the system logger is enabled. Availability depends on firmware and running services. Use a protected local console to retain the last messages across a restart. Keep device logs private.
@@ -297,7 +312,7 @@ journalctl --utc -u opengoip@gateway-listen.service -u opengoip@remote-sim-liste
 Schema 101 adds automatic log collection for GoIP-1 GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11 and SIM Bank SMBT32-1.01-4-10. Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
 
 1. Check the device serial number and firmware. Configure its RADMIN registration and a fixed allowed source address or a matching OpenGoIP PPTP peer.
-2. As an administrator, open the HTTPS portal. Select **GoIP gateways** or **SIM Bank**. Select **Open** on the device and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
+2. As an administrator, open the HTTPS portal. Select **GoIP gateways** or **SIM Bank**. Select the device name and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
 3. Choose one supported mode below. Authorize collection for each device separately. The GSM console uses the saved gateway monitoring password after confirmation. The service shell requires its own login. Neither mode changes a device password.
 4. After the first entries arrive, select **Download log**. Review the file before sharing it. **Stop collection** removes the service login or the GSM link and retains the log. **Delete log** also removes the log. Both actions keep the gateway monitoring login. A replacement RADMIN registration or a database restore clears the saved collection state.
 
@@ -313,7 +328,7 @@ For the inspected GoIP-1 builds, open **Tools → User Management → Administra
 * The [GoIP-1 login script](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/cli2.sh) prints `Start login` and starts `/sbin/loginlimit`. The same script runs on the [bank](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/cli2.sh) and [GST1610](../research/firmware_analysis/extracted/gst_base/etc/init.d/cli2.sh). This banner identifies the login step. It does not confirm a successful login. The [startup script](../research/firmware_analysis/extracted/goip1_root/sbin/network) prepares it at boot. The packaged `lglm` data was identical in the four GoIP-1 builds and the inspected bank. The GST1610-1.01-70-18 package differs. These files do not establish which password the running login program accepts.
 * Check the supplier login on the isolated management LAN first. If `Login:` appears again, stop. Check the model, account and service access with the supplier. A command console does not imply Linux shell access.
 * A field report from one gateway showed `Enter command:` after the operator signed in as `ctlcmd`. The console returned to `Login:` after `help`. This observation confirms access to that console only. It does not identify which password store the device used.
-* For GoIP-1, save the gateway web login for `admin` under **Gateway uptime → Set up monitoring**. If the login is already saved, skip this step. To update the login, use **Monitoring settings → Change web login**.
+* For GoIP-1, save the gateway web login for `admin` under **Device setup → Web login**. If the login is already saved, skip this step.
 * Under **System log · RADMIN Telnet**, open **GoIP-1 GSM diagnostics · ctlcmd**. Select **Start GSM diagnostics**. Confirm only if the device can interrupt other diagnostics. The server uses the saved web admin password for that gateway and the fixed Telnet user `ctlcmd`. The browser sends the action only. The collector waits for `Enter command:` before sending `infogsm1`.
 * Changing the saved admin password revokes the previous session. The next permitted connection uses the new password. A failed or uncertain login stays paused until an administrator starts diagnostics again. Turning off uptime monitoring or changing the saved web user to another account stops GSM collection. This does not stop a separate service shell.
 * The bank has no confirmed GSM console command. OpenGoIP rejects GSM diagnostic requests for banks. It never uses the gateway login convention to sign in to a bank.
@@ -346,10 +361,10 @@ A refused or unconfirmed login pauses further attempts. After a successful colle
 This setting applies to one device. The upgrade starts no checks and enables no test. The supported versions are GoIP-1 GHSFVT-1.1-68-2, -9, -10 and -11, and SIM Bank SMBT32-1.01-4-10.
 
 1. Sign in to the HTTPS portal as an administrator. Check the RADMIN connection, serial number and firmware for the device.
-2. Select **GoIP gateways** or **SIM Bank**. Select **Open** on the device row.
+2. Select **GoIP gateways** or **SIM Bank**. Select the device name.
 3. Use the controls for that device.
    - On a gateway with uptime checks, expand **Monitoring settings**, select **Auto-enable SIMTEST** and select **Save settings**. The server uses the saved gateway web login. For read-only checks, select **Monitor only** in the SIMTEST panel. Clearing **Auto-enable SIMTEST** keeps existing checks read-only.
-   - On a new gateway, use **Set up monitoring**. Enter the gateway web login once. Select **Auto-enable SIMTEST** only if you want automatic activation. Select **Enable checks**. With the switch off, initial setup enables only uptime checks.
+   - On a new gateway, save the login in **Device setup → Web login**. Open the gateway card again to configure SIMTEST. Saving the login alone keeps the current SIMTEST settings.
    - On a bank, expand **Set up SIMTEST**. Enter the bank web username and password and select **Start monitoring**. Leave **Auto-enable SIMTEST** off for read-only checks.
 4. Check the SIMTEST column or open the device again. The portal refreshes the readings every 10 seconds. The server normally reads the form once a minute through RADMIN. **Check now** schedules a new check. The server waits if a remote web session is in use.
 
@@ -441,12 +456,12 @@ For balance queries, configure a versioned operator profile with the verified on
 
 ## Restart a gateway or SIM Bank
 
-1. Sign in as an administrator over HTTPS. In **GoIP gateways** or **SIM Bank**, select **Restart** in the device row.
+1. Sign in as an administrator over HTTPS. In **GoIP gateways** or **SIM Bank**, select **••• → Restart** in the device row.
 2. Check the name and number of lines or slots. A gateway restart interrupts all its lines. A bank restart interrupts access to all its cards, including cards on other gateways. Wait for calls, card reads and other operations to finish. Stop active VoWiFi sessions on the bank.
 3. Select **Restart** to confirm. OpenGoIP keeps the SIM assignments. Select **Restarting…** to reopen a pending request, or follow `device.restart` in **Jobs**.
 4. After reconnection, check **GoIP lines**, **SIM Bank slots** and **SIM bindings**. Reconnection alone does not confirm cellular registration or the state of each SIM.
 
-The gateway must use GHSFVT-1.1-68-2, -9, -10 or -11, GS-4.01-102 or GST1610-1.01-70-18. Use **Read device details** if the firmware is missing. OpenGoIP selects one active Remote SIM connection. A gateway can also use a unique SMS Server endpoint if Remote SIM is unavailable. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
+The gateway must use GHSFVT-1.1-68-2, -9, -10 or -11, GS-4.01-102 or GST1610-1.01-70-18. Use **••• → Read device details** if the firmware is missing. OpenGoIP selects one active Remote SIM connection. A gateway can also use a unique SMS Server endpoint if Remote SIM is unavailable. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
 
 OpenGoIP sends one command. With Remote SIM TCP, it waits up to three minutes for the previous connections to close and the selected endpoint to reconnect. With UDP, it requires a new authenticated report after at least 60 seconds of silence. SMS Server also requires the command acknowledgment. A quick return over UDP can leave the result **Unknown**. Check the device before another attempt. The server does not repeat the command. **Create pending restart jobs** only creates legacy jobs and does not send a restart.
 
@@ -529,9 +544,11 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 105 keeps existing gateway lines and web logins. A gateway with a saved web login can supply its physical line count on the next complete status read. For a gateway without a saved login, follow [Detect physical gateway lines](#detect-physical-gateway-lines).
+
 Schema 97 preserves the next part of each queued Telegram message and adds tracking for [modem writes](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation). The [registration gap](NETWORK_ROAMING_EN.md) defaults to 180 seconds. To override it, set `GOIP_REGISTRATION_GAP_SECONDS` in `/etc/opengoip/platform.env` before starting the gateway service. The report freshness limit remains 60 seconds.
 
-Schema 92 keeps existing web logins and starts no new checks. If the gateway already uses separate logins, saving the combined settings replaces the SIMTEST login with the uptime login. Verify that this account can access both pages. If only SIMTEST is configured, **Save SIMTEST only** keeps that setup. See [monitoring instructions](#monitor-simtest).
+Schema 92 keeps existing web logins and starts no new checks. If the gateway already uses separate logins, saving the combined settings replaces the SIMTEST login with the uptime login. Verify that this account can access both pages. If only SIMTEST is configured, **Save settings** in **Monitoring settings** keeps that setup. See [monitoring instructions](#monitor-simtest).
 
 Schema 91 adds [card response timing](REMOTE_SIM_REGISTRATION_EN.md#check-the-sim-bank-response) to physical SIM assignments. The upgrade keeps the current assignments and SIMTEST settings. Timing starts with new exchanges.
 
@@ -685,7 +702,7 @@ The restore requires an empty native database. It revokes old web sessions and p
 
 ## Read equipment details and inspect traffic
 
-Open **Web interface** on the gateway or SIM Bank and sign in to the device. The portal saves the serial number, firmware, and model from supported **Status** pages. Select **Refresh** in the device list to see the reported values. **Read device details** opens the specific identity page if you want to read it directly. These pages use the device's web credentials.
+Open **Web interface** on the gateway or SIM Bank and sign in to the device. The portal saves the serial number, firmware, and model from supported **Status** pages. Select **Refresh** in the device list to see the reported values. **••• → Read device details** opens the specific identity page if you want to read it directly. These pages use the device's web credentials.
 
 If you use Auto-provision, leave a new device's serial number empty to learn it from the first authorized profile download. Keep the Provision Server URL specific to that device. [Auto-provision setup](DEVICE_AUTO_PROVISION_EN.md)
 

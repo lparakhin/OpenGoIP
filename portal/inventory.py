@@ -527,12 +527,14 @@ def inventory_status(db, user, collection, items):
 def device_identity_reports(db, devices):
     reports = db.execute(
         'SELECT device_id,serial AS reported_serial,firmware AS reported_firmware,model AS reported_model,'
-        'observed_at::text AS hardware_reported_at FROM device_identity_reports WHERE device_id=ANY(?)',
+        'observed_at::text AS hardware_reported_at,reported_capacity,capacity_source,capacity_at::text '
+        'FROM device_identity_reports WHERE device_id=ANY(?)',
         (devices,),
     )
     from goipcontrol import device_status, gateway_uptime, simtest
 
-    result = {report.pop('device_id'): report for report in reports}
+    result = {report['device_id']: {k: v for k, v in report.items() if k != 'device_id' and v is not None}
+              for report in reports}
     for ident, info in gateway_uptime.reports(db, devices).items():
         result.setdefault(ident, {})['uptime'] = info
     for ident, info in simtest.reports(db, devices).items():
