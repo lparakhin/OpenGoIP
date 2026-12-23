@@ -1,5 +1,9 @@
 # Development progress
 
+## IKE proposals for each ePDG address
+
+SIM-04, SIM-06, SIM-07, SSIM-07, SEC-04 and UI-02. [Schema 104 and the worker](stage_reports/15_RESULT_EN.md#ike-proposals-for-each-epdg-address) keep a verified DH group preference across restarts. The first SA payload matches the supplied Step18 group 14 vector. Tests cover a rejected set, a change of address, a successful registration and a rejection followed by a timeout. Operator acceptance remains unverified.
+
 ## Correlate SIM Bank readings with gateway events
 
 REM-01, INV-01, SEC-01 to SEC-06, FW-04, UI-02 and LANG-01. [Schema 103](stage_reports/15_RESULT_EN.md#sim-bank-xml-and-gateway-events) adds encrypted observations of all 34 XML fields per slot, event history and an HTTPS administrator view. Field availability on a physical bank remains to be verified.

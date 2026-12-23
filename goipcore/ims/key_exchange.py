@@ -7,7 +7,8 @@ from cryptography.hazmat.primitives.asymmetric import dh, ec
 
 from . import require
 
-GROUPS = (19, 20, 14)
+# Step18 starts with MODP-2048. Keep the two supported ECP groups as alternatives.
+GROUPS = (14, 19, 20)
 CURVES = {19: ec.SECP256R1, 20: ec.SECP384R1}
 
 

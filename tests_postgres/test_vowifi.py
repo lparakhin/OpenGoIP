@@ -32,6 +32,24 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_103_keeps_profile_and_starts_without_group_preferences(self):
+        migrate(self.settings, target=103)
+        with Connection(self.settings) as db:
+            worker.save_profile(db, PROFILE.host, ike.AUTO[1])
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(worker.saved_profile(db, PROFILE.host)['profile'], ike.AUTO[1].name)
+            self.assertIsNone(worker.saved_group(db, PROFILE.host, '192.0.2.2'))
+            worker.save_group(db, PROFILE.host, '192.0.2.2', 20)
+            previous = worker.saved_group(db, PROFILE.host, '192.0.2.2')
+            self.assertEqual(previous['dh_group'], 20)
+            self.assertIsNone(worker.saved_group(db, PROFILE.host, '192.0.2.3'))
+            other = 'epdg.epc.mnc002.mcc250.pub.3gppnetwork.org'
+            self.assertIsNone(worker.saved_group(db, other, '192.0.2.2'))
+            worker.save_group(db, PROFILE.host, '192.0.2.2', 20)
+            worker.forget_group(db, PROFILE.host, '192.0.2.2', previous)
+            self.assertEqual(worker.saved_group(db, PROFILE.host, '192.0.2.2')['dh_group'], 20)
+
     def test_from_95_keeps_existing_assignments_without_backoff(self):
         migrate(self.settings, target=95)
         with Connection(self.settings) as db:
@@ -2135,17 +2153,17 @@ class Lines(SimFixture):
 
     def test_group_change_then_first_auth_invalid_syntax(self):
         session = self.start()
-        network = Network(self, group=14)
-        second = Network(self, group=14, variant=ike.AUTO[1])
+        network = Network(self, group=19)
+        second = Network(self, group=19, variant=ike.AUTO[1])
         initial = network.request
 
         def reject(raw):
             _, exchange, _, mid = ike.header(raw)
             if exchange == ike.INIT:
                 response = initial(raw)
-                if network.offered == [19]:
+                if network.offered == [14]:
                     return ike.message(raw[:16], ike.INIT, 32, 0, [
-                        (43, b'test-vendor'), (ike.NOTIFY, bytes.fromhex('01000011000e')), ike.notify(16430)])
+                        (43, b'test-vendor'), (ike.NOTIFY, bytes.fromhex('010000110013')), ike.notify(16430)])
                 return response
             self.assertIn(ike.CERTREQ, network.derived.unprotect(0, raw))
             notices = [ike.notify(16396), (ike.NOTIFY, b'\x01\x08\0\7test-spiopaque'), (43, b'test-vendor')]
@@ -2172,10 +2190,10 @@ class Lines(SimFixture):
             self.assertEqual(worker.saved_profile(db, PROFILE.host)['profile'], second.variant.name)
         report = self.download()
         self.assertIn('Payload types · Vendor ID, Notify, Notify', report)
-        self.assertIn('Protocol ID 1, SPI 0 bytes, data 2 bytes. Requested DH group 14.', report)
-        self.assertEqual(network.offered, [19, 14])
-        self.assertEqual(second.offered, [19, 14])
-        self.assertLess(report.index('INVALID_KE_PAYLOAD'), report.index('DH group 14'))
+        self.assertIn('Protocol ID 1, SPI 0 bytes, data 2 bytes. Requested DH group 19.', report)
+        self.assertEqual(network.offered, [14, 19])
+        self.assertEqual(second.offered, [14, 19])
+        self.assertLess(report.index('INVALID_KE_PAYLOAD'), report.index('DH group 19'))
         self.assertLess(report.index('IDi, IDr, CERTREQ, SA, TSi, TSr, CP'), report.index('INVALID_SYNTAX'))
         self.assertLess(report.index('INVALID_SYNTAX'), report.index('Auto profile 2/9 · repoReferenceNoCert'))
         self.assertIn('Response payload types · Notify, Vendor ID', report)
@@ -2188,7 +2206,7 @@ class Lines(SimFixture):
         for value in (PROFILE.imsi, PROFILE.iccid, 'test-spi', 'opaque', 'test-vendor'):
             self.assertNotIn(value, report)
         self.assertFalse(network.closed)
-        self.assertEqual(network.offered, [19, 14])
+        self.assertEqual(network.offered, [14, 19])
         self.assertEqual(network.requests, [])
         self.assertTrue(second.closed)
         self.assertEqual(second.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE', 'REGISTER'])
@@ -2380,6 +2398,107 @@ class Lines(SimFixture):
                 worker.forget_profile(db, PROFILE.host, old)
                 self.assertEqual(worker.saved_profile(db, PROFILE.host), current)
 
+    def test_notify14_moves_to_next_ip_and_confirms_group_after_auth(self):
+        session = self.start()
+        network = Network(self, group=19)
+        first, second = network.remote[0], '192.0.2.3'
+        with Connection(self.settings) as db:
+            worker.save_group(db, PROFILE.host, first, 20)
+        network.retry_proposal = Mock()
+        network.next_endpoint = Mock(side_effect=lambda: setattr(network, 'remote', (second, 500)))
+        request = network.request
+        probes = []
+
+        def reply(raw):
+            kind, exchange, _, _ = ike.header(raw)
+            if exchange == ike.INIT:
+                body = ike.parse(kind, raw[28:])
+                group = int.from_bytes(ike.one(body, ike.KE)[:2])
+                probes.append((network.remote[0], group, raw[:8]))
+                if network.remote[0] == first or group != 19:
+                    return ike.message(raw[:16], ike.INIT, 32, 0, [ike.notify(14)])
+            elif not network.auth_requests:
+                with Connection(self.settings) as db:
+                    self.assertIsNone(worker.saved_group(db, PROFILE.host, second))
+            return request(raw)
+
+        network.request = reply
+        with patch.object(worker.Registration, 'maintain', return_value=False) as maintain:
+            self.simulate(session, network)
+        maintain.assert_called_once()
+        self.assertEqual([(ip, group) for ip, group, _ in probes],
+                         [(first, 20), (first, 14), (first, 19), (second, 14), (second, 19)])
+        self.assertEqual(len(set(spi for _, _, spi in probes)), 5)
+        self.assertEqual(network.retry_proposal.call_count, 3)
+        network.next_endpoint.assert_called_once_with()
+        self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE'])
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.saved_group(db, PROFILE.host, first))
+            self.assertEqual(worker.saved_group(db, PROFILE.host, second)['dh_group'], 19)
+        report = self.download()
+        self.assertIn('Try saved DH group 20', report)
+        self.assertIn('No supported group remains', report)
+        self.assertIn('HMAC-SHA-256-128 · DH 19', report)
+        self.assertEqual(report.count('AUTHENTICATE returned SW 9000.'), 2)
+        self.assertNotIn('Auto profile 2/9', report)
+
+    def test_notify14_exhausts_only_distinct_ips_without_authentication(self):
+        session = self.start()
+        sockets = [Mock() for _ in range(6)]
+        for index, sock in enumerate(sockets):
+            sock.getsockname.return_value = ('192.0.2.1', 34567 + index)
+            sock.recv.side_effect = lambda _, s=sock: ike.message(
+                s.send.call_args.args[0][:16], ike.INIT, 32, 0, [ike.notify(14)])
+        udp = Mock(AF_INET=socket.AF_INET, SOCK_DGRAM=socket.SOCK_DGRAM)
+        udp.getaddrinfo.return_value = [(socket.AF_INET, socket.SOCK_DGRAM, 17, '', (ip, 500))
+                                        for ip in ('192.0.0.9', '192.0.0.9', '192.0.0.10')]
+        udp.socket.side_effect = sockets
+        with patch('goipcore.ims.access.socket', udp), patch.object(Uicc, 'authenticate') as authenticate, \
+                patch.object(worker, 'Registrar') as registrar:
+            worker.run(self.settings, session.line, None, None)
+        self.assertEqual(udp.socket.call_count, 6)
+        for i, sock in enumerate(sockets):
+            sock.connect.assert_called_once_with((('192.0.0.9', '192.0.0.10')[i // 3], 500))
+            sock.close.assert_called_once_with()
+            sock.send.assert_called_once()
+            raw = sock.send.call_args.args[0]
+            body = ike.parse(ike.header(raw)[0], raw[28:])
+            self.assertEqual(int.from_bytes(ike.one(body, ike.KE)[:2]), (14, 19, 20)[i % 3])
+        authenticate.assert_not_called()
+        registrar.assert_not_called()
+        line = self.page()['items'][0]
+        self.assertEqual(line['state'], 'failed')
+        self.assertIn('IKE_SA_INIT Notify 14 (NO_PROPOSAL_CHOSEN)', line['reason'])
+        self.assertIn('Rejected proposal sets · 6.', line['reason'])
+        self.assertNotIn('No matching', line['reason'])
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM vowifi_epdg_ike_groups').fetchone())
+
+    def test_init_timeout_after_notify14_keeps_both_diagnostics(self):
+        session = self.start()
+        network = Network(self)
+        network.retry_proposal = Mock()
+        network.next_endpoint = Mock(side_effect=worker.NetworkUnavailable('No matching response.'))
+        probes = []
+
+        def partial(raw):
+            probes.append(raw)
+            if len(probes) == 1:
+                return ike.message(raw[:16], ike.INIT, 32, 0, [ike.notify(14)])
+            raise worker.InitUnreachable('Timed out.')
+
+        network.request = partial
+        with patch.object(Uicc, 'authenticate') as authenticate:
+            self.simulate(session, network)
+        self.assertEqual(len(probes), 2)
+        authenticate.assert_not_called()
+        network.retry_proposal.assert_called_once_with()
+        network.next_endpoint.assert_called_once_with()
+        reason = self.page()['items'][0]['reason']
+        self.assertIn('Notify 14 (NO_PROPOSAL_CHOSEN)', reason)
+        self.assertIn('Rejected proposal sets · 1.', reason)
+        self.assertIn('timed out', reason)
+
     def test_unreachable_initial_address_uses_fresh_sa_before_authentication(self):
         session = self.start()
         network = Network(self)
@@ -2530,7 +2649,7 @@ class Lines(SimFixture):
             worker.run(self.settings, session.line, None, None)
         self.assertEqual(access.call_count, 3)
         for peer in networks:
-            self.assertEqual(peer.offered, [19, 14])
+            self.assertEqual(peer.offered, [14])
         self.assertIn('urn:gsma:imei:12345678-901234-0', network.contacts[0])
         self.assertEqual(network.auth_requests[1][ike.NOTIFY], [bytes.fromhex('0000a08d0009022143658709214365')])
         log = self.download()

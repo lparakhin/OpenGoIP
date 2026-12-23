@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 104 adds a confirmed DH group preference for each home ePDG name and IPv4 address. [IKE_SA_INIT](VOWIFI_EN.md#check-an-ike_sa_init-reply) starts with the Step18 group 14 proposal set on a new endpoint. An explicit Notify 14 can trigger a new proposal set and a change of address before authentication. IMS Log lists the algorithms and retry decisions.
+
 Schema 103 adds [slot diagnostics and gateway events](NATIVE_DEPLOYMENT_EN.md#compare-sim-bank-readings-with-gateway-events) to monitored SMBT32 banks. New gateway reports share the existing RADMIN read queue. Each comparison uses a physical slot and an assignment generation.
 
 Schema 102 links [GoIP-1 GSM diagnostics](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) to the encrypted monitoring login on the same gateway. The start action accepts no credentials. An operator reported the `ctlcmd` command prompt on one gateway. Automated collection still needs hardware verification.

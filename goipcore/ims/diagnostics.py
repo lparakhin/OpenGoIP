@@ -38,6 +38,7 @@ EVENTS = {
     'no_address': ('DNS', 'No public IPv4 address for the home ePDG.'),
     'ike_timeout': ('IKEv2', 'No matching ePDG response within 12 seconds.'),
     'init_unreachable': ('IKE_SA_INIT', 'The network reported that this ePDG address is unreachable.'),
+    'init_exhausted': ('IKE_SA_INIT', 'No supported group remains for this ePDG address. Check the next DNS address if available.'),
     'ike_keys': ('IKE_SA_INIT', 'Derived the IKE session keys.'),
     'ike_invalid': ('IKE_AUTH', 'The protected reply failed an integrity or format check.'),
     'first_auth_rejected': ('IKE_AUTH', 'The first request failed before EAP authentication. The IKE SA ended.'),
@@ -257,8 +258,23 @@ class Trace:
         self._record('IKE_SA_INIT', f'One ePDG address. Retry once after {delay_ms:d} ms with a new UDP socket '
                      'and a new IKE exchange. Keep the same profile.')
 
-    def init_request(self, group):
-        self._record('IKE_SA_INIT', f'Send request. DH group {group:d}. The peer identity is not yet verified.')
+    def init_preference(self, group):
+        self._record('IKE_SA_INIT', f'Try saved DH group {group:d} first for this ePDG name and IP address.')
+
+    def init_next(self, group):
+        self._record('IKE_SA_INIT', f'Notify 14 rejected the proposal set. Try DH group {group:d} on a new SA '
+                     'and UDP socket at the same address.')
+
+    def init_request(self, group, groups, suites, cookie):
+        names = {14: 'MODP-2048', 19: 'ECP-256', 20: 'ECP-384'}
+        offered = ', '.join(f'{g:d} ({names[g]})' for g in groups)
+        action = 'Resend with COOKIE' if cookie else 'Send request'
+        self._record('IKE_SA_INIT', f'{action}. DH group {group:d}. The peer identity is not yet verified.')
+        for number, (mode, bits, integrity, prf) in enumerate(suites, 1):
+            encryption = {12: 'AES-CBC'}[mode]
+            mac = {12: 'HMAC-SHA-256-128', 2: 'HMAC-SHA-1-96'}[integrity]
+            function = {5: 'PRF-HMAC-SHA-256', 2: 'PRF-HMAC-SHA-1'}[prf]
+            self._record('IKE_SA_INIT', f'Proposal {number:d} · {encryption}-{bits:d} · {function} · {mac} · DH {offered}.')
 
     def init_reply(self, payloads):
         self._record('IKE_SA_INIT', f'Received response. Payload types · {payload_names(payloads)}')

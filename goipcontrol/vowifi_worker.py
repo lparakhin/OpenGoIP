@@ -14,7 +14,7 @@ from goipcore.ims import ProtocolError
 from goipcore.ims.access import Access, InitUnreachable, NetworkUnavailable
 from goipcore.ims.capture import Capture
 from goipcore.ims.diagnostics import Trace
-from goipcore.ims.ike import Ike, OperatorBackoff, PeerDelete, PeerLost, ProfileRejected
+from goipcore.ims.ike import Ike, InitProposalRejected, OperatorBackoff, PeerDelete, PeerLost, ProfileRejected
 from goipcore.ims.initial_auth import profile_order
 from goipcore.ims.sip import TIMER_F, Registrar
 from goipcore.ims.services import Services
@@ -268,6 +268,24 @@ def finish(settings, line, outcome, reason, *, stage=None, elapsed=0, network_un
     line['trace'].events.clear()
 
 
+def saved_group(db, host, address):
+    return db.execute('SELECT dh_group,confirmed_at FROM vowifi_epdg_ike_groups WHERE host=? AND address=?::inet',
+                      (host, address)).fetchone()
+
+
+def save_group(db, host, address, group):
+    db.execute("""
+        INSERT INTO vowifi_epdg_ike_groups(host,address,dh_group) VALUES(?,?::inet,?)
+        ON CONFLICT(host,address) DO UPDATE SET dh_group=EXCLUDED.dh_group,confirmed_at=clock_timestamp()
+    """, (host, address, group))
+
+
+def forget_group(db, host, address, previous):
+    # Keep a concurrent confirmation from a different line.
+    db.execute('DELETE FROM vowifi_epdg_ike_groups WHERE host=? AND address=?::inet AND dh_group=? AND confirmed_at=?',
+               (host, address, previous['dh_group'], previous['confirmed_at']))
+
+
 def saved_profile(db, host):
     return db.execute('SELECT profile,confirmed_at FROM vowifi_epdg_profiles WHERE host=?', (host,)).fetchone()
 
@@ -415,23 +433,49 @@ class Registration:
         trace.dns(profile.host)
         with Access(profile.host, self.heartbeat, trace) as link:
             sip = ike = None
+            rejections = 0
+            unreachable = False
             try:
                 while True:
-                    trace.endpoint(link.remote[0])
+                    address = link.remote[0]
+                    trace.endpoint(address)
+                    with Connection(self.settings) as db:
+                        previous = saved_group(db, profile.host, address)
                     force_udp = self.line.get('force_udp', False) or bool(
                         trace.capture and trace.capture.force_udp(self.line['card']))
                     ike = Ike(link, trace, ca_dir=self.settings.ims_ca_dir, equipment=equipment,
                               force_udp=force_udp,
+                              preferred_group=previous and previous['dh_group'],
                               responder_auth_mode=self.settings.ims_responder_auth_mode)
                     try:
                         packets = ike.connect(profile, uicc, self.stage, variant)
                         break
-                    except InitUnreachable:
+                    except (InitUnreachable, InitProposalRejected) as error:
                         # Rebuild the initial SA and NAT detection for each new socket.
                         # Never change endpoints after starting authentication.
                         if self.state != 'ike' or hasattr(ike, 'keys'):
                             raise
-                        link.next_endpoint()
+                        rejections += ike.init_rejections
+                        if isinstance(error, InitUnreachable):
+                            unreachable = True
+                        elif previous:
+                            with Connection(self.settings) as db, db.raw.transaction():
+                                current(db, self.line)
+                                forget_group(db, profile.host, address, previous)
+                        try:
+                            link.next_endpoint()
+                        except NetworkUnavailable:
+                            if not rejections:
+                                raise
+                            reason = f'IKE_SA_INIT Notify 14 (NO_PROPOSAL_CHOSEN). Rejected proposal sets · {rejections}.'
+                            if unreachable:
+                                reason += ' Other IKE requests timed out or were unreachable.'
+                            raise ProtocolError(reason) from None
+                # Only a verified final AUTH and established Child SA confirm the
+                # choice. Keep the independent SIP profile preference below.
+                with Connection(self.settings) as db, db.raw.transaction():
+                    current(db, self.line)
+                    save_group(db, profile.host, address, ike.initial_group)
                 link.control = ike.control
                 self.stage('registering')
                 # Each additional authenticated P-CSCF can consume one initial Timer F.

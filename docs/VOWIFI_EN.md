@@ -230,9 +230,19 @@ To limit history by age, set **Retention policy, days** in the portal and add `G
 
 ### Check an IKE_SA_INIT reply
 
-The worker records the offered key exchange group, the received payload types in order and each notification. For Notify 17 (`INVALID_KE_PAYLOAD`), compare the requested group with the next **Send request** entry. Check the negotiated group and **Derived the IKE session keys** before you examine IKE_AUTH. The initial reply is unauthenticated. It cannot establish a subscriber rejection.
+In **IMS Log**, find the selected ePDG address on UDP port 500. Check **Send request** and the two **Proposal** entries. Each entry identifies the encryption algorithm, key length, pseudorandom function, integrity algorithm and DH groups. The worker first offers group 14 (MODP-2048) alone unless it has a confirmed preference for this ePDG name and IP address.
 
-The worker starts with group 19. A valid request for a different supported group changes the key exchange and preserves the full proposal. A Vendor ID or a status notification can accompany the request. With an empty SPI, the worker ignores the Protocol ID. An invalid data length, a nonempty SPI, conflicting requests or an unsupported or repeated group stops the exchange. No card challenge or SIP REGISTER is necessary for this decision. The log gives the sizes in bytes and omits the SPI, cookie and raw notification data.
+| Response | What happens next |
+|---|---|
+| Notify 14 (`NO_PROPOSAL_CHOSEN`) | The peer rejected the proposal set. The code does not identify an algorithm or request DH group 14. The worker starts a fresh IKE SA on a new UDP socket at the same address. It uses the next untried group in the order 14, 19, 20. When it runs out of groups, it tries the next distinct public IPv4 address from DNS. |
+| Notify 17 (`INVALID_KE_PAYLOAD`) | Compare the requested group with the next key exchange. The worker keeps the initiator SPI, nonce and socket. It includes all supported groups and both algorithm combinations, as specified in [RFC 7296 section 1.2](https://www.rfc-editor.org/rfc/rfc7296#section-1.2). |
+| COOKIE | The worker repeats the same exchange with the cookie. A new SA starts without the old cookie. |
+
+The worker tries each key exchange group at most once per address during proposal negotiation. Vendor IDs and status notifications can accompany the response. Conflicting instructions, invalid lengths or a request for an unsupported or repeated group stop negotiation. The log omits SPI values, cookies and raw notification data. A timeout after a rejection appears with the rejection count in the final reason.
+
+Check **Derived the IKE session keys** before you examine IKE_AUTH. An initial reply is unauthenticated and cannot establish a subscriber rejection. A proposal retry cannot repeat a SIM authentication or SIP REGISTER. The nine Auto profiles apply to IKE_AUTH.
+
+After the worker verifies the final ePDG AUTH and establishes the Child SA, it saves the selected group in PostgreSQL for this home ePDG name and IPv4 address. A later connection uses the saved group first only if DNS returns that address again. A rejection of all available groups removes the obsolete preference. The worker keeps the SHA-256 proposal first in every set. The separate Auto profile preference still requires a successful SIP registration.
 
 If IKE_SA_INIT times out on UDP port 500, check the result for each socket in **IMS Log** or the TXT file.
 
@@ -418,7 +428,7 @@ The integration uses the home ePDG naming format in 3GPP TS 23.003, UICC applica
 | IPsec | ESP tunnel with AES-GCM or AES-CBC. IPv4 inside the tunnel. The ePDG must supply an IPv4 P-CSCF. |
 | SIP | Initial UDP REGISTER and [protected UDP or TCP REGISTER](#check-the-protected-register-response) with AKAv1-MD5. AES-CBC or null encryption with HMAC-SHA-1-96 inside the encrypted tunnel. Contact refresh and registration event subscription. |
 
-The first IKE_SA_INIT request uses group 19. The worker can switch groups on INVALID_KE_PAYLOAD. It tries each offered group at most once. The UDP socket keeps its local source port when the worker changes the destination from 500 to 4500. This permits simultaneous lines to the same ePDG. The IMS log shows the local port before any external NAT translation. Operators that require local port 4500 need a separate compatibility check.
+See [IKE_SA_INIT negotiation](#check-an-ike_sa_init-reply) for the group order and retry rules. The UDP socket keeps its local source port when the worker changes the destination from 500 to 4500. This permits simultaneous lines to the same ePDG. The IMS log shows the local port before any external NAT translation. Operators that require local port 4500 need a separate compatibility check.
 
 The worker answers ePDG requests to rekey the IKE SA and the ESP Child SA. It keeps the negotiated encryption and integrity suite and requires the same traffic selectors. It ignores the reserved octets after the selector count. It accepts a Child SA rekey with or without a separate key exchange. The old SA remains available for up to 60 seconds for the transition. The worker does not initiate rekey. See [recovery after a tunnel closes](#recovery-after-a-tunnel-closes).
 
