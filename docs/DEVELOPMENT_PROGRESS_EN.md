@@ -1,5 +1,11 @@
 # Development progress
 
+## Gateway registration and recovery
+
+DASH-11 to DASH-15, DASH-20, ROAM-01 to ROAM-04, ALERT-01 to ALERT-03, TG-01, FWD-01 and LANG-01. The [map](../portal/react/charts.tsx) and [routes](../portal/react/operations.tsx) share the same line state. The [voice projection](../goipcontrol/network_store.py) excludes earlier registration intervals. The [monitor](../goipcontrol/telegram_monitor.py) requires confirmation after a single LOGIN without an operator. This change uses schema 99.
+
+`python3 tools/check_dev.py` passed 415 offline tests and 60 reference checks. The network and gateway suite passed 49 tests. The Telegram suite passed 82 tests in a separate database. See [Stage 12](stage_reports/12_RESULT_EN.md#gateway-registration-and-map-evidence) for the dashboard checks and [Stage 15](stage_reports/15_RESULT_EN.md#voice-recovery-confirmation) for the Telegram checks. The local tests use simulated gateway reports. The registration history of a live line still requires verification on its server.
+
 ## One lookup per registration and serving cell
 
 DASH-14, DASH-15, DASH-23, ROAM-01 to ROAM-04 and LANG-01. [Schema 99](../goipcontrol/migrations/099_registration_cell_lookup.sql) signals the [cell worker](../goipcontrol/cell_locations.py) after a registration, cell or serving code change. The worker waits for notifications without a polling timeout. A persisted attempt prevents automatic retries after network failure or interruption. [Gateway checks](../tests_postgres/test_gateway_registration.py) cover separate CELLINFO reports, concurrent workers, duplicates and a new registration.

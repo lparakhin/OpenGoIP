@@ -55,6 +55,7 @@ class Observation:
     registration_since: str | None = None
     home: str | None = None
     roaming: bool = False
+    pending_login: str | None = None
 
 
 def observations(devices):
@@ -74,15 +75,19 @@ def observations(devices):
             label = name + '\nChannel ' + fleet.field(port['wire'])
             yield Observation('line:' + port['id'], parent, label, port['login'], delay, CHANNEL_ALERTS)
             if port['sim_id']:
-                state = 'ONLINE' if port['confirmed'] and port['gsm'] == 'registered' else (
-                    'OFFLINE' if port['confirmed'] and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
+                confirmed = port.get('registration_confirmed', port['confirmed'])
+                state = 'ONLINE' if confirmed and port['gsm'] == 'registered' else (
+                    'OFFLINE' if confirmed and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
                 since = port.get('registration_since')
                 network = port.get('network')
+                if network and network.casefold() in ('—', 'unknown'):
+                    network = None
                 home = port.get('home')
                 yield Observation('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
                                   label + ' · SIM ' + fleet.field(port['slot']) + ' · Gateway online',
                                   state, GSM_OFFLINE_SECONDS, GSM_ALERTS, port.get('assignment'),
-                                  network=network if state == 'ONLINE' and network != '—' else None,
+                                  network=network if state == 'ONLINE' else None,
+                                  pending_login=port.get('login_report') if not network else None,
                                   registration_since=since.isoformat() if since else None,
                                   home=home if state == 'ONLINE' and home != '—' else None,
                                   roaming=state == 'ONLINE' and port.get('roaming') is True)
@@ -106,6 +111,8 @@ def alert_text(sample, incident, stamp):
             lines.append(f'🌐 Last PLMN · {previous}')
             if recovery:
                 lines.append(f'🌐 Current PLMN · {current}')
+                if sample.pending_login:
+                    lines.append('📶 Registration confirmed by two gateway reports')
         home = incident.get('home')
         if recovery and home and sample.home and home != sample.home:
             lines.extend([f'💳 Last SIM operator · {home}', f'💳 Current SIM operator · {sample.home}'])
@@ -136,6 +143,11 @@ def transitions(previous, devices, now, next_check=None):
         item = {'state': current}
         if sample.assignment is not None:
             item['assignment'] = sample.assignment
+        if before and 'login_candidate' in before:
+            before = before.copy()
+            candidate = before.pop('login_candidate')
+        else:
+            candidate = None
         if current == 'DISABLED':
             blocked.add(key)
             continue
@@ -146,6 +158,14 @@ def transitions(previous, devices, now, next_check=None):
                 states[key] = {k: v for k, v in before.items() if k not in ('since', 'registration_since')}
             continue
         if current == 'ONLINE':
+            if before and before.get('incident') and sample.pending_login:
+                # Polling the same LOGIN again is not confirmation. A new PLMN
+                # or modem confirmation can resolve the incident immediately.
+                if (missed or not candidate or candidate['since'] != sample.registration_since
+                        or sample.pending_login <= candidate['observed_at']):
+                    states[key] = {**before, 'login_candidate': {
+                        'since': sample.registration_since, 'observed_at': sample.pending_login}}
+                    continue
             if sample.network:
                 item['network'] = sample.network
             if sample.home:

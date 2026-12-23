@@ -215,7 +215,7 @@ def read(db,user,route,query,*,wallboard=False):
         rows=[item for item in rows if item.get('id')==ident or item.get('line_id')==ident]
     state=query.get('state')
     if state and dataset=='lines':
-        states=(*dashboard.REGISTERED,'searching','denied','not_registered')
+        states=(*network_store.REGISTERED,'searching','denied','not_registered')
         rows=[item for item in rows if item['enabled'] and
               ((item['status'] not in states or item['freshness']!='fresh') if state=='unknown'
                else item['status']==state and item['freshness']=='fresh')]

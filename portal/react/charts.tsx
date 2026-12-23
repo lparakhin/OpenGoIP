@@ -5,7 +5,7 @@ import type { GeometryCollection, Topology } from 'topojson-specification';
 import land from 'world-atlas/land-110m.json';
 
 import type { CellEstimate, Inspect, Site, Snapshot } from './types';
-import { label, time } from './types';
+import { label, registrationStatus, time } from './types';
 
 const smsSeries = [['submitted','Submitted'],['received','Received'],['failed','Failed / unknown']] as const;
 const reportSeries = [['login','GSM login'],['logout','GSM logout'],['reset','SIM reset']] as const;
@@ -145,9 +145,10 @@ function History<K extends string>({data,reports,points,series,amounts,zone,insp
 }
 
 const lookupText:Record<string,string>={
-  no_cell:'Waiting for a fresh LAC or TAC and cell ID',no_plmn:'Serving MCC/MNC required',conflict:'Conflicting network reports',
-  unsupported:'Cell format unconfirmed',unregistered:'No current registration',pending:'Looking up cell…',disabled:'Cell lookup off',
-  awaiting_sim_report:'Waiting for a matching SIM report',denied:'Network registration denied',
+  no_cell:'Waiting for a fresh LAC or TAC and cell ID',no_plmn:'Serving MCC/MNC required',conflict:'Conflicting serving PLMNs',
+  unsupported:'Cell format unconfirmed',pending:'Looking up cell…',disabled:'Cell lookup off',
+  awaiting_sim_report:'Waiting for a matching SIM report',registration_conflict:'Conflicting registration reports',
+  stale:'Cell report expired',unknown:'Waiting for registration data',
   interrupted:'Cell lookup interrupted',missing:'Cell absent from WLOC',no_location:'No coordinates for this cell',unavailable:'WLOC unreachable',
   http_error:'WLOC request failed',invalid_reply:'Invalid WLOC reply'
 };
@@ -173,18 +174,19 @@ function OperatorCode({row,change}:{row:CellEstimate;change:ChangeCode}) {
   </form>;
 }
 
-export function SiteMap({sites,gateways,wallboard,select,edit,cells,zone,changeCode,inspect}:{sites:Site[];gateways:Snapshot['gateways'];wallboard:boolean;
+export function SiteMap({sites,lines,gateways,wallboard,select,edit,cells,zone,changeCode,inspect}:{sites:Site[];lines:Snapshot['lines'];gateways:Snapshot['gateways'];wallboard:boolean;
     select:(id:string)=>void;edit?:(site:Site)=>void;cells?:Snapshot['cell_locations'];zone:string;changeCode?:ChangeCode;inspect:Inspect}) {
   const [focus,setFocus]=useState('');
+  const byLine=new Map(lines.map(line=>[line.id,line]));
   const points:{key:string;xy:[number,number];title:string;tone:string}[]=[];
   for(const site of sites) {
     if(site.latitude===null||site.longitude===null)continue;
     const xy=mapProjection([site.longitude,site.latitude]);
     const online=gateways.some(device=>device.site_id===site.id&&device.state==='online');
-    if(xy)points.push({key:site.id,xy,title:site.name+' · '+site.location_source,tone:online?'site-online':'site-unconfirmed'});
+    if(xy)points.push({key:site.id,xy,title:site.name+' · '+site.location_source+(online?' · Gateway online':''),tone:online?'site-online':'site-unconfirmed'});
   }
   const configured=points.length;
-  const rows=cells?.items||[];
+  const rows=(cells?.items||[]).filter(row=>byLine.has(row.line_id));
   for(const row of rows){
     if(row.latitude==null||row.longitude==null)continue;
     const xy=mapProjection([row.longitude,row.latitude]);
@@ -220,15 +222,25 @@ export function SiteMap({sites,gateways,wallboard,select,edit,cells,zone,changeC
       </li>)}
       {rows.map(row=>{
         const located=row.latitude!=null&&row.longitude!=null;
-        const id=row.gateway+' · '+row.ordinal;
+        const line=byLine.get(row.line_id)!;
+        const id=line.gateway+' · '+(line.channel?'Channel '+line.channel:'Line '+line.ordinal);
+        const state=registrationStatus(line);
+        const operator=state.startsWith('registered')&&(line.serving_operator||line.serving_plmn);
+        const source=[operator,line.observed_source?.replace(/_/g,' '),
+          line.observed_at&&time(line.observed_at,zone,false,true)+' '+zone].filter(Boolean).join(' · ');
+        const reason=lookupText[row.status];
         return <li key={row.line_id} className={row.line_id===chosen?.key?'map-selected':''}>
           <div className="map-evidence">
             <button type="button" onClick={()=>inspect('lines',row.line_id,'GoIP line')}>{id}</button>
-            {row.rat&&<small>{[row.rat,row.operator,row.plmn,row.manual&&row.plmn?'Manual code':'',
+            <small className="map-registration">
+              <strong className={'registration-'+state}>{label(state)}</strong>
+              {source&&' · '+source}
+            </small>
+            {row.rat&&<small>{[row.cell_domain,row.rat,row.operator!==operator&&row.operator,row.plmn,row.manual&&row.plmn?'Manual code':'',
               (row.rat==='LTE'||row.rat==='NR'?'TAC ':'LAC ')+row.area,'Cell '+row.cell].filter(Boolean).join(' · ')}</small>}
-            <small className={'estimate-'+row.status}>{located?
+            {(located||reason)&&<small className={'estimate-'+row.status}>{located?
               'WLOC · Approx. '+(row.status==='area'?'area only':'cell')+' · '+row.latitude!.toFixed(5)+', '+row.longitude!.toFixed(5)+' · ±'+row.accuracy_m+' m':
-              lookupText[row.status]||'Location unavailable'}</small>
+              reason}</small>}
             {row.checked_at&&<small>Checked {time(row.checked_at,zone,true)} · {zone}</small>}
           </div>
           {located&&<button type="button" onClick={()=>setFocus(row.line_id)}>Locate</button>}
@@ -251,8 +263,8 @@ export function Registration({lines,inspect,wallboard}:{lines:Snapshot['lines'];
     ['unknown','Unknown or stale','unknown'],
   ];
   const found=names.map(([state,title,tone])=>({state,title,tone,count:eligible.filter(line=>
-    state==='unknown'?(line.freshness!=='fresh'||!names.slice(0,-1).some(([key])=>key===line.status)):
-      (line.freshness==='fresh'&&line.status===state)).length}));
+    state==='unknown'?!names.slice(0,-1).some(([key])=>key===registrationStatus(line)):
+      registrationStatus(line)===state).length}));
   let offset=0;
   const ratio=(n:number)=>eligible.length?n*100/eligible.length:0;
   const registered=found[0].count+found[1].count+found[2].count;

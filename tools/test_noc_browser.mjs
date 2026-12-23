@@ -122,7 +122,7 @@ try {
   await page.getByRole('button',{name:'Save as new layout'}).click();
   await page.getByText('Layout saved',{exact:false}).waitFor();
   await page.getByRole('button',{name:'Network',exact:true}).click();
-  await page.getByText('Configured locations').waitFor();
+  await page.locator('.panel-map').getByText('GoIP · Voice (CS)').waitFor();
 
   const pull='**/api/v1/dashboards/summary?*';
   await page.getByRole('button',{name:'Pause',exact:true}).click();
@@ -307,10 +307,18 @@ try {
   await page.locator('.panel-vowifi .ims-line').first().waitFor();
   assert.match(await page.locator('.panel-vowifi .ims-operator').first().textContent(),/TEST · Slot 2/);
   assert.match(await page.locator('.flow-list').textContent(),/TEST.*Slot 2/);
+  // Use one physical line snapshot for the routes and map. IMS has no serving cell.
+  let lost=true;
   const cellSnapshot=async route=>{
     const incoming=await route.fetch();
     const snapshot=await incoming.json();
-    snapshot.cell_locations={enabled:true,items:[
+    const line=snapshot.lines[0];
+    snapshot.lines=(lost?['Test A','Test B']:['Test A','Test B','Test C']).map((gateway,i)=>({...line,gateway,id:'abc'[i],channel:9011101+i,
+      enabled:true,observed_at:snapshot.as_of,observed_source:'Gateway report',status:lost?'not_registered':'registered_home',freshness:'fresh',roaming_badge:null}));
+    if(lost){
+      snapshot.vowifi_lines[0].state='registered';
+      snapshot.cell_locations={enabled:true,items:snapshot.lines.map(line=>({line_id:line.id,status:'unregistered'}))};
+    }else snapshot.cell_locations={enabled:true,items:[
       {line_id:'a',gateway:'Test A',ordinal:1,status:'cell',rat:'GSM',plmn:'26202',area:350,cell:9761,
         latitude:51.0774,longitude:13.7226,accuracy_m:2302,checked_at:snapshot.as_of},
       {line_id:'b',gateway:'Test B',ordinal:2,status:'area',rat:'LTE',plmn:'26202',area:351,cell:103230,
@@ -321,7 +329,21 @@ try {
   };
   await page.route(pull,cellSnapshot);
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.locator('.map-evidence button').filter({hasText:'Test A · Channel 9011101'}).waitFor();
+  assert.equal(await page.locator('.flow-list').getByText(/Not registered/).count(),2);
+  assert.deepEqual(await page.locator('.map-registration strong').allTextContents(),Array(2).fill('Not registered'));
+  assert.match(await page.locator('.map-registration').first().textContent(),/Not registered · Gateway report · \d\d:\d\d:\d\d UTC/);
+  assert.match(await page.locator('.panel-map').textContent(),/GoIP · Voice \(CS\)/);
+  assert.match(await page.locator('.panel-vowifi').textContent(),/IMS · 1 \/ 1 registered/);
+  assert.equal(await page.locator('.panel-map').getByText(/VoWiFi/).count(),0);
+  await page.locator('.panel-map').scrollIntoViewIfNeeded();
+  await capture('voice-and-ims');
+  lost=false;
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.locator('.noc-map .estimated-cell').waitFor();
+  assert.deepEqual(await page.locator('.map-registration strong').allTextContents(),Array(3).fill('Registered home'));
+  assert.equal(await page.locator('.flow-list').getByText(/Registered home/).count(),2);
+  assert.match(await page.locator('.map-evidence').last().textContent(),/Registered home.*Serving MCC\/MNC required/);
   assert.equal(await page.locator('.noc-map .estimated-area').count(),1);
   assert.match(await page.locator('.panel-map').textContent(),/area only.*±25000 m/);
   await page.locator('.noc-site-list li').filter({hasText:'Test A'}).getByText('Locate').click();

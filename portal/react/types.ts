@@ -37,7 +37,7 @@ export type Incident = {
 };
 export type CellEstimate = {
   line_id:string; gateway:string; ordinal:number; device_id:string; status:string;
-  observed_at?:string; checked_at?:string; plmn?:string|null; rat?:string; area?:number; cell?:number;
+  cell_domain?:string; observed_at?:string; checked_at?:string; plmn?:string|null; rat?:string; area?:number; cell?:number;
   latitude?:number|null; longitude?:number|null; accuracy_m?:number|null; operator?:string; manual?:boolean;
 };
 export type Snapshot = {
@@ -71,13 +71,18 @@ export const providerNames:Record<string,string> = {
   gateway_local:'Gateway local',dbl_sim_bank:'SIM Bank',pcsc_reader:'PC/SC',software_sim:'SoftSIM',
 };
 export const transportNames:Record<string,string> = {sms:'SMS Server',sim:'Remote SIM',radmin:'RADMIN'};
+export function registrationStatus(line:Line) {
+  if(!line.enabled)return 'disabled';
+  return line.freshness==='fresh'?line.status:line.freshness==='stale'?'stale':'unknown';
+}
+
 export function label(value:string|null|undefined) {
   if (!value) return 'Unknown';
   const text=value.replace(/[_.]/g,' ');
   return text[0].toUpperCase()+text.slice(1);
 }
-export function time(value:string|null, zone:string, showDate=false) {
+export function time(value:string|null, zone:string, showDate=false, showSeconds=false) {
   if (!value) return 'Unavailable';
   return new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',
-    ...(showDate?{day:'2-digit',month:'short'}:{})}).format(new Date(value));
+    ...(showSeconds?{second:'2-digit'}:{}),...(showDate?{day:'2-digit',month:'short'}:{})}).format(new Date(value));
 }

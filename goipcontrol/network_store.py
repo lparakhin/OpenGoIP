@@ -1,6 +1,6 @@
 """PostgreSQL observation history, projection, and roaming outbox."""
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 import hashlib
 import json
 
@@ -8,6 +8,7 @@ from goipcore.roaming import policy_verdict, project_registration, resolve_opera
 from goipcore.telemetry import DOMAINS, REGISTRATION
 
 
+REGISTERED = ('registered_home', 'registered_roaming', 'registered')
 EMPTY_CATALOG = {'networks': [], 'complete_mcc': [], 'mvno_rules': []}
 
 
@@ -220,7 +221,16 @@ def snapshots(db, contexts, now, catalog, *, gateways=None):
 def projection(context, now, catalog, current, reports, operators, policy, gateway=None):
     epoch = current['epoch'] if current else None
     online = bool(context['enabled'] and current and current['network_valid_until'] and current['network_valid_until'] > now)
-    serving = serving_details(reports, epoch, now, online, catalog)
+    # The modem epoch can outlive a logout and a new LOGIN. Limit the display
+    # to the current voice session without changing stored evidence or PS/EPS.
+    serving_reports = reports
+    if (gateway and gateway['line_gsm_state'] in ('registered', 'not_registered', 'denied')
+            and gateway.get('line_registration_since')):
+        since = datetime.fromisoformat(gateway['line_registration_since'])
+        serving_reports = [r for r in reports if (r['observed_at'] or r['received_at']) >= since]
+        reports = [r for r in reports if r['kind'] != 'registration' or r['domain'] != 'CS'
+                   or (r['observed_at'] or r['received_at']) >= since]
+    serving = serving_details(serving_reports, epoch, now, online, catalog)
     # Only scoped display callers supply a gateway. An operator read is not a
     # ledger entry and must not authorize activity or emit a roaming event.
     creg = gateway.get('line_creg') if gateway else None
@@ -265,6 +275,10 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
     if gateway:
         add_gateway_report(result, gateway)
     return result
+
+
+def registered(domain):
+    return domain['freshness'] == 'fresh' and domain['registration_state'] in REGISTERED
 
 
 def add_gateway_report(snapshot, gateway):

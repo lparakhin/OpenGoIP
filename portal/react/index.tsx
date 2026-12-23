@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import { QueueBars, Registration, SiteMap, Sparkline, TrafficChart } from './charts';
 import type { Api, CellEstimate, Filters, Incident, Inspect, Layout, Line, Metric, PanelId, PanelSetting, Settings, Site, Snapshot, User } from './types';
-import { label, panelTitles, providerNames, time, transportNames } from './types';
+import { label, panelTitles, providerNames, registrationStatus, time, transportNames } from './types';
 import { Connections, PresetIcon, RouteGraph, VirtualLines } from './operations';
 import { mountRecords } from './records';
 import { printScope, saveSummaryImage, saveConsolePDF } from './export';
@@ -86,7 +86,7 @@ function State({value}:{value:string}) {
 
 function LineMark({line}:{line:Line}) {
   if (!line.enabled) return <State value="disabled"/>;
-  return <span className="noc-line-state"><State value={line.freshness==='stale'?'stale':line.status}/>
+  return <span className="noc-line-state"><State value={registrationStatus(line)}/>
     {line.roaming_badge&&<span className={'noc-r '+line.roaming_badge}
       title={(line.roaming_badge==='current'?'Roaming':'Last observed roaming')+' · '+(line.serving_plmn||'Unknown serving PLMN')+' · '+(line.roaming_observed_at||'Unknown time')}
       aria-label={line.roaming_badge==='current'?'Roaming':'Last observed roaming'}>R</span>}
@@ -99,7 +99,8 @@ function MetricTile({item,index,points,inspect,wallboard,samples}:{samples:(numb
   const value=item.metric_id==='server_health'&&item.status==='observed'?'Ready':item.value===null?'N/A':
     item.value.toLocaleString('en-GB')+(item.unit==='%'?'%':'');
   const annotation=item.unit!=='%'&&item.denominator?'of '+item.denominator.toLocaleString('en-GB'):null;
-  const note=item.value===null?item.reason||item.detail||item.coverage:item.detail||item.reason||item.coverage;
+  const note=item.value===null?item.reason||item.detail||item.coverage:
+    item.detail||(item.metric_id==='gateway_online_now'?'Server connections':item.reason||item.coverage);
   const delta=item.previous!==null&&item.previous>0&&item.value!==null?item.value-item.previous:null;
   const tone=(item.metric_id==='incident_counts'&&item.value)?'bad':item.value===null&&item.status!=='observed'?'neutral':'data';
   return <button type="button" className={'noc-metric '+tone+' metric-'+item.metric_id} disabled={wallboard} title={[item.definition,item.coverage,note,
@@ -135,8 +136,8 @@ function GridMatrix({data,zone,inspect,wallboard}:{data:Snapshot;zone:string;ins
           <span title={'Measured '+time(device.uptime_at,zone,true)}> · {device.uptime_fresh?'Uptime':'Last uptime'} {duration(device.uptime_seconds)} · Boot {time(device.boot_at,zone,true)}</span>}</small>}
       </button><div>
       {(groups.get(device.id)||[]).slice(0,wallboard?12:undefined).map(line=>{
-        const tone=!line.enabled?'neutral':line.policy_blocked||line.binding==='mismatch'?'bad':statusTone(line.freshness==='stale'?'stale':line.status);
-        const detail=[line.gateway+' · Line '+line.ordinal,!line.enabled?'Disabled':line.status==='registered'?'Registered, roaming unknown':label(line.status),label(line.freshness),'Binding '+label(line.binding),
+        const tone=!line.enabled?'neutral':line.policy_blocked||line.binding==='mismatch'?'bad':statusTone(registrationStatus(line));
+        const detail=[line.gateway+' · Line '+line.ordinal,registrationStatus(line)==='registered'?'Registered, roaming unknown':label(registrationStatus(line)),label(line.freshness),'Binding '+label(line.binding),
           line.source?providerNames[line.source]:null,line.policy_blocked?'Roaming policy blocks activity':null,line.observed_at].filter(Boolean).join(' · ');
         return <button type="button" disabled={wallboard} className={'noc-matrix-cell '+tone} key={line.id} title={detail}
           aria-label={detail} onClick={()=>inspect('lines',line.id,'Line '+line.ordinal+' details')}>
@@ -653,7 +654,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
     switch(id){
       case 'reports':
       case 'traffic':return <TrafficChart data={data} reports={id==='reports'} trend={consoleView} zone={zone} inspect={inspect} range={editRange} wallboard={readOnly}/>;
-      case 'map':return <SiteMap key={query} sites={data.sites} cells={data.cell_locations} zone={zone}
+      case 'map':return <SiteMap key={query} sites={data.sites} cells={data.cell_locations} lines={data.lines} zone={zone}
         changeCode={isAdmin&&!board?async (row:CellEstimate,plmn:string|null)=>{
           await api('dashboards/cell-operator',{method:'POST',body:JSON.stringify({line_id:row.line_id,operator:row.operator,plmn})});
           setRefresh(value=>value+1);
@@ -738,8 +739,8 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
       <div className={'noc-grid'+(consoleView?' noc-overview-grid':'')+(data.vowifi_lines===null?' no-ims':'')}>
         {consoleView&&<Connections services={data.services} inspect={inspect} wallboard={Boolean(board)}/>}
         {panels.filter(panel=>panel.id!=='vowifi'||data.vowifi_lines!==null).map(panel=><Panel key={panel.id} id={panel.id} width={panel.width}
-        subtitle={panel.id==='traffic'||panel.id==='reports'?range?'Historical window':period:panel.id==='network'?domainNames[domain]:panel.id==='map'?data.cell_locations?.enabled?'Sites & WLOC estimates':'Configured locations':
-          panel.id==='vowifi'?data.vowifi_lines?.filter(line=>line.state==='registered').length+' / '+data.vowifi_lines?.length+' registered':
+        subtitle={panel.id==='traffic'||panel.id==='reports'?range?'Historical window':period:panel.id==='network'||panel.id==='map'?'GoIP · '+domainNames[data.domain]:
+          panel.id==='vowifi'?'IMS · '+data.vowifi_lines?.filter(line=>line.state==='registered').length+' / '+data.vowifi_lines?.length+' registered':
           panel.id==='topology'?data.lines.length+' GoIP'+(consoleView&&data.vowifi_lines?' · '+data.vowifi_lines.length+' VoWiFi':''):panel.id==='matrix'?data.gateways.length+(data.gateways.length===1?' gateway':' gateways'):
           panel.id==='events'?'Latest first':undefined}>
         {component(panel.id,data)}

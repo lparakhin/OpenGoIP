@@ -1,5 +1,19 @@
 # Stage 12 result
 
+## Gateway registration and map evidence
+
+DASH-11 to DASH-15, DASH-20, ROAM-01 to ROAM-04 and LANG-01. The [dashboard](../../goipcontrol/dashboard.py) supplies one line ID, domain status, observation time and source to the [map](../../portal/react/charts.tsx) and [routes](../../portal/react/operations.tsx). The [cell worker](../../goipcontrol/cell_locations.py) selects fresh registration evidence independently of the display filter. The map shows the registration domain used for a cell. Incomplete location data, expired evidence, a network search and an explicit loss have separate results. A VoWiFi registration cannot supply a gateway location.
+
+The [database tests](../../tests_postgres/test_dashboard.py) include a new LOGIN with an older negative CS result, a prior serving PLMN and a separate EPS registration. A search result takes priority over a pending SIM report. The [browser checks](../../tools/test_noc_browser.mjs) compare two unregistered GoIP channels with one registered IMS line. They also check a registered line that needs a serving MCC/MNC.
+
+`python3 tools/check_dev.py` passed 415 offline tests and 60 reference checks. `python3 tools/build_openapi.py --check`, `bash -n deploy/install-native.sh` and `uv build --offline --wheel` passed. The [OpenAPI description](../../portal/openapi.py) identifies the line ID and cell domain. The portal passed `npm ci`, `npm run build:portal`, `npm run check:portal` and `npm run test:ui` with 26 sections and 22 dialogs.
+
+`python3 -m unittest -v test_dashboard test_network_observations test_foundation test_sms_worker` with six selected `test_gateway_registration.GatewayRegistrationTests` cases passed 49 tests. They included duplicate cell reports, a fresh registration after a logout, a short gap, a new SIM and a check of the M26 roaming result.
+
+`npm run test:browser` passed in Chromium with a dedicated PostgreSQL database. The test included the map, the IMS panel, a missing serving code and wallboard masking. Run this suite separately from migration tests. The browser fixture sends one gateway report that expires after 60 seconds. In a concurrent run this report expired before the simulated roaming update.
+
+The tests use local PostgreSQL, Chromium and simulated reports. They do not establish which events occurred on a deployed gateway between two observations.
+
 ## One lookup per registration and serving cell
 
 DASH-14, DASH-15, DASH-23, ROAM-01 to ROAM-04 and LANG-01. [Schema 99](../../goipcontrol/migrations/099_registration_cell_lookup.sql) wakes the [cell worker](../../goipcontrol/cell_locations.py) through PostgreSQL after commit. The signal has an empty payload. The worker listens before the first scan. It rechecks current registration, site coordinates, serving network, cell identity and policy on each event. It records an attempt before HTTPS. Each line can use a result only for the corresponding registration and cell. The [SMS listener](../../goipcontrol/sms_live.py) accepts a separate authenticated CELLINFO report from the current G610 or M26 endpoint. The [ledger](../../goipcontrol/sms_lab.py) stores that report without extending the session.

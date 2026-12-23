@@ -239,6 +239,47 @@ class MonitorTests(TestCase):
         self.assertIn('Last PLMN · Unknown', next_loss)
         self.assertNotIn('Visited network', next_loss)
 
+    def test_new_login_epoch_and_an_interrupted_parent_need_new_evidence(self):
+        self.line['network'] = 'MTS'
+        self.check(0)
+        self.line.update(gsm='not_registered')
+        self.check(10)
+        loss, = self.check(190)
+        self.line.update(gsm='registered', network='—', login_report='r1', registration_since=NOW)
+        self.assertEqual(self.check(200), [])
+        self.line.update(login_report='r2', registration_since=NOW + timedelta(seconds=1))
+        self.assertEqual(self.check(210), [])
+        self.line['login'] = 'OFFLINE'
+        self.assertEqual(self.check(220), [])
+        self.line.update(login='ONLINE', login_report='r3')
+        self.assertEqual(self.check(230), [])
+        self.line.update(network='MTS')
+        restored, = self.check(240)
+        self.assert_recovery(loss, restored)
+        self.assertIn('🌐 PLMN · MTS', restored)
+        self.assertNotIn('Unknown', restored)
+
+    def test_gateway_login_cannot_override_a_conflicting_cs_result(self):
+        self.check(0)
+        self.line.update(gsm='not_registered')
+        self.check(10)
+        loss, = self.check(190)
+        report = dict(line_gsm_state='registered', line_operator='MTS')
+        voice = dict(freshness='fresh',registration_state='not_registered',roaming_badge=None)
+        snapshot = dict(domains={'CS':voice}, subscription={}, sim_id='a',
+                        serving=dict(basis='unknown', plmn=None, operator=None))
+        for index, state in enumerate(('not_registered', 'conflict', 'searching', 'registered_home')):
+            voice['registration_state'] = state
+            fleet.registration_details(self.line, report, snapshot, imsi=None)
+            self.assertTrue(self.line['confirmed'])
+            alerts = self.check(200 + index * 10)
+            if state == 'registered_home':
+                self.assert_recovery(loss, *alerts)
+            else:
+                self.assertEqual(alerts, [])
+                self.assertEqual(self.line['gsm'], state)
+                self.assertEqual(self.line['network'], '—')
+
     def test_many_alerts_split_between_complete_incidents(self):
         self.gateway['ports'] = [dict(self.line, id=str(n), wire=str(n), sim_id=str(n),
                                       network='250/02 MegaFon', home='250/01 MTS', roaming=True) for n in range(50)]
@@ -386,7 +427,8 @@ class CatalogTests(TestCase):
     def test_only_current_cs_evidence_for_this_sim_and_login_marks_roaming(self):
         port = dict(sim_id='a', gsm='registered', confirmed=True, registration_since=NOW)
         report = dict(line_gsm_state='registered', line_operator='250-02')
-        cs = dict(roaming_badge='current', report=dict(observed_at=NOW.isoformat()))
+        cs = dict(freshness='fresh', registration_state='registered_roaming', roaming_badge='current',
+                  report=dict(observed_at=NOW.isoformat()))
         snap = dict(sim_id='a', subscription={}, domains={'CS': cs, 'EPS': dict(roaming_badge='current')},
                     serving=dict(basis='reported', plmn='25002', operator='250-02'))
         def read():

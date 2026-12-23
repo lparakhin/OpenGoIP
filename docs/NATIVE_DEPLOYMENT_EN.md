@@ -194,7 +194,10 @@ The status command groups lines by result and shows each available gateway chann
 | Result | Meaning |
 |---|---|
 | `awaiting_sim_report` | OpenGoIP is waiting for a gateway report that matches the current SIM assignment. |
-| `unregistered` or `denied` | The gateway has no confirmed current registration or the network denied registration. |
+| `unregistered` or `denied` | A fresh report indicates loss or denial of registration. |
+| `searching` | The modem is searching for a network. |
+| `unknown` or `stale` | The server has no registration result or the last report expired. |
+| `registration_conflict` or `conflict` | Check the registration reports or the serving PLMN values for disagreement. The worker waits for consistent evidence. |
 | `no_cell` | Wait for a current report with both area and cell ID. |
 | `no_plmn` | Check **Set MCC/MNC** in [Gateway sites](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map). |
 | `cell` or `area` | WLOC returned a cell match or a wider area estimate. |
