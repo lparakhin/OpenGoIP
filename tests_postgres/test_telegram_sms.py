@@ -807,9 +807,28 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
                                                          packet, '127.0.0.1', 1234))
 
-    def pending_gsm_outage(self, seconds):
+    def confirm_roaming(self):
+        profile = self.write('device-profiles', {
+            'code': 'network', 'device_kind': 'gateway', 'model': 'Fixture', 'firmware': '1',
+            'evidence_kind': 'synthetic', 'evidence_ref': 'test fixture', 'capabilities': ['sms.send'],
+        })['id']
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='Fixture',firmware='1',profile_id=? WHERE kind='gateway'", (profile,))
+            line = db.execute('SELECT line_id FROM bindings').fetchone()['line_id']
+            epoch = db.execute(
+                'INSERT INTO sms_lab_sessions(line_id,peer,credential_version,profile_name,identity_stamp,'
+                "observation,network_valid_until) VALUES(?,'test-peer',1,'test','test','{}',clock_timestamp()+interval '60 seconds') "
+                'ON CONFLICT(line_id) WHERE retired_at IS NULL DO UPDATE SET network_valid_until=EXCLUDED.network_valid_until '
+                'RETURNING epoch', (line,)).fetchone()['epoch']
+            db.execute('INSERT INTO line_registration_checks(line_id,epoch,profile_id,binding_id,binding_generation,'
+                       'session_id,observed_at,observation) SELECT line_id,?,?,id,generation,11,clock_timestamp(),?::jsonb '
+                       'FROM bindings WHERE line_id=?', (epoch, profile, json.dumps({'_sms_epoch': epoch, 'registration': 5}), line))
+
+    def pending_gsm_outage(self, seconds, *, roaming=False):
         self.create(offline_alerts=True, detailed_sms=True, confirm_monitor=True)
         self.register_sim()
+        if roaming:
+            self.confirm_roaming()
         with Connection(self.settings) as db:
             now = network_store.clock(db)
             offline_at = now - timedelta(seconds=seconds)
@@ -837,6 +856,8 @@ class ForwardingTests(PostgresCase):
             state, = [v for k, v in states.items() if k.startswith('sim:')]
             self.assertEqual(state['state'], 'ONLINE')
             self.assertEqual(state['network'], '250/02 MegaFon')
+            self.assertEqual(state['home'], '250/01 MTS')
+            self.assertNotIn('roaming', state)
             self.assertNotIn('since', state)
             self.assertNotIn('incident', state)
 
@@ -912,12 +933,39 @@ class ForwardingTests(PostgresCase):
         self.assertIn('Channel line1 · SIM Bench · Gateway online', offline)
         self.assertIn('🌐 Last PLMN · 250/02 MegaFon', offline)
         self.assertNotIn('250/99', offline)
-        self.assertNotIn('250/01', offline)
+        self.assertNotIn('Last PLMN · 250/01', offline)
+        self.assertIn('💳 SIM operator · 250/01 MTS', offline)
+        self.assertNotIn(' · R\n', offline)
+        self.assertNotIn('250010123456789', offline)
         self.assertIn('⏱ Since first loss · 3m 00s', offline)
         self.assertIn('🕒 OpenGoIP · ', offline)
         self.assertIn('(GMT ', offline)
         self.bot.reset_mock()
         return now, '✅ GSM REGISTRATION RESTORED · #' + offline.splitlines()[0].split('#')[1]
+
+    def test_gsm_loss_keeps_confirmed_creg_and_new_login_does_not_inherit_it(self):
+        now = self.pending_gsm_outage(184, roaming=True)
+        telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
+        self.assertTrue(self.worker.tick())
+        loss = json.loads(self.bot.call_args.args[2])['text']
+        self.assertIn('🌐 Last PLMN · 250/02 MegaFon · R\n💳 SIM operator · 250/01 MTS', loss)
+        self.report_gsm(14, 'LOGIN')
+        self.receive(body='Welcome')
+        self.assertTrue(self.next_poll())
+        restored = json.loads(self.bot.call_args.args[2])['text']
+        self.assertIn('🌐 Last PLMN · 250/02 MegaFon · R\n🌐 Current PLMN · 250/02 MegaFon\n', restored)
+        self.assertEqual(restored.count('💳 SIM operator · 250/01 MTS'), 1)
+
+    def test_sms_recovery_reads_new_creg_before_next_monitor_check(self):
+        _, recovery = self.open_gsm_incident()
+        self.report_gsm(14, 'LOGIN')
+        self.confirm_roaming()
+        self.receive(body='Welcome')
+        self.assertTrue(self.next_poll())
+        restored = json.loads(self.bot.call_args.args[2])['text']
+        self.assertIn(recovery, restored)
+        self.assertIn('🌐 Last PLMN · 250/02 MegaFon\n🌐 Current PLMN · 250/02 MegaFon · R\n', restored)
+        self.assertIn('💳 SIM operator · 250/01 MTS', restored)
 
     def test_confirmed_gsm_recovery_precedes_sms_and_invalidates_concurrent_sample(self):
         now, recovery = self.open_gsm_incident()

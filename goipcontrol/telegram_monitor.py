@@ -53,6 +53,8 @@ class Observation:
     assignment: list | None = None
     network: str | None = None
     registration_since: str | None = None
+    home: str | None = None
+    roaming: bool = False
 
 
 def observations(devices):
@@ -76,11 +78,18 @@ def observations(devices):
                     'OFFLINE' if port['confirmed'] and port['gsm'] in ('not_registered', 'denied') else 'UNKNOWN')
                 since = port.get('registration_since')
                 network = port.get('network')
+                home = port.get('home')
                 yield Observation('sim:' + port['sim_id'] + ':' + port['id'], 'line:' + port['id'],
                                   label + ' · SIM ' + fleet.field(port['slot']) + ' · Gateway online',
                                   state, GSM_OFFLINE_SECONDS, GSM_ALERTS, port.get('assignment'),
-                                  network if state == 'ONLINE' and network != '—' else None,
-                                  since.isoformat() if since else None)
+                                  network=network if state == 'ONLINE' and network != '—' else None,
+                                  registration_since=since.isoformat() if since else None,
+                                  home=home if state == 'ONLINE' and home != '—' else None,
+                                  roaming=state == 'ONLINE' and port.get('roaming') is True)
+
+
+def plmn_label(network, roaming):
+    return (network or 'Unknown') + (' · R' if roaming else '')
 
 
 def alert_text(sample, incident, stamp):
@@ -89,13 +98,19 @@ def alert_text(sample, incident, stamp):
     title = sample.titles[1] if recovery else sample.titles[0]
     lines = [f"{icon} {title} · #{incident['incident']}", sample.label]
     if sample.titles == GSM_ALERTS:
-        previous = incident.get('network')
-        if recovery and previous and previous == sample.network:
+        previous = plmn_label(incident.get('network'), incident.get('roaming'))
+        current = plmn_label(sample.network, sample.roaming)
+        if recovery and previous == current and sample.network:
             lines.append(f'🌐 PLMN · {previous}')
         else:
-            lines.append(f"🌐 Last PLMN · {previous or 'Unknown'}")
+            lines.append(f'🌐 Last PLMN · {previous}')
             if recovery:
-                lines.append(f"🌐 Current PLMN · {sample.network or 'Unknown'}")
+                lines.append(f'🌐 Current PLMN · {current}')
+        home = incident.get('home')
+        if recovery and home and sample.home and home != sample.home:
+            lines.extend([f'💳 Last SIM operator · {home}', f'💳 Current SIM operator · {sample.home}'])
+        elif home or sample.home:
+            lines.append(f'💳 SIM operator · {home or sample.home}')
     # Older open incidents have an ID but no reliable first-loss timestamp.
     if 'started' in incident:
         minutes, seconds = divmod(max(0, int(stamp - incident['started'])), 60)
@@ -133,6 +148,10 @@ def transitions(previous, devices, now, next_check=None):
         if current == 'ONLINE':
             if sample.network:
                 item['network'] = sample.network
+            if sample.home:
+                item['home'] = sample.home
+            if sample.roaming:
+                item['roaming'] = True
             states[key] = item
             if before and before.get('incident'):
                 alerts.append(alert_text(sample, before, stamp))
@@ -144,8 +163,10 @@ def transitions(previous, devices, now, next_check=None):
         # monitor saw only the two LOGOUT reports. Never reopen an active incident.
         changed = before.get('registration_since') != sample.registration_since
         since = stamp if missed or changed else before.get('since', stamp)
-        if before.get('network'):
-            item['network'] = before['network']
+        # Keep the last confirmed registration together through the loss delay.
+        for field in ('network', 'home', 'roaming'):
+            if field in before:
+                item[field] = before[field]
         states[key] = item
         if stamp - since < sample.delay:
             item.update(state='ONLINE', since=since)

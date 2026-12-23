@@ -1,5 +1,11 @@
 # Development progress
 
+## Roaming and home operator in Telegram alerts
+
+ALERT-01 to ALERT-03, TG-01, FWD-01, ROAM-01 to ROAM-04 and LANG-01. The [Telegram monitor](../goipcontrol/telegram_monitor.py) keeps the last confirmed voice roaming indication with its serving network. [GSM alerts](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) show the home SIM operator separately. A new registration needs fresh confirmation for **R**.
+
+`python3 tools/check_dev.py` passed 411 offline tests and 60 reference checks. The Telegram, network and integration suites passed 105 tests. See [commands, evidence and pending live checks](stage_reports/15_RESULT_EN.md#roaming-and-home-operator-in-telegram-alerts).
+
 ## VoWiFi lines and operations console
 
 DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-20, DASH-24 to DASH-26 and DASH-37. The [dashboard projection](../goipcontrol/dashboard.py) checks the worker lease and SIP expiry for each virtual line. The [route diagram and VoWiFi list](../portal/react/operations.tsx) show the assignment and registration separately. The [export](../portal/react/export.ts) creates a landscape PDF locally. See the [operating procedure](NOC_SUMMARY_EN.md#locate-a-vowifi-line) and [test results](stage_reports/12_RESULT_EN.md#vowifi-lines-and-operations-console).

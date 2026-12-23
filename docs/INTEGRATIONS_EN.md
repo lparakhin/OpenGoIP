@@ -110,7 +110,17 @@ The monitor checks the inventory every 10 seconds. It starts a timer when it fir
 
 🚨 identifies a loss of service. ✅ identifies recovery. Both messages show the same incident ID, the affected device and the check time in the configured time zone. **Since first loss** starts at the first observation of the outage. It includes the delay before the alert. For an incident that started before the upgrade, this time can be unavailable.
 
-The monitor saves the serving network while the assigned SIM has confirmed registration. **Last PLMN** shows the network before the loss. It can include the operator name, the MCC/MNC or both. The monitor can use the offline directory to identify a reported code. It never uses the home network from the IMSI as a substitute. Missing or conflicting evidence can produce **Unknown**. When the reported network changes, the recovery shows **Last PLMN** and **Current PLMN**. When they match, the recovery shows the network once.
+The monitor saves the serving network during confirmed GSM registration. **Last PLMN** shows the network before the loss. **Current PLMN** shows the network after recovery. The alert shows the network once if both the network and its roaming indication are the same. Missing or conflicting network data can give **Unknown**.
+
+**R** beside a PLMN means that a current voice registration report confirmed roaming for that SIM and registration. The monitor saves this indication before the loss. A new registration needs its own confirmation. An absent **R** does not prove that the SIM was on its home network.
+
+**SIM operator** identifies the home network separately. OpenGoIP uses the SIM's MCC and MNC and the local operator directory. If the MNC length is ambiguous, the alert omits the operator. A difference between the two networks does not establish roaming. For example, these lines show a return to the home network after a loss in roaming.
+
+```text
+🌐 Last PLMN · 250/02 MegaFon · R
+🌐 Current PLMN · 250/01 MTS
+💳 SIM operator · 250/01 MTS
+```
 
 The alert time is the time of the check that opened the incident. For example, if the monitor first sees a loss of GSM registration at 15:06:00, it can open an incident at 15:09:00 or later. A card reset alone does not start the timer. The gateway must report loss of registration for the confirmed assignment.
 

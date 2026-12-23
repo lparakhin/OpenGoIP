@@ -2,6 +2,15 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Roaming and home operator in Telegram alerts
+
+ALERT-01 to ALERT-03, TG-01, FWD-01, ROAM-01 to ROAM-04 and LANG-01. The [Telegram inventory](../../goipcontrol/telegram_inventory.py) and the portal use the same [voice registration data](../../goipcontrol/network_store.py). A current CS roaming report for the same SIM and registration supplies **R**. The subscription record and [offline MCC/MNC directory](../../goipcore/mcc_mnc.csv) supply the home operator separately. The [monitor](../../goipcontrol/telegram_monitor.py) saves the two labels and the confirmed indication with the assignment. It adds no raw SIM identifiers to the incident. These fields are optional in schema 97. The change does not issue modem commands or change the alert thresholds.
+
+* [Monitor tests](../../tests_postgres/test_telegram_monitor.py) cover an ambiguous home network, expired evidence, another SIM, a new assignment, a change of home operator and message sizes for 50 losses.
+* [Database tests](../../tests_postgres/test_telegram_sms.py) use a synthetic CREG result of 5. They check a loss followed by a new registration on the same PLMN. The recovery uses the new CS evidence even if an SMS arrives before the next scheduled check.
+
+`python3 tools/check_dev.py` passed 411 offline tests and 60 reference checks. With isolated PostgreSQL 16 schemas and `PYTHONPATH=tests_postgres:tests:.`, `python3 -m unittest -v test_telegram_monitor test_telegram_sms test_network_observations` passed 84 tests. `python3 -m unittest -v test_external_integrations test_foundation` passed 21 tests. `npm ci`, `npm run test:ui` (26 sections and 22 dialogs in the DOM), `python3 tools/build_openapi.py --check` and `uv build --offline --wheel` passed. The wheel contains the operator directory and all three updated modules. Live modem reporting and Telegram delivery remain unverified.
+
 ## Telegram availability and serving network
 
 ALERT-01 to ALERT-03, TG-01, FWD-01 and LANG-01. The [monitor](../../goipcontrol/telegram_monitor.py) uses the assignment ID and generation with the SIM and line IDs. A new assignment cannot inherit an old incident. A change to the registration start time cancels the elapsed time for a pending loss. It does not duplicate an open incident. The existing thresholds remain 180 seconds for GSM, 120 seconds for GoIP and 30 seconds for SIM Bank service.
