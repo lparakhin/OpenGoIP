@@ -33,7 +33,7 @@ WALLBOARD_HEADER = 'x-goip-wallboard'
 def builtins():
     return [{'id':key,'name':title,'shared':True,'builtin':True,'revision':0,
              'settings':{'panels':[{'id':panel,'width':'normal'} for panel in panels],
-                         'theme':'dark','start_page':'dashboard','refresh':5,'rotation':30,'timezone':'Europe/Moscow'}}
+                         'theme':'dark','start_page':'dashboard','refresh':5,'rotation':30,'timezone':'UTC'}}
             for key,(title,panels) in PRESETS.items()]
 
 
@@ -183,6 +183,7 @@ def read(db,user,route,query,*,wallboard=False):
             ]
         snapshot.pop('options')
         snapshot.pop('connected_slots')
+        snapshot.pop('cell_locations')
     if route=='summary':
         return snapshot
     if route=='export':
@@ -191,6 +192,8 @@ def read(db,user,route,query,*,wallboard=False):
           'topology':('gateways','lines','sites','source_summary','vowifi_lines'),
           'incidents':('incidents','events','gateway_reports')}
     meta={key:snapshot[key] for key in ('snapshot_id','as_of','window','applied_filters','domain','effective_scope')}
+    if route == 'topology' and not wallboard:
+        keys['topology'] += ('cell_locations',)
     if route in keys:
         return {**meta,**{key:snapshot[key] for key in keys[route]}}
     dataset=query.get('dataset')
@@ -253,6 +256,8 @@ def incident_action(db,user,ident,body,now):
 def write(db,user,route,method,body,idem):
     if not idem or len(idem)>200:
         raise APIError(400,'Required: Idempotency-Key')
+    if route=='cell-operator' and user['role']!='admin':
+        raise APIError(403,'Only administrators can set a map operator code')
     scope=method+ROOT+route
     fingerprint=network_store.fingerprint(body)
     with db.write_transaction():
@@ -266,7 +271,25 @@ def write(db,user,route,method,body,idem):
                 raise APIError(409,'Idempotency-Key was used with different content')
             return json.loads(saved['response'])
         now=network_store.clock(db)
-        if route.startswith('layouts'):
+        if route=='cell-operator':
+            fields(body, ('line_id','operator','plmn'))
+            ident = string(body['line_id'])
+            operator = string(body['operator'], 128)
+            plmn = body['plmn']
+            if plmn is not None and (not isinstance(plmn, str) or not re.fullmatch(r'(?!000)[0-9]{5,6}', plmn)):
+                raise APIError(422,'Enter a three-digit MCC and a two- or three-digit MNC')
+            report = dashboard.binding_reports(db, [ident]).get(ident)
+            if (not report or report['line_gsm_state']!='registered' or report['line_operator']!=operator
+                    or dashboard.cell_locations.code(operator)):
+                raise APIError(409,'The serving operator changed. Refresh the dashboard.')
+            if plmn:
+                db.execute('INSERT INTO cell_operator_codes(line_id,operator,plmn) VALUES(?,?,?) '
+                           'ON CONFLICT(line_id,operator) DO UPDATE SET plmn=EXCLUDED.plmn', (ident,operator,plmn))
+            else:
+                db.execute('DELETE FROM cell_operator_codes WHERE line_id=? AND operator=?', (ident,operator))
+            audit(db,user,'dashboard.cell_operator',ident,plmn or 'removed')
+            result={'line_id':ident,'plmn':plmn}
+        elif route.startswith('layouts'):
             result=save_layout(db,user,route,method,body)
         elif route=='wallboard-sessions':
             result=open_wallboard(db,user,body,now)

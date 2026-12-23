@@ -20,7 +20,7 @@ schemas={
  'RemoteCreate':request({'device_id':refid()},['device_id']),
  'ConfigCreate':request({'device_id':refid(),'name':string(),'text':string('KEY=value. Saves a redacted preview, not a raw backup.',500000)},['device_id','name','text']),
  'GroupCreate':request({'name':string(),'description':string(limit=2000)},['name']),
- 'ScheduleCreate':request({'name':string(),'group_id':refid(),'timezone':string(default='Europe/Moscow'),'interval_minutes':{'type':'integer','minimum':1,'maximum':525600,'default':60}},['name']),
+ 'ScheduleCreate':request({'name':string(),'group_id':refid(),'timezone':string(default='UTC'),'interval_minutes':{'type':'integer','minimum':1,'maximum':525600,'default':60}},['name']),
  'ContactCreate':request({'name':string(),'phone':string(pattern='^\\+?[0-9]{3,20}$'),'group_id':refid()},['name','phone']),
  'TemplateCreate':request({'name':string(),'text':string(limit=3000)},['name','text']),
  'WebhookCreate':request({'name':string(),'url':string('HTTPS without userinfo. Delivery is currently disabled.',2000,format='uri')},['name','url']),
@@ -898,7 +898,9 @@ paths[dashboard_root+'/summary']['get']['description'] = (
     'vowifi_lines lists virtual lines separately for administrators in the group and SIM source scope. '
     'It is null for other roles or physical line filters. Registration requires a current worker lease and SIP expiry. '
     'Wallboards show only a numbered alias, assignment flag and state for each virtual line. '
-    'Wallboards omit connected_slots and mask the channel and bank slot identifiers.'
+    'home_operator identifies the SIM operator separately from the serving PLMN. cell_locations lists scoped '
+    'gateway cell or area estimates and their accuracy when lookup is enabled. '
+    'Wallboards omit cell_locations and connected_slots and mask the channel and bank slot identifiers.'
 )
 operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot as CSV',params=dashboard_filters)
 paths[dashboard_root+'/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}
@@ -912,6 +914,10 @@ operation('get',dashboard_root+'/drilldown','Read a bounded dashboard drilldown'
 layout_fields={'name':string(limit=80),'shared':{'type':'boolean'},'settings':{'type':'object'}}
 schemas['DashboardLayoutCreate']=request(layout_fields,('name','shared','settings'))
 schemas['DashboardLayoutUpdate']=request({**layout_fields,'revision':subscription_revision},('name','shared','settings','revision'))
+operation('post',dashboard_root+'/cell-operator','Set the map PLMN for a named serving operator on one line',request({
+    'line_id':string(limit=120),'operator':string(limit=128),
+    'plmn':{'type':['string','null'],'pattern':'^(?!000)[0-9]{5,6}$'}},('line_id','operator','plmn')),
+    description='Administrators only. Send null to remove the code. This setting does not change the modem or roaming state.')
 operation('get',dashboard_root+'/layouts','List built-in, personal, and shared layouts')
 operation('post',dashboard_root+'/layouts','Save a dashboard layout','DashboardLayoutCreate')
 operation('patch',dashboard_root+'/layouts/{id}','Update a dashboard layout revision','DashboardLayoutUpdate')

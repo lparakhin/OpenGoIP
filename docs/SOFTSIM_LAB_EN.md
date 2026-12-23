@@ -246,7 +246,7 @@ The list includes commands that reach the virtual card through Remote SIM. Some 
 ### Inspect the APDU sequence for a card session
 
 1. In **SoftSIM**, open the card and select **Refresh diagnostics**. Select **Card session** by reset time. Each reset starts a session, even if the binding stays the same.
-2. Expand **APDU log**. The oldest retained command appears first. The portal shows Moscow time. A split T=0 command has one row. **Incomplete** means the card requested data and the log has no final status for this command.
+2. Expand **APDU log**. The oldest retained command appears first. The portal shows UTC. A split T=0 command has one row. **Incomplete** means the card requested data and the log has no final status for this command.
 3. Use **Authentication, writes and failed GET RESPONSE** to check the sequence around an authentication request. A result marked **GSM result ready**, **AKA ready** or **AUTS ready** is available on the card. Look for a successful GET RESPONSE on the same logical channel. Its label identifies the result. Check the cellular report separately for registration.
 4. Select **Only flagged commands** to see command errors and sequences that need review. Clear the filter to inspect the surrounding commands. The command numbers stay the same. The two filters work separately.
 5. Select **Download APDU log** before you restart Remote SIM or install an update. The text file contains all retained commands for the selected session, even with a filter on. It gives UTC timestamps, headers, status words, known paths and names, and the source of each identified GET RESPONSE. The last two columns give the session command number and protocol notes. The file excludes command bodies, response bodies and EF contents.

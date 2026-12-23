@@ -17,6 +17,8 @@ if __name__ == '__main__':
     if set(paths['/api/v1/call-history']) != {'get'} or not {'direction', 'number', 'duration_seconds', 'cause', 'vowifi_id', 'vowifi_number'} <= \
             document['components']['schemas']['GatewayCall']['properties'].keys():
         parser.exit(1, 'Document the shared read-only call history.\n')
+    if 'post' not in paths.get('/api/v1/dashboards/cell-operator', {}):
+        parser.exit(1, 'Document the line-specific serving network code for the map.\n')
     simtest = paths['/api/v1/devices/{id}/simtest']['post']['requestBody']['content']['application/json']['schema']
     fields = simtest['oneOf'][0]['properties']
     if not fields['password']['writeOnly'] or fields['automatic']['default'] is not False:

@@ -232,7 +232,8 @@ def binding_reports(db, line_ids, *, include_local_card=False):
             # SIM and gateway session keeps its home/roaming result applicable.
             creg = {'stat': stat, 'observed_at': report['creg_at'], 'epoch': report['radio_epoch'],
                     'profile': report['profile_id'], 'fresh': report['network_fresh'],
-                    'valid_until': report['registration_valid_until']}
+                    'valid_until': report['registration_valid_until'],
+                    'operator_plmn': (report['radio_result'] or {}).get('value')}
         operator = report['serving_operator']
         if not operator and creg and creg['fresh']:
             operator = report['radio_result'].get('operator_name') or report['radio_result'].get('value')

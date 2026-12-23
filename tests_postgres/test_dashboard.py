@@ -3,6 +3,10 @@ from datetime import UTC, datetime, timedelta
 from dataclasses import replace
 import json
 from uuid import uuid4
+from unittest.mock import patch
+
+from goipcontrol import cell_locations, sms_profiles
+from goipcore import wloc
 
 from goipcontrol.database import Connection, migrate
 from goipcontrol.dashboard import window
@@ -90,6 +94,8 @@ class DashboardTests(NetworkFixture):
             scope=observer.get(ROOT+'summary').json()
             self.assertNotIn(device,json.dumps(scope))
             self.assertIsNone(scope['vowifi_lines'])
+            self.command('dashboards/cell-operator','POST',dict(line_id=self.line['id'],operator='Test',plmn='26202'),
+                         code=403,client=observer,csrf=headers)
             self.assertEqual(observer.get(ROOT+'drilldown',params={'dataset':'vowifi'}).json()['items'],[])
             hidden=observer.get(ROOT+'summary',params={'device_id':device}).json()
             self.assertFalse(hidden['lines'])
@@ -125,6 +131,78 @@ class DashboardTests(NetworkFixture):
             with Connection(self.settings) as db:
                 db.execute("UPDATE dashboard_wallboards SET expires_at=clock_timestamp()-interval '1 second'")
             self.assertEqual(observer.get(ROOT+'summary',headers={'X-GoIP-Wallboard':next_token}).status_code,401)
+
+    def test_map_uses_serving_cell_in_background_and_never_uses_an_old_fix(self):
+        async def register():
+            worker = OfflineSmsWorker(self.settings,self.admission,'map')
+            ticket = await self.register(worker)
+            await self.observe(worker,ticket,'+COPS: 0,2,"25099",7')
+            await self.observe(worker,ticket,'+CEREG: 2,5,"0001","00ABCDEF",7')
+        asyncio.run(register())
+        def current():
+            return self.read(ROOT+'summary')['cell_locations']['items'][0]
+
+        with patch.object(wloc,'lookup',return_value=wloc.Result('cell',51,13,121)) as send:
+            self.assertFalse(cell_locations.tick(self.settings))
+            self.assertEqual(current()['status'],'disabled')
+            with Connection(self.settings) as db:
+                db.execute('UPDATE cell_lookup_policy SET enabled=true')
+            self.assertEqual(current()['status'],'pending')
+            send.assert_not_called()
+            self.assertTrue(cell_locations.tick(self.settings))
+            self.assertFalse(cell_locations.tick(self.settings))
+            send.assert_called_once_with(wloc.Cell('LTE','25099',1,0xABCDEF))
+            first=current()
+            self.assertEqual((first['latitude'],first['longitude'],first['accuracy_m']),(51,13,121))
+            self.assertEqual(self.read(ROOT+'summary',device_id='other')['cell_locations']['items'],[])
+            self.assertEqual(self.read(ROOT+'summary')['lines'][0]['home_operator'],'Home carrier')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE sms_lab_sessions SET network_valid_until=now()-interval '1 minute'")
+            self.assertNotIn('latitude',current())
+            self.assertFalse(cell_locations.tick(self.settings))
+            self.command('sites/'+self.site,'PATCH',{'latitude':55.75,'longitude':37.62,'location_source':'Manual'})
+            self.assertFalse(self.read(ROOT+'summary')['cell_locations']['items'])
+
+    def test_named_operator_needs_a_map_code_and_does_not_change_home_or_roaming(self):
+        from goipcontrol import gateway_registration, gateway_sim
+        from goipcore.sms_wire import parse_event
+
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET profile_id=? WHERE id=?", (sms_profiles.GHSFVT_M26_BENCH,self.line['device_id']))
+            credential = db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,source_ip,generation,nonce,"
+                "ciphertext) VALUES(?,'sms',1,'maptest','192.0.2.17','map-credential',?,?) RETURNING *",
+                (self.line['device_id'],bytes(12),b'fixture')).fetchone()
+            db.execute('UPDATE cell_lookup_policy SET enabled=true')
+            def report(seq,operator):
+                peer=('192.0.2.17',1234)
+                event=parse_event((f'req:{seq};id:maptest;pass:fixture;gsm_status:LOGIN;signal:17;pro:{operator};'
+                     'imsi:250020123456789;CELLINFO:LAC:001A,CELL ID:00AB;').encode(),Profile('fixture'))
+                gateway_registration.record(db,credential['generation'],peer)
+                gateway_sim.record(db,credential,event,peer)
+
+            report(1,'MTS')
+            def status():
+                return self.read(ROOT+'summary')['cell_locations']['items'][0]
+            self.assertEqual(status()['status'],'no_plmn')
+            params=dict(line_id=self.line['id'],operator='MTS',plmn='25001')
+            self.command('dashboards/cell-operator','POST',params)
+            self.assertEqual(status()['plmn'],'25001')
+            with patch.object(wloc,'lookup',side_effect=TimeoutError) as send:
+                self.assertTrue(cell_locations.tick(self.settings))
+                self.assertEqual(status()['status'],'unavailable')
+                self.assertFalse(cell_locations.tick(self.settings))
+                send.assert_called_once_with(wloc.Cell('GSM','25001',26,171))
+            state=self.read(ROOT+'summary')['lines'][0]
+            self.assertIsNone(state['serving_plmn'])
+            self.assertEqual(state['home_plmn'],'25002')
+            self.assertIsNone(state['roaming_badge'])
+            self.command('dashboards/cell-operator','POST',dict(params,plmn=None))
+            self.assertEqual(status()['status'],'no_plmn')
+            report(2,'New network')
+            self.command('dashboards/cell-operator','POST',params,409)
+            report(3,'250-02')
+            self.assertEqual(status()['plmn'],'25002')
+            self.assertEqual(status()['status'],'pending')
 
     def test_gateway_transport_evidence_counts_a_gateway_once(self):
         device = self.line['device_id']
@@ -173,17 +251,23 @@ class DashboardTests(NetworkFixture):
         self.assertEqual(len(slots),1)
         self.assertTrue(slots[0].pop('last_seen'))
         self.assertEqual(slots,[{'bank':'Fixture bank','wire_id':101,'presence':'unknown','power':'unknown',
-                                 'identity_read':None}])
+                                 'identity_read':None,'home_operator':None}])
+        with Connection(self.settings) as db:
+            db.execute("UPDATE simbank_native_slots SET presence='present',imsi='655100000000021'")
+        slots=self.read(ROOT+'summary',site_id=self.site,source_id=bank)['connected_slots']
+        self.assertEqual(slots[0]['home_operator'],'MTN')
+        self.assertNotIn('655100000000021',json.dumps(slots))
         self.assertFalse(self.read(ROOT+'summary',device_id=self.line['device_id'])['connected_slots'])
         scope = self.read(ROOT+'summary',device_id=self.line['device_id'])['source_summary']
         self.assertEqual(next(item for item in scope if item['type']=='dbl_sim_bank')['connected_slots'],0)
 
     def test_ims_status_requires_valid_registration_and_active_worker(self):
-        card=self.post('sims',{'label':'Test IMS card','group_id':self.group})['id']
+        card=self.post('sims',{'label':'Test IMS card','iccid':'8912345678901234588','group_id':self.group})['id']
         with Connection(self.settings) as db:
             db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,owner,lease_until,ims_session) VALUES "
                        "('test','Test',?,'registered','worker',now()+interval '20 seconds',"
-                       "jsonb_build_object('sip',jsonb_build_object('expires_at',now()+interval '1 hour')))",(card,))
+                       "jsonb_build_object('imsi','655100000000021','iccid','8912345678901234588','plmn','65510',"
+                       "'sip',jsonb_build_object('expires_at',now()+interval '1 hour')))",(card,))
         def ims(**filters):
             return [item['status'] for item in self.read(ROOT+'summary',**filters)['services']
                     if item['label']=='VoWiFi · IMS']
@@ -192,7 +276,9 @@ class DashboardTests(NetworkFixture):
         self.assertEqual(current,self.read(ROOT+'drilldown',dataset='vowifi',item='test')['items'])
         self.assertEqual(current[0]['state'],'registered')
         self.assertTrue(current[0]['expires_at'])
-        self.assertEqual(set(current[0]),{'id','name','assigned','source','source_id','source_label','bank_slot','state','expires_at','updated_at'})
+        self.assertEqual(current[0]['home_operator'],'MTN')
+        self.assertNotIn('655100000000021',json.dumps(current))
+        self.assertEqual(set(current[0]),{'id','name','assigned','source','source_id','source_label','bank_slot','home_operator','state','expires_at','updated_at'})
         self.assertIsNone(self.read(ROOT+'summary',device_id=self.line['device_id'])['vowifi_lines'])
         self.assertEqual(self.read(ROOT+'summary',group_id='other')['vowifi_lines'],[])
         self.assertEqual(self.read(ROOT+'summary',source_id='other')['vowifi_lines'],[])
@@ -200,6 +286,7 @@ class DashboardTests(NetworkFixture):
         token='b'*64
         self.command('dashboards/wallboard-sessions','POST',{'filters':{},'seconds':60,'token':token})
         masked=self.portal.get(ROOT+'summary',headers={'X-GoIP-Wallboard':token}).json()
+        self.assertNotIn('cell_locations',masked)
         self.assertEqual(masked['vowifi_lines'],[{'name':'VoWiFi 1','state':'registered','assigned':True}])
         self.assertFalse(ims(line_id=self.line['id']))
         self.assertFalse(ims(group_id='other'))
@@ -209,6 +296,7 @@ class DashboardTests(NetworkFixture):
         stale=self.read(ROOT+'summary')['vowifi_lines'][0]
         self.assertEqual(stale['state'],'unknown')
         self.assertIsNone(stale['expires_at'])
+        self.assertIsNone(stale['home_operator'])
         with Connection(self.settings) as db:
             db.execute("UPDATE vowifi_lines SET lease_until=now()+interval '20 seconds',"
                        "ims_session=jsonb_build_object('sip',jsonb_build_object('expires_at',now()-interval '1 minute'))")
@@ -224,7 +312,7 @@ class DashboardTests(NetworkFixture):
     def test_virtual_lines_include_idle_lines_and_bank_slot_in_source_scope(self):
         bank=self.post('devices',{'name':'IMS source','kind':'simbank','capacity':1,
                                   'site_id':self.site,'group_id':self.group})['id']
-        card=self.post('sims',{'label':'Private label','group_id':self.group})['id']
+        card=self.post('sims',{'label':'Private label','imsi':'655100000000021','group_id':self.group})['id']
         with Connection(self.settings) as db:
             db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,transport,"
                        "data_format,generation,nonce,ciphertext) VALUES(?,1,1,1,101,'','tcp_rc4','','bank-ims',?,?)",
@@ -238,6 +326,9 @@ class DashboardTests(NetworkFixture):
         self.assertFalse(lines[1]['assigned'])
         self.assertEqual(lines[1]['name'],'VoWiFi line 2 · VoWiFi B')
         self.assertNotIn('Private label',json.dumps(lines))
+        self.assertNotIn('655100000000021',json.dumps(lines))
+        self.assertEqual(lines[0]['home_operator'],'MTN')
+        self.assertIsNone(lines[1]['home_operator'])
         scoped=self.read(ROOT+'summary',source_id=bank,source='dbl_sim_bank')['vowifi_lines']
         self.assertEqual(scoped,lines[:1])
         self.assertEqual((scoped[0]['source_label'],scoped[0]['bank_slot']),('IMS source',101))
@@ -313,6 +404,25 @@ class DashboardTests(NetworkFixture):
 
 
 class DashboardMigrationTests(PostgresCase):
+    def test_schema_97_upgrades_display_defaults_and_preserves_local_schedules(self):
+        migrate(self.settings,target=97)
+        self.seed_user()
+        with Connection(self.settings) as db:
+            db.execute("""INSERT INTO dashboard_layouts(id,owner_id,name,shared,revision,settings)
+                SELECT 'sample',id,'Sample',false,2,'{"timezone":"Europe/Moscow"}' FROM users""")
+            db.execute("INSERT INTO groups(id,name,created_at) VALUES('g','Group','old')")
+            db.execute("""INSERT INTO sites(id,name,group_id,country,timezone,created_at)
+                VALUES('local','Local','g','RU','Europe/Moscow','old')""")
+            db.execute("""INSERT INTO schedules(id,name,group_id,timezone,interval_minutes,enabled,created_at)
+                VALUES('timer','Local','g','Europe/Moscow',60,1,'old')""")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT value FROM settings WHERE key='timezone'").fetchone()['value'],'UTC')
+            self.assertEqual(db.execute('SELECT settings FROM dashboard_layouts').fetchone()['settings']['timezone'],'UTC')
+            self.assertEqual(db.execute('SELECT timezone FROM sites').fetchone()['timezone'],'Europe/Moscow')
+            self.assertEqual(db.execute('SELECT timezone FROM schedules').fetchone()['timezone'],'Europe/Moscow')
+            self.assertFalse(cell_locations.enabled(db))
+
     def test_schema_thirteen_inventory_remains_without_inferred_location(self):
         migrate(self.settings,target=13)
         with Connection(self.settings) as db:

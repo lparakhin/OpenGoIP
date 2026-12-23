@@ -8,10 +8,11 @@ import re
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from goipcore.sim_identity import home_plmn, reference, single
 from portal.permissions import visibility
 from portal.resources import APIError
 
-from . import balance, gateway_uptime, network_store
+from . import balance, cell_locations, gateway_uptime, network_store
 from .gateway_sim import binding_reports
 from .simbank_observations import matches_card
 
@@ -113,7 +114,7 @@ def window(query, now):
 
 def time_zone(query):
     try:
-        zone=query.get('timezone','Europe/Moscow')
+        zone=query.get('timezone','UTC')
         if len(zone)>64:
             raise ValueError
         return ZoneInfo(zone)
@@ -170,6 +171,16 @@ def link_state(context, current):
     return 'matching' if (context['binding_id'],context['binding_generation']) in current else 'unconfirmed'
 
 
+def sim_operator(imsi, confirmed=None, operator=None, *, ambiguous=False):
+    """Project only a carrier label or PLMN. Never send an IMSI to the dashboard."""
+    if ambiguous:
+        return None
+    plmn = confirmed or home_plmn(imsi or '')
+    if not plmn:
+        return None
+    return operator or single(reference()[1].get(plmn)) or f'{plmn[:3]}/{plmn[3:]}'
+
+
 def line_projection(context, observation, sim, provider, domain, current, gateway):
     state = observation['domains'][domain]
     report = state['report'] or {}
@@ -185,13 +196,16 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
     native_report = state.get('registration_source') == 'gateway_report'
     if gateway and (native_report or report.get('source') == 'CREG') and signal is None and gateway['line_rssi'] is not None:
         signal = {'value': gateway['line_rssi'], 'unit': 'RSSI'}
+    home = observation['subscription']
+    carrier = sim_operator(sim['imsi'], home['home_plmn'], home['home_operator'],
+                           ambiguous=home['home_basis'] == 'ambiguous') if sim else None
     return {'id': context['line_id'], 'line_id': context['line_id'], 'gateway': context['gateway'], 'device_id': context['device_id'],
             'ordinal': context['ordinal'], 'enabled': bool(context['enabled']), 'site_id': context['site_id'],
             'status': state['registration_state'], 'freshness': state['freshness'],
             'roaming': state['roaming_state'], 'roaming_badge': state['roaming_badge'],
             'policy_blocked': state['policy'].get('alert', False), 'policy_revision': state['policy'].get('revision'),
             'home_plmn': observation['subscription']['home_plmn'], 'serving_plmn': observation['serving']['plmn'],
-            'home_operator': observation['subscription']['home_operator'],
+            'home_operator': carrier,
             'home_confidence': observation['subscription']['confidence'],
             'serving_operator': observation['serving']['operator'], 'rat': radio.get('rat'),
             'lac': radio.get('lac'), 'tac': radio.get('tac'), 'cell': radio.get('cell'), 'signal': signal,
@@ -260,6 +274,11 @@ def inventory(db, user, filters, domain, now):
         if not sim and gateway and context['desired_state'] == 'bound':
             provider = sources.get(assigned_sources.get(gateway['sim_id']))
         item = line_projection(context, observation, sim, provider, domain, current, gateway)
+        sample = cell_locations.evidence(context, observation, gateway)
+        item['_cell'] = sample
+        if sample.get('cell') and not item['cell']:
+            item.update(cell=sample['cell'], rat=sample['rat'])
+            item['tac' if sample['rat'] in ('LTE', 'NR') else 'lac'] = sample['region']
         if provider and provider['device_id'] not in visible_banks:
             item['bank_slot'] = None
         available.append(item)
@@ -417,13 +436,16 @@ def virtual_lines(db, user, filters, now):
     where = ' AND '.join(predicates) or 'TRUE'
     rows = db.execute(f"""
         SELECT v.id,v.name,v.display_number,v.binding_number,v.state,v.updated_at,v.generation,v.restart_pending,v.expired,
-               v.sim_id IS NOT NULL AS assigned,v.lease_until,v.expires_at,s.source_id,{kind} AS source,
+               v.sim_id IS NOT NULL AS assigned,s.imsi,s.iccid,v.ims_imsi,v.ims_iccid,v.ims_plmn,p.mnc_length,
+               v.lease_until,v.expires_at,s.source_id,{kind} AS source,
                COALESCE(bank.name,src.name) AS source_label,COALESCE(c.wire_id,sl.ordinal) AS bank_slot
         FROM (SELECT id,name,state,updated_at,sim_id,generation,restart_pending,binding_number,lease_until,
                      row_number() OVER (ORDER BY sim_id IS NULL,state='idle',binding_number,name,id) AS display_number,
+                     ims_session->>'imsi' AS ims_imsi,ims_session->>'iccid' AS ims_iccid,ims_session->>'plmn' AS ims_plmn,
                      {EXPIRED} AS expired,ims_session #>> '{{sip,expires_at}}' AS expires_at
               FROM vowifi_lines) v
         LEFT JOIN sims s ON s.id=v.sim_id
+        LEFT JOIN softsim_profiles p ON p.sim_id=s.id AND p.removed_at IS NULL
         LEFT JOIN sim_sources src ON src.id=s.source_id
         LEFT JOIN slots sl ON sl.id=s.slot_id
         LEFT JOIN devices bank ON bank.id=sl.device_id
@@ -449,7 +471,13 @@ def virtual_lines(db, user, filters, now):
         if row['binding_number'] is None and not re.fullmatch(r'VoWiFi line [0-9]+', row['name']):
             name += ' · ' + row['name']
         item = {key: row[key] for key in ('id', 'assigned', 'state', 'source', 'source_id', 'source_label', 'bank_slot')}
-        item.update(name=name, updated_at=row['updated_at'].isoformat(),
+        imsi = row['imsi'] or ''
+        plmn = imsi[:3 + row['mnc_length']] if imsi and row['mnc_length'] else None
+        if (row['state'] == 'registered' and row['ims_imsi'] and row['ims_plmn']
+                and row['ims_imsi'].startswith(row['ims_plmn']) and re.fullmatch('[0-9]{5,6}', row['ims_plmn'])
+                and (row['ims_iccid'] == row['iccid'] if row['iccid'] else row['ims_imsi'] == imsi)):
+            imsi, plmn = row['ims_imsi'], row['ims_plmn']
+        item.update(name=name, home_operator=sim_operator(imsi, plmn), updated_at=row['updated_at'].isoformat(),
                     expires_at=expires.isoformat() if expires else None)
         result.append(item)
     return result
@@ -598,6 +626,7 @@ def source_inventory(db, user, sources, sims, filters, lines, now):
     money = Counter()
     activity = Counter()
     live_slots = native_bank_slots(db, user, banks)
+    labels = {}
     connected = {slot_id for slot_id, slot in live_slots.items() if selected_sims is None
                  and (not site or banks[slot['device_id']]['site_id']==site)}
     for sim in sims.values():
@@ -624,6 +653,8 @@ def source_inventory(db, user, sources, sims, filters, lines, now):
             'software_sim': 'SELECT 1 FROM softsim_profiles WHERE sim_id=? AND enabled AND ? IS NOT NULL',
         }.get(kind)
         native_ready = slot and slot['presence'] == 'present' and matches_card(sim, slot['iccid'], slot['imsi'])
+        if native_ready:
+            labels[slot['slot_id']] = sim_operator(slot['imsi'] or sim['imsi'])
         if native_ready or (check and db.execute(check,(sim['id'],now)).fetchone()):
             ready[kind]+=1
         value=balance.projection(db,sim,now)
@@ -644,6 +675,8 @@ def source_inventory(db, user, sources, sims, filters, lines, now):
             [{'currency':key[0],'health':key[1],'count':amount} for key,amount in sorted(money.items())],
             [{'kind':key[0],'state':key[1],'count':amount} for key,amount in sorted(activity.items())],
             [{'bank':row['bank'],'wire_id':row['wire_id'],'presence':row['presence'],'power':row['power'],
+              'home_operator':labels.get(row['slot_id']) or (
+                  sim_operator(row['imsi']) if row['presence']=='present' and user['role']=='admin' else None),
               'identity_read':row['identity_read'],'last_seen':row['last_seen'].isoformat() if row['last_seen'] else None}
              for row in slots])
 
@@ -704,6 +737,9 @@ def summary(db, user, query):
         raise APIError(422,'Select a valid registration domain')
     filters=applied(query)
     sites,groups,sources,sims,candidates,gateways,lines,available=inventory(db,user,filters,domain,now)
+    estimates, _ = cell_locations.locations(db, sites, lines, now)
+    for line in available:
+        line.pop('_cell')
     allowed_lines=[line['id'] for line in available]
     line_ids=[line['id'] for line in lines]
     virtual=virtual_lines(db,user,filters,now)
@@ -765,7 +801,7 @@ def summary(db, user, query):
             'applied_filters':filters,'domain':domain,'effective_scope':'all' if user['role']=='admin' else 'assigned groups',
             'metrics':metrics,'series':points,'bucket_size':bucket,'sms':sms,'queue_counts':dict(pending),
             'gateways':devices,'lines':lines,'source_summary':ready,'balances':balances,'activity':activity,
-            'connected_slots':slots,
+            'connected_slots':slots,'cell_locations':estimates,
             'sites':[{key:row[key] for key in ('id','name','country','timezone','latitude','longitude','location_source')}
                      for row in sites.values() if row['id'] in visible_sites or (not filters and not devices)],
             'options':{'site_id':[[row['id'],row['name']] for row in sites.values()],

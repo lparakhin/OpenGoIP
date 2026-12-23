@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { QueueBars, Registration, SiteMap, Sparkline, TrafficChart } from './charts';
-import type { Api, Filters, Incident, Inspect, Layout, Line, Metric, PanelId, PanelSetting, Settings, Site, Snapshot, User } from './types';
+import type { Api, CellEstimate, Filters, Incident, Inspect, Layout, Line, Metric, PanelId, PanelSetting, Settings, Site, Snapshot, User } from './types';
 import { label, panelTitles, providerNames, time, transportNames } from './types';
 import { Connections, PresetIcon, RouteGraph, VirtualLines } from './operations';
 import { mountRecords } from './records';
@@ -57,7 +57,7 @@ const nativeEvents:Record<string,string>={
 };
 const filterFields=['site_id','group_id','device_id','line_id','model','firmware','profile_id','source_id','source','home_plmn','serving_plmn','roaming','rat','status'];
 const defaultSettings:Settings={
-  panels:overviewPanels.map(id=>({id,width:'normal'})),theme:'dark',start_page:'dashboard',refresh:5,rotation:30,timezone:'Europe/Moscow',
+  panels:overviewPanels.map(id=>({id,width:'normal'})),theme:'dark',start_page:'dashboard',refresh:5,rotation:30,timezone:'UTC',
 };
 const svgMarks=[
   'M3 4h14v12H3zM5 7h9M5 11h5',
@@ -106,7 +106,7 @@ function MetricTile({item,index,points,inspect,wallboard,samples}:{samples:(numb
     'Samples '+(item.sample_count??'unavailable'),'Unknown '+item.unknown_count,'As of '+item.as_of].filter(Boolean).join(' · ')}
     onClick={()=>inspect(item.dataset,undefined,item.title)}>
     <span className="noc-metric-top"><span>{item.metric_id==='line_registered_now'?'GoIP registered':item.title}</span><Glyph index={index}/></span>
-    <span className="noc-metric-value">{value}{annotation&&<small>{annotation}</small>}</span>
+    <span className="noc-metric-value" key={value}>{value}{annotation&&<small>{annotation}</small>}</span>
     <span className="noc-metric-bottom"><span>{item.metric_id==='server_health'?'API and PostgreSQL':note}</span>
       {delta!==null&&<small>{delta>0?'+':''}{delta} vs prior</small>}</span>
     {item.denominator!==null&&item.denominator>0&&item.numerator!==null&&item.value!==null&&
@@ -185,7 +185,7 @@ function Topology({data,inspect,wallboard,zone}:{data:Snapshot;inspect:Inspect;w
           <strong>{Array.from(new Set([line.serving_operator,line.serving_plmn].filter(Boolean))).join(' · ')||'Unknown PLMN'}</strong>
           <Signal signal={line.signal}/>
         </div>}
-        <div><strong>{line.bank_slot?'Slot '+line.bank_slot:line.sim_label||source||(line.desired==='bound'?'Unknown SIM':'No portal assignment')}</strong>
+        <div><strong>{line.bank_slot?[line.home_operator,'Slot '+line.bank_slot].filter(Boolean).join(' · '):line.sim_label||source||(line.desired==='bound'?'Unknown SIM':'No portal assignment')}</strong>
           {source&&(line.sim_label||line.bank_slot)&&<small>{provider?.startsWith(source)?provider:[source,provider].filter(Boolean).join(' · ')}</small>}</div>
         {line.desired?<button type="button" className="noc-route-action" disabled={wallboard} title={title||undefined} onClick={()=>inspect('bindings',line.id)}>
           <State value={line.binding}/>{!wallboard&&title&&<small>{line.remote_sim_path==='assigned_card_reported'?'SIM confirmed':title}</small>}
@@ -246,8 +246,8 @@ function SourceList({data,wallboard,inspect}:{data:Snapshot;wallboard:boolean;in
     {slots.slice(0,16).map((slot,i)=>{
       const read=slot.identity_read;
       const tone=read==='interrupted'||read==='failed'?'warn':slot.presence==='present'?'good':'neutral';
-      return <span key={i} className={tone} title={[slot.bank,'Slot '+slot.wire_id,label(slot.presence),read&&label(read)].filter(Boolean).join(' · ')}>
-        {slot.wire_id}{tone==='warn'?' !':tone==='neutral'?' ?':''}</span>;
+      return <span key={i} className={tone} title={[slot.bank,'Slot '+slot.wire_id,slot.home_operator,label(slot.presence),read&&label(read)].filter(Boolean).join(' · ')}>
+        {slot.wire_id}{slot.home_operator&&' · '+slot.home_operator}{tone==='warn'?' !':tone==='neutral'?' ?':''}</span>;
     })}
     {slots.length>16&&<span>+{slots.length-16}</span>}
   </button>}
@@ -289,7 +289,7 @@ function Dialog({title,close,children}:{title:string;close:()=>void;children:Rea
 }
 
 const tableFields:Record<string,[string,string][]> = {
-  vowifi:[['name','VoWiFi line'],['state','IMS state'],['assigned','SIM assigned'],['source','Provider'],['source_label','Source'],['bank_slot','Bank slot'],['updated_at','Updated'],['expires_at','SIP expiry']],
+  vowifi:[['name','VoWiFi line'],['home_operator','SIM operator'],['state','IMS state'],['assigned','SIM assigned'],['source','Provider'],['source_label','Source'],['bank_slot','Bank slot'],['updated_at','Updated'],['expires_at','SIP expiry']],
   gateways:[['name','Gateway'],['state','Transport'],['transports','Connections'],['model','Model'],['firmware','Firmware'],['uptime_seconds','Last uptime (s)'],['uptime_at','Measured'],['boot_at','Last boot'],['observed_at','Last registration or heartbeat']],
   lines:[['gateway','Gateway'],['ordinal','Line'],['channel','Channel'],['bank_slot','Bank slot'],['status','Registration'],['roaming','Roaming'],['freshness','Freshness'],['home_plmn','Home PLMN'],['home_operator','Home operator'],
     ['serving_plmn','Serving PLMN'],['serving_operator','Serving operator'],['rat','RAT'],['signal','Signal'],['reports','Remote SIM reports'],['cell','Cell ID'],['lac','LAC'],['tac','TAC'],
@@ -301,7 +301,7 @@ const tableFields:Record<string,[string,string][]> = {
   queue:[['id','Job'],['status','Job state'],['age_seconds','Age (s)'],['created_at','Queued at']],
   services:[['label','Component'],['status','Evidence'],['detail','Period details']],
   sources:[['type','Provider'],['total','SIMs'],['enabled','Enabled'],['ready','Ready'],['connected_slots','Connected slots']],
-  slots:[['bank','SIM Bank'],['wire_id','Slot'],['presence','Card'],['power','Power'],['identity_read','Card read'],['last_seen','Last report']],
+  slots:[['bank','SIM Bank'],['wire_id','Slot'],['home_operator','SIM operator'],['presence','Card'],['power','Power'],['identity_read','Card read'],['last_seen','Last report']],
   events:[['time','Time'],['gateway','Gateway'],['ordinal','Line'],['kind','Event'],['count','Count']],
   reports:[['time','Bucket start'],['login','GSM login'],['logout','GSM logout'],['reset','SIM reset']],
 };
@@ -642,6 +642,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
   const blocked=Boolean(error);
   const stale=!pause&&!isHistory&&age!==null&&age>Math.max(15,settings.refresh*3);
   const live=blocked?'Disconnected':pause?'Paused':!data?'Loading':isHistory?'History':stale?'Delayed':'Live';
+  const liveClock=data?Date.parse(data.as_of)+(live==='Live'?(age||0)*1000:0):clock;
   const overview=!board&&selected==='operations';
   const consoleView=overview||Boolean(board&&rotate%5===0);
   const title=consoleView?(data?.vowifi_lines===null?'GoIP network':'GSM & VoWiFi'):board?null:'Summary';
@@ -652,11 +653,16 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
     switch(id){
       case 'reports':
       case 'traffic':return <TrafficChart data={data} reports={id==='reports'} trend={consoleView} zone={zone} inspect={inspect} range={editRange} wallboard={readOnly}/>;
-      case 'map':return <SiteMap sites={data.sites} gateways={data.gateways} wallboard={readOnly} select={id=>updateFilter('site_id',id)} edit={isAdmin?setAction:undefined}/>;
+      case 'map':return <SiteMap key={query} sites={data.sites} cells={data.cell_locations} zone={zone}
+        changeCode={isAdmin&&!board?async (row:CellEstimate,plmn:string|null)=>{
+          await api('dashboards/cell-operator',{method:'POST',body:JSON.stringify({line_id:row.line_id,operator:row.operator,plmn})});
+          setRefresh(value=>value+1);
+        }:undefined}
+        inspect={inspect} gateways={data.gateways} wallboard={readOnly} select={id=>updateFilter('site_id',id)} edit={isAdmin?setAction:undefined}/>;
       case 'network':return <Registration lines={data.lines} inspect={inspect} wallboard={readOnly}/>;
       case 'matrix':return <GridMatrix data={data} zone={zone} inspect={inspect} wallboard={readOnly}/>;
       case 'vowifi':return <VirtualLines lines={data.vowifi_lines||[]} inspect={inspect} wallboard={readOnly} zone={zone}/>;
-      case 'topology':return consoleView?<RouteGraph data={data} inspect={inspect} wallboard={readOnly} signal={line=><Signal signal={line.signal}/>}/>:<Topology data={data} inspect={inspect} wallboard={readOnly} zone={zone}/>;
+      case 'topology':return consoleView?<RouteGraph key={query} now={liveClock} data={data} inspect={inspect} wallboard={readOnly} signal={line=><Signal signal={line.signal}/>}/>:<Topology data={data} inspect={inspect} wallboard={readOnly} zone={zone}/>;
       case 'sources':return <SourceList data={data} wallboard={readOnly} inspect={inspect}/>;
       case 'queue':return <QueueBars counts={data.queue_counts} inspect={inspect} wallboard={readOnly}/>;
       case 'incidents':return <IncidentList items={data.incidents} lines={data.lines} inspect={inspect} wallboard={readOnly} manage={user.role!=='viewer'} action={setAction} zone={zone}/>;
@@ -667,12 +673,12 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
     }
   };
 
-  return <article className={'noc theme-'+settings.theme+(board?' noc-wallboard':'')+(consoleView?' noc-console':'')} aria-labelledby="noc-title">
+  return <article data-live={live==='Live'} className={'noc theme-'+settings.theme+(board?' noc-wallboard':'')+(consoleView?' noc-console':'')} aria-labelledby="noc-title">
     <header className="noc-head">
       <div><h1 id="noc-title">{consoleView&&<><span className="noc-brand">Network operations</span>{' '}</>}{title||wallPreset}</h1><p>{board?'OpenGoIP':data?.effective_scope==='all'?'All permitted inventory':'Assigned groups'} <span>·</span> {domainNames[domain]} <span>·</span> {zone}</p></div>
       <div className="noc-head-right"><div role="status" className={'noc-live'+(live==='Live'?' active':stale||blocked?' delayed':'')}>{live}</div>
-        {board?<><time>{dateLabel}</time><button onClick={()=>setRotate(index=>(index+1)%5)}>Next preset</button></>:
-          <>{consoleView&&<time className="noc-clock">{dateLabel.split(', ').at(-1)}</time>}<button onClick={()=>void share()}>Share</button></>}
+        {board?<><time>{dateLabel} · {zone}</time><button onClick={()=>setRotate(index=>(index+1)%5)}>Next preset</button></>:
+          <>{consoleView&&<time className="noc-clock">{dateLabel.split(', ').at(-1)} <small>{zone}</small></time>}<button onClick={()=>void share()}>Share</button></>}
         <button onClick={()=>setPause(value=>!value)}>{pause?'Resume':'Pause'}</button>
         <button className="noc-primary" onClick={()=>void toggleWallboard()}>{board?'Exit wallboard':'Wallboard'}</button>
       </div>
@@ -712,7 +718,9 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
       <label>Line state<select value={filters.status||''} onChange={e=>updateFilter('status',e.target.value)}><option value="">All</option>
         {['registered_home','registered_roaming','registered','searching','denied','not_registered','unknown'].map(value=><option key={value} value={value}>{label(value)}</option>)}</select></label>
       <button onClick={()=>setFilters({})}>Clear filters</button></div>}</>}
-    <p className="noc-asof" data-snapshot={data?.snapshot_id}>
+    {live==='Live'&&<div className="noc-refresh-track" aria-hidden="true">
+      <i key={data?.snapshot_id} style={{animationDuration:settings.refresh+'s'}}/></div>}
+    <p className="noc-asof"  data-snapshot={data?.snapshot_id}>
       {data?'Snapshot '+time(data.as_of,zone,true)+' · '+(age!==null&&age>=60?Math.floor(age/60)+' min':age+' s')+' ago':'Waiting for snapshot'}
       {!board&&data&&<span className="noc-interval">{time(data.window.from,zone,true)} – {time(data.window.to,zone,true)} · {zone}</span>}
       {Object.keys(data?.applied_filters||{}).length>0?' · '+Object.keys(data?.applied_filters||{}).length+' active filters':''}
@@ -730,7 +738,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
       <div className={'noc-grid'+(consoleView?' noc-overview-grid':'')+(data.vowifi_lines===null?' no-ims':'')}>
         {consoleView&&<Connections services={data.services} inspect={inspect} wallboard={Boolean(board)}/>}
         {panels.filter(panel=>panel.id!=='vowifi'||data.vowifi_lines!==null).map(panel=><Panel key={panel.id} id={panel.id} width={panel.width}
-        subtitle={panel.id==='traffic'||panel.id==='reports'?range?'Historical window':period:panel.id==='network'?domainNames[domain]:panel.id==='map'?'Configured locations':
+        subtitle={panel.id==='traffic'||panel.id==='reports'?range?'Historical window':period:panel.id==='network'?domainNames[domain]:panel.id==='map'?data.cell_locations?.enabled?'Sites & WLOC estimates':'Configured locations':
           panel.id==='vowifi'?data.vowifi_lines?.filter(line=>line.state==='registered').length+' / '+data.vowifi_lines?.length+' registered':
           panel.id==='topology'?data.lines.length+' GoIP'+(consoleView&&data.vowifi_lines?' · '+data.vowifi_lines.length+' VoWiFi':''):panel.id==='matrix'?data.gateways.length+(data.gateways.length===1?' gateway':' gateways'):
           panel.id==='events'?'Latest first':undefined}>

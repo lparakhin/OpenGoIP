@@ -235,7 +235,7 @@ def create(db,user,kind,body):
         device=foreign(db,body,'device_id','devices');value=safe_config(text(body,'text',limit=500000,required=True))
         db.execute('INSERT INTO configs VALUES(?,?,?,?,?,?)',(ident,device,text(body,'name',required=True),value,'manual_redacted_import',created))
     elif kind=='schedules':
-        tz=text(body,'timezone','Europe/Moscow')
+        tz=text(body,'timezone','UTC')
         try:ZoneInfo(tz)
         except (ZoneInfoNotFoundError,ValueError):raise APIError(422,'Unknown time zone')
         db.execute('INSERT INTO schedules VALUES(?,?,?,?,?,0,?)',(ident,text(body,'name',required=True),foreign(db,body,'group_id','groups',True),tz,integer(body,'interval_minutes',60,1,525600),created))

@@ -5,6 +5,7 @@ Requires=opengoip-migrate.service
 PartOf=opengoip.target
 
 [Service]
+Environment=TZ=UTC
 Type=exec
 User=opengoip
 Group=opengoip
