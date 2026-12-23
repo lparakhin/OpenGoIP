@@ -452,7 +452,7 @@
 .noc-mode .noc-console button.flow-path { display:grid; width:100%; padding:3px 0; grid-template-columns:repeat(4,minmax(0,1fr)); font-size:clamp(11px,.69vw,27px); background:transparent; border-color:transparent; font-weight:500; }
 .noc-mode .noc-console button.flow-path:hover:not(:disabled) { background:color-mix(in srgb,var(--noc-blue) 6%,transparent); }
 .flow-node { --node:var(--noc-blue); display:flex; flex-direction:column; align-items:center; position:relative; min-width:0; }
-.flow-node > i { z-index:1; display:grid; place-items:center; width:var(--node-size); height:var(--node-size); border-radius:50%; color:var(--node);
+.flow-node > i { position:relative; font-style:normal; z-index:1; display:grid; place-items:center; width:var(--node-size); height:var(--node-size); border-radius:50%; color:var(--node);
   background:color-mix(in srgb,var(--node) 9%,var(--noc-deep)); border:2px solid currentColor; box-shadow:0 0 0 4px var(--noc-panel),0 0 18px color-mix(in srgb,var(--node) 20%,transparent); }
 .flow-node > i svg { width:54%; }
 .flow-node strong,.flow-node > span { display:block; max-width:98%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -565,7 +565,19 @@
 .noc-clock small,.flow-age { color:var(--noc-muted); font-weight:500; font-size:.86em; }
 .noc-clock small { font-size:.58em; letter-spacing:.03em; }
 .flow-age,.flow-node > span { font-variant-numeric:tabular-nums; }
-.flow-roaming { margin-left:.3em; color:var(--noc-blue); }
+.flow-node .noc-r { position:absolute; top:-.28em; right:-.64em; display:grid; place-items:center; width:1.55em; height:1.55em;
+  border-radius:50%; font-size:.94em; line-height:1; font-weight:800; background:var(--noc-blue); color:var(--noc-deep);
+  box-shadow:0 0 0 2px var(--noc-panel); }
+.flow-node .noc-r.stale { background:var(--noc-panel); color:var(--noc-muted); border:1px dashed currentColor; }
+.noc-packet-badges { display:inline-flex; gap:3px; width:max-content; white-space:nowrap; font-size:max(9px,.76em); }
+.noc-packet-badges b { font-weight:750; line-height:1.25; padding:0 .32em; border-radius:.35em; color:var(--noc-accent);
+  background:color-mix(in srgb,currentColor 12%,var(--noc-panel)); border:1px solid color-mix(in srgb,currentColor 52%,transparent); }
+.noc-packet-badges .noc-pdp { color:var(--noc-good); }
+.flow-node .noc-packet-badges { position:absolute; left:calc(100% + .65em); top:50%; transform:translateY(-50%);
+  flex-direction:column; gap:2px; box-shadow:0 0 0 2px var(--noc-panel); }
+@media screen and (max-width:400px) {
+  .flow-node > i:has(.noc-packet-badges) { right:1.25em; }
+}
 .noc-mode .ims-line { grid-template-columns:auto minmax(0,1.35fr) minmax(0,1fr); overflow-wrap:anywhere; }
 .ims-line .ims-operator { color:var(--noc-accent); font-weight:650; font-size:.95em; }
 .noc .noc-slots span { white-space:normal; overflow-wrap:anywhere; min-width:0; }

@@ -1129,6 +1129,13 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertTrue(status['packet_attached'])
             self.assertTrue(status['pdp_observed_at'])
             self.assertEqual(status['pdp_addresses'], ['10.1.2.3'])
+            for path in ('summary', 'topology'):
+                route = admin.get('/api/v1/dashboards/' + path, params={'line_id': line}).json()['lines'][0]
+                self.assertEqual(route['status'], 'registered_home')
+                self.assertIsNone(route['roaming_badge'])
+                self.assertTrue(route['packet_attached'] and route['pdp_active'])
+                self.assertNotIn('pdp_addresses', route)
+                self.assertNotIn('10.1.2.3', str(route))
             other = NativeSms(self.settings, worker.key)
             # One missing 30 s heartbeat must not repeat CREG or activation.
             with Connection(self.settings) as db:
@@ -1145,6 +1152,9 @@ class GatewayRegistrationTests(PostgresCase):
             status = admin.get(f'/api/v1/lines/{line}').json()
             self.assertIs(status['pdp_active'], False)
             self.assertEqual(status['pdp_addresses'], [])
+            route = admin.get('/api/v1/dashboards/topology', params={'line_id': line}).json()['lines'][0]
+            self.assertTrue(route['packet_attached'])
+            self.assertIs(route['pdp_active'], False)
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp()")
             self.assertIsNone(admin.get(f'/api/v1/lines/{line}').json()['pdp_active'])
@@ -1180,6 +1190,9 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertIs(status['packet_attached'], attached == 'Y')
                 self.assertIsNone(status['pdp_active'])
                 self.assertEqual(status['pdp_addresses'], [])
+                route = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()['lines'][0]
+                self.assertIs(route['packet_attached'], attached == 'Y')
+                self.assertIsNone(route['pdp_active'])
             exchange({'action': 'read'}, service[::-1] + active + [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')])
             self.assertEqual(len(admin.get(url).json()['pdp_addresses']), 2)
             with Connection(self.settings) as db:
@@ -1575,6 +1588,8 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(instance.poll(), [])
             item = admin.get(url).json()
             self.assertEqual((item['roaming_badge'], item['roaming_observed_at']), ('current', at.isoformat()))
+            route = admin.get('/api/v1/dashboards/summary', params={'line_id': line}).json()['lines'][0]
+            self.assertEqual((route['roaming_badge'], route['roaming_observed_at']), ('current', at.isoformat()))
             self.assertEqual(admin.get('/api/v1/network/summary').json()['counts']['roaming'], 1)
             packet = b'req:73;' + login + b'pro:Visited;'
             self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))

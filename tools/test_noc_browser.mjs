@@ -64,6 +64,13 @@ try {
   assert.ok(await page.locator('.panel-topology').evaluate(panel=>panel.getBoundingClientRect().top<
     document.querySelector('.panel-traffic').getBoundingClientRect().top));
   assert.match(await page.locator('.panel-topology').textContent(),/Fixture carrier.*17 RSSI/);
+  const routes=page.locator('.flow-list');
+  assert.equal(await routes.locator('.noc-r.current').textContent(),'R');
+  assert.match(await routes.locator('.noc-r.current').getAttribute('title'),/Roaming.*00102.*Home operator.*CS.*CREG/);
+  assert.match(await routes.locator('.noc-r.stale').getAttribute('title'),/last observed.*ago/);
+  const carrier=routes.locator('.flow-path').filter({hasText:'Fixture carrier'});
+  assert.equal(await carrier.locator('.noc-r').count(),0);
+  assert.equal(await carrier.locator('.noc-packet-badges').textContent(),'GPRS');
   assert.equal(await page.locator('.noc-links .good').count(),1);
   assert.match(await page.locator('.panel-vowifi').textContent(),/No VoWiFi lines/);
   assert.match(await page.locator('.noc-clock').textContent(),/UTC/);
@@ -330,7 +337,9 @@ try {
     const snapshot=await incoming.json();
     const line=snapshot.lines[0];
     snapshot.lines=(lost?['Test A','Test B']:['Test A','Test B','Test C']).map((gateway,i)=>({...line,gateway,id:'abc'[i],channel:9011101+i,
-      enabled:true,observed_at:snapshot.as_of,observed_source:'Gateway report',status:lost?'not_registered':'registered_home',freshness:'fresh',roaming_badge:null}));
+      enabled:true,observed_at:snapshot.as_of,observed_source:'Gateway report',status:lost?'not_registered':i===0?'registered_roaming':'registered_home',
+      freshness:'fresh',roaming_badge:!lost&&i===0?'current':null,roaming_domain:'CS',roaming_source:'CREG',roaming_observed_at:snapshot.as_of,
+      packet_attached:!lost,pdp_active:!lost&&i===0,signal:{value:15,unit:'RSSI'}}));
     if(lost){
       snapshot.vowifi_lines[0].state='registered';
       snapshot.cell_locations={enabled:true,items:snapshot.lines.map(line=>({line_id:line.id,status:'unregistered'}))};
@@ -347,6 +356,7 @@ try {
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.locator('.map-evidence button').filter({hasText:'Test A · Channel 9011101'}).waitFor();
   assert.equal(await page.locator('.flow-list').getByText(/Not registered/).count(),2);
+  assert.equal(await routes.locator('.noc-r,.noc-packet-badges').count(),0);
   assert.deepEqual(await page.locator('.map-registration strong').allTextContents(),Array(2).fill('Not registered'));
   assert.match(await page.locator('.map-registration').first().textContent(),/Not registered · Gateway report · \d\d:\d\d:\d\d UTC/);
   assert.match(await page.locator('.panel-map').textContent(),/GoIP · Voice \(CS\)/);
@@ -357,9 +367,22 @@ try {
   lost=false;
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.locator('.noc-map .estimated-cell').waitFor();
-  assert.deepEqual(await page.locator('.map-registration strong').allTextContents(),Array(3).fill('Registered home'));
-  assert.equal(await page.locator('.flow-list').getByText(/Registered home/).count(),2);
-  assert.match(await page.locator('.map-evidence').last().textContent(),/Registered home.*Serving MCC\/MNC required/);
+  assert.deepEqual(await page.locator('.map-registration strong').allTextContents(),['Registered roaming','Registered','Registered']);
+  assert.equal(await routes.locator('.flow-path').filter({hasText:'Channel'}).getByText('Registered',{exact:true}).count(),2);
+  assert.equal(await routes.locator('.noc-r.current').count(),1);
+  assert.deepEqual(await routes.locator('.noc-packet-badges').allTextContents(),['GPRSPDP','GPRS']);
+  assert.equal(await routes.locator('.flow-path').filter({hasText:'Virtual line'}).locator('.noc-r,.noc-packet-badges').count(),0);
+  assert.match(await page.locator('.map-evidence').last().textContent(),/Registered.*Serving MCC\/MNC required/);
+  for(const [width,height] of [[1920,1080],[320,680],[1366,768]]){
+    await checkViewport(width,height);
+    await routes.scrollIntoViewIfNeeded();
+    assert.ok(await routes.locator('.noc-r,.noc-packet-badges').evaluateAll(nodes=>nodes.every(node=>{
+      const box=node.getBoundingClientRect(),row=node.closest('.flow-path').getBoundingClientRect();
+      return box.width>0&&box.left>=row.left&&box.right<=row.right&&box.bottom<=row.bottom&&
+        [...node.children].every(badge=>badge.offsetWidth>badge.offsetHeight);
+    })));
+    await capture('route-markers-'+width);
+  }
   assert.equal(await page.locator('.noc-map .estimated-area').count(),1);
   assert.match(await page.locator('.panel-map').textContent(),/area only.*±25000 m/);
   await page.locator('.noc-site-list li').filter({hasText:'Test A'}).getByText('Locate').click();

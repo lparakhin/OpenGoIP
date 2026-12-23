@@ -24,6 +24,16 @@ Compare the same channel, domain and observation time. **Gateways online** count
 4. Drag across time intervals and select **Use selected interval**, or select **View data table**. The trend groups the recorded counts into up to 12 intervals. Select **Show intervals** or open the table to inspect up to 48 original intervals. Each minute record contributes its count to the interval of its last report. A gap means that no report was recorded for that series. **Network events** lists the newest groups from up to 100 recent records. The chart uses all retained records in the interval.
 5. In **SIM providers**, select the connected slot numbers for the bank name, card presence, power, read status and last report. An exclamation mark identifies a failed or interrupted read. A question mark indicates unknown presence. A connection alone does not confirm card readiness. The wallboard hides the slot numbers.
 
+## Read the indicators on a GoIP route
+
+In **Lines and SIM routes**, **Registered** means that the line has a network registration. A gateway LOGIN alone cannot identify the home network or confirm roaming.
+
+- A blue **R** on the network icon indicates that the modem reported roaming in the selected domain. A gray **R** with a dashed border shows an earlier roaming report. Point to **R** to see the source, domain, serving PLMN and report time. If there is no **R**, check the line details to distinguish home registration from unknown roaming status.
+- **GPRS** beside the antenna indicates attachment to the packet network.
+- **PDP** beside the antenna indicates an active PDP context. GPRS attachment alone cannot confirm an active context.
+
+The diagram hides each packet indicator when its state is off or unknown. Select the route to check the line details. The dashboard reads existing reports. It does not send commands to the modem.
+
 ## Locate a VoWiFi line
 
 1. As an administrator, open **Summary** and select **Overall operations**. The diagram shows the SIM source, slot, VoWiFi line and IMS state. Paths from one source share a branch when all three visible lines use the same source ID.

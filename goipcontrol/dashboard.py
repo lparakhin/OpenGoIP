@@ -12,7 +12,7 @@ from goipcore.sim_identity import home_plmn, reference, single
 from portal.permissions import visibility
 from portal.resources import APIError
 
-from . import balance, cell_locations, gateway_gsm, gateway_uptime, network_store
+from . import balance, cell_locations, gateway_gsm, gateway_uptime, network_store, pdp_status
 from .gateway_sim import binding_reports
 from .simbank_observations import matches_card
 
@@ -181,7 +181,7 @@ def sim_operator(imsi, confirmed=None, operator=None, *, ambiguous=False):
     return operator or single(reference()[1].get(plmn)) or f'{plmn[:3]}/{plmn[3:]}'
 
 
-def line_projection(context, observation, sim, provider, domain, current, gateway):
+def line_projection(context, observation, sim, provider, domain, current, gateway, packet):
     state = observation['domains'][domain]
     # A gateway fallback can keep a stale modem report for historical roaming.
     report = {} if state.get('registration_source') else (state['report'] or {})
@@ -205,6 +205,8 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'ordinal': context['ordinal'], 'enabled': bool(context['enabled']), 'site_id': context['site_id'],
             'status': state['registration_state'], 'freshness': state['freshness'],
             'roaming': state['roaming_state'], 'roaming_badge': state['roaming_badge'],
+            'packet_attached': packet.get('packet_attached', gateway['line_packet_attached'] if gateway else None),
+            'pdp_active': packet.get('pdp_active'),
             'policy_blocked': state['policy'].get('alert', False), 'policy_revision': state['policy'].get('revision'),
             'home_plmn': observation['subscription']['home_plmn'], 'serving_plmn': observation['serving']['plmn'],
             'home_operator': carrier,
@@ -222,6 +224,7 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'slot_last_seen': gateway['bank_sim_seen_at'] if gateway and provider else None,
             'observed_at': state.get('registration_observed_at') or report.get('observed_at') or report.get('received_at'),
             'observed_source': 'Gateway report' if native_report else state.get('registration_source') or report.get('source'),
+            'roaming_source': roaming.get('source'), 'roaming_domain': roaming.get('domain'),
             'roaming_observed_at': roaming.get('observed_at') or roaming.get('received_at')}
 
 
@@ -266,6 +269,8 @@ def inventory(db, user, filters, domain, now):
             contexts[ident] = network_store.confirmed_context(context, sims[gateway['sim_id']])
     current = current_bindings(db,contexts,now)
     observations = network_store.snapshots(db,contexts,now,catalog,gateways=reports)
+    # Apply the same session and card checks as GoIP lines. Keep IP addresses out of the dashboard.
+    packets = pdp_status.for_lines(db, reports, visible_bindings)
     for ident in ordered_ids:
         context = contexts[ident]
         observation = observations[ident]
@@ -276,7 +281,7 @@ def inventory(db, user, filters, domain, now):
         provider = sources.get(sim['source_id']) if sim else None
         if not sim and gateway and context['desired_state'] == 'bound':
             provider = sources.get(assigned_sources.get(gateway['sim_id']))
-        item = line_projection(context, observation, sim, provider, domain, current, gateway)
+        item = line_projection(context, observation, sim, provider, domain, current, gateway, packets.get(ident, {}))
         sample = cell_locations.evidence(context, observation, gateway)
         item['_cell'] = sample
         if sample.get('cell') and not item['cell']:

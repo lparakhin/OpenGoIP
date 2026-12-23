@@ -1,5 +1,11 @@
 # Development progress
 
+## Roaming and packet data on SIM routes
+
+DASH-12, DASH-14, DASH-38, ROAM-01 to ROAM-04, LANG-07 and API-02. The [route diagram](../portal/react/operations.tsx) shows **R** on the serving network and separate **GPRS** and **PDP** indicators beside the antenna. The [dashboard](../goipcontrol/dashboard.py) reads the same packet status as the line list. The [Stage 12 report](stage_reports/12_RESULT_EN.md#roaming-and-packet-data-on-sim-routes) gives the PostgreSQL command and test evidence.
+
+`python3 tools/check_dev.py` passed 428 application tests and 60 reference checks. All 34 selected PostgreSQL tests passed. `python3 tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. Check the indicators again on a live line when the modem confirms roaming. The available field sample was taken after logout.
+
 ## Modem reports before SIM confirmation
 
 UI-02, SEC-04, INV-01, API-02, SIM-06 and SIM-07. The [line API](../goipcontrol/gateway_sim.py) separates a fresh, matching modem report from the state of the assigned SIM. The [portal](../portal/app.js) shows RSSI, time and the pending SIM step. The [Remote SIM listener](../goipcontrol/remote_sim_listener.py) identifies selected A71 messages without storing their text. The [Stage 15 report](stage_reports/15_RESULT_EN.md#modem-reports-before-sim-confirmation) records the GST timer evidence, PostgreSQL command and field limits.
