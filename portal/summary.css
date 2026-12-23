@@ -584,6 +584,9 @@
 .noc-site-list li>:first-child { flex:1; min-width:min(160px,100%); overflow-wrap:anywhere; }
 .map-selected { background:var(--noc-deep); }
 .noc-mode .noc .map-evidence button { background:none; border:none; color:var(--noc-accent); padding:0; }
+.map-registration strong[class^="registration-registered"] { color:var(--noc-good); }
+.map-registration .registration-not_registered,.map-registration .registration-denied { color:var(--noc-bad); }
+.map-registration .registration-searching,.map-registration .registration-conflict { color:var(--noc-warn); }
 .map-evidence small { font-size:11px; margin:2px 0; display:block; }
 .map-code { display:flex; flex:1 1 100%; gap:4px; align-items:flex-end; flex-wrap:wrap; }
 .map-code label { flex:1; font-size:12px; }

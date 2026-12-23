@@ -42,6 +42,8 @@ The configured gateway site, SIM source country, home PLMN, and serving PLMN rem
 
 A fresh GoIP SMS keepalive can supply voice (CS) registration. The GHSFVT firmware sends `LOGIN` for both home and roaming registration. With only this evidence, **Network observations** shows **Registered** and **Roaming unknown**. [GHSFVT keepalive builder](../research/firmware_analysis/results/g1_ata/annotated/00039e7c_FUN_00039e7c.c#L23-L89) · [GHSFVT CREG handler](../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L23-L57)
 
+A change in the current gateway registration starts a new interval. The dashboard and Telegram exclude earlier voice and serving operator reports from the current interval. Other registration domains keep their own results. The server keeps the original observations in the history.
+
 ### Check roaming in GoIP lines
 
 The native SMS Server checks voice registration even when the portal is closed. Schema 61 enables the checks on admitted GHSFVT GoIP-1 profiles for G610 (68-2) and M26 (68-9). The gateway must have an authenticated SMS session and report GSM registration. For an assigned SIM, its identity must match the current assignment and card exchange. For a local SIM, the gateway must report an IMSI or ICCID.

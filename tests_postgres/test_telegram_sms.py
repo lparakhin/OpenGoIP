@@ -943,6 +943,39 @@ class ForwardingTests(PostgresCase):
         self.bot.reset_mock()
         return now, '✅ GSM REGISTRATION RESTORED · #' + offline.splitlines()[0].split('#')[1]
 
+    def test_one_login_without_operator_cannot_close_a_gsm_incident(self):
+        now, recovery = self.open_gsm_incident()
+        self.report_gsm(14, 'LOGIN', operator='')
+        for elapsed in (10, 20, 30):
+            telegram_monitor.check_availability(self.settings, now + timedelta(seconds=elapsed))
+            self.assertFalse(self.worker.tick(now + timedelta(seconds=elapsed)))
+        self.report_gsm(15, 'LOGOUT', operator='')
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=40))
+        self.report_gsm(16, 'LOGIN', operator='')
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=50))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=50)))
+        self.report_gsm(17, 'LOGIN', operator='')
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=60))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=60)))
+        text = json.loads(self.bot.call_args.args[2])['text']
+        self.assertIn(recovery, text)
+        self.assertIn('Current PLMN · Unknown', text)
+        self.assertIn('Registration confirmed by two gateway reports', text)
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=61)))
+
+    def test_new_modem_confirmation_allows_recovery_without_operator(self):
+        now, recovery = self.open_gsm_incident()
+        self.report_gsm(14, 'LOGIN', operator='')
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=10))
+        self.assertFalse(self.worker.tick(now + timedelta(seconds=10)))
+        self.confirm_roaming()
+        telegram_monitor.check_availability(self.settings, now + timedelta(seconds=20))
+        self.assertTrue(self.worker.tick(now + timedelta(seconds=20)))
+        text = json.loads(self.bot.call_args.args[2])['text']
+        self.assertIn(recovery, text)
+        self.assertIn('Current PLMN · Unknown · R', text)
+        self.assertNotIn('two gateway reports', text)
+
     def test_gsm_loss_keeps_confirmed_creg_and_new_login_does_not_inherit_it(self):
         now = self.pending_gsm_outage(184, roaming=True)
         telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))

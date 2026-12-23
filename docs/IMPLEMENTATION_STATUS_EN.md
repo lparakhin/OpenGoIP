@@ -1,5 +1,7 @@
 # Development stage status
 
+[Gateway sites and route status](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map) use the same registration observation for each GoIP line. The [Telegram monitor](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) checks the current voice result before it closes an incident. A single LOGIN with no operator and no modem confirmation requires another report. Schema 99 is unchanged.
+
 Schema 99 changes [gateway cell lookup](NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup) to one request for each distinct serving cell during a registration. PostgreSQL notifies the worker after a relevant change. The worker has no periodic scan or retry timer. See the [event and duplicate checks](stage_reports/12_RESULT_EN.md#one-lookup-per-registration-and-serving-cell).
 
 Schema 98 adds [live gateway routes and SIM operators](NOC_SUMMARY_EN.md#read-the-dashboard), UTC defaults and [optional gateway cell estimates](NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup). External lookup requires explicit activation. The client passed offline protocol checks. The production endpoint still requires verification from the deployment network. See [Stage 12](stage_reports/12_RESULT_EN.md#live-routes-and-gateway-cell-locations).

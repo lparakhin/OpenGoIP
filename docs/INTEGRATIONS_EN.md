@@ -130,6 +130,8 @@ If service returns before the threshold, the bot sends neither message. Separate
 
 If more than 30 seconds pass between checks, the monitor restarts pending timers at the next observation. An open incident keeps its ID. A gateway recovery alone cannot close a GSM incident. The monitor must also confirm registration of the assigned SIM. Unknown, stale and administratively disabled states do not start incidents. The timers do not delay `/status`, SMS forwarding or incoming call alerts.
 
+The monitor checks the current voice (CS) registration and the authenticated gateway report for the assigned SIM. Conflicting results cannot open or close a GSM incident. If a single LOGIN has no serving operator or independent modem confirmation, the monitor keeps the incident open. It waits for the operator, a current positive voice result from the modem, or a second LOGIN in the same registration interval. Reading the same report twice has no effect. If both reports lack an operator, the alert shows **Current PLMN · Unknown** and identifies the two gateway reports as evidence. The monitor never substitutes the old PLMN or the home SIM operator.
+
 When an SMS or incoming call arrives, the server checks the latest authenticated report for the receiving line. If the gateway has already confirmed registration for the assigned SIM, the server queues any pending GSM recovery first. The SMS or call alone cannot establish registration. A missing or stale report or a failure to queue the recovery does not delay the incoming notification.
 
 | Telegram command | Reply |

@@ -22,7 +22,6 @@ CALENDAR_PERIODS = ('today','yesterday')
 FILTERS = ('site_id', 'group_id', 'device_id', 'line_id', 'model', 'firmware', 'profile_id', 'source_id',
            'source', 'home_plmn', 'serving_plmn', 'roaming', 'rat', 'status')
 LINE_FILTERS = ('line_id', 'source_id', 'source', 'home_plmn', 'serving_plmn', 'roaming', 'rat', 'status')
-REGISTERED = ('registered_home', 'registered_roaming', 'registered')
 TRANSPORT_LABELS = {'sms': 'SMS Server', 'sim': 'Remote SIM', 'radmin': 'RADMIN'}
 DEFINITIONS = {
     'gateway_online_now': ('Gateways online', 'Gateways', 'Current SMS, Remote SIM or RADMIN evidence', 'at_least', 'gateways'),
@@ -183,7 +182,8 @@ def sim_operator(imsi, confirmed=None, operator=None, *, ambiguous=False):
 
 def line_projection(context, observation, sim, provider, domain, current, gateway):
     state = observation['domains'][domain]
-    report = state['report'] or {}
+    # A gateway fallback can keep a stale modem report for historical roaming.
+    report = {} if state.get('registration_source') else (state['report'] or {})
     recent = [item for item in observation['diagnostics'] if item['freshness'] == 'fresh']
     radio = {**(next((item['values'] for item in recent if item['values'].get('cell')), {})), **report.get('values', {})}
     signal = next((item['values']['signal'] for item in recent if item['values'].get('signal')), None)
@@ -196,6 +196,7 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
     native_report = state.get('registration_source') == 'gateway_report'
     if gateway and (native_report or report.get('source') == 'CREG') and signal is None and gateway['line_rssi'] is not None:
         signal = {'value': gateway['line_rssi'], 'unit': 'RSSI'}
+    roaming = state['report'] or {}
     home = observation['subscription']
     carrier = sim_operator(sim['imsi'], home['home_plmn'], home['home_operator'],
                            ambiguous=home['home_basis'] == 'ambiguous') if sim else None
@@ -218,9 +219,9 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'bank_slot': gateway['bank_sim_wire_id'] if gateway and provider and provider['kind']=='dbl_sim_bank' else None,
             'remote_sim_path': gateway['remote_sim_path'] if gateway and provider else None,
             'slot_last_seen': gateway['bank_sim_seen_at'] if gateway and provider else None,
-            'observed_at': state['registration_observed_at'] if native_report else report.get('observed_at') or report.get('received_at'),
-            'observed_source': 'Gateway report' if native_report else report.get('source'),
-            'roaming_observed_at': report.get('observed_at') or report.get('received_at')}
+            'observed_at': state.get('registration_observed_at') or report.get('observed_at') or report.get('received_at'),
+            'observed_source': 'Gateway report' if native_report else state.get('registration_source') or report.get('source'),
+            'roaming_observed_at': roaming.get('observed_at') or roaming.get('received_at')}
 
 
 def inventory(db, user, filters, domain, now):
@@ -757,7 +758,7 @@ def summary(db, user, query):
     total_bindings=sum(line['binding_id'] is not None and line['enabled'] for line in lines)
     online=sum(device['state']=='online' for device in devices)
     stale_devices=sum(device['state']=='stale' for device in devices)
-    registered=sum(registration[state] for state in REGISTERED)
+    registered=sum(registration[state] for state in network_store.REGISTERED)
     matched=sum(line['binding']=='matching' and line['enabled'] for line in lines)
     known_bindings=matched+sum(line['binding']=='mismatch' and line['enabled'] for line in lines)
     pending=Counter(row['status'] for row in queue)

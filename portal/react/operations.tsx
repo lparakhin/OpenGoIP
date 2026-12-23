@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Inspect, Line, Service, Snapshot, VirtualLine} from './types';
-import {label,providerNames,time} from './types';
+import {label,providerNames,registrationStatus,time} from './types';
 
 const symbols={
   bank:'M3 3h18v8H3zM3 13h18v8H3zM6 7h1m3 0h1m-5 10h1m3 0h1',
@@ -65,7 +65,7 @@ export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;no
       {routes.map((line,index)=>{
         const ims='assigned' in line;
         const assigned=ims?line.assigned:line.desired==='bound';
-        const state=ims?line.state:!line.enabled?'disabled':line.freshness==='fresh'?line.status:'stale';
+        const state=ims?line.state:registrationStatus(line);
         const end=nodeTone(state);
         const binding=ims?(assigned?'assigned':'unassigned'):line.binding;
         const source=ims?(assigned?'assigned':'quiet'):nodeTone(binding);

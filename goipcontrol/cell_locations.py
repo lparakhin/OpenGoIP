@@ -8,7 +8,7 @@ from uuid import uuid4
 from goipcore import wloc
 from goipcore.network import cell_identity
 from goipcore.telemetry import area
-from . import sms_profiles
+from . import network_store, sms_profiles
 from .database import Connection, require_current_schema
 
 
@@ -21,32 +21,46 @@ def code(value):
 
 def evidence(context, observation, gateway):
     """Use one complete, fresh cell observation. Never use a home PLMN as a serving code."""
+    # Location can use a different registered domain from the dashboard filter.
+    # A missing fix must never turn a valid registration into a reported loss.
+    domains = observation['domains']
+    voice = domains['CS']
+    state = gateway['line_gsm_state'] if gateway else None
+    active = [d for d in domains.values() if network_store.registered(d)]
+    if (voice['registration_state'] == 'conflict'
+            or (network_store.registered(voice) and state in ('denied', 'not_registered'))
+            or (state == 'registered' and not network_store.registered(voice))):
+        return {'status': 'registration_conflict'}
+    if not active:
+        # Keep explicit modem results even while a matching SIM report is pending.
+        statuses = {d['registration_state'] for d in domains.values() if d['freshness'] == 'fresh'}
+        for value, reason in (('conflict', 'registration_conflict'), ('denied', 'denied'),
+                              ('searching', 'searching'), ('not_registered', 'unregistered')):
+            if value in statuses:
+                return {'status': reason}
+        if state == 'observation_stale' or any(d['freshness'] == 'stale' for d in domains.values()):
+            return {'status': 'stale'}
+        return {'status': 'awaiting_sim_report' if state == 'awaiting_sim_report' else 'unknown'}
+
     serving = observation['serving']
     if serving['basis'] == 'conflict':
         return {'status': 'conflict'}
     codes = {serving['plmn']} if serving['plmn'] else set()
     operator = None
     since = None
-    if gateway:
-        state = gateway['line_gsm_state']
-        if state in ('not_registered', 'denied'):
-            return {'status': 'denied' if state == 'denied' else 'unregistered'}
-        if state == 'registered':
-            since = gateway['line_registration_since']
-            operator = gateway['line_operator']
-            check = gateway['line_creg']
-            for value in (operator, check.get('operator_plmn') if check and check['fresh'] else None):
-                if numeric := code(value):
-                    codes.add(numeric)
+    if state == 'registered':
+        since = gateway['line_registration_since']
+        operator = gateway['line_operator']
+        check = gateway['line_creg']
+        for value in (operator, check.get('operator_plmn') if check and check['fresh'] else None):
+            if numeric := code(value):
+                codes.add(numeric)
     if len(codes) > 1:
         return {'status': 'conflict'}
-    # An attached area and cell must come from the same observation. No neighbours.
-    candidates = [d['report'] for d in observation['domains'].values() if d['freshness'] == 'fresh'
-                  and d['registration_state'] in ('registered_home', 'registered_roaming') and d['report']]
+    # A generic LOGIN may have a stale modem report attached for display only.
+    candidates = [d['report'] for d in active if d['report'] and not d.get('registration_source')]
     if not candidates and not since:
-        if gateway and gateway['line_gsm_state'] == 'awaiting_sim_report':
-            return {'status': 'awaiting_sim_report'}
-        return {'status': 'unregistered'}
+        return {'status': 'no_cell'}
     # The registration epoch stays stable across heartbeats. Do not combine
     # a new LOGIN with a diagnostic cell retained from the previous session.
     def stamp(record):
@@ -57,6 +71,8 @@ def evidence(context, observation, gateway):
     else:
         registration = max(candidates, key=stamp)
         session = {'epoch': registration['epoch'], 'domain': registration['domain']}
+    # Keep the registration domain with each cell. A diagnostic can have no domain.
+    cell_domain = 'CS' if since else session['domain']
     candidates.extend(d for d in observation['diagnostics'] if d['freshness'] == 'fresh')
     candidates.sort(key=stamp, reverse=True)
     for record in candidates:
@@ -72,7 +88,8 @@ def evidence(context, observation, gateway):
             continue
         if rat in wloc.TAGS and region and cell.get('value_decimal') is not None:
             return dict(rat=rat, region=region, cell=cell, plmn=next(iter(codes), None),
-                        operator=operator, observed_at=stamp(record), session=session)
+                        operator=operator, observed_at=stamp(record), session=session,
+                        cell_domain=record['domain'] if record['kind'] == 'registration' else cell_domain)
     # G610 and M26 use the verified hexadecimal GSM formatter. Other hardware
     # requires RAT and width from the normalized network ledger.
     if gateway and gateway['line_gsm_state'] == 'registered' and gateway['line_cell_info']:
@@ -81,7 +98,8 @@ def evidence(context, observation, gateway):
         match = re.fullmatch(r'LAC:([0-9A-Fa-f]{1,4}), *CELL ID:([0-9A-Fa-f]{1,4})', gateway['line_cell_info'])
         if match and int(match[1], 16) not in (0, 0xfffe, 0xffff) and int(match[2], 16) not in (0, 0xffff):
             return dict(rat='GSM', region=area(match[1], 16), cell=cell_identity(match[2], 'GSM', 16),
-                        plmn=next(iter(codes), None), operator=operator, observed_at=gateway['line_observed_at'], session=session)
+                        plmn=next(iter(codes), None), operator=operator, observed_at=gateway['line_observed_at'],
+                        session=session, cell_domain='CS')
     return {'status': 'no_cell'}
 
 
@@ -132,7 +150,7 @@ def locations(db, sites, lines, now):
         if not plmn and operator:
             plmn = hints.get((line['id'], operator))
             row.update(operator=operator, manual=True)
-        row.update(observed_at=sample['observed_at'], rat=sample['rat'], plmn=plmn,
+        row.update(observed_at=sample['observed_at'], rat=sample['rat'], plmn=plmn, cell_domain=sample['cell_domain'],
                    area=int(sample['region']['decimal']), cell=int(sample['cell']['value_decimal']))
         if not plmn:
             row.update(status='no_plmn')
@@ -161,7 +179,7 @@ def locations(db, sites, lines, now):
 
 
 def current_locations(db):
-    from . import dashboard, network_store
+    from . import dashboard
     now = network_store.clock(db)
     sites, _, _, _, _, _, lines, _ = dashboard.inventory(db, {'role': 'admin'}, {}, 'CS', now)
     return locations(db, sites, lines, now)

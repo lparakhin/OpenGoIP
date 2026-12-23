@@ -900,8 +900,10 @@ paths[dashboard_root+'/summary']['get']['description'] = (
     'Wallboards show only a numbered alias, assignment flag and state for each virtual line. '
     'home_operator identifies the SIM operator separately from the serving PLMN. cell_locations lists scoped '
     'gateway cell or area estimates and their accuracy when lookup is enabled. '
-    'The worker requests each serving cell once per registration. Missing registration, a pending SIM report '
-    'and registration denial have separate states (unregistered, awaiting_sim_report and denied). '
+    'Join cell_locations.items to lines by line_id. Use lines.status and lines.freshness for registration in '
+    'the selected domain. A location can use a separate registered domain (cell_domain). The worker requests '
+    'each serving cell once per registration. Location status distinguishes unregistered, denied, searching, '
+    'unknown, stale, registration_conflict, awaiting_sim_report and no_cell. '
     'Wallboards omit cell_locations and connected_slots and mask the channel and bank slot identifiers.'
 )
 operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot as CSV',params=dashboard_filters)

@@ -57,8 +57,21 @@ def serving(report, snapshot):
 
 
 def registration_details(port, report, snapshot, *, imsi):
-    """Keep the serving PLMN, CS registration evidence and home network independent."""
-    port['network'] = serving(report, snapshot)
+    """Use the dashboard CS state. Confirm alerts only for a matching SIM and gateway report."""
+    voice = snapshot['domains']['CS']
+    raw = report['line_gsm_state']
+    status = 'registered' if network_store.registered(voice) else voice['registration_state']
+    if voice['freshness'] != 'fresh':
+        status = 'observation_stale' if voice['freshness'] == 'stale' else raw
+    port['gsm'] = status
+    port['registration_confirmed'] = (
+        voice['freshness'] == 'fresh' and port['confirmed'] and snapshot['sim_id'] == port['sim_id']
+        and ((raw == 'registered' and status == 'registered') or
+             (raw in ('not_registered', 'denied') and status in ('not_registered', 'denied')))
+    )
+    port['login_report'] = (report['line_observed_at'] if status == 'registered'
+                            and voice.get('registration_source') == 'gateway_report' else None)
+    port['network'] = serving(report, snapshot) if status == 'registered' else '—'
     subscription = snapshot['subscription'] if snapshot['sim_id'] == port['sim_id'] else {}
     if subscription.get('home_plmn'):
         port['home'] = network(subscription['home_plmn'], subscription['home_operator'])
@@ -67,7 +80,6 @@ def registration_details(port, report, snapshot, *, imsi):
     else:
         port['home'] = home(imsi, port.get('mnc_length'))
 
-    voice = snapshot['domains']['CS']
     port['roaming'] = False
     if (port['confirmed'] and port['gsm'] == 'registered' and port['sim_id'] == snapshot['sim_id']
             and voice['roaming_badge'] == 'current'):
@@ -205,10 +217,9 @@ def inventory(db, now, *, view='details'):
     ).fetchall()
     ids = [line['id'] for line in lines]
     reports = gateway_sim.binding_reports(db, ids, include_local_card=True)
-    # Resolve visited networks in one batch while the assigned SIM is still registered.
-    radio_ids = ids if details else [
-        key for key, r in reports.items() if monitor and r['observed_state'] == 'bound' and r['gateway_report_fresh']
-        and r['line_gsm_state'] == 'registered'
+    # Resolve the current CS state and visited networks in one batch.
+    radio_ids = ids if not monitor else [
+        key for key, r in reports.items() if r['observed_state'] == 'bound' and r['gateway_report_fresh']
     ]
     snapshots = network_store.display_snapshots(db, radio_ids, reports, now)
     bindings = {}
@@ -234,6 +245,8 @@ def inventory(db, now, *, view='details'):
             registration_details(line, report, snapshot, imsi=line['imsi'])
         elif details:
             line.update(network='—', home='—')
+        if monitor and not snapshot:
+            line['registration_confirmed'] = False
         if line['slot_id']:
             bindings[line['slot_id']] = line
         device['ports'].append(line)
@@ -295,6 +308,7 @@ def gsm(line):
     if line['login'] != 'ONLINE':
         return 'UNKNOWN'
     return {'registered': 'REGISTERED', 'not_registered': 'NOT REGISTERED', 'denied': 'DENIED',
+            'searching': 'SEARCHING', 'conflict': 'CONFLICT',
             'observation_stale': 'STALE', 'awaiting_sim_report': 'WAITING FOR SIM'}.get(line['gsm'], 'UNKNOWN')
 
 

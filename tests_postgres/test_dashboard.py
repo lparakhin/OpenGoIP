@@ -149,6 +149,86 @@ class DashboardTests(NetworkFixture):
             for call in listener.raw.notifies.call_args_list:
                 self.assertEqual(call.kwargs, {'stop_after': 1})
 
+    def test_map_distinguishes_registration_from_incomplete_and_conflicting_cell_reports(self):
+        async def exercise():
+            worker = OfflineSmsWorker(self.settings, self.admission, 'map-reg')
+            ticket = await self.register(worker)
+            for value, expected, location in ((2, 'searching', 'searching'), (1, 'registered_home', 'no_cell')):
+                await self.observe(worker, ticket, f'+CREG: 1,{value}')
+                data = self.read(ROOT+'summary')
+                line, = data['lines']
+                row, = data['cell_locations']['items']
+                self.assertEqual(line['status'], expected)
+                self.assertEqual(row['line_id'], line['id'])
+                self.assertEqual(row['status'], location)
+                self.assertEqual(self.metric(data, 'line_registered_now')['value'], int(value == 1))
+
+        with Connection(self.settings) as db, patch.object(wloc, 'lookup') as send:
+            db.execute('UPDATE cell_lookup_policy SET enabled=true')
+            asyncio.run(exercise())
+            self.assertFalse(cell_locations.tick(self.settings))
+            db.execute("UPDATE sms_lab_sessions SET network_valid_until=clock_timestamp()-interval '1 second'")
+            data = self.read(ROOT+'summary')
+            self.assertEqual(data['lines'][0]['freshness'], 'stale')
+            self.assertEqual(data['cell_locations']['items'][0]['status'], 'stale')
+            self.assertFalse(cell_locations.tick(self.settings))
+            send.assert_not_called()
+
+    def test_new_login_drops_prior_voice_and_plmn_but_preserves_eps(self):
+        from goipcontrol import gateway_registration, gateway_sim, network_store, telegram_inventory
+        from goipcore.sms_wire import parse_event
+
+        async def exercise():
+            worker = OfflineSmsWorker(self.settings, self.admission, 'session-test')
+            ticket = await self.register(worker)
+            await self.observe(worker, ticket, '+COPS: 0,2,"25099",7')
+            await self.observe(worker, ticket, '+CREG: 1,0')
+            await self.observe(worker, ticket, '+CEREG: 1,5')
+
+        asyncio.run(exercise())
+        before = self.read(ROOT+'summary')['lines'][0]
+        self.assertEqual((before['status'], before['serving_plmn']), ('not_registered', '25099'))
+        with Connection(self.settings) as db:
+            credential = db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,source_ip,generation,nonce,"
+                "ciphertext) VALUES(?,'sms',1,'newlogin','192.0.2.17','login-credential',?,?) RETURNING *",
+                (self.line['device_id'],bytes(12),b'fixture')).fetchone()
+            peer = ('192.0.2.17', 1234)
+            event = parse_event(b'req:2;id:newlogin;pass:fixture;gsm_status:LOGIN;imsi:250020123456789;', Profile('fixture'))
+            gateway_registration.record(db, credential['generation'], peer)
+            gateway_sim.record(db, credential, event, peer)
+            data = self.read(ROOT+'summary')
+            line, = data['lines']
+            self.assertEqual((line['status'], line['serving_plmn']), ('registered', None))
+            self.assertEqual(data['cell_locations']['items'][0]['status'], 'no_cell')
+            self.assertEqual(self.read(ROOT+'summary',domain='EPS')['lines'][0]['status'], 'registered_roaming')
+            self.assertEqual(self.metric(data,'line_registered_now')['value'], 1)
+            for view in ('details', 'summary', 'monitor'):
+                devices = telegram_inventory.inventory(db, network_store.clock(db), view=view)
+                port = next(d['ports'][0] for d in devices if d['kind'] == 'gateway')
+                self.assertEqual(port['gsm'], line['status'])
+                self.assertEqual(port['network'], '—')
+                self.assertEqual(port['login_report'], line['observed_at'])
+
+    def test_gateway_fallback_does_not_reuse_old_modem_or_conflicting_reports(self):
+        from goipcontrol import network_store
+        voice = dict(freshness='fresh',registration_state='registered',registration_source='gateway_report',
+                     report={'values':{'registration':'not_registered'}})
+        snapshot = dict(domains={'CS':voice}, serving={'plmn':None,'basis':'unknown'}, diagnostics=[])
+        gateway = dict(line_gsm_state='registered', line_registration_since=None,
+                       line_operator=None, line_creg=None, line_cell_info=None)
+        self.assertTrue(network_store.registered(voice))
+        self.assertEqual(cell_locations.evidence({},snapshot,gateway),{'status':'no_cell'})
+        gateway['line_gsm_state'] = 'not_registered'
+        voice.update(registration_source='CREG',registration_state='registered_home')
+        self.assertEqual(cell_locations.evidence({},snapshot,gateway),{'status':'registration_conflict'})
+        gateway['line_gsm_state'] = 'registered'
+        voice['registration_state'] = 'not_registered'
+        self.assertEqual(cell_locations.evidence({},snapshot,gateway),{'status':'registration_conflict'})
+        voice['registration_state'] = 'unknown'
+        self.assertEqual(cell_locations.evidence({},snapshot,None),{'status':'unknown'})
+        voice['freshness'] = 'stale'
+        self.assertEqual(cell_locations.evidence({},snapshot,None),{'status':'stale'})
+
     def test_map_uses_serving_cell_in_background_and_never_uses_an_old_fix(self):
         async def register():
             worker = OfflineSmsWorker(self.settings,self.admission,'map')
@@ -170,6 +250,12 @@ class DashboardTests(NetworkFixture):
             self.assertFalse(cell_locations.tick(self.settings))
             send.assert_called_once_with(wloc.Cell('LTE','25099',1,0xABCDEF))
             first=current()
+            self.assertEqual(first['cell_domain'],'EPS')
+            data = self.read(ROOT+'summary',domain='EPS')
+            self.assertEqual(data['lines'][0]['status'],'registered_roaming')
+            self.assertEqual(self.metric(data,'line_registered_now')['value'],1)
+            self.assertEqual(data['cell_locations']['items'],[first])
+            self.assertEqual(send.call_count,1)
             self.assertEqual((first['latitude'],first['longitude'],first['accuracy_m']),(51,13,121))
             self.assertEqual(self.read(ROOT+'summary',device_id='other')['cell_locations']['items'],[])
             self.assertEqual(self.read(ROOT+'summary')['lines'][0]['home_operator'],'Home carrier')

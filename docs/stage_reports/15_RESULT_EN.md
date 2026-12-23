@@ -2,6 +2,14 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Voice recovery confirmation
+
+ALERT-01 to ALERT-03, TG-01, FWD-01, ROAM-01 to ROAM-04 and LANG-01. The [Telegram inventory](../../goipcontrol/telegram_inventory.py) uses the [same CS result](../../goipcontrol/network_store.py) as the dashboard. The [monitor](../../goipcontrol/telegram_monitor.py) checks the authenticated gateway report for the assigned SIM. It preserves the incident ID if a single LOGIN lacks an operator and independent modem confirmation. Repeated reads of one report cannot confirm recovery. A second report must belong to the same registration interval.
+
+The [transition checks](../../tests_postgres/test_telegram_monitor.py) cover an interrupted channel, conflicting CS results and a new registration interval. The [PostgreSQL checks](../../tests_postgres/test_telegram_sms.py) cover a short LOGIN followed by LOGOUT, a second LOGIN without a PLMN and an independent roaming confirmation. They use a simulated Bot API. Live Telegram delivery and the exact cause of the reported outage remain unverified.
+
+`python3 -m unittest -v test_telegram_monitor test_telegram_sms` passed 82 tests in a dedicated PostgreSQL database. The test for concurrent writes requires a free database advisory lock. A simultaneous migration in another test schema can hold that lock. The isolated run verified that the monitor reads the inventory without the write lock. In a separate simulation, 8640 calls to `transitions` covered 24 hours. Seven short LOGIN events without an operator each ended in a LOGOUT. Two subsequent LOGIN reports confirmed recovery. The monitor produced one loss and one recovery with the same incident ID. [Stage 12](12_RESULT_EN.md#gateway-registration-and-map-evidence) records the display checks.
+
 ## Roaming and home operator in Telegram alerts
 
 ALERT-01 to ALERT-03, TG-01, FWD-01, ROAM-01 to ROAM-04 and LANG-01. The [Telegram inventory](../../goipcontrol/telegram_inventory.py) and the portal use the same [voice registration data](../../goipcontrol/network_store.py). A current CS roaming report for the same SIM and registration supplies **R**. The subscription record and [offline MCC/MNC directory](../../goipcore/mcc_mnc.csv) supply the home operator separately. The [monitor](../../goipcontrol/telegram_monitor.py) saves the two labels and the confirmed indication with the assignment. It adds no raw SIM identifiers to the incident. These fields are optional in schema 97. The change does not issue modem commands or change the alert thresholds.
