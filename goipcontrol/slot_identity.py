@@ -1,4 +1,4 @@
-"""Identify a free SMBT32 card once if the firmware did not send both reports."""
+"""Identify a free SMBT32 card or verify a waiting IMS assignment after reconnect."""
 
 import asyncio
 from datetime import datetime, timezone
@@ -7,6 +7,7 @@ from time import monotonic
 
 from goipcore.card_transport import ATR
 from goipcore.ims import ProtocolError, require
+from goipcore.ims.diagnostics import Trace
 from goipcore.ims.uicc import USIM, Uicc, digits
 from goipcore.sim_identity import ICCID, IMSI, identity
 
@@ -21,12 +22,16 @@ DUE = """
     SELECT n.slot_id FROM simbank_native_slots n
     JOIN simbank_card_observations o ON o.slot_id=n.slot_id
     LEFT JOIN sims s ON s.slot_id=n.slot_id
+    LEFT JOIN vowifi_lines v ON v.sim_id=s.id
     WHERE n.connection_id IS NOT NULL AND n.presence='present' AND n.power='on'
       AND n.identity_read IS NULL AND n.identity_due_at<=clock_timestamp()
       AND o.presence='present' AND o.power='on' AND (o.iccid IS NULL OR o.imsi IS NULL)
       AND (n.iccid IS NULL OR n.imsi IS NULL)
       AND NOT EXISTS (SELECT 1 FROM bindings WHERE sim_id=s.id AND desired_state<>'released')
-      AND NOT EXISTS (SELECT 1 FROM vowifi_lines WHERE sim_id=s.id)
+      AND (v.id IS NULL OR (v.state='waiting' AND v.recovery_key IS NOT NULL AND v.recovery_at<=clock_timestamp()
+           AND NOT v.backoff_deactivated AND (v.backoff_until IS NULL OR v.backoff_until<=clock_timestamp())
+           AND n.iccid IS NULL AND n.imsi IS NULL AND o.iccid IS NULL AND o.imsi IS NULL
+           AND NOT n.identity_recovery_used))
       AND NOT EXISTS (SELECT 1 FROM native_sim_routes WHERE slot_id=n.slot_id AND closed_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM jobs WHERE target_id=n.slot_id AND kind='slot.restart'
                       AND status IN ('queued','claimed','dispatching'))
@@ -47,17 +52,16 @@ def pending(relay):
 def candidate(relay, slot):
     with relay.connect(relay.settings) as db:
         try:
-            return slot_restart.endpoint(db, slot)
+            return slot_restart.endpoint(db, slot, for_discovery=True)
         except jobs.QueueError:
             return None
 
 
 def current(db, card, job_id, *, reading=False, iccid=None, imsi=None):
     try:
-        now = slot_restart.endpoint(db, card['slot_id'], exclude=job_id, reading=reading)
+        now = slot_restart.endpoint(db, card['slot_id'], exclude=job_id, reading=reading,
+                                    for_discovery=not job_id)
     except jobs.QueueError:
-        return False
-    if not job_id and now['ims_line']:
         return False
     expected = {key: card[key] for key in now}
     if reading and now['observation'] == now['native_observation']:
@@ -74,6 +78,21 @@ def current(db, card, job_id, *, reading=False, iccid=None, imsi=None):
     return expected == now
 
 
+def recovery_event(db, card, event):
+    """Append only while the same assignment still waits for recovery."""
+    from .vowifi import append_events
+
+    line = db.execute(
+        "SELECT id,generation FROM vowifi_lines WHERE id=? AND generation=? AND sim_id=? "
+        "AND state='waiting' AND recovery_key IS NOT NULL FOR UPDATE",
+        (card['ims_line'], card['ims_generation'], card['sim_id']),
+    ).fetchone()
+    if line:
+        line['trace'] = Trace(line['generation'])
+        line['trace'].event(event)
+        append_events(db, line)
+
+
 def begin(relay, card, job_id):
     # Hold the database lock only while we check ownership and claim this connection.
     with relay.connect(relay.settings) as db, db.write_transaction():
@@ -85,8 +104,10 @@ def begin(relay, card, job_id):
             "UPDATE simbank_native_slots SET identity_read='reading',identity_read_at=clock_timestamp(),"
             "identity_note='Reading ICCID and IMSI from the card.',identity_recovery_used=identity_recovery_used OR ? "
             "WHERE slot_id=? AND connection_id=? "
-            "RETURNING identity_read_at", (bool(job_id), card['slot_id'], card['connection_id']),
+            "RETURNING identity_read_at", (bool(job_id or card['ims_line']), card['slot_id'], card['connection_id']),
         ).fetchone()
+        if not job_id and card['ims_line']:
+            recovery_event(db, card, 'recovery_read')
         return row['identity_read_at']
 
 
@@ -165,6 +186,8 @@ def finish(relay, card, job_id, stamp, state, note, atr, at, iccid, imsi, source
         )
         if not updated.rowcount:
             return 'unknown', CHANGED
+        if not job_id and card['ims_line']:
+            recovery_event(db, card, 'recovery_identified' if state == 'confirmed' else 'recovery_incomplete')
         if iccid:
             db.execute("UPDATE simbank_native_slots SET iccid=?,imsi=?,startup_atr=NULL,identity_recovery_used=FALSE,"
                        "observed_at=clock_timestamp() WHERE slot_id=?", (iccid, imsi, slot))
@@ -212,7 +235,7 @@ async def identify(reader, *, job_id=''):
 
 async def discover(relay, slot):
     card = await asyncio.to_thread(candidate, relay, slot)
-    if not card or card['ims_line']:
+    if not card:
         return
     reader = Slot(card, loop=asyncio.get_running_loop(), relay=relay)
     try:

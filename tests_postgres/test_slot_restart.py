@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from pydantic import SecretStr
 
-from goipcontrol import line_restart, remote_sim_listener, slot_identity, slot_restart
+from goipcontrol import line_restart, remote_sim_listener, slot_identity, slot_restart, vowifi, vowifi_worker
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcore import sim_transport as wire
@@ -178,7 +178,7 @@ class SlotRestarts(PostgresCase):
                          (102, wire.MODULE, 0, command))
         writer.write(self.packet(102, 0, bytes.fromhex(response)))
 
-    async def identity_exchange(self, *, locked=False, report=None):
+    async def identity_exchange(self, *, locked=False, report=None, before_atr=None):
         await self.read_reset()
         answer = self.packet(102, 0, ATR)
         if report:
@@ -191,6 +191,8 @@ class SlotRestarts(PostgresCase):
             else:
                 self.peers[102][1].write(self.encode(frame.encode()))
                 await self.echo(102)
+        if before_atr:
+            before_atr()
         self.peers[102][1].write(answer)
         for request, response in (('00a4000c02', 'a4'), ('3f00', '9000')):
             await self.card_data(request, response)
@@ -216,6 +218,69 @@ class SlotRestarts(PostgresCase):
     def test_idle_slot_reads_once_and_restart_uses_one_reset(self):
         self.exercise('tcp', self.auto_read)
         self.exercise('tcp_rc4', self.manual_read)
+
+    def test_waiting_ims_recovery_identifies_a_silent_slot_once(self):
+        self.exercise('tcp', self.recover_ims)
+
+    def test_waiting_ims_recovery_reads_both_files_after_a_previous_success(self):
+        self.exercise('tcp_rc4', self.reconnect_ims)
+
+    async def reconnect_ims(self):
+        await self.auto_read()
+        await self.reconnect()
+        # A new socket clears the successful read and starts the report grace period.
+        with Connection(self.settings) as db:
+            row = db.execute("SELECT identity_read,iccid,imsi FROM simbank_native_slots WHERE slot_id=?",
+                             (self.slot,)).fetchone()
+            self.assertEqual(row, dict(identity_read=None, iccid=None, imsi=None))
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        await self.recover_ims(report=None)
+
+    async def recover_ims(self, report='before_atr'):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET imsi='250011234567890',iccid='8901234567890123456' WHERE id='sample'")
+            key = vowifi.recovery_key(vowifi.registration_card(db, 'sample'))
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,card_snapshot) "
+                       "VALUES('ims','VoWiFi 2','sample','waiting',?)", (key,))
+            self.due()
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))  # No confirmed session.
+            db.execute("UPDATE vowifi_lines SET recovery_key=?,recovery_at=now()+interval '60 seconds'", (key,))
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now(),backoff_until=now()+interval '60 seconds'")
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            db.execute("UPDATE vowifi_lines SET backoff_until=NULL,recovery_key='slot:imsi:wrong'")
+            self.assertIsNone(slot_identity.candidate(self.relay, self.slot))
+            db.execute("UPDATE vowifi_lines SET recovery_key=?", (key,))
+            db.execute("UPDATE simbank_native_slots SET identity_recovery_used=TRUE WHERE slot_id=?", (self.slot,))
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            db.execute("UPDATE simbank_native_slots SET identity_recovery_used=FALSE WHERE slot_id=?", (self.slot,))
+            self.assertIsNone(vowifi_worker.claim(db, ['dbl_sim_bank']))
+            self.assertIn(self.slot, slot_identity.pending(self.relay))
+            self.restart(409)
+            card = slot_identity.candidate(self.relay, self.slot)
+            db.execute("UPDATE vowifi_lines SET generation=generation+1")
+            self.assertIsNone(slot_identity.begin(self.relay, card, ''))
+
+            def while_reading():
+                self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+                self.assertIsNone(vowifi_worker.claim(db, ['dbl_sim_bank']))
+
+            task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+            await self.identity_exchange(report=report, before_atr=while_reading)
+            await asyncio.wait_for(task, 4)
+            self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+            events = db.execute("SELECT detail FROM vowifi_ims_events WHERE line_id='ims' "
+                                "AND stage='SIM Bank' ORDER BY seq").fetchall()
+            started, identified = events
+            self.assertIn('No card identifiers', started['detail'])
+            self.assertIn('Received both card identifiers', identified['detail'])
+            self.assertNotIn('250011234567890', str(events))
+            self.assertNotIn('8901234567890123456', str(events))
+            job = vowifi_worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual((job['id'], job['recovery_tries']), ('ims', 1))
+            self.assertIsNone(vowifi_worker.claim(db, ['dbl_sim_bank']))
+            self.assertIsNone(slot_identity.candidate(self.relay, self.slot))
+            await self.echo(102)
 
     async def auto_read(self):
         # A76 alone is not a complete identification, even if the inventory has an ICCID.

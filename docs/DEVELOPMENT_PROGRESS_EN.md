@@ -1,5 +1,11 @@
 # Development progress
 
+## Incoming IMS calls and SIM Bank recovery
+
+SIM-04, SIM-06, SIM-07, INV-01, SEC-04 and UI-02. [Protected SIP responses](../goipcore/ims/sip.py) use the UE client port for UDP. The [slot reader](../goipcontrol/slot_identity.py) can check a waiting recovery when the bank sends neither identifier. The [stage report](stage_reports/15_RESULT_EN.md#incoming-ims-calls-and-sim-bank-recovery) lists the protocol, database and portal checks. The local peers accepted the replies and the worker saved one call per initial request. The previous field log cannot establish whether the operator sent the missing INVITE.
+
+`python3 tools/check_dev.py` passed 423 application tests and 60 reference checks. The `python3 -m unittest -v` runs passed 230 distinct tests with local PostgreSQL. The final 25 checks included both [silent slot recovery tests](../tests_postgres/test_slot_restart.py) and both [incoming UDP paths](../tests_postgres/test_vowifi.py). Live verification is pending.
+
 ## IKE proposals for each ePDG address
 
 SIM-04, SIM-06, SIM-07, SSIM-07, SEC-04 and UI-02. [Schema 104 and the worker](stage_reports/15_RESULT_EN.md#ike-proposals-for-each-epdg-address) keep a verified DH group preference across restarts. The first SA payload matches the supplied Step18 group 14 vector. Tests cover a rejected set, a change of address, a successful registration and a rejection followed by a timeout. Operator acceptance remains unverified.

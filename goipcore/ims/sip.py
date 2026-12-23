@@ -24,6 +24,7 @@ T1, T2 = 0.5, 4
 TIMER_F = 64 * T1
 REG_EVENT_EXPIRES = 600000  # TS 24.229 §5.1.1.3, independent of the REGISTER grant.
 REGISTER_AGENT = 'OpenAI-VoWiFi-Java-TestUE/2.13.83'
+ALLOW = 'Allow: INVITE, ACK, CANCEL, BYE, PRACK, UPDATE, NOTIFY, INFO, MESSAGE, OPTIONS'
 TEST_WLAN_NODE_ID = '020000000001'  # Step18 test value. Set the AP BSSID for a live WLAN.
 
 
@@ -340,6 +341,8 @@ class Registrar:
         self.subscription = None
         self.flow = None
         self.server_flow = None
+        self.sample_until = 0
+        self.sample_count = 0
         self.services = None
         # Only these presentation fields can leave the registrar for the line detail view.
         self.details = {}
@@ -368,18 +371,25 @@ class Registrar:
             self.link.send_esp(fragment)
 
     def reply(self, data, tcp, server):
-        """Answer on the protected port pair or TCP stream that received the SIP request."""
+        """TS 33.203 §7.1. Use the existing TCP stream or the UE client SA for all UDP."""
         if tcp:
             if server:
                 self.server_flow.write(data, monotonic())
             else:
                 self.send_tcp(data)
-        elif server:
-            s = self.security
-            for fragment in self.packets.send(data, s.server, s.pc, s.reply_sa):
-                self.link.send_esp(fragment)
         else:
             self.send(data, True)
+
+    def inbound_note(self, detail):
+        """Limit packet diagnostics independently of accepted calls. Only use local descriptions."""
+        now = monotonic()
+        if now >= self.sample_until:
+            self.sample_until, self.sample_count = now + 60, 0
+        self.sample_count += 1
+        if self.sample_count <= 12:
+            self.trace.service('rx', detail)
+        elif self.sample_count == 13:
+            self.trace.service('rx', 'Further packet samples suppressed for this minute.')
 
     def send_tcp(self, data):
         if self.flow is None or self.flow.closed:
@@ -468,6 +478,8 @@ class Registrar:
                     flow = PassiveFlow(self.packets.local, self.packets.proxy, s.server, s.pc,
                                        self.send_server_segment, self.trace)
                 flow.feed(payload, monotonic())
+                if self.server_flow is not flow:
+                    self.inbound_note('Incoming IMS TCP connection · Sent SYN-ACK.')
                 self.server_flow = flow
                 return
             check(self.flow is not None, 'No active IMS TCP connection.')
@@ -558,6 +570,17 @@ class Registrar:
                         seconds(headers, 'retry-after'), seconds(headers, 'min-expires'))
         return code, headers
 
+    def receive_message(self, data, tcp, tx, *, server=False):
+        """Describe a discarded SIP message without copying the URI, headers or body."""
+        try:
+            return self.dispatch(data, tcp, tx, server=server)
+        except Discard as error:
+            if tx:
+                tx.log.sample(str(error), ignored=True)
+            if self.registered:
+                method = 'INVITE' if re.match(rb'INVITE[ \t]', data, re.I) else 'SIP'
+                self.inbound_note(f'Ignored {method} over {"TCP" if tcp else "UDP"} · {error}')
+
     def receive(self, until, tx=None):
         log = tx.log if tx else None
         while (now := monotonic()) < until:
@@ -565,10 +588,7 @@ class Registrar:
             if self.server_flow:
                 flow = self.server_flow
                 for message in stream_messages(flow.stream):
-                    try:
-                        self.dispatch(message, True, None, server=True)
-                    except Discard:
-                        continue
+                    self.receive_message(message, True, None, server=True)
                 if flow.closed:
                     self.server_flow = None
                 else:
@@ -577,12 +597,7 @@ class Registrar:
             if self.flow:
                 awaiting = self.keepalive and self.keepalive.flow is self.flow and self.keepalive.awaiting_pong
                 for message in stream_messages(self.flow.stream, awaiting_pong=awaiting):
-                    try:
-                        result = self.dispatch(message, True, tx)
-                    except Discard as error:
-                        if log:
-                            log.sample(str(error), ignored=True)
-                        continue
+                    result = self.receive_message(message, True, tx)
                     if result:
                         return result
                 if self.flow.closed:
@@ -610,14 +625,17 @@ class Registrar:
                 continue
             try:
                 datagram = self.transport(raw, not tx or tx.secure, log)
-                if datagram is not None:
-                    data, server = datagram
-                    result = self.dispatch(data, False, tx, server=server)
-                    if result:
-                        return result
             except Discard as error:
                 if log:
                     log.sample(str(error), ignored=True)
+                if self.registered:
+                    self.inbound_note(f'Ignored transport packet · {error}')
+                continue
+            if datagram is not None:
+                data, server = datagram
+                result = self.receive_message(data, False, tx, server=server)
+                if result:
+                    return result
 
     def initial_request(self):
         # TS 24.229 §5.1.1.2. Only the initial request can move to another P-CSCF.
@@ -733,6 +751,10 @@ class Registrar:
               'Duplicate event headers.')
         sequence = re.fullmatch(r'([0-9]{1,10})[ \t]+' + re.escape(method), get(headers, 'cseq'), re.I)
         check(sequence, 'Invalid SIP request CSeq.')
+        if method == 'INVITE':
+            transport = 'TCP' if tcp else 'UDP'
+            port = 'server' if server else 'client'
+            self.inbound_note(f'Incoming INVITE over {transport} · UE {port} port · {len(body)} body bytes.')
         if self.services and self.registered and method in ('INVITE', 'CANCEL', 'PRACK', 'ACK', 'UPDATE', 'BYE'):
             dialog = self.services.dialog
             if self.services.calls.handle(method, start.split()[1], headers, body, tcp, server,
@@ -742,6 +764,9 @@ class Registrar:
             self.services.incoming(method, headers, body, tcp, server)
             return
         response = '200 OK' if method == 'OPTIONS' else '480 Temporarily Unavailable'
+        if method == 'INVITE':
+            reason = 'Registration is incomplete' if not self.registered else 'IMS services are off'
+            self.inbound_note(f'{reason} · SIP 480.')
         if method == 'NOTIFY':
             response = '481 Call/Transaction Does Not Exist'
             params = get(headers, 'to').rsplit('>', 1)[-1]
@@ -760,6 +785,10 @@ class Registrar:
             if name == 'to' and ';tag=' not in value:
                 value += ';tag=' + self.tag
             fields.append(name + ': ' + value)
+        if method == 'OPTIONS' and self.registered and self.services:
+            fields.extend([ALLOW, 'Supported: 100rel, precondition',
+                           'Accept: application/sdp, multipart/mixed, application/vnd.3gpp.sms',
+                           f'Contact: <sip:{self.packets.local}:{self.security.server}>'])
         data = serialize(['SIP/2.0 ' + response, *fields])
         self.reply(data, tcp, server)
 

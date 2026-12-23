@@ -1541,6 +1541,12 @@ class Lines(SimFixture):
             self.assertIn('3gpp-service.ims.icsi.mmtel";audio',contact)
 
     def test_registered_worker_records_authenticated_invite_before_ringing(self):
+        self.check_incoming_invite(server=True)
+
+    def test_invite_on_alternate_client_port_uses_same_outbound_udp_sa(self):
+        self.check_incoming_invite(server=False)
+
+    def check_incoming_invite(self, *, server):
         session = self.start(services=True)
         network = TcpPeer(self)
         original, receive = network.request_data, network.receive_esp
@@ -1558,7 +1564,7 @@ class Lines(SimFixture):
                 if code != 100:
                     tags.append(sip.get(headers,'to'))
                 if code == 180:
-                    item, = self.http.get('/api/v1/call-history').json()['items']
+                    item, = self.http.get('/api/v1/call-history?direction=incoming').json()['items']
                     self.assertTrue(item['alerting_at'])
                     self.assertIsNone(item['ended_at'])
                     self.assertEqual(item['number'],'+12025550129')
@@ -1577,7 +1583,8 @@ class Lines(SimFixture):
                                      'Via: SIP/2.0/UDP proxy;branch=z9hG4bKphone',
                                      'Call-ID: test-incoming-id','CSeq: 91 '+method,
                                      'From: <sip:+12025550129@ims.example.test>;tag=a','To: '+to])
-            network.pending.extend(network.packets.send(request,6102,network.client,network.alternate))
+            ports = (6101, network.port, network.tx) if server else (6102, network.client, network.alternate)
+            network.pending.extend(network.packets.send(request, *ports))
             return receive(until)
 
         network.request_data, network.receive_esp = capture, poll
@@ -1588,6 +1595,8 @@ class Lines(SimFixture):
         item, = self.http.get('/api/v1/call-history').json()['items']
         self.assertEqual(item['cause'],'Caller cancelled · SIP 487')
         log = self.download()
+        self.assertIn('Incoming INVITE over UDP · UE ' + ('server' if server else 'client'), log)
+        self.assertEqual(log.count('Saved incoming call in Call history.'), 1)
         self.assertIn('180 Ringing',log)
         self.assertIn('487 Request Terminated',log)
         self.assertNotIn('test-incoming-id',log)
