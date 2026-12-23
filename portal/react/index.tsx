@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client';
 
 import { QueueBars, Registration, SiteMap, Sparkline, TrafficChart } from './charts';
 import type { Api, CellEstimate, Filters, Incident, Inspect, Layout, Line, Metric, PanelId, PanelSetting, Settings, Site, Snapshot, User } from './types';
-import { label, panelTitles, providerNames, registrationStatus, time, transportNames } from './types';
-import { Connections, PresetIcon, RouteGraph, VirtualLines } from './operations';
+import { label, panelTitles, providerNames, registrationLabel, registrationStatus, time, transportNames } from './types';
+import { Connections, PacketBadges, PresetIcon, RoamingBadge, RouteGraph, VirtualLines } from './operations';
 import { mountRecords } from './records';
 import { printScope, saveSummaryImage, saveConsolePDF } from './export';
 
@@ -82,15 +82,15 @@ function statusTone(status:string) {
   return 'neutral';
 }
 function State({value}:{value:string}) {
-  return <span className={'noc-state-label '+statusTone(value)}>{label(value)}</span>;
+  return <span className={'noc-state-label '+statusTone(value)}>{registrationLabel(value)}</span>;
 }
 
 function LineMark({line}:{line:Line}) {
   if (!line.enabled) return <State value="disabled"/>;
-  return <span className="noc-line-state"><State value={registrationStatus(line)}/>
-    {line.roaming_badge&&<span className={'noc-r '+line.roaming_badge}
-      title={(line.roaming_badge==='current'?'Roaming':'Last observed roaming')+' · '+(line.serving_plmn||'Unknown serving PLMN')+' · '+(line.roaming_observed_at||'Unknown time')}
-      aria-label={line.roaming_badge==='current'?'Roaming':'Last observed roaming'}>R</span>}
+  const state=registrationStatus(line);
+  return <span className="noc-line-state"><State value={state==='registered_roaming'?'registered':state}/>
+    <RoamingBadge line={line}/>
+    <PacketBadges line={line}/>
     {line.status==='registered'&&line.freshness==='fresh'&&<State value="roaming_unknown"/>}
     {line.policy_blocked&&<State value="critical"/>}
   </span>;

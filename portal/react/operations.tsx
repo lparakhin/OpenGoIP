@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Inspect, Line, Service, Snapshot, VirtualLine} from './types';
-import {label,providerNames,registrationStatus,time} from './types';
+import {label,providerNames,registrationLabel,registrationStatus,time} from './types';
 
 const symbols={
   bank:'M3 3h18v8H3zM3 13h18v8H3zM6 7h1m3 0h1m-5 10h1m3 0h1',
@@ -30,9 +30,9 @@ function nodeTone(state:string) {
   return ['waiting','queued','searching','ike','stopping','pending'].includes(state)?'pending':'quiet';
 }
 
-function Node({icon,name,detail,tone}:{icon:keyof typeof symbols;name:string;detail:ReactNode;tone:string}) {
+function Node({icon,name,detail,tone,markers}:{icon:keyof typeof symbols;name:string;detail:ReactNode;tone:string;markers?:ReactNode}) {
   return <span className={'flow-node '+tone}>
-    <i><Icon name={icon}/></i><strong title={name}>{name}</strong><span>{detail}</span>
+    <i><Icon name={icon}/>{markers}</i><strong title={name}>{name}</strong><span>{detail}</span>
   </span>;
 }
 
@@ -43,6 +43,24 @@ function sourceName(line:Line|VirtualLine) {
 function elapsed(from:string,now:number) {
   const age=Math.max(0,Math.floor((now-Date.parse(from))/1000));
   return age<60?age+'s':age<3600?Math.floor(age/60)+'m '+age%60+'s':Math.floor(age/3600)+'h '+Math.floor(age%3600/60)+'m';
+}
+
+export function RoamingBadge({line,now}:{line:Line;now?:number}) {
+  if(!line.enabled||!line.roaming_badge)return null;
+  const stale=line.roaming_badge==='stale';
+  const at=line.roaming_observed_at;
+  const title=[stale?'Roaming last observed':'Roaming',stale&&at&&now&&elapsed(at,now)+' ago',
+    'Serving PLMN '+(line.serving_plmn||'unknown'),'Home operator '+(line.home_operator||line.home_plmn||'unknown'),
+    line.roaming_domain,line.roaming_source,at].filter(Boolean).join(' · ');
+  return <b className={'noc-r '+line.roaming_badge} title={title} aria-label={title}>R</b>;
+}
+
+export function PacketBadges({line}:{line:Line}) {
+  if(!line.enabled||(!line.packet_attached&&!line.pdp_active))return null;
+  return <span className="noc-packet-badges">
+    {line.packet_attached&&<b title="GPRS attached" aria-label="GPRS attached">GPRS</b>}
+    {line.pdp_active&&<b className="noc-pdp" title="PDP context active" aria-label="PDP context active">PDP</b>}
+  </span>;
 }
 
 function expires(until:string,now:number) {
@@ -83,12 +101,15 @@ export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;no
             <Node icon="bank" name={wallboard&&ims?'SIM source':sourceName(line)} detail={line.source?providerNames[line.source]:'—'} tone="quiet"/>
             <Node icon="sim" name={card} detail={<span title={seen?status+' · Last slot report '+seen:status}>
               {card!==slot?slot+' · ':''}{status}</span>} tone={source}/>
-            <Node icon={ims?'wifi':'radio'} name={ims?line.name:line.gateway}
+            <Node icon={ims?'wifi':'radio'} name={ims?line.name:line.gateway} markers={!ims&&<PacketBadges line={line}/>}
               detail={ims?'Virtual line':<>{line.channel?'Channel '+line.channel:'Line '+line.ordinal}
                 {!wallboard&&line.observed_at&&<span className="flow-age" title="Time since registration report"> · {elapsed(line.observed_at,now)}</span>}</>} tone={end}/>
             <Node icon={ims?'ims':'globe'} name={ims?'IMS':line.serving_operator||line.serving_plmn||'Unknown PLMN'}
-              detail={<>{label(state)}{ims&&line.expires_at&&<span className="flow-age"> · SIP {expires(line.expires_at,now)}</span>}
-                {!ims&&line.roaming_badge==='current'&&<b className="flow-roaming" title="Roaming">R</b>}{!ims&&signal(line)}</>} tone={end}/>
+              markers={!ims&&<RoamingBadge line={line} now={now}/>}
+              detail={<><span title={!ims&&state==='registered'?'Registered · roaming unknown':label(state)}>
+                {state==='registered_roaming'?'Registered':registrationLabel(state)}</span>
+                {ims&&line.expires_at&&<span className="flow-age"> · SIP {expires(line.expires_at,now)}</span>}
+                {!ims&&signal(line)}</>} tone={end}/>
           </button>
         </li>;
       })}

@@ -49,6 +49,10 @@ class DashboardTests(NetworkFixture):
         result=self.read(ROOT+'summary',line_id=self.line['id'])
         self.assertEqual(self.metric(result,'line_registered_now')['value'],1)
         self.assertEqual(result['lines'][0]['roaming_badge'],'current')
+        self.assertEqual(result['lines'][0]['roaming_source'],'CREG_query')
+        self.assertEqual(result['lines'][0]['roaming_domain'],'CS')
+        self.assertIsNone(result['lines'][0]['packet_attached'])
+        self.assertIsNone(result['lines'][0]['pdp_active'])
         self.assertEqual(result['sites'][0]['latitude'],55.75)
         self.assertEqual(result['lines'][0]['serving_plmn'],'25099')
         with Connection(self.settings) as db:

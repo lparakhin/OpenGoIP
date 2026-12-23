@@ -270,8 +270,8 @@
     },
     {
       "path": "docs/API_EN.md",
-      "bytes": 9491,
-      "sha256": "01b5875860b0f43d2ccc02e5d63ece289d7afad480e1d19fe1a3f03124fccc42"
+      "bytes": 9887,
+      "sha256": "eeb538bcb84eeac9197d52c3d1e46d1d686199142bd5fe24c8f294d5c1fe0bc4"
     },
     {
       "path": "docs/APPLICATION_CONTRACTS_EN.md",
@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 121137,
-      "sha256": "b986009cc1c7d09147644dd83adcfdb4fd904f9557d57a7cadaa9d50f1ab7622"
+      "bytes": 122000,
+      "sha256": "52c75224b20d118ac3dc370330281bccd668dec07d3be9371420dcf4e7b278d2"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 66220,
-      "sha256": "9734c4caaacd600c71f66471ad74ae7190ed96c2849a6cf7c7a5b310937f0ebb"
+      "bytes": 66551,
+      "sha256": "827d0ae558ebe69db157fcef68cba546d46a3026c6b04b4704d949945e658015"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -445,8 +445,8 @@
     },
     {
       "path": "docs/NOC_SUMMARY_EN.md",
-      "bytes": 14182,
-      "sha256": "0f2d6000b22a42281f570f8d6f0a505c34e733cf319e56be6798eb93d0c868a3"
+      "bytes": 15127,
+      "sha256": "fac24baa0611967245d998f7142c0ef097c05764a910fd04e2b343e979d79d9d"
     },
     {
       "path": "docs/ORIGINAL_PHP_REVIEW_EN.md",
@@ -640,8 +640,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 1231705,
-      "sha256": "b02d274ba9b5d8b47e2b4616ea35826228dd4d21f7b4c5505b73c22ec7eecccd"
+      "bytes": 1232120,
+      "sha256": "66266f62c417d2f8b801b434a1346cbc4183a49a15ba4ab547c37b47efd29686"
     },
     {
       "path": "docs/php_inventory.json",
@@ -745,8 +745,8 @@
     },
     {
       "path": "docs/stage_reports/12_RESULT_EN.md",
-      "bytes": 18959,
-      "sha256": "0710990aa9c05301e9f38b1e96954803a0e62b896c14cef3ece92f6d09f62589"
+      "bytes": 21850,
+      "sha256": "e2a85887675955d9901bfb04fc59907ce22e9685337aaf89aeba0dc18011dd41"
     },
     {
       "path": "docs/stage_reports/13_RESULT_EN.md",
@@ -855,8 +855,8 @@
     },
     {
       "path": "goipcontrol/dashboard.py",
-      "bytes": 53323,
-      "sha256": "2a167fc0d3118244cd14cca20b660cc136d57225456dc44e24e93c2f6cbe5e16"
+      "bytes": 53795,
+      "sha256": "87dc84e1841c812fa37c28e6fd9c4ef23b0f9d3da562965bc056d223d501bf6e"
     },
     {
       "path": "goipcontrol/dashboard_api.py",
@@ -2145,8 +2145,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 140241,
-      "sha256": "e166acfbbb10cc915d10a782656fc45fb1b2a8bd6e30edc6e4b3e84dbc94f3d3"
+      "bytes": 140605,
+      "sha256": "32c2a42c0f5b1c50dca367ece2c87edad89a7442962f1c4525bd4c1041bdd32c"
     },
     {
       "path": "portal/permissions.py",
@@ -2155,8 +2155,8 @@
     },
     {
       "path": "portal/react/charts.tsx",
-      "bytes": 18869,
-      "sha256": "202f440a93a81d385e9f5bd1d5f3bbbac6be860085bb7d4d7c14415fb279b3dd"
+      "bytes": 18900,
+      "sha256": "101dec5ddf49fc4d38611fc8546c6ce9f488d2a80d1e98e46cfa93897d74b9ca"
     },
     {
       "path": "portal/react/export.ts",
@@ -2165,13 +2165,13 @@
     },
     {
       "path": "portal/react/index.tsx",
-      "bytes": 56364,
-      "sha256": "e79aa9e3f5c0f6e89f4e3c1aeaed59623dec1b5a99feeb529178f68afeee4d71"
+      "bytes": 56203,
+      "sha256": "80742aff4bc51175c4e17554b48185d921001670c67edcb6d24bfbb9941fc365"
     },
     {
       "path": "portal/react/operations.tsx",
-      "bytes": 8612,
-      "sha256": "4a4fdf7e515e2a6393ea9cabdb13a26c273e0b5991f50b34e1c841d23d8839ab"
+      "bytes": 9844,
+      "sha256": "c98da090ae0dd746bbb1a55caf63f736769ff09bc43d258075139db4f8db341e"
     },
     {
       "path": "portal/react/records.tsx",
@@ -2180,8 +2180,8 @@
     },
     {
       "path": "portal/react/types.ts",
-      "bytes": 6283,
-      "sha256": "62e679bc97e91e98b62a6a38c9724ef3da5a566692c05121d2fb4037d9947c73"
+      "bytes": 6511,
+      "sha256": "1bc559d9ff8d02131345e39c238e2baaa30d82198be2bf198cd165bd7a3c2bec"
     },
     {
       "path": "portal/react/typings.d.ts",
@@ -2205,13 +2205,13 @@
     },
     {
       "path": "portal/summary.css",
-      "bytes": 50748,
-      "sha256": "5067554ffdab1baf1285f875ebb4862aa3d4f2877474c7eff6189e62cfde837b"
+      "bytes": 51848,
+      "sha256": "6c62dc9101ae8f5485f72bfebecc9ab906092018b55163fc49af4d9dab0d990f"
     },
     {
       "path": "portal/summary.js",
-      "bytes": 380258,
-      "sha256": "f973bf2973a4a18cc58237e7c0af524a949bfe705f4b9c26161771b40366ff33"
+      "bytes": 381038,
+      "sha256": "704df0a22d61888677efa6dc554dbbb2cd9ef33c368bb34a710b8b54799a8c91"
     },
     {
       "path": "profile.example.json",
@@ -131950,8 +131950,8 @@
     },
     {
       "path": "tests_postgres/test_dashboard.py",
-      "bytes": 39677,
-      "sha256": "764707bafa53d9220215b818d2c34b2caa4f2b1d7369affc6ab3a8848ec62f5e"
+      "bytes": 39946,
+      "sha256": "d6098af006c865013e085339073cc25724ad5d745073b390479c91fc8a7723cc"
     },
     {
       "path": "tests_postgres/test_device_setup.py",
@@ -131975,8 +131975,8 @@
     },
     {
       "path": "tests_postgres/test_gateway_registration.py",
-      "bytes": 202523,
-      "sha256": "55eab544fdcaa5150a7f7666527e3d89d3918e1aaef538a3e7dc48dfe5e5c522"
+      "bytes": 203674,
+      "sha256": "4cd5722ea55f96340bd2440bed5d3ba3b559b817858ec5ed8f21716530ae4143"
     },
     {
       "path": "tests_postgres/test_gateway_uptime.py",
@@ -132270,8 +132270,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 163822,
-      "sha256": "4106ef4a8738ffa68401211008e44b83b2cba118013750139486521fad41f0ca"
+      "bytes": 165603,
+      "sha256": "a1b49d9fa6b9dee39cddc5f775bf0662d1de8375cb158119bcf757d89197c382"
     },
     {
       "path": "tools/test_postgres.sh",

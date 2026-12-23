@@ -1,5 +1,7 @@
 # Development stage status
 
+The [GoIP route indicators](NOC_SUMMARY_EN.md#read-the-indicators-on-a-goip-route) show current or previous roaming, GPRS attachment and an active PDP context. The dashboard uses existing reports. See the [Stage 12 checks](stage_reports/12_RESULT_EN.md#roaming-and-packet-data-on-sim-routes) for the limits of the field evidence.
+
 The [line list and card](REMOTE_SIM_REGISTRATION_EN.md#check-a-gst-line-after-reconnection) can show the latest modem report while a Remote SIM exchange is pending. The [connection log](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) identifies selected A71 messages without Telnet. Schema 107 and hardware command behavior are unchanged. See the [field limits](stage_reports/15_RESULT_EN.md#modem-reports-before-sim-confirmation).
 
 Schema 107 records the [RADMIN Telnet source](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin) separately from the web source. The gateway card identifies an address mismatch before login.

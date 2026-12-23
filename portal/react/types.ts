@@ -12,6 +12,7 @@ export type Metric = {
 export type Line = {
   id: string; ordinal: number; gateway: string; device_id: string; enabled: boolean;
   status: string; freshness: string; roaming_badge: 'current'|'stale'|null; policy_blocked: boolean;
+  roaming_source:string|null; roaming_domain:string|null; packet_attached:boolean|null; pdp_active:boolean|null;
   source: string|null; source_id: string|null; source_label: string|null; binding: string; desired: string|null; observed: string|null;
   remote_sim_path: string|null; slot_last_seen: string|null;
   sim_label: string|null; home_plmn: string|null; serving_plmn: string|null; home_operator: string|null;
@@ -74,6 +75,10 @@ export const transportNames:Record<string,string> = {sms:'SMS Server',sim:'Remot
 export function registrationStatus(line:Line) {
   if(!line.enabled)return 'disabled';
   return line.freshness==='fresh'?line.status:line.freshness==='stale'?'stale':'unknown';
+}
+
+export function registrationLabel(state:string) {
+  return state==='registered_home'?'Registered':label(state);
 }
 
 export function label(value:string|null|undefined) {

@@ -900,6 +900,11 @@ wallboard_header = {'name':'X-GoIP-Wallboard','in':'header','schema':{'type':'st
 for key, purpose in (('summary','Read a scoped NOC snapshot'),('metrics','Read scoped metric cohorts and time buckets'),
                      ('topology','Read scoped gateway, site, and binding paths'),('incidents','Read scoped incidents and events')):
     operation('get',f'{dashboard_root}/{key}',purpose,params=dashboard_filters+[wallboard_header])
+dashboard_packet_status = (
+    'Physical lines include nullable packet_attached and pdp_active flags for GPRS attachment and an active '
+    'PDP context. Each flag requires separate evidence. Null means unknown. The snapshot omits PDP addresses.'
+)
+paths[dashboard_root+'/topology']['get']['description'] = dashboard_packet_status
 paths[dashboard_root+'/summary']['get']['description'] = (
     'Gateway availability includes scoped SMS, Remote SIM and RADMIN evidence. The snapshot reports connected '
     'SIM Bank slots separately from ready SIMs and includes SMS period totals and service evidence. '
@@ -916,7 +921,8 @@ paths[dashboard_root+'/summary']['get']['description'] = (
     'the selected domain. A location can use a separate registered domain (cell_domain). The worker requests '
     'each serving cell once per registration. Location status distinguishes unregistered, denied, searching, '
     'unknown, stale, registration_conflict, awaiting_sim_report and no_cell. '
-    'Wallboards omit cell_locations and connected_slots and mask the channel and bank slot identifiers.'
+    'Wallboards omit cell_locations and connected_slots and mask the channel and bank slot identifiers. '
+    + dashboard_packet_status
 )
 operation('get',dashboard_root+'/export','Export the scoped dashboard snapshot as CSV',params=dashboard_filters)
 paths[dashboard_root+'/export']['get']['responses']['200']['content']={'text/csv':{'schema':{'type':'string'}}}

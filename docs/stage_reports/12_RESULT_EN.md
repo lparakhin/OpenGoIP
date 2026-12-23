@@ -1,5 +1,23 @@
 # Stage 12 result
 
+## Roaming and packet data on SIM routes
+
+DASH-12, DASH-14, DASH-38, ROAM-01 to ROAM-04, LANG-07 and API-02. The [route diagram](../../portal/react/operations.tsx) places **R** on the serving network icon outside the text that can be truncated. The [styles](../../portal/summary.css) distinguish current roaming from an earlier report. The tooltip shows the observation time, domain, source, serving PLMN and home operator when available. The visible label for home registration is **Registered**. A gateway LOGIN with no roaming evidence keeps its unknown roaming state.
+
+The [dashboard](../../goipcontrol/dashboard.py) uses the selected [registration domain](../../goipcontrol/network_store.py) and the [line packet status](../../goipcontrol/pdp_status.py). It checks the visible assignment and the current session before it uses PDP evidence. The response includes separate flags for attachment and an active context. It omits PDP addresses. This change requires no migration, additional modem commands or polling.
+
+The [dashboard tests](../../tests_postgres/test_dashboard.py) cover the roaming source and missing packet data. The [gateway registration tests](../../tests_postgres/test_gateway_registration.py) cover CREG, GPRS, PDP and address exclusion. With a dedicated PostgreSQL cluster and `PYTHONPATH=tests_postgres:tests:.`, all 34 selected tests passed.
+
+```sh
+python3 -m unittest -v test_dashboard test_network_observations test_gateway_registration.GatewayRegistrationTests.test_one_check_per_registration_survives_worker_restart_and_new_heartbeat test_gateway_registration.GatewayRegistrationTests.test_pdp_auto_home_once_keep_apn_and_remember_manual_off test_gateway_registration.GatewayRegistrationTests.test_pdp_already_active_is_read_only_and_an_old_ip_cannot_return test_gateway_registration.GatewayRegistrationTests.test_background_read_invalidated_by_logout_and_card_change test_gateway_registration.GatewayRegistrationTests.test_m26_roaming_in_lines_and_network_summary_uses_current_creg test_foundation.PostgresTests.test_runtime_openapi_and_english_portal
+```
+
+`python3 tools/check_dev.py` passed 428 application tests and 60 reference checks. `python3 tools/build_openapi.py --check`, `npm ci`, `npm run build:portal` and `npm run check:portal` passed. `npm run test:ui` passed with the default backend and with `GOIP_TEST_BACKEND=postgres`.
+
+`npm run test:browser` passed in Chromium. The [browser checks](../../tools/test_noc_browser.mjs) covered current and earlier roaming reports, a loss of registration, GPRS with and without PDP, and a separate VoWiFi route. The indicators fit at widths of 320, 1366 and 1920 pixels.
+
+The later field sample showed a gateway LOGOUT, no packet attachment and no CREG result for the current session. It cannot establish the roaming state at the time of the earlier screenshot. A live test during roaming is still necessary.
+
 ## Gateway registration and map evidence
 
 DASH-11 to DASH-15, DASH-20, ROAM-01 to ROAM-04 and LANG-01. The [dashboard](../../goipcontrol/dashboard.py) supplies one line ID, domain status, observation time and source to the [map](../../portal/react/charts.tsx) and [routes](../../portal/react/operations.tsx). The [cell worker](../../goipcontrol/cell_locations.py) selects fresh registration evidence independently of the display filter. The map shows the registration domain used for a cell. Incomplete location data, expired evidence, a network search and an explicit loss have separate results. A VoWiFi registration cannot supply a gateway location.

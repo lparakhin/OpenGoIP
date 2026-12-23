@@ -5,7 +5,7 @@ import type { GeometryCollection, Topology } from 'topojson-specification';
 import land from 'world-atlas/land-110m.json';
 
 import type { CellEstimate, Inspect, Site, Snapshot } from './types';
-import { label, registrationStatus, time } from './types';
+import { label, registrationLabel, registrationStatus, time } from './types';
 
 const smsSeries = [['submitted','Submitted'],['received','Received'],['failed','Failed / unknown']] as const;
 const reportSeries = [['login','GSM login'],['logout','GSM logout'],['reset','SIM reset']] as const;
@@ -233,7 +233,7 @@ export function SiteMap({sites,lines,gateways,wallboard,select,edit,cells,zone,c
           <div className="map-evidence">
             <button type="button" onClick={()=>inspect('lines',row.line_id,'GoIP line')}>{id}</button>
             <small className="map-registration">
-              <strong className={'registration-'+state}>{label(state)}</strong>
+              <strong className={'registration-'+state}>{registrationLabel(state)}</strong>
               {source&&' · '+source}
             </small>
             {row.rat&&<small>{[row.cell_domain,row.rat,row.operator!==operator&&row.operator,row.plmn,row.manual&&row.plmn?'Manual code':'',
