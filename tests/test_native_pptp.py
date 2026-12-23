@@ -49,6 +49,7 @@ class WireTests(unittest.TestCase):
             self.assertEqual(failures.record(peer, 'User', True, now), (False, False))
         self.assertEqual(failures.record(peer, 'User', True, 304), (True, False))
         self.assertTrue(failures.is_blocked(peer, 'User', True, 1203))
+        self.assertEqual(failures.record(peer, 'User', True, 1203), (False, False))
         self.assertFalse(failures.is_blocked(peer, 'Other', True, 1203))
         self.assertFalse(failures.is_blocked('192.0.2.2', 'User', True, 1203))
         self.assertFalse(failures.is_blocked(peer, 'User', True, 1204))

@@ -2,6 +2,15 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Restart the PPTP listener
+
+UI-02, OPS-05, DIST-05 and SEC-04. Schema 104 is unchanged. A supplied journal showed a listener restart followed by five new CHAP failures and a new 900-second block. The [PPP handler](../../goipcontrol/pptp_ppp.py) skips the password check for a blocked attempt. The [listener](../../goipcontrol/pptp_server.py) keeps the original deadline. The [timer test](../../tests/test_native_pptp.py) includes an attempt one second before expiry.
+
+* The [portal](../../portal/app.js) requests confirmation and disables the controls during the restart. The [administrator procedure](../NATIVE_DEPLOYMENT_EN.md#restart-the-pptp-listener) explains the interruption and the separate checks for device reconnection.
+* The [API](../../goipcontrol/pptp_api.py) accepts `POST /api/v1/server/pptp/restart` with explicit confirmation over an HTTPS administrator session. It checks CSRF and the idempotency key. A repeat with the same key returns the saved result, including an uncertain response after a socket timeout. The audit actions are `pptp.restart` and `pptp.restart_unconfirmed`.
+* The [controller](../../deploy/native/opengoip-pptp) checks the enabled setting and systemd state under the management lock. It restarts only `opengoip-pptp.service`, checks that the listener is running and preserves saved accounts and addresses. The [API and controller tests](../../tests_postgres/test_pptp.py) cover permissions, confirmation, duplicate requests, a lost reply, inactive listeners and startup failure.
+* `python3 tools/check_dev.py` passed 423 application tests and 60 reference checks. `python3 -m unittest -v test_pptp test_foundation` passed 35 tests with PostgreSQL 16.2. `python3 tools/build_openapi.py --check` verified 171 paths and 221 operations. `npm ci`, `npm run check:portal` [`npm run test:ui`](../../tools/smoke_english_ui.mjs) on both backends and `npm run test:browser` passed. A separate Chromium test checked the layout at widths of 1440, 390 and 320 pixels. It checked cancellation and a single confirmed POST with a simulated PPTP endpoint. The tests did not restart a live VPN or verify device reconnection.
+
 ## Incoming IMS calls and SIM Bank recovery
 
 SIM-04, SIM-06, SIM-07, INV-01, SEC-04 and UI-02. Schema 104 is unchanged. The field log showed a confirmed contact and an outgoing dial test. It had no entry for the incoming call. The reported call preceded the interruption of the registration.

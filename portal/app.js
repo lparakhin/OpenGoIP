@@ -300,8 +300,9 @@ async function pptpPage(spec,ticket){
     radmin_unavailable:'The RADMIN credential is unavailable.',pending:'Waiting for account synchronization'};
   content.innerHTML=pageHead(spec)+notice()+`
     <section class="panel">
-      <div class="panel-title"><h2>PPTP server</h2><div class="row-actions">
+      <div class="panel-title pptp-controls"><h2>PPTP server</h2><div class="head-actions">
         <button id="pptp-start" type="button" hidden>Start</button>
+        <button id="pptp-restart" type="button" hidden>Restart PPTP</button>
         <button id="pptp-toggle" type="button"></button>
       </div></div>
       <div class="module-row"><span>Listener</span><span id="pptp-listener" role="status"></span></div>
@@ -365,7 +366,7 @@ async function pptpPage(spec,ticket){
     invalid_login:'Invalid PPTP username format.',
     account_inactive:'Access is disabled for this account.',
     accounts_unavailable:'The server could not read the PPTP accounts.',
-    blocked:'Sign-in temporarily blocked after repeated failures.',
+    blocked:'The 15-minute block was active at this time. The server skipped the password check. This attempt did not extend the block.',
     replacement_limited:'Too many session replacements. The existing tunnel stays open.',
   };
   function refusal(event,heading){
@@ -543,12 +544,14 @@ async function pptpPage(spec,ticket){
     const listener=$('#pptp-listener');
     if(listener.dataset.state!==phase){
       listener.dataset.state=phase;
-      listener.innerHTML=badge(phase);
+      listener.innerHTML=phase==='restarting'?badge('starting','Restarting'):badge(phase);
     }
     writeNotice('#pptp-diagnostic',live.startup_error);
     writeText('#pptp-clock',!live.active?'Unavailable':live.ntp_synchronized===true?'Synchronized':
       live.ntp_synchronized===false?'Clock not synchronized · NTP paused':'Clock status unknown · NTP paused');
     $('#pptp-start').hidden=!live.enabled||live.active||phase==='unknown'||busy;
+    $('#pptp-restart').hidden=!live.enabled||!['running','restarting'].includes(phase);
+    $('#pptp-restart').disabled=busy||!live.active||firewallApplying;
     $('#pptp-toggle').textContent=live.enabled?'Disable':'Enable';
     $('#pptp-toggle').disabled=busy||phase==='unknown';
     $('#pptp-firewall-apply').disabled=busy||!live.enabled||!live.active||firewallApplying;
@@ -615,14 +618,20 @@ async function pptpPage(spec,ticket){
       button.disabled=false;
     }
   }
-  async function switchListener(enabled){
+  async function switchListener(action){
+    if(switching||ticket!==requestSerial)return;
     listenerChange++;
     switching=true;
-    live={...live,active:false,listener_state:enabled?'starting':'stopping',startup_error:null};
+    live={...live,active:false,listener_state:action,startup_error:null};
     writeNotice('#pptp-result',null);
     renderLive();
     try{
-      await api('server/pptp',{method:'PATCH',body:JSON.stringify({enabled})});
+      if(action==='restarting'){
+        await api('server/pptp/restart',{method:'POST',body:JSON.stringify({confirm:true})});
+        if(ticket===requestSerial)writeNotice('#pptp-result','PPTP restarted. Check Device accounts as the devices reconnect.');
+      }else{
+        await api('server/pptp',{method:'PATCH',body:JSON.stringify({enabled:action==='starting'})});
+      }
     }catch(error){
       if(ticket===requestSerial)writeNotice('#pptp-result',error.message);
     }
@@ -631,9 +640,14 @@ async function pptpPage(spec,ticket){
   }
   $('#pptp-toggle').onclick=()=>{
     if(live.enabled&&!confirm('Disable PPTP and disconnect its devices?'))return;
-    void switchListener(!live.enabled);
+    void switchListener(live.enabled?'stopping':'starting');
   };
-  $('#pptp-start').onclick=()=>void switchListener(true);
+  $('#pptp-start').onclick=()=>void switchListener('starting');
+  $('#pptp-restart').onclick=()=>{
+    if(!live.enabled||!live.active||live.listener_state!=='running'||switching||firewallApplying)return;
+    if(!confirm('Restart PPTP? This disconnects all gateways and SIM Banks that use PPTP and clears temporary sign-in blocks.'))return;
+    void switchListener('restarting');
+  };
   $('#pptp-firewall-apply').onclick=async ()=>{
     firewallApplying=true;
     renderLive();

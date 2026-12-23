@@ -46,6 +46,10 @@ if __name__ == '__main__':
     restart = paths['/api/v1/slots/{id}/restart']['post']['requestBody']['content']['application/json']['schema']
     if restart['properties']['read_identifiers']['default'] is not False:
         parser.exit(1, 'Keep the reset-only API default for the slot restart.\n')
+    pptp_restart = paths['/api/v1/server/pptp/restart']['post']['requestBody']['content']['application/json']['schema']
+    if (pptp_restart['required'] != ['confirm'] or pptp_restart['properties']['confirm'] != {'const': True}
+            or pptp_restart['additionalProperties']):
+        parser.exit(1, 'Require confirmation for the PPTP restart.\n')
     for path in ('/api/v1/server/pptp', '/api/v1/server/pptp/status'):
         fields = paths[path]['get']['responses']['200']['content']['application/json']['schema']['properties']
         if not {'device_status', 'unmatched_failure', 'observed_at', 'ntp_synchronized'} <= fields.keys():

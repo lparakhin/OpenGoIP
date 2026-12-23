@@ -363,7 +363,7 @@ def desired_state(state, request):
     if not isinstance(request, dict):
         raise RequestError(422, 'Invalid PPTP request.')
     action = request.get('action')
-    if action in ('status', 'apply_firewall') and request.keys() == {'action'}:
+    if action in ('status', 'restart', 'apply_firewall') and request.keys() == {'action'}:
         return state
     result = copy.deepcopy(state)
     if action == 'enable' and request.keys() == {'action', 'enabled'} and type(request['enabled']) is bool:
@@ -416,6 +416,21 @@ def desired_state(state, request):
             revoked.discard(ident)
         return {**result, 'revoked': sorted(revoked)}
     raise RequestError(422, 'Invalid PPTP request.')
+
+
+def restart_listener(state):
+    # Keep this separate from apply(). No account changes and no rollback restart.
+    if not state['enabled'] or unit_status(SERVICE)[0].get('ActiveState') != 'active':
+        raise RequestError(409, 'PPTP must be running before you can restart it.')
+    try:
+        # Allow both TimeoutStopSec (8 s) and TimeoutStartSec (14 s).
+        command('/usr/bin/systemctl', 'restart', SERVICE, timeout=25)
+    except (OSError, subprocess.SubprocessError):
+        raise RequestError(503, 'Could not confirm the PPTP restart. Check the opengoip-pptp service journal.') from None
+    listener, failure = listener_status(state, unit_status(SERVICE)[0])
+    if listener != 'running':
+        raise RequestError(503, failure or 'The PPTP listener did not start.')
+    return {'restarted': True}
 
 
 def apply(state, updated, public):
@@ -507,7 +522,9 @@ def control(public):
             action = request['action']
             if updated['enabled'] and action in ('sync', 'enable'):
                 sample_clock()
-            if action == 'apply_firewall':
+            if action == 'restart':
+                value = restart_listener(state)
+            elif action == 'apply_firewall':
                 value = apply_firewall(state, public)
             elif action == 'sync' and updated == state:
                 value = {'available': True, 'synchronized': True}

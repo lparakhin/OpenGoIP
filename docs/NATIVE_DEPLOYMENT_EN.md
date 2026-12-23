@@ -122,7 +122,7 @@ In **Device VPN → Device accounts**, search by device name, PPTP username, IP 
 
 The notice above the list shows the last refusal that the server could not assign to one account. If no account matched the username, the server denied access. It does not store the submitted unknown username. The source IP alone cannot identify the device. A failure before the client sends a login produces no sign-in record.
 
-The listener keeps the last session and the last refusal in memory and in `/run/opengoip-pptp-status/sessions.json`. A restart clears these records. The first upgrade that adds the cards restarts the listener. Allow time for the devices to reconnect.
+The listener keeps the last session and the last refusal in memory and in `/run/opengoip-pptp-status/sessions.json`. A restart clears these records. The first upgrade that adds **Restart PPTP** restarts the listener. Allow time for the devices to reconnect.
 
 Remote SIM, SMS Server, RADMIN, and Auto-provision check the tunnel address assigned to the device in PostgreSQL. Direct connections use the source address restriction in the applicable section of **Device setup**. Leave the address empty for direct connections from dynamic addresses or NAT. If you have configured a listener's `--allow-network` option, include `10.243.84.0/24` to accept connections through PPTP.
 
@@ -136,11 +136,23 @@ OpenGoIP limits new SYN packets on TCP 1723 to 4 per second per source IPv4 addr
 
 Five failed CHAP responses for the same source IPv4 address and username within five minutes block that pair for 15 minutes. If one address sends 20 distinct unknown usernames within five minutes, the listener blocks attempts for unknown usernames from that address for 15 minutes. It checks these limits after receiving the CHAP username. Other accounts behind the same NAT can continue to connect.
 
+During a block, the server skips the password check. A new attempt changes the time of **Last refused sign-in** and keeps the original end time of the block. The refusal can remain visible after a successful sign-in. Check the current connection status separately. To find the start of the latest block, use `journalctl -u opengoip-pptp.service --utc -g 'PPTP blocked|PPTP listening' -n 30`. A listener restart clears temporary blocks. Five new failures can cause a new block.
+
 A valid login can replace the active session for the same account. The new tunnel keeps the device IPv4 address and waits for cleanup of the previous tunnel. From the fourth replacement attempt within five minutes, OpenGoIP limits replacements for that account to one every 30 seconds. A limited replacement returns MS-CHAPv2 error 649. **Device VPN** and the service journal show the account and both source IPv4 addresses for a frequent replacement warning.
 
 If the listener is enabled and offline, check the startup message in **Device VPN** and select **Start** after you correct the cause. The installer prints the PPTP state and the Remote SIM endpoints when both services are ready. The installation can complete with a PPTP startup error so the portal remains available. Check `journalctl -u opengoip-pptp.service -b --no-pager -n 60` for the daemon and host firewall messages.
 
 On an upgrade from `7b3b87f2`, the native installer replaces its earlier tagged nftables entry. Check for legacy permanent permissions for TCP 1723 and GRE in UFW or firewalld before relying on the PPTP switch to close ingress. Those rules have the same form as administrator rules.
+
+### Restart the PPTP listener
+
+**Warning** — This action disconnects all gateways and SIM Banks that use PPTP. Remote SIM and other services on these tunnels can stop until the devices reconnect.
+
+1. Sign in as an administrator over HTTPS. Open **Platform → Device VPN**.
+2. When **Listener** shows **Running**, select **Restart PPTP** and confirm. To keep the connections open, cancel the request. For a stopped listener, use **Start**.
+3. Wait for **Running**. Check **Device accounts** for each connection. Check Remote SIM and cellular registration separately.
+
+The restart preserves accounts, tunnel addresses and access settings. It cannot correct a wrong password. If the result is uncertain, check the listener status and the service journal before you send another request.
 
 ## Set the time on PPTP devices
 
