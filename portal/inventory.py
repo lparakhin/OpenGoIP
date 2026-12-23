@@ -530,11 +530,13 @@ def device_identity_reports(db, devices):
         'observed_at::text AS hardware_reported_at FROM device_identity_reports WHERE device_id=ANY(?)',
         (devices,),
     )
-    from goipcontrol import gateway_uptime, simtest
+    from goipcontrol import device_status, gateway_uptime, simtest
 
     result = {report.pop('device_id'): report for report in reports}
     for ident, info in gateway_uptime.reports(db, devices).items():
         result.setdefault(ident, {})['uptime'] = info
     for ident, info in simtest.reports(db, devices).items():
         result.setdefault(ident, {})['simtest'] = info
+    for status in device_status.reports(db, devices):
+        result.setdefault(status.pop('device_id'), {})['bank_read'] = status
     return result

@@ -366,6 +366,72 @@ class SimtestTests(PostgresCase):
         self.assertIsNone(self.report(self.gw)['outcome'])
         self.assertFalse(off())
 
+    def test_automatic_bank_status_compares_once_per_batch_without_identifiers(self):
+        async def exercise():
+            identity = self.bank
+            self.config(identity, self.login_data)
+            def due():
+                return gateway_uptime.due(self.settings, [identity[1]])
+            self.assertFalse(due())
+            with Connection(self.settings) as db:
+                db.execute("UPDATE device_simtest SET result='ok',active=false,observed_at=now(),checked_at=now()")
+                for i in (1,2,3):
+                    db.execute("INSERT INTO remote_sim_credentials(device_id,ordinal,role,base_id,wire_id,source_ip,"
+                               "transport,data_format,generation,nonce,ciphertext,last_seen) "
+                               "VALUES(?,?,1,1,?,'','tcp','',?,?,?,now())",
+                               (identity[0],i,100+i,'native'+str(i),bytes(12),b'fixture'))
+                    db.execute("INSERT INTO simbank_native_slots(slot_id,generation,peer_ip,connection_id,presence,power,imsi) "
+                               "SELECT id,?,'192.0.2.1','connection','present','on',? FROM slots WHERE device_id=? AND ordinal=?",
+                               ('native'+str(i),'001010000000001',identity[0],i))
+            self.assertTrue(due())
+            broker = NativeBroker()
+            listener = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'), broker)
+            slots = ''.join(f'<l{i}_ol>SIM {i}</l{i}_ol><l{i}_ol>{i%2}</l{i}_ol><s{i}_p>1</s{i}_p>'
+                            f'<s{i}_gsm>Y</s{i}_gsm><s{i}_status>RUNNING</s{i}_status>'
+                            f'<s{i}_imsi>00101000000000{i}</s{i}_imsi>' for i in range(1,33))
+            payload = ('<status>' + slots + '</status>').encode()
+            async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
+                peer = asyncio.create_task(self.device_exchange(server.sockets[0].getsockname(),
+                                                               response(payload), wire_id=b'smb-fixture'))
+                async with broker.waiting:
+                    await broker.waiting.wait_for(lambda: identity[0] in broker.idle)
+                await gateway_uptime.poll(self.settings, self.wrapping, broker, identity)
+                head, body = await peer
+                self.assertTrue(head.startswith(b'POST /default/en_US/sim_status.xml HTTP/1.1'))
+                self.assertEqual(body,b'type=')
+                answer = self.portal.get('/api/v1/devices/' + identity[0])
+                self.assertNotIn('00101000000000', answer.text)
+                row = answer.json()['bank_read']
+                self.assertEqual(row['result'], 'ok')
+                data = row['snapshot']['slots']
+                self.assertEqual(len(data),32)
+                self.assertEqual(data[0]['wire_id'],101)
+                self.assertTrue(data[0]['identity'])
+                self.assertEqual(data[0]['differences'],[])
+                self.assertEqual(data[1]['differences'],['present'])
+                self.assertEqual(data[2]['differences'],['identity'])
+                self.assertEqual(data[2]['matches'],{'imsi':False,'iccid':None})
+                self.assertIsNone(data[31]['api_at'])
+                self.assertEqual(data[31]['differences'],[])
+                await broker.close()
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_credentials SET radmin_connection_id='new' WHERE generation=?", (identity[1],))
+                db.execute("UPDATE simbank_native_slots SET presence=presence,observed_at=now()")
+                self.assertFalse(due())
+                db.execute("UPDATE simbank_native_slots SET power='unknown'")
+                self.assertFalse(due())
+                db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '31 seconds',"
+                           "changed_at=now()-interval '5 seconds'")
+                self.assertEqual(len(due()),1)
+                check = gateway_uptime.claim(self.settings,identity)
+                self.assertIsNotNone(check)
+                self.assertFalse(due())
+                gateway_uptime.finish(self.settings,check,'unavailable')
+                self.assertFalse(due())
+                self.config(identity,{'enabled':False})
+                self.assertNotIn('bank_read', self.portal.get('/api/v1/devices/' + identity[0]).json())
+        asyncio.run(asyncio.wait_for(exercise(), 15))
+
     def test_native_gateway_and_bank(self):
         async def exercise(identity):
             self.config(identity, dict(self.login_data, automatic=True))

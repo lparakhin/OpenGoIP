@@ -45,6 +45,7 @@ const nativeEvents:Record<string,string>={
   card_reset_relay:'Card reset forwarded to SIM Bank', bank_reset_response_relay:'SIM Bank reset response forwarded',
   bank_identity_refresh:'SIM Bank is reporting its card identifiers again',
   card_response_relay:'First card response forwarded', softsim_data:'SoftSIM sent a SIM identifier',
+  gateway_sim_reconnected:'GoIP Remote SIM reconnected',
   gateway_sim_disconnected:'GoIP Remote SIM connection closed', gateway_sim_frame_rejected:'GoIP Remote SIM frame rejected',
   gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',
   bank_slot_response_timeout:'Selected SIM Bank slot stopped responding',

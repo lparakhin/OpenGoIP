@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from portal.resources import APIError, audit
 
-from . import device_identity, gateway_registration as registration, simtest
+from . import device_identity, device_status, gateway_gsm, gateway_registration as registration, simtest
 from .database import Connection
 
 
@@ -47,10 +47,28 @@ def aad(generation):
     return b'gateway-uptime/' + generation.encode('ascii')
 
 
+CAUSES = ('scheduled', 'network', 'service', 'remote', 'unknown')
+
+
+def save_cause(db, generation, body):
+    row = db.execute('SELECT history FROM gateway_uptime WHERE generation=? FOR UPDATE', (generation,)).fetchone()
+    event = next((e for e in row['history'] if e['boot_at'] == body['boot_at']), None) if row else None
+    if not event:
+        raise APIError(409, 'Boot record no longer available. Refresh gateway history.')
+    if body['cause'] == 'unknown':
+        event.pop('log_cause', None)
+    else:
+        event['log_cause'] = body['cause']
+    db.execute('UPDATE gateway_uptime SET history=?::jsonb WHERE generation=?', (json.dumps(row['history']), generation))
+
+
 def configure(db, settings, user, ident, body, idem):
     registration.device(db, user, ident)
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
+    evidence = body.keys() == {'boot_at', 'cause'}
+    if evidence and (not isinstance(body['boot_at'], str) or body['cause'] not in CAUSES):
+        raise APIError(422, 'Select a boot record and a supported log signature.')
     enabled = body.get('enabled')
     replace = 'username' in body or 'password' in body
     fields = {'enabled'}
@@ -60,7 +78,7 @@ def configure(db, settings, user, ident, body, idem):
         if type(body['simtest_automatic']) is not bool:
             raise APIError(422, 'Select whether to activate SIMTEST automatically.')
         fields.add('simtest_automatic')
-    if type(enabled) is not bool or body.keys() != fields or (enabled and len(fields) == 1):
+    if not evidence and (type(enabled) is not bool or body.keys() != fields or (enabled and len(fields) == 1)):
         raise APIError(422, 'Select uptime monitoring and supply the gateway web login to enable it.')
     key = registration.wrapping_key(settings)
     if replace:
@@ -90,7 +108,10 @@ def configure(db, settings, user, ident, body, idem):
         if enabled and not (entry['supported'] and device['enabled'] and settings.server_ipv4 and settings.secure_cookie):
             raise APIError(409, 'Check the GoIP-1 firmware, device identity and native HTTPS remote web settings.')
         generation = entry['generation']
-        if replace:
+        if evidence:
+            save_cause(db, generation, body)
+            audit(db, live, 'gateway.uptime.evidence', ident, body['boot_at'] + ' ' + body['cause'])
+        elif replace:
             nonce = os.urandom(12)
             ciphertext = AESGCM(key).encrypt(nonce, f'{name}:{password}'.encode('ascii'), aad(generation))
             db.execute(
@@ -145,6 +166,12 @@ def observe(db, generation, at, seconds):
     )
 
 
+IDLE_DEVICE = (
+    "NOT EXISTS (SELECT 1 FROM remote_lab_leases l WHERE l.radmin_generation={generation} "
+    "AND l.state IN ('issued','ready','active') AND l.expires_at>clock_timestamp() "
+    "AND l.last_activity+l.idle_seconds*interval '1 second'>clock_timestamp()) "
+)
+IDLE = IDLE_DEVICE.format(generation='u.generation')
 DUE = (
     "u.ciphertext IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable') "
     "AND (u.checked_at IS NULL OR u.checked_at<clock_timestamp()-?*interval '1 second')"
@@ -154,29 +181,38 @@ DUE = (
 def due(settings, generations):
     with Connection(settings) as db:
         return db.execute(
-            "SELECT c.device_id,u.generation FROM gateway_uptime u JOIN gateway_credentials c USING(generation) "
-            f"WHERE u.generation=ANY(?) AND {DUE} ORDER BY u.checked_at NULLS FIRST",
-            (generations, POLL_SECONDS),
+            "SELECT a.device_id,u.generation FROM gateway_uptime u JOIN gateway_credentials a USING(generation) "
+            f"WHERE u.generation=ANY(?) AND ({DUE} OR {gateway_gsm.DUE}) "
+            f"UNION SELECT d.id,d.generation {device_status.BANK_SOURCE} AND d.generation=ANY(?)",
+            (generations, POLL_SECONDS, generations),
         ).fetchall()
 
 
 def claim(settings, identity):
-    # A status GET uses one idle registration. Leave active and pending browser leases alone.
+    # A status read uses one idle registration. Leave active and pending browser leases alone.
     with Connection(settings) as db:
+        bank = device_status.claim(db, identity, IDLE_DEVICE.format(generation='d.generation'))
+        if bank:
+            return bank
+        gsm = gateway_gsm.claim(db, identity, f'{SUPPORTED} AND {IDLE}')
+        if gsm:
+            return gsm
         return db.execute(
             "UPDATE gateway_uptime u SET checked_at=clock_timestamp() "
             "FROM gateway_credentials c JOIN devices d ON d.id=c.device_id "
             "WHERE d.id=? AND c.generation=? AND c.protocol='radmin' AND c.generation=u.generation "
             f"AND c.radmin_connection_id IS NOT NULL AND d.enabled=1 AND {SUPPORTED} AND {DUE} "
-            "AND NOT EXISTS (SELECT 1 FROM remote_lab_leases l WHERE l.radmin_generation=u.generation "
-            "AND l.state IN ('issued','ready','active') AND l.expires_at>clock_timestamp() "
-            "AND l.last_activity+l.idle_seconds*interval '1 second'>clock_timestamp()) "
+            f"AND {IDLE} "
             "RETURNING u.generation,u.nonce,u.ciphertext,u.checked_at,d.firmware,d.serial",
             (*identity, POLL_SECONDS),
         ).fetchone()
 
 
 def finish(settings, check, status, seconds=None):
+    if check.get('kind') == 'simbank':
+        return device_status.finish(settings, check, status, seconds)
+    if check.get('gsm'):
+        return gateway_gsm.finish(settings, check, status, seconds)
     with Connection(settings) as db, db.write_transaction():
         saved = db.execute(
             'UPDATE gateway_uptime SET result=? WHERE generation=? AND nonce=? AND checked_at=?',
@@ -218,20 +254,28 @@ async def poll(settings, key, broker, identity):
         check = await asyncio.to_thread(claim, settings, identity)
         if not check or broker.idle.get(ident) is not entry:
             return
+        bank = check.get('kind') == 'simbank'
         try:
-            login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], aad(generation))
+            context = simtest.aad(check) if bank else aad(generation)
+            login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], context)
         except InvalidTag:
             await asyncio.to_thread(finish, settings, check, 'credential_error')
             return
+        target, read = device_identity.STATUS_HTML, measurement
+        if bank:
+            target, read = device_status.BANK_TARGET, device_status.measurement
+        elif check.get('gsm'):
+            target, read = gateway_gsm.TARGET, gateway_gsm.measurement
         _, stream, host = broker.idle.pop(ident)
         broker.active.add(stream)
         try:
             async with asyncio.timeout(5):
                 status, _, payload = await remote_http.exchange(
-                    stream, Endpoint(host, b'Basic ' + b64encode(login)), 'GET', device_identity.STATUS_HTML,
-                    b'', '', remote_http.DeviceCookies(),
+                    stream, Endpoint(host, b'Basic ' + b64encode(login)), 'POST' if bank else 'GET', target,
+                    b'type=' if bank else b'', 'application/x-www-form-urlencoded' if bank else '',
+                    remote_http.DeviceCookies(),
                 )
-            result = measurement(check, status, payload)
+            result = read(check, status, payload)
         except (OSError, ValueError, h11.ProtocolError):
             result = ('unavailable', None)
         finally:
@@ -252,7 +296,7 @@ async def run(settings, key, broker):
         await asyncio.sleep(5)
 
 
-def reports(db, device_ids):
+def reports(db, device_ids, *, diagnostics=True):
     rows = db.execute(
         f"SELECT d.id,({SUPPORTED}) AS supported,u.ciphertext IS NOT NULL AS enabled,"
         "u.checked_at::text AS checked_at,u.result,u.observed_at::text AS observed_at,u.uptime_seconds AS seconds,"
@@ -262,4 +306,31 @@ def reports(db, device_ids):
         "FROM devices d JOIN gateway_credentials c ON d.id=c.device_id AND c.protocol='radmin' "
         "LEFT JOIN gateway_uptime u USING(generation) WHERE d.kind='gateway' AND d.id=ANY(?)", (device_ids,),
     )
-    return {entry.pop('id'): entry for entry in rows}
+    result = {entry.pop('id'): entry for entry in rows}
+    if not diagnostics or not result:
+        return result
+    for report in result.values():
+        report.update(activity=[], gsm_read=None)
+    for row in db.execute(
+        "SELECT l.device_id,r.checked_at::text AS checked_at,r.snapshot,CASE WHEN r.result='pending' "
+        "AND r.checked_at<clock_timestamp()-interval '30 seconds' THEN 'interrupted' ELSE r.result END AS result "
+        "FROM gateway_gsm_reads r JOIN gateway_uptime u ON u.generation=r.generation AND r.login_nonce=u.nonce "
+        "JOIN lines l ON l.id=r.line_id WHERE l.device_id=ANY(?)", (list(result),)
+    ):
+        result[row.pop('device_id')]['gsm_read'] = row
+    # Keep modem jobs and Remote SIM transport events independent of boot inference.
+    for event in db.execute(
+        "SELECT d.id,e.at::text AS at,e.kind,e.ordinal,e.count FROM devices d JOIN LATERAL ("
+        "(SELECT last_at AS at,reason AS kind,endpoint AS ordinal,count FROM device_connections "
+        "WHERE device_id=d.id AND service='sim' AND reason IN "
+        "('gateway_sim_reconnected','gateway_sim_disconnected','gateway_sim_idle_timeout') "
+        "ORDER BY last_at DESC,id DESC LIMIT 8) UNION ALL "
+        "(SELECT COALESCE(r.acknowledged_at,r.requested_at) AS at,"
+        "CASE WHEN j.status='succeeded' THEN 'modem_cycle' ELSE 'modem_ack' END AS kind,l.ordinal,1 "
+        "FROM lines l JOIN jobs j ON j.target_id=l.id AND j.kind='line.restart' "
+        "JOIN line_restarts r ON r.job_id=j.id WHERE l.device_id=d.id "
+        "AND (r.acknowledged_at IS NOT NULL OR j.status='succeeded') ORDER BY at DESC LIMIT 8) "
+        "ORDER BY at DESC LIMIT 8) e ON true WHERE d.id=ANY(?) ORDER BY e.at DESC", (list(result),)
+    ):
+        result[event.pop('id')]['activity'].append(event)
+    return result

@@ -118,6 +118,25 @@ try {
   const window = dom.window, document = window.document;
   assert.equal(document.documentElement.lang, 'en');
   await waitFor(() => !document.querySelector('#login').hidden, 'login');
+  const compareBank=window.statusComparison({slots:[
+    {ordinal:1,wire_id:101,identity:true,matches:{imsi:true,iccid:null},differences:[],xml:{power:true,present:true,gsm:true},api:{power:true,present:true}},
+    {ordinal:2,wire_id:102,identity:false,matches:{imsi:false,iccid:true},differences:['identity'],xml:{power:true,present:true},api:{power:true,present:true}},
+    {ordinal:3,wire_id:103,identity:null,differences:[],xml:{power:false},api:{}},
+  ]});
+  assert.match(compareBank,/3 slots · 2 comparable · 1 with differences/);
+  assert.match(compareBank,/2 · 102/);
+  const comparison=document.createElement('div');
+  comparison.innerHTML=compareBank;
+  assert.deepEqual([...comparison.querySelectorAll('tbody tr')].map(row=>
+    [row.cells[3].textContent,row.cells[4].textContent]),[['Match','—'],['Different','Match'],['—','—']]);
+  const classify = window.classifyGatewayLog;
+  assert.equal(classify('ata: It is time to reboot!').cause, 'scheduled');
+  assert.equal(classify('svcd: no packet receive, rebooting...').cause, 'network');
+  assert.equal(classify('cli 1 machine reboot').cause, 'remote');
+  assert.equal(classify('FATAL: proc app go into non-recoverable state!!! reboot...').cause, 'service');
+  assert.equal(classify('GSM1 reboot!').cause, undefined);
+  assert.equal(classify('LOGOUT watchdog Rebooting...').cause, undefined);
+  assert.equal(classify('It is time to reboot!\ncli 1 machine reboot').cause, undefined);
   const form = document.querySelector('#login-form');
   form.elements.username.value = fixture.username;
   form.elements.password.value = 'wrong-password';

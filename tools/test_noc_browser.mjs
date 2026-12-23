@@ -1505,6 +1505,10 @@ try {
   await page.route('**/api/v1/devices/uptimefixture/uptime',route=>{
     const data=route.request().postDataJSON();
     monitorWrites.push(data);
+    if(data.boot_at){
+      sampleGateway.uptime.history[0].log_cause=data.cause;
+      return route.fulfill({json:{ok:true}});
+    }
     sampleGateway.uptime.enabled=true;
     if(data.simtest_automatic||sampleGateway.simtest.enabled){
       Object.assign(sampleGateway.simtest,{enabled:true,uses_uptime:true,automatic:data.simtest_automatic,
@@ -1585,6 +1589,30 @@ try {
   await saveMonitoring.click();
   await uptimePanel.waitFor({state:'hidden'});
   assert.deepEqual(monitorWrites[3],{enabled:true,username:'new-user',password:'replacement-login',simtest_automatic:false});
+  sampleGateway.uptime.gsm_read={checked_at:'2026-12-20T17:49:01Z',result:'ok',snapshot:{
+    xml:{registered:true,operator:'MTS-RUS',rssi:16,cell:21242,lac:435},
+    api:{registered:true,operator:'MTS',rssi:15,cell:21242,lac:435},api_at:'2026-12-20T17:48:58Z',
+    differences:['rssi'],identity:true,matches:{imsi:true,iccid:null}}};
+  sampleGateway.uptime.activity=[{kind:'gateway_sim_reconnected',ordinal:1,count:2,at:'2026-12-20T17:49:01Z'}];
+  await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
+  await uptimeRow.getByRole('button',{name:'Open',exact:true}).click();
+  await uptimePanel.getByText('Remote SIM reconnected',{exact:true}).waitFor();
+  const statusComparison=page.locator('.device-status');
+  await statusComparison.getByText('GSM XML vs SMS Server API',{exact:true}).waitFor();
+  assert.equal(await statusComparison.getByText('Different',{exact:true}).count(),1);
+  assert.equal(await statusComparison.getByRole('button').count(),0);
+  await statusComparison.scrollIntoViewIfNeeded();
+  await capture('gateway-xml');
+  await uptimePanel.getByText('Check a device log for a reboot cause').click();
+  const evidence=uptimePanel.locator('#boot-evidence');
+  await evidence.getByRole('combobox').selectOption({index:1});
+  await evidence.getByRole('textbox').fill('GSM1 reboot!');
+  const saveCause=evidence.getByRole('button',{name:'Save probable cause'});
+  assert.equal(await saveCause.isDisabled(),true);
+  await evidence.getByRole('textbox').fill('Local log text · It is time to reboot!');
+  await saveCause.click();
+  await uptimePanel.waitFor({state:'hidden'});
+  assert.deepEqual(monitorWrites[4],{boot_at:'2026-12-20T17:44:18Z',cause:'scheduled'});
   await page.unroute(uptimeList);
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   await gatewayRow.getByRole('button',{name:'Restart',exact:true}).click();

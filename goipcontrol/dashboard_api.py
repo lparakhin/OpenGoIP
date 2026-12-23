@@ -279,9 +279,14 @@ def write(db,user,route,method,body,idem):
             if plmn is not None and (not isinstance(plmn, str) or not re.fullmatch(r'(?!000)[0-9]{5,6}', plmn)):
                 raise APIError(422,'Enter a three-digit MCC and a two- or three-digit MNC')
             report = dashboard.binding_reports(db, [ident]).get(ident)
+            if report:
+                dashboard.gateway_gsm.supplement(db, {ident: report})
             if (not report or report['line_gsm_state']!='registered' or report['line_operator']!=operator
                     or dashboard.cell_locations.code(operator)):
                 raise APIError(409,'The serving operator changed. Refresh the dashboard.')
+            if dashboard.cell_locations.mts(operator):
+                db.execute("DELETE FROM cell_operator_codes WHERE line_id=? AND plmn='25001' "
+                           "AND upper(trim(operator)) IN ('MTS','MTS-RUS')", (ident,))
             if plmn:
                 db.execute('INSERT INTO cell_operator_codes(line_id,operator,plmn) VALUES(?,?,?) '
                            'ON CONFLICT(line_id,operator) DO UPDATE SET plmn=EXCLUDED.plmn', (ident,operator,plmn))

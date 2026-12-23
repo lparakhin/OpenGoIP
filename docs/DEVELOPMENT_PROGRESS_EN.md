@@ -1,5 +1,11 @@
 # Development progress
 
+## Automatic RADMIN status comparisons and reboot evidence
+
+DASH-11 to DASH-15, ROAM-01 to ROAM-04, INV-01, REM-01, FUNC-06, SEC-04, SEC-07, UI-02 and LANG-01. [Schema 100](../goipcontrol/migrations/100_gateway_diagnostics.sql) separates the lifetime of a cell lookup from the lifetime of radio evidence. The [gateway](../goipcontrol/gateway_gsm.py) and [bank](../goipcontrol/device_status.py) compare a fixed XML status response with the native observations available at dispatch. The [device dialog](../portal/app.js) shows UTC timestamps and individual IMSI and ICCID comparison results. It separates Linux boots from modem and Remote SIM activity.
+
+`python3 tools/check_dev.py` passed 415 offline tests and 60 reference checks. `npm run test:ui`, `npm run test:browser`, `npm run check:portal` and `python3 tools/build_openapi.py --check` passed. The PostgreSQL run passed 151 tests. The restore check and five focused Remote SIM cases also passed. See [Stage 15](stage_reports/15_RESULT_EN.md#automatic-radmin-status-comparisons-and-reboot-evidence) for the PostgreSQL checks and the [operating procedure](NATIVE_DEPLOYMENT_EN.md#compare-xml-with-native-reports) for monitoring requirements. Device responses were simulated. Live hardware and the cause of the reported restarts remain unverified.
+
 ## Gateway registration and recovery
 
 DASH-11 to DASH-15, DASH-20, ROAM-01 to ROAM-04, ALERT-01 to ALERT-03, TG-01, FWD-01 and LANG-01. The [map](../portal/react/charts.tsx) and [routes](../portal/react/operations.tsx) share the same line state. The [voice projection](../goipcontrol/network_store.py) excludes earlier registration intervals. The [monitor](../goipcontrol/telegram_monitor.py) requires confirmation after a single LOGIN without an operator. This change uses schema 99.

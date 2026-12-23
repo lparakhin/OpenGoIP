@@ -12,7 +12,7 @@ from goipcore.sim_identity import home_plmn, reference, single
 from portal.permissions import visibility
 from portal.resources import APIError
 
-from . import balance, cell_locations, gateway_uptime, network_store
+from . import balance, cell_locations, gateway_gsm, gateway_uptime, network_store
 from .gateway_sim import binding_reports
 from .simbank_observations import matches_card
 
@@ -50,7 +50,7 @@ REMOTE_SIM_ISSUES = {
 REPORT_KINDS = {'module_login': 'login', 'module_logout': 'logout',
                 'card_reset_relay': 'reset', 'card_reset_repeat_relay': 'reset'}
 NATIVE_LINE_EVENTS = (*REPORT_KINDS, 'softsim_data',
-                      'gateway_sim_disconnected', 'gateway_sim_idle_timeout', 'gateway_sim_frame_rejected',
+                      'gateway_sim_reconnected', 'gateway_sim_disconnected', 'gateway_sim_idle_timeout', 'gateway_sim_frame_rejected',
                       'tcp_transport_timeout', 'tcp_peer_reset')
 BANK_SLOT_EVENTS = ('bank_slot_response_timeout', 'bank_slot_disconnected', 'bank_slot_frame_rejected',
                     'bank_identity_refresh', 'bank_reset_response_relay', 'card_response_relay',
@@ -77,8 +77,9 @@ def event_marker(db, user, query):
     result = db.execute(
         'SELECT GREATEST((SELECT MAX(received_at) FROM network_observations WHERE line_id=ANY(?) '
         'AND (sim_id IS NULL OR sim_id=ANY(?))), '
-        '(SELECT MAX(observed_at) FROM gateway_sim_observations WHERE line_id=ANY(?))) AS stamp',
-        (lines,sims,lines)).fetchone()
+        '(SELECT MAX(observed_at) FROM gateway_sim_observations WHERE line_id=ANY(?)), '
+        "(SELECT MAX(checked_at) FROM gateway_gsm_reads WHERE result='ok' AND line_id=ANY(?))) AS stamp",
+        (lines,sims,lines,lines)).fetchone()
     return result['stamp']
 
 
@@ -240,7 +241,8 @@ def inventory(db, user, filters, domain, now):
     lines, available = [], []
     ordered_ids = [line['id'] for line in scope_records(db, user, 'lines') if line['device_id'] in gateways]
     contexts = network_store.line_contexts(db,ordered_ids)
-    reports = binding_reports(db, ordered_ids)
+    reports = binding_reports(db, ordered_ids, location=True)
+    gateway_gsm.supplement(db, reports)
     # A disconnected bank cannot identify a live card, but the operator
     # still needs the path and incidents for the assigned slot.
     missing = [r['sim_id'] for r in reports.values() if r['binding_id'] in visible_bindings
@@ -308,7 +310,7 @@ def transport(db, gateways, lines, now):
     observed = {}
     for row in evidence:
         observed.setdefault(row['device_id'], {})[row['kind']] = row
-    uptime = gateway_uptime.reports(db, list(gateways))
+    uptime = gateway_uptime.reports(db, list(gateways), diagnostics=False)
     cards = []
     for ident, gateway in gateways.items():
         measurement = uptime.get(ident, {})

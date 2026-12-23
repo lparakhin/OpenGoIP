@@ -425,7 +425,12 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .integration-options input { width: auto; margin: 0; }
 #integration-connection-form label small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 #modal:has(.gateway-uptime){width:min(840px,96vw)}
-.simtest-panel,.gateway-uptime{padding:16px;margin-block:16px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+.device-status{font-size:13px;overflow-wrap:anywhere}
+.device-status .table-wrap{max-height:300px;margin-top:12px}
+.device-status table{font-size:12px;min-width:0}
+.device-status th,.device-status td{padding:7px 5px;border-color:var(--line)}
+.device-status th{background:var(--bg);color:var(--muted)}
+.device-status,.simtest-panel,.gateway-uptime{padding:16px;margin-block:16px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
 .uptime-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .uptime-heading .badge{white-space:normal;line-height:1.5}
 .uptime-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:14px;margin-top:16px}
@@ -435,7 +440,7 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .gateway-uptime .table-wrap{max-height:215px}
 .gateway-uptime table{font-size:12px}
 .gateway-uptime th{background:transparent;color:var(--muted);font-size:11px}
-.gateway-uptime tbody tr:hover{background:var(--bg)}
+.device-status tbody tr:hover,.gateway-uptime tbody tr:hover{background:var(--bg)}
 .gateway-uptime th,.gateway-uptime td{border-color:var(--line)}
 .simtest-panel label,.gateway-uptime label{margin:0}
 .simtest-panel .error:empty,.gateway-uptime .error:empty{display:none}

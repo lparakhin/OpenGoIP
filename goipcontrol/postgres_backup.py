@@ -128,6 +128,8 @@ def empty_database(db):
 
 
 def pause_restored_access(db, version):
+    if version >= 100:
+        db.execute('DELETE FROM gateway_gsm_reads')
     if version >= 90:
         db.execute('DELETE FROM device_simtest')
     if version >= 80:

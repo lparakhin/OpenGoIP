@@ -950,6 +950,107 @@
                                 },
                                 "required": []
                               },
+                              "bank_read": {
+                                "type": "object",
+                                "properties": {
+                                  "checked_at": {
+                                    "type": "string",
+                                    "maxLength": 256,
+                                    "description": "",
+                                    "format": "date-time"
+                                  },
+                                  "changed": {
+                                    "type": "boolean"
+                                  },
+                                  "result": {
+                                    "enum": [
+                                      "pending",
+                                      "ok",
+                                      "invalid",
+                                      "denied",
+                                      "unavailable",
+                                      "credential_error",
+                                      "interrupted"
+                                    ]
+                                  },
+                                  "snapshot": {
+                                    "oneOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "slots": {
+                                            "type": "array",
+                                            "maxItems": 32,
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "xml": {
+                                                  "$ref": "#/components/schemas/DeviceRadioValues"
+                                                },
+                                                "api": {
+                                                  "$ref": "#/components/schemas/DeviceRadioValues"
+                                                },
+                                                "api_at": {
+                                                  "type": [
+                                                    "string",
+                                                    "null"
+                                                  ],
+                                                  "format": "date-time"
+                                                },
+                                                "identity": {
+                                                  "type": [
+                                                    "boolean",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "matches": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "imsi": {
+                                                      "type": [
+                                                        "boolean",
+                                                        "null"
+                                                      ]
+                                                    },
+                                                    "iccid": {
+                                                      "type": [
+                                                        "boolean",
+                                                        "null"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "required": []
+                                                },
+                                                "differences": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "ordinal": {
+                                                  "type": "integer"
+                                                },
+                                                "wire_id": {
+                                                  "type": [
+                                                    "integer",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": []
+                                            }
+                                          }
+                                        },
+                                        "required": []
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": []
+                              },
                               "uptime": {
                                 "type": "object",
                                 "properties": {
@@ -1041,10 +1142,138 @@
                                             "drop",
                                             "gap"
                                           ]
+                                        },
+                                        "log_cause": {
+                                          "enum": [
+                                            "scheduled",
+                                            "network",
+                                            "service",
+                                            "remote"
+                                          ]
                                         }
                                       },
                                       "required": []
                                     }
+                                  },
+                                  "activity": {
+                                    "type": "array",
+                                    "maxItems": 8,
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "at": {
+                                          "type": "string",
+                                          "maxLength": 256,
+                                          "description": "",
+                                          "format": "date-time"
+                                        },
+                                        "ordinal": {
+                                          "type": "integer"
+                                        },
+                                        "count": {
+                                          "type": "integer"
+                                        },
+                                        "kind": {
+                                          "enum": [
+                                            "modem_cycle",
+                                            "modem_ack",
+                                            "gateway_sim_reconnected",
+                                            "gateway_sim_disconnected",
+                                            "gateway_sim_idle_timeout"
+                                          ]
+                                        }
+                                      },
+                                      "required": []
+                                    }
+                                  },
+                                  "gsm_read": {
+                                    "oneOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "checked_at": {
+                                            "type": "string",
+                                            "maxLength": 256,
+                                            "description": "",
+                                            "format": "date-time"
+                                          },
+                                          "result": {
+                                            "enum": [
+                                              "pending",
+                                              "ok",
+                                              "invalid",
+                                              "unavailable",
+                                              "denied",
+                                              "credential_error",
+                                              "identity_changed",
+                                              "unverified",
+                                              "conflict",
+                                              "interrupted"
+                                            ]
+                                          },
+                                          "snapshot": {
+                                            "oneOf": [
+                                              {
+                                                "type": "null"
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "xml": {
+                                                    "$ref": "#/components/schemas/DeviceRadioValues"
+                                                  },
+                                                  "api": {
+                                                    "$ref": "#/components/schemas/DeviceRadioValues"
+                                                  },
+                                                  "api_at": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ],
+                                                    "format": "date-time"
+                                                  },
+                                                  "identity": {
+                                                    "type": [
+                                                      "boolean",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "matches": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "imsi": {
+                                                        "type": [
+                                                          "boolean",
+                                                          "null"
+                                                        ]
+                                                      },
+                                                      "iccid": {
+                                                        "type": [
+                                                          "boolean",
+                                                          "null"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": []
+                                                  },
+                                                  "differences": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string"
+                                                    }
+                                                  }
+                                                },
+                                                "required": []
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": []
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": []
@@ -1546,6 +1775,107 @@
                       },
                       "required": []
                     },
+                    "bank_read": {
+                      "type": "object",
+                      "properties": {
+                        "checked_at": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "",
+                          "format": "date-time"
+                        },
+                        "changed": {
+                          "type": "boolean"
+                        },
+                        "result": {
+                          "enum": [
+                            "pending",
+                            "ok",
+                            "invalid",
+                            "denied",
+                            "unavailable",
+                            "credential_error",
+                            "interrupted"
+                          ]
+                        },
+                        "snapshot": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "slots": {
+                                  "type": "array",
+                                  "maxItems": 32,
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "xml": {
+                                        "$ref": "#/components/schemas/DeviceRadioValues"
+                                      },
+                                      "api": {
+                                        "$ref": "#/components/schemas/DeviceRadioValues"
+                                      },
+                                      "api_at": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "format": "date-time"
+                                      },
+                                      "identity": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "matches": {
+                                        "type": "object",
+                                        "properties": {
+                                          "imsi": {
+                                            "type": [
+                                              "boolean",
+                                              "null"
+                                            ]
+                                          },
+                                          "iccid": {
+                                            "type": [
+                                              "boolean",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": []
+                                      },
+                                      "differences": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "ordinal": {
+                                        "type": "integer"
+                                      },
+                                      "wire_id": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": []
+                                  }
+                                }
+                              },
+                              "required": []
+                            }
+                          ]
+                        }
+                      },
+                      "required": []
+                    },
                     "uptime": {
                       "type": "object",
                       "properties": {
@@ -1637,10 +1967,138 @@
                                   "drop",
                                   "gap"
                                 ]
+                              },
+                              "log_cause": {
+                                "enum": [
+                                  "scheduled",
+                                  "network",
+                                  "service",
+                                  "remote"
+                                ]
                               }
                             },
                             "required": []
                           }
+                        },
+                        "activity": {
+                          "type": "array",
+                          "maxItems": 8,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": "",
+                                "format": "date-time"
+                              },
+                              "ordinal": {
+                                "type": "integer"
+                              },
+                              "count": {
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "modem_cycle",
+                                  "modem_ack",
+                                  "gateway_sim_reconnected",
+                                  "gateway_sim_disconnected",
+                                  "gateway_sim_idle_timeout"
+                                ]
+                              }
+                            },
+                            "required": []
+                          }
+                        },
+                        "gsm_read": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "checked_at": {
+                                  "type": "string",
+                                  "maxLength": 256,
+                                  "description": "",
+                                  "format": "date-time"
+                                },
+                                "result": {
+                                  "enum": [
+                                    "pending",
+                                    "ok",
+                                    "invalid",
+                                    "unavailable",
+                                    "denied",
+                                    "credential_error",
+                                    "identity_changed",
+                                    "unverified",
+                                    "conflict",
+                                    "interrupted"
+                                  ]
+                                },
+                                "snapshot": {
+                                  "oneOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "xml": {
+                                          "$ref": "#/components/schemas/DeviceRadioValues"
+                                        },
+                                        "api": {
+                                          "$ref": "#/components/schemas/DeviceRadioValues"
+                                        },
+                                        "api_at": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ],
+                                          "format": "date-time"
+                                        },
+                                        "identity": {
+                                          "type": [
+                                            "boolean",
+                                            "null"
+                                          ]
+                                        },
+                                        "matches": {
+                                          "type": "object",
+                                          "properties": {
+                                            "imsi": {
+                                              "type": [
+                                                "boolean",
+                                                "null"
+                                              ]
+                                            },
+                                            "iccid": {
+                                              "type": [
+                                                "boolean",
+                                                "null"
+                                              ]
+                                            }
+                                          },
+                                          "required": []
+                                        },
+                                        "differences": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": []
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": []
+                            }
+                          ]
                         }
                       },
                       "required": []
@@ -35710,8 +36168,8 @@
     },
     "/api/v1/devices/{id}/uptime": {
       "post": {
-        "summary": "Configure gateway uptime and SIMTEST checks",
-        "description": "HTTPS administrators only. Supply both login fields or use the saved gateway login. Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep the SIMTEST policy. Disabling uptime deletes its login and stops linked checks.",
+        "summary": "Configure gateway checks or annotate one reboot",
+        "description": "HTTPS administrators only. Send the exact history boot_at and a probable cause from the device log to annotate a reboot. Use unknown to clear it. For monitoring, supply both login fields or use the saved gateway login. Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep the SIMTEST policy. Disabling uptime deletes its login and stops linked checks.",
         "responses": {
           "200": {
             "description": "Success",
@@ -35909,6 +36367,32 @@
                     },
                     "required": [
                       "enabled"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "boot_at": {
+                        "type": "string",
+                        "maxLength": 256,
+                        "description": "",
+                        "format": "date-time",
+                        "minLength": 1
+                      },
+                      "cause": {
+                        "enum": [
+                          "scheduled",
+                          "network",
+                          "service",
+                          "remote",
+                          "unknown"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "boot_at",
+                      "cause"
                     ],
                     "additionalProperties": false
                   }
@@ -40620,6 +41104,81 @@
           "first_at",
           "updated_at"
         ]
+      },
+      "DeviceRadioValues": {
+        "type": "object",
+        "properties": {
+          "registered": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "present": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "attached": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "gprs": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rssi": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lac": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cell": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "power": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              null,
+              "WARNING",
+              "RUNNING",
+              "SLEEP",
+              "DISABLE"
+            ]
+          },
+          "gsm": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": []
       },
       "DeviceSetup": {
         "type": "object",
