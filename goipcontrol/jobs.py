@@ -8,6 +8,7 @@ from portal.permissions import JOB_TARGETS
 from portal.resources import APIError, audit, row
 
 from .database import Connection, require_current_schema
+from .device_identity import GATEWAY_PORTS
 from .settings import Settings
 from .external_auth import dispatch_allowed
 from . import sms_profiles
@@ -36,6 +37,8 @@ SLOT_RESTART_PROFILE = 'native-slot-restart'
 DEVICE_RESTART_PROFILES = {'gateway': 'native-gateway-restart', 'simbank': 'native-bank-restart'}
 RESTART_FIRMWARE = {'GHSFVT-1.1-68-2', 'GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-10',
                     'GHSFVT-1.1-68-11', 'GS-4.01-102', 'GST1610-1.01-70-18'}
+# The Remote SIM module matches GST 70-18. This evidence covers only per-line C61.
+GST_MODULE_RESTART = {'GST1610-1.01-70-15', 'GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog'}
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
 ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
 SOFTSIM_T0 = 'softsim.t0'
@@ -140,7 +143,10 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 raise QueueError('Check the hardware profile and the reported gateway firmware.')
             if profile and profile['evidence_kind'] == 'hardware' and 'line.restart' in profile['capabilities']:
                 profile_id = profile['id']
-            elif device['firmware'] in RESTART_FIRMWARE:
+            elif device['firmware'] in RESTART_FIRMWARE or (
+                mode == 'sim_native' and device['capacity'] in GATEWAY_PORTS
+                and device['firmware'] in GST_MODULE_RESTART
+            ):
                 profile_id = RESTART_PROFILE
             else:
                 raise QueueError('Read the gateway firmware or select a tested profile with line restart support.')

@@ -1,7 +1,8 @@
-from unittest import TestCase
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import AsyncMock
 
 from goipcore.remote import Registration
-from goipcore.telnet_log import Telnet
+from goipcore.telnet_log import LogError, Telnet
 from goipcontrol.system_logs import clean, merge, MAX_BYTES
 
 
@@ -55,3 +56,26 @@ class TelnetLogTests(TestCase):
         self.assertLessEqual(len(text.encode()),MAX_BYTES)
         self.assertNotIn('first', text)
         self.assertIn('normal event 9 249',text)
+
+
+class GsmConsoleTests(IsolatedAsyncioTestCase):
+    async def test_console_refusal_never_sends_a_second_command(self):
+        for reply in (b'Login: ', b'Enter command: ', b'unknown command', b'sh: infogsmall: not found'):
+            with self.subTest(reply=reply):
+                stream = AsyncMock()
+                stream.read.side_effect = [b'infogsmall\r\n'+reply[:3], reply[3:], b'']
+                with self.assertRaisesRegex(LogError, 'console'):
+                    await anext(Telnet(stream).gsm_batches())
+                stream.write.assert_awaited_once_with(b'infogsmall\r\n')
+
+    async def test_burst_from_32_modules_keeps_each_line_and_skips_command_echo(self):
+        stream = AsyncMock()
+        rows = [f'GSM{port} event {seq}'.encode() for seq in range(10) for port in range(1, 33)]
+        stream.read.side_effect = [b'infog', b'small\r\n' + b'\r\n'.join(rows) + b'\r\n', b'']
+        output = []
+        with self.assertRaises(EOFError):
+            async for group in Telnet(stream).gsm_batches():
+                self.assertLessEqual(len(group), 256)
+                output.extend(group)
+        self.assertEqual(output, rows)
+        stream.write.assert_awaited_once_with(b'infogsmall\r\n')

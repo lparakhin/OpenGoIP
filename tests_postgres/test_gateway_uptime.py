@@ -21,7 +21,7 @@ class GatewayPortUpgradeTests(PostgresCase):
     def test_existing_gateways_wait_for_complete_status_and_keep_their_lines(self):
         migrate(self.settings, target=104)
         stamp = datetime.now(UTC)
-        models = (1, 4, 8, 16)
+        models = (1, 4, 8, 16, 32)
         with Connection(self.settings) as db, db.write_transaction():
             for count in models:
                 ident = f'fixture-{count}'
@@ -274,7 +274,8 @@ class UptimeTests(PostgresCase):
         asyncio.run(asyncio.wait_for(exercise(), 12))
         item = self.portal.get('/api/v1/' + self.path).json()
         self.assertEqual((item['capacity'], item['reported_capacity'], item['capacity_source']), (4, 4, 'xml'))
-        self.assertFalse(item['simtest']['supported'])
+        self.assertTrue(item['simtest']['supported'])
+        self.assertFalse(item['simtest']['enabled'])
         self.assertFalse(uptime.due(self.settings, [self.generation]))
         with Connection(self.settings) as db:
             db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")

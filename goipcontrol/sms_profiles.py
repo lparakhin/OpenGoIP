@@ -32,7 +32,7 @@ ADMITTED = (
 
 def radio_profile_issue(profile_id, target):
     if profile_id not in GHSFVT_IDS:
-        return 'Radio control requires a GHSFVT GoIP-1 profile for G610 or M26.'
+        return 'Radio control is unavailable for this hardware profile.'
     if target not in ('operator', 'bcch', 'pdp'):
         return 'Unsupported radio target.'
     return None

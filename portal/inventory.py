@@ -515,6 +515,7 @@ def inventory_status(db, user, collection, items):
                     item.update({key: report[key] for key in slot_fields})
                 item['sim_id'] = report['sim_id']
                 item['sim_alias'] = report['sim_alias']
+                item['sim_source_kind'] = report['source_kind']
                 item['binding_state'] = report['binding_state']
                 item['registration_state'] = report['registration_state']
                 if report['registration_reject']:

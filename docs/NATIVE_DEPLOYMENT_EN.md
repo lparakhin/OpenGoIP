@@ -188,7 +188,7 @@ Select a device name to open its card. Administrators can select **Device setup*
 
 **Inventory** shows the line count stored before detection. A new gateway starts with one line unless you specify a count. **Detected** means that the inventory agrees with the first complete status report. An empty SIM slot or a line without cellular registration still counts. For example, a gateway with four physical ports and one active SIM shows **4 · Detected**.
 
-Schema 105 preserves existing lines and assignments. OpenGoIP accepts 1, 4, 8 or 16 consecutive line numbers from a complete status table. It ignores gaps, conflicting columns and filtered reports. The first valid count stays fixed. If the inventory already contains more lines, the list shows both counts and preserves all records. The serial number helps verify device identity. It does not specify the count.
+Schema 106 preserves existing lines, confirmed counts and assignments. OpenGoIP accepts 1, 4, 8, 16 or 32 consecutive line numbers from a complete status table. It ignores gaps, conflicting columns and filtered reports. The first valid count stays fixed. If the inventory already contains more lines, the list shows both counts and preserves all records. The serial number helps verify device identity. It does not specify the count.
 
 OpenGoIP adds missing lines and extends an existing Remote SIM base ID if the new endpoints are valid. If the audit log shows `gateway.lines.sim_setup_required`, check **Device setup → Remote SIM**. In **Device setup → SMS Server**, select [All unconfigured lines](GATEWAY_REGISTRATION_EN.md#generate-sms-client-ids) to generate SMS Client IDs for the new lines. If you use Auto-provision, check that the selected profile supports the detected count.
 
@@ -309,7 +309,16 @@ journalctl --utc -u opengoip@gateway-listen.service -u opengoip@remote-sim-liste
 
 ## Collect device logs over RADMIN
 
-Schema 101 adds automatic log collection for GoIP-1 GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11 and SIM Bank SMBT32-1.01-4-10. Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
+Check the exact firmware and the physical line count before you start. The following table lists the profiles that OpenGoIP accepts. Verify console access on each device.
+
+| Firmware | Lines or slots | SIMTEST | GSM console |
+| --- | --- | --- | --- |
+| GHSFVT-1.1-68-2, -9, -10, -11 | 1 | Yes | Yes |
+| GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog | 1, 4, 8, 16, 32 | Yes | Yes |
+| GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
+| SMBT32-1.01-4-10 | 1 to 32 slots | Yes | No |
+
+Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
 
 1. Check the device serial number and firmware. Configure its RADMIN registration and a fixed allowed source address or a matching OpenGoIP PPTP peer.
 2. As an administrator, open the HTTPS portal. Select **GoIP gateways** or **SIM Bank**. Select the device name and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
@@ -328,23 +337,24 @@ For the inspected GoIP-1 builds, open **Tools → User Management → Administra
 * The [GoIP-1 login script](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/cli2.sh) prints `Start login` and starts `/sbin/loginlimit`. The same script runs on the [bank](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/cli2.sh) and [GST1610](../research/firmware_analysis/extracted/gst_base/etc/init.d/cli2.sh). This banner identifies the login step. It does not confirm a successful login. The [startup script](../research/firmware_analysis/extracted/goip1_root/sbin/network) prepares it at boot. The packaged `lglm` data was identical in the four GoIP-1 builds and the inspected bank. The GST1610-1.01-70-18 package differs. These files do not establish which password the running login program accepts.
 * Check the supplier login on the isolated management LAN first. If `Login:` appears again, stop. Check the model, account and service access with the supplier. A command console does not imply Linux shell access.
 * A field report from one gateway showed `Enter command:` after the operator signed in as `ctlcmd`. The console returned to `Login:` after `help`. This observation confirms access to that console only. It does not identify which password store the device used.
-* For GoIP-1, save the gateway web login for `admin` under **Device setup → Web login**. If the login is already saved, skip this step.
-* Under **System log · RADMIN Telnet**, open **GoIP-1 GSM diagnostics · ctlcmd**. Select **Start GSM diagnostics**. Confirm only if the device can interrupt other diagnostics. The server uses the saved web admin password for that gateway and the fixed Telnet user `ctlcmd`. The browser sends the action only. The collector waits for `Enter command:` before sending `infogsm1`.
+* For a supported gateway, save the web login for `admin` under **Device setup → Web login**. If the login is already saved, skip this step.
+* Under **System log · RADMIN Telnet**, open **GoIP GSM diagnostics · ctlcmd**. Select **Start GSM diagnostics**. Confirm only if the device can interrupt other diagnostics. The server uses the saved web admin password for that gateway and the fixed Telnet user `ctlcmd`. The browser sends the action only. The collector waits for `Enter command:` before sending `infogsmall` once for all lines. This command replaces the current diagnostic stream and stops SIP tracing.
 * Changing the saved admin password revokes the previous session. The next permitted connection uses the new password. A failed or uncertain login stays paused until an administrator starts diagnostics again. Turning off uptime monitoring or changing the saved web user to another account stops GSM collection. This does not stop a separate service shell.
 * The bank has no confirmed GSM console command. OpenGoIP rejects GSM diagnostic requests for banks. It never uses the gateway login convention to sign in to a bank.
 
-#### GoIP-1 diagnostic commands
+#### Gateway diagnostic commands
 
 Enter one command per session. To record the output in PuTTY, select **Session → Logging → All session output** and choose a local log file before you open the session. Use an isolated management network. Protect the file as it can contain subscriber information. Running a command can interrupt the OpenGoIP stream or a manual session.
 
-| Command | Effect in the GoIP-1 script | Evidence |
+| Command | Effect | Evidence |
 | --- | --- | --- |
+| `infogsmall` | Start GSM tracing for all modules and turn off SIP tracing. | Supplier guide, [GST script](../research/firmware_analysis/extracted/gst_app/sbin/infogsmall) and [GS script](../research/firmware_analysis/extracted/gs_app/sbin/infogsmall) |
 | [`infogsm1`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsm1) | Start GSM tracing for module 1 and turn off SIP tracing. | Supplier guide, page 15, and firmware |
 | [`infosip`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infosip) | Start SIP tracing and turn off GSM tracing. | Supplier guide, page 15, and firmware |
 | [`infogsmsip`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsmsip) | Set `GSM_DEBUG=17` and `SIP_DEBUG=1` and start the combined stream. | Firmware only. Console acceptance is unverified. |
 | [`infogsmclose`](../research/firmware_analysis/extracted/goip1_root/usr/sbin/infogsmclose) | Stop the diagnostic stream and turn off both traces. | Firmware only. Console acceptance is unverified. |
 
-OpenGoIP sends only `infogsm1` in GSM mode. Closing the connection can leave debugging active. The guide also lists `infogsmall` for multiport units. The inspected GoIP-1 builds have no matching script.
+OpenGoIP sends only `infogsmall` in GSM mode, including on one-line units. A field report confirms the command on a one-line gateway. The inspected GHSFVT file trees lack a separate script with that name. If the console rejects the command or returns to the login prompt, collection pauses. No second command follows. Closing the connection can leave debugging active.
 
 ### System files and kernel messages
 
@@ -358,7 +368,7 @@ A refused or unconfirmed login pauses further attempts. After a successful colle
 
 ## Monitor SIMTEST
 
-This setting applies to one device. The upgrade starts no checks and enables no test. The supported versions are GoIP-1 GHSFVT-1.1-68-2, -9, -10 and -11, and SIM Bank SMBT32-1.01-4-10.
+SIMTEST applies to the whole device, including all modules on GST. See the [firmware table](#collect-device-logs-over-radmin). The upgrade preserves existing settings. New checks and automatic activation are off by default. A SIMTEST reading alone cannot confirm cellular registration.
 
 1. Sign in to the HTTPS portal as an administrator. Check the RADMIN connection, serial number and firmware for the device.
 2. Select **GoIP gateways** or **SIM Bank**. Select the device name.
@@ -473,7 +483,7 @@ For a smaller interruption, [restart one modem](#restart-one-goip-modem) or [res
 2. Check the gateway name and line number. A restart interrupts cellular service on this line. Wait for calls and other operations to finish. Select **Restart** to confirm. The SIM assignment stays in place.
 3. Keep the dialog open to see the result, or select **Restarting…** to reopen it. You can also check `line.restart` in **Jobs**. After startup, check **Cellular registration** separately.
 
-The gateway must have an active Remote SIM connection or a unique SMS Server endpoint for this line. Wait for a new registration report after an upgrade. Cellular registration is optional. The built-in restart profile covers GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18. For other firmware, select a matching hardware profile with **Restart one modem** after an equipment test.
+The gateway must have an active Remote SIM connection or a unique SMS Server endpoint for this line. Wait for a new registration report after an upgrade. Cellular registration is optional. The built-in restart profile covers GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18. On GST1610-1.01-70-15, -19 and -19-clcclog, use an active Remote SIM connection to the selected line. These additional builds support only the per-line C61 request in this procedure. The server sends no SMS fallback. For other firmware, select a matching hardware profile with **Restart one modem** after an equipment test.
 
 OpenGoIP sends the request once. If the job shows **Unknown**, the server did not receive sufficient evidence of startup or reconnection. Check the line before you request another restart. An SMS Server acknowledgment alone confirms only that the gateway accepted the command.
 
@@ -707,6 +717,8 @@ Open **Web interface** on the gateway or SIM Bank and sign in to the device. The
 If you use Auto-provision, leave a new device's serial number empty to learn it from the first authorized profile download. Keep the Provision Server URL specific to that device. [Auto-provision setup](DEVICE_AUTO_PROVISION_EN.md)
 
 In **GoIP lines**, administrators and operators can see the latest modem IMEI from an authenticated SMS Server keepalive or a Remote SIM A72 report. The device record shows the equipment serial number. The line record shows the modem IMEI.
+
+Open the line to compare **Cellular registration**, **Remote SIM connection** and **Binding status**. All three can differ. The gateway can reach the server and read a SIM while it still reports GSM LOGOUT. A signal reading alone cannot confirm registration. The card shows these reports even when the profile lacks radio control. If **Remote SIM path** is waiting for a reset, check **APDU exchange**. **Earlier card exchange** groups events from before the latest reset or reconnection. See [Remote SIM recovery](REMOTE_SIM_REGISTRATION_EN.md#check-a-gst-line-after-reconnection).
 
 The **GSM**, **RSSI**, and **Serving operator** columns use the latest authenticated SMS keepalive. The line details show GPRS attachment and Cell ID and LAC when the gateway includes them. **Last GSM report** shows when the server saved the report. The cellular status expires after 60 seconds. **Remote SIM** shows the state of the authenticated TCP connection or the freshness of the last UDP registration. **Binding status** shows the status of the requested SIM.
 

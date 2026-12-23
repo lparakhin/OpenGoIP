@@ -106,7 +106,7 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
         row(db, 'sims', binding['sim_id'], user)
         route = db.execute(
             'SELECT r.apdu_trace AS items, r.softsim_startup_trace AS startup, r.terminal_profile, '
-            'r.card_timing,r.card_timeout,r.closed_at IS NULL '
+            'r.card_timing,r.card_timeout,r.reset_at,r.closed_at IS NULL '
             'AND EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=? AND c.ordinal=? '
             'AND c.role=2 AND c.line_session_id=r.line_session) '
             'AND (r.bank_session IS NULL OR EXISTS (SELECT 1 FROM simbank_native_slots n '
@@ -115,6 +115,16 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
             (line['device_id'], line['ordinal'], binding['id'], binding['generation']),
         ).fetchone()
         if route:
+            # Reconnect keeps the rolling audit window but clears the current
+            # reset. Separate the retained prefix before pairing APDUs in the UI.
+            reset_at = route.pop('reset_at')
+            if route['connected'] and reset_at is None:
+                route['awaiting_reset'] = True
+                prior = len(route['items'])
+            else:
+                prior = max((i for i, item in enumerate(route['items']) if item['kind'] == 'reset'), default=0)
+            if prior:
+                route['prior_event_count'] = prior
             timeout = route.pop('card_timeout')
             timing = card_timing.summary(route.pop('card_timing'), timeout if user['role'] == 'admin' else None,
                                          route['connected'])
@@ -129,7 +139,8 @@ def line_trace(db, user, line_id, *, sim_id=None, updates_dir=None):
                 fields = ('at', 'direction', 'kind', 'bytes', 'code', 'file_path')
                 route['startup'] = [{k: entry[k] for k in fields if k in entry}
                                     for entry in startup[:SOFTSIM_STARTUP_TRACE_LIMIT]]
-            if route['items'] or startup:
+            # An active route with no reset yet takes priority over a released assignment.
+            if route['connected'] or route['items'] or startup:
                 return card_updates.apply_to_trace(updates_dir, line_key, route)
     scope, values = visibility(db, user, 'bindings')
     previous = db.execute(
@@ -440,7 +451,7 @@ class Trace:
             self.add('from_card', 'procedure', 1, wire_data=data)
             return 'procedure'
         if self.phase in ('read', 'response', 'write_header'):
-            # Only the passive M26 decoder may also accept a procedure byte
+            # Only passive decoders may also accept a procedure byte
             # with a SELECT or TERMINAL PROFILE result. G610 uses this phase
             # for relay decisions, so its original framing stays unchanged.
             with_ack = self.instruction in (0xD6, 0xDC) or (self.headers_only and self.instruction in (0xA4, 0x10))

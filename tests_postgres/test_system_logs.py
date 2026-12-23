@@ -54,10 +54,10 @@ class SystemLogTests(PostgresCase):
         migrate(self.settings)
         self.csrf = self.login(self.portal)
 
-    def enroll(self, bank=False, pinned=True):
+    def enroll(self, bank=False, pinned=True, *, capacity=1, firmware='GHSFVT-1.1-68-9'):
         self.device = self.write('devices', {'name':'Local bank' if bank else 'Local gateway', 'kind':'simbank' if bank else 'gateway',
-            'capacity':32 if bank else 1, 'serial':'SMB-LOCAL' if bank else 'GOIP-LOCAL',
-            'firmware':'SMBT32-1.01-4-10' if bank else 'GHSFVT-1.1-68-9'})['id']
+            'capacity':32 if bank else capacity, 'serial':'SMB-LOCAL' if bank else 'GOIP-LOCAL',
+            'firmware':'SMBT32-1.01-4-10' if bank else firmware})['id']
         self.path = 'devices/'+self.device+'/system-log'
         self.route = '/api/v1/'+self.path
         self.reg = {'protocol':'radmin','line':0,'wire_id':'log-device','secret':self.key.decode()}
@@ -180,7 +180,7 @@ class SystemLogTests(PostgresCase):
             self.assertNotIn('synthetic-log-credential',str(db.execute('SELECT * FROM audit').fetchall()))
         asyncio.run(asyncio.wait_for(self.session(False, gsm=True), 12))
         answer = self.portal.get(self.route+'/entries')
-        self.assertIn('infogsm1',answer.json()['text'])
+        self.assertIn('infogsmall',answer.json()['text'])
         self.assertEqual(answer.json()['text'].count('GSM1 reboot!'),2)
         self.assertNotIn('private-payload',answer.text)
         self.assertNotIn('synthetic-log-credential',answer.text)
@@ -192,6 +192,39 @@ class SystemLogTests(PostgresCase):
         self.write(self.path,action,status=409)
         self.assertEqual(self.status()['state'],'off')
 
+    def test_gst_console_reads_first_and_last_line_on_one_stream(self):
+        self.enroll(capacity=32, firmware='GST1610-1.01-70-19-clcclog')
+        self.assertTrue(self.status()['supported'])
+        self.web_login()
+        self.write(self.path, {'action':'start-gsm'})
+        asyncio.run(asyncio.wait_for(self.session(False, gsm=True, last_line=32), 12))
+        text = self.portal.get(self.route+'/entries').json()['text']
+        self.assertEqual(text.count('infogsmall'), 1)
+        self.assertIn('GSM1 reboot!', text)
+        self.assertIn('GSM32 registered', text)
+        self.assertNotIn('private-payload', text)
+
+    def test_monitoring_profiles_check_version_and_identity_for_each_channel(self):
+        self.enroll(capacity=4, firmware='GST1610-1.01-70-15')
+        self.web_login()
+        def verify(simtest, telnet):
+            device = self.portal.get('/api/v1/devices/'+self.device).json()
+            self.assertEqual(device['simtest']['supported'], simtest)
+            self.assertEqual(self.status()['supported'], telnet)
+        verify(True, True)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET firmware='GS-4.01-102' WHERE id=?", (self.device,))
+            verify(False, True)
+            db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15-other' WHERE id=?", (self.device,))
+            verify(False, False)
+            db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15' WHERE id=?", (self.device,))
+            self.write(self.path, {'action':'start-gsm'})
+            db.execute("INSERT INTO device_identity_reports(device_id,serial,firmware,model,observed_at) "
+                       "VALUES(?,'another-unit','GST1610-1.01-70-15','GoIP',now())", (self.device,))
+            verify(False, False)
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.write(self.path, {'action':'start-gsm'}, status=409)
+
     def test_gsm_follows_web_rotation_and_stops_on_revocation(self):
         self.enroll()
         self.web_login()
@@ -199,7 +232,7 @@ class SystemLogTests(PostgresCase):
         def claim():
             return system_logs.claim(self.settings, self.gen, '127.0.0.1')
         first = claim()
-        system_logs.save(self.settings,self.wrapping,first,{'infogsm1':[b'first entry']},())
+        system_logs.save(self.settings,self.wrapping,first,{'infogsmall':[b'first entry']},())
         self.web_login(password='second:password:example')
         with self.assertRaises(system_logs.Revoked):
             system_logs.authorized(self.settings,first)
@@ -303,7 +336,7 @@ class SystemLogTests(PostgresCase):
                 with Connection(self.settings) as db:
                     db.execute('DELETE FROM gateway_credentials WHERE device_id=?',(self.device,))
 
-    async def session(self, bank, denied=False, gsm=False):
+    async def session(self, bank, denied=False, gsm=False, last_line=1):
         broker = NativeBroker()
         handler = RadminConnections(self.settings,self.wrapping,DeviceNetworks('127.0.0.0/8'),broker)
         async with await asyncio.start_server(handler.handle,'127.0.0.1',0) as listener:
@@ -342,9 +375,11 @@ class SystemLogTests(PostgresCase):
                 if gsm:
                     await send(b'*****\r\nEnter comm')
                     await send(b'and: ')
-                    self.assertEqual(await command(), b'infogsm1\r\n')
-                    await send(b'infogsm1\r\nGSM1 reboot!\r\nSMS private-payload\r\n'
+                    self.assertEqual(await command(), b'infogsmall\r\n')
+                    await send(b'infogsmall\r\nGSM1 reboot!\r\nSMS private-payload\r\n'
                                b'synthetic-log-credential\r\nGSM1 reboot!\r\n')
+                    if last_line > 1:
+                        await send(f'GSM{last_line} registered\r\n'.encode())
                     while self.status()['state']!='collecting':
                         await asyncio.sleep(.2)
                     self.write(self.path, {'action':'stop'})

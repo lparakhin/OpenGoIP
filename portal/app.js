@@ -54,8 +54,8 @@ const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
 const m26BenchProfile='ghsfvt-68-9-m26-bench';
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','pdp_addresses','sim_alias','binding_state','gateway_sim_state','last_seen'];
-const lineFields=['device_id','ordinal','gsm_state','signal','serving_operator','last_seen','cell_info','packet_attached',
-  'sim_id','binding_state','remote_sim_path','last_bank_timeout','gateway_sim_state','gateway_sim_wire_id','gateway_sim_seen_at',
+const lineFields=['device_id','ordinal','cell_info','packet_attached',
+  'sim_id','gateway_sim_wire_id','gateway_sim_seen_at',
   'bank_sim_status','bank_sim_seen_at','bank_card_updated_at','bank_card_source',
   'reported_imei','imei_report_source','imei_reported_at','ussd_ready','wire_id','id'];
 const lineLabels={gsm_state:'Cellular registration',pdp_addresses:'IP address',last_seen:'Last GSM report',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
@@ -1453,11 +1453,17 @@ async function showCardDiagnostics(pane){
             output.innerHTML=atrDetails(result.atr,result.source,result.observed_at);
             return;
         }
-        profile.innerHTML=terminalProfileDetails(result.terminal_profile,result.connected);
+        const prior=result.items.slice(0,result.prior_event_count||0);
+        const current=result.items.slice(prior.length);
+        if(result.awaiting_reset)profile.textContent='Remote SIM is online. No card reset reported on this connection.';
+        else profile.innerHTML=terminalProfileDetails(result.terminal_profile,result.connected);
         const pathState=result.previous_assignment?'Previous assignment':result.connected?'Current SIM path':'Closed SIM path';
-        output.innerHTML=cardTimingDetails(result.card_timing)+softsimStartup(result.startup)+(result.items.length?
-            '<p class="muted">'+pathState+' · Newest first</p>'+cardExchangeTable(result.items,true):
-            '<p class="muted">No APDU exchange has been recorded for this assignment.</p>');
+        const empty=result.awaiting_reset?'No APDU exchange on this connection yet.':'No APDU exchange has been recorded for this assignment.';
+        output.innerHTML=cardTimingDetails(result.card_timing)+softsimStartup(result.startup)+(current.length?
+            '<p class="muted">'+pathState+' · Newest first</p>'+cardExchangeTable(current,true):
+            '<p class="muted">'+empty+'</p>')+(prior.length?
+            '<details><summary>Earlier card exchange · '+esc(date(prior.at(-1).at,true))+' UTC</summary>'+
+            '<p class="muted">Before the current card exchange · Newest first</p>'+cardExchangeTable(prior,true)+'</details>':'');
         if(result.connected&&result.card_timing?.waiting_for){
             pane.cardTimer=setTimeout(()=>{
                 if(pane.isConnected&&$('#modal').open&&!document.hidden)void showCardDiagnostics(pane);
@@ -1548,6 +1554,8 @@ function watchInventory(spec,ticket,params,previous,renderRows){
           }
         }
       }catch{/* Preserve the last reading and any edits to the web login. */}
+    }else if(spec.table==='lines'&&!document.hidden&&$('#modal').open&&$('#modal-content [data-line-summary]')){
+      await refreshLineStatus();
     }else if(slot){
       try{
         const fresh=await api('slots/'+encodeURIComponent(slot.dataset.slotSummary),{cache:'no-store'});
@@ -1921,7 +1929,7 @@ function showDialTest(){
     const registered=line?.binding_state==='bound'&&line.registration_state==='registered';
     form.querySelector('[data-dial-hint]').textContent=!line?'Select a line.':
       !registered?'The line needs a confirmed SIM and current cellular registration.':
-      !line.dial_ready?'Dial tests need a GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26). Check the model and firmware in Hardware profile.':
+      !line.dial_ready?'Dial tests are unavailable for this line. Check the hardware profile and cellular registration.':
       'The gateway applies the duration. Its reply confirms that it accepted the dial request.';
     form.querySelector('[data-dial-setup]').innerHTML=registered&&!line.dial_ready&&me.role==='admin'?
       `<button type="button" data-hardware-settings="${esc(line.device_id)}">Hardware profile</button>`:'';
@@ -3705,7 +3713,7 @@ async function showHardwareProfile(id){
       <label>Profile<select name="profile_id"><option value="">Automatic</option>${options}</select></label>
       ${device.kind==='gateway'?'<p class="field-hint">OpenGoIP selects supported commands for known firmware. Select a tested profile for other firmware.</p>':''}
       ${[smsBenchProfile,dialBenchProfile,m26BenchProfile].includes(device.profile_id)?'<p>This firmware supports SMS, USSD menus, dial tests and line restart.</p>':''}
-      ${device.kind==='gateway'&&!device.profile_id?'<p class="field-hint">Built-in dial tests: model GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26).</p>':''}
+      ${device.kind==='gateway'&&device.capacity===1&&device.firmware?.startsWith('GHSFVT-')&&!device.profile_id?'<p class="field-hint">Built-in dial tests: model GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26).</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
@@ -3793,7 +3801,7 @@ function createForm(){
     <input type="hidden" name="kind" value="${bank?'simbank':'gateway'}">
     <label>Serial number<input name="serial" maxlength="64"></label>
     <p class="field-hint">OpenGoIP uses this serial number as the PPTP username.</p>
-    ${bank?'':'<p class="field-hint">After you save the gateway, enter its web login in Device setup. OpenGoIP detects 1, 4, 8 or 16 physical lines over RADMIN. You can set the initial count in Inventory options.</p>'}
+    ${bank?'':'<p class="field-hint">After you save the gateway, enter its web login in Device setup. OpenGoIP detects 1, 4, 8, 16 or 32 physical lines over RADMIN. You can set the initial count in Inventory options.</p>'}
     <fieldset data-setup-fields-all>${setupSections(bank?32:1,bank?'sim':'radmin')}</fieldset>
     <details data-inventory-details><summary>Inventory options</summary>
       <label><input type="checkbox" data-enable-setup checked> Set up device connections</label>
@@ -4452,6 +4460,7 @@ function showRadioNetwork(card,gateway,observed,reject){
 
 function showRadioState(section,state){
   const {data,sending,loadError}=state;
+  section.classList.toggle('radio-unsupported',data?.profile_supported===false);
   const job=pendingRadio(data);
   const busy=sending||job?.request;
   setRadioText(section.querySelector('[data-radio-availability]'),loadError||data?.reason||(data?'':'Checking SMS Server…'));
@@ -4880,7 +4889,7 @@ function monitoringLogin(required){
 }
 function simtestSwitch(r){
   return `<label class="simtest-switch"><input type="checkbox" name="automatic" role="switch" ${r.simtest.automatic?'checked':''}>Auto-enable SIMTEST</label>
-    <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'service on this gateway'}. Turning this off leaves the current test running.</p>`;
+    <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'all lines on this gateway'}. Turning this off leaves the current test running.</p>`;
 }
 function systemLogPanel(r){
   if(me.role!=='admin'||location.protocol!=='https:')return '';
@@ -4889,10 +4898,10 @@ function systemLogPanel(r){
     <p data-log-status aria-live="polite">Checking collection status…</p>
     <form id="system-log-form" autocomplete="off">
       ${r.kind==='gateway'?`<details data-gsm-login hidden>
-        <summary>GoIP-1 GSM diagnostics · ctlcmd</summary>
+        <summary>GoIP GSM diagnostics · ctlcmd</summary>
         <p class="field-hint" data-gsm-help></p>
-        <p class="field-hint">Starting infogsm1 replaces any current diagnostic stream and switches off SIP tracing.
-          The collector can restart it after a confirmed session disconnects. Stopping closes the connection.
+        <p class="field-hint">The infogsmall command starts GSM diagnostics for all physical lines on this gateway. It replaces the current diagnostic stream and switches off SIP tracing.
+          The collector can restart GSM diagnostics after a confirmed session disconnects. Stopping closes the connection.
           Device debug settings may remain active.</p>
         <div class="modal-actions"><button type="submit" value="start-gsm" hidden>Start GSM diagnostics</button></div>
       </details>`:''}
@@ -4938,7 +4947,10 @@ async function refreshSystemLog(panel){
     const ready=status.supported&&status.pinned;
     const message=!status.supported&&status.registered_at?'OpenGoIP received the Telnet registration. Log collection is unavailable for this device and firmware.':
       !status.supported?'Check RADMIN, the device serial number and the supported firmware.':
-      !status.pinned?'Assign a PPTP peer or a fixed RADMIN source address.':logStates[status.state]||'Unknown';
+      !status.pinned?'Assign a PPTP peer or a fixed RADMIN source address.':
+      status.mode==='gsm'&&status.state==='denied'?'Login rejected. Check the web admin password under Device setup → Web login.':
+      status.mode==='gsm'&&status.state==='console'?'The console did not accept infogsmall or returned an unexpected prompt. Collection paused.':
+      logStates[status.state]||'Unknown';
     target.textContent=[message,status.mode==='gsm'?'GSM diagnostics':status.mode==='shell'?'System files':'',status.registered_at?'Last Telnet registration '+date(status.registered_at,true)+' UTC':
       (status.state==='off'?'No Telnet registration recorded':''),status.received_at?'Last read '+date(status.received_at,true)+' UTC':'',
       status.saved_at?'Last entry '+date(status.saved_at,true)+' UTC':'',status.size_bytes+' bytes'].filter(Boolean).join(' · ');
@@ -4977,7 +4989,7 @@ async function systemLogAction(form,action){
     }
     const body={action};
     if(action==='start-gsm'){
-      if(!window.confirm('Start GSM diagnostics as ctlcmd with this gateway’s saved web admin password? This interrupts other diagnostic streams and stops SIP tracing.'))return;
+      if(!window.confirm('Start GSM diagnostics on all lines as ctlcmd with this gateway’s saved web admin password? This interrupts other diagnostic streams and stops SIP tracing.'))return;
     }
     if(action==='start'){
       body.username=form.elements.username.value;
@@ -5202,6 +5214,24 @@ function uptimePanel(r){
     </form></details>`:''}</section>`;
 }
 
+function lineStatus(record){
+  const operator=record.gsm_state==='registered'&&record.serving_operator
+    ?cell('serving_operator',record.serving_operator,record):'—';
+  return `<div class="uptime-heading"><strong>Cellular registration</strong>
+      <div>${cell('gsm_state',record.gsm_state||'unknown',record)}</div></div>
+    <div class="uptime-values">
+      <div><small>Serving operator</small><strong>${operator}</strong></div>
+      <div><small>Signal · RSSI</small><strong>${esc(record.signal??'—')}</strong></div>
+      <div><small>Last GSM report · UTC</small><strong>${esc(date(record.last_seen,true))}</strong></div>
+    </div>
+    <div class="uptime-values">
+      <div><small>Remote SIM connection</small>${badge(record.gateway_sim_state||'unknown')}</div>
+      ${record.binding_state?`<div><small>Binding status</small>${badge(record.binding_state)}</div>`:''}
+      ${record.remote_sim_path?`<div><small>Remote SIM path</small>${cell('remote_sim_path',record.remote_sim_path,record)}</div>`:''}
+    </div>
+    ${record.last_bank_timeout?`<p class="field-hint">Last SIM Bank timeout · ${cell('last_bank_timeout',record.last_bank_timeout,record)}</p>`:''}`;
+}
+
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>(key!=='observed_imsis'||record.multi_imsi)&&
@@ -5229,10 +5259,11 @@ async function refreshLineStatus(){
   try{
     const record=await api('lines/'+encodeURIComponent(id),{cache:'no-store'});
     if(!grid.isConnected||!$('#modal').open||ticket!==grid.dataset.request)return;
-    grid.innerHTML=detailFields(record,true);
+    grid.innerHTML=lineStatus(record);
+    $('#modal-content [data-line-inventory]').innerHTML=detailFields(record,true);
     const cards=$('#modal-content [data-line-cards]');
-    if(cards&&cards.dataset.lineCards!==(record.sim_id||'')){
-      cards.dataset.lineCards=record.sim_id||'';
+    if(cards&&cards.dataset.lineCards!==lineCardKey(record)){
+      cards.dataset.lineCards=lineCardKey(record);
       cards.innerHTML=lineCardSections(record);
       for(const pane of cards.querySelectorAll('[data-card-diagnostics]'))void showCardDiagnostics(pane);
     }
@@ -5240,6 +5271,7 @@ async function refreshLineStatus(){
   }catch(error){
     if(grid.isConnected&&ticket===grid.dataset.request){
       grid.textContent=error.message;
+      $('#modal-content [data-line-inventory]').replaceChildren();
       $('#modal-content .network-detail')?.remove();
     }
   }
@@ -5380,9 +5412,13 @@ document.addEventListener('click',event=>{
   void loadToolkit(section,body);
 });
 
+function lineCardKey(record){
+  return JSON.stringify([record.sim_id,record.sim_source_kind,record.remote_sim_path==='relay_wait_reset']);
+}
+
 function lineCardSections(record){
   const atr=record.sim_id?cardDiagnosticsSection(record.sim_id):'';
-  const toolkit=summaryEnabled&&me.role==='admin'&&location.protocol==='https:'?
+  const toolkit=summaryEnabled&&record.sim_source_kind!=='software_sim'&&me.role==='admin'&&location.protocol==='https:'?
     `<details class="line-toolkit" data-toolkit="${esc(record.id)}"><summary>SIM Toolkit</summary><div data-stk-content>Reading card observations…</div></details>`:'';
   return atr+toolkit+(me.role==='viewer'?'':cardDiagnosticsSection(record.id,{apdu:true,simId:record.sim_id}));
 }
@@ -5430,7 +5466,7 @@ function detail(id){
   if(s.table==='devices'&&summaryEnabled)diagnostics+=slotHistoryPanel(r)+`<div data-xml-snapshot>${statusPanel(r)}</div>`+systemLogPanel(r)+simtestPanel(r);
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
-    diagnostics=`<div data-line-cards="${esc(r.sim_id||'')}">${lineCardSections(r)}</div>`;
+    diagnostics=`<div data-line-cards="${esc(lineCardKey(r))}">${lineCardSections(r)}</div>`;
   }
   if(s.table==='bindings'){
     diagnostics=cardDiagnosticsSection(r.sim_id);
@@ -5438,7 +5474,8 @@ function detail(id){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
     }
   }
-  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''} ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
+  const status=line?`<section class="device-status" data-line-summary="${esc(id)}">${lineStatus(r)}</section>`:'';
+  modal(title,`${status}${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''} ${line?'data-line-inventory':''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
   const historyPanel=$('#modal-content [data-slot-history]');
   if(historyPanel)bindSlotHistory(historyPanel);
   const logs=$('#modal-content [data-system-log]');

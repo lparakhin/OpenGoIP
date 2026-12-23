@@ -1936,6 +1936,15 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_m26_long_frames_decode_passively_without_g610_retries(self):
         self.m26_session('tcp')
 
+    def test_gst_four_lines_decode_t0_without_changing_relay_frames(self):
+        with self.client() as client:
+            headers = self.login(client)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15' WHERE id=?", (self.gateway,))
+            self.provision(client, headers, self.gateway, 'tcp_rc4', source=None)
+            self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
+            asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), passive='gst'))
+
     def test_m26_timing_over_encrypted_tcp(self):
         self.m26_session('tcp_rc4')
 
@@ -1946,7 +1955,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 db.execute("UPDATE devices SET capacity=1,firmware='GHSFVT-1.1-68-9' WHERE id=?", (self.gateway,))
             self.provision(client, headers, self.gateway, mode, source=None)
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
-            asyncio.run(self.exercise_relay(client, headers, mode, CIPHER.encode(), passive_m26=True))
+            asyncio.run(self.exercise_relay(client, headers, mode, CIPHER.encode(), passive='m26'))
 
     def test_gateway_reconnect_reuses_idle_bank_after_complete_apdu(self):
         with self.client() as client:
@@ -2251,7 +2260,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), lost_response=True))
 
     async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False, lost_response=False,
-                             reuse_idle_bank=False, passive_m26=False, connect=Connection):
+                             reuse_idle_bank=False, passive=None, connect=Connection):
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY,
                                                          DeviceNetworks('127.0.0.0/8'), connect=connect)
         cipher = CIPHER.encode() if mode == 'tcp_rc4' else b''
@@ -2404,9 +2413,12 @@ class RemoteSimRegistrationTests(PostgresCase):
                 with Connection(self.settings) as db:
                     db.execute("UPDATE job_attempts SET lease_until=clock_timestamp()+interval '30 seconds' WHERE job_id=?",
                                (assignment['job_id'],))
-                if passive_m26:
+                if passive:
                     self.assertFalse(route.ghsfvt_long)
                     self.assertTrue(route.trace.headers_only)
+                    self.assertEqual(route.gst_long, passive == 'gst')
+                    if passive == 'gst':
+                        self.assertIsNone(route.file_exchange)
                     await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 14,
                                    bytes.fromhex('801000000409008721'), destination=bank_id)
                     await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 14,
@@ -2454,7 +2466,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 16, b'\xa0\xa4\x00\x00\x02', destination=bank_id)
                 # M26 already answered TERMINAL PROFILE and STATUS before the lock.
                 # That first response may have reached the database in the meantime.
-                if passive_m26:
+                if passive:
                     self.assertTrue(route.card_response)
                 async with connections.relay.lock:
                     with Connection(self.settings) as db, db.write_transaction():
@@ -2463,7 +2475,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                                               (assignment['id'],)).fetchone()['card_at']
 
                         before = card_at()
-                        if not passive_m26:
+                        if not passive:
                             self.assertIsNone(before)
                         await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 17, b'\xa4', destination=ID)
                         await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 18,
@@ -2523,6 +2535,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                                           bank_report(77, 21, (iccid + 'F').encode()))
                         await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 22)
                         self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                        resumed = client.get(apdu_path).json()
+                        self.assertTrue(resumed['connected'])
+                        self.assertTrue(resumed['awaiting_reset'])
+                        self.assertGreater(len(resumed['items']), 0)
+                        self.assertEqual(resumed['prior_event_count'], len(resumed['items']))
                         # No C40 on recovery. The next reply must belong to the card exchange.
                         self.assertEqual(client.get(binding_path).json()['desired_state'], 'bound')
                         with Connection(self.settings) as db:

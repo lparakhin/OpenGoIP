@@ -18,6 +18,7 @@ from portal.db import uid
 
 from . import card_diagnostics, card_updates, device_connections, jobs, long_card, native_simbank, native_softsim, remote_sim_registration
 from .database import Connection
+from .device_identity import GATEWAY_PORTS, GST_FIRMWARE
 from .simbank_observations import matches_card
 from .softsim_lab import SoftSimError
 from .softsim_secrets import VaultError
@@ -230,6 +231,7 @@ class Route:
     local: native_softsim.LocalCard | None = field(default=None, repr=False)
     procedure: PendingProcedure | None = None
     ghsfvt_long: bool = False
+    gst_long: bool = False
     file_exchange: long_card.FileExchange | None = field(default=None, repr=False)
     slot_iccid: tuple[str, datetime, datetime] | None = field(default=None, repr=False)
     authorized_until: float = 0
@@ -704,9 +706,10 @@ class NativeRelay:
                 continue
             ghsfvt_long = bank is not None and pair['firmware'] == jobs.GHSFVT_BENCH_FIRMWARE and pair['data_format'] == 'long'
             route = Route(pair['id'], pair['generation'], line, bank, ghsfvt_long=ghsfvt_long)
-            if (bank is not None and pair['capacity'] == 1 and pair['firmware'] == 'GHSFVT-1.1-68-9'
-                    and pair['data_format'] == 'long'):
-                route.trace = card_diagnostics.Trace(headers_only=True)
+            if bank is not None and pair['data_format'] == 'long':
+                route.gst_long = pair['capacity'] in GATEWAY_PORTS and pair['firmware'] in GST_FIRMWARE
+                if route.gst_long or (pair['capacity'] == 1 and pair['firmware'] == 'GHSFVT-1.1-68-9'):
+                    route.trace = card_diagnostics.Trace(headers_only=True)
             if not self.valid_pair(pair, route):
                 continue
             plan = await asyncio.to_thread(self.plan, route)
@@ -1064,7 +1067,7 @@ class NativeRelay:
                     route.slot_iccid = read
                 response_kind = route.trace.response(frame.payload)
                 route.trace.forwarded(monotonic(), more=response_kind == 'procedure' and frame.payload == b'\x60')
-                # The M26 trace is passive. Preserve its original opaque
+                # The M26 and GST traces are passive. Preserve its original opaque
                 # relay accounting even when a T=0 procedure is recognizable.
                 if not route.ghsfvt_long:
                     response_kind = 'fragment'
@@ -1169,7 +1172,9 @@ class NativeRelay:
         route.bank_data = True
         route.bank_reset_end = None
         route.trace.atr(frame.payload, decode_t0=route.ghsfvt_long or route.trace.headers_only)
-        if atr and (route.ghsfvt_long or route.trace.headers_only) and route.trace.phase == 'startup':
+        # On GST, only describe frames after they have been forwarded. Never
+        # use this decoder to delimit traffic or update the slot identity.
+        if atr and not route.gst_long and route.trace.phase == 'startup':
             route.file_exchange = long_card.FileExchange()
         at = datetime.now(timezone.utc)
         route.startup = PhysicalStartup(route.startup.reset_at, at, atr)

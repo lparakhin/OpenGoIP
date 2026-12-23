@@ -104,7 +104,9 @@ def finish(settings, check, result, active=None, uptime_seconds=None):
             saved = db.execute("""
                 UPDATE gateway_uptime SET checked_at=?,result='ok' WHERE generation=? AND nonce=?
                 AND (checked_at IS NULL OR checked_at<?) AND COALESCE(result,'ok') IN ('ok','unavailable')
-            """, (at, row['generation'], row['nonce'], at))
+                AND (NOT ? OR EXISTS (SELECT 1 FROM device_identity_reports i
+                     WHERE i.device_id=? AND i.reported_capacity IS NOT NULL))
+            """, (at, row['generation'], row['nonce'], at, check['firmware'].startswith('GST1610-'), check['id']))
             if saved.rowcount:
                 gateway_uptime.observe(db, row['generation'], at, uptime_seconds)
         since = row['since_at']
