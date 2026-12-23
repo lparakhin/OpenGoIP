@@ -719,6 +719,7 @@ async function connectionPage(spec,ticket){
     binding_ready_sent:'Sent binding state to GoIP',
     modem_restart_for_binding:'Modem restart sent for the assignment',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
+    gateway_sim_reconnected:'GoIP line Remote SIM reconnected',
     gateway_sim_disconnected:'GoIP line Remote SIM session closed',
     sim_assignment_reconnect:'The server closed this session to start the new SIM assignment',
     gateway_sim_idle_timeout:'GoIP line stopped sending Remote SIM traffic',
@@ -1507,6 +1508,17 @@ function watchInventory(spec,ticket,params,previous,renderRows){
         if(active()&&$('#modal').open&&fresh.id===id){
           if(uptime?.isConnected)uptime.innerHTML=uptimeReadings(fresh);
           if(simtest?.isConnected)simtest.innerHTML=simtestReadings(fresh);
+          const comparison=$('#modal-content [data-xml-snapshot]');
+          if(comparison&&(simtest?.isConnected||uptime?.isConnected)){
+            const next=statusPanel(fresh);
+            if(comparison.lastSnapshot!==next){
+              const scroll=comparison.querySelector('.table-wrap');
+              comparison.innerHTML=next;
+              comparison.lastSnapshot=next;
+              const table=comparison.querySelector('.table-wrap');
+              if(scroll&&table){table.scrollTop=scroll.scrollTop;table.scrollLeft=scroll.scrollLeft;}
+            }
+          }
         }
       }catch{/* Preserve the last reading and any edits to the web login. */}
     }else if(slot){
@@ -4646,6 +4658,55 @@ function uptimeStatus(r){
   if(!u.checked_at)return 'Waiting for the first check';
   return u.fresh?'Automatic checks on':'Waiting for a fresh reading';
 }
+const bootCauses={
+  scheduled:'Scheduled reboot',network:'Network traffic timeout',service:'Service recovery failed',remote:'Remote reboot request'
+};
+const gatewayActivity={
+  modem_cycle:'Modem restarted after a line request',modem_ack:'Modem restart acknowledged',
+  gateway_sim_reconnected:'Remote SIM reconnected',gateway_sim_disconnected:'Remote SIM disconnected',
+  gateway_sim_idle_timeout:'Remote SIM idle timeout'
+};
+function classifyGatewayLog(text){
+  const signatures={
+    scheduled:/\bIt is time to reboot!/i,
+    network:/\bno packet receive,\s*rebooting\.\.\./i,
+    service:/\bFATAL: proc \S+ go into non-recoverable state!!! reboot\.\.\./i,
+    remote:/\bcli \d+ machine reboot\b/i
+  };
+  const causes=Object.keys(signatures).filter(key=>signatures[key].test(text));
+  if(causes.length===1)return {cause:causes[0],message:'Probable cause · '+bootCauses[causes[0]]};
+  if(causes.length>1)return {message:'Multiple causes found. Use the lines immediately before one boot.'};
+  if(/\b(?:GSM\d+ reboot!|cli \d+ module reboot\b)/i.test(text))
+    return {message:'Modem restart only. Linux boot cause unknown.'};
+  return {message:'No specific reboot signature found.'};
+}
+function bootEvidence(r){
+  if(me.role!=='admin'||location.protocol!=='https:'||!r.uptime?.history?.length)return '';
+  return `<details><summary>Check a device log for a reboot cause</summary>
+    <form id="boot-evidence" autocomplete="off" data-id="${esc(r.id)}">
+      <label>Linux boot · UTC<select name="boot_at" required><option value="">Select a boot</option>
+      ${r.uptime.history.map(h=>`<option value="${esc(h.boot_at)}">${date(h.boot_at,true)}</option>`).join('')}</select></label>
+      <label>Device log immediately before this boot<textarea data-log rows="4" maxlength="32768" spellcheck="false"></textarea></label>
+      <p class="field-hint">Check the device clock first. This browser checks the text locally. Only the selected boot time and probable cause are saved.</p>
+      <p role="status" aria-live="polite"></p><p class="error" role="alert"></p>
+      <div class="modal-actions"><button type="submit" value="clear">Clear cause</button>
+        <button type="submit" value="save" class="primary" disabled>Save probable cause</button></div>
+    </form></details>`;
+}
+document.addEventListener('input',e=>{
+  if(!e.target.matches('#boot-evidence [data-log]'))return;
+  const form=e.target.form,result=classifyGatewayLog(e.target.value);
+  form.querySelector('[role=status]').textContent=result.message;
+  form.querySelector('[value=save]').disabled=!result.cause;
+});
+function gatewayDiagnostics(u){
+  const activity=u?.activity||[];
+  return `${activity.length?`<h4>Modem and Remote SIM · UTC</h4>
+    <div class="table-wrap"><table><thead><tr><th>Last event</th><th>Line</th><th>Activity</th><th>Count</th></tr></thead>
+    <tbody>${activity.map(a=>`<tr><td data-label="Last event">${date(a.at,true)}</td>
+    <td data-label="Line">${esc(a.ordinal)}</td><td data-label="Activity">${esc(gatewayActivity[a.kind])}</td>
+    <td data-label="Count">${esc(a.count)}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+}
 function uptimeReadings(r){
   const u=r.uptime;
   const history=u?.history||[];
@@ -4658,12 +4719,14 @@ function uptimeReadings(r){
       <div><small>Measured · UTC</small><strong>${date(u.observed_at,true)}</strong></div>
     </div>`:'<p class="field-hint">No uptime reading yet. A connection loss alone does not confirm a reboot.</p>'}
     ${history.length?`<h4>Reboot history · UTC</h4>
-    <div class="table-wrap"><table><thead><tr><th>Boot time</th><th>Since prior boot</th><th>Uptime before → after</th><th>Evidence</th></tr></thead>
-    <tbody>${history.map(h=>`<tr><td data-label="Boot time">${date(h.boot_at,true)}</td>
+    <div class="table-wrap"><table><thead><tr><th>Linux boot</th><th>Since prior boot</th><th>Uptime before → after</th><th>Evidence</th><th>Probable cause · device log</th></tr></thead>
+    <tbody>${history.map(h=>`<tr><td data-label="Linux boot">${date(h.boot_at,true)}</td>
       <td data-label="Since prior boot">${uptimeDuration(h.interval_seconds)}</td>
       <td data-label="Before → after">${uptimeDuration(h.previous_seconds)} → ${uptimeDuration(h.seconds)}</td>
-      <td data-label="Evidence">${h.basis==='drop'?'Uptime decreased':'Estimated after a gap'}</td></tr>`).join('')}</tbody></table></div>`:
-      u?.observed_at?'<p class="field-hint">No reboot detected since the first reading.</p>':''}`;
+      <td data-label="Evidence">${h.basis==='drop'?'Uptime decreased':'Estimated after a gap'}</td>
+      <td data-label="Probable cause">${esc(bootCauses[h.log_cause]||'Unknown')}</td></tr>`).join('')}</tbody></table></div>`:
+      u?.observed_at?'<p class="field-hint">No reboot detected since the first reading.</p>':''}
+    ${gatewayDiagnostics(u)}`;
 }
 const simtestErrors={
   unavailable:'No response',denied:'Web login rejected',identity_changed:'Check device identity',
@@ -4719,6 +4782,51 @@ function simtestSwitch(r){
 function sharedMonitoring(r){
   return r.kind==='gateway'&&(r.uptime?.enabled||r.uptime?.supported);
 }
+function statusPanel(r){
+  const bank=r.kind==='simbank',enabled=bank?r.simtest?.enabled:r.uptime?.enabled;
+  if(!enabled)return '';
+  const row=bank?r.bank_read:r.uptime?.gsm_read;
+  const labels={ok:'Received',pending:'Reading',interrupted:'Interrupted',denied:'Web login rejected',
+    identity_changed:'SIM identity mismatch',unverified:'SIM identity unconfirmed',conflict:'Conflicting GSM report',
+    unavailable:'No response',invalid:'No usable data',credential_error:'Update web login'};
+  const awaiting=bank?'Waiting for the first successful monitoring check.':'Waiting for a fresh GSM registration.';
+  const title=bank?'Slot XML vs Remote SIM API':'GSM XML vs SMS Server API';
+  const time=row?date(row.checked_at,true)+' UTC · '+(labels[row.result]||'Unknown'):awaiting;
+  const message=row?.changed?' · Slot change pending':'';
+  return `<section class="device-status"><div class="uptime-heading"><strong>${title}</strong>
+    <span class="badge">Automatic · RADMIN</span></div>
+    <p class="field-hint">${esc(time+message)}</p>
+    ${row?.snapshot?statusComparison(row.snapshot):''}</section>`;
+}
+function statusComparison(snapshot){
+  const flag=(value,yes='Yes',no='No')=>value==null?'—':value?yes:no;
+  const badge=(bad,good)=>`<span class="badge ${bad?'bad':good?'good':''}">${bad?'Different':good?'Match':'—'}</span>`;
+  const identity=(row,key)=>badge(row.matches?.[key]===false,row.matches?.[key]===true);
+  const apiTime=row=>row.api_at?date(row.api_at,true):'—';
+  if(snapshot.slots){
+    const slots=snapshot.slots;
+    const differences=slots.filter(s=>s.differences.length).length;
+    const comparable=slots.filter(s=>s.identity!=null||['power','present'].some(k=>s.xml[k]!=null&&s.api[k]!=null)).length;
+    const pair=(s,k)=>`<span class="${s.differences.includes(k)?'badge bad':''}">${flag(s.xml[k])} / ${flag(s.api[k])}</span>`;
+    return `<p>${slots.length} slots · ${comparable} comparable · ${differences} with differences</p>
+      <p class="field-hint">Power and SIM presence show XML / API. GSM and state come from XML. A dash means no comparable value.</p>
+      <div class="table-wrap"><table><thead><tr><th>Slot · ID</th><th>Power</th><th>SIM present</th><th>IMSI</th><th>ICCID</th><th>GSM</th><th>State</th><th>API · UTC</th></tr></thead>
+      <tbody>${slots.map(s=>`<tr><td>${esc(s.ordinal)}${s.wire_id?' · '+esc(s.wire_id):''}</td><td>${pair(s,'power')}</td>
+      <td>${pair(s,'present')}</td><td>${identity(s,'imsi')}</td><td>${identity(s,'iccid')}</td><td>${flag(s.xml.gsm)}</td>
+      <td>${esc(s.xml.state||'—')}</td><td>${apiTime(s)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  const fields={registered:'GSM registered',operator:'Operator',rssi:'RSSI',lac:'LAC',cell:'Cell ID',
+    attached:'Packet attached',present:'SIM present',gprs:'GPRS login'};
+  const value=v=>typeof v==='boolean'?flag(v):esc(v??'—');
+  const {xml,api,differences}=snapshot;
+  return `<p>API · ${apiTime(snapshot)} UTC · ${differences.length} ${differences.length===1?'difference':'differences'}</p>
+    <div class="table-wrap"><table><thead><tr><th>Field</th><th>XML</th><th>API</th><th>Comparison</th></tr></thead>
+    <tbody>${Object.entries(fields).map(([k,label])=>`<tr><td>${label}</td><td>${value(xml[k])}</td><td>${value(api[k])}</td>
+      <td>${badge(differences.includes(k),xml[k]!=null&&api[k]!=null)}</td></tr>`).join('')}
+      ${['imsi','iccid'].map(key=>`<tr><td>${key.toUpperCase()}</td><td colspan="2">Hidden</td>
+        <td>${identity(snapshot,key)}</td></tr>`).join('')}
+    </tbody></table></div><p class="field-hint">LAC and Cell ID use decimal values. A dash means data was unavailable at the time of this read.</p>`;
+}
 function simtestPanel(r){
   const t=r.simtest;
   const allow=me.role==='admin'&&location.protocol==='https:'&&(t?.enabled||(t?.supported&&r.enabled));
@@ -4758,6 +4866,7 @@ function uptimePanel(r){
   const combined=t?.supported&&u?.supported&&r.enabled;
   const standalone=combined&&t.enabled&&!u.enabled;
   return `<section class="gateway-uptime"><div data-uptime="${esc(r.id)}">${uptimeReadings(r)}</div>
+    ${bootEvidence(r)}
     ${configure?`<details><summary>${u.enabled||standalone?'Monitoring settings':'Set up monitoring'}</summary>
     <form id="uptime-form" data-id="${esc(r.id)}">
       ${combined?simtestSwitch(r):''}
@@ -4780,7 +4889,7 @@ function detailFields(record,line){
     Object.keys(record).filter(key=>(key!=='observed_imsis'||record.multi_imsi)&&
       !['text','redacted_text','password','can_manage_assignment','can_restart_assignment',
       'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id',
-      'uptime','simtest','card_timing','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
+      'uptime','simtest','bank_read','card_timing','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
 
@@ -4987,7 +5096,7 @@ function detail(id){
     return;
   }
   if(s===specs.gateways&&summaryEnabled)diagnostics=uptimePanel(r);
-  if(s.table==='devices'&&summaryEnabled)diagnostics+=simtestPanel(r);
+  if(s.table==='devices'&&summaryEnabled)diagnostics+=`<div data-xml-snapshot>${statusPanel(r)}</div>`+simtestPanel(r);
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
     diagnostics=`<div data-line-cards="${esc(r.sim_id||'')}">${lineCardSections(r)}</div>`;
@@ -5086,6 +5195,21 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
       ...Array.from(document.querySelectorAll('#modal-content [data-card-diagnostics]'),showCardDiagnostics)]);return;
   }if(button.dataset.wire){const r=currentRows.find(x=>x.id===button.dataset.wire);modal('Line identifier',`<form id="wire-form" data-id="${r.id}"><label>Wire ID<input name="wire_id" value="${esc(r.wire_id)}" required maxlength="64"></label><p class="field-hint">Enter the actual identifier from the SMS/GoIP, settings, not the table row number.</p><p id="form-error" class="error"></p><div class="modal-actions"><button class="primary">Save</button></div></form>`);return;}if(button.dataset.page){offset=Math.max(0,offset+(button.dataset.page==='next'?50:-50));await load();return;}if(button.dataset.op){const s=specs[route()],r=currentRows.find(x=>x.id===button.dataset.id);modal('Confirm action',`<p>Object: <strong>${esc(r.name||r.label||r.id)}</strong></p><p>Action: ${esc({release:'request release of SIM',cancel:'cancel the job before dispatch',enable:'enable the inventory record',disable:'disable the inventory record',config_backup:'create a configuration backup job'}[button.dataset.op])}.</p><form id="action-form" data-id="${r.id}" data-op="${button.dataset.op}" data-generation="${r.generation||0}"><p id="form-error" class="error"></p><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Confirm</button></div></form>`);return;}if(button.dataset.action==='export'){const data=await api('export'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='goip-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}if(button.dataset.action==='bulk'){const ids=[...document.querySelectorAll('.row-select:checked')].map(x=>x.value);if(!ids.length){toast('Select devices first.');return;}modal('Bulk restart',`<p>Separate jobs will be created for ${ids.length} devices:</p><ul>${ids.map(id=>`<li>${esc(entityName('devices',id))}</li>`).join('')}</ul><p class="field-hint">Jobs will remain pending until a device adapter is available.</p><form id="bulk-form" data-ids="${ids.join(',')}"><div id="bulk-results"></div><div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Create jobs</button></div></form>`);}}catch(error){toast(error.message);}});
 document.addEventListener('submit',async e=>{e.preventDefault();const form=e.target;if(form.closest('.noc')||form.id==='softsim-form'||form.id==='pptp-password-source'||form.id.startsWith('subscription-')||form.id.startsWith('integration-'))return;
+if(form.id==='boot-evidence'){
+  const cause=e.submitter?.value==='clear'?'unknown':classifyGatewayLog(form.querySelector('[data-log]').value).cause;
+  if(!cause)return;
+  const body={boot_at:form.elements.boot_at.value,cause};
+  const buttons=form.querySelectorAll('button');
+  buttons.forEach(b=>b.disabled=true);
+  try{
+    await api('devices/'+encodeURIComponent(form.dataset.id)+'/uptime',{method:'POST',body:JSON.stringify(body)});
+    form.reset();
+    if(form.isConnected&&$('#modal').open){$('#modal').close();await load();}
+    toast(cause==='unknown'?'Reboot cause cleared.':'Probable reboot cause saved.');
+  }catch(error){form.querySelector('[role=alert]').textContent=error.message;}
+  finally{buttons.forEach(b=>b.disabled=false);}
+  return;
+}
 if(form.id==='simtest-form'||form.id==='uptime-form'){
   const action=e.submitter?.value||(form.id==='uptime-form'?'on':'save');
   const uptime=form.id==='uptime-form'&&action!=='save';

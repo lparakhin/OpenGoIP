@@ -208,6 +208,8 @@ Schema 99 preserves the enable setting and manual operator codes. It clears the 
 
 The database records each attempt before the external request. Duplicate reports, timeouts, worker restarts and dashboard refreshes cannot repeat a recorded attempt. The worker keeps the results for the current registration. A fresh report for the same cell is necessary to display a result. The first request for a new registration replaces the old records for that line. Run `opengoip-admin cell-lookup disable` to stop new requests and clear cached results. This leaves fixed site coordinates intact.
 
+Schema 100 keeps the same lookup key when an operator label disappears and returns during a continuous LOGIN. The numeric serving PLMN, radio technology, area and cell still identify each lookup. A confirmed change of SIM, SMS peer, credential, registration state or an expired registration gap starts a new attachment. A brief change of label still invalidates earlier AT results.
+
 ## Monitor gateway uptime
 
 Use **GoIP gateways** to check when Linux last started on a GoIP-1. Automatic checks support GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11. The upgrade to schema 80 leaves automatic checks off. Set up each gateway separately.
@@ -222,6 +224,38 @@ The **Uptime** column shows the value at the last measurement. The server subtra
 Select **Open** to see the last 32 detected boots and the interval between boot times. **Uptime decreased** indicates a drop in the Linux counter. **Estimated after a gap** means the calculated boot time is later than the previous reading, but the counter has already reached or exceeded its previous value. The history cannot identify the cause of a reboot or count multiple starts during a gap. Keep the server clock synchronized.
 
 If the gateway rejects the login, checks stop. In **Monitoring settings**, open **Change web login**, enter both fields and select **Save settings**. Linked SIMTEST checks use the new login. **Turn off checks** removes this login and linked SIMTEST monitoring. It keeps the uptime readings. When you open the gateway status page through an authorized remote web session, the server can also save a reading without a stored login. A database restore removes the login. Replacement or removal of the RADMIN registration clears both the login and the readings.
+
+### Compare XML with native reports
+
+Open a gateway or bank in the HTTPS portal. The comparison shows the last automatic RADMIN read and the native report available when OpenGoIP requested it. Check both UTC timestamps. A dash means that one or both sources have no comparable value. IMSI and ICCID show only the comparison results. OpenGoIP does not retain the XML, change SIM assignments, issue AT commands or send alerts for these differences.
+
+| Panel | Requirements | Trigger and interpretation |
+|---|---|---|
+| **GSM XML vs SMS Server API** | Supported GoIP-1 with uptime monitoring, a recent successful check and a fresh authenticated SMS Server LOGIN | One `status.xml?type=gsm` read per registration, including complete LOGIN reports. Compare registration, operator, signal, packet attachment, LAC and Cell ID. LAC and Cell ID appear in decimal. Signal can change between reports. |
+| **Slot XML vs Remote SIM API** | SMBT32-1.01-4-10 with the web login saved under SIMTEST monitoring. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A change to native presence, power, card identity or slot registration schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
+
+The bank waits three seconds after a change to combine a group of events. Reads are at least 30 seconds apart for a given login. With continuous changes, the next read becomes eligible after 60 seconds. A heartbeat or RADMIN reconnect alone never starts a new read. A closed TCP session or missing report cannot prove that a SIM is absent. Monitoring uses idle RADMIN connections and yields to existing remote web sessions. The portal refreshes the stored snapshot without requesting another device read.
+
+Only an XML result with matching SIM identity and consistent network data can supply missing operator or cell fields on Summary, for up to 60 seconds. The read cannot establish registration, extend its lifetime, set roaming or authorize a modem command. It works independently of the optional external WLOC service. An interrupted or failed request consumes its attempt. The bank comparison leaves the SIM inventory unchanged.
+
+### Identify a reboot
+
+Open **GoIP gateways** and select **Open**. **Reboot history** lists Linux boot estimates. **Modem and Remote SIM** lists accepted line restart requests, observed cycles after a request, TCP reconnections and connection losses. A count groups equivalent transport events within one minute. A GSM logout or a SIM reset alone cannot identify a reboot.
+
+1. Collect the device log before rebooting. The inspected GoIP-1 and SIM Bank service managers refer to `/tmp/log/*.svc.log`. Files in `/tmp` can disappear on restart. A restricted service console can omit file access. Ask the equipment provider for an authorized console or a service export if required.
+2. With authorized shell access on the device, check `ls -l /tmp/log` and read only the relevant service log. On GoIP-1, also check `/var/log/messages` or `/flash/log/messages` if the system logger is enabled. Availability depends on firmware and running services. Use a protected local console to retain the last messages across a restart. Keep device logs private.
+3. In the HTTPS portal, an administrator can open **Check a device log for a reboot cause**. Match the gateway and clock to one Linux boot in UTC. Paste only the lines immediately before that boot. The browser checks for a scheduled reboot, a network traffic timeout, a service failure or a remote reboot request. A modem-only event, conflicting causes and generic messages leave the cause unknown.
+4. Review the match and select **Save probable cause**. Only the boot timestamp and the cause code go to the server. **Clear cause** removes the annotation. The operator selects the boot manually. OpenGoIP cannot verify the time or origin of the snippet.
+
+The inspected status pages provide current observations. `reboot_status.xml` returns a reboot key for the firmware interface. It has no history or cause field. The OpenGoIP RADMIN broker provides web access only.
+
+The [GoIP-1](../research/firmware_analysis/extracted/goip1_jffs2/etc/init.d/rc) and [bank](../research/firmware_analysis/extracted/smb_base_lzma/etc/init.d/rc) startup scripts select TCP 13000 for Telnet when `FTN` differs from `1`. The login program is `loginlimit`. The scripts do not establish that the port is reachable or that an account has shell access. Use an authorized service account on an isolated management LAN only. Telnet transmits credentials in clear text. The inspected builds showed no running configuration for an SSH server.
+
+The VPS journal covers the OpenGoIP listeners and workers.
+
+```sh
+journalctl --utc -u opengoip@gateway-listen.service -u opengoip@remote-sim-listen.service -u opengoip@cell-lookup.service --since '3 hours ago' --no-pager
+```
 
 ## Monitor SIMTEST
 

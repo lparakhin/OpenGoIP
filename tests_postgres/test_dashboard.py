@@ -276,9 +276,9 @@ class DashboardTests(NetworkFixture):
                 "ciphertext) VALUES(?,'sms',1,'maptest','192.0.2.17','map-credential',?,?) RETURNING *",
                 (self.line['device_id'],bytes(12),b'fixture')).fetchone()
             db.execute('UPDATE cell_lookup_policy SET enabled=true')
-            def report(seq,operator):
+            def report(seq,operator,state='LOGIN'):
                 peer=('192.0.2.17',1234)
-                event=parse_event((f'req:{seq};id:maptest;pass:fixture;gsm_status:LOGIN;signal:17;pro:{operator};'
+                event=parse_event((f'req:{seq};id:maptest;pass:fixture;gsm_status:{state};signal:17;pro:{operator};'
                      'imsi:250020123456789;CELLINFO:LAC:001A,CELL ID:00AB;').encode(),Profile('fixture'))
                 gateway_registration.record(db,credential['generation'],peer)
                 gateway_sim.record(db,credential,event,peer)
@@ -294,18 +294,51 @@ class DashboardTests(NetworkFixture):
                 self.assertTrue(cell_locations.tick(self.settings))
                 self.assertEqual(status()['status'],'unavailable')
                 self.assertFalse(cell_locations.tick(self.settings))
+                report(2,'')
+                self.assertFalse(cell_locations.tick(self.settings))
+                report(3,'MTS-RUS')
+                self.assertEqual(status()['plmn'],'25001')
+                self.assertEqual(status()['status'],'unavailable')
+                self.assertFalse(cell_locations.tick(self.settings))
+                report(4,'MTS')
+                self.assertFalse(cell_locations.tick(self.settings))
                 send.assert_called_once_with(wloc.Cell('GSM','25001',26,171))
+                report(5,'','LOGOUT')
+                report(6,'MTS-RUS')
+                self.assertTrue(cell_locations.tick(self.settings))
+                self.assertEqual(send.call_count,2)
             state=self.read(ROOT+'summary')['lines'][0]
             self.assertIsNone(state['serving_plmn'])
             self.assertEqual(state['home_plmn'],'25002')
             self.assertIsNone(state['roaming_badge'])
-            self.command('dashboards/cell-operator','POST',dict(params,plmn=None))
+            self.command('dashboards/cell-operator','POST',dict(params,operator='MTS-RUS',plmn=None))
             self.assertEqual(status()['status'],'no_plmn')
-            report(2,'New network')
+            report(7,'New network')
             self.command('dashboards/cell-operator','POST',params,409)
-            report(3,'250-02')
+            report(8,'250-02')
             self.assertEqual(status()['plmn'],'25002')
             self.assertEqual(status()['status'],'pending')
+
+    def test_mts_pairing_requires_numeric_confirmation_on_this_attachment(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE cell_lookup_policy SET enabled=true")
+            line = dict(self.line, site_id=None, enabled=True, gateway='Gateway', channel=1)
+            line['_cell'] = dict(operator='MTS-RUS', plmn=None, rat='GSM', region={'decimal':'5'},
+                                 cell={'value_decimal':'10'}, cell_domain='CS', observed_at='now',
+                                 session={'since':'first'})
+            now = datetime.now(UTC)
+            def status():
+                return cell_locations.locations(db, {}, [line], now)[0]['items'][0]
+            self.assertEqual(status()['status'], 'no_plmn')
+            line['_cell'].update(operator='MTS', plmn='25001')
+            with patch.object(cell_locations,'current_locations',
+                              side_effect=lambda db: cell_locations.locations(db, {}, [line], now)):
+                cell_locations.reserve(db)
+            line['_cell'].update(operator='MTS-RUS', plmn=None)
+            self.assertEqual(status()['plmn'], '25001')
+            self.assertFalse(status()['manual'])
+            line['_cell']['session']['since'] = 'next'
+            self.assertEqual(status()['status'], 'no_plmn')
 
     def test_gateway_transport_evidence_counts_a_gateway_once(self):
         device = self.line['device_id']
@@ -507,6 +540,22 @@ class DashboardTests(NetworkFixture):
 
 
 class DashboardMigrationTests(PostgresCase):
+    def test_schema_99_preserves_existing_registration_and_cell_attempt(self):
+        migrate(self.settings,target=99)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('d','Gateway','gateway',1,'old')")
+            db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES('l','d',1,'line')")
+            db.execute("INSERT INTO gateway_sim_observations(line_id,generation,registration,registration_since,sequence) "
+                       "VALUES('l','g','registered',now(),1)")
+            db.execute("INSERT INTO cell_location_cache(cell_key,status,line_id,registration_key,request_id) "
+                       "VALUES('GSM/25001/5/10','unavailable','l','previous',?)", (uuid4(),))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertTrue(db.execute('SELECT location_since=registration_since AS same '
+                                       'FROM gateway_sim_observations').fetchone()['same'])
+            self.assertEqual(db.execute('SELECT registration_key,confirmed_mts FROM cell_location_cache').fetchone(),
+                             {'registration_key':'previous','confirmed_mts':False})
+
     def test_schema_98_keeps_lookup_policy_and_discards_unscoped_cache(self):
         migrate(self.settings,target=98)
         with Connection(self.settings) as db:

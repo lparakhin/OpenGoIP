@@ -57,6 +57,8 @@ For a line without fixed coordinates, compare the channel in **Gateway sites** w
 3. If the gateway supplies only a name, select **Set MCC/MNC** as an administrator. Enter the five or six digits of the serving network, including leading zeros. Select **Save**. **Edit MCC/MNC** lets you change or clear the code. The code applies only to that line and operator name on the map. A numeric network report takes priority. The code cannot change registration, the home SIM network or roaming policy.
 4. Green points identify cell matches. Amber points indicate an estimate for the wider area. The distance in metres is the accuracy value from the service. Neither estimate establishes the exact position of the gateway. Estimates do not change the site record. Wallboards omit the estimates.
 
+The map recognizes `MTS` and `MTS-RUS` as aliases only after confirmation of serving PLMN `25001` on this line. A manually confirmed mapping lasts until an administrator changes or removes it. A numeric serving code observed alongside the name during a lookup applies only to that registration. The SIM home PLMN cannot confirm this mapping. Monitored gateways make a [single GSM status read per registration](NATIVE_DEPLOYMENT_EN.md#compare-xml-with-native-reports) on monitored gateways.
+
 The browser draws a local base map from Natural Earth through the locked `world-atlas` package. Only the server worker contacts WLOC. [Natural Earth terms](https://www.naturalearthdata.com/about/terms-of-use/)
 
 ## Use wallboard mode

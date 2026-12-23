@@ -67,7 +67,7 @@ def evidence(context, observation, gateway):
         return record['observed_at'] or record['received_at']
 
     if since:
-        session = {'since': since}
+        session = {'since': gateway.get('line_location_since') or since}
     else:
         registration = max(candidates, key=stamp)
         session = {'epoch': registration['epoch'], 'domain': registration['domain']}
@@ -125,6 +125,10 @@ def registration_keys(db, lines):
     return result
 
 
+def mts(operator):
+    return bool(operator and operator.strip().upper() in ('MTS', 'MTS-RUS'))
+
+
 def locations(db, sites, lines, now):
     """Join only observations in the caller's scope. Configured sites take priority."""
     active = enabled(db)
@@ -133,6 +137,11 @@ def locations(db, sites, lines, now):
     registrations = registration_keys(db, lines) if active else {}
     cached = {(r['line_id'], r['cell_key']): r for r in db.execute(
         'SELECT * FROM cell_location_cache WHERE line_id=ANY(?)', (list(registrations),))} if registrations else {}
+    # Only a confirmed serving code on this line can link the two spellings.
+    # An observed pairing expires at the next attachment. Never use SIM home.
+    confirmed = {ident for (ident, key), r in cached.items() if r['confirmed_mts']
+                 and r['registration_key'] == registrations[ident]}
+    mapped = {ident for (ident, name), value in hints.items() if mts(name) and value == '25001'}
     rows, pending = [], {}
     for line in lines:
         site = sites.get(line['site_id'])
@@ -148,8 +157,14 @@ def locations(db, sites, lines, now):
         operator = sample['operator']
         plmn = sample['plmn']
         if not plmn and operator:
-            plmn = hints.get((line['id'], operator))
-            row.update(operator=operator, manual=True)
+            ident = line['id']
+            plmn = hints.get((ident, operator))
+            if mts(operator) and (ident in confirmed or ident in mapped):
+                if plmn and plmn != '25001':
+                    row.update(status='conflict')
+                    continue
+                plmn = '25001'
+            row.update(operator=operator, manual=ident not in confirmed or not mts(operator))
         row.update(observed_at=sample['observed_at'], rat=sample['rat'], plmn=plmn, cell_domain=sample['cell_domain'],
                    area=int(sample['region']['decimal']), cell=int(sample['cell']['value_decimal']))
         if not plmn:
@@ -168,7 +183,7 @@ def locations(db, sites, lines, now):
         found = cached.get((ident, key.key))
         if not found or found['registration_key'] != token:
             row['status'] = 'pending'
-            pending.setdefault(key, []).append((ident, token))
+            pending.setdefault(key, []).append((ident, token, sample['plmn'] == '25001' and mts(operator)))
             continue
         status = found['status']
         if status == 'pending' and (now - found['checked_at']).total_seconds() >= 60:
@@ -194,10 +209,10 @@ def reserve(db):
         return None
     cell, lines = next(iter(pending.items()))
     request_id = uuid4()
-    for ident, token in lines:
+    for ident, token, confirmed in lines:
         db.execute('DELETE FROM cell_location_cache WHERE line_id=? AND registration_key<>?', (ident, token))
-        db.execute("INSERT INTO cell_location_cache(line_id,registration_key,cell_key,request_id,status) "
-                   "VALUES(?,?,?,?,'pending')", (ident, token, cell.key, request_id))
+        db.execute("INSERT INTO cell_location_cache(line_id,registration_key,cell_key,request_id,confirmed_mts,status) "
+                   "VALUES(?,?,?,?,?,'pending')", (ident, token, cell.key, request_id, confirmed))
     return cell, request_id
 
 

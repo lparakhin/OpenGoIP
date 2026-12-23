@@ -118,6 +118,7 @@ MIGRATIONS = (
     Migration(97, '097_radio_and_telegram.sql'),
     Migration(98, '098_cell_locations.sql'),
     Migration(99, '099_registration_cell_lookup.sql'),
+    Migration(100, '100_gateway_diagnostics.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

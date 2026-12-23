@@ -35,6 +35,10 @@ def parse_status(payload):
     if root.tag != 'status':
         raise ValueError('Invalid SIMbank status root')
 
+    return parse_slots(root)
+
+
+def parse_slots(root):
     fields = {}
     for element in root:
         if not len(element):

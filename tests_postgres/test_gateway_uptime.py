@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from goipcontrol import gateway_uptime as uptime
+from goipcontrol import gateway_gsm, gateway_sim, gateway_uptime as uptime
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
@@ -73,6 +73,37 @@ class UptimeTests(PostgresCase):
         self.write(self.path + '/registration', dict(self.credential, secret='changed'))
         self.assertIsNone(self.report()['seconds'])
 
+    def test_log_cause_is_scoped_to_one_existing_boot_and_preserves_settings(self):
+        self.write(self.config, self.login_data)
+        now = datetime.now(UTC)
+        with Connection(self.settings) as db, db.write_transaction():
+            uptime.observe(db, self.generation, now - timedelta(minutes=5), 7200)
+            uptime.observe(db, self.generation, now, 15)
+        boot = self.report()['history'][0]['boot_at']
+        request = {'boot_at': boot, 'cause': 'scheduled'}
+        self.write(self.config, dict(request, log='ignored'), status=422)
+        self.write(self.config, dict(request, cause='guessed'), status=422)
+        self.write(self.config, dict(request, boot_at=now.isoformat()), status=409)
+        self.write(self.config, request)
+        self.assertEqual(self.report()['history'][0]['log_cause'], 'scheduled')
+        self.assertTrue(self.report()['enabled'])
+        self.write(self.config, dict(request, cause='unknown'))
+        self.assertNotIn('log_cause', self.report()['history'][0])
+
+    def test_transport_and_modem_activity_stay_out_of_boot_history(self):
+        from goipcontrol import device_connections
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO jobs(id,kind,target_id,status,reason,payload,actor_id,created_at) "
+                       "SELECT 'restart','line.restart',l.id,'succeeded','','{}',u.id,'now' FROM lines l,users u")
+            db.execute("INSERT INTO line_restarts(job_id,generation,destination) VALUES('restart','demo','sms')")
+            for _ in range(2):
+                device_connections.write(db, 'sim', 'tcp', 'observed', ('192.0.2.1', 1234), self.device, 1,
+                                         reason='gateway_sim_reconnected', at=datetime(2026,1,1,tzinfo=UTC))
+        report = self.report()
+        self.assertFalse(report['history'])
+        self.assertEqual([(x['kind'], x['count']) for x in report['activity']],
+                         [('modem_cycle', 1), ('gateway_sim_reconnected', 2)])
+
     def test_bounded_history_survives_disable(self):
         self.write(self.config, self.login_data)
         now = datetime.now(UTC)
@@ -125,18 +156,75 @@ class UptimeTests(PostgresCase):
             self.assertEqual(viewer.post('/api/v1/' + self.config, json=self.login_data,
                                          headers=headers).status_code, 403)
 
+    xml = (b'<?xml version="1.0" encoding="gb2312"?><status><l1_gsm_status>Y</l1_gsm_status>'
+           b'<l1_gsm_cur_oper>MTS-RUS</l1_gsm_cur_oper><l1_lac>LAC:01B3,CELL ID:52FA</l1_lac>'
+           b'<l1_sim_imsi>250020123456789</l1_sim_imsi></status>')
+
+    def login_report(self):
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,source_ip,generation,nonce,"
+                       "ciphertext,last_seen,peer_ip,peer_port) VALUES(?,'sms',1,'gsm-fixture','192.0.2.17',"
+                       "'gsm-credential',?,?,clock_timestamp(),'192.0.2.17',1234)",
+                       (self.device,bytes(12),b'fixture'))
+            return db.execute(
+                "INSERT INTO gateway_sim_observations(line_id,generation,peer_ip,peer_port,sequence,imsi,"
+                "registration,registration_since,location_since) SELECT id,'gsm-credential','192.0.2.17',1234,1,"
+                "'250020123456789','registered',now(),now() FROM lines WHERE device_id=? RETURNING line_id",
+                (self.device,)).fetchone()['line_id']
+
+    def test_gsm_read_single_reservation_stale_result_and_identity_checks(self):
+        self.write(self.config, self.login_data)
+        self.login_report()
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture' WHERE protocol='radmin'")
+            db.execute("UPDATE gateway_uptime SET checked_at=now(),result='ok',observed_at=now(),"
+                       "uptime_seconds=60,boot_at=now()-interval '1 minute'")
+            db.execute("UPDATE gateway_sim_observations SET serving_operator='MTS',cell_info='LAC:01B3,CELL ID:52FA'")
+            self.assertTrue(uptime.due(self.settings, [self.generation]))
+            db.execute("UPDATE gateway_sim_observations SET serving_operator=NULL,cell_info=NULL")
+            self.assertTrue(uptime.due(self.settings, [self.generation]))
+            check = uptime.claim(self.settings, self.identity)
+            self.assertTrue(check['gsm'])
+            self.assertIsNone(uptime.claim(self.settings, self.identity))
+            for xml, reason in ((self.xml.replace(b'25002', b'25003'), 'identity_changed'),
+                                (self.xml.replace(b'250020123456789', b''), 'unverified'),
+                                (self.xml.replace(b'>Y<', b'>&lt;font color="#FF0000">N&lt;/font><'), 'conflict'),
+                                (self.xml.replace(b'<status>', b'<status><l1_lac/>'), 'invalid'),
+                                (b'<!DOCTYPE status><status/>', 'invalid'), (b'X'*131073, 'invalid')):
+                self.assertEqual(gateway_gsm.measurement(check, 200, xml)[0], reason)
+            changed = dict(check, rssi=8, serving_operator='MTS', cell_info='LAC:01B3,CELL ID:0001',
+                           packet_attached=False, confirmed_mts=True)
+            reason, snapshot = gateway_gsm.measurement(changed, 200, self.xml.replace(
+                b'</status>', b'<l1_gsm_signal>13</l1_gsm_signal></status>'))
+            self.assertEqual(reason, 'conflict')
+            self.assertCountEqual(snapshot['differences'], ['cell','rssi'])
+            self.assertEqual(snapshot['api']['rssi'], 8)
+            self.assertIsNone(snapshot['xml']['attached'])
+            db.execute("UPDATE gateway_sim_observations SET registration='not_registered'")
+            uptime.finish(self.settings, check, *gateway_gsm.measurement(check, 200, self.xml))
+            self.assertNotEqual(self.report()['gsm_read']['result'], 'ok')
+            db.execute("UPDATE gateway_sim_observations SET registration='registered',location_since=now()")
+            retry = uptime.claim(self.settings, self.identity)
+            uptime.finish(self.settings, retry, 'unavailable')
+            self.assertFalse(uptime.due(self.settings, [self.generation]))
+            self.assertEqual(self.report()['gsm_read']['result'], 'unavailable')
+            with db.write_transaction():
+                pause_restored_access(db, 100)
+                self.assertIsNone(db.execute('SELECT 1 FROM gateway_gsm_reads').fetchone())
+                self.assertIsNone(db.execute('SELECT ciphertext FROM gateway_uptime').fetchone()['ciphertext'])
+
     def test_status_get_and_credential_rejection(self):
         async def exercise():
             broker = NativeBroker()
             listener = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'), broker)
             async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
-                async def fetch(reply):
+                async def fetch(reply, target=b'status.html'):
                     peer = asyncio.create_task(self.device_exchange(server.sockets[0].getsockname(), reply))
                     async with broker.waiting:
                         await broker.waiting.wait_for(lambda: self.device in broker.idle)
                     await uptime.poll(self.settings, self.wrapping, broker, self.identity)
                     head, body = await peer
-                    self.assertTrue(head.startswith(b'GET /default/en_US/status.html HTTP/1.1'))
+                    self.assertTrue(head.startswith(b'GET /default/en_US/'+target+b' HTTP/1.1'))
                     self.assertIn(b'authorization: Basic dXNlcjpmaXh0dXJlLXdlYi1sb2dpbg==', head)
                     self.assertNotIn(b'cookie:', head.lower())
                     self.assertEqual(body, b'')
@@ -144,6 +232,24 @@ class UptimeTests(PostgresCase):
                 await fetch(response(b'<script>var uptime_s="234.67";</script>'))
                 self.assertEqual(self.report()['seconds'], 234)
                 self.assertFalse(uptime.due(self.settings, [self.generation]))
+                line = self.login_report()
+                await fetch(response(self.xml), b'status.xml?type=gsm')
+                reading = self.report()['gsm_read']
+                self.assertEqual(reading['result'], 'ok')
+                self.assertTrue(reading['snapshot']['identity'])
+                self.assertEqual(reading['snapshot']['differences'], [])
+                self.assertNotIn('250020123456789', str(reading))
+                self.assertFalse(uptime.due(self.settings, [self.generation]))
+                with Connection(self.settings) as db:
+                    reports = gateway_sim.binding_reports(db, [line])
+                    self.assertIsNone(reports[line]['line_cell_info'])
+                    gateway_gsm.supplement(db, reports)
+                    self.assertEqual(reports[line]['line_cell_info'], 'LAC:01B3,CELL ID:52FA')
+                    self.assertEqual(reports[line]['line_operator'], 'MTS-RUS')
+                    db.execute("UPDATE gateway_gsm_reads SET checked_at=now()-interval '61 seconds'")
+                    reports = gateway_sim.binding_reports(db, [line])
+                    gateway_gsm.supplement(db, reports)
+                    self.assertIsNone(reports[line]['line_cell_info'])
                 self.write(self.config, self.login_data)
                 await fetch(response(status=b'401 Unauthorized'))
                 report = self.report()

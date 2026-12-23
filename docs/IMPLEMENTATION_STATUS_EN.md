@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 100 preserves cell attempts across operator label changes. Monitored GoIP-1 gateways and SMBT32 banks [compare automatic XML reads with native reports](NATIVE_DEPLOYMENT_EN.md#compare-xml-with-native-reports). The gateway panel separates Linux boot history from modem and Remote SIM activity and accepts [operator-reviewed log evidence](NATIVE_DEPLOYMENT_EN.md#identify-a-reboot). Device log collection requires separate service access. Live firmware validation remains open.
+
 [Gateway sites and route status](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map) use the same registration observation for each GoIP line. The [Telegram monitor](INTEGRATIONS_EN.md#mt-sms-status-and-offline-alerts) checks the current voice result before it closes an incident. A single LOGIN with no operator and no modem confirmation requires another report. Schema 99 is unchanged.
 
 Schema 99 changes [gateway cell lookup](NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup) to one request for each distinct serving cell during a registration. PostgreSQL notifies the worker after a relevant change. The worker has no periodic scan or retry timer. See the [event and duplicate checks](stage_reports/12_RESULT_EN.md#one-lookup-per-registration-and-serving-cell).

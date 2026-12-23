@@ -1401,7 +1401,28 @@ simtest_report = request({
     'outcome': {'enum': [None, 'pending', 'confirmed', 'unconfirmed']},
     'restorations': {'type': 'integer', 'minimum': 0},
 })
-operation('post', '/api/v1/devices/{id}/uptime', 'Configure gateway uptime and SIMTEST checks',
+status_flag = {'type':['boolean','null']}
+schemas['DeviceRadioValues'] = request({
+    'registered':status_flag, 'present':status_flag, 'attached':status_flag, 'gprs':status_flag,
+    'rssi': {'type':['integer','null']}, 'operator': {'type':['string','null']},
+    'lac': {'type':['integer','null']}, 'cell': {'type':['integer','null']}, 'power':status_flag,
+    'state': {'enum':[None,'WARNING','RUNNING','SLEEP','DISABLE']}, 'gsm':status_flag,
+})
+status_values = {'$ref':'#/components/schemas/DeviceRadioValues'}
+comparison_fields = {
+    'xml':status_values, 'api':status_values, 'api_at':{'type':['string','null'],'format':'date-time'},
+    'identity':status_flag, 'matches':request({'imsi':status_flag, 'iccid':status_flag}),
+    'differences':{'type':'array','items':{'type':'string'}},
+}
+bank_read = request({
+    'checked_at': string(format='date-time'), 'changed': {'type':'boolean'},
+    'result':{'enum':['pending','ok','invalid','denied','unavailable','credential_error','interrupted']},
+    'snapshot':{'oneOf':[{'type':'null'},request({'slots':{'type':'array','maxItems':32,'items':request({
+        **comparison_fields, 'ordinal':{'type':'integer'}, 'wire_id':{'type':['integer','null']},
+    })}})]},
+})
+boot_causes = ['scheduled', 'network', 'service', 'remote']
+operation('post', '/api/v1/devices/{id}/uptime', 'Configure gateway checks or annotate one reboot',
           {'oneOf': [
               {**request({'enabled': {'const': True}, 'username': string(limit=64, writeOnly=True),
                           'password': string(limit=128, writeOnly=True), 'simtest_automatic': {'type': 'boolean'}},
@@ -1409,7 +1430,10 @@ operation('post', '/api/v1/devices/{id}/uptime', 'Configure gateway uptime and S
               {**request({'enabled': {'const': True}, 'simtest_automatic': {'type': 'boolean'}},
                          ('enabled', 'simtest_automatic')), 'additionalProperties': False},
               {**request({'enabled': {'const': False}}, ('enabled',)), 'additionalProperties': False},
-          ]}, description='HTTPS administrators only. Supply both login fields or use the saved gateway login. '
+              {**request({'boot_at': string(format='date-time'), 'cause': {'enum': [*boot_causes, 'unknown']}},
+                         ('boot_at', 'cause')), 'additionalProperties': False},
+          ]}, description='HTTPS administrators only. Send the exact history boot_at and a probable cause from '
+          'the device log to annotate a reboot. Use unknown to clear it. For monitoring, supply both login fields or use the saved gateway login. '
           'Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing '
           'checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep '
           'the SIMTEST policy. Disabling uptime deletes its login and stops linked checks.')
@@ -1417,7 +1441,7 @@ uptime_event = request({
     'boot_at': string(format='date-time'), 'observed_at': string(format='date-time'),
     'previous_at': string(format='date-time'), 'previous_seconds': {'type': 'integer'},
     'seconds': {'type': 'integer'}, 'interval_seconds': {'type': 'integer'},
-    'basis': {'enum': ['drop', 'gap']},
+    'basis': {'enum': ['drop', 'gap']}, 'log_cause': {'enum': boot_causes},
 })
 uptime_report = request({
     'enabled': {'type': 'boolean'}, 'supported': {'type': 'boolean'}, 'connected': {'type': 'boolean'},
@@ -1427,12 +1451,23 @@ uptime_report = request({
     'checked_at': {'type': ['string','null'], 'format': 'date-time'},
     'result': {'enum': [None, 'ok', 'unavailable', 'denied', 'invalid', 'credential_error', 'identity_changed']},
     'history': {'type': 'array', 'maxItems': 32, 'items': uptime_event},
+    'activity': {'type': 'array', 'maxItems': 8, 'items': request({
+        'at': string(format='date-time'), 'ordinal': {'type': 'integer'}, 'count': {'type': 'integer'},
+        'kind': {'enum': ['modem_cycle','modem_ack','gateway_sim_reconnected',
+                          'gateway_sim_disconnected','gateway_sim_idle_timeout']},
+    })},
+    'gsm_read': {'oneOf': [{'type': 'null'}, request({
+        'checked_at': string(format='date-time'),
+        'result': {'enum': ['pending','ok','invalid','unavailable','denied','credential_error',
+                            'identity_changed','unverified','conflict','interrupted']},
+        'snapshot': {'oneOf':[{'type':'null'},request(comparison_fields)]},
+    })]},
 })
 setup_route = '/api/v1/devices/{id}/setup'
 setup_secret = string('Leave empty to keep the saved credential.', 128, minLength=0, writeOnly=True)
 setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
 for resource, properties in (
-    ('devices', {'simtest': simtest_report, 'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
+    ('devices', {'simtest': simtest_report, 'bank_read': bank_read, 'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
                  'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time')}),
     ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
                                       limit=15, pattern='^[0-9]{15}$'),

@@ -15,6 +15,18 @@ LIVE_REPORT = (
 )
 
 
+# Optional operator text can disappear between two LOGIN reports. Keep the
+# stricter operator boundary for AT results, and deduplicate map reads by
+# attachment and the complete numeric cell key.
+NEW_ATTACHMENT = (
+    '(gateway_sim_observations.generation,gateway_sim_observations.peer_ip,'
+    'gateway_sim_observations.peer_port,gateway_sim_observations.registration,'
+    'gateway_sim_observations.imsi,gateway_sim_observations.iccid) IS DISTINCT FROM '
+    '(EXCLUDED.generation,EXCLUDED.peer_ip,EXCLUDED.peer_port,EXCLUDED.registration,EXCLUDED.imsi,EXCLUDED.iccid) '
+    "OR gateway_sim_observations.observed_at<=EXCLUDED.observed_at-? * interval '1 second'"
+)
+
+
 # A confirmed SoftSIM can stay registered while its TCP connection is
 # replaced. C91 does not imply a reset or an identity read. Require a later
 # LOGIN with both identifiers and the current provider grant instead. A50
@@ -57,20 +69,18 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
     # Only a recent report can authorize an operation, even during a short gap.
     saved = db.execute(
         'INSERT INTO gateway_sim_observations (line_id,generation,peer_ip,peer_port,sequence,'
-        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,call_reports_disabled,registration_since) '
-        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp() FROM lines l WHERE l.device_id=? AND l.ordinal=? '
+        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,call_reports_disabled,registration_since,location_since) '
+        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,?,?,statement_timestamp(),statement_timestamp() FROM lines l WHERE l.device_id=? AND l.ordinal=? '
         'ON CONFLICT (line_id) DO UPDATE SET generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,'
         'peer_port=EXCLUDED.peer_port,sequence=EXCLUDED.sequence,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,'
         'msisdn=EXCLUDED.msisdn,serving_operator=EXCLUDED.serving_operator,registration=EXCLUDED.registration,'
         'rssi=EXCLUDED.rssi,cell_info=EXCLUDED.cell_info,packet_attached=EXCLUDED.packet_attached,'
         'call_reports_disabled=EXCLUDED.call_reports_disabled,'
-        'registration_since=CASE WHEN (gateway_sim_observations.generation,gateway_sim_observations.peer_ip,'
-        'gateway_sim_observations.peer_port,gateway_sim_observations.registration,gateway_sim_observations.imsi,'
-        'gateway_sim_observations.iccid,gateway_sim_observations.serving_operator) IS DISTINCT FROM '
-        '(EXCLUDED.generation,EXCLUDED.peer_ip,EXCLUDED.peer_port,EXCLUDED.registration,EXCLUDED.imsi,'
-        'EXCLUDED.iccid,EXCLUDED.serving_operator) '
-        "OR gateway_sim_observations.observed_at<=EXCLUDED.observed_at-? * interval '1 second' "
+        f'registration_since=CASE WHEN {NEW_ATTACHMENT} OR '
+        'gateway_sim_observations.serving_operator IS DISTINCT FROM EXCLUDED.serving_operator '
         'THEN EXCLUDED.registration_since ELSE gateway_sim_observations.registration_since END,'
+        f'location_since=CASE WHEN {NEW_ATTACHMENT} THEN EXCLUDED.registration_since '
+        'ELSE COALESCE(gateway_sim_observations.location_since,gateway_sim_observations.registration_since) END,'
         'observed_at=EXCLUDED.observed_at '
         'WHERE gateway_sim_observations.generation<>EXCLUDED.generation '
         'OR gateway_sim_observations.peer_ip IS DISTINCT FROM EXCLUDED.peer_ip '
@@ -79,7 +89,7 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
         'RETURNING line_id,observed_at,registration_since',
         (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached, disabled,
-         credential['device_id'], credential['line'], registration_gap_seconds),
+         credential['device_id'], credential['line'], registration_gap_seconds, registration_gap_seconds),
     ).fetchone()
     if not saved:
         return
@@ -110,12 +120,12 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
         )
 
 
-def binding_reports(db, line_ids, *, include_local_card=False):
+def binding_reports(db, line_ids, *, include_local_card=False, location=False):
     if not line_ids:
         return {}
     records = db.execute(
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
-        'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,'
+        'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,g.location_since,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
         'sess.network_valid_until>clock_timestamp() AS network_fresh,'
         "LEAST(sess.network_valid_until,g.observed_at+interval '60 seconds',"
@@ -288,6 +298,8 @@ def binding_reports(db, line_ids, *, include_local_card=False):
             'dial_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['dial_admitted'],
             'dial_admitted': report['dial_admitted'],
         }
+        if location and show_line_radio and report['location_since']:
+            values[report['line_id']]['line_location_since'] = report['location_since'].isoformat()
     return values
 
 

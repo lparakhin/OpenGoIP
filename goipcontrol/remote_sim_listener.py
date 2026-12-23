@@ -213,6 +213,10 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
             ).fetchone()['last_seen']
             if connection_id is not None and not established:
                 registered_at = seen
+                if line and current['last_seen'] and not udp:
+                    device_connections.write(db, 'sim', transport, 'observed', peer, entry['device_id'], entry['ordinal'],
+                                             reason='gateway_sim_reconnected', wire_id=frame.wire_id,
+                                             role=frame.source_role, command=frame.command, payload_bytes=len(frame.payload))
                 if not udp:
                     device_restart.observe(db, current, tcp=True)
                 if frame.source_role == wire.BANK:

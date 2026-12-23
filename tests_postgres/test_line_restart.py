@@ -307,6 +307,11 @@ class LineRestartTests(PostgresCase):
                     await asyncio.wait_for(reader.read(), 4)
                     reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
                     await report(1)
+                    with Connection(self.settings) as db:
+                        events = db.execute("SELECT sum(count) AS n FROM device_connections "
+                                            "WHERE reason='gateway_sim_reconnected' AND device_id=?",
+                                            (self.device,)).fetchone()
+                        self.assertEqual(events['n'], 1)
                 self.check(ident, 'succeeded')
             finally:
                 task.cancel()
