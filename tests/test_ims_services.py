@@ -131,7 +131,7 @@ class ServicesTest(unittest.TestCase):
         self.assertRaises(RuntimeError,self.incoming,'MESSAGE','application/vnd.3gpp.sms',body,cid='db')
         self.assertEqual(len(self.sent),sent)
 
-    def test_incoming_server_port_uses_reverse_pair_for_udp_and_tcp(self):
+    def test_protected_udp_replies_use_client_sa_and_tcp_reuses_server_flow(self):
         s = self.reg.security
         s.pc, s.ps, s.spi_pc, s.spi_ps, s.aes = 6101, 6102, 1000, 1001, False
         s.bind(Mock(ik=bytes(16)))
@@ -139,11 +139,16 @@ class ServicesTest(unittest.TestCase):
                                  'Call-ID: options','CSeq: 1 OPTIONS','To: <sip:ue@ims.test>',
                                  'From: <sip:proxy@ims.test>;tag=peer'])
         packets = self.reg.packets
+        del self.reg.send  # Use Registrar.send to check the actual protected UDP port pair.
         packets.receive_transport = Mock(return_value=(s.spi_s,17,udp(PROXY,LOCAL,s.pc,s.server,request)))
         packets.send = Mock(return_value=[])
         data, server = self.reg.transport(b'', True, None)
         self.reg.dispatch(data, False, None, server=server)
-        self.assertEqual(packets.send.call_args.args[1:],(s.server,s.pc,s.reply_sa))
+        self.assertEqual(packets.send.call_args.args[1:],(s.client,s.ps,s.outbound))
+        _, options, _ = sip.parse(packets.send.call_args.args[0])
+        self.assertIn('INVITE', sip.get(options, 'allow'))
+        self.assertIn('application/sdp', sip.get(options, 'accept'))
+        self.assertIn(f':{s.server}>', sip.get(options, 'contact'))
         self.assertEqual(s.reply_sa.spi,s.spi_pc)
         self.assertEqual(s.outbound.spi,s.spi_ps)
         packets.send_transport = Mock(return_value=[])
@@ -164,6 +169,32 @@ class ServicesTest(unittest.TestCase):
         self.assertIs(sa,s.reply_sa)
         self.assertTrue(tcp.decode(LOCAL,PROXY,seg)[-1].startswith(b'SIP/2.0 200 OK'))
         self.assertIsNone(self.reg.flow)
+
+    def test_inbound_diagnostics_cover_drops_and_rejections_without_headers(self):
+        reg = self.reg
+        reg.trace.generation = 1
+        raw = sip.serialize(['INVITE sip:private@ims.test SIP/2.0', 'Call-ID: secret-id'])
+        reg.receive_message(raw, True, None, server=True)
+        reg.receive_message(raw, False, None, server=True)
+        self.voice(extra=['Content-Type: application/sdp'], body=b'v=0\r\nm=video 5000 RTP/AVP 99\r\n')
+        reg.services = None
+        self.voice()
+        self.store.incoming_call.assert_not_called()
+        reg.security.inbound = {}
+        reg.packets.receive_transport = Mock(side_effect=Discard('IMS ESP unknown SPI.'))
+        reg.link.receive_esp.side_effect = [b'untrusted'] * 25 + [None]
+        reg.receive(monotonic()+1)
+        log = str(reg.trace.events)
+        for expected in ('Ignored INVITE over TCP', 'Ignored INVITE over UDP', 'Invalid SIP request headers',
+                         'No supported voice offer', 'IMS services are off', 'IMS ESP unknown SPI.',
+                         'Further packet samples suppressed'):
+            self.assertIn(expected, log)
+        self.assertEqual(len(reg.trace.events), 13)
+        reg.services = self.service
+        self.voice()
+        self.assertIn('Saved incoming call', str(reg.trace.events))
+        for value in ('private', 'secret-id', 'untrusted', 'ims.test', 'm=video'):
+            self.assertNotIn(value, str(reg.trace.events))
 
     def test_sms_routes_read_optional_telecom_files_and_leave_usim_deselected(self):
         card = Mock(bank=True)

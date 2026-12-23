@@ -157,6 +157,17 @@ The caller or operator can send `CANCEL`. The worker confirms the cancellation w
 
 The first incoming voice request queues one [Telegram alert](INTEGRATIONS_EN.md#incoming-goip-call-alerts) for each enabled SMS forwarding chat or topic. The worker omits a restricted caller number. Repeated requests and hangup do not create more alerts. Use **VoWiFi lines → IMS Log** for SIP status codes. Use **Integrations → Delivery history** for delivery results.
 
+If a call is missing, check **IMS Log** for the selected line at the time of the call in UTC. An outgoing `DIAL` event cannot confirm delivery of an incoming call.
+
+| Log entry | What to check |
+| --- | --- |
+| `RX · Incoming INVITE` | The worker received a request with valid SIP headers. Check the transport and the local port role. |
+| `RX · Ignored` or a SIP rejection | Check the packet or request error. A request without a supported voice offer can receive SIP 488. |
+| `CALL · Saved incoming call in Call history.` | The worker saved the call before it sent the first reply. Select **Incoming** and **All lines** in **Calls**. |
+| `CALL · Incoming INVITE · SIP 180 Ringing` | The worker sent a provisional response. For calls with preconditions, check for SIP 183 first. |
+
+The worker records up to 12 RX samples per minute for each session. The limit does not apply to saved calls. The absence of an RX sample alone cannot identify where a request stopped. For protected UDP replies, the worker sends from the UE client port to the P-CSCF server port. TCP replies use the connection that received the request.
+
 ### Outgoing IMS SMS
 
 **Compose SMS** shows the encoding and number of parts for a VoWiFi line. The input limit is 3000 UTF-8 bytes. Operators can charge for each part.
@@ -189,6 +200,8 @@ Leave the SIM assigned and the line registered during an upgrade or a VPS restar
 3. The first delay is 15 seconds. The worker waits for the assigned SIM Bank slot, SoftSIM or identified PC/SC card. After a reader reconnects, identify the card again. Waiting for the source does not use an attempt. A different card cannot take over a registration.
 4. If the network fails before authentication or a recovered session drops again, the next delays are 1 minute and 5 minutes. PostgreSQL keeps the attempt count and the scheduled time across restarts. After 15 minutes of stable registration, the worker resets the count.
 5. Check for **Registered**. To stop recovery, select **Cancel start** while the line waits or **Disconnect** while it runs. The line stays assigned. If all three attempts fail, check **IMS Log**, correct the problem and select **Restart**.
+
+When an SMBT32 slot reconnects, allow 30 seconds for the bank to report the card identifiers. If both are missing when recovery is due, the listener can reset the card once and read the missing identifiers. Look for `No card identifiers after reconnect` in **IMS Log**. The worker waits for the read to finish and checks the original assignment before it starts registration. If the read stops, check **SIM Bank slots → Card identification** before you restart the line.
 
 The worker does not repeat interrupted messages, USSD requests, calls or SIM commands. An uncertain authentication or REGISTER result, a certificate error or an operator rejection stops automatic recovery. A confirmed tunnel deletion has a [separate procedure](#recovery-after-a-tunnel-closes).
 

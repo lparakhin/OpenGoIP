@@ -92,6 +92,9 @@ EVENTS = {
     'control_error': ('IKEv2', 'Tunnel control stopped the SIP exchange.'),
     'interrupted': ('IMS', 'Session stopped or interrupted.'),
     'restart': ('IMS', 'Session stopped for an administrator restart. One registration requested.'),
+    'recovery_read': ('SIM Bank', 'No card identifiers after reconnect. Reading the card once before IMS recovery.'),
+    'recovery_identified': ('SIM Bank', 'Received both card identifiers. The worker will verify the saved assignment.'),
+    'recovery_incomplete': ('SIM Bank', 'Card identification did not finish. Check Card identification in SIM Bank slots.'),
 }
 
 

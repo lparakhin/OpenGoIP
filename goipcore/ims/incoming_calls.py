@@ -7,10 +7,9 @@ from time import monotonic
 
 from .dialog import USSI, sdp
 from .esp import check
-from .sip import T1, T2, TOKEN, get, header_addresses, serialize, tag
+from .sip import ALLOW, T1, T2, TOKEN, get, header_addresses, serialize, tag
 
 NO_DIALOG = '481 Call/Transaction Does Not Exist'
-ALLOW = 'Allow: INVITE, ACK, CANCEL, BYE, PRACK, UPDATE, NOTIFY, INFO, MESSAGE, OPTIONS'
 TRANSACTION_LIMIT = 64 * T1
 
 
@@ -182,6 +181,8 @@ class IncomingCalls:
             return
         if tag(get(headers, 'to')) or not voice(headers, body):
             status = NO_DIALOG if tag(get(headers, 'to')) else '488 Not Acceptable Here'
+            reason = 'Unknown dialog' if status == NO_DIALOG else 'No supported voice offer'
+            self.reg.inbound_note(f'INVITE · {reason} · SIP {status}.')
             self.reg.reply(response(headers, status, token_hex(8)), tcp, server)
             return
         fields = {k: headers[k] for k in ('from', 'to', 'call-id', 'via', 'cseq', 'record-route') if k in headers}
@@ -192,8 +193,10 @@ class IncomingCalls:
         call.ident = self.store.incoming_call(key[0], key[1], caller(headers), ringing=not (failure or answer),
                                               cause='SIP ' + failure if failure else None)
         if not call.ident:
+            self.reg.inbound_note('INVITE · Duplicate receipt · SIP 482.')
             self.reg.reply(response(headers, '482 Loop Detected', call.local), tcp, server)
             return
+        self.reg.trace.service('call', 'Saved incoming call in Call history.')
         if len(self.invites) >= 64:
             del self.invites[next(k for k, c in self.invites.items() if c.final)]
         self.invites[key] = call

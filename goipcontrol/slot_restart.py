@@ -17,7 +17,7 @@ LOG = logging.getLogger(__name__)
 CHANGED = 'The card or slot connection changed. No reset was sent.'
 
 
-def endpoint(db, slot_id, *, exclude='', reading=False):
+def endpoint(db, slot_id, *, exclude='', reading=False, for_discovery=False):
     card = db.execute(
         "SELECT p.id AS slot_id,p.device_id,d.model,d.firmware,d.profile_id,c.wire_id,"
         "c.generation AS slot_generation,n.connection_id,n.iccid,n.imsi,s.id AS sim_id,s.source_id,"
@@ -40,7 +40,21 @@ def endpoint(db, slot_id, *, exclude='', reading=False):
         raise jobs.QueueError('This slot needs a powered card and an active Remote SIM session.')
     if not db.execute(native_simbank.SMBT32, (card['device_id'],)).fetchone():
         raise jobs.QueueError('Slot restart requires an identified SMBT32 bank.')
-    if card['ims_state'] not in (None, 'idle', 'failed'):
+    if for_discovery and card['ims_line']:
+        # Only the automatic identity reader can check a waiting recovery.
+        # A manual restart must still require the operator to stop the line.
+        from . import vowifi
+        line = db.execute(
+            "SELECT state,recovery_key FROM vowifi_lines WHERE id=? AND generation=? AND sim_id=? "
+            "AND state='waiting' AND recovery_at<=clock_timestamp() AND recovery_key IS NOT NULL "
+            "AND NOT backoff_deactivated AND (backoff_until IS NULL OR backoff_until<=clock_timestamp())",
+            (card['ims_line'], card['ims_generation'], card['sim_id']),
+        ).fetchone()
+        sim = vowifi.registration_card(db, card['sim_id']) if line else None
+        if not (sim and sim['kind'] == 'dbl_sim_bank' and vowifi.matches_request(line, sim)
+                and (reading or vowifi.bank_waiting_for_report(db, sim, recovering=True))):
+            raise jobs.QueueError('The slot has no matching VoWiFi recovery request.')
+    elif card['ims_state'] not in (None, 'idle', 'failed'):
         raise jobs.QueueError('Stop the VoWiFi session before you restart this slot.')
     if db.execute(
         "SELECT 1 FROM bindings WHERE sim_id=? AND desired_state<>'released' UNION ALL "

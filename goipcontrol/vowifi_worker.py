@@ -83,6 +83,12 @@ def claim(db, kinds, *, readers=None):
             card = registration_card(db, row['sim_id'])
             # The agent invalidates its reader inventory on reconnect. Wait for fresh identification.
             recovering = bool(row['recovery_key'])
+            # A76/A77 can arrive during the reserved slot read. Let the reader
+            # finish before checking availability or taking the IMS lease.
+            if recovering and card and card['kind'] == 'dbl_sim_bank' and db.execute(
+                    "SELECT 1 FROM simbank_native_slots WHERE slot_id=? AND generation=? AND identity_read='reading'",
+                    (card['slot_id'], card['slot_generation'])).fetchone():
+                continue
             if recovering and card and card['kind'] == 'pcsc_reader' and card['enabled'] and not card['agent']:
                 continue
             matches = matches_request(row, card)
