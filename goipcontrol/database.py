@@ -122,6 +122,7 @@ MIGRATIONS = (
     Migration(101, '101_device_system_logs.sql'),
     Migration(102, '102_gsm_monitor_login.sql'),
     Migration(103, '103_bank_slot_diagnostics.sql'),
+    Migration(104, '104_epdg_ike_groups.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

@@ -68,23 +68,37 @@ class Access:
             sleep(INIT_BACKOFF_MS / 1000)
             self.index = 0
         while self.index < len(self.candidates):
-            self.check(True)
             self.remote = self.candidates[self.index]
             self.index += 1
             self.trace.candidate(self.index, len(self.candidates), self.remote[0])
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             try:
-                sock.connect(self.remote)
-                self.local = sock.getsockname()
-            except OSError as error:
-                sock.close()
-                if error.errno not in UNREACHABLE:
-                    raise
-                self.trace.event('init_unreachable')
+                self._open_init_socket()
+            except InitUnreachable:
                 continue
-            self.sock = sock
             return
         raise NetworkUnavailable('No matching IKE_SA_INIT response from the ePDG on UDP port 500.')
+
+    def _open_init_socket(self):
+        self.check(True)
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.connect(self.remote)
+            self.local = sock.getsockname()
+        except OSError as error:
+            sock.close()
+            if error.errno not in UNREACHABLE:
+                raise
+            self.trace.event('init_unreachable')
+            raise InitUnreachable('The ePDG address is unreachable.') from None
+        self.sock = sock
+
+    def retry_proposal(self):
+        """A new SA at the same endpoint, without resetting the DNS or timeout budget."""
+        if self.marker or self.control:
+            raise ProtocolError('Cannot change IKE proposals after IKE_SA_INIT.')
+        self.sock.close()
+        self.sock = None
+        self._open_init_socket()
 
     def __exit__(self, *_):
         if self.sock:

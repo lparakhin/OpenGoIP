@@ -28,7 +28,7 @@ from .key_exchange import GROUPS, KeyExchange
 
 SA, KE, IDI, IDR, CERT, CERTREQ, AUTH, NONCE, NOTIFY, DELETE = range(33, 43)
 VENDOR_ID, TSI, TSR, SK, CP, EAP = range(43, 49)
-INVALID_KE, COOKIE = 17, 16390
+NO_PROPOSAL, INVALID_KE, COOKIE = 14, 17, 16390
 SKF = 53
 INIT, IKE_AUTH, CREATE_CHILD_SA, INFO = 34, 35, 36, 37
 PROBE_IDLE = 60
@@ -109,9 +109,9 @@ def proposal(num, spi, suite, more=False, *, groups=None, esn=True):
     return pack('!BBH4B', 2 if more else 0, 0, len(body)+8, num, 3 if child else 1, len(spi), len(fields)) + body
 
 
-def offers(spi=b''):
+def offers(spi=b'', *, groups=(GROUPS[0],)):
     suites = CHILD if spi else IKE
-    return b''.join(proposal(i, spi, suite, i < len(suites), groups=() if spi else GROUPS)
+    return b''.join(proposal(i, spi, suite, i < len(suites), groups=() if spi else groups)
                     for i, suite in enumerate(suites, 1))
 
 
@@ -194,6 +194,10 @@ class ProfileRejected(FatalIkeAuth):
     """An explicit profile rejection before the first AKA challenge."""
 
 
+class InitProposalRejected(ProtocolError):
+    """Only an unambiguous NO_PROPOSAL_CHOSEN before IKE_AUTH."""
+
+
 class PeerDelete(ProtocolError):
     """The authenticated peer deleted the active SA and we sent the reply."""
 
@@ -250,7 +254,9 @@ def check_init_hint(items, decoded):
     code, data, spi_size = actions[0]
     # With no SPI the receiver MUST ignore Protocol ID, including nonzero values.
     require(spi_size == 0, 'An IKE_SA_INIT retry notification must have an empty SPI.')
-    if code == INVALID_KE:
+    if code == NO_PROPOSAL:
+        require(not data, 'Invalid IKE_SA_INIT NO_PROPOSAL_CHOSEN data.')
+    elif code == INVALID_KE:
         require(len(data) == 2, 'IKE_SA_INIT Notify 17 requires a two-byte DH group number.')
     else:
         require(1 <= len(data) <= 64, 'Invalid IKE_SA_INIT cookie length.')
@@ -268,8 +274,10 @@ def notices(items, trace, stage, *, initial=False, challenge=False, identity_id=
                  and not body[1] and len(data) == 2 else None)
         trace.notify(stage, kind, protocol=body[0], spi_size=body[1], data_size=len(data), group=group)
         decoded.append((kind, data))
-    if stage == 'IKE_SA_INIT' and any(code in (INVALID_KE, COOKIE) for code, _ in decoded):
+    if stage == 'IKE_SA_INIT' and any(code in (NO_PROPOSAL, INVALID_KE, COOKIE) for code, _ in decoded):
         check_init_hint(items, decoded)
+        if any(code == NO_PROPOSAL for code, _ in decoded):
+            raise InitProposalRejected('IKE_SA_INIT Notify 14 (NO_PROPOSAL_CHOSEN).')
         return decoded
     if stage == 'IKE_AUTH' and any(code == BACKOFF_TIMER for code, _ in decoded):
         timers = [body for body in items[NOTIFY] if int.from_bytes(body[2:4]) == BACKOFF_TIMER]
@@ -560,8 +568,11 @@ class RetiringIke:
 
 class Ike:
     def __init__(self, link, trace=None, *, ca_dir=None, equipment=None, force_udp=False,
+                 preferred_group=None,
                  responder_auth_mode=ResponderAuthMode.INTEROP_DEFERRED_EAP_MSK):
         self.trace = trace or Trace()
+        self.preferred_group = preferred_group
+        self.init_rejections = 0
         self.force_udp = force_udp
         self.equipment = equipment
         self.pending_identity = None
@@ -579,9 +590,32 @@ class Ike:
         self.probe_count = 0
 
     def initialize(self):
+        # A rejection ends this SA. Only the next independent attempt can change
+        # the proposal set. Keep a single budget across all hints for this IP.
+        order = GROUPS
+        if self.preferred_group in GROUPS:
+            order = (self.preferred_group,) + tuple(g for g in GROUPS if g != self.preferred_group)
+            self.trace.init_preference(self.preferred_group)
+        tried = set()
+        for group in order:
+            if group in tried:
+                continue
+            if tried:
+                self.trace.init_next(group)
+                self.link.retry_proposal()
+            try:
+                return self._initialize_group(group, tried)
+            except InitProposalRejected:
+                self.init_rejections += 1
+                if len(tried) == len(GROUPS):
+                    self.trace.event('init_exhausted')
+                    raise
+
+    def _initialize_group(self, group, tried):
         spis = token_bytes(8) + bytes(8)
-        ke = KeyExchange(GROUPS[0])
-        tried = {ke.group}
+        ke = KeyExchange(group)
+        tried.add(group)
+        groups = (group,)
         ni = token_bytes(32)
 
         def nat(address, pair=spis):
@@ -596,13 +630,13 @@ class Ike:
             self.trace.capture.emit('nat_request', initiator_spi=spis[:8].hex(), peer=self.link.remote,
                                     local=self.link.local, forced_udp=self.force_udp)
         while True:
-            items = [(SA, offers()), (KE, ke.payload), (NONCE, ni),
+            items = [(SA, offers(groups=groups)), (KE, ke.payload), (NONCE, ni),
                      notify(16388, nat(source)), notify(16389, nat(self.link.remote)),
                      notify(16430), notify(16431, bytes.fromhex('000200030004'))]
             if cookie is not None:
                 items.insert(0, notify(COOKIE, cookie))
             self.init = message(spis, INIT, 8, 0, items)
-            self.trace.init_request(ke.group)
+            self.trace.init_request(ke.group, groups, IKE, cookie is not None)
             self.response = self.link.request(self.init)
             kind, exchange, flags, mid = header(self.response)
             require(self.response[:8] == spis[:8] and (exchange, flags, mid) == (INIT, 32, 0))
@@ -612,12 +646,14 @@ class Ike:
             notifications = notices(parsed, self.trace, 'IKE_SA_INIT')
             hints = dict(notifications)
             if INVALID_KE in hints:
-                # RFC 7296 section 1.2. Keep the full offer on every retry.
+                # RFC 7296 section 1.2. An unauthenticated hint must not
+                # narrow the acceptable suites. Include every supported group.
                 group = int.from_bytes(hints[INVALID_KE])
                 require(group in GROUPS, f'Unsupported ePDG key exchange group {group:d}.')
                 require(group not in tried, f'The ePDG repeated key exchange group {group:d}.')
                 tried.add(group)
                 ke = KeyExchange(group)
+                groups = GROUPS
                 continue
             if COOKIE in hints:
                 # A peer can bind its cookie to KEi (section 2.6.1).

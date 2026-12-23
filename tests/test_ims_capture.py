@@ -160,7 +160,7 @@ class DiagnosticCapture(unittest.TestCase):
         self.assertFalse(self.sink.force_udp(card))
 
     def test_force_udp_changes_only_the_source_notification_across_group_retry(self):
-        peer = PublicPeer(self, group=14)
+        peer = PublicPeer(self, group=19)
         self.trace.capture = Mock()
         with patch.object(ike, 'system_roots', return_value=peer.roots), \
                 patch.object(peer, 'request', wraps=peer.request) as requests:
@@ -168,7 +168,7 @@ class DiagnosticCapture(unittest.TestCase):
             registrar = sip.Registrar(PROFILE, LabCard(), packets, peer, self.trace)
             registrar.register()
         self.assertTrue(registrar.registered)
-        self.assertEqual(peer.offered, [19, 14])
+        self.assertEqual(peer.offered, [14, 19])
         for request in requests.call_args_list[:2]:
             raw = request.args[0]
             self.assertIn(detection(raw[:16], ('0.0.0.0', 0)), raw)

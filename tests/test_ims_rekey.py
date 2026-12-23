@@ -136,7 +136,7 @@ class PeerRekey(unittest.TestCase):
         self.network.packets = new
         registrar.register(refresh=True)
         self.assertTrue(registrar.registered)
-        self.assertEqual(self.network.offered, [19])
+        self.assertEqual(self.network.offered, [14])
         self.assertEqual(str(self.client.trace.events).count('Replaced the ESP'), 1)
         with self.assertRaisesRegex(ike.PeerDelete, 'closed'):
             self.client.control(self.keys.protect(1, ike.INFO, 0, 2, [delete(902)]))
@@ -242,7 +242,7 @@ class PeerRekey(unittest.TestCase):
             reply = self.keys.unprotect(0, self.send(request))
             self.assertEqual(int.from_bytes(ike.one(reply, ike.NOTIFY)[2:4]), expected)
         self.assertEqual(self.tunnel.outbound.spi, 901)
-        self.assertEqual(self.network.offered, [19])
+        self.assertEqual(self.network.offered, [14])
         self.assertEqual(self.tunnel.receive(next(self.network.packets.send(b'still here', 2, 1))),
                          (2, 1, b'still here'))
 

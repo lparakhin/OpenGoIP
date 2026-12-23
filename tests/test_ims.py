@@ -135,7 +135,7 @@ class Network:
     # TcpPeer exercises the longer qop=auth challenge and response.
     qop = ''
 
-    def __init__(self, case, *, group=19, ca_file=None, variant=AUTO[0], early_auth=True):
+    def __init__(self, case, *, group=14, ca_file=None, variant=AUTO[0], early_auth=True):
         self.case = case
         self.variant = variant
         self.early_auth = early_auth
@@ -178,7 +178,10 @@ class Network:
             ni, nr = ike.one(parsed, ike.NONCE), token_bytes(32)
             payload = ike.one(parsed, ike.KE)
             self.offered.append(int.from_bytes(payload[:2]))
-            self.case.assertEqual(ike.one(parsed, ike.SA), ike.offers())
+            sa = ike.one(parsed, ike.SA)
+            groups = tuple(alg for kind, alg, _ in next(ike.proposals(sa))[3] if kind == 4)
+            self.case.assertIn(groups, ((self.offered[-1],), ike.GROUPS))
+            self.case.assertEqual(sa, ike.offers(groups=groups))
             if self.group != self.offered[-1]:
                 return ike.message(raw[:8]+bytes(8), 34, 32, 0, [ike.notify(17, self.group.to_bytes(2))])
             if self.group == 14:
@@ -691,7 +694,7 @@ class NativeTests(unittest.TestCase):
 
         for code in (7, 1, 24):
             with self.subTest(code=code):
-                trace, network, card = Trace(1), Network(self, group=14), Mock()
+                trace, network, card = Trace(1), Network(self, group=19), Mock()
                 client = ike.Ike(network, trace)
                 initial = network.request
                 requests = []
@@ -708,7 +711,7 @@ class NativeTests(unittest.TestCase):
                 with self.assertRaisesRegex(ProtocolError, f'IKE_AUTH Notify {code} '):
                     client.connect(PROFILE, card, lambda _: self.fail('unexpected EAP'))
                 client.close()
-                self.assertEqual(network.offered, [19, 14])
+                self.assertEqual(network.offered, [14, 19])
                 self.assertEqual(requests, [1])
                 card.authenticate.assert_not_called()
                 network.send_ike.assert_not_called()
@@ -739,6 +742,94 @@ class NativeTests(unittest.TestCase):
                         ike.gateway_roots(PROFILE.host, path.parent, trace)
                 roots.assert_called_once()
 
+    def test_step18_init_offer_then_new_sa_after_rejection(self):
+        from unittest.mock import Mock
+
+        # IkeV2.ikeInitProposalSets().get(0).saPayload() from the step18 Java 17 release.
+        reference = bytes.fromhex(
+            '0200002c010100040300000c0100000c800e00800300000802000005030000080300000c000000080400000e'
+            '0000002c020100040300000c0100000c800e008003000008020000020300000803000002000000080400000e')
+        trace = Trace(1)
+        network = Network(self, group=19)
+        network.retry_proposal = Mock()
+        original = network.request
+        initial = []
+        card = Mock(wraps=LabCard())
+
+        def reply(raw):
+            kind, exchange, _, _ = ike.header(raw)
+            if exchange == ike.INIT:
+                body = ike.parse(kind, raw[28:])
+                initial.append((raw[:8], body))
+                if len(initial) == 1:
+                    return ike.message(raw[:16], exchange, 32, 0, [ike.notify(ike.COOKIE, b'private')])
+                if len(initial) == 2:
+                    return ike.message(raw[:16], exchange, 32, 0,
+                                       [ike.notify(16430), ike.notify(14), (ike.VENDOR_ID, b'opaque')])
+            return original(raw)
+
+        network.request = reply
+        client = ike.Ike(network, trace)
+        with patch.object(ike, 'system_roots', return_value=network.roots):
+            client.connect(PROFILE, card, lambda _: None)
+        self.assertEqual(len(initial), 3)
+        one, cookie, other = initial
+        self.assertEqual(ike.one(one[1], ike.SA), reference)
+        self.assertEqual(ike.one(cookie[1], ike.SA), reference)
+        self.assertEqual(one[0], cookie[0])
+        self.assertNotEqual(one[0], other[0])
+        for field in (ike.KE, ike.NONCE):
+            self.assertEqual(one[1][field], cookie[1][field])
+            self.assertNotEqual(cookie[1][field], other[1][field])
+        self.assertEqual(ike.one(other[1], ike.SA), ike.offers(groups=(19,)))
+        self.assertNotIn(ike.notify(ike.COOKIE, b'private')[1], other[1][ike.NOTIFY])
+        self.assertEqual(client.initial_group, 19)
+        network.retry_proposal.assert_called_once_with()
+        card.authenticate.assert_called_once()
+        report = str(trace.events)
+        self.assertIn('Notify 14 rejected the proposal set', report)
+        self.assertIn('PRF-HMAC-SHA-256 · HMAC-SHA-256-128 · DH 14 (MODP-2048)', report)
+        self.assertIn('PRF-HMAC-SHA-1 · HMAC-SHA-1-96 · DH 19 (ECP-256)', report)
+        self.assertNotIn('private', report)
+        self.assertNotIn('opaque', report)
+
+    def test_no_proposal_retries_only_standalone_init_error(self):
+        from unittest.mock import Mock
+
+        rejected = ike.notify(14)
+        for items in ([rejected, rejected], [rejected, ike.notify(7)], [rejected, ike.notify(41041)],
+                      [rejected, ike.notify(41101)], [rejected, ike.notify(17, b'\x00\x13')],
+                      [rejected, ike.notify(ike.COOKIE, b'cookie')], [rejected, (ike.SA, b'bad')],
+                      [(ike.NOTIFY, bytes.fromhex('0101000e11'))], [ike.notify(14, b'unexpected')]):
+            with self.subTest(items=items):
+                link = Mock(local=Network.local, remote=Network.remote)
+                link.request.side_effect = lambda raw: ike.message(raw[:16], ike.INIT, 32, 0, items)
+                with self.assertRaises(ProtocolError) as error:
+                    ike.Ike(link).initialize()
+                self.assertNotIsInstance(error.exception, ike.InitProposalRejected)
+                link.request.assert_called_once()
+                link.retry_proposal.assert_not_called()
+        with self.assertRaises(ProtocolError) as error:
+            ike.notices({ike.NOTIFY: [rejected[1]]}, Trace(1), 'IKE_AUTH', initial=True)
+        self.assertNotIsInstance(error.exception, (ike.InitProposalRejected, ike.ProfileRejected))
+
+    def test_init_hints_and_rejections_share_the_per_address_budget(self):
+        from unittest.mock import Mock
+
+        link = Mock(local=Network.local, remote=Network.remote)
+        replies = iter([ike.notify(17, b'\x00\x0e'), ike.notify(14), ike.notify(14)])
+        link.request.side_effect = lambda raw: ike.message(raw[:16], ike.INIT, 32, 0, [next(replies)])
+        with self.assertRaises(ike.InitProposalRejected):
+            ike.Ike(link, preferred_group=20).initialize()
+        requests = [call.args[0] for call in link.request.call_args_list]
+        self.assertEqual(requests[0][:8], requests[1][:8])
+        self.assertNotEqual(requests[1][:8], requests[2][:8])
+        for raw, group, offered in zip(requests, (20, 14, 19), ((20,), (14, 19, 20), (19,)), strict=True):
+            parsed = ike.parse(ike.header(raw)[0], raw[28:])
+            self.assertEqual(int.from_bytes(ike.one(parsed, ike.KE)[:2]), group)
+            self.assertEqual(ike.one(parsed, ike.SA), ike.offers(groups=offered))
+        link.retry_proposal.assert_called_once_with()
+
     def test_supported_groups_and_bounded_invalid_ke(self):
         for group in (19, 20, 14):
             with self.subTest(group=group):
@@ -746,26 +837,26 @@ class NativeTests(unittest.TestCase):
                 trace = Trace(1)
                 client = ike.Ike(network, trace)
                 client.initialize()
-                self.assertEqual(network.offered, [19] if group == 19 else [19, group])
+                self.assertEqual(network.offered, [14] if group == 14 else [14, group])
                 self.assertEqual(client.keys.integrity, network.derived.integrity)
                 self.assertIn(f'DH group {group}.', str(trace.events))
                 self.assertIn('50333 and ePDG port 4500', str(trace.events))
         network = Network(self, group=1)
         with self.assertRaisesRegex(ProtocolError, 'group'):
             ike.Ike(network).initialize()
-        self.assertEqual(network.offered, [19])
+        self.assertEqual(network.offered, [14])
         def invalid(raw):
-            new = 20 if len(calls) == 0 else 19
+            new = 20 if len(calls) == 0 else 14
             calls.append(new)
             return ike.message(raw[:16], 34, 32, 0, [ike.notify(17, new.to_bytes(2))])
         calls = []
         network.request = invalid
         with self.assertRaisesRegex(ProtocolError, 'repeated'):
             ike.Ike(network).initialize()
-        self.assertEqual(calls, [20, 19])
+        self.assertEqual(calls, [20, 14])
 
     def test_init_hint_with_vendor_ids_status_and_nonzero_protocol(self):
-        network = Network(self, group=14)
+        network = Network(self, group=19)
         original = network.request
         requests = []
         def reply(raw):
@@ -775,19 +866,22 @@ class NativeTests(unittest.TestCase):
                 # The Protocol ID has no meaning when SPI Size is zero.
                 return ike.message(raw[:8]+bytes(8), ike.INIT, 32, 0, [
                     (43, b'private-vendor'), ike.notify(16430), (43, b'other-vendor'),
-                    (ike.NOTIFY, bytes.fromhex('01000011000e')), ike.notify(50000, b'private-data')])
+                    (ike.NOTIFY, bytes.fromhex('010000110013')), ike.notify(50000, b'private-data')])
             return response
         network.request = reply
         trace = Trace(1)
         client = ike.Ike(network, trace)
         client.initialize()
-        self.assertEqual(network.offered, [19, 14])
-        self.assertEqual(client.initial_group, 14)
+        self.assertEqual(network.offered, [14, 19])
+        self.assertEqual(client.initial_group, 19)
         self.assertEqual(client.init, requests[-1])
         self.assertEqual(requests[0][:16], requests[1][:16])
+        for raw, groups in zip(requests, ((14,), (14, 19, 20)), strict=True):
+            parsed = ike.parse(ike.header(raw)[0], raw[28:])
+            self.assertEqual(ike.one(parsed, ike.SA), ike.offers(groups=groups))
         log = str(trace.events)
         self.assertIn('Payload types · Vendor ID, Notify, Vendor ID, Notify, Notify', log)
-        self.assertIn('Protocol ID 1, SPI 0 bytes, data 2 bytes. Requested DH group 14.', log)
+        self.assertIn('Protocol ID 1, SPI 0 bytes, data 2 bytes. Requested DH group 19.', log)
         self.assertNotIn('private-', log)
 
     def test_init_cookie_can_be_replaced_once_after_group_change(self):
