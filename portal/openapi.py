@@ -404,7 +404,8 @@ device_restart = '/api/v1/devices/{id}/restart'
 operation('post', device_restart, 'Restart an entire GoIP gateway or SIM Bank',
           {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
           description='HTTPS administrators only. Interrupts all lines or slots on the selected device. '
-                      'Sends one restart via Remote SIM or a unique gateway SMS Server endpoint. '
+                      'Sends one restart via Remote SIM (C60) or a unique gateway SMS Server endpoint. '
+                      'The built-in GST1610-1.01-70-15, -19 and -19-clcclog profiles require Remote SIM. '
                       'Follow the returned job for reconnection. SIM assignments are preserved.')
 paths[device_restart]['post']['responses']['202'] = {
     'description': 'The device restart is queued.',
@@ -412,11 +413,13 @@ paths[device_restart]['post']['responses']['202'] = {
 }
 restart_path = '/api/v1/lines/{id}/restart'
 operation('post', restart_path, 'Restart one GoIP modem',
-          {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
+          {**request({'confirm': {'const': True}, 'reinitialize_sim': {'type': 'boolean', 'default': False}},
+                     ('confirm',)), 'additionalProperties': False},
           description='HTTPS administrators only. Uses the active Remote SIM session or a unique SMS Server '
                       'endpoint. The built-in profile for GST1610-1.01-70-15, -19 and -19-clcclog requires Remote SIM '
-                      'and sends C61 only to the selected line. Keeps the SIM assignment. '
-                      'Follow the returned job for startup or reconnection.')
+                      'and sends C61 to the selected line by default. Set reinitialize_sim to true to send C40 '
+                      'on an active assigned Remote SIM route. This option waits for a new A50 on that route. '
+                      'Both methods keep the SIM assignment. Check cellular registration separately.')
 paths[restart_path]['post']['responses']['202'] = {
     'description': 'The line restart is queued.',
     'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
@@ -1447,6 +1450,12 @@ operation('get', log_path, 'Read device log collection status')
 operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')
 paths[log_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'enabled': {'type': 'boolean'}, 'supported': {'type': 'boolean'}, 'pinned': {'type': 'boolean'},
+    'terminal_ip': {'type':['string','null'],'format':'ipv4','description':'Source of the open RADMIN Telnet channel.'},
+    'tunnel_ip': {'type':['string','null'],'format':'ipv4','description':'PPTP address assigned to the device.'},
+    'terminal_allowed': {'type':['boolean','null'],'description':'The Telnet source meets the address restriction. Null if no channel is connected.'},
+    'login_stage': {'enum':['terminal','login','password','command','shell',None],
+                    'description':'Last sign-in step interrupted by a timeout or transport failure. No terminal content.'},
+    'login_timeout': {'type':['boolean','null'],'description':'True for a sign-in timeout. False for a transport failure.'},
     'web_login_available': {'type': 'boolean', 'description': 'The gateway has a saved monitoring login. GSM startup verifies that the web user is admin.'},
     'mode': {'enum':['shell','gsm',None]}, 'state': string(limit=32), 'size_bytes': {'type':'integer','minimum':0,'maximum':262144},
     **{field:{'type':['string','null'],'format':'date-time'} for field in ('registered_at','checked_at','received_at','saved_at')}
@@ -1531,7 +1540,7 @@ uptime_report = request({
     'history': {'type': 'array', 'maxItems': 32, 'items': uptime_event},
     'activity': {'type': 'array', 'maxItems': 8, 'items': request({
         'at': string(format='date-time'), 'ordinal': {'type': 'integer'}, 'count': {'type': 'integer'},
-        'kind': {'enum': ['modem_cycle','modem_ack','gateway_sim_reconnected',
+        'kind': {'enum': ['modem_cycle','modem_ack','modem_sim_reset','gateway_sim_reconnected',
                           'gateway_sim_disconnected','gateway_sim_idle_timeout']},
     })},
     'gsm_read': {'oneOf': [{'type': 'null'}, request({
@@ -1552,6 +1561,7 @@ for resource, properties in (
                  'capacity_source': {'enum': ['xml', 'html']}, 'capacity_at': string(format='date-time')}),
     ('lines', {'reported_imei': string('Reported modem IMEI. Administrator and operator only.',
                                       limit=15, pattern='^[0-9]{15}$'),
+               'can_reinitialize_sim': {'type': 'boolean', 'description': 'The administrator can select C40 for this SIM route. Dispatch requires an idle line.'},
                'imei_report_source': {'type': 'string', 'enum': ['sms', 'sim']},
                'sim_source_kind': string('Provider type of the assigned SIM. Only visible with access to the assignment.'),
                'dial_ready': {'type': 'boolean', 'description': 'The assigned SIM is registered and the gateway has the dial test profile.'},

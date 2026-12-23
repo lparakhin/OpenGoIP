@@ -37,8 +37,8 @@ SLOT_RESTART_PROFILE = 'native-slot-restart'
 DEVICE_RESTART_PROFILES = {'gateway': 'native-gateway-restart', 'simbank': 'native-bank-restart'}
 RESTART_FIRMWARE = {'GHSFVT-1.1-68-2', 'GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-10',
                     'GHSFVT-1.1-68-11', 'GS-4.01-102', 'GST1610-1.01-70-18'}
-# The Remote SIM module matches GST 70-18. This evidence covers only per-line C61.
-GST_MODULE_RESTART = {'GST1610-1.01-70-15', 'GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog'}
+# These builds share the GST 70-18 Remote SIM dispatcher. Keep SMS admission separate.
+GST_REMOTE_RESTART = {'GST1610-1.01-70-15', 'GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog'}
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
 ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
 SOFTSIM_T0 = 'softsim.t0'
@@ -64,6 +64,13 @@ SIM_ROUTE_PROFILE = (
     f"(p.profile_id='{GHSFVT_BENCH_PROFILE}' AND {GHSFVT_BENCH_DEVICE}) OR "
     '(d.profile_id=p.profile_id AND f.model=d.model AND f.firmware=d.firmware))'
 )
+
+
+def gateway_restart_supported(device, mode):
+    return device['firmware'] in RESTART_FIRMWARE or (
+        mode == 'sim_native' and device['capacity'] in GATEWAY_PORTS
+        and device['firmware'] in GST_REMOTE_RESTART
+    )
 
 
 def softsim_bench_endpoint(alias):
@@ -141,12 +148,13 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 (device_id, device['firmware']),
             ).fetchone():
                 raise QueueError('Check the hardware profile and the reported gateway firmware.')
-            if profile and profile['evidence_kind'] == 'hardware' and 'line.restart' in profile['capabilities']:
+            if json.loads(job['payload']).get('reinitialize_sim'):
+                if mode != 'sim_native' or not gateway_restart_supported(device, mode):
+                    raise QueueError('SIM initialization requires a supported gateway and an active Remote SIM connection.')
+                profile_id = RESTART_PROFILE
+            elif profile and profile['evidence_kind'] == 'hardware' and 'line.restart' in profile['capabilities']:
                 profile_id = profile['id']
-            elif device['firmware'] in RESTART_FIRMWARE or (
-                mode == 'sim_native' and device['capacity'] in GATEWAY_PORTS
-                and device['firmware'] in GST_MODULE_RESTART
-            ):
+            elif gateway_restart_supported(device, mode):
                 profile_id = RESTART_PROFILE
             else:
                 raise QueueError('Read the gateway firmware or select a tested profile with line restart support.')
@@ -460,7 +468,9 @@ class JobQueue:
             ).fetchall():
                 change_status(db, item['id'], 'failed', 'The restart expired before transmission.')
             attempts = db.execute(
-                "SELECT a.id,job_id,phase,j.kind FROM job_attempts a JOIN jobs j ON j.id=a.job_id "
+                "SELECT a.id,job_id,phase,j.kind,CASE WHEN j.kind='line.restart' THEN "
+                "j.payload::jsonb->>'reinitialize_sim'='true' END AS sim_reset "
+                "FROM job_attempts a JOIN jobs j ON j.id=a.job_id "
                 "WHERE phase IN ('claimed','dispatching') "
                 'AND lease_until <= clock_timestamp() ORDER BY lease_until LIMIT 100',
             ).fetchall()
@@ -474,6 +484,8 @@ class JobQueue:
                         'line.restart': 'No startup or reconnection report. Check the line before you try again.',
                         'device.restart': 'No confirmed reconnection. Check the device before you try again.',
                     }[attempt['kind']]
+                    if attempt['sim_reset']:
+                        missing = 'No new SIM reset request (A50) on the same connection. Check the line before you try again.'
                     change_status(db, attempt['job_id'], result, missing if sent else 'The restart expired before transmission.')
                 elif attempt['phase'] == 'claimed':
                     close_attempt(db, attempt['id'], 'abandoned')

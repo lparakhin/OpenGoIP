@@ -465,8 +465,9 @@ def inventory_status(db, user, collection, items):
             item['can_manage_assignment'] = item['id'] in controls
             item['can_restart_assignment'] = item['id'] in restarts
     elif collection == 'lines':
-        from goipcontrol import network_store, pdp_status
+        from goipcontrol import line_restart, network_store, pdp_status
 
+        resets = line_restart.reset_routes(db, [item['id'] for item in items]) if user['role'] == 'admin' else {}
         permitted = db.execute(
             f"SELECT id FROM bindings WHERE ({scope}) AND desired_state='bound' AND line_id=ANY(?)",
             (*params, [item['id'] for item in items]),
@@ -509,6 +510,8 @@ def inventory_status(db, user, collection, items):
             item.update(roaming.get(item['id'], {}))
             item.update(packets.get(item['id'], {}))
             if report['binding_id'] in allowed:
+                if item['id'] in resets:
+                    item['can_reinitialize_sim'] = True
                 if report['binding_id'] in timeouts:
                     item['last_bank_timeout'] = timeouts[report['binding_id']]
                 if report['bank_slot_id']:

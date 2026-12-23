@@ -243,6 +243,8 @@ async def listen(settings, host, sms_port, radmin_port, network):
         try:
             with Connection(settings) as db:
                 db.execute('UPDATE gateway_credentials SET radmin_connection_id=NULL WHERE radmin_connection_id IS NOT NULL')
+                db.execute('UPDATE gateway_credentials SET telnet_peer_ip=NULL,telnet_connection_id=NULL '
+                           'WHERE telnet_connection_id IS NOT NULL')
             await radmin.start_serving()
             LOG.info('Gateway registration listeners are active')
             if not config:

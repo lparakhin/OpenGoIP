@@ -125,6 +125,7 @@ MIGRATIONS = (
     Migration(104, '104_epdg_ike_groups.sql'),
     Migration(105, '105_gateway_ports.sql'),
     Migration(106, '106_gateway_32_ports.sql'),
+    Migration(107, '107_telnet_source.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

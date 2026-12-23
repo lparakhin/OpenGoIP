@@ -1,5 +1,9 @@
 # Development stage status
 
+Schema 107 records the [RADMIN Telnet source](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin) separately from the web source. The gateway card identifies an address mismatch before login.
+
+[Gateway restart controls](NATIVE_DEPLOYMENT_EN.md#restart-one-goip-modem) support an explicit C40 for an active SIM assignment, C61 for one modem and C60 for the entire gateway. The gateway log panel uses only the saved web admin login. See the [verification report](stage_reports/15_RESULT_EN.md#manual-gateway-restarts-and-gsm-log-capture) for device test limits.
+
 Schema 106 adds detection of 32 physical lines. Supported GST gateways can use [SIMTEST and RADMIN GSM diagnostics](NATIVE_DEPLOYMENT_EN.md#collect-device-logs-over-radmin). The line card separates GSM reports from Remote SIM connectivity, card resets and modem control. The [Stage 15 report](stage_reports/15_RESULT_EN.md#gst-gateway-diagnostics-and-line-status) lists the equipment checks that remain open.
 
 Administrators can [generate SMS Client IDs](GATEWAY_REGISTRATION_EN.md#generate-sms-client-ids) from one base ID and the two-digit physical line number. Existing lines keep their settings. **Device setup → Web login** is the only gateway form for the web login. Schema 105 is unchanged.

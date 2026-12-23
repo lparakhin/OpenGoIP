@@ -34,6 +34,7 @@ class Telnet:
         self.mode = None
         self.options = set()
         self.pending = b''
+        self.login_stage = None
 
     def decode(self, packet):
         data, reply = bytearray(), bytearray()
@@ -81,6 +82,8 @@ class Telnet:
             packet = await self.stream.read()
             if not packet:
                 raise EOFError
+            if pattern is LOGIN:
+                self.login_stage = 'login'
             total += len(packet)
             decoded, reply = self.decode(packet)
             if reply:
@@ -89,16 +92,23 @@ class Telnet:
         raise LogError('invalid')
 
     async def login(self, username, password, authorize, *, gsm=False):
-        # The first application byte activates the reverse stream. NOP adds no login data.
-        await self.stream.write(bytes((IAC, 241)))
+        # GST BusyBox consumes ordinary IAC options in groups of three. A two-byte
+        # NOP can take the first byte of the next reply. Request suppress-go-ahead
+        # (RFC 858) and treat the peer's WILL SGA as the acknowledgment.
+        self.login_stage = 'terminal'
+        self.options.add((WILL, 3))
+        await self.stream.write(bytes((IAC, DO, 3)))
         await self.until(LOGIN)
         await authorize()
+        self.login_stage = 'password'
         await self.stream.write(username + b'\r\n')
         await self.until(PASSWORD, reject=True)
         await authorize()
+        self.login_stage = 'command' if gsm else 'shell'
         await self.stream.write(password + b'\r\n')
         if gsm:
             await self.until(COMMAND, reject=True)
+            self.login_stage = None
             return
         await self.until(SHELL, reject=True)
         # A restricted vendor menu is not a shell. Confirm echo expansion before reading files.
@@ -106,12 +116,14 @@ class Telnet:
         await authorize()
         await self.stream.write(b"echo 'OG'" + tag + b"\r\n")
         await self.until(re.compile(rb'(?m)^OG' + tag + rb'\n'), reject=True)
+        self.login_stage = None
 
     async def gsm_batches(self):
         """One vendor diagnostic, only after an explicit selection and the ctlcmd prompt."""
         await self.stream.write(GSM_COMMAND + b'\r\n')
         partial, self.pending = self.pending, b''
         loop = asyncio.get_running_loop()
+        first = True
         while True:
             end = loop.time() + 4
             lines, size = [], 0
@@ -132,17 +144,25 @@ class Telnet:
                 if reply:
                     await self.stream.write(reply)
                 data = partial + data
-                if COMMAND.search(data) or DENIED.search(data) or GSM_REFUSED.search(data):
-                    raise LogError('console')
+                # The last diagnostic lines and a return to the menu can share a read.
+                # Keep only complete lines before the first prompt or refusal.
+                stop = min((m.start() for pattern in (COMMAND, DENIED, GSM_REFUSED)
+                            if (m := pattern.search(data))), default=None)
+                if stop is not None:
+                    data = data[:stop]
                 parts = data.split(b'\n')
                 partial = parts.pop()
                 if len(partial) > 4096:
                     raise LogError('invalid')
                 lines.extend(line for line in parts if line.strip() not in (b'', GSM_COMMAND))
                 # A burst from all modules can exceed the 256-line snapshot limit.
-                while len(lines) >= 256:
+                # Save the first events without waiting for the four-second batch timer.
+                while len(lines) >= 256 or (lines and (first or stop is not None)):
+                    first = False
                     yield lines[:256]
                     del lines[:256]
+                if stop is not None:
+                    raise LogError('console')
             yield lines
 
     async def snapshot(self, kind):

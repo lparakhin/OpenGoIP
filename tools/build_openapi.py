@@ -44,7 +44,16 @@ if __name__ == '__main__':
         path = f'/api/v1/{collection}/{{id}}/restart'
         if '202' not in paths[path]['post']['responses']:
             parser.exit(1, f'{path} must document the queued job response.\n')
+        body = paths[path]['post']['requestBody']['content']['application/json']['schema']
+        fields = body['properties']
+        if (fields['confirm'] != {'const': True} or 'confirm' not in body['required']
+                or body['additionalProperties'] or ('reinitialize_sim' in fields) != (collection == 'lines')
+                or (collection == 'lines' and fields['reinitialize_sim']['default'] is not False)):
+            parser.exit(1, 'Require confirmation and offer SIM initialization only for a line.\n')
     console = paths['/api/v1/devices/{id}/system-log']['post']
+    status = paths['/api/v1/devices/{id}/system-log']['get']['responses']['200']['content']['application/json']['schema']
+    if not {'terminal_ip','tunnel_ip','terminal_allowed'} <= status['properties'].keys():
+        parser.exit(1, 'Document the actual Telnet source and the expected device tunnel.\n')
     choices = console['requestBody']['content']['application/json']['schema']['oneOf']
     if 'infogsmall' not in console['description'] or not any(
             option['properties'] == {'action': {'const': 'start-gsm'}} and option['additionalProperties'] is False

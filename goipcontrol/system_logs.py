@@ -18,12 +18,16 @@ from .database import Connection
 
 
 INTERVAL = 30
+IDLE_CHECK_SECONDS = 2
 MAX_BYTES = 256 * 1024
 GSM_USER = b'ctlcmd'
 DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 DEVICE = f"""
     SELECT d.*,c.telnet_registered_at,c.source_ip IS NOT NULL OR p.address IS NOT NULL AS pinned,
+           host(c.telnet_peer_ip) AS terminal_ip,host(p.address) AS tunnel_ip,
+           CASE WHEN c.telnet_peer_ip IS NOT NULL THEN
+               log_source_allowed(d.id,c.source_ip,host(c.telnet_peer_ip)) END AS terminal_allowed,
            d.kind='gateway' AND {WEB_READY} AS web_login_available
     FROM ({DEVICES}) d JOIN gateway_credentials c USING(generation)
     LEFT JOIN gateway_uptime u USING(generation)
@@ -37,9 +41,7 @@ ELIGIBLE = f"""
     WHERE d.generation=? AND d.available AND d.supported
       AND s.serial=d.serial AND s.firmware=d.firmware AND s.nonce IS NOT NULL
       AND (s.mode='shell' OR (d.kind='gateway' AND {WEB_READY}))
-      AND device_source_allowed(d.id,c.source_ip,?)
-      AND (c.source_ip IS NOT NULL OR EXISTS(
-          SELECT 1 FROM pptp_tunnel_sources p WHERE p.device_id=d.id AND p.address=?::inet))
+      AND log_source_allowed(d.id,c.source_ip,?)
 """
 
 
@@ -107,7 +109,7 @@ def configure(db, settings, user, ident, body, idem):
                 INSERT INTO device_system_logs AS s(generation,serial,firmware,mode,nonce,ciphertext,state)
                 VALUES(?,?,?,?,?,?,'waiting') ON CONFLICT(generation) DO UPDATE SET
                     mode=excluded.mode,nonce=excluded.nonce,ciphertext=excluded.ciphertext,state='waiting',
-                    session_id=NULL,due_at=now(),checked_at=NULL,received_at=NULL
+                    session_id=NULL,due_at=now(),checked_at=NULL,received_at=NULL,login_stage=NULL,login_timeout=NULL
                 WHERE s.serial=excluded.serial AND s.firmware=excluded.firmware
             """, (gen, device['serial'], device['firmware'], 'gsm' if gsm else 'shell', nonce, ciphertext))
             if not saved.rowcount:
@@ -153,8 +155,11 @@ def report(db, settings, user, ident, download=False):
     supported = bool(device and device['supported'] and device['available'] and
                      (not row or aad(row, 'login') == aad(device, 'login')))
     return {'supported': supported, 'pinned': bool(device and device['pinned']),
+            **{k: device[k] if device else None for k in ('terminal_ip','tunnel_ip','terminal_allowed')},
             'web_login_available': bool(supported and device['web_login_available']),
             'mode': row['mode'] if row else None,
+            'login_stage': row['login_stage'] if row else None,
+            'login_timeout': row['login_timeout'] if row else None,
             'registered_at': (device['telnet_registered_at'].isoformat()
                               if device and device['telnet_registered_at'] else None),
             'enabled': bool(row and row['nonce']), 'state': row['current_state'] if row else 'off',
@@ -200,14 +205,25 @@ def merge(previous, text, files, secrets, stamp):
     return index, text, bool(additions)
 
 
-def registered(settings, generation, source):
+def registered(settings, generation, source, connection_id, *, heartbeat=False):
     # This never marks the web channel online and never activates the local terminal.
+    # A connection from an unpinned address must not displace a usable channel.
+    guard = 'c.telnet_connection_id=?' if heartbeat else '''(
+        c.telnet_connection_id IS NULL OR log_source_allowed(d.id,c.source_ip,?)
+        OR NOT log_source_allowed(d.id,c.source_ip,host(c.telnet_peer_ip)))'''
     with Connection(settings) as db:
-        return db.execute('''
-            UPDATE gateway_credentials c SET telnet_registered_at=clock_timestamp()
+        return db.execute(f'''
+            UPDATE gateway_credentials c SET telnet_registered_at=clock_timestamp(),
+                telnet_peer_ip=?::inet,telnet_connection_id=?
             FROM devices d WHERE c.device_id=d.id AND d.enabled=1 AND c.protocol='radmin'
-            AND c.generation=? AND device_source_allowed(d.id,c.source_ip,?)
-        ''', (generation, source)).rowcount
+            AND c.generation=? AND device_source_allowed(d.id,c.source_ip,?) AND {guard}
+        ''', (source, connection_id, generation, source, connection_id if heartbeat else source)).rowcount
+
+
+def unregistered(settings, generation, connection_id):
+    with Connection(settings) as db:
+        db.execute('UPDATE gateway_credentials SET telnet_peer_ip=NULL,telnet_connection_id=NULL '
+                   'WHERE generation=? AND telnet_connection_id=?', (generation, connection_id))
 
 
 def claim(settings, generation, source):
@@ -215,7 +231,7 @@ def claim(settings, generation, source):
         row = db.execute("SELECT s.*,d.kind,u.ciphertext AS web_ciphertext " + ELIGIBLE + """
             AND state IN ('waiting','disconnected','collecting','empty')
             AND due_at<=clock_timestamp() FOR UPDATE OF s SKIP LOCKED
-        """, (generation, source, source)).fetchone()
+        """, (generation, source)).fetchone()
         if not row and not db.execute('''
             SELECT 1 FROM gateway_credentials c JOIN devices d ON c.device_id=d.id
             WHERE c.generation=? AND d.enabled=1 AND device_source_allowed(d.id,c.source_ip,?)
@@ -224,7 +240,7 @@ def claim(settings, generation, source):
         if row:
             row.update(session_id=uuid4(), source=source)
             db.execute("""
-                UPDATE device_system_logs SET state='login',checked_at=clock_timestamp(),
+                UPDATE device_system_logs SET state='login',checked_at=clock_timestamp(),login_stage=NULL,login_timeout=NULL,
                     session_id=?,due_at=clock_timestamp()+interval '60 seconds'
                 WHERE generation=?
             """, (row['session_id'], generation))
@@ -237,7 +253,7 @@ class Revoked(Exception):
 
 def check(db, row):
     valid = db.execute("SELECT 1 " + ELIGIBLE + " AND s.session_id=? AND s.nonce=?",
-                       (row['generation'], row['source'], row['source'], row['session_id'], row['nonce'])).fetchone()
+                       (row['generation'], row['source'], row['session_id'], row['nonce'])).fetchone()
     if not valid:
         raise Revoked
 
@@ -278,13 +294,13 @@ def save(settings, key, row, files, secrets):
     row['state'] = 'collecting' if collecting else 'empty'
 
 
-def finish(settings, row, state):
+def finish(settings, row, state, login_stage=None, login_timeout=None):
     with Connection(settings) as db:
         db.execute("""
-            UPDATE device_system_logs SET state=?,session_id=NULL,
+            UPDATE device_system_logs SET state=?,session_id=NULL,login_stage=?,login_timeout=?,
                 due_at=clock_timestamp()+interval '60 seconds'
             WHERE generation=? AND session_id=? AND nonce=?
-        """, (state, row['generation'], row['session_id'], row['nonce']))
+        """, (state, login_stage, login_timeout, row['generation'], row['session_id'], row['nonce']))
 
 
 async def collect(settings, key, row, stream, transport_key):
@@ -292,6 +308,8 @@ async def collect(settings, key, row, stream, transport_key):
         await asyncio.to_thread(authorized, settings, row)
 
     state = 'unconfirmed'
+    login_stage = login_timeout = None
+    client = Telnet(stream)
     try:
         gsm = row['mode'] == 'gsm'
         if gsm:
@@ -300,7 +318,6 @@ async def collect(settings, key, row, stream, transport_key):
         else:
             login = AESGCM(key).decrypt(row['nonce'], row['ciphertext'], aad(row, 'login'))
             username, password = login.split(b'\n', 1)
-        client = Telnet(stream)
         async with asyncio.timeout(15):
             await authorize()
             await client.login(username, password, authorize, gsm=gsm)
@@ -330,10 +347,12 @@ async def collect(settings, key, row, stream, transport_key):
         state = 'credential_error'
     except LogError as exc:
         state = exc.args[0]
-    except (OSError, EOFError):
-        pass
+    except (OSError, EOFError) as error:
+        if state == 'unconfirmed' and client.login_stage:
+            login_stage = client.login_stage
+            login_timeout = isinstance(error, TimeoutError)
     finally:
-        await asyncio.to_thread(finish, settings, row, state)
+        await asyncio.to_thread(finish, settings, row, state, login_stage, login_timeout)
 
 
 class Channels:
@@ -342,13 +361,16 @@ class Channels:
         self.settings = settings
         self.key = key
         self.idle = {}
+        self.registration_lock = asyncio.Lock()
 
     async def park(self, entry, source, stream, secret):
         generation = entry['generation']
-        if not await asyncio.to_thread(registered, self.settings, generation, source):
-            return
-        previous = self.idle.get(generation)
-        self.idle[generation] = stream
+        connection_id = uuid4()
+        async with self.registration_lock:
+            if not await asyncio.to_thread(registered, self.settings, generation, source, connection_id):
+                return
+            previous = self.idle.get(generation)
+            self.idle[generation] = stream
         try:
             if previous:
                 await previous.close()
@@ -356,9 +378,14 @@ class Channels:
             expected = b'TELNET: ' + entry['wire_id'].encode() + b'\n'
             pending, stream.tail = stream.tail, b''
             while self.idle.get(generation) is stream and stream.transport.online():
+                heartbeat = False
                 while pending.startswith(expected):
                     pending = pending[len(expected):]
+                    heartbeat = True
                 if not expected.startswith(pending):
+                    return
+                if heartbeat and not await asyncio.to_thread(registered, self.settings, generation, source,
+                                                             connection_id, heartbeat=True):
                     return
                 if not pending:
                     row = await asyncio.to_thread(claim, self.settings, generation, source)
@@ -370,7 +397,9 @@ class Channels:
                         await collect(self.settings, self.key, row, stream, secret)
                         return
                 try:
-                    async with asyncio.timeout(10):
+                    # Check for an administrator's start request even on a quiet
+                    # channel. Allow a fragmented registration time to complete.
+                    async with asyncio.timeout(10 if pending else IDLE_CHECK_SECONDS):
                         part = await stream.read()
                     if not part:
                         return
@@ -383,3 +412,4 @@ class Channels:
         finally:
             if self.idle.get(generation) is stream:
                 del self.idle[generation]
+            await asyncio.to_thread(unregistered, self.settings, generation, connection_id)

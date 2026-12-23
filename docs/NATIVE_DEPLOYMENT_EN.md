@@ -322,10 +322,15 @@ Collection starts **off** on all devices. The listener accepts a separate `TELNE
 
 1. Check the device serial number and firmware. Configure its RADMIN registration and a fixed allowed source address or a matching OpenGoIP PPTP peer.
 2. As an administrator, open the HTTPS portal. Select **GoIP gateways** or **SIM Bank**. Select the device name and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
-3. Choose one supported mode below. Authorize collection for each device separately. The GSM console uses the saved gateway monitoring password after confirmation. The service shell requires its own login. Neither mode changes a device password.
-4. After the first entries arrive, select **Download log**. Review the file before sharing it. **Stop collection** removes the service login or the GSM link and retains the log. **Delete log** also removes the log. Both actions keep the gateway monitoring login. A replacement RADMIN registration or a database restore clears the saved collection state.
+3. Authorize collection for each device separately. The gateway card uses the fixed console user `ctlcmd` and the saved web password for `admin`. OpenGoIP does not create a service account on the device. Only the SIM Bank card shows the separate service login form.
+4. After the first entries arrive, select **Download log** in the same section. You can download during collection. **Stopped** and **0 bytes** mean that collection is off and the archive is empty. Select **Start GSM diagnostics** to start a new session on a gateway. Check **Last attempt**, **Last read** and **Last entry** before you stop collection. Review the file before sharing it. **Stop collection** removes the service login or the GSM link and retains the log. **Delete log** also removes the log. Both actions keep the gateway monitoring login. A replacement RADMIN registration or a database restore clears the saved collection state.
 
-Schema 102 removes any separate GSM password saved in schema 101. It stops those GSM sessions and keeps their logs. Select **Start GSM diagnostics** once to authorize use of the monitoring login. The upgrade keeps service shell settings.
+If **Waiting for the Telnet channel** persists, compare **Telnet source** with the assigned address in **Device VPN**. A working RADMIN web session can use a different connection. A PPTP account alone does not route Telnet through the tunnel. OpenGoIP withholds the login on an unapproved connection.
+
+* If you use PPTP, verify that the device is online and that you have another way to reach it. On the device, set the **RADMIN** server address to `10.243.84.1` and the port to `1920`. Keep the public **PPTP server** address and the RADMIN ID and key. Check that the Telnet source is the assigned device address. A pending collection can then start without a second request.
+* If you use a trusted management network with a fixed source, check **Device setup → RADMIN → Source address restriction**. A change to this address replaces the RADMIN registration. Download any existing logs first. Save the web login again after the change.
+
+Schema 107 records the open Telnet channel separately from the web channel. Schema 102 removes any separate GSM password saved in schema 101. It stops those GSM sessions and keeps their logs. Select **Start GSM diagnostics** once to authorize use of the monitoring login. The upgrade keeps service shell settings.
 
 ### GoIP diagnostic console
 
@@ -338,7 +343,7 @@ For the inspected GoIP-1 builds, open **Tools → User Management → Administra
 * Check the supplier login on the isolated management LAN first. If `Login:` appears again, stop. Check the model, account and service access with the supplier. A command console does not imply Linux shell access.
 * A field report from one gateway showed `Enter command:` after the operator signed in as `ctlcmd`. The console returned to `Login:` after `help`. This observation confirms access to that console only. It does not identify which password store the device used.
 * For a supported gateway, save the web login for `admin` under **Device setup → Web login**. If the login is already saved, skip this step.
-* Under **System log · RADMIN Telnet**, open **GoIP GSM diagnostics · ctlcmd**. Select **Start GSM diagnostics**. Confirm only if the device can interrupt other diagnostics. The server uses the saved web admin password for that gateway and the fixed Telnet user `ctlcmd`. The browser sends the action only. The collector waits for `Enter command:` before sending `infogsmall` once for all lines. This command replaces the current diagnostic stream and stops SIP tracing.
+* Under **System log · RADMIN Telnet**, select **Start GSM diagnostics**. Confirm only if the device can interrupt other diagnostics. The server uses the saved web admin password for that gateway and the fixed Telnet user `ctlcmd`. The browser sends the action only. The collector waits for `Enter command:` before sending `infogsmall` once for all lines. This command replaces the current diagnostic stream and stops SIP tracing.
 * Changing the saved admin password revokes the previous session. The next permitted connection uses the new password. A failed or uncertain login stays paused until an administrator starts diagnostics again. Turning off uptime monitoring or changing the saved web user to another account stops GSM collection. This does not stop a separate service shell.
 * The bank has no confirmed GSM console command. OpenGoIP rejects GSM diagnostic requests for banks. It never uses the gateway login convention to sign in to a bank.
 
@@ -358,9 +363,13 @@ OpenGoIP sends only `infogsmall` in GSM mode, including on one-line units. A fie
 
 ### System files and kernel messages
 
-For a supported gateway or bank with an authorized service shell, select **Set up automatic collection**. Enter that service username and password. Select **Start collection**. This mode requires a shell prompt, a working shell and `tail`. It reads a [fixed list of files](../goipcore/telnet_log.py) and kernel messages every 30 seconds. Each read takes up to 8192 bytes per source. Repeated tails are merged. A restricted menu cannot supply these files.
+On a supported SIM Bank, select **Set up automatic collection** only if the supplier gave you access to a service shell. Enter the service username and password. Select **Start collection**. This mode requires a shell prompt, a working shell and `tail`. It reads a [fixed list of files](../goipcore/telnet_log.py) and kernel messages every 30 seconds. Each read takes up to 8192 bytes per source. Repeated tails are merged. A restricted menu cannot supply these files.
+
+The gateway card has no shell login form. Existing shell collectors keep their settings and the administrator API still supports them. Starting GSM diagnostics replaces a previous shell collector on that gateway.
 
 ### Storage and failure handling
+
+If sign-in stops, check the last step. **Before any Telnet reply** means that the collector received no terminal data. **Before the Login prompt** means that the device sent data but the collector could not confirm the prompt. **Before the Password prompt** means that the collector did not send the password. **Before the Enter command prompt** means that the collector could not confirm console access. It did not issue the diagnostic command. A timeout or connection loss does not establish a password failure. Check the Telnet service and route before you authorize another attempt.
 
 OpenGoIP stores a separate encrypted rolling log in PostgreSQL on the VPS. The GSM link refers to the current monitoring login without copying the password. OpenGoIP encrypts any independent service shell login. Each device retains up to 256 KiB of filtered text. Entries use UTC receipt times. Filtering removes common credentials, identifiers, message payloads and terminal control codes. A file can still contain private information. High traffic, rotation, incomplete lines and a reboot between reads can cause gaps. The collector does not store raw Telnet sessions. The service journal on the VPS contains worker events only.
 
@@ -471,7 +480,7 @@ For balance queries, configure a versioned operator profile with the verified on
 3. Select **Restart** to confirm. OpenGoIP keeps the SIM assignments. Select **Restarting…** to reopen a pending request, or follow `device.restart` in **Jobs**.
 4. After reconnection, check **GoIP lines**, **SIM Bank slots** and **SIM bindings**. Reconnection alone does not confirm cellular registration or the state of each SIM.
 
-The gateway must use GHSFVT-1.1-68-2, -9, -10 or -11, GS-4.01-102 or GST1610-1.01-70-18. Use **••• → Read device details** if the firmware is missing. OpenGoIP selects one active Remote SIM connection. A gateway can also use a unique SMS Server endpoint if Remote SIM is unavailable. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
+OpenGoIP sends one C60 on one active Remote SIM connection for the entire gateway. GST1610-1.01-70-15, -19 and -19-clcclog require Remote SIM. GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18 can also use a unique SMS Server endpoint when Remote SIM is unavailable. Check the reported firmware first. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
 
 OpenGoIP sends one command. With Remote SIM TCP, it waits up to three minutes for the previous connections to close and the selected endpoint to reconnect. With UDP, it requires a new authenticated report after at least 60 seconds of silence. SMS Server also requires the command acknowledgment. A quick return over UDP can leave the result **Unknown**. Check the device before another attempt. The server does not repeat the command. **Create pending restart jobs** only creates legacy jobs and does not send a restart.
 
@@ -480,10 +489,12 @@ For a smaller interruption, [restart one modem](#restart-one-goip-modem) or [res
 ## Restart one GoIP modem
 
 1. Sign in as an administrator over HTTPS. In **GoIP lines**, select **Restart** in the row for the modem.
-2. Check the gateway name and line number. A restart interrupts cellular service on this line. Wait for calls and other operations to finish. Select **Restart** to confirm. The SIM assignment stays in place.
+2. Check the gateway name and line number. Wait for calls and other operations to finish. Both methods interrupt cellular service on the selected line and keep its SIM assignment.
+   * For a normal restart, keep **Restart modem (C61)** and select **Restart**.
+   * To restart the modem and request SIM initialization, select **Restart modem and reinitialize SIM (C40)**, then **Restart and reinitialize SIM**. This option requires an active assigned Remote SIM route on supported firmware. The line can be unregistered. The job waits up to 90 seconds for a new A50 from the same route. A50 confirms only that the modem requested a reset. Check the card response and GSM registration separately.
 3. Keep the dialog open to see the result, or select **Restarting…** to reopen it. You can also check `line.restart` in **Jobs**. After startup, check **Cellular registration** separately.
 
-The gateway must have an active Remote SIM connection or a unique SMS Server endpoint for this line. Wait for a new registration report after an upgrade. Cellular registration is optional. The built-in restart profile covers GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18. On GST1610-1.01-70-15, -19 and -19-clcclog, use an active Remote SIM connection to the selected line. These additional builds support only the per-line C61 request in this procedure. The server sends no SMS fallback. For other firmware, select a matching hardware profile with **Restart one modem** after an equipment test.
+The gateway must have an active Remote SIM connection or a unique SMS Server endpoint for this line. Wait for a new registration report after an upgrade. Cellular registration is optional. The built-in restart profile covers GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18. On GST1610-1.01-70-15, -19 and -19-clcclog, use an active Remote SIM connection to the selected line. These additional builds require Remote SIM for C40, C61 and C60. C40 always requires Remote SIM. For other firmware, select a matching hardware profile with **Restart one modem** after an equipment test.
 
 OpenGoIP sends the request once. If the job shows **Unknown**, the server did not receive sufficient evidence of startup or reconnection. Check the line before you request another restart. An SMS Server acknowledgment alone confirms only that the gateway accepted the command.
 
