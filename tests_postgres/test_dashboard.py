@@ -132,6 +132,23 @@ class DashboardTests(NetworkFixture):
                 db.execute("UPDATE dashboard_wallboards SET expires_at=clock_timestamp()-interval '1 second'")
             self.assertEqual(observer.get(ROOT+'summary',headers={'X-GoIP-Wallboard':next_token}).status_code,401)
 
+    def test_cell_worker_waits_for_commit_without_a_polling_timeout(self):
+        class StopWorker(Exception):
+            pass
+
+        with patch.object(cell_locations,'Connection') as connection, patch.object(cell_locations,'tick') as scan:
+            listener = connection.return_value.__enter__.return_value
+            listener.raw.notifies.side_effect = [[object()], StopWorker]
+            def idle(settings):
+                listener.execute.assert_called_once_with('LISTEN opengoip_cell_lookup')
+                return False
+            scan.side_effect = idle
+            with self.assertRaises(StopWorker):
+                cell_locations.run(self.settings)
+            self.assertEqual(scan.call_count, 2)
+            for call in listener.raw.notifies.call_args_list:
+                self.assertEqual(call.kwargs, {'stop_after': 1})
+
     def test_map_uses_serving_cell_in_background_and_never_uses_an_old_fix(self):
         async def register():
             worker = OfflineSmsWorker(self.settings,self.admission,'map')
@@ -404,6 +421,16 @@ class DashboardTests(NetworkFixture):
 
 
 class DashboardMigrationTests(PostgresCase):
+    def test_schema_98_keeps_lookup_policy_and_discards_unscoped_cache(self):
+        migrate(self.settings,target=98)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE cell_lookup_policy SET enabled=true")
+            db.execute("INSERT INTO cell_location_cache(cell_key,status,retry_at) VALUES('GSM/26202/1/1','pending',now())")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertTrue(cell_locations.enabled(db))
+            self.assertIsNone(db.execute('SELECT request_id FROM cell_location_cache').fetchone())
+
     def test_schema_97_upgrades_display_defaults_and_preserves_local_schedules(self):
         migrate(self.settings,target=97)
         self.seed_user()

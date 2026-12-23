@@ -115,7 +115,7 @@ def binding_reports(db, line_ids, *, include_local_card=False):
         return {}
     records = db.execute(
         'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
-        'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,'
+        'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
         'sess.network_valid_until>clock_timestamp() AS network_fresh,'
         "LEAST(sess.network_valid_until,g.observed_at+interval '60 seconds',"
@@ -277,6 +277,8 @@ def binding_reports(db, line_ids, *, include_local_card=False):
                                report['registration'] if show_line_radio else
                                'observation_stale' if report['has_report'] and report['gateway_enabled'] else 'unknown'),
             'line_observed_at': report['observed_at'].isoformat() if report['has_report'] and not awaiting_sim else None,
+            'line_registration_since': (report['registration_since'].isoformat()
+                                        if show_line_radio and report['registration_since'] else None),
             'line_operator': operator if show_line_radio else None,
             'line_rssi': report['rssi'] if show_line_radio else None,
             'line_cell_info': report['cell_info'] if show_line_radio else None,

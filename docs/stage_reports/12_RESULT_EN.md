@@ -1,5 +1,18 @@
 # Stage 12 result
 
+## One lookup per registration and serving cell
+
+DASH-14, DASH-15, DASH-23, ROAM-01 to ROAM-04 and LANG-01. [Schema 99](../../goipcontrol/migrations/099_registration_cell_lookup.sql) wakes the [cell worker](../../goipcontrol/cell_locations.py) through PostgreSQL after commit. The signal has an empty payload. The worker listens before the first scan. It rechecks current registration, site coordinates, serving network, cell identity and policy on each event. It records an attempt before HTTPS. Each line can use a result only for the corresponding registration and cell. The [SMS listener](../../goipcontrol/sms_live.py) accepts a separate authenticated CELLINFO report from the current G610 or M26 endpoint. The [ledger](../../goipcontrol/sms_lab.py) stores that report without extending the session.
+
+| Check | Result |
+|---|---|
+| `python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, `bash -n deploy/install-native.sh`, `uv build --offline --wheel` | 415 offline tests, 60 reference checks, contract verification, shell syntax and the wheel build passed. |
+| `python3 -m unittest -v test_dashboard test_network_observations test_foundation test_sms_worker` and six selected `test_gateway_registration.GatewayRegistrationTests` cases | 46 PostgreSQL tests passed. [Dashboard tests](../../tests_postgres/test_dashboard.py) cover the 98 to 99 migration and the listener with no timeout. [Gateway tests](../../tests_postgres/test_gateway_registration.py) cover the current endpoint, registration continuity, loss and recovery, valid and invalid CELLINFO packets, duplicate reports, concurrent workers, a cell change, timeout and interrupted requests. |
+| `npm ci`, `npm run build:portal`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` | Dependencies, portal assets, 26 sections, 22 dialogs and Chromium checks through 3840 × 2160 passed. |
+| Private PostgreSQL worker exercise with a simulated WLOC response | During 17 seconds of inactivity the worker made zero scans and zero external requests. A delayed cell report woke the worker. A duplicate report left the request count at one. |
+
+The tests use local observations and simulated responses. Delivery of a real gateway report and the response from Apple WLOC still need verification on a deployment. [Deployment instructions](../NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup) describe the one-time cache conversion and result states.
+
 ## Live routes and gateway cell locations
 
 DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-19, DASH-20, DASH-24 to DASH-26, DASH-37, ROAM-01 to ROAM-04 and LANG-01. The [dashboard projection](../../goipcontrol/dashboard.py) separates SIM operator labels from the serving network. [Routes and VoWiFi](../../portal/react/operations.tsx) use the same labels. The [map](../../portal/react/charts.tsx) distinguishes fixed sites, cell matches and area estimates. The [background worker](../../goipcontrol/cell_locations.py) accepts current cell observations, checks the deployment policy and releases its database connection before HTTPS. The [administration endpoint](../../goipcontrol/dashboard_api.py) limits manual serving codes to the current text operator and line.

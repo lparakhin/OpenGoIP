@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 99 changes [gateway cell lookup](NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup) to one request for each distinct serving cell during a registration. PostgreSQL notifies the worker after a relevant change. The worker has no periodic scan or retry timer. See the [event and duplicate checks](stage_reports/12_RESULT_EN.md#one-lookup-per-registration-and-serving-cell).
+
 Schema 98 adds [live gateway routes and SIM operators](NOC_SUMMARY_EN.md#read-the-dashboard), UTC defaults and [optional gateway cell estimates](NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup). External lookup requires explicit activation. The client passed offline protocol checks. The production endpoint still requires verification from the deployment network. See [Stage 12](stage_reports/12_RESULT_EN.md#live-routes-and-gateway-cell-locations).
 
 The [operations console](NOC_SUMMARY_EN.md#locate-a-vowifi-line) shows separate GoIP and VoWiFi routes. It includes a time chart, gauges, a network event strip and a direct A4 snapshot download. See the [dashboard checks](stage_reports/12_RESULT_EN.md#vowifi-lines-and-operations-console).
