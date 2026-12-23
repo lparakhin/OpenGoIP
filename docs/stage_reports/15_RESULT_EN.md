@@ -2,6 +2,17 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Device actions and PPTP field lengths
+
+INV-01, UI-02, UI-03, SEC-04 and DIST-05. At 1440 pixels, the gateway action cell had 270 pixels of space for 373 pixels of content. The last button stayed outside the visible cell when the user scrolled to the right. The [device list styles](../../portal/style.css) wrap the actions. The [device card](../../portal/app.js) also gives an administrator access to the existing confirmation. The gateway confirmation includes the [call history](../../goipcontrol/migrations/081_gateway_call_history.sql) that deletion of the lines removes. [Deletion rules](../../portal/api.py) and schema 104 are unchanged.
+
+The [PPTP client](../../research/firmware_analysis/extracted/gst_base/bin/pptpcd) in GST1610-1.01-70-18 has the same SHA-256 digest as the client in the supplied GoIP-4 1610 FVDSP recovery image. The [startup script](../../research/firmware_analysis/extracted/gst_base/bin/start_pptp) passes the PPTP username and password separately. The client copies up to 32 bytes for each argument and adds a terminator. The [firmware network form](../../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/network.html) stores the PPTP password separately from the [RADMIN key](../../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/ata_remote_setting.html).
+
+The [PPTP account service](../../goipcontrol/pptp_api.py) uses the serial number and the stored RADMIN key. The [listener](../../goipcontrol/pptp_ppp.py) accepts a username up to 64 ASCII characters. [RADMIN registration](../../goipcontrol/gateway_registration.py) accepts a key up to 128 printable ASCII characters. An offline check with the [PPP test fixture](../../tests/test_native_pptp.py) accepted synthetic username and key lengths of 19 and 19, 32 and 32, and 64 and 128. This check covers the server. It cannot confirm the firmware or settings of the field unit.
+
+* `python3 tools/check_dev.py` passed 423 application tests and 60 reference checks. `python3 -m unittest -v test_device_setup test_pptp test_foundation` passed 45 tests with PostgreSQL. `python3 tools/build_openapi.py --check` verified the existing contract.
+* `npm ci`, `npm run check:portal` and `npm run test:ui` on SQLite and PostgreSQL passed. [`npm run test:browser`](../../tools/test_noc_browser.mjs) passed in Chromium. It checked the pointer target after scrolling the outer table. It also checked the selected device and canceled the confirmation on both device cards. A separate local fixture confirmed that the gateway action was visible at 390, 1440 and 1920 pixels. No field devices were changed.
+
 ## Restart the PPTP listener
 
 UI-02, OPS-05, DIST-05 and SEC-04. Schema 104 is unchanged. A supplied journal showed a listener restart followed by five new CHAP failures and a new 900-second block. The [PPP handler](../../goipcontrol/pptp_ppp.py) skips the password check for a blocked attempt. The [listener](../../goipcontrol/pptp_server.py) keeps the original deadline. The [timer test](../../tests/test_native_pptp.py) includes an attempt one second before expiry.

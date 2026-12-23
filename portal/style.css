@@ -336,6 +336,15 @@
 .traffic-filters .toolbar,.toolbar:has(#connection-filters),#connection-filters { align-items: flex-end; }
 .traffic-filters label,.connection-log small { display: block; }
 .operation-note { margin: 12px 16px; color: var(--muted); }
+.device-inventory .row-actions { min-width: 220px; flex-wrap: wrap; gap: 6px; }
+.device-inventory .row-actions button { padding: 6px 9px; font-size: 12px; }
+.device-detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.device-detail-actions [data-op="delete"] { margin-left: auto; }
+.ops-active .device-inventory button[data-op="delete"],
+.ops-active #modal .device-detail-actions button[data-op="delete"] {
+    color: #ffbdc8;
+    border-color: #884459;
+}
 .pptp-controls { flex-wrap: wrap; gap: 12px; }
 .pptp-controls .head-actions { flex-wrap: wrap; padding: 0; font-size: 13px; }
 #pptp-accounts { container-type: inline-size; }

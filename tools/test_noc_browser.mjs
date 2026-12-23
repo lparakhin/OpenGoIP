@@ -1492,6 +1492,34 @@ try {
   await page.goto(new URL('#gateways',fixture.url).href);
   const gatewayRow=page.getByRole('row').filter({hasText:'BrowserGST0123'});
   await gatewayRow.getByText('Waiting for registration',{exact:true}).waitFor();
+  async function checkDeviceDelete(row,label){
+    const remove=row.getByRole('button',{name:'Delete',exact:true});
+    const viewport=page.viewportSize();
+    const table=page.locator('#records-table');
+    for(const width of [1440,390]){
+      await page.setViewportSize({width,height:820});
+      await row.evaluate(element=>element.scrollIntoView({block:'center',inline:'nearest'}));
+      // Playwright click() can scroll a clipped cell that a user cannot scroll.
+      // Scroll only the outer table and check the actual pointer target.
+      await table.evaluate(element=>{element.scrollLeft=element.scrollWidth;});
+      assert.ok(await remove.evaluate(button=>{
+        const cell=button.closest('td');
+        const box=button.getBoundingClientRect();
+        return cell.scrollWidth<=cell.clientWidth+1&&box.right<=innerWidth&&box.left>=0&&
+          document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===button;
+      }),label+' is clipped at '+width+' px');
+    }
+    await page.setViewportSize(viewport);
+    await table.evaluate(element=>{element.scrollLeft=0;});
+    await row.locator('button.name').click();
+    await page.locator('#modal').getByRole('button',{name:label,exact:true}).click();
+    const form=page.locator('#action-form');
+    assert.equal(await form.getAttribute('data-id'),await remove.getAttribute('data-id'));
+    assert.match(await page.locator('#modal').innerText(),label==='Delete gateway'?/call history/:/slots/);
+    await form.getByRole('button',{name:'Cancel'}).click();
+    await row.waitFor();
+  }
+  await checkDeviceDelete(gatewayRow,'Delete gateway');
   const sampleGateway={
     id:'uptimefixture',name:'Test gateway',kind:'gateway',capacity:1,firmware:'GHSFVT-1.1-68-9',
     model:'GoIP-1',enabled:1,transport_state:'online',registration:{radmin:'2026-12-20T17:48:00Z'},
@@ -1744,6 +1772,7 @@ try {
   await currentSettings.getByLabel('Remote Server Key',{exact:true}).waitFor();
   await currentSettings.getByRole('button',{name:'Close',exact:true}).click();
   const bankRow=page.getByRole('row').filter({hasText:'14501'});
+  await checkDeviceDelete(bankRow,'Delete SIM Bank');
   assert.equal(await bankRow.getByRole('button',{name:'Read SIM cards',exact:true}).count(),0);
   const restartBank=bankRow.getByRole('button',{name:'Restart',exact:true});
   const restartBankId=await restartBank.getAttribute('data-id');
