@@ -4,6 +4,8 @@ Use the current PostgreSQL schema and the FastAPI entry point. See the [PostgreS
 
 ## Collect observations
 
+On G610 and M26 gateways with an admitted profile, the server can accept a separate authenticated `CELLINFO` report from the current SMS endpoint. It reads LAC and Cell ID as hexadecimal values. The report cannot register a line or extend its heartbeat. The [optional location worker](NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup) waits for registration and a serving network code before it requests coordinates.
+
 The offline SMS worker accepts authenticated keepalive, CELLINFO, CGATT, and BCCH datagrams. The worker saves bounded diagnostic fields. It omits the authentication fields. The server records the receive time when the source has no observation time.
 
 For a modem response, obtain a network ticket from the admitted session. Supply the ticket, parser profile, query or URC context, and observation time to the worker. The worker checks the session and binding context again when it receives the response. The fixture uses this interface without sending modem commands.

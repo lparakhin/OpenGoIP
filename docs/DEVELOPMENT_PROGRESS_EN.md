@@ -1,5 +1,11 @@
 # Development progress
 
+## One lookup per registration and serving cell
+
+DASH-14, DASH-15, DASH-23, ROAM-01 to ROAM-04 and LANG-01. [Schema 99](../goipcontrol/migrations/099_registration_cell_lookup.sql) signals the [cell worker](../goipcontrol/cell_locations.py) after a registration, cell or serving code change. The worker waits for notifications without a polling timeout. A persisted attempt prevents automatic retries after network failure or interruption. [Gateway checks](../tests_postgres/test_gateway_registration.py) cover separate CELLINFO reports, concurrent workers, duplicates and a new registration.
+
+`python3 tools/check_dev.py` passed 415 tests and 60 reference checks. See [Stage 12](stage_reports/12_RESULT_EN.md#one-lookup-per-registration-and-serving-cell) for PostgreSQL, browser and service checks and the remaining live deployment test.
+
 ## Live routes and gateway cell locations
 
 DASH-02 to DASH-07, DASH-11 to DASH-15, DASH-19, DASH-20, DASH-24 to DASH-26, DASH-37, ROAM-01 to ROAM-04 and LANG-01. The [operations view](../portal/react/operations.tsx) shows the home operator for each identified SIM, including the VoWiFi list. [Schema 98](../goipcontrol/migrations/098_cell_locations.sql) sets UTC defaults. The [worker](../goipcontrol/cell_locations.py) reads current serving cells and caches approximate locations after an administrator enables lookup.

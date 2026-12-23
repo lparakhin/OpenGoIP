@@ -3,6 +3,7 @@ from collections import Counter
 from http.client import HTTPException
 import re
 from time import sleep
+from uuid import uuid4
 
 from goipcore import wloc
 from goipcore.network import cell_identity
@@ -14,7 +15,7 @@ from .database import Connection, require_current_schema
 def code(value):
     if not isinstance(value, str):
         return None
-    match = re.fullmatch(r'([0-9]{3})[-/ ]?([0-9]{2,3})', value or '')
+    match = re.fullmatch(r'([0-9]{3})[-/ ]?([0-9]{2,3})', value)
     return ''.join(match.groups()) if match else None
 
 
@@ -25,11 +26,13 @@ def evidence(context, observation, gateway):
         return {'status': 'conflict'}
     codes = {serving['plmn']} if serving['plmn'] else set()
     operator = None
+    since = None
     if gateway:
         state = gateway['line_gsm_state']
         if state in ('not_registered', 'denied'):
-            return {'status': 'unregistered'}
+            return {'status': 'denied' if state == 'denied' else 'unregistered'}
         if state == 'registered':
+            since = gateway['line_registration_since']
             operator = gateway['line_operator']
             check = gateway['line_creg']
             for value in (operator, check.get('operator_plmn') if check and check['fresh'] else None):
@@ -40,19 +43,36 @@ def evidence(context, observation, gateway):
     # An attached area and cell must come from the same observation. No neighbours.
     candidates = [d['report'] for d in observation['domains'].values() if d['freshness'] == 'fresh'
                   and d['registration_state'] in ('registered_home', 'registered_roaming') and d['report']]
-    if candidates or (gateway and gateway['line_gsm_state'] == 'registered'):
-        candidates.extend(d for d in observation['diagnostics'] if d['freshness'] == 'fresh')
-    elif gateway and gateway['line_gsm_state'] == 'awaiting_sim_report':
+    if not candidates and not since:
+        if gateway and gateway['line_gsm_state'] == 'awaiting_sim_report':
+            return {'status': 'awaiting_sim_report'}
         return {'status': 'unregistered'}
-    candidates.sort(key=lambda d: d['observed_at'] or d['received_at'], reverse=True)
+    # The registration epoch stays stable across heartbeats. Do not combine
+    # a new LOGIN with a diagnostic cell retained from the previous session.
+    def stamp(record):
+        return record['observed_at'] or record['received_at']
+
+    if since:
+        session = {'since': since}
+    else:
+        registration = max(candidates, key=stamp)
+        session = {'epoch': registration['epoch'], 'domain': registration['domain']}
+    candidates.extend(d for d in observation['diagnostics'] if d['freshness'] == 'fresh')
+    candidates.sort(key=stamp, reverse=True)
     for record in candidates:
+        if since and (stamp(record) < since or (
+                gateway['line_cell_info'] and stamp(record) < gateway['line_observed_at'])):
+            continue
         values = record['values']
         cell = values.get('cell') or {}
         rat = cell.get('rat')
         region = values.get('tac' if rat in ('LTE', 'NR') else 'lac')
+        if rat == 'GSM' and region and (int(region['decimal']) in (0, 0xfffe, 0xffff)
+                                        or cell.get('value_decimal') in ('0', '65535')):
+            continue
         if rat in wloc.TAGS and region and cell.get('value_decimal') is not None:
             return dict(rat=rat, region=region, cell=cell, plmn=next(iter(codes), None),
-                        operator=operator, observed_at=record['observed_at'] or record['received_at'])
+                        operator=operator, observed_at=stamp(record), session=session)
     # G610 and M26 use the verified hexadecimal GSM formatter. Other hardware
     # requires RAT and width from the normalized network ledger.
     if gateway and gateway['line_gsm_state'] == 'registered' and gateway['line_cell_info']:
@@ -61,7 +81,7 @@ def evidence(context, observation, gateway):
         match = re.fullmatch(r'LAC:([0-9A-Fa-f]{1,4}), *CELL ID:([0-9A-Fa-f]{1,4})', gateway['line_cell_info'])
         if match and int(match[1], 16) not in (0, 0xfffe, 0xffff) and int(match[2], 16) not in (0, 0xffff):
             return dict(rat='GSM', region=area(match[1], 16), cell=cell_identity(match[2], 'GSM', 16),
-                        plmn=next(iter(codes), None), operator=operator, observed_at=gateway['line_observed_at'])
+                        plmn=next(iter(codes), None), operator=operator, observed_at=gateway['line_observed_at'], session=session)
     return {'status': 'no_cell'}
 
 
@@ -69,17 +89,39 @@ def enabled(db):
     return db.execute('SELECT enabled FROM cell_lookup_policy').fetchone()['enabled']
 
 
+def registration_keys(db, lines):
+    # A modem session can also survive a loss of network registration.
+    sessions = {line['id']: line['_cell']['session'] for line in lines if line['_cell'].get('session')}
+    epochs = [session['epoch'] for session in sessions.values() if 'epoch' in session]
+    losses = {(row['epoch'], row['domain']): row['last_loss'] for row in db.execute(
+        "SELECT epoch,domain,max(id) AS last_loss FROM network_observations WHERE epoch=ANY(?) AND kind='registration' "
+        "AND normalized->>'registration' IN ('not_registered','denied','searching') GROUP BY epoch,domain",
+        (epochs,))} if epochs else {}
+    result = {}
+    for ident, session in sessions.items():
+        if 'since' in session:
+            result[ident] = 'gateway/' + session['since']
+        else:
+            epoch, domain = session['epoch'], session['domain']
+            result[ident] = f'modem/{epoch}/{domain}/{losses.get((epoch, domain), 0)}'
+    return result
+
+
 def locations(db, sites, lines, now):
     """Join only observations in the caller's scope. Configured sites take priority."""
     active = enabled(db)
     hints = {(r['line_id'], r['operator']): r['plmn'] for r in db.execute(
         'SELECT * FROM cell_operator_codes WHERE line_id=ANY(?)', ([line['id'] for line in lines],))}
-    rows, keys = [], {}
+    registrations = registration_keys(db, lines) if active else {}
+    cached = {(r['line_id'], r['cell_key']): r for r in db.execute(
+        'SELECT * FROM cell_location_cache WHERE line_id=ANY(?)', (list(registrations),))} if registrations else {}
+    rows, pending = [], {}
     for line in lines:
         site = sites.get(line['site_id'])
         if not line['enabled'] or (site and site['latitude'] is not None):
             continue
-        row = dict(line_id=line['id'], gateway=line['gateway'], ordinal=line['ordinal'], device_id=line['device_id'])
+        row = dict(line_id=line['id'], gateway=line['gateway'], ordinal=line['ordinal'],
+                   device_id=line['device_id'], channel=line['channel'])
         rows.append(row)
         sample = line['_cell']
         if sample.get('status'):
@@ -100,20 +142,21 @@ def locations(db, sites, lines, now):
         except ValueError:
             row.update(status='unsupported')
             continue
-        row['status'] = 'pending' if active else 'disabled'
-        if active:
-            keys.setdefault(key, []).append(row)
-    cached = {r['cell_key']: r for r in db.execute(
-        'SELECT * FROM cell_location_cache WHERE cell_key=ANY(?) AND retry_at>?', ([c.key for c in keys], now))}
-    pending = []
-    for key, entries in keys.items():
-        found = cached.get(key.key)
-        if not found:
-            pending.append(key)
+        if not active:
+            row['status'] = 'disabled'
             continue
-        for row in entries:
-            row.update(status=found['status'], latitude=found['latitude'], longitude=found['longitude'],
-                       accuracy_m=found['accuracy_m'], checked_at=found['checked_at'].isoformat())
+        ident = line['id']
+        token = registrations[ident]
+        found = cached.get((ident, key.key))
+        if not found or found['registration_key'] != token:
+            row['status'] = 'pending'
+            pending.setdefault(key, []).append((ident, token))
+            continue
+        status = found['status']
+        if status == 'pending' and (now - found['checked_at']).total_seconds() >= 60:
+            status = 'interrupted'
+        row.update(status=status, latitude=found['latitude'], longitude=found['longitude'],
+                   accuracy_m=found['accuracy_m'], checked_at=found['checked_at'].isoformat())
     return {'enabled': active, 'items': rows}, pending
 
 
@@ -125,44 +168,53 @@ def current_locations(db):
 
 
 def reserve(db):
-    if not db.execute('SELECT enabled FROM cell_lookup_policy FOR SHARE').fetchone()['enabled']:
+    # Serialize worker claims only. Commit the attempt before sending anything.
+    if not db.execute('SELECT enabled FROM cell_lookup_policy FOR UPDATE').fetchone()['enabled']:
         return None
     _, pending = current_locations(db)
-    db.execute("DELETE FROM cell_location_cache WHERE retry_at<clock_timestamp()-interval '1 day'")
-    for cell in pending:
-        # A short lease covers concurrent workers and a restart during HTTPS.
-        lease = db.execute(
-            "INSERT INTO cell_location_cache(cell_key,status,retry_at) VALUES(?,'pending',clock_timestamp()+interval '60 seconds') "
-            "ON CONFLICT(cell_key) DO UPDATE SET status='pending', checked_at=clock_timestamp(),"
-            "latitude=NULL,longitude=NULL,accuracy_m=NULL,retry_at=EXCLUDED.retry_at "
-            "WHERE cell_location_cache.retry_at<=clock_timestamp() RETURNING checked_at", (cell.key,),
-        ).fetchone()
-        if lease:
-            return cell, lease['checked_at']
-    return None
+    if not pending:
+        return None
+    cell, lines = next(iter(pending.items()))
+    request_id = uuid4()
+    for ident, token in lines:
+        db.execute('DELETE FROM cell_location_cache WHERE line_id=? AND registration_key<>?', (ident, token))
+        db.execute("INSERT INTO cell_location_cache(line_id,registration_key,cell_key,request_id,status) "
+                   "VALUES(?,?,?,?,'pending')", (ident, token, cell.key, request_id))
+    return cell, request_id
 
 
 def tick(settings):
     with Connection(settings) as db, db.raw.transaction():
-        lease = reserve(db)
-    if not lease:
+        attempt = reserve(db)
+    if not attempt:
         return False
-    cell, reserved_at = lease
-    # No database session, HTTP request handler or modem lock waits for WLOC.
+    cell, request_id = attempt
+    # No database transaction, HTTP request handler or modem lock waits for WLOC.
     try:
         result = wloc.lookup(cell)
     except (OSError, HTTPException):
         result = wloc.Result('unavailable')
     except ValueError:
         result = wloc.Result('invalid_reply')
-    ttl = {'cell': 86400, 'area': 21600, 'missing': 3600, 'no_location': 3600}.get(result.status, 600)
     with Connection(settings) as db:
         db.execute(
-            'UPDATE cell_location_cache SET status=?,latitude=?,longitude=?,accuracy_m=?,checked_at=clock_timestamp(),'
-            "retry_at=clock_timestamp()+? * interval '1 second' WHERE cell_key=? AND status='pending' "
-            'AND checked_at=? AND (SELECT enabled FROM cell_lookup_policy)',
-            (result.status, result.latitude, result.longitude, result.accuracy_m, ttl, cell.key, reserved_at))
+            'UPDATE cell_location_cache SET status=?,latitude=?,longitude=?,accuracy_m=?,checked_at=clock_timestamp() '
+            "WHERE request_id=? AND status='pending' AND (SELECT enabled FROM cell_lookup_policy)",
+            (result.status, result.latitude, result.longitude, result.accuracy_m, request_id))
     return True
+
+
+def run(settings):
+    # LISTEN before the initial scan so a concurrent commit cannot be missed.
+    # An idle worker blocks on the socket. There is no timer for another lookup.
+    with Connection(settings) as listener:
+        listener.execute('LISTEN opengoip_cell_lookup')
+        while True:
+            if tick(settings):
+                sleep(2)
+            else:
+                for _ in listener.raw.notifies(stop_after=1):
+                    pass
 
 
 def command(settings, action):
@@ -180,6 +232,8 @@ def command(settings, action):
                 print('Lines without fixed coordinates:', sum(counts.values()))
                 for status, count in sorted(counts.items()):
                     print(f'  {status}: {count}')
+                for item in snapshot['items']:
+                    if item['channel']:
+                        print(f"  Channel {item['channel']}: {item['status']}")
             return
-    while True:
-        sleep(2 if tick(settings) else 15)
+    run(settings)

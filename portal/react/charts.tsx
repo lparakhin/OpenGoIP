@@ -147,7 +147,8 @@ function History<K extends string>({data,reports,points,series,amounts,zone,insp
 const lookupText:Record<string,string>={
   no_cell:'Waiting for a fresh LAC or TAC and cell ID',no_plmn:'Serving MCC/MNC required',conflict:'Conflicting network reports',
   unsupported:'Cell format unconfirmed',unregistered:'No current registration',pending:'Looking up cell…',disabled:'Cell lookup off',
-  missing:'Cell absent from WLOC',no_location:'No coordinates for this cell',unavailable:'WLOC unreachable',
+  awaiting_sim_report:'Waiting for a matching SIM report',denied:'Network registration denied',
+  interrupted:'Cell lookup interrupted',missing:'Cell absent from WLOC',no_location:'No coordinates for this cell',unavailable:'WLOC unreachable',
   http_error:'WLOC request failed',invalid_reply:'Invalid WLOC reply'
 };
 type ChangeCode=(row:CellEstimate,plmn:string|null)=>Promise<void>;

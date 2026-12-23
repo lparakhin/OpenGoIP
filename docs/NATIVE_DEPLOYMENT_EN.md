@@ -189,9 +189,21 @@ sleep 30
 opengoip-admin cell-lookup status
 ```
 
-The status command groups lines by result. `cell` means a matching cell. `area` means only the wider area is available. For `no_plmn`, check **Set MCC/MNC** in [Gateway sites](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map). For `no_cell`, wait for a fresh report with both area and cell ID. For `unavailable` or `http_error`, check DNS and outbound HTTPS to `gs-loc.apple.com`. This interface can change without notice.
+The status command groups lines by result and shows each available gateway channel. Check the following values.
 
-The cache uses one key for each complete radio and cell tuple. The worker retains a cell match for 24 hours, an area estimate for 6 hours and an empty result for 1 hour. It retries service errors after 10 minutes. A line must still report the same cell for a cached match to appear. Run `opengoip-admin cell-lookup disable` to stop new requests and clear cached results. This leaves fixed site coordinates intact.
+| Result | Meaning |
+|---|---|
+| `awaiting_sim_report` | OpenGoIP is waiting for a gateway report that matches the current SIM assignment. |
+| `unregistered` or `denied` | The gateway has no confirmed current registration or the network denied registration. |
+| `no_cell` | Wait for a current report with both area and cell ID. |
+| `no_plmn` | Check **Set MCC/MNC** in [Gateway sites](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map). |
+| `cell` or `area` | WLOC returned a cell match or a wider area estimate. |
+| `unavailable` or `http_error` | Check DNS and outbound HTTPS to `gs-loc.apple.com`. This interface can change without notice. |
+| `interrupted` | The worker recorded the attempt but has no result after 60 seconds. |
+
+Schema 99 preserves the enable setting and manual operator codes. It clears the old cache because those entries have no registration or line reference. The worker checks current data at startup and then waits for PostgreSQL notifications. It makes one WLOC request per line, registration and distinct serving cell. If several lines need the same cell in one scan, they share one request. A new registration can request the same cell again.
+
+The database records each attempt before the external request. Duplicate reports, timeouts, worker restarts and dashboard refreshes cannot repeat a recorded attempt. The worker keeps the results for the current registration. A fresh report for the same cell is necessary to display a result. The first request for a new registration replaces the old records for that line. Run `opengoip-admin cell-lookup disable` to stop new requests and clear cached results. This leaves fixed site coordinates intact.
 
 ## Monitor gateway uptime
 

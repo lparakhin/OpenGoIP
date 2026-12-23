@@ -307,6 +307,90 @@ class GatewayRegistrationTests(PostgresCase):
         worker.receive(keepalive, peer)
         return line, peer, worker, write
 
+    def test_cell_lookup_waits_for_registration_then_requests_each_cell_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from goipcontrol import cell_locations
+        from goipcore import wloc
+
+        with self.client() as admin, Connection(self.settings) as db, Connection(self.settings) as listener:
+            _, peer, worker, _ = self.native_bench(admin, GHSFVT_DIAL_BENCH)
+            db.execute("UPDATE cell_lookup_policy SET enabled=true")
+            listener.execute('LISTEN opengoip_cell_lookup')
+
+            def status():
+                return cell_locations.current_locations(db)[0]['items'][0]['status']
+
+            def heartbeat(seq, state, cell=''):
+                data = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                        f'gsm_status:{state};pro:25001;{cell}').encode()
+                self.assertIsNotNone(gateway_listener.sms_registration(self.settings, worker.key, data, *peer))
+                worker.receive(data, peer)
+
+            def wake():
+                events = list(listener.raw.notifies(timeout=1, stop_after=1))
+                self.assertTrue(events)
+                self.assertTrue(all(e.payload == '' for e in events))
+
+            first = b'CELLINFO:4;id:fixture-line;password:fixture-sms-key;data:LAC:001A,CELL ID:00AB'
+            with patch.object(wloc, 'lookup', return_value=wloc.Result('cell', 50, 11, 120)) as lookup:
+                heartbeat(72, 'LOGOUT', 'CELLINFO:LAC:001A,CELL ID:00AB;')
+                self.assertEqual(status(), 'unregistered')
+                self.assertFalse(cell_locations.tick(self.settings))
+                heartbeat(73, 'LOGIN')
+                wake()
+                self.assertEqual(status(), 'no_cell')
+                self.assertFalse(cell_locations.tick(self.settings))
+                self.assertEqual(worker.receive(first, (peer[0], peer[1]+1)), ())
+                self.assertEqual(worker.receive(first.replace(b'fixture-sms-key', b'wrong'), peer), ())
+                self.assertEqual(status(), 'no_cell')
+                lookup.assert_not_called()
+                self.assertEqual(worker.receive(first, peer), (b'CELLINFO 4 OK',))
+                wake()
+                self.assertEqual(status(), 'pending')
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    self.assertCountEqual(pool.map(cell_locations.tick, [self.settings]*2), [True, False])
+                lookup.assert_called_once_with(wloc.Cell('GSM', '25001', 26, 171))
+                self.assertEqual(status(), 'cell')
+                self.assertEqual(worker.receive(first, peer), (b'CELLINFO 4 OK',))
+                db.execute("UPDATE cell_location_cache SET checked_at=now()-interval '2 days'")
+                self.assertFalse(cell_locations.tick(self.settings))
+                heartbeat(74, 'LOGIN', 'CELLINFO:LAC:001A,CELL ID:00AB;')
+                wake()
+                self.assertFalse(cell_locations.tick(self.settings))
+                heartbeat(75, 'LOGIN', 'CELLINFO:LAC:001A,CELL ID:00AB;')
+                self.assertEqual(list(listener.raw.notifies(timeout=0)), [])
+                self.assertFalse(cell_locations.tick(self.settings))
+                self.assertEqual(lookup.call_count, 1)
+
+                heartbeat(76, 'LOGIN', 'CELLINFO:LAC:001A,CELL ID:00AC;')
+                wake()
+                lookup.side_effect = TimeoutError
+                self.assertTrue(cell_locations.tick(self.settings))
+                db.execute("UPDATE cell_location_cache SET checked_at=now()-interval '2 days'")
+                self.assertEqual(status(), 'unavailable')
+                self.assertFalse(cell_locations.tick(self.settings))
+                heartbeat(77, 'LOGIN', 'CELLINFO:LAC:001A,CELL ID:00AB;')
+                self.assertEqual(status(), 'cell')
+                self.assertFalse(cell_locations.tick(self.settings))
+                self.assertEqual(lookup.call_count, 2)
+
+                heartbeat(78, 'LOGOUT')
+                heartbeat(79, 'LOGIN', 'CELLINFO:LAC:001A,CELL ID:00AB;')
+                self.assertEqual(status(), 'pending')
+                lookup.side_effect = None
+                self.assertTrue(cell_locations.tick(self.settings))
+                self.assertEqual(lookup.call_count, 3)
+                self.assertEqual(status(), 'cell')
+
+                # A crash after the reservation has an uncertain network outcome.
+                heartbeat(80, 'LOGIN', 'CELLINFO:LAC:001A,CELL ID:00AD;')
+                with db.raw.transaction():
+                    self.assertIsNotNone(cell_locations.reserve(db))
+                db.execute("UPDATE cell_location_cache SET checked_at=now()-interval '70 seconds'")
+                self.assertEqual(status(), 'interrupted')
+                self.assertFalse(cell_locations.tick(self.settings))
+                self.assertEqual(lookup.call_count, 3)
+
     def test_native_dial_requires_idle_and_correlates_gateway_ack(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_DIAL_BENCH)

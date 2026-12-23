@@ -457,8 +457,13 @@ class SmsLedger:
                 return ()
             epoch = session['epoch']
             if event.kind in ('req', *wire.NETWORK_REPORTS):
+                profile = admission.native_network_profile
+                if event.kind == 'CELLINFO' and admission.native_generation and admission.profile == sms_profiles.GHSFVT_PROFILE:
+                    # A separate report belongs to the authenticated session. It
+                    # cannot establish registration or extend the heartbeat.
+                    profile = telemetry.GSM_HEX
                 observation = telemetry.native_observation(event.kind, event.sequence, event.wire_id, event.metadata,
-                                                           admission.native_network_profile)
+                                                           profile)
                 if observation:
                     context = network_store.line_context(db, admission.line_id)
                     network_store.record(db, context, epoch, observation, seconds=admission.profile.keepalive_seconds,

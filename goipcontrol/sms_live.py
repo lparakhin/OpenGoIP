@@ -101,11 +101,13 @@ class NativeSms:
             if kind != 'error':
                 return ()
         try:
-            if payload.startswith((b'req:', b'DELIVER:')):
+            if payload.startswith((b'req:', b'DELIVER:', b'CELLINFO:')):
                 event = wire.parse_event(payload, PROFILE)
                 with Connection(self.settings) as db:
                     entry = db.execute(ADMISSIONS + ' AND c.peer_ip=?::inet AND c.peer_port=? AND c.wire_id=?',
                                        (*peer, event.wire_id)).fetchone()
+                    if event.kind == 'CELLINFO' and (not entry or entry['profile_id'] not in sms_profiles.GHSFVT_IDS):
+                        return ()
                     endpoint = self.endpoint(db, entry, create=event.kind == 'req')
                 if not endpoint:
                     return ()
