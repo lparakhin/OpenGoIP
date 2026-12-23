@@ -1516,6 +1516,8 @@ function watchInventory(spec,ticket,params,previous,renderRows){
               const scroll=comparison.querySelector('.table-wrap');
               comparison.innerHTML=next;
               comparison.lastSnapshot=next;
+              const history=$('#modal-content [data-slot-history]');
+              if(history?.open)void history.reload();
               const table=comparison.querySelector('.table-wrap');
               if(scroll&&table){table.scrollTop=scroll.scrollTop;table.scrollLeft=scroll.scrollLeft;}
             }
@@ -4891,6 +4893,121 @@ async function systemLogAction(form,action){
   finally{buttons.forEach(b=>b.disabled=false);}
 }
 
+const bankFieldNames={
+  s_status:'State',s_gsm:'GSM registration',s_last_reg_t:'Last registration',s_p:'Power',l_ol:'SIM present',
+  l_b:'Bound line',s_bind_t:'Binding time',s_bind_rt:'Binding time left',
+  s_warning_msg:'Warning',s_warning_t:'Warning time',s_disable_msg:'Disable reason',s_disable_t:'Disable time',
+  s_sleep_msg:'Sleep reason',s_sleep_t:'Sleep time',s_iccid:'ICCID',s_imsi:'IMSI',s_imei:'IMEI',s_num:'Number',
+  s_bal:'Balance',s_bal_t:'Balance time',s_bal_fail_con:'Consecutive balance failures',
+  s_ctime:'Call time',s_ccount:'Calls',s_noring_con:'Consecutive calls without ringing',
+  s_noanswer_con:'No answer count',s_noconnect_con:'No connection count',s_shortcall_con:'Consecutive short calls',
+  s_acd:'Average call duration',s_asr:'Answer rate',t_ctime:'Counter T · Call time',t_ccount:'Counter T · Calls',
+  t_noanswer_con:'Counter T · No answer count',t_acd:'Counter T · Average call duration',t_asr:'Counter T · Answer rate'
+};
+const bankEventNames={
+  gsm_registered:'GSM registered',gsm_unregistered:'GSM not registered',
+  module_login:'Remote SIM · GSM login',module_logout:'Remote SIM · GSM logout',
+  gateway_sim_disconnected:'Remote SIM disconnected',gateway_sim_idle_timeout:'Remote SIM idle timeout',
+  gateway_sim_reconnected:'Remote SIM reconnected'
+};
+const bankComparisonNames={same:'Same state',different:'Different state',superseded:'State changed again',
+  transport:'Transport only',unknown:'No GSM comparison'};
+const bankResultNames={
+  waiting:'Waiting for a reading',pending:'Reading',ok:'Received',interrupted:'Read interrupted',
+  expired:'No reading within 5 minutes',identity_conflict:'SIM identity mismatch',binding_changed:'Assignment changed',
+  denied:'Web login rejected',credential_error:'Update web login',invalid:'Invalid XML',unavailable:'No response'
+};
+function slotHistoryPanel(r){
+  if(r.kind!=='simbank'||me.role!=='admin'||location.protocol!=='https:')return '';
+  return `<details class="device-status slot-history" data-slot-history="${esc(r.id)}">
+    <summary>Slot diagnostics · 34 XML fields and gateway events</summary>
+    <div data-slot-history-body></div></details>`;
+}
+function slotHistoryView(panel,data){
+  const body=panel.querySelector('[data-slot-history-body]');
+  const slot=+panel.dataset.slot||0;
+  const event=data.events.find(e=>e.id===panel.dataset.event);
+  const selected=event?.ordinal||slot||data.slots.find(s=>s.sample.fields.l_ol==='1')?.ordinal||data.slots[0]?.ordinal;
+  const current=data.slots.find(s=>s.ordinal===selected);
+  const events=data.events.filter(e=>!slot||e.ordinal===slot);
+  const slots=new Map(data.slots.map(s=>[s.ordinal,s.wire_id]));
+  for(const e of data.events)if(!slots.has(e.ordinal))slots.set(e.ordinal,null);
+  const label=i=>'Slot '+i+(slots.get(i)?' · ID '+slots.get(i):'');
+  const stamp=sample=>sample?esc(date(sample.at,true)):'—';
+  const identity=sample=>!sample?'':sample.identity_match===true?'SIM matches assignment':
+    sample.identity_match===false?'SIM identity mismatch':'SIM identity unconfirmed';
+  const cell=value=>value==null?'—':value===''?'(empty)':esc(value);
+  const gsm=sample=>['1','Y'].includes(sample?.fields.s_gsm)?'Yes':['0','N'].includes(sample?.fields.s_gsm)?'No':'—';
+  const samples=event?[event.before,event.after]:[current?.sample];
+  const offset=sample=>sample&&event?' · '+Math.round(Math.abs(Date.parse(sample.at)-Date.parse(event.at))/1000)+' s':'';
+  const details=samples.some(Boolean)?`<div class="table-wrap"><table class="slot-fields">
+    <thead><tr><th>XML field</th>${samples.map((sample,i)=>`<th>${event?i?'After':'Before':'Latest'} · ${stamp(sample)}${sample?' UTC':''}${offset(sample)}
+      <small>${identity(sample)}</small></th>`).join('')}</tr></thead>
+    <tbody>${Object.entries(bankFieldNames).map(([key,name])=>{
+      const values=samples.map(s=>s?.fields[key]);
+      const changed=event?.before&&event?.after&&values[0]!==values[1];
+      return `<tr${changed?' class="slot-changed"':''}><td>${name}<small>${key[0]}${selected}${key.slice(1)}</small></td>
+        ${values.map(v=>`<td>${cell(v)}</td>`).join('')}</tr>`;
+    }).join('')}</tbody></table></div>`:'<p>No comparable slot reading for this event.</p>';
+  const scroll=body.querySelector('.slot-events')?.scrollTop||0;
+  body.innerHTML=`<p class="field-hint">OpenGoIP reads all slots through RADMIN after a gateway event or slot change.
+    Events use UTC. XML values use the device format. A dash means no data.</p>
+    <div class="uptime-heading"><label>Filter by slot <select data-slot-filter><option value="0">All slots</option>
+      ${[...slots.keys()].sort((a,b)=>a-b).map(i=>`<option value="${i}" ${slot===i?'selected':''}>${esc(label(i))}</option>`).join('')}
+    </select></label><button type="button" data-slot-reload>Reload saved readings</button></div>
+    ${events.length?`<div class="table-wrap slot-events"><table>
+      <thead><tr><th>Event · UTC</th><th>Gateway report</th><th>Bank GSM · Before → After</th></tr></thead>
+      <tbody>${events.map(e=>`<tr><td><button type="button" data-slot-event="${esc(e.id)}" aria-pressed="${event===e}">${esc(date(e.at,true))}</button><small>Slot ${esc(e.ordinal)}</small></td>
+        <td>${esc(bankEventNames[e.reason])}<small>${esc(e.gateway)} · Line ${esc(e.line)}</small></td>
+        <td>${gsm(e.before)} → ${gsm(e.after)}<br>${e.result==='ok'?
+          `<span class="badge ${e.comparison==='different'?'warn':e.comparison==='same'?'good':''}">${esc(bankComparisonNames[e.comparison])}</span>`:
+          esc(bankResultNames[e.result])}</td></tr>`).join('')}</tbody></table></div>
+      <p class="field-hint">Select an event time to compare readings within 5 minutes before and after the event. A Remote SIM disconnect alone does not confirm loss of GSM registration.</p>`:
+      '<p>No gateway events for this selection.</p>'}
+    ${selected?`<div class="uptime-heading"><strong>${esc(label(selected))} · ${event?esc(bankEventNames[event.reason])+' · '+esc(date(event.at,true))+' UTC':'Latest reading'}</strong>
+      ${event?'<button type="button" data-slot-event="">Latest reading</button>':''}</div>${details}`:
+      '<p>No slot readings yet. Check the SIM Bank monitoring settings and RADMIN connection.</p>'}`;
+  if(body.querySelector('.slot-events'))body.querySelector('.slot-events').scrollTop=scroll;
+}
+function bindSlotHistory(panel){
+  let data,serial=0;
+  const body=panel.querySelector('[data-slot-history-body]');
+  panel.reload=async()=>{
+    if(!panel.open)return;
+    const token=++serial;
+    if(!data)body.textContent='Loading saved readings…';
+    try{
+      const answer=await api('devices/'+encodeURIComponent(panel.dataset.slotHistory)+'/slot-diagnostics',{cache:'no-store'});
+      if(token!==serial||!panel.isConnected||!panel.open)return;
+      data=answer;
+      slotHistoryView(panel,data);
+    }catch(error){
+      if(token===serial){data=null;body.textContent=error.message;}
+    }
+  };
+  panel.addEventListener('toggle',()=>{
+    if(panel.open)void panel.reload();
+    else{serial++;data=null;body.replaceChildren();}
+  });
+  panel.addEventListener('change',e=>{
+    if(data&&e.target.matches('[data-slot-filter]')){
+      panel.dataset.slot=e.target.value;
+      panel.dataset.event='';
+      slotHistoryView(panel,data);
+    }
+  });
+  panel.addEventListener('click',e=>{
+    if(e.target.matches('[data-slot-reload]'))void panel.reload();
+    if(data&&e.target.matches('[data-slot-event]')){
+      if(!e.target.dataset.slotEvent){
+        const selected=data.events.find(item=>item.id===panel.dataset.event);
+        if(selected)panel.dataset.slot=String(selected.ordinal);
+      }
+      panel.dataset.event=e.target.dataset.slotEvent;
+      slotHistoryView(panel,data);
+    }
+  });
+}
 function statusPanel(r){
   const bank=r.kind==='simbank',enabled=bank?r.simtest?.enabled:r.uptime?.enabled;
   if(!enabled)return '';
@@ -4901,7 +5018,7 @@ function statusPanel(r){
   const awaiting=bank?'Waiting for the first successful monitoring check.':'Waiting for a fresh GSM registration.';
   const title=bank?'Slot XML vs Remote SIM API':'GSM XML vs SMS Server API';
   const time=row?date(row.checked_at,true)+' UTC · '+(labels[row.result]||'Unknown'):awaiting;
-  const message=row?.changed?' · Slot change pending':'';
+  const message=row?.changed?' · New reading pending':'';
   return `<section class="device-status"><div class="uptime-heading"><strong>${title}</strong>
     <span class="badge">Automatic · RADMIN</span></div>
     <p class="field-hint">${esc(time+message)}</p>
@@ -5205,7 +5322,7 @@ function detail(id){
     return;
   }
   if(s===specs.gateways&&summaryEnabled)diagnostics=uptimePanel(r);
-  if(s.table==='devices'&&summaryEnabled)diagnostics+=`<div data-xml-snapshot>${statusPanel(r)}</div>`+systemLogPanel(r)+simtestPanel(r);
+  if(s.table==='devices'&&summaryEnabled)diagnostics+=slotHistoryPanel(r)+`<div data-xml-snapshot>${statusPanel(r)}</div>`+systemLogPanel(r)+simtestPanel(r);
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
     diagnostics=`<div data-line-cards="${esc(r.sim_id||'')}">${lineCardSections(r)}</div>`;
@@ -5217,6 +5334,8 @@ function detail(id){
     }
   }
   modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);
+  const historyPanel=$('#modal-content [data-slot-history]');
+  if(historyPanel)bindSlotHistory(historyPanel);
   const logs=$('#modal-content [data-system-log]');
   if(logs){
     logs.addEventListener('toggle',()=>void refreshSystemLog(logs));

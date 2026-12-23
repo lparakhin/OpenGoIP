@@ -1,5 +1,6 @@
 """Runtime contract for the portal API."""
 from copy import deepcopy
+from goipcore.bank_status import FIELDS as BANK_FIELDS
 from .permissions import JOB_TARGETS
 
 def string(description='',limit=256,**extra):return {'type':'string','maxLength':limit,'description':description,**extra}
@@ -1378,6 +1379,33 @@ device_action['requestBody']['content']['application/json']['schema']['propertie
 device_action['description'] += ' Only an administrator can delete a device. Deletion removes its registrations and unused lines or slots.'
 operation('delete', gateway_registration_route, 'Revoke device registration credentials',
           request(revocation_transport, ('protocol', 'line')), description='Administrator access over HTTPS.')
+
+bank_path = '/api/v1/devices/{id}/slot-diagnostics'
+operation('get', bank_path, 'Compare SIM Bank slot readings with gateway events',
+          description='HTTPS administrators only. Reads stored observations. No device request. '
+                      'UTC times identify server observations. Device field values retain their original units.')
+schemas['BankSlotSample'] = request({
+    'at': string(format='date-time'),
+    'identity_match': {'type': ['boolean','null']},
+    'fields': {**request({name: {'type':['string','null'],'maxLength':1024} for name in BANK_FIELDS}, BANK_FIELDS),
+               'additionalProperties': False, 'description':'Insert the slot ordinal after the first letter to get the XML name.'},
+})
+bank_sample = {'$ref':'#/components/schemas/BankSlotSample'}
+optional_sample = {'oneOf':[bank_sample, {'type':'null'}]}
+bank_ordinal = {'type':'integer', 'minimum':1, 'maximum':32}
+paths[bank_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'slots':{'type':'array','maxItems':32,'items':request({
+        'ordinal':bank_ordinal, 'wire_id':{'type':['integer','null']}, 'sample':bank_sample})},
+    'events':{'type':'array','maxItems':256,'items':request({
+        'id':string(), 'ordinal':bank_ordinal, 'gateway':string(), 'line':{'type':'integer'},
+        'at':string(format='date-time'),
+        'reason':{'enum':['gsm_registered','gsm_unregistered','module_login','module_logout',
+                          'gateway_sim_disconnected','gateway_sim_idle_timeout','gateway_sim_reconnected']},
+        'result':{'enum':['ok','waiting','pending','interrupted','expired','identity_conflict',
+                          'binding_changed','denied','credential_error','invalid','unavailable']},
+        'comparison':{'enum':['same','different','unknown','superseded','transport']},
+        'before':optional_sample, 'after':optional_sample})}
+}, ('slots','events'))
 
 log_path = '/api/v1/devices/{id}/system-log'
 operation('post', log_path, 'Start or stop collection, or delete the device log', body={'oneOf': [

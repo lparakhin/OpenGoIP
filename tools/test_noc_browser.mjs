@@ -1686,6 +1686,31 @@ try {
   await currentSettings.getByRole('button',{name:'Save credentials',exact:true}).waitFor();
   await currentSettings.getByRole('button',{name:'Close',exact:true}).click();
   await page.getByText('14501',{exact:true}).click();
+  const bankHistoryPanel=page.locator('[data-slot-history]');
+  const slotData=await page.evaluate(()=>Object.fromEntries(Object.keys(bankFieldNames).map(key=>[key,null])));
+  assert.equal(Object.keys(slotData).length,34);
+  const oldSlot={at:'2026-01-01T10:00:00Z',identity_match:true,fields:{...slotData,s_gsm:'Y',s_status:'RUNNING'}};
+  const newSlot={at:'2026-01-01T10:01:00Z',identity_match:null,
+    fields:{...slotData,s_gsm:'N',s_status:'WARNING',s_ccount:'0',s_warning_msg:'<img src=x> check'}};
+  const slotHistoryRoute='**/api/v1/devices/*/slot-diagnostics';
+  await page.route(slotHistoryRoute,route=>route.fulfill({json:{
+    slots:[{ordinal:1,wire_id:101,sample:oldSlot},{ordinal:17,wire_id:117,sample:newSlot}],
+    events:[{id:'4',ordinal:17,gateway:'Test GoIP',line:1,at:'2026-01-01T10:00:25Z',reason:'module_logout',
+      result:'ok',comparison:'same',before:oldSlot,after:newSlot}]}}));
+  await bankHistoryPanel.locator('summary').click();
+  await bankHistoryPanel.locator('[data-slot-event="4"]').click();
+  await bankHistoryPanel.getByText('s17_gsm',{exact:true}).waitFor();
+  assert.equal(await bankHistoryPanel.locator('.slot-fields tbody tr').count(),34);
+  assert.equal(await bankHistoryPanel.locator('.slot-changed').count(),4);
+  assert.equal(await bankHistoryPanel.locator('img').count(),0);
+  assert.equal(await bankHistoryPanel.getByText('<img src=x> check',{exact:true}).count(),1);
+  await bankHistoryPanel.scrollIntoViewIfNeeded();
+  await capture('bank-slot-diagnostics');
+  await bankHistoryPanel.locator('[data-slot-filter]').selectOption('1');
+  assert.equal(await bankHistoryPanel.locator('[data-slot-event]').count(),0);
+  await bankHistoryPanel.getByText('s1_gsm',{exact:true}).waitFor();
+  await bankHistoryPanel.locator('summary').click();
+  await page.unroute(slotHistoryRoute);
   await page.getByRole('button',{name:'Device setup',exact:true}).click();
   await currentSettings.getByLabel('Remote SIM base ID').waitFor();
   assert.equal(await settings.getByRole('button',{name:'SMS Server',exact:true}).count(),0);

@@ -1,5 +1,9 @@
 # Development progress
 
+## Correlate SIM Bank readings with gateway events
+
+REM-01, INV-01, SEC-01 to SEC-06, FW-04, UI-02 and LANG-01. [Schema 103](stage_reports/15_RESULT_EN.md#sim-bank-xml-and-gateway-events) adds encrypted observations of all 34 XML fields per slot, event history and an HTTPS administrator view. Field availability on a physical bank remains to be verified.
+
 ## Use the saved gateway admin login for GSM diagnostics
 
 REM-01, INV-01, SEC-01 to SEC-06, UI-02 and LANG-01. [Schema 102](../goipcontrol/migrations/102_gsm_monitor_login.sql) links GSM collection to the current monitoring login without a second password. An administrator confirms the first use on each gateway. The [operating procedure](NATIVE_DEPLOYMENT_EN.md#goip-diagnostic-console) records the observed console behavior and the [stage report](stage_reports/15_RESULT_EN.md#share-the-monitoring-login-with-goip-1-diagnostics) lists the checks. `python3 tools/check_dev.py` passed 419 application tests and 60 reference checks. The focused PostgreSQL run passed 46 tests. `npm run test:browser` passed in Chromium. The simulated connection does not verify live hardware behavior.

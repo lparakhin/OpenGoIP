@@ -4,7 +4,7 @@ import re
 from xml.etree import ElementTree
 
 from goipcore.sim_identity import ICCID, IMSI, identity
-from . import simbank_observations, simtest
+from . import bank_diagnostics, simbank_observations, simtest
 from .database import Connection
 
 
@@ -42,25 +42,35 @@ def claim(db, identity, idle):
             return None
         # Freeze the native API evidence at dispatch. Never persist subscriber identifiers in the comparison.
         check['native'] = {x['ordinal']:x for x in db.execute("""
-            SELECT p.ordinal,c.wire_id,n.power,n.presence,n.iccid,n.imsi,n.observed_at,
+            SELECT p.id AS slot_id,p.ordinal,c.wire_id,n.power,n.presence,n.iccid,n.imsi,n.observed_at,
+                   b.id AS binding_id,b.generation AS binding_generation,s.iccid AS assigned_iccid,s.imsi AS assigned_imsi,
                    n.connection_id IS NOT NULL OR c.last_seen>clock_timestamp()-interval '120 seconds' AS live
             FROM slots p LEFT JOIN remote_sim_credentials c
                 ON c.device_id=p.device_id AND c.ordinal=p.ordinal AND c.role=1
             LEFT JOIN simbank_native_slots n ON n.slot_id=p.id AND n.generation=c.generation
+            LEFT JOIN sims s ON s.slot_id=p.id
+            LEFT JOIN bindings b ON b.sim_id=s.id AND b.desired_state='bound'
             WHERE p.device_id=?
         """, (check['id'],))}
+        bank_diagnostics.reserve(db, check['generation'], row['checked_at'])
         return dict(check,checked_at=row['checked_at'])
 
 
 def finish(settings, check, status, snapshot=None):
-    with Connection(settings) as db:
-        db.execute(f"""
+    with Connection(settings) as db, db.raw.transaction():
+        # Serialize diagnostics with credential rotation and revocation.
+        if not db.execute("SELECT 1 FROM device_simtest WHERE generation=? AND nonce=? FOR SHARE",
+                          (check['generation'], check['nonce'])).fetchone():
+            return
+        saved = db.execute(f"""
             UPDATE bank_status_reads r SET result=?,snapshot=?::jsonb
             FROM device_simtest s JOIN ({simtest.DEVICES}) d USING(generation)
             WHERE r.generation=s.generation AND r.generation=? AND r.login_nonce=s.nonce AND s.nonce=?
             AND r.checked_at=? AND r.result='pending' AND d.available AND d.supported
-            AND d.firmware=s.firmware AND d.serial=s.serial
-        """, (status,json.dumps(snapshot),check['generation'],check['nonce'],check['checked_at']))
+            AND d.firmware=s.firmware AND d.serial=s.serial RETURNING r.generation
+        """, (status,json.dumps(snapshot),check['generation'],check['nonce'],check['checked_at'])).fetchone()
+        if saved:
+            bank_diagnostics.save(db, settings, check, status, snapshot)
 
 
 def reports(db, devices):
@@ -124,6 +134,7 @@ def bank(root, check):
                'present':True if native.get('presence')=='present' else None}
         row = compare(xml, api, native.get('observed_at'), vars(slot), native)
         slots.append(dict(row, ordinal=i, wire_id=raw.get('wire_id')))
+    check['records'] = bank_diagnostics.records(root, check['capacity'])
     return {'slots':slots}
 
 
