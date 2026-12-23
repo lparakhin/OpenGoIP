@@ -299,7 +299,12 @@ class LineRestartTests(PostgresCase):
 
     async def tcp(self, mode, *, whole=False):
         connections = remote_sim_listener.SimConnections(self.settings, KEY, DeviceNetworks('127.0.0.1/32'))
-        async with await asyncio.start_server(lambda r, w: connections.handle(r, w, mode), PEER[0], 0) as server:
+        handlers = []
+
+        def accept(reader, writer):
+            handlers.append(asyncio.create_task(connections.handle(reader, writer, mode)))
+
+        async with await asyncio.start_server(accept, PEER[0], 0) as server:
             reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
             task = asyncio.create_task(line_restart.remote_worker(connections.relay, KEY))
 
@@ -346,6 +351,8 @@ class LineRestartTests(PostgresCase):
                 writer.close()
                 await writer.wait_closed()
                 await asyncio.wait_for(reader.read(), 4)
+                # TCP EOF precedes the listener's database update for the closed session.
+                await asyncio.wait_for(asyncio.gather(*handlers), 4)
 
     def test_udp_preserves_binding_and_refuses_transport_switch(self):
         self.enroll('sms')

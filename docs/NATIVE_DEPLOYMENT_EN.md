@@ -334,6 +334,10 @@ Schema 107 records the open Telnet channel separately from the web channel. Sche
 
 ### GoIP diagnostic console
 
+If the connection closes **before any Telnet reply**, OpenGoIP has sent no username or password. A new RADMIN terminal registration can follow a failed local connection. On the trusted device LAN, check whether the device shows the login prompt on the supplier's Telnet port. Stop at the prompt. A working RADMIN web session does not establish that the Telnet service is available.
+
+Administrators can select **Remote SIM events** in the gateway log panel even if Telnet is offline. This opens the observed events for that device. For new A71 messages on an established session, the server recognizes signal and operator reports, empty values and two SIM disable messages. The event stores the category and message length. The server discards the text. An event does not confirm a network rejection or a change to the SIM. Older events retain the generic diagnostic label.
+
 The supplier guide `inst-GoIP-xx.pdf`, published by NEVO-ASS on 21 June 2019, covers GoIP-4, GoIP-8, GoIP-16 and GoIP-32 on page 4. Section 3 on pages 14–16 describes the PC interface and Telnet TCP 13000. At `Login:`, enter `ctlcmd`. At `Password:`, enter the **current password of the web admin account**. The success prompt is `Enter command:`. The guide lists `infogsmx` for module x, `infogsmall` for all modules and `infosip` for SIP. The guide does not establish support on a GoIP-1 or SIM Bank.
 
 For the inspected GoIP-1 builds, open **Tools → User Management → Administration Level** (`/default/en_US/tools.html?type=password`) to change the web admin password. Enter **New Password** and **Confirm Password**, then select **Change**. This changes the admin login for the web interface. If you change it, update each saved monitoring login that uses it. You do not need to change a working password to use this feature.
