@@ -1632,7 +1632,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
   if(summaryEnabled&&selection)names.splice(names.indexOf('peer_ip'),0,'simtest');
   const columns=names.map(name=>({name,title:(s.table==='lines'&&lineLabels[name])||labels[name]||captions[name]||name}));
   const actions=summaryEnabled?[]:data.items.map(record=>recordActions(s,record));
-  const table=summaryEnabled?'<div id="records-table" class="table-wrap"></div>':
+  const table=summaryEnabled?`<div id="records-table" class="table-wrap${selection?' device-inventory':''}"></div>`:
     `<div class="table-wrap"><table><thead><tr>${selection?'<th><input type="checkbox" id="select-all" aria-label="Select all"></th>':''}
     ${columns.map(col=>`<th>${esc(col.title)}</th>`).join('')}<th>Actions</th></tr></thead><tbody>${data.items.map((r,i)=>
     `<tr>${selection?`<td><input class="row-select" type="checkbox" value="${r.id}" aria-label="Select ${esc(r.name)}"></td>`:''}
@@ -5323,6 +5323,19 @@ function slotSummary(r){
     '</section><div class="detail-grid">'+detailFields(r,false)+'</div>';
 }
 
+function deviceDetailActions(record){
+  const id=esc(record.id);
+  const gateway=record.kind==='gateway';
+  const admin=summaryEnabled&&me.role==='admin';
+  return `<div class="device-detail-actions">
+    ${admin?`<button type="button" data-open-device-setup="${id}">Device setup</button>
+      <button type="button" data-hardware-settings="${id}">Hardware profile</button>
+      <a href="#connections?device_id=${encodeURIComponent(record.id)}" data-close>Connection log</a>`:''}
+    <a href="#${gateway?'lines':'slots?device_id='+encodeURIComponent(record.id)}" data-close>Open ${gateway?'lines':'slots'} in the inventory →</a>
+    ${admin?`<button type="button" data-op="delete" data-id="${id}">Delete ${gateway?'gateway':'SIM Bank'}</button>`:''}
+  </div>`;
+}
+
 function detail(id){
   const s=specs[route()],r=currentRows.find(x=>x.id===id);
   if(!r)return;
@@ -5347,7 +5360,7 @@ function detail(id){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
     }
   }
-  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?`<p>${summaryEnabled&&me.role==='admin'?`<button type="button" data-open-device-setup="${esc(r.id)}">Device setup</button> <button type="button" data-hardware-settings="${esc(r.id)}">Hardware profile</button> <a href="#connections?device_id=${encodeURIComponent(r.id)}" data-close>Connection log</a> `:''}<a href="#${r.kind==='gateway'?'lines':'slots?device_id='+encodeURIComponent(r.id)}" data-close>Open ${r.kind==='gateway'?'lines':'slots'} in the inventory →</a></p>`:''}`);
+  modal(title,`${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${line?`data-line-summary="${esc(id)}"`:''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
   const historyPanel=$('#modal-content [data-slot-history]');
   if(historyPanel)bindSlotHistory(historyPanel);
   const logs=$('#modal-content [data-system-log]');
@@ -5397,8 +5410,10 @@ document.addEventListener('click',async e=>{const button=e.target.closest('butto
   }if(button.dataset.op==='delete'){
     const record=currentRows.find(item=>item.id===button.dataset.id);
     if(!record)return;
-    modal(record.kind==='simbank'?'Delete SIM bank':'Delete gateway',
-      `<p>Delete <strong>${esc(record.name)}</strong> and its saved connections?</p>
+    modal(record.kind==='simbank'?'Delete SIM Bank':'Delete gateway',
+      `<p>Delete <strong>${esc(record.name)}</strong> from OpenGoIP?</p>
+      <p>${record.kind==='simbank'?'This removes its slots and saved connections.':
+        'This removes its lines, their call history and the saved connections.'}</p>
       <form id="action-form" data-id="${esc(record.id)}" data-op="delete">
         <p id="form-error" class="error" role="alert"></p>
         <div class="modal-actions"><button type="button" data-close>Cancel</button><button class="primary">Delete</button></div>

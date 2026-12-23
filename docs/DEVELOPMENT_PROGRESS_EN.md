@@ -1,5 +1,11 @@
 # Development progress
 
+## Device actions and PPTP field lengths
+
+INV-01, UI-02, UI-03, SEC-04 and DIST-05. The [device list](../portal/style.css) clipped the last buttons in the Actions column. The buttons now wrap. An administrator can also [open the delete confirmation](NATIVE_DEPLOYMENT_EN.md#remove-a-gateway-or-sim-bank-from-the-inventory) from the device card. The gateway confirmation warns about the loss of call history.
+
+`python3 tools/check_dev.py` passed 423 application tests and 60 reference checks. `python3 -m unittest -v test_device_setup test_pptp test_foundation` passed 45 tests with PostgreSQL. [Stage 15](stage_reports/15_RESULT_EN.md#device-actions-and-pptp-field-lengths) gives the browser checks and the evidence for the 32-byte input limits in the GoIP-4 recovery client. The field gateway build and its current PPTP settings remain unverified.
+
 ## Restart the PPTP listener
 
 UI-02, OPS-05, DIST-05 and SEC-04. Administrators can [restart PPTP](NATIVE_DEPLOYMENT_EN.md#restart-the-pptp-listener) from **Device VPN**. The [portal](../portal/app.js) warns that all tunnels will disconnect. It also explains why a refused sign-in during a temporary block changes the time of the last refusal. The [controller](../deploy/native/opengoip-pptp) preserves device accounts. The [API](../goipcontrol/pptp_api.py) records a confirmed restart or an uncertain result.

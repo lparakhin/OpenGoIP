@@ -120,6 +120,8 @@ In **Device VPN → Device accounts**, search by device name, PPTP username, IP 
 
 **Last refused sign-in** gives the time, client address and reason for the last refusal for that account. A failed attempt can occur while the tunnel is online. Check the exact case of the serial number and compare **PPTP Password** on the device with its RADMIN **Remote Server Key**.
 
+The GoIP firmware stores **PPTP Password** and **Remote Server Key** separately. OpenGoIP uses the saved RADMIN key for both services. Use a unique random key for each device. Keep the key different from the public serial number. If you change it, update both fields on the device and **Device setup → RADMIN → Remote Server Key** in OpenGoIP. Schedule the change when a tunnel interruption is acceptable. The [GoIP-4 client check](stage_reports/15_RESULT_EN.md#device-actions-and-pptp-field-lengths) gives the length limits for the tested build.
+
 The notice above the list shows the last refusal that the server could not assign to one account. If no account matched the username, the server denied access. It does not store the submitted unknown username. The source IP alone cannot identify the device. A failure before the client sends a login produces no sign-in record.
 
 The listener keeps the last session and the last refusal in memory and in `/run/opengoip-pptp-status/sessions.json`. A restart clears these records. The first upgrade that adds **Restart PPTP** restarts the listener. Allow time for the devices to reconnect.
@@ -174,6 +176,14 @@ If the portal shows **NTP paused**, check `timedatectl show -p NTPSynchronized -
 4. Open **Device connections**. Filter by device, service, or result. The log shows the source IPv4 address and port seen by the listener. For devices behind NAT, these are the public endpoint values. A Remote SIM rejection can also show its cause, reported wire ID, and message number. Use **All devices** to see these attempts.
 
 The listener groups repeated events by minute. Registration rejects are sampled. The log contains connection metadata and omits packet contents, credentials, SMS text, and provisioning tokens. A daily timer removes connection events older than seven days. The same timer applies the server [retention policy](INTEGRATIONS_EN.md#integration-history) to integration events and deliveries.
+
+### Remove a gateway or SIM Bank from the inventory
+
+1. As an administrator, open **GoIP gateways** or **SIM Bank**. Select the device name.
+2. At the bottom of the device card, select **Delete gateway** or **Delete SIM Bank**. You can also select **Delete** in the **Actions** column of the device list.
+3. Check the device name before you confirm. Deleting a gateway removes its lines and their call history. Deleting a bank removes its slots. Both operations remove the saved connections. If other records prevent removal, use **Disable** to keep the device in the inventory.
+
+To change the VPN password, keep the device and use **Device setup → RADMIN**. **Revoke** in **Device VPN** revokes PPTP access and keeps the inventory record.
 
 ## Open the device web interface
 

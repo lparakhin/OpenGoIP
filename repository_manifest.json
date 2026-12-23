@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 114971,
-      "sha256": "a1a1dafa618c793a348dc96c733fb3c233b39d6bada6f9ab7043ad6c1aa6b942"
+      "bytes": 115821,
+      "sha256": "31507449e40978cf852396a1f31ff4a606ad803ab5767de1bcea27026a8eae0d"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 64000,
-      "sha256": "d0d0bef12ee67fa31deca70f373da4f476df7351ef7d3cbafbf4c6b2a4bbccb4"
+      "bytes": 64263,
+      "sha256": "86372d669207c09bab15fb2974932ee97c82f2a01e2327bed9396e4388cf1ef7"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -425,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 93434,
-      "sha256": "71addbc727f952b76efb4985ea4121b5c74119cd059de4aa656e0196c01970f1"
+      "bytes": 94729,
+      "sha256": "e8cb78b4071b171682d303ff4ad5e803c845235013d4c98884cc4348928ea916"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 535888,
-      "sha256": "8bbc335536814438b9f1e599452e4acf9f8c2024750a54a402049149eaeb4876"
+      "bytes": 538528,
+      "sha256": "bb7c3acdb8b7d9c46b01aad1bcd61cadde7942c511ed509f9f97bd1d7a43bf83"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -2100,8 +2100,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 381352,
-      "sha256": "3bd0461fe2ef9d7816041c5324f91923643a327ba4b82d7993f57232db5e2218"
+      "bytes": 381860,
+      "sha256": "c5e922461c78fe950f81e18ae4bdd658934cf12dd31a313c7b025c25e8221f38"
     },
     {
       "path": "portal/auth.py",
@@ -2185,8 +2185,8 @@
     },
     {
       "path": "portal/style.css",
-      "bytes": 42462,
-      "sha256": "3986aa4fbb7a080ce50cc0adf7eb909c529baecbf3b3352df291f418dd2b4e81"
+      "bytes": 42967,
+      "sha256": "b7fa1ade71bf6bf7686cc2694fe1378aedb81c230312c2cdac30d17e5d07864f"
     },
     {
       "path": "portal/summary.css",
@@ -132255,8 +132255,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 148185,
-      "sha256": "c77447bd87e7fca31bc1f9bbde1d90f70e3ffec2fc1532a2e20a43e9f6184135"
+      "bytes": 149851,
+      "sha256": "aa162884ed65550d7c75f919261bde1dd5864956c05d21cdb2d97fb0e656afb2"
     },
     {
       "path": "tools/test_postgres.sh",

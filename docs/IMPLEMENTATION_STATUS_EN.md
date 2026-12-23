@@ -1,5 +1,7 @@
 # Development stage status
 
+The [gateway and SIM Bank lists](NATIVE_DEPLOYMENT_EN.md#remove-a-gateway-or-sim-bank-from-the-inventory) wrap the actions in each row. Administrators can also open the delete confirmation from the device card. The API, permissions and schema 104 are unchanged.
+
 Administrators can [restart the running PPTP listener](NATIVE_DEPLOYMENT_EN.md#restart-the-pptp-listener) in **Platform → Device VPN** after confirmation. The restart disconnects all PPTP tunnels and clears temporary sign-in blocks. It preserves device accounts. Schema 104 is unchanged. Live verification is pending.
 
 [Incoming IMS calls](VOWIFI_EN.md#incoming-ims-calls) use the UE client security association for protected UDP replies. IMS Log separates receipt, call storage and SIP responses. [Automatic recovery](VOWIFI_EN.md#automatic-recovery-after-a-restart) can verify an assigned SMBT32 card when the bank reconnects without either identifier. Schema 104 is unchanged. Live verification is pending.
