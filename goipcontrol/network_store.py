@@ -60,10 +60,8 @@ def confirmed_context(context, sim):
             'imsi': sim['imsi'], 'iccid': sim['iccid']}
 
 
-def line_roaming(db, gateways, allowed):
-    """Use the voice projection for visible assignments, independent of the panel filters."""
-    ids = [key for key, gateway in gateways.items() if gateway['binding_id'] in allowed or
-           (gateway['binding_id'] is None and gateway['line_creg'])]
+def display_snapshots(db, ids, gateways, now=None):
+    """Project current CS checks only for the caller's selected lines and matching assignments."""
     if not ids:
         return {}
     contexts = {}
@@ -79,8 +77,15 @@ def line_roaming(db, gateways, allowed):
         for sim in db.execute('SELECT id,label,group_id,iccid,imsi FROM sims WHERE id=ANY(?)', (list(missing),)):
             key = missing[sim['id']]
             contexts[key] = confirmed_context(contexts[key], sim)
+    return snapshots(db, contexts, now or clock(db), registry(db), gateways=gateways)
+
+
+def line_roaming(db, gateways, allowed):
+    """Use the voice projection for visible assignments, independent of the panel filters."""
+    ids = [key for key, gateway in gateways.items() if gateway['binding_id'] in allowed or
+           (gateway['binding_id'] is None and gateway['line_creg'])]
     result = {}
-    for key, network in snapshots(db, contexts, clock(db), registry(db), gateways=gateways).items():
+    for key, network in display_snapshots(db, ids, gateways).items():
         voice = network['domains']['CS']
         fields = {'roaming_state': voice['roaming_state'], 'roaming_badge': voice['roaming_badge']}
         if not gateways[key]['line_operator'] and voice['registration_state'] in ('registered_home', 'registered_roaming'):

@@ -1,6 +1,6 @@
 """Read-only projections for the dedicated administrator Telegram destination."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import re
 from zoneinfo import ZoneInfo
 
@@ -51,8 +51,31 @@ def serving(report, snapshot):
         if code and code != ''.join(digits.groups()):
             return '—'
         code = ''.join(digits.groups())
-        operator = ''
+        # The display projection can echo the original numeric operator as a name.
+        return network(code, source['operator'] if source['operator'] != operator else None)
     return network(code, operator or source['operator'])
+
+
+def registration_details(port, report, snapshot, *, imsi):
+    """Keep the serving PLMN, CS registration evidence and home network independent."""
+    port['network'] = serving(report, snapshot)
+    subscription = snapshot['subscription'] if snapshot['sim_id'] == port['sim_id'] else {}
+    if subscription.get('home_plmn'):
+        port['home'] = network(subscription['home_plmn'], subscription['home_operator'])
+    elif subscription.get('home_basis') == 'ambiguous':
+        port['home'] = '—'
+    else:
+        port['home'] = home(imsi, port.get('mnc_length'))
+
+    voice = snapshot['domains']['CS']
+    port['roaming'] = False
+    if (port['confirmed'] and port['gsm'] == 'registered' and port['sim_id'] == snapshot['sim_id']
+            and voice['roaming_badge'] == 'current'):
+        # A previous CS report can still be within its TTL after a new LOGIN.
+        evidence = voice['report']
+        observed = datetime.fromisoformat(evidence['observed_at'] or evidence['received_at'])
+        since = port.get('registration_since')
+        port['roaming'] = since is None or observed >= since
 
 
 def radio(db, ids, now):
@@ -123,10 +146,11 @@ def receiving_gateway(db, line_id, report, sim_id, now):
     """Project one online path from a fresh SMS login and its verified SIM report."""
     row = db.execute(
         'SELECT d.id,d.name,(SELECT min(base_id) FROM remote_sim_credentials WHERE device_id=d.id) AS base,'
-        'c.wire_id,src.kind AS source,sl.ordinal AS slot_ordinal,'
+        'c.wire_id,src.kind AS source,sl.ordinal AS slot_ordinal,s.imsi,o.registration_since,'
         '(SELECT min(base_id) FROM remote_sim_credentials WHERE device_id=sl.device_id) AS bank_base,'
         'sl.device_id AS bank_id FROM lines l JOIN devices d ON d.id=l.device_id '
         "JOIN gateway_credentials c ON c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' "
+        'LEFT JOIN gateway_sim_observations o ON o.line_id=l.id '
         'LEFT JOIN sims s ON s.id=? LEFT JOIN sim_sources src ON src.id=s.source_id '
         'LEFT JOIN slots sl ON sl.id=s.slot_id '
         'WHERE l.id=? AND d.id=? AND d.enabled=1 AND c.last_seen>?',
@@ -140,7 +164,11 @@ def receiving_gateway(db, line_id, report, sim_id, now):
     port = dict(id=line_id, wire=report['gateway_sim_wire_id'] or row['wire_id'], login='ONLINE',
                 sim_id=sim_id, confirmed=bool(sim_id), gsm=report['line_gsm_state'], slot=slot)
     if sim_id:
-        port.update(assignment=assignment(report), network=serving(report, radio(db, [line_id], now)[line_id]))
+        port.update(assignment=assignment(report), registration_since=row['registration_since'])
+        snapshot = network_store.display_snapshots(db, [line_id], {line_id: report}, now).get(line_id)
+        if not snapshot:
+            return None
+        registration_details(port, report, snapshot, imsi=row['imsi'] or report['gateway_imsi'])
     return dict(id=row['id'], name=row['name'], wire=row['base'] or row['id'],
                 kind='gateway', state='ONLINE', ports=[port])
 
@@ -182,7 +210,7 @@ def inventory(db, now, *, view='details'):
         key for key, r in reports.items() if monitor and r['observed_state'] == 'bound' and r['gateway_report_fresh']
         and r['line_gsm_state'] == 'registered'
     ]
-    snapshots = radio(db, radio_ids, now) if radio_ids else {}
+    snapshots = network_store.display_snapshots(db, radio_ids, reports, now)
     bindings = {}
     for line in lines:
         device = devices[line['device_id']]
@@ -203,15 +231,9 @@ def inventory(db, now, *, view='details'):
         line['slot'] = 'SoftSIM' if line['source'] == 'software_sim' else line['label']
         snapshot = snapshots.get(line['id'])
         if snapshot:
-            line['network'] = serving(report, snapshot)
-        if details:
-            subscription = snapshot['subscription'] if snapshot['sim_id'] == line['sim_id'] else {}
-            if subscription.get('home_plmn'):
-                line['home'] = network(subscription['home_plmn'], subscription['home_operator'])
-            elif subscription.get('home_basis') == 'ambiguous':
-                line['home'] = '—'
-            else:
-                line['home'] = home(line['imsi'], line['mnc_length'])
+            registration_details(line, report, snapshot, imsi=line['imsi'])
+        elif details:
+            line.update(network='—', home='—')
         if line['slot_id']:
             bindings[line['slot_id']] = line
         device['ports'].append(line)

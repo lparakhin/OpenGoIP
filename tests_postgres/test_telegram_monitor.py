@@ -169,21 +169,54 @@ class MonitorTests(TestCase):
         self.assertIn('7m 07s', alerts[1710])
 
     def test_new_generation_of_same_assignment_cannot_inherit_a_loss_or_recovery(self):
-        self.line.update(assignment=['bind', 1], network='250/02 MegaFon')
+        self.line.update(assignment=['bind', 1], network='250/02 MegaFon', home='Old carrier', roaming=True)
         self.check(0)
         self.line['gsm'] = 'not_registered'
         self.check(10)
         self.line['assignment'] = ['bind', 3]
         self.assertEqual(self.check(190), [])
-        self.line.update(gsm='registered', network='250/01 MTS')
+        self.line.update(gsm='registered', network='250/01 MTS', home='—', roaming=False)
         self.assertEqual(self.check(200), [])
         self.line['gsm'] = 'not_registered'
         self.check(210)
         loss, = self.check(390)
         self.assertIn('Last PLMN · 250/01 MTS', loss)
         self.assertNotIn('MegaFon', loss)
+        self.assertNotIn('Old carrier', loss)
+        self.assertNotIn(' · R\n', loss)
         self.line.update(assignment=['bind', 5], gsm='registered')
         self.assertEqual(self.check(400), [])
+
+    def test_confirmed_roaming_stays_with_the_last_registered_network(self):
+        self.line.update(network='250/02 MegaFon', home='250/01 MTS', roaming=True)
+        self.check(0)
+        self.line.update(gsm='not_registered', network='Ignore', home='Ignore', roaming=False)
+        self.check(10)
+        loss, = self.check(190)
+        self.assertIn('🌐 Last PLMN · 250/02 MegaFon · R\n💳 SIM operator · 250/01 MTS', loss)
+        self.assertNotIn('Ignore', loss)
+        self.line.update(gsm='registered', network='250/02 MegaFon', home='250/01 MTS', roaming=True)
+        restored, = self.check(200)
+        self.assert_recovery(loss, restored)
+        self.assertIn('🌐 PLMN · 250/02 MegaFon · R\n💳 SIM operator · 250/01 MTS', restored)
+        self.assertEqual(restored.count('🌐'), 1)
+        self.line['roaming'] = False
+        self.assertEqual(self.check(210), [])
+        self.line['gsm'] = 'not_registered'
+        self.check(220)
+        next_loss, = self.check(400)
+        self.assertNotIn(' · R\n', next_loss)
+
+    def test_home_operator_changes_on_recovery_without_rewriting_history(self):
+        self.line.update(network='Visited', home='Old operator')
+        self.check(0)
+        self.line.update(gsm='denied')
+        self.check(10)
+        loss, = self.check(190)
+        self.line.update(gsm='registered', home='New operator')
+        back, = self.check(200)
+        self.assert_recovery(loss, back)
+        self.assertIn('💳 Last SIM operator · Old operator\n💳 Current SIM operator · New operator', back)
 
     def test_unknown_network_and_blocked_parent_cannot_supply_a_recovery_network(self):
         self.line['network'] = 'Visited network'
@@ -208,7 +241,7 @@ class MonitorTests(TestCase):
 
     def test_many_alerts_split_between_complete_incidents(self):
         self.gateway['ports'] = [dict(self.line, id=str(n), wire=str(n), sim_id=str(n),
-                                      network='250/02 MegaFon') for n in range(50)]
+                                      network='250/02 MegaFon', home='250/01 MTS', roaming=True) for n in range(50)]
         self.check(0)
         for line in self.gateway['ports']:
             line['gsm'] = 'not_registered'
@@ -349,6 +382,31 @@ class CatalogTests(TestCase):
         self.assertEqual(fleet.network('25002'), '250/02 MegaFon')
         with patch('goipcore.sim_identity.reference', return_value=({}, {'25001': {'A'}, '250012': {'B'}})):
             self.assertEqual(fleet.home('250012555555555'), '—')
+
+    def test_only_current_cs_evidence_for_this_sim_and_login_marks_roaming(self):
+        port = dict(sim_id='a', gsm='registered', confirmed=True, registration_since=NOW)
+        report = dict(line_gsm_state='registered', line_operator='250-02')
+        cs = dict(roaming_badge='current', report=dict(observed_at=NOW.isoformat()))
+        snap = dict(sim_id='a', subscription={}, domains={'CS': cs, 'EPS': dict(roaming_badge='current')},
+                    serving=dict(basis='reported', plmn='25002', operator='250-02'))
+        def read():
+            fleet.registration_details(port, report, snap, imsi='250010123456789')
+            return port['roaming']
+        self.assertTrue(read())
+        self.assertEqual(port['network'], '250/02 MegaFon')
+        self.assertEqual(port['home'], '250/01 MTS')
+        for badge in ('stale', None):
+            cs['roaming_badge'] = badge
+            self.assertFalse(read())
+        cs['roaming_badge'] = 'current'
+        port['registration_since'] = NOW + timedelta(seconds=1)
+        self.assertFalse(read())
+        port['registration_since'] = NOW
+        snap['sim_id'] = 'other'
+        self.assertFalse(read())
+        snap.update(sim_id='a', subscription={'home_basis': 'ambiguous'})
+        self.assertTrue(read())
+        self.assertEqual(port['home'], '—')
 
     def test_visited_network_does_not_inherit_the_home_network(self):
         snap = {'serving': {'basis': 'unknown', 'plmn': None, 'operator': None}}
