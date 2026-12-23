@@ -2,6 +2,15 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SIM Bank XML and gateway events
+
+REM-01, INV-01, SEC-01 to SEC-06, FW-04, UI-02 and LANG-01. [Operator instructions](../NATIVE_DEPLOYMENT_EN.md#compare-sim-bank-readings-with-gateway-events).
+
+* [Migration 103](../../goipcontrol/migrations/103_bank_slot_diagnostics.sql) captures the line, binding generation and slot on gateway registration changes and logged Remote SIM events. It uses the existing bank read queue. [The collector](../../goipcontrol/bank_diagnostics.py) isolates each encrypted record by slot, login, generation and time. The administrator view separates gateway transport from the reported GSM state.
+* [The database tests](../../tests_postgres/test_simtest.py) check all 34 names for each of the 32 slots against the SMBT32 template, duplicate display tags, GB18030 messages, zeros, interrupted assignments, contradictory identities, invalid or late readings, credential rotation and the 102 to 103 upgrade. They also exercise the original RADMIN request over loopback. A physical bank can omit values or use a different counter format.
+* The PostgreSQL 16.2 run of `test_simtest test_gateway_uptime test_system_logs test_gateway_registration test_remote_sim_registration test_telegram_monitor` passed 182 of 183 tests. The framed relay test timed out waiting for a route transition. Three separate repeats of that test passed without changes to the relay or the timeout. The final `test_simtest test_foundation` run passed all 26 tests.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` on both backends, `npm run test:browser`, `python3 tools/check_dev.py` (419 application and 60 reference tests) and `python3 tools/build_openapi.py --check` passed. A focused Chromium run checked the final event and field tables at 1330 and 390 pixels. No live gateway, SIM or subscriber service was used.
+
 ## Share the monitoring login with GoIP-1 diagnostics
 
 REM-01, INV-01, SEC-01 to SEC-06, UI-02 and LANG-01. [Migration 102](../../goipcontrol/migrations/102_gsm_monitor_login.sql) stops legacy GSM sessions, removes old separate passwords and preserves the logs and independent shell access. [Monitoring changes](../../goipcontrol/gateway_uptime.py) revoke stale sessions. The [collector](../../goipcontrol/system_logs.py) takes only the password from the current web admin login. It uses `ctlcmd` only on a GoIP-1 with a matching registration, source, hardware identity and login nonce. The [portal](../../portal/app.js) asks for confirmation without a second password field.

@@ -45,6 +45,24 @@ class MonitorLoginUpgradeTests(PostgresCase):
             self.assertFalse(simtest.reports(db, ['gw'])['gw']['uses_uptime'])
 
 
+    def test_existing_bank_refreshes_once_on_upgrade_and_preserves_a_rejected_login(self):
+        migrate(self.settings, target=102)
+        with Connection(self.settings) as db:
+            for device, result in [('first', 'ok'), ('second', 'denied')]:
+                db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES(?,?,'simbank',32,now()::text)",
+                           (device, device))
+                db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext) "
+                           "VALUES(?,'radmin',0,?,?,repeat('1',12)::bytea,'placeholder')", (device,device,device))
+                db.execute("INSERT INTO device_simtest(generation,serial,firmware,nonce,ciphertext) "
+                           "VALUES(?,?,'SMBT32-1.01-4-10',repeat('2',12)::bytea,'placeholder')", (device,device))
+                db.execute("INSERT INTO bank_status_reads(generation,login_nonce,result) VALUES(?,repeat('2',12)::bytea,?)",
+                           (device, result))
+            migrate(self.settings)
+            self.assertEqual([r['generation'] for r in db.execute(
+                "SELECT generation FROM bank_status_reads WHERE changed_at IS NOT NULL")], ['first'])
+            self.assertFalse(db.execute('SELECT 1 FROM bank_gateway_events').fetchall())
+
+
 class SimtestTests(PostgresCase):
     key = b'synthetic-radmin-key'
     wrapping = bytes.fromhex('ab' * 32)
@@ -431,6 +449,137 @@ class SimtestTests(PostgresCase):
                 self.config(identity,{'enabled':False})
                 self.assertNotIn('bank_read', self.portal.get('/api/v1/devices/' + identity[0]).json())
         asyncio.run(asyncio.wait_for(exercise(), 15))
+
+    def test_all_slot_fields_follow_the_smbt32_template(self):
+        import re
+        from pathlib import Path
+        from goipcontrol import device_status
+
+        template = (Path(__file__).resolve().parents[1] / 'research/firmware_analysis/extracted'
+                    / 'smb_app_lzma/share/httpd/default/en_US/sim_status.xml').read_bytes().decode('ascii', 'ignore')
+        tags = set(re.findall(r'<([slt])([0-9]+)_([a-z0-9_]+)>', template))
+        self.assertEqual(len(tags), 34 * 32)
+        values = {f'{prefix}{i}_{name}': f'{i}-{name}' for prefix, i, name in tags}
+        xml = '<status>'
+        for i in range(1,33):
+            xml += f'<l{i}_ol>SIM {i}</l{i}_ol><l{i}_b>&lt;font color="#FF0000">{i}-b&lt;/font></l{i}_b>'
+            values.update({f'l{i}_ol':'1', f's{i}_p':'1', f's{i}_gsm':'N', f's{i}_status':'SLEEP'})
+        xml += ''.join(f'<{tag}>{value}</{tag}>' for tag,value in values.items()) + '</status>'
+        check = {'capacity':32, 'native':{}}
+        result, snapshot = device_status.measurement(check, 200, xml.encode())
+        self.assertEqual(result, 'ok')
+        self.assertEqual(len(snapshot['slots']), 32)
+        self.assertEqual({f'{k[0]}{i}{k[1:]}':v for i,rec in check['records'].items()
+                          for k,v in rec.items()}, values)
+        for tag in ('<s1_imsi>other</s1_imsi>', '<l32_ol>0</l32_ol>', '<s17_num>other</s17_num>'):
+            self.assertEqual(device_status.measurement(check, 200, xml.replace('</status>',tag+'</status>').encode()),
+                             ('invalid',None))
+
+    def test_gateway_events_link_one_read_to_the_original_slot_only(self):
+        from goipcontrol import device_connections, device_status
+
+        path = f'/api/v1/devices/{self.bank[0]}/slot-diagnostics'
+        self.config(self.bank, self.login_data)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_simtest SET result='ok',active=false,observed_at=now(),checked_at=now()")
+            db.execute("INSERT INTO sims(id,label,slot_id,imsi,created_at) "
+                       "SELECT 'sim','card',id,'001010000000001',now()::text FROM slots WHERE device_id=? AND ordinal=17",
+                       (self.bank[0],))
+            line = db.execute("SELECT id FROM lines WHERE device_id=?", (self.gw[0],)).fetchone()['id']
+            db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES('bind','sim',?,now()::text)", (line,))
+
+            def claim():
+                db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '31 seconds',"
+                           "changed_at=changed_at-interval '4 seconds'")
+                check = gateway_uptime.claim(self.settings, self.bank)
+                self.assertIsNotNone(check)
+                return check
+
+            def finish(check, gsm, imsi='001010000000001'):
+                xml = (f'<status><s17_p>1</s17_p><l17_ol>SIM 17</l17_ol><l17_ol>1</l17_ol>'
+                       f'<s17_gsm>{gsm}</s17_gsm><s17_imsi>{imsi}</s17_imsi>'
+                       '<s17_warning_msg>测试 &amp; check</s17_warning_msg><s17_acd>0</s17_acd></status>')
+                reading = device_status.measurement(check, 200, xml.encode('gb18030'))
+                self.assertEqual(reading[0], 'ok')
+                gateway_uptime.finish(self.settings, check, *reading)
+
+            def remote(reason, role=2):
+                device_connections.write(db, 'sim', 'tcp', 'observed', ('192.0.2.1', 1234),
+                                         self.gw[0], 1, reason=reason, role=role)
+
+            def report():
+                res = self.portal.get(path)
+                self.assertEqual(res.status_code, 200, res.text[:180])
+                self.assertEqual(res.headers['Cache-Control'], 'no-store')
+                return res.json()
+
+            finish(claim(), 'Y')
+            remote('module_logout', role=1)
+            self.assertEqual(report()['events'], [])
+            db.execute("INSERT INTO gateway_sim_observations(line_id,generation,registration,sequence) "
+                       "VALUES(?,'sms','registered',1)", (line,))
+            db.execute("UPDATE gateway_sim_observations SET registration='registered',sequence=2")
+            db.execute("UPDATE gateway_sim_observations SET registration='not_registered',sequence=3")
+            remote('module_logout')
+            remote('gateway_sim_disconnected')
+            self.assertFalse(gateway_uptime.due(self.settings, [self.bank[1]]))
+            batch = claim()
+            remote('gateway_sim_reconnected')
+            finish(batch, 'N')
+            data = report()
+            self.assertEqual(len(data['slots']), 32)
+            self.assertEqual(len(data['slots'][16]['sample']['fields']), 34)
+            self.assertEqual([e['reason'] for e in data['events']], [
+                'gateway_sim_reconnected', 'gateway_sim_disconnected', 'module_logout',
+                'gsm_unregistered', 'gsm_registered'])
+            self.assertEqual(data['events'][0]['result'], 'waiting')
+            self.assertEqual([e['comparison'] for e in data['events']],
+                             ['transport','transport','same','same','superseded'])
+            for event in data['events'][1:]:
+                self.assertEqual((event['ordinal'],event['gateway'],event['line']), (17, 'GOIP-TEST', 1))
+                self.assertEqual(event['result'], 'ok')
+                self.assertEqual(event['before']['fields']['s_gsm'], 'Y')
+                self.assertEqual(event['after']['fields']['s_gsm'], 'N')
+                self.assertTrue(event['after']['identity_match'])
+                self.assertEqual(event['after']['fields']['s_warning_msg'], '测试 & check')
+                self.assertEqual(event['after']['fields']['s_acd'], '0')
+            self.assertNotIn('001010000000001', self.portal.get(path.rsplit('/',1)[0]).text)
+            self.assertNotIn('001010000000001', str(db.execute('SELECT * FROM bank_slot_samples').fetchall()))
+            remote('module_login')
+            finish(claim(), 'Y', '001010000000002')
+            conflict = report()['events'][0]
+            self.assertEqual(conflict['result'], 'identity_conflict')
+            self.assertIsNone(conflict['after'])
+            remote('module_logout')
+            changed = claim()
+            db.execute("UPDATE bindings SET generation=generation+1")
+            finish(changed, 'N')
+            event = report()['events'][0]
+            self.assertEqual(event['result'], 'binding_changed')
+            self.assertIsNone(event['before'])
+            self.assertIsNone(event['after'])
+            remote('gateway_sim_idle_timeout')
+            gateway_uptime.finish(self.settings, claim(), 'unavailable')
+            self.assertEqual(report()['events'][0]['result'], 'unavailable')
+            remote('module_logout')
+            finish(claim(), 'Y')
+            self.assertEqual(report()['events'][0]['comparison'], 'different')
+            remote('module_login')
+            db.execute("UPDATE bank_gateway_events SET event_at=now()-interval '6 minutes' WHERE result='waiting'")
+            finish(claim(), 'Y')
+            self.assertEqual(report()['events'][0]['result'], 'expired')
+            self.assertIsNone(report()['events'][0]['after'])
+            db.execute("UPDATE bank_slot_samples SET sampled_at=sampled_at-interval '6 minutes'")
+            remote('module_logout')
+            finish(claim(), 'N')
+            self.assertIsNone(report()['events'][0]['before'])
+            self.assertFalse(gateway_uptime.due(self.settings, [self.bank[1]]))
+            self.seed_user('viewer', 'viewer')
+            with self.client() as viewer:
+                self.login(viewer, 'viewer')
+                self.assertEqual(viewer.get(path).status_code, 403)
+            self.config(self.bank, dict(self.login_data, password='updated'))
+            self.assertEqual(report(), {'slots': [], 'events': []})
 
     def test_native_gateway_and_bank(self):
         async def exercise(identity):

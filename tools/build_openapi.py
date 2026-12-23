@@ -19,6 +19,10 @@ if __name__ == '__main__':
         parser.exit(1, 'Document the shared read-only call history.\n')
     if 'post' not in paths.get('/api/v1/dashboards/cell-operator', {}):
         parser.exit(1, 'Document the line-specific serving network code for the map.\n')
+    diagnostics = paths.get('/api/v1/devices/{id}/slot-diagnostics', {})
+    sample = document['components']['schemas']['BankSlotSample']['properties']['fields']
+    if set(diagnostics) != {'get'} or len(sample['required']) != 34:
+        parser.exit(1, 'Document all 34 SIM Bank fields and the read-only diagnostics path.\n')
     simtest = paths['/api/v1/devices/{id}/simtest']['post']['requestBody']['content']['application/json']['schema']
     fields = simtest['oneOf'][0]['properties']
     if not fields['password']['writeOnly'] or fields['automatic']['default'] is not False:

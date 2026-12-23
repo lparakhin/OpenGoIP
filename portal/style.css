@@ -492,3 +492,31 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 #modal .simtest-switch input[role=switch]:checked::after{transform:translateX(16px);background:#14212a}
 .simtest-switch input:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
 .simtest-panel .modal-actions,.gateway-uptime .modal-actions{flex-wrap:wrap}
+#modal:has(.slot-history){width:min(920px,96vw)}
+.slot-history summary{cursor:pointer;color:var(--teal);font-weight:600}
+.slot-history select,.slot-history button{font:inherit;padding:5px 8px;min-height:32px}
+.slot-history .slot-events{max-height:210px}
+.slot-history .slot-events table{width:100%;table-layout:fixed}
+.slot-history .slot-events th:first-child{width:27%}
+.slot-history .slot-events th:last-child{width:30%}
+.slot-history :is(th,td,.badge){max-width:none;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.slot-history .slot-events small{display:block;color:var(--muted);margin:3px 0}
+#modal .slot-history button[aria-pressed=true]{border-color:var(--teal);color:var(--teal);background:var(--bg)}
+.slot-history .slot-events button{white-space:nowrap}
+.slot-history .slot-fields{table-layout:fixed;width:100%}
+.slot-history .slot-fields small{display:block;color:var(--muted);font-weight:400}
+.slot-history .slot-fields td{white-space:pre-wrap;overflow-wrap:anywhere}
+.slot-history .slot-changed td{background:rgba(255,184,70,.09)}
+.slot-history .slot-changed td:first-child{border-left:3px solid #e8ad57}
+.slot-history th{position:sticky;top:0;z-index:1}
+
+@media(max-width:650px){
+  #modal:has(.slot-history) .modal-body{padding-inline:10px}
+  .slot-history{padding:10px}
+  .slot-history .slot-events :is(table,tbody){display:block}
+  .slot-history .slot-events thead{display:none}
+  .slot-history .slot-events tr{display:grid;grid-template-columns:1fr 1fr;padding-block:6px;border-bottom:1px solid var(--line)}
+  .slot-history .slot-events td{border:0;display:block;padding:4px}
+  .slot-history .slot-events td:first-child{grid-column:span 2;display:flex;align-items:center;gap:12px}
+  .slot-history .slot-events td:last-child:before{content:'Bank GSM · '}
+}

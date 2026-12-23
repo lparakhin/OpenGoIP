@@ -35949,6 +35949,248 @@
         }
       }
     },
+    "/api/v1/devices/{id}/slot-diagnostics": {
+      "get": {
+        "summary": "Compare SIM Bank slot readings with gateway events",
+        "description": "HTTPS administrators only. Reads stored observations. No device request. UTC times identify server observations. Device field values retain their original units.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "slots": {
+                      "type": "array",
+                      "maxItems": 32,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ordinal": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 32
+                          },
+                          "wire_id": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "sample": {
+                            "$ref": "#/components/schemas/BankSlotSample"
+                          }
+                        },
+                        "required": []
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "maxItems": 256,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "ordinal": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 32
+                          },
+                          "gateway": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "at": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "date-time"
+                          },
+                          "reason": {
+                            "enum": [
+                              "gsm_registered",
+                              "gsm_unregistered",
+                              "module_login",
+                              "module_logout",
+                              "gateway_sim_disconnected",
+                              "gateway_sim_idle_timeout",
+                              "gateway_sim_reconnected"
+                            ]
+                          },
+                          "result": {
+                            "enum": [
+                              "ok",
+                              "waiting",
+                              "pending",
+                              "interrupted",
+                              "expired",
+                              "identity_conflict",
+                              "binding_changed",
+                              "denied",
+                              "credential_error",
+                              "invalid",
+                              "unavailable"
+                            ]
+                          },
+                          "comparison": {
+                            "enum": [
+                              "same",
+                              "different",
+                              "unknown",
+                              "superseded",
+                              "transport"
+                            ]
+                          },
+                          "before": {
+                            "oneOf": [
+                              {
+                                "$ref": "#/components/schemas/BankSlotSample"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "after": {
+                            "oneOf": [
+                              {
+                                "$ref": "#/components/schemas/BankSlotSample"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": []
+                      }
+                    }
+                  },
+                  "required": [
+                    "slots",
+                    "events"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/devices/{id}/system-log": {
       "post": {
         "summary": "Start or stop collection, or delete the device log",
@@ -41627,6 +41869,237 @@
           "first_at",
           "updated_at"
         ]
+      },
+      "BankSlotSample": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "",
+            "format": "date-time"
+          },
+          "identity_match": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "s_p": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "l_ol": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "l_b": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_status": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_gsm": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_last_reg_t": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_bind_t": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_bind_rt": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_warning_msg": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_warning_t": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_disable_msg": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_disable_t": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_sleep_msg": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_sleep_t": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_iccid": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_imsi": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_imei": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_num": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_bal": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_bal_t": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_bal_fail_con": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_ctime": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_ccount": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_noring_con": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_noanswer_con": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_noconnect_con": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_shortcall_con": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_acd": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "s_asr": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "t_ctime": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "t_ccount": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "t_noanswer_con": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "t_acd": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              "t_asr": {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              }
+            },
+            "required": [
+              "s_p",
+              "l_ol",
+              "l_b",
+              "s_status",
+              "s_gsm",
+              "s_last_reg_t",
+              "s_bind_t",
+              "s_bind_rt",
+              "s_warning_msg",
+              "s_warning_t",
+              "s_disable_msg",
+              "s_disable_t",
+              "s_sleep_msg",
+              "s_sleep_t",
+              "s_iccid",
+              "s_imsi",
+              "s_imei",
+              "s_num",
+              "s_bal",
+              "s_bal_t",
+              "s_bal_fail_con",
+              "s_ctime",
+              "s_ccount",
+              "s_noring_con",
+              "s_noanswer_con",
+              "s_noconnect_con",
+              "s_shortcall_con",
+              "s_acd",
+              "s_asr",
+              "t_ctime",
+              "t_ccount",
+              "t_noanswer_con",
+              "t_acd",
+              "t_asr"
+            ],
+            "additionalProperties": false,
+            "description": "Insert the slot ordinal after the first letter to get the XML name."
+          }
+        },
+        "required": []
       },
       "DeviceRadioValues": {
         "type": "object",
