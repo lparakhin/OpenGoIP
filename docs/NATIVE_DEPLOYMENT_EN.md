@@ -459,11 +459,28 @@ The server detects the transport from the authenticated registration of each Rem
 
 ## Check a multiport GST gateway
 
-The upgrade to schema 108 can restart the PPTP service. Allow time for all clients to reconnect. For a GoIP-4, GoIP-8, GoIP-16 or GoIP-32 with supported GST firmware, do these checks.
+An update to the PPTP service restarts the tunnels. Allow time for all clients to reconnect. For clients with the GoIP control request, the server waits for 65 seconds of control inactivity before it sends an echo request. For an authenticated gateway with supported multiport GST firmware, it waits 35 seconds. The account sync updates the device list without restarting other tunnels. For a GoIP-4, GoIP-8, GoIP-16 or GoIP-32 with supported GST firmware, do these checks.
 
 1. In **Device setup**, check RADMIN and **Web login**. Enable monitoring. After the first successful uptime check, OpenGoIP can read the modem table even if the SIM has no network registration. Check the model on each line. See [GST radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#gst-radio-settings).
 2. Observe the lines for at least five minutes. Check for simultaneous Remote SIM reconnects. To inspect sessions that ended, run `journalctl -u opengoip-pptp.service --utc --since '10 minutes ago' --no-pager -g 'PPTP control ended'`.
 3. Check each assigned line for a SIM reset (A50), the card exchange and a fresh GSM registration report. The online indicator shows the transport state only. The [recovery procedure](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) can restart one stalled modem. It does not reboot the gateway.
+
+To check a stalled connection, set `gateway` to the gateway serial number. Run this read-only query on the VPS after the gateway reconnects. Times are UTC. Each row gives the last time the server recorded that event for the line.
+
+```bash
+gateway='REPLACE_WITH_GATEWAY_SERIAL'
+runuser -u postgres -- psql -X -d opengoip -P pager=off -v serial="$gateway" <<'SQL'
+SELECT c.endpoint AS line, c.reason, max(c.last_at) AT TIME ZONE 'UTC' AS last_utc
+FROM device_connections c JOIN devices d ON d.id=c.device_id
+WHERE d.serial=:'serial' AND c.service='sim' AND c.last_at>now()-interval '10 minutes'
+  AND (c.reason LIKE 'gst_recovery_%' OR c.reason IN
+       ('gateway_sim_reconnected','binding_ready_sent','modem_restart_for_recovery',
+        'card_reset_relay','softsim_atr','card_request_relay','softsim_data'))
+GROUP BY 1,2 ORDER BY 1,3;
+SQL
+```
+
+`gst_recovery_armed` starts the wait. `modem_restart_for_recovery` records the C40 send. Check for a later `card_reset_relay` or `softsim_atr` and then card traffic. If the assignment shows **Confirmed** but the line still shows **Not registered**, use **Read radio settings** on the line. Check the operator and registration status before you change any radio settings.
 
 ## Admit SMS and USSD
 

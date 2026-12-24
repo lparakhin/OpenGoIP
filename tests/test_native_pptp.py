@@ -1,5 +1,6 @@
 import asyncio
 import errno
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -187,11 +188,42 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((kind, peer_id, result), (8, 0x1234, 1))
         return call_id
 
-    async def test_goip_control_probes_between_client_ticks(self):
-        self.assertLess(pptp_server.GOIP_PROBE_INTERVAL, 60)
-        with patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.03):
+    async def test_gst_probes_between_ticks_and_bank_on_same_ip_goes_first(self):
+        self.assertLess(pptp_server.GST_PROBE_INTERVAL, 60)
+        self.assertGreater(pptp_server.GOIP_PROBE_INTERVAL, 60)
+        with (TemporaryDirectory() as test_dir,
+              patch.object(pptp_server, 'GST_PROBE_INTERVAL', 0.06),
+              patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.55)):
+            self.daemon.accounts.path = Path(test_dir) / 'accounts.json'
             reader, writer = await self.connect()
             await self.open_call(reader, writer, GOIP_START)
+            bank, other = await self.connect()
+            await self.open_call(bank, other, GOIP_START)
+            peers = {}
+            for n, device in enumerate(('gst', 'bank'), 10):
+                channel = self.channels[n - 10]
+                channel.device_id = device
+                address = ipaddress.IPv4Address('10.243.84.' + str(n))
+                channel.account = pptp_ppp.Account(bytes(16), address)
+                channel.on_authenticated()
+                peers[device] = {'address': str(address)}
+            peers['gst']['gst_multiport'] = True
+            self.daemon.accounts.path.write_text(json.dumps({'enabled': True, 'peers': peers}))
+            for ident in (b'ABCD', b'EFGH'):
+                kind, challenge = await self.read_message(reader)
+                self.assertEqual(kind, 5)
+                other.write(message(5, ident))
+                self.assertEqual(await self.read_message(bank), (6, ident + bytes((1, 0, 0, 0))))
+                writer.write(message(6, challenge + bytes((1, 0, 0, 0))) + message(5, ident))
+                self.assertEqual(await self.read_message(reader), (6, ident + bytes((1, 0, 0, 0))))
+
+    async def test_goip_without_inventory_does_not_get_early_probe(self):
+        with (patch.object(pptp_server, 'GST_PROBE_INTERVAL', 0.01),
+              patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.15)):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer, GOIP_START)
+            with self.assertRaises(TimeoutError):
+                await asyncio.wait_for(reader.read(1), 0.04)
             for ident in (b'ABCD', b'EFGH'):
                 kind, challenge = await self.read_message(reader)
                 self.assertEqual(kind, 5)
@@ -200,6 +232,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_goip_control_answers_peer_and_requires_its_own_reply(self):
         with (patch.object(pptp_server, 'IDLE_TIMEOUT', 0.04),
+              patch.object(pptp_server, 'GST_PROBE_INTERVAL', 0.02),
               patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.4),
               patch.object(pptp_server, 'ECHO_TIMEOUT', 0.2)):
             reader, writer = await self.connect()

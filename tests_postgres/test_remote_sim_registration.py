@@ -125,6 +125,42 @@ class RemoteSimRegistrationTests(PostgresCase):
         })
         self.assertEqual(result.status_code, 200, result.text)
 
+    def test_gst_recovery_deadline_follows_only_the_same_line_and_binding(self):
+        async def exercise():
+            relay = native_sim_relay.NativeRelay(self.settings)
+            relay.control_event = Mock()
+            relay.reserve_gst_reset = Mock(return_value='send')
+            writer = Mock()
+            writer.get_extra_info.return_value = ('127.0.0.1', 12345)
+            writer.is_closing.return_value = False
+            writer.transport.get_write_buffer_size.return_value = 0
+            line = native_sim_relay.Session('line', 'gateway', ID, wire.MODULE, 'gateway', 1, 'tcp', b'', writer)
+            line.gst_candidate = ('binding', 1)
+            bank = native_sim_relay.Session('slot', 'bank', 101, wire.BANK, 'bank', 1, 'tcp', b'', writer)
+            route = native_sim_relay.Route('binding', 1, line, bank)
+            relay.routes[line.connection_id] = route
+            with patch.object(native_sim_relay, 'monotonic', return_value=100) as clock:
+                await relay.binding_ready(line)
+                self.assertIsNone(route.gst_recover_after)
+                line.module_startup = True
+                await relay.binding_ready(line)
+                self.assertEqual(route.gst_recover_after, 145)
+                clock.return_value = 135
+                replacement = replace(bank, connection_id='new-slot')
+                restored = native_sim_relay.Route('binding', 1, line, replacement)
+                relay.routes[line.connection_id] = relay.routes[replacement.connection_id] = restored
+                await relay.binding_ready(line)
+                self.assertEqual(restored.gst_recover_after, 145)
+                self.assertIsNone(replace(restored, generation=2).gst_recover_after)
+                self.assertFalse(await relay.recover_gst(restored))
+                clock.return_value = 446
+                self.assertFalse(await relay.recover_gst(restored))
+                self.assertEqual(relay.card_events[-1][4], 'gst_recovery_expired')
+                await relay.binding_ready(line)
+                self.assertIsNone(restored.gst_recover_after)
+                relay.reserve_gst_reset.assert_not_called()
+        asyncio.run(exercise())
+
     def test_m26_and_g610_bank_keepalives_renew_tcp_without_answering_a_reset_or_card_request(self):
         peer = ('127.0.0.1', 12345)
 
@@ -2693,8 +2729,18 @@ class RemoteSimRegistrationTests(PostgresCase):
                     while client.get('/api/v1/lines/' + line['id']).json()['gateway_sim_state'] != 'offline':
                         await asyncio.sleep(0.02)
                 module_reader, module_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.4', 0))
+                if passive == 'gst':
+                    # The bank or the first keepalive can restore the pair before A3.
+                    await exchange(module_writer, module_reader, ID, wire.MODULE, 1, ID)
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                    relay = connections.relay
+                    restored = relay.physical_route(relay.sessions[wire.MODULE, ID])
+                    self.assertIsNone(restored.gst_recover_after)
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 19)
-                if passive != 'gst':
+                if passive == 'gst':
+                    deadline = restored.gst_recover_after
+                    self.assertGreater(deadline, monotonic())
+                else:
                     self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
                 # Scheduler 1.21 confirms an existing pair on A3. A1 only
                 # renews the session. Neither can restart a physical modem.
@@ -2706,9 +2752,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
                 if passive == 'gst':
                     # A previous LOGIN and a type probe are not evidence of a stalled modem.
-                    relay = connections.relay
-                    restored = relay.physical_route(relay.sessions[wire.MODULE, ID])
-                    self.assertGreater(restored.gst_recover_after, monotonic())
+                    self.assertEqual(restored.gst_recover_after, deadline)
                     self.assertEqual(relay.reserve_gst_reset(restored), 'wait')
                     with Connection(self.settings) as db, db.write_transaction():
                         gateway_sim.record(db, credential, SimpleNamespace(
@@ -2720,17 +2764,40 @@ class RemoteSimRegistrationTests(PostgresCase):
                             metadata={'imsi': imsi, 'gsm_status': 'LOGOUT'}, sequence=20,
                         ), peer)
                         db.execute("UPDATE remote_sim_credentials SET module_busy=true WHERE role=2")
-                    self.assertEqual(relay.reserve_gst_reset(restored), 'stop')
-                    with Connection(self.settings) as db:
-                        db.execute("UPDATE remote_sim_credentials SET module_busy=false WHERE role=2")
-                    restored.gst_recover_after = monotonic()
-                    restored.peer_since = monotonic()
-                    self.assertFalse(await relay.recover_gst(restored))
-                    restored.peer_since = None
-                    self.assertTrue(await relay.recover_gst(restored))
+                    async with relay.lock:
+                        restored.line.gst_due = monotonic()
+                        self.assertFalse(await relay.recover_gst(restored))
+                        self.assertEqual(restored.gst_wait, 'busy')
+                        self.assertIsNotNone(restored.gst_recover_after)
+                        with Connection(self.settings) as db:
+                            db.execute("UPDATE remote_sim_credentials SET module_busy=false WHERE role=2")
+                        restored.gst_recheck_at = 0
+                        restored.peer_since = monotonic()
+                        self.assertFalse(await relay.recover_gst(restored))
+                        self.assertEqual(restored.gst_wait, 'exchange')
+                        restored.peer_since = None
+                    # A93 can be followed by both identifiers without a trailing A10.
+                    bank_writer.write(bank_report(93, 112, b''))
+                    await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 113)
+                    self.assertTrue(restored.bank_refreshing)
+                    self.assertEqual(relay.reserve_gst_reset(restored), 'identity')
+                    bank_writer.write(bank_report(76, 114, imsi.encode()) +
+                                      bank_report(77, 115, (iccid + 'F').encode()))
+                    await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 116)
+                    # Let the normal maintenance loop authorize and send C40.
+                    async with relay.lock:
+                        self.assertEqual(relay.validate(restored), 'ready')
+                        self.assertTrue(relay.gst_idle(restored))
+                        restored.gst_recheck_at = 0
                     self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
                     self.assertEqual(relay.reserve_gst_reset(restored), 'stop')
                     self.assertIsNone(restored.gst_recover_after)
+                    events = client.get('/api/v1/device-connections', params={'device_id': self.gateway}).json()['items']
+                    self.assertLessEqual({'gst_recovery_armed', 'gst_recovery_busy', 'gst_recovery_exchange'},
+                                         {event['reason'] for event in events})
+                    bank_writer.write(bank_report(10, bank_id, b''))
+                    await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 117)
+                    self.assertFalse(restored.bank_refreshing)
                     # Explicit administrator confirmation still allows a separate manual reset.
                     target = '/api/v1/lines/' + line['id']
                     self.assertTrue(client.get(target).json()['can_reinitialize_sim'])
