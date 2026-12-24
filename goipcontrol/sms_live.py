@@ -23,8 +23,8 @@ PROFILE = sms_profiles.DEFAULT_PROFILE
 ADMISSIONS = (
     'SELECT c.*,l.id AS line_id,host(c.peer_ip) AS host,p.id AS profile_id FROM gateway_credentials c '
     'JOIN devices d ON d.id=c.device_id JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
-    'JOIN device_profiles p ON p.id=d.profile_id '
-    f"WHERE d.enabled=1 AND c.protocol='sms' AND {sms_profiles.ADMITTED} AND c.peer_port IS NOT NULL "
+    f'JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
+    f"WHERE d.enabled=1 AND c.protocol='sms' AND {sms_profiles.LINE_ADMITTED} AND c.peer_port IS NOT NULL "
     "AND c.last_seen > clock_timestamp()-interval '60 seconds' "
 )
 
@@ -236,7 +236,11 @@ class NativeSms:
                                      (lease.attempt_id,)).fetchone()
                 if attempt:
                     close_attempt(db, lease.attempt_id, 'abandoned')
-                    change_status(db, lease.job_id, 'queued', 'Waiting for a fresh SMS Server session')
+                    if plan['profile_id'] in sms_profiles.GST_IDS:
+                        change_status(db, lease.job_id, 'failed',
+                                      'The modem profile or SMS Server session expired. Read the line again.')
+                    else:
+                        change_status(db, lease.job_id, 'queued', 'Waiting for a fresh SMS Server session')
         return outgoing
 
     async def run(self, send):

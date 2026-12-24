@@ -11,7 +11,7 @@ from .database import Connection, require_current_schema
 from .device_identity import GATEWAY_PORTS
 from .settings import Settings
 from .external_auth import dispatch_allowed
-from . import sms_profiles
+from . import gst_modems, sms_profiles
 
 
 class QueueError(RuntimeError):
@@ -120,6 +120,16 @@ def plan_snapshot(db, job, *, mode='simulation'):
             device_id = row(db, 'lines', line_id, actor)['device_id']
         device = row(db, 'devices', device_id, actor)
         profile_id = device['profile_id']
+        if job['kind'] == 'radio.control':
+            radio = db.execute(
+                'SELECT p.id FROM lines l JOIN devices d ON d.id=l.device_id '
+                f'JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
+                f'WHERE l.id=? AND d.id=? AND {sms_profiles.LINE_ADMITTED} '
+                f'AND (p.id NOT IN {sms_profiles.GST_IDS} OR EXISTS (SELECT 1 FROM gateway_credentials c '
+                "WHERE c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' AND c.peer_port IS NOT NULL "
+                f"AND {gst_modems.UNIQUE_PEER}))", (line_id, device_id),
+            ).fetchone()
+            profile_id = radio['id'] if radio else None
         if job['kind'] == 'device.restart':
             from . import device_restart
             if mode not in NATIVE_MODES or actor['role'] != 'admin' or not device['enabled']:
@@ -201,7 +211,7 @@ def plan_snapshot(db, job, *, mode='simulation'):
                         raise QueueError(issue)
                     if issue := sms_profiles.radio_profile_issue(profile_id, request['target']):
                         raise QueueError(issue)
-                if not db.execute(
+                elif not db.execute(
                     'SELECT 1 FROM devices d JOIN device_profiles p ON p.id=d.profile_id '
                     f'WHERE d.id=? AND {sms_profiles.ADMITTED}', (device_id,),
                 ).fetchone():

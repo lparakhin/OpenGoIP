@@ -118,7 +118,11 @@ If A200 opens the route, the server completes that peer type exchange on the sam
 
 The relay keeps the same SIM and line reserved when either endpoint reconnects. For an established pair, A1 renews the session. On a module startup report (A3), the relay checks the current assignment and the bank session before it sends C91 with flag 1. C91 reports server readiness. The gateway must still request a reset and confirm the card and cellular registration.
 
-OpenGoIP sends no automatic C40 when it restores a confirmed physical SIM or SoftSIM assignment. For a physical SIM, this also applies if the first exchange stopped after dispatch. The first dispatch of a new assignment and a manual **Restart** retain their modem restart procedures. See the [Scheduler 1.21 comparison](stage_reports/15_RESULT_EN.md#restore-the-physical-sim-path-and-check-packet-service).
+By default, OpenGoIP restores a confirmed physical SIM or SoftSIM assignment without C40. A supported 4, 8, 16 or 32-port GST gateway in Long Command mode has one exception. When A3 starts a new line session, the relay waits at least 45 seconds after it restores the route. It then has 90 seconds to check for a stalled modem. It requires a fresh unregistered report for this connection, an unambiguous SMS endpoint, an idle line and a current route with no SIM reset, ATR or card exchange. A busy line or a recent manual restart prevents recovery.
+
+The relay records the attempt in PostgreSQL before it sends C40 to that line. It permits at most one attempt for the binding generation, even if the gateway reconnects again. Look for `modem_restart_for_recovery` in **Device connections**. This event confirms dispatch only. Check for A50 and a subsequent card exchange. See the [GST comparison](stage_reports/15_RESULT_EN.md#gst-remote-sim-and-radio-controls).
+
+The first dispatch of a new assignment and a manual **Restart** retain their modem restart procedures. See the [Scheduler 1.21 comparison](stage_reports/15_RESULT_EN.md#restore-the-physical-sim-path-and-check-packet-service).
 
 ### Check a GST line after reconnection
 

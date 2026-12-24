@@ -62,7 +62,7 @@ ADMITTED_COMMANDS = (*wire.REGISTER, *wire.BANK_REPORTS, *wire.MODULE_STATE, *wi
 MATCHING_SOURCE = (records.ENABLED_ENDPOINTS + 'AND device_source_allowed(c.device_id,c.source_ip,?) '
                    "AND (c.transport IN ('tcp_rc4','udp_rc4'))=(?::text IN ('tcp_rc4','udp_rc4'))")
 ENDPOINT_WITH_SOURCE = (
-    'SELECT c.*,device_source_allowed(c.device_id,c.source_ip,?) AS source_allowed' + records.ENABLED_ENDPOINTS_FROM
+    'SELECT c.*,d.firmware,d.capacity,device_source_allowed(c.device_id,c.source_ip,?) AS source_allowed' + records.ENABLED_ENDPOINTS_FROM
 )
 
 
@@ -86,6 +86,12 @@ class Admitted:
     ordinal: int
     registered_at: datetime | None = None
     smbt32: bool = False
+    gst_framed: bool = False
+
+    @property
+    def controls_first(self):
+        # The fast path reuses the authenticated session for subsequent frames.
+        return self.gst_framed and self.frame.command == 3 and self.reply is not None
 
 
 @dataclass(frozen=True)
@@ -252,8 +258,12 @@ def accepted(db, frame, entry, password, cipher, transport, generation, peer, co
     if registration:
         reply = (wire.encode_transport(frame.encode(), transport, cipher)
                  if transport.endswith('_rc4') else frame.encode())
+    # Scheduler completes startup controls before echoing A3. Keep the
+    # legacy byte stream separate because it has no frame delimiter.
+    gst_framed = (frame.source_role == wire.MODULE and transport != 'tcp'
+                  and current['capacity'] in (4, 8, 16, 32) and current['firmware'] in device_identity.GST_FIRMWARE)
     return Admitted(reply, entry['generation'], cipher, frame.wire_id, frame.source_role, password,
-                    frame, entry['device_id'], entry['ordinal'], registered_at, smbt32)
+                    frame, entry['device_id'], entry['ordinal'], registered_at, smbt32, gst_framed)
 
 
 def register(settings, key, packet, source, transport, generation=None, *, port=None,
@@ -755,12 +765,15 @@ class SimDatagrams(asyncio.DatagramProtocol):
                 session.bank_requires_registration = frame.command == 11
             if result.reply:
                 endpoint.identities.clear()
-                session.write(result.reply)
+                if not result.controls_first:
+                    session.write(result.reply)
             elif session.bank_requires_registration:
                 native_simbank.remember_startup_identity(endpoint.identities, frame)
             if enable_slot:
                 await asyncio.to_thread(self.relay.control_event, session, 92, 'bank_slot_enable_sent')
             await self.relay.handle(session, frame, peer)
+            if result.controls_first and not session.writer.is_closing():
+                session.write(result.reply)
         finally:
             if update is not None:
                 session.bank_update = None
@@ -948,6 +961,10 @@ class SimConnections:
                             if not relay_session.send(wire.ControlFrame(admitted.wire_id, 92).encode()):
                                 return
                             initializing_bank = True
+                    if admitted.controls_first:
+                        await self.relay.handle(relay_session, admitted.frame, peer)
+                        if relay_session.writer.is_closing():
+                            return
                     relay_session.write(admitted.reply)
                     await asyncio.wait_for(writer.drain(), FIRST_REGISTRATION_SECONDS)
                     if initializing_bank:
@@ -960,7 +977,7 @@ class SimConnections:
                     native_simbank.remember_startup_identity(startup_identities, admitted.frame)
                     if not established and {'atr', 'iccid', 'imsi'} <= startup_identities.keys():
                         await asyncio.to_thread(self.observe_atr_before_registration, admitted, startup_identities)
-                if relay_session is not None:
+                if relay_session is not None and not admitted.controls_first:
                     await self.relay.handle(relay_session, admitted.frame, peer)
                 if bank_update is not None:
                     relay_session.bank_update = None

@@ -86,7 +86,7 @@ def radio_issue(db, line_id, request):
     setting = db.execute(
         "SELECT j.id,j.status,j.payload::jsonb AS request,r.observation FROM jobs j "
         "JOIN job_plans p ON p.job_id=j.id LEFT JOIN line_radio_results r ON r.job_id=j.id "
-        "JOIN lines l ON l.id=j.target_id JOIN devices d ON d.id=l.device_id AND d.profile_id=p.profile_id "
+        f"JOIN lines l ON l.id=j.target_id JOIN devices d ON d.id=l.device_id AND {sms_profiles.LINE_PROFILE}=p.profile_id "
         "WHERE j.target_id=? AND j.kind='radio.control' AND j.payload::jsonb->>'target'=? "
         "AND p.binding_id=? AND p.binding_generation=? "
         "AND (j.payload::jsonb->>'action' IN ('read','apply') OR r.observation->>'locked'='true') "
@@ -227,7 +227,7 @@ class NativeRadio:
             pdp = packet_data.Exchange(request, previous, m26=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
             commands = pdp.commands
         else:
-            commands = radio_wire.commands(request, queccell=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
+            commands = radio_wire.commands(request, queccell=record['profile_id'] in sms_profiles.QUECCELL)
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
                   request, commands if pdp else deque(commands), now + SESSION_SECONDS,
                   now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)

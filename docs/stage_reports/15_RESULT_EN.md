@@ -2,6 +2,21 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GST Remote SIM and radio controls
+
+SIM-06, SIM-07, INV-01, SEC-04, UI-02, API-02 and COMP-P0-01 through COMP-P0-08. The field trace on GST1610-1.01-70-15 showed four simultaneous port changes at intervals of approximately two minutes. One PPTP session started two seconds before the four new SIM connections. The client sent the first TCP FIN in a separate capture. These observations do not identify the cause of the disconnect.
+
+### Protocol evidence
+
+- The ARM `pptpcd` client in the supplied 70-15 package accepted all six local Echo-Reply frames. When the test omitted the first reply, the client exited at its second probe. [OpenGoIP](../../goipcontrol/pptp_server.py) now probes an idle GoIP control connection after 35 seconds. It checks the response identifier and keeps the existing timeout. The end record includes the cause, elapsed time and echo counters.
+- The [Scheduler 1.21 executable](../../research/server_analysis/GoIP_Reverse_Analysis/inputs/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler) handles A3 at `0x8059057`. In emulation, a live pair received C91, C45, C46 and the A3 echo. When the scheduler restored a fixed assignment after removal of the old connection, it sent one or two C91 frames and C40 before the limits and the echo.
+- The GST [dispatcher](../../research/firmware_analysis/results/gst_smb_module/annotated/0000d0d4_FUN_0000d0d4.c) ignored C91. C40 requested a modem restart (`MSRB`) and a peer type check. C45 and C46 set call and SMS limits. OpenGoIP has no equivalent quota settings for these assignments. It omits both limit commands and the duplicate C91. The [listener](../../goipcontrol/remote_sim_listener.py) sends the available startup controls before the A3 echo on framed GST links. The [relay](../../goipcontrol/native_sim_relay.py) allows a delayed C40 only under the [recovery conditions](../REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment).
+- The [GST status template](../../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/status.xml) identifies each modem by port. The 70-15 command handler routed 240 test requests to the expected modem queues across 4, 8, 16 and 32 simulated ports. The BCCH handler selected GTBCCH or QLOCKF for the corresponding modem. The [radio API](../../goipcontrol/radio_api.py) and the [sender](../../goipcontrol/native_radio.py) check the line profile. The three new profiles have only the `radio.control` capability.
+
+### Verification and limits
+
+Run `python3 tools/check_dev.py` and `npm run test:browser`. With a disposable PostgreSQL test database, run `PYTHONPATH=tests_postgres:. python3 -m unittest test_gateway_registration test_gateway_uptime test_remote_sim_registration`. Tests cover schema 107 upgrades, stale and mixed modem reports, port selection, conflicting SMS endpoints, startup order, idle recovery and suppression after card activity. The browser test checks the modem label and packet data controls. The emulation checks firmware branches. It cannot confirm RF registration, the duration of a live PPTP session or the hardware configuration of each gateway. Use the [field checks](../NATIVE_DEPLOYMENT_EN.md#check-a-multiport-gst-gateway) after deployment.
+
 ## Modem reports before SIM confirmation
 
 UI-02, SEC-04, INV-01, API-02, SIM-06 and SIM-07. The [line service](../../goipcontrol/gateway_sim.py) keeps the modem report separate from the registration of the assigned SIM. The [inventory API](../../portal/inventory.py) returns only the report time, RSSI and registration for an authorized, active assignment. The report must come from the current SMS credential after assignment. It must be fresh and match the SIM without an identifier conflict. This evidence does not authorize calls or USSD. The [table](../../portal/react/records.tsx) and [line card](../../portal/app.js) show the pending step. Schema 107 and device commands are unchanged.

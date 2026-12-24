@@ -128,6 +128,8 @@ def empty_database(db):
 
 
 def pause_restored_access(db, version):
+    if version >= 108:
+        db.execute('UPDATE gateway_uptime SET modems=NULL,modems_checked_at=NULL,modems_at=NULL')
     if version >= 107:
         db.execute('UPDATE gateway_credentials SET telnet_peer_ip=NULL,telnet_connection_id=NULL '
                    'WHERE telnet_connection_id IS NOT NULL')

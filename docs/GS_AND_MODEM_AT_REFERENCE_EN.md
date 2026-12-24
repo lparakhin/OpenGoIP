@@ -102,6 +102,12 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 **GS-002. portal/API.** Show the installed model/revision modem, sources of values, state bridge and completeness of telemetry. API returns timestamp and reason for unavailable data. SIM bound, modem ready and network registered are separate states. The ability of the engineering team is determined by backend profile and rights, not the presence of a button.
 
+## GST radio settings
+
+On supported GST1610 gateways with 4, 8, 16 or 32 ports, OpenGoIP reads `status.xml?type=gsm` through the authenticated RADMIN web channel. The check uses `lN_gsm_module` and `lN_gsm_module_ver` for each port N. It requires a complete table for the reported capacity. The server checks at intervals of at least three minutes during normal operation. A reboot or a change of login invalidates the previous result. A report expires after ten minutes.
+
+The line card shows the detected modem. G610 uses GTBCCH. M26 and M35 use QLOCKF. An unknown or conflicting model cannot enable radio commands. Each line needs a separate SMS Server endpoint because ATSTART has no port selector. After SIM confirmation, the operator recovery procedure can run before network registration. Manual BCCH selection requires registration. The GST radio profile does not enable packet data commands, calls, SMS, USSD or SIM Toolkit.
+
 ## GoIP-1 radio settings
 
 Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-1 with a G610 on GHSFVT-1.1-68-2 or an M26 on GHSFVT-1.1-68-9. Both profiles support operator selection and GSM BCCH control. The gateway must confirm the assigned SIM in a current SMS Server report. The report must be less than 60 seconds old.

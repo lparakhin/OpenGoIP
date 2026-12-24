@@ -187,9 +187,20 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((kind, peer_id, result), (8, 0x1234, 1))
         return call_id
 
-    async def test_goip_control_echo_allows_the_client_to_probe_first(self):
+    async def test_goip_control_probes_between_client_ticks(self):
+        self.assertLess(pptp_server.GOIP_PROBE_INTERVAL, 60)
+        with patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.03):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer, GOIP_START)
+            for ident in (b'ABCD', b'EFGH'):
+                kind, challenge = await self.read_message(reader)
+                self.assertEqual(kind, 5)
+                writer.write(message(6, challenge + b'\x01\0\0\0') + message(5, ident))
+                self.assertEqual(await self.read_message(reader), (6, ident + b'\x01\0\0\0'))
+
+    async def test_goip_control_answers_peer_and_requires_its_own_reply(self):
         with (patch.object(pptp_server, 'IDLE_TIMEOUT', 0.04),
-              patch.object(pptp_server, 'GOIP_ECHO_GRACE', 0.4),
+              patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.4),
               patch.object(pptp_server, 'ECHO_TIMEOUT', 0.2)):
             reader, writer = await self.connect()
             await self.open_call(reader, writer, GOIP_START)

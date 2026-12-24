@@ -1,4 +1,4 @@
-"""Administrator requests and observations for GoIP-1 radio controls."""
+"""Administrator requests and observations for GoIP radio controls."""
 
 import json
 import re
@@ -8,7 +8,7 @@ from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
 
-from . import pdp_defaults, sms_profiles
+from . import gst_modems, pdp_defaults, sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
@@ -55,10 +55,11 @@ def validate(body):
 def radio_endpoint(db, settings, line_id, target):
     endpoint = db.execute(
         'SELECT p.id AS profile_id, (c.peer_port IS NOT NULL AND '
-        "c.last_seen>clock_timestamp()-interval '60 seconds') AS online FROM lines l "
-        'JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id=d.profile_id '
+        "c.last_seen>clock_timestamp()-interval '60 seconds') AS online, "
+        f"({gst_modems.UNIQUE_PEER}) AS unique_peer FROM lines l "
+        f'JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
         "LEFT JOIN gateway_credentials c ON c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' "
-        f"WHERE l.id=? AND d.enabled=1 AND {sms_profiles.ADMITTED} "
+        f"WHERE l.id=? AND d.enabled=1 AND {sms_profiles.LINE_ADMITTED} "
         "AND jsonb_exists(p.capabilities,'radio.control')", (line_id,),
     ).fetchone()
     profile_id = endpoint['profile_id'] if endpoint else None
@@ -68,12 +69,19 @@ def radio_endpoint(db, settings, line_id, target):
         return profile_id, 'Configure the native SMS Server.'
     if not endpoint['online']:
         return profile_id, 'Waiting for the line to register with the SMS Server.'
+    if profile_id in sms_profiles.GST_IDS and not endpoint['unique_peer']:
+        return profile_id, 'Check the SMS Server source address and port for this line. Each line needs a unique endpoint.'
     return profile_id, None
 
 
 def read(db, settings, user, line_id):
     require_admin(user)
     row(db, 'lines', line_id, user)
+    modem = db.execute(
+        f'SELECT {gst_modems.MODEL} AS model FROM lines l JOIN devices d ON d.id=l.device_id '
+        f'WHERE l.id=? AND {gst_modems.GATEWAY}', (line_id,),
+    ).fetchone()
+    info = {'modem': modem['model'], 'pdp_supported': False} if modem else {}
     profile_id, reason = radio_endpoint(db, settings, line_id, 'operator')
     # A gateway reports GSM status independently of support for active modem commands.
     report = binding_reports(db, [line_id]).get(line_id, {})
@@ -85,9 +93,11 @@ def read(db, settings, user, line_id):
             gateway['packet_attached'] = report['line_packet_attached']
         if report['line_creg'] and report['line_creg']['fresh']:
             gateway['creg_stat'] = report['line_creg']['stat']
+    if modem and profile_id is None and not modem['model']:
+        reason = 'No supported modem identified on this line. Check Web login and the GSM status on the gateway.'
     reason = reason or sim_issue(report)
     if reason:
-        return {'available': False, 'profile_supported': profile_id is not None, 'reason': reason,
+        return {**info, 'available': False, 'profile_supported': profile_id is not None, 'reason': reason,
                 'operations': [], 'observed': [], 'registration_reject': report.get('registration_reject'),
                 'gateway_report': gateway, 'bcch_supported': False, 'bcch_manual_available': False,
                 'operator_recovery': False}
@@ -122,9 +132,9 @@ def read(db, settings, user, line_id):
         for target, record in settings_by_target.items()
         if record['status'] == 'succeeded' and (record['observation'] or {}).get('mode') not in (None, 'unknown')
     ]
-    return {'available': True, 'profile_supported': True, 'reason': None,
+    return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
-            'pdp_defaults': pdp_defaults.settings(db, line_id, report),
+            **({} if modem else {'pdp_defaults': pdp_defaults.settings(db, line_id, report)}),
             'binding_id': report['binding_id'], 'binding_generation': report['generation'],
             'gateway_report': gateway, 'registration_reject': report['registration_reject'],
             'operator_recovery': operator_recovery(db, report, settings_by_target.get('operator')),
