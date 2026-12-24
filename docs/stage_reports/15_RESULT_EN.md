@@ -2,6 +2,36 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GST startup with a stalled SIM assignment
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03, SEC-04 and UI-02. The 24 December `infogsmall` log from GST1610-1.01-70-15 showed `CPIN: READY` on line 1 (SoftSIM) and `CME ERROR: 10` on lines 2 and 3 (bank slots). All four modems reported `CREG: 2,0`. Line 4 had no assigned card. At about 12:57:48 UTC the gateway reported that its PPTP process ended with signal 11. The service manager then stopped and restarted the Remote SIM client. The two bank lines also reported missing cards before that interruption.
+
+From 12:50 to 13:03 UTC, the server recorded seven C91 sends and seven recovery timers per bank line. It recorded no C40, A50 or A200 on those lines. An early A0 could cancel the old timer without an event. The offline test reproduces this failure path. The earlier records cannot establish which packet ended each wait.
+
+### Control sequence
+
+The [Scheduler 1.21 startup handler](../../research/server_analysis/GoIP_Reverse_Analysis/results/smb_scheduler_install-v1.21__smb_scheduler_install__smb_scheduler__inc__smb_scheduler/functions/08059057_handle_keep_alive.c#L111-L125) checks the assignment on A3. The isolated test of the original handler produced C91, C40, C45, C46 and the A3 echo for a restored fixed pair. One path repeated C91. The live pair omitted C40. C45 and C46 set quotas. OpenGoIP omits those writes and sends one binding confirmation.
+
+The [relay](../../goipcontrol/native_sim_relay.py) can send the one permitted C40 after C91 and before the A3 echo for a stalled assignment. See [eligibility and the delayed path](../REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment). A new bank session alone cannot start recovery. The [connection log](../../portal/app.js) identifies premature data, activity that cancels a wait and a disconnect during recovery. The relay never sends this premature data to the bank.
+
+In a local test, the [GST dispatcher](../../research/firmware_analysis/results/gst_smb_module/annotated/0000d0d4_FUN_0000d0d4.c#L51) from the supplied 70-15 package processed the decoded controls from `binding_ready`. The test simulated the eligibility decision and all I/O. For each of 4, 8, 16 and 32 ports, it set the corresponding wire ID and checked both sequences. All 60 recovery cases issued one local `MSRB` and one A200. The 60 cases without C40 issued neither. This test used one firmware build. It did not run on four hardware models.
+
+### Tunnel and diagnostics
+
+The ARM PPTP client accepted six local echo replies. An additional request from the server did not reschedule the client's 60-second timer. The [listener](../../goipcontrol/pptp_server.py) lets GoIP clients send the first request. For authenticated multiport GST clients the kernel checks idle TCP connections after 25 seconds. The 65-second PPTP watchdog still requires a matching reply. The service records the tunnel address and the keepalive flag on closure. This change supersedes the earlier 35-second GST probe. It does not establish the cause of the firmware crash.
+
+The [GSM log filter](../../goipcontrol/system_logs.py) excluded 5,561 routine packet lines in the supplied capture. It kept the signal 11 record, all 28 CREG reports and all 11 CME errors. The test used the filtered field log locally. This change adds no field logs or card identifiers to the repository.
+
+### Verification
+
+Run `python3 tools/check_dev.py`. With a disposable PostgreSQL cluster, set `GOIP_TEST_DATABASE_URL` and run `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_remote_sim_registration test_native_pptp test_pptp test_telnet_log test_system_logs`. The [relay tests](../../tests_postgres/test_remote_sim_registration.py) check line 1 with a SoftSIM, lines 2 and 3 with a bank and the last port on the larger gateways. The tests cover the startup order, a second reconnect, a conflicting card, A30, premature A0, the maintenance loop and the next A50.
+
+In an additional local run of `test_gst_watchdog_handles_logout_and_data_without_reset`, the test kept both TCP connections open with A1 every four seconds. It left the original 45-second deadline in place. The listener sent one C40 about 2.1 seconds after the deadline and forwarded the next A50 to the assigned bank slot.
+
+Run `npm ci`, `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser`. Run `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` for delivery.
+
+The offline suites passed 432 application tests and 60 reference tests. All 55 Remote SIM tests, 60 selected PPTP tests and 27 log tests passed. The portal checks passed on both database backends and in Chromium. Live checks must confirm the tunnel lifetime, card reset, card response and operator registration separately.
+
 ## ICCID after a SIM Bank card change
 
 SIM-06, SIM-07, COMP-P0-03 and SEC-04. The field snapshot showed three online slots with an IMSI and no ICCID. All three were in use. The [slot reader](../../goipcontrol/slot_identity.py) excludes active assignments to prevent a second reset during a SIM exchange.

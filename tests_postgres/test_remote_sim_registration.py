@@ -19,7 +19,7 @@ from psycopg import OperationalError
 from psycopg_pool import ConnectionPool
 
 from goipcontrol import (
-    card_diagnostics, device_connections, gateway_registration, gateway_sim, jobs, native_sim_relay, native_softsim,
+    card_diagnostics, device_connections, device_identity, gateway_registration, gateway_sim, jobs, native_sim_relay, native_softsim,
     line_restart, remote_sim_listener, simbank_observations,
 )
 from goipcontrol.database import CONNECTION_OPTIONS, Connection, migrate
@@ -286,7 +286,7 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_first_physical_frame_allows_bank_update_to_take_lock(self):
         async def exercise():
             relay = native_sim_relay.NativeRelay(self.settings)
-            line = SimpleNamespace(role=wire.MODULE, wire_id=ID, connection_id='line')
+            line = native_sim_relay.Session('line', 'gateway', ID, wire.MODULE, self.gateway, 1, 'tcp', b'', Mock())
             relay.sessions[line.role, line.wire_id] = line
             route = SimpleNamespace(bank=object(), pending_atr=None, local=False)
             received = []
@@ -528,8 +528,11 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_softsim_restarts_after_a_read_only_startup_and_fences_writes(self):
         self.exercise_native_softsim('tcp', 1, bench=True, startup_recovery=True)
 
+    def test_gst_softsim_reconnect_needs_a_matching_card_and_allows_only_one_restart(self):
+        self.exercise_native_softsim('tcp_rc4', 1, gst=True)
+
     def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False, automatic=False,
-                                explicit_profile=False):
+                                explicit_profile=False, gst=False):
         self.settings.softsim_wrapping_key = SecretStr('fa' * 32)
         mixed_classes = automatic or explicit_profile
         with self.client() as admin:
@@ -566,6 +569,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             path = '/api/v1/bindings/' + binding['id']
             ghsfvt_long = mode == 'tcp'
             firmware = 'GHSFVT-1.1-68-2' if ghsfvt_long else 'Fixture v1'
+            if gst:
+                firmware = 'GST1610-1.01-70-15'
 
             def admit_profile():
                 profile = write('POST', 'device-profiles', {
@@ -607,7 +612,7 @@ class RemoteSimRegistrationTests(PostgresCase):
                         sequence=sequence, metadata={'imsi': reported_imsi, 'iccid': reported_iccid,
                                                      'gsm_status': status, 'signal': '17',
                                                      'pro': 'Fixture network', 'CELLINFO': 'LAC:01B3,CELL ID:52FA',
-                                                     'CGATT': 'Y'}), peer)
+                                                     'CGATT': 'N' if gst and status == 'LOGOUT' else 'Y'}), peer)
 
             async def exercise():
                 listener = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY, DeviceNetworks('127.0.0.1/32'),
@@ -651,7 +656,9 @@ class RemoteSimRegistrationTests(PostgresCase):
 
                     try:
                         job_id, generation = binding['job_id'], 1
-                        self.assertEqual(await send(3, 10), await receive(32))
+                        request = await send(3, 10)
+                        if not gst:
+                            self.assertEqual(request, await receive(32))
                         if ghsfvt_long and not automatic:
                             await send(200, ID)
                             async with asyncio.timeout(3):
@@ -673,6 +680,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                         else:
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
                             self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                            if gst:
+                                self.assertEqual(request, await receive(32))
                         await send(200, 11)
                         if bench:
                             self.assertEqual(await receive(24), wire.ControlFrame(ID, 201).encode() +
@@ -857,6 +866,36 @@ class RemoteSimRegistrationTests(PostgresCase):
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
                         await send(0, 14, bytes.fromhex('a0b000000a'))
                         await data(bytes.fromhex('b0981000000000000000109000'))
+                        if gst:
+                            # Simulate the same verified SoftSIM after consecutive tunnel drops.
+                            for seq, serial, restart in ((15, '89010000000000000002', False),
+                                                         (16, '89010000000000000001', True),
+                                                         (17, '89010000000000000001', False)):
+                                gateway_report(seq, imsi, 'LOGOUT', reported_iccid='89010000000000000001')
+                                self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
+                                gateway_report(seq + 100, imsi, 'LOGOUT', reported_iccid=serial)
+                                writer.close()
+                                await writer.wait_closed()
+                                async with asyncio.timeout(3):
+                                    while listener.relay.routes:
+                                        await asyncio.sleep(0.02)
+                                with Connection(self.settings) as db, db.write_transaction():
+                                    db.execute("UPDATE gateway_sim_observations SET registration_since=observed_at-interval '2 minutes'")
+                                    db.execute("UPDATE native_sim_routes SET observed_at=closed_at-interval '2 minutes',"
+                                               "card_at=closed_at-interval '2 minutes' WHERE binding_id=?", (binding['id'],))
+                                reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                                request = await send(3, seq)
+                                self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 91, 1))
+                                if restart:
+                                    self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
+                                self.assertEqual(request, await receive(32))
+                                await send(50, ID)
+                                await data(SOFTSIM_ATR)
+                                await send(0, 30, bytes.fromhex('a0a40000022fe2'))
+                                await data(bytes.fromhex('a49f0f'))
+                                await send(0, 31, bytes.fromhex('a0b000000a'))
+                                await data(bytes.fromhex('b0981000000000000000109000'))
+                            return
                         await send(0, 15, bytes.fromhex('a0a40000027f20'))
                         await data(bytes.fromhex('9f17' if ghsfvt_long else 'a49f17'))
                         await send(0, 16, bytes.fromhex('a0a40000026fad'))
@@ -2025,6 +2064,36 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
             asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), passive='gst'))
 
+    def test_gst_stalled_bank_pair_recovers_before_startup_echo(self):
+        self.stalled_bank_pair(4)
+
+    def test_gst_8_stalled_bank_pair_recovers_before_startup_echo(self):
+        self.stalled_bank_pair(8)
+
+    def test_gst_16_stalled_bank_pair_recovers_before_startup_echo(self):
+        self.stalled_bank_pair(16)
+
+    def test_gst_32_stalled_bank_pair_recovers_before_startup_echo(self):
+        self.stalled_bank_pair(32)
+
+    def test_gst_watchdog_handles_logout_and_data_without_reset(self):
+        self.stalled_bank_pair(4, reconnect=False)
+
+    def stalled_bank_pair(self, ports, *, reconnect=True):
+        with self.client() as client:
+            headers = self.login(client)
+            ordinal = ports if ports > 4 else (2 if reconnect else 3)
+            with Connection(self.settings) as db, db.write_transaction():
+                device = db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15' WHERE id=? RETURNING *",
+                                    (self.gateway,)).fetchone()
+                device_identity.save_ports(db, device, datetime.now(timezone.utc), ports, 'fixture', WRAPPING_KEY)
+                db.execute("UPDATE gateway_credentials SET line=? WHERE device_id=? AND protocol='sms'",
+                           (ordinal, self.gateway))
+            self.provision(client, headers, self.gateway, 'tcp_rc4', source=None)
+            self.provision(client, headers, self.bank, 'tcp_rc4', source=None, base_id=1)
+            asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), passive='gst',
+                                            ordinal=ordinal, stalled='reconnect' if reconnect else 'watchdog'))
+
     def test_m26_timing_over_encrypted_tcp(self):
         self.m26_session('tcp_rc4')
 
@@ -2340,7 +2409,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             asyncio.run(self.exercise_relay(client, headers, 'tcp_rc4', CIPHER.encode(), lost_response=True))
 
     async def exercise_relay(self, client, headers, mode, bank_cipher, *, late_reset=False, lost_response=False,
-                             reuse_idle_bank=False, passive=None, connect=Connection):
+                             reuse_idle_bank=False, passive=None, connect=Connection, stalled=None, ordinal=1):
+        ID = BASE_ID * 100 + ordinal
         connections = remote_sim_listener.SimConnections(self.settings, WRAPPING_KEY,
                                                          DeviceNetworks('127.0.0.0/8'), connect=connect)
         cipher = CIPHER.encode() if mode == 'tcp_rc4' else b''
@@ -2408,7 +2478,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                 bank_writer.write(bank_report(76, 9, imsi.encode()) + bank_report(77, 10, (iccid + 'F').encode()))
                 await exchange(bank_writer, bank_reader, bank_id, wire.BANK, 1, 11)
                 sim = client.get('/api/v1/sims').json()['items'][0]
-                line = next(item for item in client.get('/api/v1/lines').json()['items'] if item['ordinal'] == 1)
+                lines = client.get('/api/v1/lines', params={'limit': 50}).json()['items']
+                line = next(item for item in lines if item['ordinal'] == ordinal)
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 101, 12)
                 with Connection(self.settings) as db:
                     db.execute("UPDATE remote_sim_credentials SET last_seen=clock_timestamp()-interval '10 minutes' "
@@ -2771,6 +2842,53 @@ class RemoteSimRegistrationTests(PostgresCase):
                     # A previous LOGIN and a type probe are not evidence of a stalled modem.
                     self.assertEqual(restored.gst_recover_after, deadline)
                     self.assertEqual(relay.reserve_gst_reset(restored), 'wait')
+                    module_writer.write(encode(reference.authenticated_packet(
+                        ID, 30, wire.MODULE, 21, PASSWORD.encode(), b''), wire.MODULE))
+                    # The gateway can send residual data before the next A50.
+                    module_writer.write(encode(reference.authenticated_packet(
+                        ID, 0, wire.MODULE, 22, PASSWORD.encode(), bytes.fromhex('a0 f2 00 00 16')), wire.MODULE))
+                    await exchange(module_writer, module_reader, ID, wire.MODULE, 1, ID)
+                    self.assertEqual(restored.gst_recover_after, deadline)
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(bank_reader.read(1), 0.1)
+                    if stalled == 'watchdog':
+                        with Connection(self.settings) as db, db.write_transaction():
+                            gateway_sim.record(db, credential, SimpleNamespace(
+                                metadata={'imsi': imsi, 'gsm_status': 'LOGOUT'}, sequence=23,
+                            ), peer)
+                        # Exercise the actual maintenance loop after the 45-second deadline.
+                        restored.line.gst_due = monotonic()
+                        self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                        self.assertIsNone(restored.gst_recover_after)
+                        await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                        return
+                    if stalled == 'reconnect':
+                        module_writer.close()
+                        await module_writer.wait_closed()
+                        async with asyncio.timeout(3):
+                            while restored.line.connection_id in relay.routes:
+                                await asyncio.sleep(0.02)
+                        with Connection(self.settings) as db, db.write_transaction():
+                            gateway_sim.record(db, credential, SimpleNamespace(
+                                metadata={'imsi': imsi, 'gsm_status': 'LOGOUT'}, sequence=23,
+                            ), peer)
+                            db.execute("UPDATE gateway_sim_observations SET registration_since=observed_at-interval '2 minutes'")
+                            db.execute("UPDATE native_sim_routes SET observed_at=closed_at-interval '2 minutes' "
+                                       "WHERE binding_id=?", (assignment['id'],))
+                        module_reader, module_writer = await asyncio.open_connection(*address, local_addr=(peer[0], 0))
+                        startup = reference.authenticated_packet(ID, 3, wire.MODULE, 24, PASSWORD.encode(), b'')
+                        module_writer.write(encode(startup, wire.MODULE))
+                        for expected in (wire.ControlFrame(ID, 91, 1), wire.ControlFrame(ID, 40)):
+                            self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), expected)
+                        self.assertEqual(await receive(module_reader), startup)
+                        current = relay.physical_route(relay.sessions[wire.MODULE, ID])
+                        self.assertIsNone(current.gst_recover_after)
+                        await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 21)
+                        await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                        with Connection(self.settings) as db:
+                            self.assertIsNotNone(db.execute('SELECT gst_recovery_at FROM native_sim_routes '
+                                                           'WHERE binding_id=?', (assignment['id'],)).fetchone()['gst_recovery_at'])
+                        return
                     with Connection(self.settings) as db, db.write_transaction():
                         gateway_sim.record(db, credential, SimpleNamespace(
                             metadata={'imsi': imsi, 'gsm_status': 'LOGIN'}, sequence=19,

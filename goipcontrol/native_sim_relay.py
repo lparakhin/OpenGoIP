@@ -142,6 +142,7 @@ class Session:
     # The bank socket can change while the gateway waits for its SIM.
     gst_candidate: tuple[str, int] | None = None
     gst_due: float | None = None
+    gst_stalled_since: datetime | None = None
     discovery_task: asyncio.Task | None = field(default=None, repr=False)
 
     @property
@@ -442,6 +443,9 @@ class NativeRelay:
 
     def close_line_session(self, session, peer, reason):
         with self.connect(self.settings) as db, db.write_transaction():
+            if session.gst_due is not None:
+                device_connections.write(db, 'sim', session.mode, 'closed', peer, session.device_id, session.ordinal,
+                                         reason='gst_recovery_disconnected', wire_id=session.wire_id, role=wire.MODULE)
             closed = db.execute('UPDATE remote_sim_credentials SET tcp_connection_id=NULL,udp_session_id=NULL '
                                 'WHERE generation=? AND line_session_id=? RETURNING generation',
                                 (session.generation, session.connection_id)).fetchone()
@@ -625,11 +629,17 @@ class NativeRelay:
             if not self.valid_pair(pair, route):
                 return False
             previous = db.execute(
-                'SELECT r.job_id,r.apdu_trace,r.line_session,r.gst_recovery_at FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
+                'SELECT r.job_id,r.apdu_trace,r.line_session,r.gst_recovery_at,'
+                "CASE WHEN r.closed_at>clock_timestamp()-interval '60 seconds' "
+                "AND r.closed_at>=r.observed_at+?*interval '1 second' "
+                "AND ((r.reset_at IS NULL AND r.card_started_at IS NULL AND r.atr_at IS NULL AND r.card_at IS NULL) "
+                "OR (r.softsim_fence IS NOT NULL AND r.card_at IS NOT NULL)) "
+                "THEN r.observed_at END AS stalled_since "
+                'FROM native_sim_routes r,job_attempts a,job_plans p,devices d,device_profiles f '
                 'WHERE r.binding_id=? AND r.generation=? AND r.slot_id IS NOT DISTINCT FROM ? AND r.closed_at IS NOT NULL '
                 "AND a.id=r.attempt_id AND a.phase='succeeded' AND p.job_id=r.job_id "
                 f'AND d.id=p.device_id AND f.id=p.profile_id AND {jobs.SIM_ROUTE_PROFILE}',
-                (route.binding_id, route.generation, pair.get('slot_id')),
+                (GST_RESET_WAIT_SECONDS, route.binding_id, route.generation, pair.get('slot_id')),
             ).fetchone()
             if not previous:
                 return False
@@ -658,6 +668,7 @@ class NativeRelay:
                     and pair['firmware'] in GST_FIRMWARE and pair['data_format'] == 'long'):
                 route.line.gst_candidate = (route.binding_id, route.generation)
                 route.line.gst_due = None
+                route.line.gst_stalled_since = previous['stalled_since']
             return True
 
     def start(self, lease, route):
@@ -770,24 +781,38 @@ class NativeRelay:
                 # GHSFVT plain TCP does not recognize 201 as a split point.
                 # A control immediately before the reply can hide it.
                 continue
-            await self.binding_ready(line, restart=restart_modem)
+            await self.binding_ready(line, restart=restart_modem, startup=command == 3 and session is line)
         return False
 
-    async def binding_ready(self, line, *, restart=False):
+    async def binding_ready(self, line, *, restart=False, startup=False):
+        route = self.routes.get(line.connection_id)
+        arm = (not restart and route is not None and line.module_startup and not line.module_activity_seen
+               and line.gst_due is None and line.gst_candidate == (route.binding_id, route.generation))
+        recovery = False
+        if arm:
+            line.gst_due = monotonic() + GST_RESET_WAIT_SECONDS
+            # Scheduler puts MSRB between the binding control and the A3 echo
+            # for a disconnected fixed pair. Never infer a stalled SIM from A3 alone.
+            if (startup and line.mode != 'tcp' and line.gst_stalled_since is not None
+                    and self.gst_idle(route)):
+                result = await asyncio.to_thread(self.reserve_gst_reset, route, startup=True)
+                if result == 'send':
+                    recovery = self.gst_idle(route)
+                    line.gst_candidate = line.gst_due = None
+                    if not recovery:
+                        self.note_gst(line, 'cancelled')
         controls = [wire.ControlFrame(line.wire_id, 91, 1).encode()]
-        if restart:
+        if restart or recovery:
             controls.append(wire.ControlFrame(line.wire_id, 40).encode())
         if not line.send(*controls):
             await self.close_route(line)
             return
-        route = self.routes.get(line.connection_id)
-        if (not restart and route and line.module_startup and not line.module_activity_seen
-                and line.gst_due is None and line.gst_candidate == (route.binding_id, route.generation)):
-            line.gst_due = monotonic() + GST_RESET_WAIT_SECONDS
+        if arm and route.gst_recover_after is not None:
             self.note_gst(line, 'armed')
         await asyncio.to_thread(self.control_event, line, 91, 'binding_ready_sent')
-        if restart:
-            await asyncio.to_thread(self.control_event, line, 40, 'modem_restart_for_binding')
+        if restart or recovery:
+            reason = 'modem_restart_for_recovery' if recovery else 'modem_restart_for_binding'
+            await asyncio.to_thread(self.control_event, line, 40, reason)
 
     def expects_bank_atr(self, session):
         if session and session.vowifi is not None:
@@ -823,10 +848,19 @@ class NativeRelay:
             return
         if session.role == wire.MODULE and frame.command == 3:
             session.module_startup = True
+        route = self.physical_route(session)
         if session.role == wire.MODULE and frame.command in (0, 21, 31, 50):
+            # A0 before A50 cannot start a physical card exchange. Discard
+            # it exactly as forward_physical does, without losing the timer.
+            if (frame.command == 0 and route and route.gst_long and not route.reset_sent
+                    and session.gst_candidate == (route.binding_id, route.generation)):
+                session.last_received_at = monotonic()
+                self.note_event(session, peer, 0, len(frame.payload), 'gst_data_before_reset', result='pending')
+                return
+            if session.gst_due is not None:
+                self.note_event(session, peer, frame.command, None, 'gst_recovery_activity')
             session.module_activity_seen = True
             session.gst_candidate = session.gst_due = None
-        route = self.physical_route(session)
         if route and frame.command in wire.RELAY_COMMANDS:
             await self.handle_physical(route, session, frame, peer)
             return
@@ -876,7 +910,7 @@ class NativeRelay:
                 elif route.bank and session is route.line and frame.command == 3:
                     if (self.live_physical_route(route, session) and not route.bank.bank_update
                             and monotonic() - route.bank.last_received_at < route.bank.bank_idle_seconds):
-                        await self.binding_ready(session)
+                        await self.binding_ready(session, startup=True)
                     return
             if not route:
                 handshake_started = frame.command in (50, 200)
@@ -1541,7 +1575,7 @@ class NativeRelay:
             return False
         return True
 
-    def reserve_gst_reset(self, route):
+    def reserve_gst_reset(self, route, *, startup=False):
         """Fence the one-shot recovery in PostgreSQL before writing to the socket."""
         from . import device_restart, gateway_sim, gst_modems
 
@@ -1552,27 +1586,43 @@ class NativeRelay:
             validation = self.validate_route(db, route)
             if validation != 'ready':
                 return 'identity' if validation == 'identity_pending' else 'stop'
+            since = line.registered_at
+            report_check = 'AND g.observed_at>=? '
+            if startup:
+                # A continuous LOGOUT on the same SMS peer must cover the wait.
+                # A resumed SoftSIM also needs both matching card identifiers.
+                since = line.gst_stalled_since
+                report_check = (
+                    "AND c.peer_ip=m.module_peer_ip "
+                    f"AND g.registration_since<=g.observed_at-interval '{GST_RESET_WAIT_SECONDS} seconds' "
+                    f"AND g.observed_at>=?+interval '{GST_RESET_WAIT_SECONDS} seconds' "
+                    "AND (r.slot_id IS NOT NULL OR (g.imsi=NULLIF(s.imsi,'') AND g.iccid=NULLIF(s.iccid,''))) "
+                )
             state = db.execute(
-                "SELECT l.id,r.gst_recovery_at,g.registration FROM native_sim_routes r "
+                "SELECT l.id,r.gst_recovery_at,g.registration,g.packet_attached FROM native_sim_routes r "
                 "JOIN bindings b ON b.id=r.binding_id AND b.generation=r.generation "
+                "JOIN sims s ON s.id=b.sim_id "
                 "JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id "
                 "JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 "
                 "JOIN gateway_credentials c ON c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' "
                 "JOIN gateway_sim_observations g ON g.line_id=l.id AND g.generation=c.generation "
                 f"WHERE {gst_modems.GATEWAY} AND {gateway_sim.LIVE_REPORT} AND {gst_modems.UNIQUE_PEER} "
                 "AND m.line_session_id=r.line_session AND m.generation=? AND m.data_format='long' "
-                "AND g.observed_at>=? AND m.last_seen>clock_timestamp()-interval '60 seconds' "
+                "AND m.last_seen>clock_timestamp()-interval '60 seconds' "
+                "AND (NULLIF(g.imsi,'') IS NULL OR NULLIF(s.imsi,'') IS NULL OR g.imsi=s.imsi) "
+                "AND (NULLIF(g.iccid,'') IS NULL OR NULLIF(s.iccid,'') IS NULL OR g.iccid=s.iccid) "
+                f"{report_check}"
                 "AND NOT EXISTS (SELECT 1 FROM device_identity_reports i WHERE i.device_id=d.id "
                 "AND ((i.firmware<>'' AND i.firmware<>d.firmware) OR (i.serial<>'' AND i.serial<>d.serial) "
                 "OR i.reported_capacity<>d.capacity)) "
                 "AND r.binding_id=? AND r.generation=? AND r.line_session=? AND r.closed_at IS NULL "
                 "AND r.reset_at IS NULL AND r.atr_at IS NULL AND r.card_at IS NULL AND r.card_started_at IS NULL "
-                "FOR UPDATE OF r", (line.generation, line.registered_at, route.binding_id,
+                "FOR UPDATE OF r", (line.generation, since, route.binding_id,
                                     route.generation, line.connection_id),
             ).fetchone()
             if not state:
                 return 'wait'
-            if (state['gst_recovery_at'] or state['registration'] != 'not_registered'
+            if (state['gst_recovery_at'] or state['registration'] != 'not_registered' or state['packet_attached']
                     or db.execute(
                         "SELECT 1 FROM line_restarts r JOIN jobs j ON j.id=r.job_id "
                         "WHERE j.target_id IN (?,?) AND r.requested_at>clock_timestamp()-interval '2 minutes'",

@@ -21,6 +21,12 @@ INTERVAL = 30
 IDLE_CHECK_SECONDS = 2
 MAX_BYTES = 256 * 1024
 GSM_USER = b'ctlcmd'
+# Routine packet dumps on GST can evict an entire reconnect from the ring.
+# Match complete normal lines only. Keep PPP errors and service transitions.
+PPP_TRACE = re.compile(
+    r'checkpacket\(\): pppmon\.c: \d+: packets changed|got compress data: \d+|'
+    r'(?:cbuf|decompressed packet\(\d+\)|got ip packet \d+):(?: [0-9a-fA-F]{2}){4,6}'
+)
 DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 DEVICE = f"""
@@ -188,7 +194,9 @@ def merge(previous, text, files, secrets, stamp):
     """Deduplicate overlapping tails per file, preserving repeats within the same sample."""
     index, additions = {}, []
     for path, data in files.items():
-        lines = [value for raw in data if (value := clean(raw, secrets))][-256:]
+        gsm = path == GSM_COMMAND.decode('ascii')
+        lines = [value for raw in data if (value := clean(raw, secrets))
+                 and not (gsm and PPP_TRACE.fullmatch(value))][-256:]
         hashes = [hashlib.sha256(line.encode()).hexdigest()[:16] for line in lines]
         old = previous.get(path, [])
         overlap = min(len(old), len(hashes))

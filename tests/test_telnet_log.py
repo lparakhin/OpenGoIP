@@ -7,6 +7,17 @@ from goipcontrol.system_logs import clean, merge, MAX_BYTES
 
 
 class TelnetLogTests(TestCase):
+    def test_infogsmall_keeps_modem_and_pptp_faults_during_packet_trace(self):
+        traffic = [b'checkpacket(): pppmon.c: 76: packets changed', b'got compress data: 57',
+                   b'cbuf: ff 03 00 fd 90 76', b'decompressed packet(56): ff 03 00 21 45 00',
+                   b'got ip packet 52: 45 00 00 34']
+        events = [b'ttyS2: +CME ERROR: 10', b'ttyS1: +CREG: 2,0', b'proc pptp kill by signal 11',
+                  b'checkpacket(): pppmon.c: 76: packets changed unexpectedly', b'got compress data: error']
+        _, text, added = merge({}, '', {'infogsmall': events + traffic * 100}, (), 'T')
+        self.assertTrue(added)
+        self.assertEqual(text.splitlines()[1:], ['  ' + event.decode() for event in events])
+        self.assertTrue(merge({}, '', {'kernel': traffic}, (), 'T')[2])
+
     def test_terminal_mode_requires_explicit_opt_in(self):
         for prefix in (b'TELNET: ', b'RLOGIN: '):
             with self.assertRaises(ValueError):

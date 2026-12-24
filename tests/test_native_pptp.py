@@ -188,11 +188,11 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((kind, peer_id, result), (8, 0x1234, 1))
         return call_id
 
-    async def test_gst_probes_between_ticks_and_bank_on_same_ip_goes_first(self):
-        self.assertLess(pptp_server.GST_PROBE_INTERVAL, 60)
+    async def test_gst_tcp_keepalive_only_on_assigned_tunnel_and_both_clients_probe_first(self):
+        self.assertLess(pptp_server.GST_KEEPIDLE, 60)
         self.assertGreater(pptp_server.GOIP_PROBE_INTERVAL, 60)
         with (TemporaryDirectory() as test_dir,
-              patch.object(pptp_server, 'GST_PROBE_INTERVAL', 0.06),
+              patch.object(pptp_server, 'PENDING_TIMEOUT', 0.2),
               patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.55)):
             self.daemon.accounts.path = Path(test_dir) / 'accounts.json'
             reader, writer = await self.connect()
@@ -209,17 +209,20 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
                 peers[device] = {'address': str(address)}
             peers['gst']['gst_multiport'] = True
             self.daemon.accounts.path.write_text(json.dumps({'enabled': True, 'peers': peers}))
+            await asyncio.sleep(0.25)
+            gateway_socket, bank_socket = [c.send.__self__.writer.get_extra_info('socket') for c in self.channels]
+            self.assertEqual(gateway_socket.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE), 1)
+            self.assertEqual(gateway_socket.getsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE), 25)
+            self.assertEqual(bank_socket.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE), 0)
             for ident in (b'ABCD', b'EFGH'):
-                kind, challenge = await self.read_message(reader)
-                self.assertEqual(kind, 5)
-                other.write(message(5, ident))
-                self.assertEqual(await self.read_message(bank), (6, ident + bytes((1, 0, 0, 0))))
-                writer.write(message(6, challenge + bytes((1, 0, 0, 0))) + message(5, ident))
-                self.assertEqual(await self.read_message(reader), (6, ident + bytes((1, 0, 0, 0))))
+                for source, sink in ((reader, writer), (bank, other)):
+                    sink.write(message(5, ident))
+                    self.assertEqual(await self.read_message(source), (6, ident + bytes((1, 0, 0, 0))))
+            # A silent peer still receives the normal PPTP watchdog request.
+            self.assertEqual((await self.read_message(reader))[0], 5)
 
     async def test_goip_without_inventory_does_not_get_early_probe(self):
-        with (patch.object(pptp_server, 'GST_PROBE_INTERVAL', 0.01),
-              patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.15)):
+        with patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.15):
             reader, writer = await self.connect()
             await self.open_call(reader, writer, GOIP_START)
             with self.assertRaises(TimeoutError):
@@ -232,7 +235,6 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_goip_control_answers_peer_and_requires_its_own_reply(self):
         with (patch.object(pptp_server, 'IDLE_TIMEOUT', 0.04),
-              patch.object(pptp_server, 'GST_PROBE_INTERVAL', 0.02),
               patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.4),
               patch.object(pptp_server, 'ECHO_TIMEOUT', 0.2)):
             reader, writer = await self.connect()
