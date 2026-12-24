@@ -2,6 +2,28 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Repeated GST reconnections and PPTP control replies
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. On 24 December the gateway reported GSM registration on bank line 2 at 13:33:19 UTC after a recovery C40 at 13:31:40. Remote SIM reconnected at 13:33:41. The first subsequent report of lost GSM registration arrived at 13:34:00. The later gateway log contained 21 SIM absence errors on line 2. Lines 1 and 3 read their cards and searched for a network. The log contained no explicit network rejection for those lines.
+
+The [relay](../../goipcontrol/native_sim_relay.py) previously blocked all later attempts for the same assignment generation. [Migration 109](../../goipcontrol/migrations/109_gst_recovery.sql) preserves the reservation time. It counts a previous reservation without a later card response as one unanswered attempt. The [recovery rules](../REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) now require a new module connection, a fresh report, a delay and a limit on consecutive attempts. A bank connection alone cannot start a second recovery. The [Scheduler comparison](#control-sequence) still applies to the first startup. The delay and the two-attempt limit are OpenGoIP safeguards.
+
+### PPTP observations
+
+The gateway reported three PPTP process exits with signal 11. The server recorded peer EOF at about 120 seconds. In a separate TCP observation at 14:10:15 UTC, the server returned the first Echo identifier unchanged and received a TCP acknowledgement. At 14:11:15 the client sent its second request and FIN before the server sent its second reply. The order excludes a reaction to the second reply. A TCP acknowledgement cannot establish whether the client accepted the first reply.
+
+The GST1610 70-15 client requested framing 2 and a call speed of 2,400 to 10,000,000 bit/s. The previous [control replies](../../goipcore/pptp.py) reported framing 1 and 100,000,000 bit/s. The [listener](../../goipcontrol/pptp_server.py) now uses framing 2 and observes the speed limit for the matching GoIP Start request. This negotiation precedes PPP authentication. Other devices with the same GoIP request can receive the same adjustment. Only authenticated multiport GST tunnels with TCP keepalive receive the [additional control check](../NATIVE_DEPLOYMENT_EN.md#check-a-multiport-gst-gateway). Its reply cannot satisfy the idle watchdog.
+
+An isolated ARM test used the supplied 70-15 client with simulated I/O, clock and memory allocation and the Python listener on loopback. The client completed the Start and Outgoing Call exchanges and accepted six Echo replies with each set of negotiation parameters. It also answered the extra check with the new configuration. With the first response withheld, the second timer event sent another Echo, printed `pptp keepalive failed!` and called `exit(-1)`. This test did not reproduce signal 11. The 70-15, 70-18 and supplied 70-19 base images have identical `bin/pptpcd` files. The exact cause of the process failure remains open.
+
+### Reconnection tests
+
+Run `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_remote_sim_registration test_softsim_integration.SoftSimMigrationTests test_gateway_uptime.GatewayPortUpgradeTests test_pptp` with a disposable PostgreSQL cluster. The offline checks passed 434 application tests, 60 protocol tests and the portal syntax check. The selected PostgreSQL suites passed 88 tests. The [socket tests](../../tests_postgres/test_remote_sim_registration.py) cover SoftSIM and bank connections, consecutive losses, the cooldown, a new A50, and the last port on the larger gateways. The [PPTP tests](../../tests/test_native_pptp.py) cover both Echo identifiers, matched and unanswered checks and independent watchdog expiry.
+
+A separate loopback test kept the bank connected and ran the 45-second timer in real time. The test moved the previous reservation time back six minutes to simulate the cooldown. Duplicate SMS report numbers left the earlier report in place and prevented dispatch. With fresh reports, C40 arrived 46.4 and 46.9 seconds after the two connections were armed. The third connection could still relay A50 without another C40.
+
+Run `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` for delivery. Check the tunnel lifetime, card exchange and network registration separately on equipment. No live reset or gateway configuration change was part of these tests.
+
 ## GST startup with a stalled SIM assignment
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03, SEC-04 and UI-02. The 24 December `infogsmall` log from GST1610-1.01-70-15 showed `CPIN: READY` on line 1 (SoftSIM) and `CME ERROR: 10` on lines 2 and 3 (bank slots). All four modems reported `CREG: 2,0`. Line 4 had no assigned card. At about 12:57:48 UTC the gateway reported that its PPTP process ended with signal 11. The service manager then stopped and restarted the Remote SIM client. The two bank lines also reported missing cards before that interruption.

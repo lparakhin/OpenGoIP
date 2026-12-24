@@ -626,12 +626,18 @@ class SoftSimMigrationTests(PostgresCase):
             db.execute("INSERT INTO native_sim_routes (binding_id,generation,job_id,attempt_id,line_session,"
                        "softsim_fence,reset_at,closed_at,apdu_trace) VALUES('binding',1,'job','attempt','old',?,"
                        "clock_timestamp(),clock_timestamp(),'[{\"kind\":\"reset\"}]')", (grant['fence'],))
+        migrate(self.settings, target=108)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE native_sim_routes SET gst_recovery_at=reset_at WHERE binding_id='binding'")
         migrate(self.settings)
         with Connection(self.settings) as db:
             profile = db.execute("SELECT smsc,enabled,revision FROM softsim_profiles WHERE sim_id='sim'").fetchone()
             self.assertEqual(profile, {'smsc': '', 'enabled': True, 'revision': 3})
-            route = db.execute("SELECT card_started_at,reset_at,apdu_trace,softsim_startup_trace,terminal_profile FROM native_sim_routes "
+            route = db.execute("SELECT card_started_at,reset_at,apdu_trace,softsim_startup_trace,terminal_profile,"
+                               "gst_recovery_at,gst_recovery_misses FROM native_sim_routes "
                                "WHERE binding_id='binding'").fetchone()
+            self.assertEqual(route['gst_recovery_at'], route['reset_at'])
+            self.assertEqual(route['gst_recovery_misses'], 1)
             self.assertEqual(route['card_started_at'], route['reset_at'])
             self.assertEqual(route['apdu_trace'], [{'kind': 'reset'}])
             self.assertEqual(route['softsim_startup_trace'], [])

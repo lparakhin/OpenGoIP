@@ -131,7 +131,13 @@ For up to five more minutes, the relay checks whether the modem needs a restart.
 
 In **Device connections**, filter by gateway and **Remote SIM**. If the relay uses the delayed path, the first wait event marks the start of the 45-second delay. Check `gst_recovery_activity` for the command that cancelled the wait or `gst_recovery_disconnected` for a connection that ended during the wait. Subsequent events show changes in the reason for the delay. A wait event does not send a command. After a SIM Bank inventory update (A93), the relay checks the card identifiers on the current slot connection before recovery can continue. It can do this even if the bank has not sent A10.
 
-The relay records the attempt in PostgreSQL before it sends C40 to that line. It permits at most one attempt for the binding generation, even if the gateway reconnects again. Look for `modem_restart_for_recovery` in **Device connections**. This event confirms dispatch only. Check for A50 and a subsequent card exchange. See the [GST comparison](stage_reports/15_RESULT_EN.md#gst-remote-sim-and-radio-controls).
+The relay reserves each automatic C40 in PostgreSQL before transmission. It can send one automatic C40 per module connection. A later connection for the same assignment can qualify again. After the first attempt, all these conditions apply.
+
+- The gateway must open a new module connection. A bank reconnect or another A3 on the same connection cannot start a second attempt.
+- The relay always waits at least 45 seconds. The SMS report must come from the current session period, at least five minutes after the last automatic C40 reservation. It must show at least 45 seconds without network registration.
+- Two consecutive reservations without a card response stop automatic restarts. A card response on the current route clears this count. A50, ATR and A200 alone do not clear it. A new assignment generation has its own count.
+
+Look for `modem_restart_for_recovery` in **Device connections**. This event confirms dispatch only. Check for A50 and a subsequent card exchange. Registration requires a separate GSM report. See the [GST comparison](stage_reports/15_RESULT_EN.md#gst-remote-sim-and-radio-controls).
 
 The first dispatch of a new assignment and a manual **Restart** retain their modem restart procedures. See the [Scheduler 1.21 comparison](stage_reports/15_RESULT_EN.md#restore-the-physical-sim-path-and-check-packet-service).
 
