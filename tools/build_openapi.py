@@ -60,6 +60,8 @@ if __name__ == '__main__':
             for option in choices):
         parser.exit(1, 'Document infogsmall and keep the diagnostic command and credentials server-side.\n')
     slot = document['components']['schemas']['SIMBankSlotState']['properties']
+    if slot.get('saved_iccid', {}).get('pattern') != '^[0-9]{18,22}$' or 'null' not in slot['iccid']['type']:
+        parser.exit(1, 'Keep the saved slot ICCID separate from the current nullable observation.\n')
     if not {'slot_atr', 'slot_atr_at', 'slot_atr_source', 'identity_read', 'identity_note', 'identity_read_at'} <= slot.keys():
         parser.exit(1, 'Document the answer to reset for the current SIM Bank slot.\n')
     trace = paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['application/json']['schema']['properties']

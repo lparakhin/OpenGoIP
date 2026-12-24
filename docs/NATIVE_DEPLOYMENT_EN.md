@@ -411,7 +411,9 @@ After insertion, initialization or replacement, OpenGoIP records a valid ICCID r
 
 Select **Open** to see the last valid answer to reset (ATR), the source and the time. The ATR can arrive before the identifiers. It cannot identify a card. **Card identification** shows the result of a direct read. If access to EF_IMSI is restricted, the portal can show the ICCID and the status word from the card. The worker does not submit a PIN. Check the card and the connection before you use **Restart** after an interruption.
 
-Read **Card identification** in the slot list. A missing identifier stays blank. **Last USIM read** gives the time of a direct EF_IMSI read. This read takes priority over an older bank report for the same slot and ICCID. It must identify one card in the group. If the bank repeats the same identifiers on the same connection, the direct read keeps priority. A change to either identifier, the card state or the connection clears this exception. The [VoWiFi worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) retains the original assignment for ownership checks.
+On an occupied slot, the **ICCID** column and the slot dialog can show the last saved number. The live slot and the inventory card must have the same IMSI. The server checks that it previously received both identifiers for this card. If the match is ambiguous, the field stays blank. A fresh ICCID takes priority. The saved number cannot confirm a binding or authorize a command.
+
+**Last USIM read** gives the time of a direct EF_IMSI read. This read takes priority over an older bank report for the same slot and ICCID. It must identify one card in the group. If the bank repeats the same identifiers on the same connection, the direct read keeps priority. A change to either identifier, the card state or the connection clears this exception. The [VoWiFi worker](VOWIFI_EN.md#check-the-sim-identity-before-dns) retains the original assignment for ownership checks.
 
 With schema 85, an interrupted automatic read can start one new identification cycle after a new TCP connection. The listener waits 30 seconds for the bank reports. It skips assigned slots and slots that have both identifiers. It checks free slots in sequence. Allow extra time if several slots reconnect together.
 
@@ -423,7 +425,7 @@ On Remote SIM, the bank sends A76 for IMSI and A77 for ICCID. The bank can send 
 
 On **GoIP lines**, check both badges in **Remote SIM** for a physical assignment. **GoIP · Online** means the gateway has a connection to the server. **Slot · Offline** means the server cannot send card requests to the slot. If several slots go offline together, check the SIM Bank in **Device VPN** and look for new slot registrations in **Device connections**. A modem restart cannot restore a missing bank connection.
 
-Open the slot to check the current ATR and identifiers. **IMSI only · In use** means that the assigned slot has reported the IMSI but has no verified ICCID. The automatic reader skips this slot to protect the active session. The server can obtain a missing ICCID from [the gateway's file read](REMOTE_SIM_REGISTRATION_EN.md#read-an-iccid-on-an-assigned-slot). The server leaves the field empty if it cannot verify the result.
+Open the slot to check the current ATR and identifiers. **IMSI only · In use** means that the slot has an IMSI and no current or matching saved ICCID. The automatic reader skips this slot to protect the active session. The server can obtain a missing ICCID from [the gateway's file read](REMOTE_SIM_REGISTRATION_EN.md#read-an-iccid-on-an-assigned-slot). If verification fails, the current ICCID remains unknown.
 
 Run `bash deploy/install-native.sh` during the normal upgrade. Keep `--local-cert` if you use the local certificate. Migration 073 checks the latest stored bank reports once. It requires no card reset. After an upgrade, wait for the bank to reconnect. The listener checks free slots for missing reports automatically.
 

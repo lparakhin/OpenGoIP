@@ -2037,6 +2037,8 @@ try {
       observation_source:'remote_sim',identity_read:'interrupted',identity_read_at:'2026-03-19T10:01:00Z',
       identity_note:'The previous card read was interrupted. Check the slot before a restart.',
       slot_atr:'3B0101',slot_atr_source:'goip_reset',slot_atr_at:'2026-03-19T10:02:15Z'});
+    Object.assign(json.items[1],{iccid:null,saved_iccid:'8901000000000000852',imsi:'001010000000852',
+      presence:'present',power:'on',remote_sim_status:'online',slot_in_use:true,assignment_available:false});
     await route.fulfill({response,json});
   },{times:1});
   await page.getByRole('link',{name:/Open slots in the inventory/}).click();
@@ -2049,6 +2051,9 @@ try {
   assert.equal(await page.getByRole('button',{name:'Read SIM cards',exact:true}).count(),0);
   const savedSlot=page.getByRole('row').filter({hasText:'001010000000801'});
   await savedSlot.getByText('Read interrupted',{exact:true}).waitFor();
+  const occupiedSlot=page.getByRole('row').filter({hasText:'001010000000852'});
+  await occupiedSlot.getByText('8901000000000000852',{exact:true}).waitFor();
+  await occupiedSlot.getByText('In use',{exact:true}).waitFor();
   assert.equal(await page.locator('#records-table [data-op="restart-slot"]').count(),
     await page.locator('#records-table tbody tr').count());
   const slotRestart=savedSlot.getByRole('button',{name:'Restart',exact:true});
@@ -2069,6 +2074,14 @@ try {
   assert.doesNotMatch(await page.locator('#modal').innerText(),/slot_atr/);
   await capture('slot-incomplete');
   await page.route('**/api/v1/slots/'+restartSlotId,async route=>{
+    const response=await route.fetch(),json=await response.json();
+    Object.assign(json,{iccid:null,saved_iccid:'8901000000000000801',imsi:'001010000000801',
+      presence:'present',power:'on',remote_sim_status:'online',slot_in_use:true,assignment_available:false});
+    await route.fulfill({response,json});
+  },{times:1});
+  await page.locator('#modal').getByText('8901000000000000801',{exact:true}).waitFor({timeout:20000});
+  assert.doesNotMatch(await page.locator('#modal').innerText(),/saved_iccid/);
+  await page.route('**/api/v1/slots/'+restartSlotId,async route=>{
     assert.equal(route.request().method(),'GET');
     const response=await route.fetch(),json=await response.json();
     Object.assign(json,{iccid:'8901000000000000803',imsi:'001010000000801',slot_atr:'3B0102',slot_atr_source:'slot_read',slot_atr_at:'2026-03-19T10:02:24Z',
@@ -2078,6 +2091,8 @@ try {
     await route.fulfill({response,json});
   },{times:1});
   await page.locator('#modal').getByText('3B 01 02',{exact:true}).waitFor({timeout:20000});
+  await page.locator('#modal').getByText('8901000000000000803',{exact:true}).waitFor();
+  assert.doesNotMatch(await page.locator('#modal').innerText(),/8901000000000000801/);
   await page.locator('#modal').getByText('Card identification',{exact:true}).waitFor();
   await page.locator('#modal').getByText(/No ATR for 35.12 s. TCP acknowledged the request/).waitFor();
   assert.equal(await page.locator('#modal').getByText('3B 01 01',{exact:true}).count(),0);

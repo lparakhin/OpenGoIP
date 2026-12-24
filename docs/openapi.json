@@ -3052,7 +3052,7 @@
     "/api/v1/slots": {
       "get": {
         "summary": "List slots",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. When iccid is null, saved_iccid can supply a display value for the same card on an occupied slot with a matching IMSI. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.",
         "responses": {
           "200": {
             "description": "Success",
@@ -3316,7 +3316,7 @@
     "/api/v1/slots/{id}": {
       "get": {
         "summary": "Get slots",
-        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.",
+        "description": " An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields. For a slot with an inventory card, assignment_available uses the same rule as the SIM list. Operators can see slot_in_use. When iccid is null, saved_iccid can supply a display value for the same card on an occupied slot with a matching IMSI. For the current connection, slot_atr is the latest validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source. Bearer access requires HTTPS, the operation scope, and current group access. For authorized operators, observed_imsis lists distinct IMSIs for the same physical ICCID, newest first. A discrepancy between one bank report and one USIM value alone does not set multi_imsi. A current direct EF_IMSI read takes precedence over older reports and repeats on the same connection. usim_read_at is the direct read time. A current IMS number takes precedence over the stored phone number.",
         "responses": {
           "200": {
             "description": "Success",
@@ -40679,6 +40679,11 @@
               "pattern": "^[0-9]{6,15}$"
             },
             "description": "Most recent observation first."
+          },
+          "saved_iccid": {
+            "type": "string",
+            "pattern": "^[0-9]{18,22}$",
+            "description": "Display only. Last saved ICCID for the same SIM, slot and current IMSI on an occupied slot. The current iccid stays null until the card reports it."
           },
           "saved_identifiers": {
             "type": "array",
