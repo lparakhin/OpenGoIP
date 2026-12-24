@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 109 permits [bounded SIM recovery after a new module connection](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) on supported GST gateways with 4, 8, 16 or 32 lines. See [PPTP control checks](NATIVE_DEPLOYMENT_EN.md#check-a-multiport-gst-gateway) for the distinction between TCP delivery and a reply from the gateway.
+
 The [SIM Bank slot list and dialog](NATIVE_DEPLOYMENT_EN.md#check-the-current-sim-bank-inventory) can display the last saved ICCID for an occupied slot after a matching IMSI report. The API keeps the current report separate. See the [Scheduler comparison and field limits](stage_reports/15_RESULT_EN.md#scheduler-121-and-smbt32).
 
 The [GoIP route indicators](NOC_SUMMARY_EN.md#read-the-indicators-on-a-goip-route) show current or previous roaming, GPRS attachment and an active PDP context. The dashboard uses existing reports. See the [Stage 12 checks](stage_reports/12_RESULT_EN.md#roaming-and-packet-data-on-sim-routes) for the limits of the field evidence.

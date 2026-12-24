@@ -1,5 +1,9 @@
 # Development progress
 
+## Repeated GST reconnections and PPTP control replies
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. [Schema 109](../goipcontrol/migrations/109_gst_recovery.sql) retains the previous C40 reservation and counts attempts without card data. The [relay](../goipcontrol/native_sim_relay.py) can recover the same assignment on a later module connection after a five-minute interval. The [PPTP listener](../goipcontrol/pptp_server.py) uses the GoIP framing and call speed limit and checks the authenticated GST control connection after the first Echo. See the [test results and remaining field checks](stage_reports/15_RESULT_EN.md#repeated-gst-reconnections-and-pptp-control-replies).
+
 ## GST startup with a stalled SIM assignment
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03, SEC-04 and UI-02. The [relay](../goipcontrol/native_sim_relay.py) checks the previous route and GSM report before the A3 echo. An early A0 can no longer cancel recovery on a stalled bank route. The [PPTP listener](../goipcontrol/pptp_server.py) uses TCP keepalive for multiport GST and lets the client initiate its normal echo exchange. [GSM logs](../goipcontrol/system_logs.py) retain modem and tunnel faults during packet tracing. All 55 Remote SIM tests passed. The [stage report](stage_reports/15_RESULT_EN.md#gst-startup-with-a-stalled-sim-assignment) lists the Scheduler comparison, tests and remaining hardware checks.

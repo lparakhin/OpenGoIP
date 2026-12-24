@@ -221,6 +221,53 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
             # A silent peer still receives the normal PPTP watchdog request.
             self.assertEqual((await self.read_message(reader))[0], 5)
 
+    async def test_goip_control_negotiates_the_gst_framing_and_call_speed(self):
+        # GST1610 70-15 requests framing 2 and a range from 2,400 to 10,000,000.
+        call = message(7, struct.pack('!HHIIIIHHHH64s64s', 123, 0, 2400, 10_000_000, 1, 2, 3, 0, 0, 0, b'', b''))
+        for start, framing, speed in ((GOIP_START, 2, 10_000_000), (START, 1, 100_000_000)):
+            reader, writer = await self.connect()
+            writer.write(start + call)
+            kind, body = await self.read_message(reader)
+            self.assertEqual((kind, struct.unpack_from('!I', body, 4)[0]), (2, framing))
+            kind, body = await self.read_message(reader)
+            self.assertEqual((kind, struct.unpack_from('!I', body, 8)[0]), (8, speed))
+
+    async def test_gst_checks_the_control_reader_once_without_replacing_the_watchdog(self):
+        with (patch.object(pptp_server, 'GST_ECHO_CHECK_DELAY', 0.04),
+              patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.35),
+              patch.object(pptp_server, 'ECHO_TIMEOUT', 0.15),
+              patch.object(self.daemon.accounts, 'gst_multiport', return_value=True),
+              patch.object(pptp_server.secrets, 'randbits', return_value=12345)):
+            for respond in (True, False):
+                reader, writer = await self.connect()
+                await self.open_call(reader, writer, GOIP_START)
+                channel = self.channels[-1]
+                channel.device_id = 'gst'
+                channel.account = pptp_ppp.Account(bytes(16), ipaddress.IPv4Address('10.243.84.13'))
+                channel.on_authenticated()
+                control = channel.send.__self__
+                control.configure_gst_keepalive()
+                # The two client identifiers have a specific byte order on the wire.
+                for n, token in enumerate(('73483366', '51dcb074')):
+                    ident = bytes.fromhex(token)
+                    writer.write(message(5, ident))
+                    self.assertEqual(await self.read_message(reader), (6, ident + bytes((1, 0, 0, 0))))
+                    if n == 0:
+                        kind, check = await self.read_message(reader)
+                        self.assertEqual(kind, 5)
+                        if respond:
+                            writer.write(message(6, check + bytes((1, 0, 0, 0))))
+                self.assertEqual(control.gst_check_result, 'matched' if respond else 'sent')
+                self.assertEqual((control.echo_replied, control.echo_sent, control.echo_matched), (2, 0, 0))
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(reader.read(1), 0.1)
+                kind, challenge = await self.read_message(reader)
+                self.assertEqual((kind, control.echo_sent), (5, 1))
+                self.assertNotEqual(check, challenge)
+                writer.write(message(6, check + bytes((1, 0, 0, 0))))
+                self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+                self.assertEqual(control.control_end, 'echo_timeout')
+
     async def test_goip_without_inventory_does_not_get_early_probe(self):
         with patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.15):
             reader, writer = await self.connect()

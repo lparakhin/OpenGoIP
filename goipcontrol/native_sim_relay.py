@@ -34,6 +34,8 @@ ASSIGNMENT_RECONNECT = 'sim_assignment_reconnect'
 TCP_ESTABLISHED = b'\x01'
 GST_RESET_WAIT_SECONDS = 45
 GST_RECOVERY_WINDOW = 300
+GST_RECOVERY_COOLDOWN = 300
+GST_MAX_UNANSWERED_RESETS = 2
 BANK_TCP_IDLE_SECONDS = 35
 UDP_IDLE_SECONDS = 61
 BANK_RESPONSE_SILENCE_SECONDS = 35
@@ -629,7 +631,7 @@ class NativeRelay:
             if not self.valid_pair(pair, route):
                 return False
             previous = db.execute(
-                'SELECT r.job_id,r.apdu_trace,r.line_session,r.gst_recovery_at,'
+                'SELECT r.job_id,r.apdu_trace,r.line_session,r.gst_recovery_at,r.gst_recovery_misses,'
                 "CASE WHEN r.closed_at>clock_timestamp()-interval '60 seconds' "
                 "AND r.closed_at>=r.observed_at+?*interval '1 second' "
                 "AND ((r.reset_at IS NULL AND r.card_started_at IS NULL AND r.atr_at IS NULL AND r.card_at IS NULL) "
@@ -664,11 +666,15 @@ class NativeRelay:
             # it before A3. Replacing just the bank preserves a pending wait
             # without creating a new one or extending its deadline.
             if (not route.line.module_activity_seen and previous['line_session'] != route.line.connection_id
-                    and previous['gst_recovery_at'] is None and pair['capacity'] in (4, 8, 16, 32)
+                    and previous['gst_recovery_misses'] < GST_MAX_UNANSWERED_RESETS
+                    and pair['capacity'] in (4, 8, 16, 32)
                     and pair['firmware'] in GST_FIRMWARE and pair['data_format'] == 'long'):
                 route.line.gst_candidate = (route.binding_id, route.generation)
                 route.line.gst_due = None
-                route.line.gst_stalled_since = previous['stalled_since']
+                # Only the first recovery may run before the A3 echo. Always
+                # give a returning modem time to start a new exchange itself.
+                route.line.gst_stalled_since = (previous['stalled_since']
+                                                if previous['gst_recovery_at'] is None else None)
             return True
 
     def start(self, lease, route):
@@ -695,6 +701,8 @@ class NativeRelay:
                 'reset_at=NULL,atr_at=NULL,card_at=NULL,card_started_at=NULL,card_timing=NULL,'
                 'gst_recovery_at=CASE WHEN native_sim_routes.generation=EXCLUDED.generation '
                 'THEN native_sim_routes.gst_recovery_at END,'
+                'gst_recovery_misses=CASE WHEN native_sim_routes.generation=EXCLUDED.generation '
+                'THEN native_sim_routes.gst_recovery_misses ELSE 0 END,'
                 'card_timeout=CASE WHEN native_sim_routes.generation=EXCLUDED.generation '
                 'AND native_sim_routes.slot_id=EXCLUDED.slot_id THEN native_sim_routes.card_timeout END,'
                 "apdu_trace=CASE WHEN native_sim_routes.generation=EXCLUDED.generation AND EXCLUDED.bank_session IS NOT NULL "
@@ -1576,7 +1584,7 @@ class NativeRelay:
         return True
 
     def reserve_gst_reset(self, route, *, startup=False):
-        """Fence the one-shot recovery in PostgreSQL before writing to the socket."""
+        """Reserve at most one recovery per new module session before dispatch."""
         from . import device_restart, gateway_sim, gst_modems
 
         line = route.line
@@ -1599,7 +1607,10 @@ class NativeRelay:
                     "AND (r.slot_id IS NOT NULL OR (g.imsi=NULLIF(s.imsi,'') AND g.iccid=NULLIF(s.iccid,''))) "
                 )
             state = db.execute(
-                "SELECT l.id,r.gst_recovery_at,g.registration,g.packet_attached FROM native_sim_routes r "
+                "SELECT l.id,r.gst_recovery_at,r.gst_recovery_misses,g.registration,g.packet_attached,"
+                f"g.observed_at>=r.gst_recovery_at+interval '{GST_RECOVERY_COOLDOWN} seconds' "
+                f"AND g.registration_since<=g.observed_at-interval '{GST_RESET_WAIT_SECONDS} seconds' AS retry_ready "
+                "FROM native_sim_routes r "
                 "JOIN bindings b ON b.id=r.binding_id AND b.generation=r.generation "
                 "JOIN sims s ON s.id=b.sim_id "
                 "JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id "
@@ -1622,16 +1633,26 @@ class NativeRelay:
             ).fetchone()
             if not state:
                 return 'wait'
-            if (state['gst_recovery_at'] or state['registration'] != 'not_registered' or state['packet_attached']
+            if (state['gst_recovery_misses'] >= GST_MAX_UNANSWERED_RESETS
+                    or state['registration'] != 'not_registered' or state['packet_attached']
                     or db.execute(
                         "SELECT 1 FROM line_restarts r JOIN jobs j ON j.id=r.job_id "
                         "WHERE j.target_id IN (?,?) AND r.requested_at>clock_timestamp()-interval '2 minutes'",
                         (line.device_id, state['id']),
                     ).fetchone()):
                 return 'stop'
+            last = state['gst_recovery_at']
+            if last is not None:
+                # Both times come from PostgreSQL. Replacing the bank alone
+                # cannot grant a second attempt on the same module session.
+                if startup or line.registered_at is None or line.registered_at <= last:
+                    return 'stop'
+                if not state['retry_ready']:
+                    return 'wait'
             if device_restart.lines_busy(db, state['id']):
                 return 'busy'
-            db.execute("UPDATE native_sim_routes SET gst_recovery_at=clock_timestamp() WHERE binding_id=?",
+            db.execute("UPDATE native_sim_routes SET gst_recovery_at=clock_timestamp(),"
+                       "gst_recovery_misses=gst_recovery_misses+1 WHERE binding_id=?",
                        (route.binding_id,))
             return 'send'
 
@@ -1839,7 +1860,7 @@ class NativeRelay:
     def write_physical_card_report(self, db, route, report):
         peer, size, at = report
         current = db.execute(
-            'UPDATE native_sim_routes SET card_at=?,observed_at=clock_timestamp() '
+            'UPDATE native_sim_routes SET card_at=?,observed_at=clock_timestamp(),gst_recovery_misses=0 '
             'WHERE binding_id=? AND generation=? AND line_session=? AND bank_session=? '
             'AND closed_at IS NULL AND card_at IS NULL AND reset_at<=? RETURNING attempt_id',
             (at, route.binding_id, route.generation, route.line.connection_id, route.bank.connection_id, at),
@@ -1866,7 +1887,7 @@ class NativeRelay:
     def checkpoint(self, route, session, peer, frame, stage, reason):
         with self.connect(self.settings) as db, db.write_transaction():
             update = {'reset': 'reset_at=clock_timestamp(),atr_at=NULL,card_at=NULL,terminal_profile=NULL,toolkit=NULL',
-                      'card': 'card_at=clock_timestamp()'}[stage]
+                      'card': 'card_at=clock_timestamp(),gst_recovery_misses=0'}[stage]
             current = db.execute(f'UPDATE native_sim_routes SET {update},observed_at=clock_timestamp() '
                                  'WHERE binding_id=? AND generation=? AND line_session=? AND closed_at IS NULL '
                                  'RETURNING attempt_id', (route.binding_id, route.generation, route.line.connection_id)).fetchone()

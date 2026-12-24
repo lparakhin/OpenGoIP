@@ -36,6 +36,7 @@ ECHO_TIMEOUT = 30
 GOIP_START_PREFIX = pack('!HHIIHH6s', pptp.VERSION, 0, 2, 1, 5, 0, b'local\0')
 GOIP_PROBE_INTERVAL = 65
 GST_KEEPIDLE = 25
+GST_ECHO_CHECK_DELAY = 5
 REORDER_TIMEOUT = 0.20
 ACK_TIMEOUT = 1.0
 
@@ -294,10 +295,13 @@ class ControlConnection:
         self.channel = None
         self.channel_watch = None
         self.pending_timer = None
-        self.echo_sent = self.echo_matched = self.echo_received = 0
+        self.echo_sent = self.echo_matched = self.echo_received = self.echo_replied = 0
         self.control_end = 'control_closed'
         self.gst_keepalive = False
         self.keepalive_check = None
+        self.gst_check_timer = None
+        self.gst_check_id = None
+        self.gst_check_result = 'off'
 
     @property
     def authenticated(self):
@@ -343,9 +347,12 @@ class ControlConnection:
             if kind != pptp.Control.START_REQUEST:
                 return
             version = unpack_from('!H', data)[0]
-            await self.reply(pptp.Control.START_REPLY, pptp.start_reply(version))
+            goip = data.startswith(GOIP_START_PREFIX)
+            # This Start request offers only framing bit 2. The corresponding
+            # Outgoing Call requests the same framing on GST1610.
+            await self.reply(pptp.Control.START_REPLY, pptp.start_reply(version, framing=2 if goip else 1))
             if version == pptp.VERSION:
-                await self.run_established(data.startswith(GOIP_START_PREFIX))
+                await self.run_established(goip)
         except asyncio.IncompleteReadError:
             if not self.writer.is_closing():
                 self.control_end = 'peer_eof'
@@ -354,10 +361,11 @@ class ControlConnection:
         finally:
             if self.authenticated:
                 LOG.info('PPTP control ended peer=%s reason=%s age=%.1fs echo_sent=%d echo_matched=%d '
-                         'echo_received=%d tunnel=%s gst_keepalive=%s',
+                         'echo_received=%d tunnel=%s gst_keepalive=%s echo_replied=%d gst_check=%s',
                          self.peer, self.control_end, asyncio.get_running_loop().time() - self.accepted_at,
                          self.echo_sent, self.echo_matched, self.echo_received,
-                         getattr(self.channel.account, 'address', None), self.gst_keepalive)
+                         getattr(self.channel.account, 'address', None), self.gst_keepalive,
+                         self.echo_replied, self.gst_check_result)
             self.cancel_pending_timer()
             self.writer.close()
             await self.close_call()
@@ -380,6 +388,21 @@ class ControlConnection:
         except (AttributeError, OSError):
             LOG.warning('PPTP TCP keepalive unavailable. The control timeout still applies.')
 
+    def check_gst_control(self):
+        # A TCP ACK does not show whether pptpcd still reads control messages.
+        # One independent Echo after the first reply tests that direction.
+        # Do not shorten the idle deadline or close a call on a missing response.
+        self.gst_check_timer = None
+        if not self.authenticated or not self.gst_keepalive or self.writer.is_closing():
+            return
+        self.gst_check_id = secrets.randbits(32)
+        try:
+            self.writer.write(pptp.control_message(pptp.Control.ECHO_REQUEST, pack('!I', self.gst_check_id)))
+            self.gst_check_result = 'sent'
+        except OSError:
+            self.gst_check_id = None
+            self.gst_check_result = 'write_error'
+
     async def run_established(self, goip):
         idle_timeout = GOIP_PROBE_INTERVAL if goip else IDLE_TIMEOUT
         echo = None
@@ -393,6 +416,9 @@ class ControlConnection:
                     self.control_end = 'echo_timeout' if echo is not None else 'call_timeout'
                     return
                 echo = secrets.randbits(32)
+                if echo == self.gst_check_id:
+                    echo ^= 1
+                self.gst_check_id = None
                 await self.reply(pptp.Control.ECHO_REQUEST, pack('!I', echo))
                 self.echo_sent += 1
                 deadline = loop.time() + ECHO_TIMEOUT
@@ -402,15 +428,25 @@ class ControlConnection:
                 await self.reply(pptp.Control.STOP_REPLY, pack('!BBH', 1, 0, 0))
                 return
             if kind == pptp.Control.OUTGOING_CALL:
-                await self.open_call(data)
+                await self.open_call(data, goip=goip)
                 if goip and self.keepalive_check is None and self.call_id is not None:
                     # Allow time for the account sync and PPP authentication.
                     self.keepalive_check = loop.call_later(PENDING_TIMEOUT, self.configure_gst_keepalive)
             elif kind == pptp.Control.ECHO_REQUEST:
                 self.echo_received += 1
                 await self.reply(pptp.Control.ECHO_REPLY, data + pack('!BBH', 1, 0, 0))
+                self.echo_replied += 1
+                if self.gst_keepalive and self.gst_check_result == 'off' and echo is None:
+                    self.gst_check_result = 'scheduled'
+                    self.gst_check_timer = loop.call_later(GST_ECHO_CHECK_DELAY, self.check_gst_control)
             elif kind == pptp.Control.ECHO_REPLY:
                 ident, result, _, _ = unpack('!IBBH', data)
+                if self.gst_check_result == 'sent' and ident == self.gst_check_id and echo is None:
+                    self.gst_check_result = 'matched' if result == 1 else 'rejected'
+                    if self.authenticated:
+                        LOG.info('PPTP GST control check tunnel=%s gst_check=%s',
+                                 self.channel.account.address, self.gst_check_result)
+                    continue
                 if ident == echo and result == 1:
                     self.echo_matched += 1
                     echo = None
@@ -431,8 +467,8 @@ class ControlConnection:
             elif loop.time() >= deadline:
                 return
 
-    async def open_call(self, data):
-        peer_id, _, _, _, _, _, window, _, dial_length, _ = unpack_from('!HHIIIIHHHH', data)
+    async def open_call(self, data, *, goip):
+        peer_id, _, minimum, maximum, _, _, window, _, dial_length, _ = unpack_from('!HHIIIIHHHH', data)
         if not peer_id or dial_length > 64:
             raise pptp.ProtocolError('Invalid PPTP call parameters')
         if self.call_id is not None:
@@ -449,7 +485,8 @@ class ControlConnection:
         self.call_id, self.peer_id, self.channel = call_id, peer_id, channel
         self.call = GreCall(peer_id, window, lambda packet: self.server.send_gre(self.peer, packet), channel.deliver)
         self.server.calls[self.peer, call_id] = self.call
-        await self.reply(pptp.Control.OUTGOING_REPLY, pptp.call_reply(call_id, peer_id))
+        limit = maximum if goip and 0 < maximum and minimum <= maximum else None
+        await self.reply(pptp.Control.OUTGOING_REPLY, pptp.call_reply(call_id, peer_id, speed_limit=limit))
         channel.start()
         self.channel_watch = asyncio.create_task(self.watch_channel(channel, call_id))
 
@@ -473,6 +510,11 @@ class ControlConnection:
         if self.keepalive_check is not None:
             self.keepalive_check.cancel()
             self.keepalive_check = None
+        if self.gst_check_timer is not None:
+            self.gst_check_timer.cancel()
+            self.gst_check_timer = None
+        self.gst_check_id = None
+        self.gst_check_result = 'off'
         if self.gst_keepalive:
             conn = self.writer.get_extra_info('socket')
             if conn is not None and not self.writer.is_closing():

@@ -528,7 +528,7 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_softsim_restarts_after_a_read_only_startup_and_fences_writes(self):
         self.exercise_native_softsim('tcp', 1, bench=True, startup_recovery=True)
 
-    def test_gst_softsim_reconnect_needs_a_matching_card_and_allows_only_one_restart(self):
+    def test_gst_softsim_reconnect_checks_card_and_waits_for_a_new_stall(self):
         self.exercise_native_softsim('tcp_rc4', 1, gst=True)
 
     def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False, automatic=False,
@@ -870,10 +870,13 @@ class RemoteSimRegistrationTests(PostgresCase):
                             # Simulate the same verified SoftSIM after consecutive tunnel drops.
                             for seq, serial, restart in ((15, '89010000000000000002', False),
                                                          (16, '89010000000000000001', True),
-                                                         (17, '89010000000000000001', False)):
-                                gateway_report(seq, imsi, 'LOGOUT', reported_iccid='89010000000000000001')
+                                                         (17, '89010000000000000001', False),
+                                                         (18, '89010000000000000001', False)):
+                                # SMS report numbers continue across Remote SIM reconnects.
+                                sms_seq = seq * 10
+                                gateway_report(sms_seq, imsi, 'LOGOUT', reported_iccid='89010000000000000001')
                                 self.assertEqual(admin.get('/api/v1/jobs/' + job_id).json()['status'], 'succeeded')
-                                gateway_report(seq + 100, imsi, 'LOGOUT', reported_iccid=serial)
+                                gateway_report(sms_seq + 1, imsi, 'LOGOUT', reported_iccid=serial)
                                 writer.close()
                                 await writer.wait_closed()
                                 async with asyncio.timeout(3):
@@ -889,8 +892,25 @@ class RemoteSimRegistrationTests(PostgresCase):
                                 if restart:
                                     self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
                                 self.assertEqual(request, await receive(32))
+                                if seq >= 17:
+                                    relay = listener.relay
+                                    restored = relay.routes[relay.sessions[wire.MODULE, ID].connection_id]
+                                    self.assertIsNotNone(restored.gst_recover_after)
+                                    gateway_report(sms_seq + 2, imsi, 'LOGOUT', reported_iccid=serial)
+                                    self.assertEqual(relay.reserve_gst_reset(restored), 'wait')
+                                    if seq == 18:
+                                        with Connection(self.settings) as db, db.write_transaction():
+                                            db.execute("UPDATE native_sim_routes SET gst_recovery_at=now()-interval '6 minutes' "
+                                                       "WHERE binding_id=?", (binding['id'],))
+                                            db.execute("UPDATE gateway_sim_observations SET registration_since=observed_at-interval '2 minutes'")
+                                        async with relay.lock:
+                                            restored.line.gst_due = monotonic()
+                                            self.assertTrue(await relay.recover_gst(restored))
+                                        self.assertEqual(wire.ControlFrame.decode(await receive()), wire.ControlFrame(ID, 40))
                                 await send(50, ID)
                                 await data(SOFTSIM_ATR)
+                                if seq >= 17:
+                                    self.assertIsNone(restored.gst_recover_after)
                                 await send(0, 30, bytes.fromhex('a0a40000022fe2'))
                                 await data(bytes.fromhex('a49f0f'))
                                 await send(0, 31, bytes.fromhex('a0b000000a'))
@@ -2885,9 +2905,63 @@ class RemoteSimRegistrationTests(PostgresCase):
                         self.assertIsNone(current.gst_recover_after)
                         await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 21)
                         await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
+                        await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 25, b'\x3b\x00', destination=ID)
+                        await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 26,
+                                       bytes.fromhex('a0a40000023f00'), destination=bank_id)
+                        await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 26, b'\x9f\x17', destination=ID)
+                        await relay.flush_card_diagnostics([current])
                         with Connection(self.settings) as db:
-                            self.assertIsNotNone(db.execute('SELECT gst_recovery_at FROM native_sim_routes '
-                                                           'WHERE binding_id=?', (assignment['id'],)).fetchone()['gst_recovery_at'])
+                            saved = db.execute("SELECT gst_recovery_at,gst_recovery_misses,card_at FROM native_sim_routes "
+                                               "WHERE binding_id=?", (assignment['id'],)).fetchone()
+                            self.assertGreaterEqual(saved['card_at'], saved['gst_recovery_at'])
+                            self.assertEqual(saved['gst_recovery_misses'], 0)
+
+                        # The same assignment loses its module connection again.
+                        # The bank stays connected. No card activity follows the next two C40s.
+                        for attempt in (1, 2, 3):
+                            module_writer.close()
+                            await module_writer.wait_closed()
+                            async with asyncio.timeout(3):
+                                while current.line.connection_id in relay.routes:
+                                    await asyncio.sleep(0.02)
+                            module_reader, module_writer = await asyncio.open_connection(*address, local_addr=(peer[0], 0))
+                            await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 19)
+                            current = relay.physical_route(relay.sessions[wire.MODULE, ID])
+                            if attempt == 3:
+                                self.assertIsNone(current.gst_recover_after)
+                                self.assertFalse(await relay.recover_gst(current))
+                                break
+                            self.assertIsNotNone(current.gst_recover_after)
+                            if attempt == 2:
+                                # A duplicate SMS sequence leaves the previous connection's
+                                # report in place even after the cooldown. Wait for fresh data.
+                                with Connection(self.settings) as db, db.write_transaction():
+                                    db.execute("UPDATE native_sim_routes SET gst_recovery_at=now()-interval '6 minutes' "
+                                               "WHERE binding_id=?", (assignment['id'],))
+                                    gateway_sim.record(db, credential, SimpleNamespace(
+                                        metadata={'imsi': imsi, 'gsm_status': 'LOGOUT'}, sequence=31,
+                                    ), peer)
+                                self.assertEqual(relay.reserve_gst_reset(current), 'wait')
+                            with Connection(self.settings) as db, db.write_transaction():
+                                gateway_sim.record(db, credential, SimpleNamespace(
+                                    metadata={'imsi': imsi, 'gsm_status': 'LOGOUT'}, sequence=30 + attempt,
+                                ), peer)
+                                if attempt == 2:
+                                    db.execute("UPDATE gateway_sim_observations SET registration_since=observed_at")
+                            self.assertEqual(relay.reserve_gst_reset(current), 'wait')
+                            with Connection(self.settings) as db, db.write_transaction():
+                                db.execute("UPDATE native_sim_routes SET gst_recovery_at=now()-interval '6 minutes' "
+                                           "WHERE binding_id=?", (assignment['id'],))
+                                db.execute("UPDATE gateway_sim_observations SET registration_since=observed_at-interval '2 minutes'")
+                            async with relay.lock:
+                                current.line.gst_due = monotonic()
+                                self.assertTrue(await relay.recover_gst(current))
+                            self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                            self.assertEqual(relay.reserve_gst_reset(current), 'stop')
+                            self.assertFalse(await relay.recover_gst(current))
+                            await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 20)
+                            self.assertIsNone(current.gst_recover_after)
+                        await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)
                         return
                     with Connection(self.settings) as db, db.write_transaction():
                         gateway_sim.record(db, credential, SimpleNamespace(

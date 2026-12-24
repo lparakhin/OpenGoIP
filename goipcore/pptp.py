@@ -66,14 +66,17 @@ def control_message(command, body):
     return CONTROL_HEADER.pack(CONTROL_HEADER.size + len(body), 1, CONTROL_COOKIE, command, 0) + body
 
 
-def start_reply(version):
+def start_reply(version, *, framing=1):
     if version != VERSION:
         return pack('!HBBIIHH64s64s', VERSION, 5, 0, 0, 0, 0, 1, b'OpenGoIP', b'OpenGoIP')
-    return pack('!HBBIIHH64s64s', VERSION, 1, 0, 1, 3, 1, 1, b'OpenGoIP', b'OpenGoIP')
+    return pack('!HBBIIHH64s64s', VERSION, 1, 0, framing, 3, 1, 1, b'OpenGoIP', b'OpenGoIP')
 
 
-def call_reply(local_id, peer_id, result=1):
-    return pack('!HHBBHIHHI', local_id, peer_id, result, 0, 0, 100000000, RECEIVE_WINDOW, 0, 0)
+def call_reply(local_id, peer_id, result=1, *, speed_limit=None):
+    speed = 100_000_000
+    if speed_limit is not None:
+        speed = min(speed, speed_limit)
+    return pack('!HHBBHIHHI', local_id, peer_id, result, 0, 0, speed, RECEIVE_WINDOW, 0, 0)
 
 
 @dataclass(frozen=True, slots=True)
