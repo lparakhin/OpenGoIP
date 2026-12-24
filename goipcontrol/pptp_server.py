@@ -31,11 +31,11 @@ CALL_TIMEOUT = 10
 CONTROL_TIMEOUT = 10
 IDLE_TIMEOUT = 60
 ECHO_TIMEOUT = 30
-# These clients share the same SCCRQ and probe every 60 seconds. Let
-# the client go first, except for authenticated multiport GST gateways.
+# GoIP and SIM Bank initiate a control exchange every 60 seconds.
+# Keep the GST TCP mapping alive without starting a second PPTP timer.
 GOIP_START_PREFIX = pack('!HHIIHH6s', pptp.VERSION, 0, 2, 1, 5, 0, b'local\0')
 GOIP_PROBE_INTERVAL = 65
-GST_PROBE_INTERVAL = 35
+GST_KEEPIDLE = 25
 REORDER_TIMEOUT = 0.20
 ACK_TIMEOUT = 1.0
 
@@ -296,6 +296,8 @@ class ControlConnection:
         self.pending_timer = None
         self.echo_sent = self.echo_matched = self.echo_received = 0
         self.control_end = 'control_closed'
+        self.gst_keepalive = False
+        self.keepalive_check = None
 
     @property
     def authenticated(self):
@@ -351,18 +353,35 @@ class ControlConnection:
             self.control_end = type(error).__name__
         finally:
             if self.authenticated:
-                LOG.info('PPTP control ended peer=%s reason=%s age=%.1fs echo_sent=%d echo_matched=%d echo_received=%d',
+                LOG.info('PPTP control ended peer=%s reason=%s age=%.1fs echo_sent=%d echo_matched=%d '
+                         'echo_received=%d tunnel=%s gst_keepalive=%s',
                          self.peer, self.control_end, asyncio.get_running_loop().time() - self.accepted_at,
-                         self.echo_sent, self.echo_matched, self.echo_received)
+                         self.echo_sent, self.echo_matched, self.echo_received,
+                         getattr(self.channel.account, 'address', None), self.gst_keepalive)
             self.cancel_pending_timer()
             self.writer.close()
             await self.close_call()
 
+    def configure_gst_keepalive(self):
+        # Many devices can share the same public IP. Match the authenticated
+        # device and its assigned address, never the source IP alone.
+        if not (self.authenticated and self.server.accounts.gst_multiport(
+                self.channel.device_id, self.channel.account.address)):
+            return
+        conn = self.writer.get_extra_info('socket')
+        if conn is None:
+            return
+        try:
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, GST_KEEPIDLE)
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 7)
+            conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+            self.gst_keepalive = True
+        except (AttributeError, OSError):
+            LOG.warning('PPTP TCP keepalive unavailable. The control timeout still applies.')
+
     async def run_established(self, goip):
-        # Inspect the assigned device at the first possible probe, after
-        # authentication. A new call on this stream needs its own decision.
-        idle_timeout = IDLE_TIMEOUT
-        check_device = False
+        idle_timeout = GOIP_PROBE_INTERVAL if goip else IDLE_TIMEOUT
         echo = None
         loop = asyncio.get_running_loop()
         deadline = loop.time() + CALL_TIMEOUT
@@ -373,13 +392,6 @@ class ControlConnection:
                 if self.call_id is None or echo is not None:
                     self.control_end = 'echo_timeout' if echo is not None else 'call_timeout'
                     return
-                if check_device:
-                    check_device = False
-                    if not (self.authenticated and self.server.accounts.gst_multiport(
-                            self.channel.device_id, self.channel.account.address)):
-                        idle_timeout = GOIP_PROBE_INTERVAL
-                        deadline += idle_timeout - GST_PROBE_INTERVAL
-                        continue
                 echo = secrets.randbits(32)
                 await self.reply(pptp.Control.ECHO_REQUEST, pack('!I', echo))
                 self.echo_sent += 1
@@ -391,8 +403,9 @@ class ControlConnection:
                 return
             if kind == pptp.Control.OUTGOING_CALL:
                 await self.open_call(data)
-                check_device = goip
-                idle_timeout = GST_PROBE_INTERVAL if goip else IDLE_TIMEOUT
+                if goip and self.keepalive_check is None and self.call_id is not None:
+                    # Allow time for the account sync and PPP authentication.
+                    self.keepalive_check = loop.call_later(PENDING_TIMEOUT, self.configure_gst_keepalive)
             elif kind == pptp.Control.ECHO_REQUEST:
                 self.echo_received += 1
                 await self.reply(pptp.Control.ECHO_REPLY, data + pack('!BBH', 1, 0, 0))
@@ -457,6 +470,17 @@ class ControlConnection:
     async def close_call(self):
         if self.call_id is None:
             return
+        if self.keepalive_check is not None:
+            self.keepalive_check.cancel()
+            self.keepalive_check = None
+        if self.gst_keepalive:
+            conn = self.writer.get_extra_info('socket')
+            if conn is not None and not self.writer.is_closing():
+                try:
+                    conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 0)
+                except OSError:
+                    pass
+            self.gst_keepalive = False
         self.server.calls.pop((self.peer, self.call_id), None)
         self.call.close()
         self.call_id = None

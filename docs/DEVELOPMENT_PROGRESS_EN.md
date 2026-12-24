@@ -1,5 +1,9 @@
 # Development progress
 
+## GST startup with a stalled SIM assignment
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03, SEC-04 and UI-02. The [relay](../goipcontrol/native_sim_relay.py) checks the previous route and GSM report before the A3 echo. An early A0 can no longer cancel recovery on a stalled bank route. The [PPTP listener](../goipcontrol/pptp_server.py) uses TCP keepalive for multiport GST and lets the client initiate its normal echo exchange. [GSM logs](../goipcontrol/system_logs.py) retain modem and tunnel faults during packet tracing. All 55 Remote SIM tests passed. The [stage report](stage_reports/15_RESULT_EN.md#gst-startup-with-a-stalled-sim-assignment) lists the Scheduler comparison, tests and remaining hardware checks.
+
 ## Saved ICCID on occupied slots
 
 SIM-06, SIM-07, UI-02 and SEC-04. The [slot query](../portal/inventory.py) checks the current IMSI, the card history, the slot and the group. The [slot list and dialog](../portal/app.js) show the number in the existing ICCID field. The [test procedure](stage_reports/15_RESULT_EN.md#saved-iccid-on-occupied-slots) includes replacement, permissions, current reports and the browser display. All 35 selected PostgreSQL tests and the Chromium checks passed.
