@@ -441,10 +441,12 @@ operation('get', radio_path, 'Inspect line registration and radio controls',
           description='Requires an HTTPS administrator session. A current GSM report can be available even when '
                       'the hardware profile does not permit radio commands. Radio jobs and settings require a '
                       'confirmed SIM assignment. This request sends no commands to the modem.')
-operation('post', radio_path, 'Queue a GoIP-1 radio operation or save IPv4 preferences', 'RadioRequest',
-          description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26. '
+operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 preferences', 'RadioRequest',
+          description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26, '
+                      'or a recent GST modem report for the requested port on GoIP-4, 8, 16 or 32. '
+                      'GST supports operator and BCCH operations only. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
-                      'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26. '
+                      'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26 and M35. '
                       'PDP changes require a current snapshot. Configure only inactive or unused contexts. '
                       'The defaults action stores the policy for the current SIM assignment. Context 1 defaults to '
                       'automatic IPv4 activation at home. This can request GPRS attachment once per registration '
@@ -456,6 +458,8 @@ operation('post', radio_path, 'Queue a GoIP-1 radio operation or save IPv4 prefe
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'modem': {'type': ['string', 'null'], 'description': 'Modem family reported for this physical GST port.'},
+    'pdp_supported': {'type': 'boolean', 'description': 'The modem profile permits packet data controls.'},
     'profile_supported': {'type': 'boolean', 'description': 'The current line profile permits radio commands.'},
     'available': {'type': 'boolean', 'description': 'The line can read the modem settings.'},
     'reason': {'type': ['string', 'null']},
@@ -1552,6 +1556,7 @@ uptime_report = request({
     'activity': {'type': 'array', 'maxItems': 8, 'items': request({
         'at': string(format='date-time'), 'ordinal': {'type': 'integer'}, 'count': {'type': 'integer'},
         'kind': {'enum': ['modem_cycle','modem_ack','modem_sim_reset','gateway_sim_reconnected',
+                          'modem_restart_for_binding','modem_restart_for_recovery',
                           'gateway_sim_disconnected','gateway_sim_idle_timeout']},
     })},
     'gsm_read': {'oneOf': [{'type': 'null'}, request({

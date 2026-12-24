@@ -2332,6 +2332,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             await writer.drain()
             writer.write(data[9:])
             await writer.drain()
+            if passive == 'gst' and command == 3 and sequence in (19, 20, 21):
+                self.assertEqual(wire.ControlFrame.decode(await receive(reader)), wire.ControlFrame(ID, 91, 1))
             expected_id = ident if destination is None else destination
             raw = await receive(reader, len(frame), bank_cipher if expected_id == bank_id else cipher)
             self.assertEqual(raw, frame[:4] + expected_id.to_bytes(4, 'little') + frame[8:])
@@ -2676,8 +2678,8 @@ class RemoteSimRegistrationTests(PostgresCase):
                                        'FROM job_attempts WHERE job_id=?', (assignment['job_id'],)).fetchone()
                     self.assertEqual(lease['extended'], not expired)
                     credential = db.execute('SELECT * FROM gateway_credentials WHERE device_id=?', (self.gateway,)).fetchone()
-                    peer = ('127.0.0.2', 1234)
-                    gateway_registration.record(db, credential['generation'], peer)
+                    peer = ('127.0.0.1', 1234)
+                    self.assertTrue(gateway_registration.record(db, credential['generation'], peer))
                     for sequence, report in enumerate(('250010123456789', imsi), 17):
                         gateway_sim.record(db, credential, SimpleNamespace(
                             metadata={'imsi': report, 'gsm_status': 'LOGIN'}, sequence=sequence,
@@ -2692,17 +2694,44 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await asyncio.sleep(0.02)
                 module_reader, module_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.4', 0))
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 19)
-                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                if passive != 'gst':
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
                 # Scheduler 1.21 confirms an existing pair on A3. A1 only
                 # renews the session. Neither can restart a physical modem.
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 20)
-                self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
+                if passive != 'gst':
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
                 await exchange(module_writer, module_reader, ID, wire.MODULE, 1, ID)
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(module_reader.read(1), 0.15)
                 if passive == 'gst':
-                    # A reconnect did not request a card reset. Only a separate administrator
-                    # confirmation can send one C40, even after repeated startup reports.
+                    # A previous LOGIN and a type probe are not evidence of a stalled modem.
+                    relay = connections.relay
+                    restored = relay.physical_route(relay.sessions[wire.MODULE, ID])
+                    self.assertGreater(restored.gst_recover_after, monotonic())
+                    self.assertEqual(relay.reserve_gst_reset(restored), 'wait')
+                    with Connection(self.settings) as db, db.write_transaction():
+                        gateway_sim.record(db, credential, SimpleNamespace(
+                            metadata={'imsi': imsi, 'gsm_status': 'LOGIN'}, sequence=19,
+                        ), peer)
+                    self.assertEqual(relay.reserve_gst_reset(restored), 'stop')
+                    with Connection(self.settings) as db, db.write_transaction():
+                        gateway_sim.record(db, credential, SimpleNamespace(
+                            metadata={'imsi': imsi, 'gsm_status': 'LOGOUT'}, sequence=20,
+                        ), peer)
+                        db.execute("UPDATE remote_sim_credentials SET module_busy=true WHERE role=2")
+                    self.assertEqual(relay.reserve_gst_reset(restored), 'stop')
+                    with Connection(self.settings) as db:
+                        db.execute("UPDATE remote_sim_credentials SET module_busy=false WHERE role=2")
+                    restored.gst_recover_after = monotonic()
+                    restored.peer_since = monotonic()
+                    self.assertFalse(await relay.recover_gst(restored))
+                    restored.peer_since = None
+                    self.assertTrue(await relay.recover_gst(restored))
+                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
+                    self.assertEqual(relay.reserve_gst_reset(restored), 'stop')
+                    self.assertIsNone(restored.gst_recover_after)
+                    # Explicit administrator confirmation still allows a separate manual reset.
                     target = '/api/v1/lines/' + line['id']
                     self.assertTrue(client.get(target).json()['can_reinitialize_sim'])
                     header = {**headers, 'Idempotency-Key': 'one-reset'}
@@ -2718,7 +2747,6 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertIsNone(line_restart.send_remote(relay, entry, packet))
                     self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 40))
                     await exchange(module_writer, module_reader, ID, wire.MODULE, 3, 21)
-                    self.assertEqual(wire.ControlFrame.decode(await receive(module_reader)), wire.ControlFrame(ID, 91, 1))
                     self.assertIsNone(line_restart.next_remote(relay, WRAPPING_KEY))
                     self.assertEqual(client.get('/api/v1/jobs/' + reset_id).json()['status'], 'dispatching')
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 50, ID, destination=bank_id)

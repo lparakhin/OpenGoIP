@@ -18,6 +18,20 @@ from test_remote_lab import response
 
 
 class GatewayPortUpgradeTests(PostgresCase):
+    def test_upgrade_107_preserves_placement_and_grants_no_device_radio_profile(self):
+        migrate(self.settings, target=107)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) "
+                       "VALUES('gst','Existing','gateway',4,now()::text)")
+            db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES('line4','gst',4,'1004')")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT l.wire_id,d.profile_id FROM lines l JOIN devices d ON d.id=l.device_id "
+                                        "WHERE l.id='line4'").fetchone(), {'wire_id': '1004', 'profile_id': None})
+            profiles = db.execute("SELECT capabilities FROM device_profiles WHERE id LIKE 'gst-radio-%'").fetchall()
+            self.assertEqual(profiles, [{'capabilities': ['radio.control']}] * 3)
+            self.assertFalse(db.execute('SELECT gst_recovery_at FROM native_sim_routes').fetchall())
+
     def test_existing_gateways_wait_for_complete_status_and_keep_their_lines(self):
         migrate(self.settings, target=104)
         stamp = datetime.now(UTC)
@@ -140,6 +154,11 @@ class UptimeTests(PostgresCase):
         with Connection(self.settings) as db:
             db.execute("UPDATE jobs SET payload=? WHERE id='restart'", ('{"reinitialize_sim":true}',))
         self.assertEqual(self.report()['activity'][0]['kind'], 'modem_sim_reset')
+        with Connection(self.settings) as db:
+            device_connections.write(db, 'sim', 'tcp', 'observed', ('192.0.2.1', 1234), self.device, 1,
+                                     reason='modem_restart_for_recovery')
+        self.assertIn('modem_restart_for_recovery', [x['kind'] for x in self.report()['activity']])
+        self.assertFalse(self.report()['history'])
 
     def test_bounded_history_survives_disable(self):
         self.write(self.config, self.login_data)
@@ -289,6 +308,50 @@ class UptimeTests(PostgresCase):
         uptime.finish(self.settings, claim, 'ok', 25, {'reported_capacity': 16, 'capacity_source': 'html'})
         self.assertEqual(self.portal.get('/api/v1/' + self.path).json()['capacity'], 4)
         self.assertFalse(self.portal.get('/api/v1/' + self.path + '/setup').json()['web_login_saved'])
+
+    def test_gst_modem_table_before_registration_and_login_fence(self):
+        from goipcontrol import gst_modems
+
+        with Connection(self.settings) as db, db.write_transaction():
+            db.execute("UPDATE devices SET model='',profile_id=NULL,firmware='GST1610-1.01-70-15' WHERE id=?",
+                       (self.device,))
+            device_identity.save(db, self.device, datetime.now(UTC), {
+                'serial': 'GOIP-TEST', 'firmware': 'GST1610-1.01-70-15',
+                'reported_capacity': 4, 'capacity_source': 'xml'})
+        self.write(self.config, self.login_data)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_uptime SET checked_at=now(),result='ok',observed_at=now(),"
+                       "uptime_seconds=60,boot_at=now()-interval '1 minute'")
+        xml = (b'<status><l1_gsm_module>G610</l1_gsm_module><l2_gsm_module>Quectel M26</l2_gsm_module>'
+               b'<l3_gsm_module>M35</l3_gsm_module><l3_gsm_module_ver>EC25</l3_gsm_module_ver>'
+               b'<l4_gsm_module/><l4_gsm_module_ver>M35AR01</l4_gsm_module_ver></status>')
+
+        async def exercise():
+            broker = NativeBroker()
+            listener = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'), broker=broker)
+            async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
+                peer = asyncio.create_task(self.device_exchange(server.sockets[0].getsockname(), response(xml)))
+                async with broker.waiting:
+                    await broker.waiting.wait_for(lambda: self.device in broker.idle)
+                await uptime.poll(self.settings, self.wrapping, broker, self.identity)
+                head, body = await peer
+                self.assertIn(b'GET /default/en_US/status.xml?type=gsm HTTP/1.1', head)
+                self.assertFalse(body)
+            await broker.close()
+        asyncio.run(asyncio.wait_for(exercise(), 12))
+        with Connection(self.settings) as db:
+            models = db.execute('SELECT modems FROM gateway_uptime').fetchone()['modems']
+            self.assertEqual(models['lines'], {'1': 'G610', '2': 'M26', '3': None, '4': 'M35'})
+            db.execute("UPDATE gateway_uptime SET modems_checked_at=now()-interval '4 minutes'")
+            db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture'")
+        claim = uptime.claim(self.settings, self.identity)
+        self.assertTrue(claim['gst'])
+        for bad in (xml.replace(b'<l4_gsm_module/>', b''), xml.replace(b'<status>', b'<status><l2_gsm_module/>')):
+            self.assertEqual(gst_modems.measurement(claim, 200, bad), ('invalid', None))
+        self.write(self.config, {'enabled': False})
+        uptime.finish(self.settings, claim, *gst_modems.measurement(claim, 200, xml))
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT modems FROM gateway_uptime').fetchone()['modems'])
 
     def test_missing_xml_uses_next_html_check_and_rejected_login_stops(self):
         with Connection(self.settings) as db:

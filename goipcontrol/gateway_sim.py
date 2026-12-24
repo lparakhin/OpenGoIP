@@ -193,7 +193,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=l.id AND j.kind='radio.control' AND j.payload::jsonb->>'target'='operator' "
         "AND j.payload::jsonb->>'action' IN ('read','apply') AND j.status IN ('succeeded','failed','unknown') "
-        'AND p.binding_id=b.id AND p.binding_generation=b.generation AND p.profile_id=d.profile_id '
+        f'AND p.binding_id=b.id AND p.binding_generation=b.generation AND p.profile_id={sms_profiles.LINE_PROFILE} '
         'AND a.dispatch_started_at>=COALESCE(route.card_at,b.created_at::timestamptz) '
         'ORDER BY j._row_order DESC LIMIT 1) manual ON TRUE '
         'LEFT JOIN line_registration_checks probe ON probe.line_id=l.id AND probe.epoch=sess.epoch '

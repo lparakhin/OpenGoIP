@@ -1004,16 +1004,19 @@ try {
   assert.equal(radioRequests.length,beforeRelease);
   await capture('line-radio-unbound');
   Object.assign(radioState,{available:true,binding_id:'new-assignment',reason:null,bcch_manual_available:false,
+    modem:'M35',pdp_supported:false,
     gateway_report:null,observed:[],operations:[]});
   nextOperatorRead={mode:'auto',registration:0};
   await operatorRadio.getByText('Not registered',{exact:true}).waitFor();
   await bcchRadio.getByText(/^Automatic · /).waitFor();
   assert.ok(await automaticOperator.isEnabled());
   assert.ok(await automaticBcch.isDisabled());
+  await lineDetails.getByText('Modem M35',{exact:true}).waitFor();
+  assert.ok(await lineDetails.locator('[data-pdp]').isHidden());
   assert.deepEqual(radioRequests.slice(beforeRelease),[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
   // An M26 can search and select a network during LOGOUT. Never probe GTBCCH.
   const beforeM26=radioRequests.length;
-  Object.assign(radioState,{binding_id:'m26-assignment',bcch_supported:true,observed:[],operations:[],
+  Object.assign(radioState,{binding_id:'m26-assignment',modem:null,pdp_supported:true,bcch_supported:true,observed:[],operations:[],
     gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
   const readSettings=lineDetails.getByRole('button',{name:'Read radio settings'});
   await readSettings.waitFor();

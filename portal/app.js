@@ -751,6 +751,7 @@ async function connectionPage(spec,ticket){
     softsim_peer_type:'SoftSIM answered the peer type request',
     binding_ready_sent:'Sent binding state to GoIP',
     modem_restart_for_binding:'Modem restart sent for the assignment',
+    modem_restart_for_recovery:'Modem restart sent after a stalled SIM reconnect',
     modem_restart_after_peer_type:'Modem restart sent after the peer type reply',
     gateway_sim_reconnected:'GoIP line Remote SIM reconnected',
     gateway_sim_disconnected:'GoIP line Remote SIM session closed',
@@ -3717,6 +3718,7 @@ function deviceSetupRequest(form,data){
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
   const builtInProfiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,'enrolled-remote-sim-tcp',
+    'gst-radio-g610','gst-radio-m26','gst-radio-m35',
     'ghsfvt-68-2-softsim-bench','native-line-restart','native-slot-restart','native-gateway-restart','native-bank-restart'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
     !builtInProfiles.includes(item.id)).map(item=>
@@ -4479,7 +4481,9 @@ function showRadioState(section,state){
   section.classList.toggle('radio-unsupported',data?.profile_supported===false);
   const job=pendingRadio(data);
   const busy=sending||job?.request;
-  setRadioText(section.querySelector('[data-radio-availability]'),loadError||data?.reason||(data?'':'Checking SMS Server…'));
+  const availability=loadError||data?.reason||(data?'':'Checking SMS Server…');
+  setRadioText(section.querySelector('[data-radio-availability]'),
+    [data?.modem && 'Modem '+data.modem,availability].filter(Boolean).join(' · '));
   section.querySelector('[data-radio-paused]').hidden=!data?.available||data.gateway_report?.registration!=='not_registered';
   section.querySelector('[data-radio-read]').disabled=Boolean(busy)||state.reads.size>0;
   for(const card of section.querySelectorAll('[data-radio-target]')){
@@ -4549,7 +4553,10 @@ function showRadioState(section,state){
     output.classList.toggle('line-radio-searching',Boolean(pending&&result));
     setRadioText(output,result);
   }
-  showPacketData(section,state,busy);
+  const packet=section.querySelector('[data-pdp]');
+  packet.hidden=data?.pdp_supported===false;
+  if(packet.hidden)packet.open=false;
+  else showPacketData(section,state,busy);
 }
 
 // The gateway has one AT session per line. Consume each read once and wait for the job
@@ -4600,13 +4607,13 @@ async function loadLineRadio(section){
     const paused=data.gateway_report?.registration==='not_registered';
     // Discard searches and read only settings supported by the current profile.
     if(!data.available||!state.data?.available||data.binding_id!==state.data.binding_id||
-        data.binding_generation!==state.data.binding_generation||data.bcch_supported!==state.data.bcch_supported){
+        data.modem!==state.data.modem||data.binding_generation!==state.data.binding_generation||data.bcch_supported!==state.data.bcch_supported){
       for(const target of Object.keys(radioTargets))state[target]={};
       state.explicitRead=false;
       state.reads.clear();
       if(data.available&&!paused)queueRadioSettings(state,data);
       state.pdp={onOpen:section.querySelector('[data-pdp]').open};
-      if(data.available&&!paused&&state.pdp.onOpen)state.reads.add('pdp');
+      if(data.available&&!paused&&data.pdp_supported!==false&&state.pdp.onOpen)state.reads.add('pdp');
     }else if(paused&&!state.explicitRead){
       state.reads.clear();
     }else if(!paused&&section.querySelector('[data-pdp]').open&&data.pdp_defaults?.started_at&&
@@ -4799,6 +4806,8 @@ const bootCauses={
 const gatewayActivity={
   modem_cycle:'Modem restarted after a line request',modem_ack:'Modem restart acknowledged',
   modem_sim_reset:'C40 sent · New SIM reset request (A50) confirmed',
+  modem_restart_for_binding:'C40 sent for a new SIM assignment',
+  modem_restart_for_recovery:'C40 sent after a stalled SIM reconnect',
   gateway_sim_reconnected:'Remote SIM reconnected',gateway_sim_disconnected:'Remote SIM disconnected',
   gateway_sim_idle_timeout:'Remote SIM idle timeout'
 };

@@ -1,5 +1,9 @@
 # Development progress
 
+## GST Remote SIM and radio controls
+
+SIM-06, SIM-07, INV-01, SEC-04, UI-02 and API-02. Schema 108 stores the modem family for each port and the time of a recovery attempt for a SIM assignment. The [relay](../goipcontrol/native_sim_relay.py) can restart one idle modem after a stalled reconnect. The [PPTP service](../goipcontrol/pptp_server.py) checks the GoIP control connection before the first client timer expires. The [line card](../portal/app.js) uses the [reported modem](../goipcontrol/gst_modems.py) to select radio controls. See the [protocol comparison and test limits](stage_reports/15_RESULT_EN.md#gst-remote-sim-and-radio-controls).
+
 ## Roaming and packet data on SIM routes
 
 DASH-12, DASH-14, DASH-38, ROAM-01 to ROAM-04, LANG-07 and API-02. The [route diagram](../portal/react/operations.tsx) shows **R** on the serving network and separate **GPRS** and **PDP** indicators beside the antenna. The [dashboard](../goipcontrol/dashboard.py) reads the same packet status as the line list. The [Stage 12 report](stage_reports/12_RESULT_EN.md#roaming-and-packet-data-on-sim-routes) gives the PostgreSQL command and test evidence.

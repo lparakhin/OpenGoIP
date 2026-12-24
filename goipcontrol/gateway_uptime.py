@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from portal.resources import APIError, audit
 
 from . import device_identity, device_status, gateway_gsm, gateway_registration as registration, simtest
+from . import gst_modems
 from .database import Connection
 
 
@@ -121,7 +122,8 @@ def configure(db, settings, user, ident, body, idem):
             ciphertext = AESGCM(key).encrypt(nonce, f'{name}:{password}'.encode('ascii'), aad(generation))
             db.execute(
                 'INSERT INTO gateway_uptime(generation,nonce,ciphertext) VALUES(?,?,?) ON CONFLICT (generation) '
-                'DO UPDATE SET nonce=excluded.nonce,ciphertext=excluded.ciphertext,result=NULL,checked_at=NULL',
+                'DO UPDATE SET nonce=excluded.nonce,ciphertext=excluded.ciphertext,result=NULL,checked_at=NULL,'
+                'modems=NULL,modems_at=NULL,modems_checked_at=NULL',
                 (generation, nonce, ciphertext),
             )
             # A login rotation invalidates any old read or pending submission.
@@ -133,7 +135,8 @@ def configure(db, settings, user, ident, body, idem):
             if db.execute('DELETE FROM device_simtest WHERE generation=? AND ciphertext IS NULL',
                           (generation,)).rowcount:
                 audit(db, live, 'device.simtest.disabled', ident)
-            db.execute('UPDATE gateway_uptime SET nonce=NULL,ciphertext=NULL,result=NULL,checked_at=NULL '
+            db.execute('UPDATE gateway_uptime SET nonce=NULL,ciphertext=NULL,result=NULL,checked_at=NULL,'
+                       'modems=NULL,modems_at=NULL,modems_checked_at=NULL '
                        'WHERE generation=?', (generation,))
             update_gsm_login(db, generation, None)
             audit(db, live, 'gateway.uptime.disabled', ident)
@@ -201,7 +204,7 @@ def due(settings, generations):
         return db.execute(
             "SELECT a.device_id,u.generation FROM gateway_uptime u JOIN gateway_credentials a USING(generation) "
             "JOIN devices d ON d.id=a.device_id "
-            f"WHERE u.generation=ANY(?) AND ({DUE} OR ({GSM_PROFILE} AND {gateway_gsm.DUE})) "
+            f"WHERE u.generation=ANY(?) AND ({DUE} OR ({gst_modems.DUE}) OR ({GSM_PROFILE} AND {gateway_gsm.DUE})) "
             f"UNION SELECT d.id,d.generation {device_status.BANK_SOURCE} AND d.generation=ANY(?)",
             (generations, POLL_SECONDS, generations),
         ).fetchall()
@@ -213,6 +216,9 @@ def claim(settings, identity):
         bank = device_status.claim(db, identity, IDLE_DEVICE.format(generation='d.generation'))
         if bank:
             return bank
+        gst = gst_modems.claim(db, identity, f'{SUPPORTED} AND {IDLE}')
+        if gst:
+            return gst
         gsm = gateway_gsm.claim(db, identity, f'{SUPPORTED} AND {GSM_PROFILE} AND {IDLE}')
         if gsm:
             return gsm
@@ -232,6 +238,8 @@ def claim(settings, identity):
 def finish(settings, check, status, seconds=None, fields=None):
     if check.get('kind') == 'simbank':
         return device_status.finish(settings, check, status, seconds)
+    if check.get('gst'):
+        return gst_modems.finish(settings, check, status, seconds)
     if check.get('gsm'):
         return gateway_gsm.finish(settings, check, status, seconds)
     with Connection(settings) as db, db.write_transaction():
@@ -297,6 +305,8 @@ async def poll(settings, key, broker, identity):
         target, read = device_identity.STATUS_HTML, measurement
         if bank:
             target, read = device_status.BANK_TARGET, device_status.measurement
+        elif check.get('gst'):
+            target, read = gateway_gsm.TARGET, gst_modems.measurement
         elif check.get('gsm'):
             target, read = gateway_gsm.TARGET, gateway_gsm.measurement
         elif check.get('base_xml'):
@@ -358,7 +368,8 @@ def reports(db, device_ids, *, diagnostics=True):
         "SELECT d.id,e.at::text AS at,e.kind,e.ordinal,e.count FROM devices d JOIN LATERAL ("
         "(SELECT last_at AS at,reason AS kind,endpoint AS ordinal,count FROM device_connections "
         "WHERE device_id=d.id AND service='sim' AND reason IN "
-        "('gateway_sim_reconnected','gateway_sim_disconnected','gateway_sim_idle_timeout') "
+        "('gateway_sim_reconnected','gateway_sim_disconnected','gateway_sim_idle_timeout',"
+        "'modem_restart_for_binding','modem_restart_for_recovery') "
         "ORDER BY last_at DESC,id DESC LIMIT 8) UNION ALL "
         "(SELECT COALESCE(r.acknowledged_at,r.requested_at) AS at,"
         "CASE WHEN j.status='succeeded' AND j.payload::jsonb->>'reinitialize_sim'='true' THEN 'modem_sim_reset' "

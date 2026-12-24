@@ -5,6 +5,8 @@ import re
 from goipcore import sms_wire
 from portal.resources import APIError
 
+from . import gst_modems
+
 
 GHSFVT_SMS_BENCH = 'ghsfvt-68-2-sms-bench'
 GHSFVT_DIAL_BENCH = 'ghsfvt-68-2-dial-bench'
@@ -30,7 +32,19 @@ ADMITTED = (
 )
 
 
+GST_IDS = ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35')
+QUECCELL = (GHSFVT_M26_BENCH, 'gst-radio-m26', 'gst-radio-m35')
+# Static GST profiles are never selected by a device-wide assignment.
+LINE_PROFILE = f"COALESCE(d.profile_id,'gst-radio-' || lower({gst_modems.MODEL}))"
+LINE_ADMITTED = (
+    f"(({ADMITTED}) OR (d.profile_id IS NULL AND p.id IN {GST_IDS} "
+    "AND p.evidence_kind='static' AND p.capabilities='[\"radio.control\"]'::jsonb))"
+)
+
+
 def radio_profile_issue(profile_id, target):
+    if profile_id in GST_IDS:
+        return None if target in ('operator', 'bcch') else 'This modem profile only supports operator and BCCH control.'
     if profile_id not in GHSFVT_IDS:
         return 'Radio control is unavailable for this hardware profile.'
     if target not in ('operator', 'bcch', 'pdp'):

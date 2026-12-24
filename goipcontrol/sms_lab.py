@@ -57,15 +57,16 @@ class NetworkTicket:
 
 def identity_stamp(db, admission):
     """Read current inventory under the portal and worker write lock."""
-    profile_match = sms_profiles.ADMITTED if admission.native_generation else "p.evidence_kind='synthetic'"
+    profile_match = sms_profiles.LINE_ADMITTED if admission.native_generation else "p.evidence_kind='synthetic'"
     current = db.execute(
-        'SELECT l.wire_id, d.profile_id, d.site_id, b.id AS binding_id, b.generation, b.desired_state, '
+        'SELECT l.wire_id, p.id AS profile_id, d.site_id, b.id AS binding_id, b.generation, b.desired_state, '
         'b.observed_state, b.sim_id, s.source_id, s.slot_id '
-        'FROM lines l JOIN devices d ON d.id=l.device_id JOIN device_profiles p ON p.id=d.profile_id '
+        'FROM lines l JOIN devices d ON d.id=l.device_id '
+        f'JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
         f"WHERE l.id=? AND d.enabled=1 AND d.kind='gateway' AND {profile_match} "
-        "AND jsonb_exists_any(p.capabilities,ARRAY['sms.send','ussd.start']) "
+        f"AND (jsonb_exists_any(p.capabilities,ARRAY['sms.send','ussd.start']) OR p.id IN {sms_profiles.GST_IDS}) "
         'AND (s.id IS NULL OR s.enabled=1) AND (src.id IS NULL OR src.enabled=1)',
         (admission.line_id,),
     ).fetchone()

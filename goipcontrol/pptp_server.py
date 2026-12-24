@@ -31,10 +31,11 @@ CALL_TIMEOUT = 10
 CONTROL_TIMEOUT = 10
 IDLE_TIMEOUT = 60
 ECHO_TIMEOUT = 30
-# The GoIP pptpcd client probes every 60 s. Let its request arrive before
-# sending ours. The SCCRQ fields through the host name are only a timing hint.
+# GoIP pptpcd probes every 60 s and exits on a missed reply at the next
+# tick. Keep the control path active between those ticks. The SCCRQ
+# prefix selects timing only, never authentication or peer identity.
 GOIP_START_PREFIX = pack('!HHIIHH6s', pptp.VERSION, 0, 2, 1, 5, 0, b'local\0')
-GOIP_ECHO_GRACE = 5
+GOIP_PROBE_INTERVAL = 35
 REORDER_TIMEOUT = 0.20
 ACK_TIMEOUT = 1.0
 
@@ -293,6 +294,8 @@ class ControlConnection:
         self.channel = None
         self.channel_watch = None
         self.pending_timer = None
+        self.echo_sent = self.echo_matched = self.echo_received = 0
+        self.control_end = 'control_closed'
 
     @property
     def authenticated(self):
@@ -342,11 +345,18 @@ class ControlConnection:
             if version == pptp.VERSION:
                 idle_timeout = IDLE_TIMEOUT
                 if data.startswith(GOIP_START_PREFIX):
-                    idle_timeout += GOIP_ECHO_GRACE
+                    idle_timeout = GOIP_PROBE_INTERVAL
                 await self.run_established(idle_timeout)
-        except (asyncio.IncompleteReadError, OSError, TimeoutError, pptp.ProtocolError):
-            pass
+        except asyncio.IncompleteReadError:
+            if not self.writer.is_closing():
+                self.control_end = 'peer_eof'
+        except (OSError, TimeoutError, pptp.ProtocolError) as error:
+            self.control_end = type(error).__name__
         finally:
+            if self.authenticated:
+                LOG.info('PPTP control ended peer=%s reason=%s age=%.1fs echo_sent=%d echo_matched=%d echo_received=%d',
+                         self.peer, self.control_end, asyncio.get_running_loop().time() - self.accepted_at,
+                         self.echo_sent, self.echo_matched, self.echo_received)
             self.cancel_pending_timer()
             self.writer.close()
             await self.close_call()
@@ -360,21 +370,26 @@ class ControlConnection:
                 kind, data = await self.read_message(max(0.01, deadline - loop.time()))
             except TimeoutError:
                 if self.call_id is None or echo is not None:
+                    self.control_end = 'echo_timeout' if echo is not None else 'call_timeout'
                     return
                 echo = secrets.randbits(32)
                 await self.reply(pptp.Control.ECHO_REQUEST, pack('!I', echo))
+                self.echo_sent += 1
                 deadline = loop.time() + ECHO_TIMEOUT
                 continue
             if kind == pptp.Control.STOP_REQUEST:
+                self.control_end = 'peer_stop'
                 await self.reply(pptp.Control.STOP_REPLY, pack('!BBH', 1, 0, 0))
                 return
             if kind == pptp.Control.OUTGOING_CALL:
                 await self.open_call(data)
             elif kind == pptp.Control.ECHO_REQUEST:
+                self.echo_received += 1
                 await self.reply(pptp.Control.ECHO_REPLY, data + pack('!BBH', 1, 0, 0))
             elif kind == pptp.Control.ECHO_REPLY:
                 ident, result, _, _ = unpack('!IBBH', data)
                 if ident == echo and result == 1:
+                    self.echo_matched += 1
                     echo = None
             elif kind == pptp.Control.CLEAR_CALL:
                 if self.call_id is not None and unpack_from('!H', data)[0] in (self.call_id, self.peer_id):
@@ -421,6 +436,7 @@ class ControlConnection:
 
     async def watch_channel(self, channel, call_id):
         await channel.wait()
+        self.control_end = 'ppp_closed'
         try:
             await self.reply(pptp.Control.DISCONNECT, pack('!HBBHH128s', call_id, 1, 0, 0, 0, b''))
         except (OSError, TimeoutError):

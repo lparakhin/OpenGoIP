@@ -295,6 +295,113 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertFalse(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.2'))
             self.assertTrue(gateway_listener.radmin_candidates(self.settings, key, '127.0.0.3'))
 
+    def test_gst_admits_only_detected_radio_commands_on_each_port(self):
+        from datetime import UTC, datetime
+        from goipcontrol import gateway_uptime, gst_modems
+
+        key = bytes.fromhex('a1' * 32)
+        with self.client() as admin:
+            headers = self.login(admin)
+            worker = NativeSms(self.settings, key)
+            worker.check_at = float('inf')
+
+            def post(path, body, expected=200):
+                result = admin.post('/api/v1/' + path, json=body,
+                                    headers={**headers, 'Idempotency-Key': uuid4().hex})
+                self.assertEqual(result.status_code, expected, result.text)
+                return result.json()
+
+            for size, family, command, output in (
+                    (4, 'M26', b'AT+QLOCKF?', b'+QLOCKF: 0'),
+                    (8, 'G610', b'AT+GTBCCH?', b'+GTBCCH: UNLOCKED'),
+                    (16, 'M35', b'AT+QLOCKF?', b'+QLOCKF: 0'),
+                    (32, 'M26', b'AT+QLOCKF?', b'+QLOCKF: 0')):
+                name = f'GST{size}L'
+                fw = 'GST1610-1.01-70-15'
+                device = post('devices', {'name': name, 'kind': 'gateway', 'capacity': size, 'firmware': fw})['id']
+                setup = f'devices/{device}/registration'
+                post(setup, {'protocol': 'radmin', 'line': 0, 'wire_id': name, 'secret': 'fixture-radmin'})
+                post(setup, {'protocol': 'sms', 'base_id': name, 'lines': list(range(1, size + 1)),
+                             'secret': 'fixture-sms-key'})
+                with Connection(self.settings) as db, db.write_transaction():
+                    device_identity.save(db, device, datetime.now(UTC), {
+                        'serial': name, 'firmware': fw, 'reported_capacity': size, 'capacity_source': 'xml'})
+                    generation = db.execute(
+                        "UPDATE gateway_credentials SET radmin_connection_id='fixture' "
+                        "WHERE device_id=? AND protocol='radmin' RETURNING generation", (device,),
+                    ).fetchone()['generation']
+                    db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result,"
+                               "observed_at,boot_at,uptime_seconds) VALUES(?,?,?,now(),'ok',now(),"
+                               "now()-interval '5 minutes',300)", (generation, bytes(12), b'fixture'))
+                    lines = db.execute('SELECT id FROM lines WHERE device_id=? ORDER BY ordinal', (device,)).fetchall()
+                self.assertTrue(gateway_uptime.due(self.settings, [generation]))
+                check = gateway_uptime.claim(self.settings, (device, generation))
+                self.assertTrue(check['gst'])
+                self.assertIsNone(gateway_uptime.claim(self.settings, (device, generation)))
+                models = ['EC25', 'unknown', 'G610'] + ['M26'] * (size - 4) + [family]
+                rows = ''.join(f'<l{n}_gsm_module>{m}</l{n}_gsm_module>' for n, m in enumerate(models, 1))
+                xml = f'<status>{rows}<l1_sim_imsi>private</l1_sim_imsi></status>'.encode()
+                result = gst_modems.measurement(check, 200, xml)
+                self.assertNotIn('private', str(result))
+                gateway_uptime.finish(self.settings, check, *result)
+                for index, row in enumerate(lines):
+                    path = 'lines/' + row['id'] + '/radio'
+                    view = admin.get('/api/v1/' + path).json()
+                    self.assertEqual(view['modem'], None if index == 1 else models[index])
+                    self.assertEqual(view['profile_supported'], index >= 2)
+                    self.assertFalse(view['pdp_supported'])
+                imsi = f'2500101234567{size:02d}'
+                sim = post('sims', {'label': name, 'imsi': imsi})['id']
+                post('bindings', {'sim_id': sim, 'line_id': lines[-1]['id']}, 202)
+                peer = ('127.0.0.1', 17000 + size)
+                ident = f'{name}{size:02d}'
+                packet = f'req:71;id:{ident};pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;'.encode()
+                self.assertTrue(gateway_listener.sms_registration(self.settings, key, packet, *peer))
+                worker.receive(packet, peer)
+                post(path, {'target': 'pdp', 'action': 'read'}, 409)
+                if size == 4:
+                    with Connection(self.settings) as db:
+                        db.execute("UPDATE gateway_credentials SET peer_ip=?,peer_port=?,last_seen=now() "
+                                   "WHERE device_id=? AND line=1", (*peer, device))
+                    post(path, {'target': 'operator', 'action': 'read'}, 409)
+                    with Connection(self.settings) as db:
+                        db.execute("UPDATE gateway_credentials SET peer_port=17001 WHERE device_id=? AND line=1",
+                                   (device,))
+                post(path, {'target': 'bcch', 'action': 'read'}, 202)
+                [(start, address)] = worker.poll()
+                verb, session, password = start.split()
+                self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
+                [at] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                self.assertEqual(at.split()[2], command)
+                [stop] = worker.receive(b'AT:' + session + b';count:1;id:' + ident.encode() +
+                                        b';password:fixture-sms-key;receive:write:' + command + b'\r\n' +
+                                        output + b'\r\nOK', peer)
+                self.assertTrue(stop.startswith(b'ATSTOP '))
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                self.assertEqual(admin.get('/api/v1/' + path).json()['operations'][0]['status'], 'succeeded')
+                logout = packet.replace(b'req:71', b'req:72').replace(b'LOGIN', b'LOGOUT')
+                self.assertTrue(gateway_listener.sms_registration(self.settings, key, logout, *peer))
+                worker.receive(logout, peer)
+                self.assertFalse(admin.get('/api/v1/' + path).json()['bcch_manual_available'])
+                post(path, {'target': 'operator', 'action': 'read'}, 202)
+                [(start, address)] = worker.poll()
+                self.assertEqual(address, peer)
+                session = start.split()[1]
+                [at] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                for seq, (query, answer) in enumerate(((b'AT+COPS?', b'+COPS: 0'), (b'AT+CREG?', b'+CREG: 0,2')), 1):
+                    self.assertEqual(at.split()[2], query)
+                    [at] = worker.receive(b'AT:' + session + b';count:' + str(seq).encode() + b';id:' + ident.encode() +
+                                          b';password:fixture-sms-key;receive:write:' + query + b'\r\n' +
+                                          answer + b'\r\nOK', peer)
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                self.assertEqual(admin.get('/api/v1/' + path).json()['operations'][0]['observation']['registration'], 2)
+                post(path, {'target': 'operator', 'action': 'read'}, 202)
+                with Connection(self.settings) as db:
+                    db.execute("UPDATE gateway_uptime SET modems_at=now()-interval '11 minutes' WHERE generation=?",
+                               (generation,))
+                self.assertFalse(admin.get('/api/v1/' + path).json()['profile_supported'])
+                self.assertEqual(worker.poll(), [])
+
     def test_gst_line_reports_registration_without_radio_control(self):
         with self.client() as admin:
             headers = self.login(admin)
@@ -3197,6 +3304,8 @@ class M26ProfileUpgradeTests(PostgresCase):
         expected['native-slot-restart'] = ['slot.restart']
         expected['native-gateway-restart'] = ['device.restart']
         expected['native-bank-restart'] = ['device.restart']
+        for profile in ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35'):
+            expected[profile] = ['radio.control']
         migrate(self.settings)
         self.assertEqual(capabilities(), expected)
 

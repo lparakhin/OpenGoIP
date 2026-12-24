@@ -457,6 +457,14 @@ On GoIP-1, check **Configurations → Preferences → Auto Reboot**. Firmware GH
 
 The server detects the transport from the authenticated registration of each Remote SIM endpoint. A SIM Bank can use UDP on port 56011 while the gateway uses TCP on port 56012. If you use an Encryption Key, set the same key for that device in OpenGoIP. Permit the corresponding UDP 56211 or TCP 56212 listener port on the device network. TCP with RC4 has a frame length field. Ordinary TCP uses the legacy frame rules. [Remote SIM protocol](REMOTE_SIM_REGISTRATION_EN.md#bind-a-card-through-tcp-or-udp)
 
+## Check a multiport GST gateway
+
+The upgrade to schema 108 can restart the PPTP service. Allow time for all clients to reconnect. For a GoIP-4, GoIP-8, GoIP-16 or GoIP-32 with supported GST firmware, do these checks.
+
+1. In **Device setup**, check RADMIN and **Web login**. Enable monitoring. After the first successful uptime check, OpenGoIP can read the modem table even if the SIM has no network registration. Check the model on each line. See [GST radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#gst-radio-settings).
+2. Observe the lines for at least five minutes. Check for simultaneous Remote SIM reconnects. To inspect sessions that ended, run `journalctl -u opengoip-pptp.service --utc --since '10 minutes ago' --no-pager -g 'PPTP control ended'`.
+3. Check each assigned line for a SIM reset (A50), the card exchange and a fresh GSM registration report. The online indicator shows the transport state only. The [recovery procedure](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) can restart one stalled modem. It does not reboot the gateway.
+
 ## Admit SMS and USSD
 
 Enable **SMS Server** for the gateway line. Set the VPS address, UDP port 44444, and the same SMS Client ID and password in the gateway and OpenGoIP. Check for an accepted registration in **Device connections**.

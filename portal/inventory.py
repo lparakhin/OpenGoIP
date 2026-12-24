@@ -21,13 +21,15 @@ def site_assignment(db, body, group):
 
 
 def device_assignment(db, ident, body):
-    from goipcontrol.sms_profiles import GHSFVT_IDS
+    from goipcontrol.sms_profiles import GHSFVT_IDS, GST_IDS
 
     device = row(db, 'devices', ident)
     group = foreign(db, body, 'group_id', 'groups', optional=True) if 'group_id' in body else device['group_id']
     values = {**device, **body, 'group_id': group}
     site = site_assignment(db, values, group)
     profile = foreign(db, values, 'profile_id', 'device_profiles', optional=True)
+    if profile in GST_IDS:
+        raise APIError(422, 'The gateway reports the modem for each GST line automatically.')
     if profile is None and device['profile_id'] in GHSFVT_IDS:
         profile = device['profile_id']
     if profile is not None:
