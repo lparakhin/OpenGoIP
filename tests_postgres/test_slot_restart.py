@@ -303,6 +303,50 @@ class SlotRestarts(PostgresCase):
         await slot_identity.discover(self.relay, self.slot)
         await self.echo(102)
 
+    def test_insert_and_change_prioritize_missing_iccid_without_polling_the_card_twice(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET slot_id=NULL WHERE id='sample'")
+        self.exercise('tcp_rc4', self.change_card)
+
+    async def change_card(self):
+        def report(command, sequence, value):
+            return self.encode(wire.SignedFrame.build(102, command, wire.BANK, sequence,
+                                                      PASSWORD.encode(), value).encode())
+
+        def delay():
+            with Connection(self.settings) as db:
+                return db.execute("SELECT extract(epoch FROM identity_due_at-observed_at) AS seconds "
+                                  "FROM simbank_native_slots WHERE slot_id=?", (self.slot,)).fetchone()['seconds']
+
+        path = self.path.removesuffix('/restart')
+        self.assertAlmostEqual(float(delay()), 2, delta=0.1)
+        writer = self.peers[102][1]
+        writer.write(report(76, 80, b'250011234567891') + report(77, 81, b'8901234567890123457F'))
+        await self.echo(102)
+        self.assertEqual(self.admin.get(path).json()['iccid'], '8901234567890123457')
+        self.due()
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        # A new IMSI from the bank invalidates the first card's ICCID immediately.
+        writer.write(report(76, 82, b'250011234567890'))
+        await self.echo(102)
+        self.assertFalse(self.admin.get(path).json()['iccid'])
+        self.assertAlmostEqual(float(delay()), 2, delta=0.1)
+        async with asyncio.timeout(5):
+            while self.slot not in (pending := slot_identity.pending(self.relay)):
+                await asyncio.sleep(0.1)
+        self.assertEqual(pending[0], self.slot)
+        task = asyncio.create_task(slot_identity.discover(self.relay, self.slot))
+        await self.identity_exchange(report='before_atr')
+        await asyncio.wait_for(task, 4)
+        self.assertEqual(self.admin.get(path).json()['iccid'], '8901234567890123456')
+        self.assertNotIn(self.slot, slot_identity.pending(self.relay))
+        await self.echo(102)
+        await self.reconnect()
+        self.assertAlmostEqual(float(delay()), 30, delta=0.1)
+        self.assertFalse(self.admin.get(path).json()['iccid'])
+        await self.reconnect(power=True)
+        self.assertAlmostEqual(float(delay()), 2, delta=0.1)
+
     def test_wait_for_heartbeat_and_accept_reports_during_reset(self):
         self.exercise('tcp_rc4', self.native_pair)
 

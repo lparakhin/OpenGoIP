@@ -803,7 +803,7 @@ class NativeRelay:
 
     def complete_file_frame(self, session, data):
         route = self.physical_route(session) if session else None
-        if not route or not route.file_exchange or not route.bank_data or route.peer_pending:
+        if not route or route.gst_long or not route.file_exchange or not route.bank_data or route.peer_pending:
             return False
         if session is route.line:
             return (route.trace.phase in ('startup', 'ready') and not route.bank_card_pending
@@ -1205,9 +1205,9 @@ class NativeRelay:
         route.bank_data = True
         route.bank_reset_end = None
         route.trace.atr(frame.payload, decode_t0=route.ghsfvt_long or route.trace.headers_only)
-        # On GST, only describe frames after they have been forwarded. Never
-        # use this decoder to delimit traffic or update the slot identity.
-        if atr and not route.gst_long and route.trace.phase == 'startup':
+        # Observe EF_ICCID only after forwarding a valid ATR. On GST this
+        # observer never supplies frame boundaries (see complete_file_frame).
+        if atr and route.trace.phase == 'startup':
             route.file_exchange = long_card.FileExchange()
         at = datetime.now(timezone.utc)
         route.startup = PhysicalStartup(route.startup.reset_at, at, atr)
