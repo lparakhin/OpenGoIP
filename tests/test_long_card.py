@@ -26,6 +26,24 @@ class FileExchangeTests(unittest.TestCase):
         self.assertLessEqual(selected_at, received_at)
         self.assertIsNone(exchange.reply(REPLY))
 
+    def test_observe_only_complete_absolute_iccid_paths_without_changing_plain_framing(self):
+        for command, valid in (
+            ('00 a4 08 04 04 3f 00 2f e2', True),
+            ('00 a4 08 0c 02 2f e2', True),
+            ('00 a4 08 04 04 7f 10 2f e2', False),
+            ('00 a4 08 04 04 3f 00 2f 00', False),
+            ('00 a4 08 04 04 2f e2', False),
+        ):
+            with self.subTest(command=command):
+                request = bytes.fromhex(command)
+                self.assertFalse(long_card.file_request(request))
+                exchange = long_card.FileExchange()
+                exchange.request(request)
+                exchange.reply(bytes.fromhex('90 00'))
+                exchange.request(bytes.fromhex('00 b0 00 00 0a'))
+                result = exchange.reply(REPLY)
+                self.assertEqual(result[0] if result else None, '8912345678901234567' if valid else None)
+
     def test_no_guess_after_wrong_file_interruption_or_bad_data(self):
         for command, status, read, response in (
             (SELECT[:-1] + b'\x00', '90 00', READ, REPLY),

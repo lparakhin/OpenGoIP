@@ -2442,8 +2442,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                         await asyncio.wait_for(module_reader.read(1), 0.1)
 
                     bank_reader, bank_writer = await asyncio.open_connection(*address, local_addr=('127.0.0.3', 0))
+                    a77 = b'' if passive == 'gst' else bank_report(77, 103, (iccid + 'F').encode())
                     bank_writer.write(bank_report(93, 101, b'') + bank_report(76, 102, imsi.encode()) +
-                                      bank_report(77, 103, (iccid + 'F').encode()) + bank_report(0, 104, b'\x3b\x00'))
+                                      a77 + bank_report(0, 104, b'\x3b\x00'))
                     await bank_writer.drain()
                     with self.assertRaises(TimeoutError):
                         await asyncio.wait_for(module_reader.read(1), 0.1)
@@ -2500,7 +2501,23 @@ class RemoteSimRegistrationTests(PostgresCase):
                     self.assertTrue(route.trace.headers_only)
                     self.assertEqual(route.gst_long, passive == 'gst')
                     if passive == 'gst':
-                        self.assertIsNone(route.file_exchange)
+                        # The bank sent only A76 on this socket. Observe the modem's own
+                        # SELECT and READ BINARY without issuing a second card command.
+                        slot_path = '/api/v1/slots/' + sim['slot_id']
+                        self.assertFalse(client.get(slot_path).json()['iccid'])
+                        for seq, (request, answer) in enumerate((
+                            ('00a40804043f002fe2', '6103'),
+                            ('00c0000003', 'c00102039000'),
+                            ('00b000000a', 'b0982143658709214365f79000'),
+                        ), 110):
+                            self.assertFalse(relay.complete_file_frame(route.line, bytes.fromhex(request)))
+                            await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, seq,
+                                           bytes.fromhex(request), destination=bank_id)
+                            self.assertFalse(relay.complete_file_frame(route.bank, bytes.fromhex(answer)))
+                            await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, seq,
+                                           bytes.fromhex(answer), destination=ID)
+                        await relay.flush_card_diagnostics([route])
+                        self.assertEqual(client.get(slot_path).json()['iccid'], iccid)
                     await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 14,
                                    bytes.fromhex('801000000409008721'), destination=bank_id)
                     await exchange(bank_writer, module_reader, bank_id, wire.BANK, 0, 14,

@@ -6,6 +6,10 @@ from . import card_diagnostics, simbank_observations as cards
 
 
 IDENTITIES = {76: ('imsi', cards.IMSI), 77: ('iccid', cards.ICCID)}
+# Allow the bank to finish its A76/A77 burst before the idle-slot reader
+# claims a newly inserted card. A transport reconnect retains the longer wait.
+NEW_CARD_GRACE = 2
+RECONNECT_GRACE = 30
 SMBT32 = (
     "SELECT 1 FROM devices d LEFT JOIN device_setup s ON s.device_id=d.id WHERE d.id=? AND ("
     "s.profile='smbt32' OR upper(d.model) IN ('SMBT32','SMB32TVS') "
@@ -163,22 +167,25 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
             identities = startup_identities or {}
             iccid, iccid_sequence = identities.get('iccid', (None, None))
             imsi, imsi_sequence = identities.get('imsi', (None, None))
+            initialized = not state or identities.get('card_initialization') or state['presence'] != 'present'
+            replacement = (state and iccid and state['iccid'] and state['iccid'] != iccid)
+            grace = NEW_CARD_GRACE if initialized or replacement else RECONNECT_GRACE
             db.execute(
                 'INSERT INTO simbank_native_slots (slot_id,generation,peer_ip,peer_port,connection_id,presence,power,'
-                'iccid,imsi,iccid_sequence,imsi_sequence,startup_atr) '
-                "VALUES (?,?,?,?,?,'present','on',?,?,?,?,?) ON CONFLICT(slot_id) DO UPDATE SET "
+                'iccid,imsi,iccid_sequence,imsi_sequence,startup_atr,identity_due_at) '
+                "VALUES (?,?,?,?,?,'present','on',?,?,?,?,?,clock_timestamp()+?*interval '1 second') "
+                "ON CONFLICT(slot_id) DO UPDATE SET "
                 "generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,peer_port=EXCLUDED.peer_port,"
                 "connection_id=EXCLUDED.connection_id,presence='present',power='on',iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,"
                 'iccid_sequence=EXCLUDED.iccid_sequence,imsi_sequence=EXCLUDED.imsi_sequence,'
                 'startup_atr=EXCLUDED.startup_atr,observed_at=clock_timestamp(),identity_due_at=EXCLUDED.identity_due_at',
                 (slot, entry['generation'], *peer, connection_id, iccid, imsi, iccid_sequence, imsi_sequence,
-                 identities.get('atr')),
+                 identities.get('atr'), grace),
             )
             # A11/A93 or a replacement identifies a new card cycle. A new
             # session alone permits only one fresh discovery after the
             # report grace period. The reader rechecks ownership at dispatch.
-            if state and (identities.get('card_initialization') or (iccid and imsi)
-                          or state['generation'] != entry['generation'] or state['presence'] != 'present'
+            if state and (initialized or replacement or (iccid and imsi) or state['generation'] != entry['generation']
                           or replaced_after_interruption(db, slot, state, iccid)):
                 db.execute(
                     "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
@@ -212,10 +219,10 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
         db.execute(
             'UPDATE simbank_native_slots SET iccid=NULL,imsi=NULL,startup_atr=NULL,'
             'identity_read=NULL,identity_note=NULL,identity_read_at=NULL,identity_recovery_used=FALSE,'
-            "identity_due_at=clock_timestamp()+interval '30 seconds',"
+            "identity_due_at=clock_timestamp()+?*interval '1 second',"
             'slot_atr=NULL,slot_atr_at=NULL,slot_atr_source=NULL,'
             'observed_at=clock_timestamp() WHERE slot_id=?',
-            (slot,),
+            (NEW_CARD_GRACE, slot),
         )
     elif frame.command in IDENTITIES:
         name, pattern = IDENTITIES[frame.command]
@@ -248,8 +255,9 @@ def record(db, entry, frame, peer, connection_id, established, startup_identitie
                 db.execute(
                     "UPDATE simbank_native_slots SET identity_read=NULL,identity_note=NULL,identity_read_at=NULL,"
                     "identity_recovery_used=FALSE,"
-                    "identity_due_at=clock_timestamp()+interval '30 seconds' "
-                    "WHERE slot_id=? AND (identity_read IS DISTINCT FROM 'reading' OR ?)", (slot, changed or replaced),
+                    "identity_due_at=clock_timestamp()+?*interval '1 second' "
+                    "WHERE slot_id=? AND (identity_read IS DISTINCT FROM 'reading' OR ?)",
+                    (NEW_CARD_GRACE if changed or replaced else RECONNECT_GRACE, slot, changed or replaced),
                 )
             if startup_atr:
                 card_diagnostics.observe_bank_atr(db, slot, connection_id)

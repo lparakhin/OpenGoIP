@@ -36,8 +36,13 @@ class FileExchange:
     def request(self, data):
         if self.header:
             self.selection = None
-        self.header = bytes(data[:5]) if file_request(data) else None
-        self.selecting = bool(self.header and data[1] == 0xA4 and data[5:] == b'\x2f\xe2')
+        # UICC clients can select an absolute path from the MF. Only
+        # recognize the complete EF_ICCID path after the relay forwarded it.
+        # Keep file_request() unchanged because it also delimits plain TCP.
+        absolute = (len(data) in (7, 9) and data[:3] == b'\x00\xa4\x08' and data[3] in (0x04, 0x0C)
+                    and data[4:] in (b'\x02\x2f\xe2', b'\x04\x3f\x00\x2f\xe2'))
+        self.header = bytes(data[:5]) if absolute or file_request(data) else None
+        self.selecting = absolute or bool(self.header and data[1] == 0xA4 and data[5:] == b'\x2f\xe2')
         if self.selecting:
             self.selection = (data[0], datetime.now(timezone.utc))
         elif not (self.selection and self.header and data[0] == self.selection[0] and

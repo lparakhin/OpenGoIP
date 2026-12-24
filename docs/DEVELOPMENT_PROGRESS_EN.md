@@ -1,5 +1,9 @@
 # Development progress
 
+## ICCID after a SIM Bank card change
+
+SIM-06, SIM-07, COMP-P0-03 and SEC-04. The [bank listener](../goipcontrol/native_simbank.py) allows two seconds for native reports on a new card. The [worker](../goipcontrol/slot_identity.py) gives priority to a free card with only an IMSI. On assigned GST routes, the [relay](../goipcontrol/native_sim_relay.py) can use a verified ICCID from an existing card exchange. It sends no extra commands on that route. The four Remote SIM and SIM Bank test modules passed 92 tests. See the [Scheduler comparison, commands and field limits](stage_reports/15_RESULT_EN.md#iccid-after-a-sim-bank-card-change).
+
 ## PPTP timing and stalled GST assignments
 
 SIM-06, SIM-07, DIST-05, SEC-03, SEC-04 and UI-02. The [PPTP listener](../goipcontrol/pptp_server.py) restores the 65-second idle interval for SIM Bank and GoIP-1. It keeps 35 seconds for authenticated multiport GST gateways. The [relay](../goipcontrol/native_sim_relay.py) now handles an early A1, a busy line and delayed SIM Bank identity reports without extending the recovery deadline. **Device connections** shows when recovery starts, waits, expires or stops. See the [field evidence, test commands and limits](stage_reports/15_RESULT_EN.md#pptp-timing-and-stalled-gst-assignments).

@@ -46,7 +46,10 @@ def pending(relay):
             with db.write_transaction():
                 db.execute("UPDATE simbank_native_slots SET identity_read='interrupted',"
                            "identity_note='The card read expired. Check the slot before a restart.' WHERE " + stale)
-        return [r['slot_id'] for r in db.execute(DUE + ' ORDER BY n.identity_due_at')]
+        # A burst of reconnects can leave many silent slots in the queue.
+        # Read missing ICCIDs on cards already identified by IMSI first.
+        order = ' ORDER BY (n.iccid IS NULL AND n.imsi IS NOT NULL) DESC,n.identity_due_at,n.slot_id'
+        return [r['slot_id'] for r in db.execute(DUE + order)]
 
 
 def candidate(relay, slot):
