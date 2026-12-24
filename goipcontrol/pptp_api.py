@@ -12,6 +12,7 @@ from goipcore.pptp_crypto import md4
 from portal.resources import APIError, audit
 
 from .database import Connection, require_current_schema
+from .device_identity import GST_FIRMWARE
 from .device_setup import SERIAL
 from .gateway_registration import decrypt, wrapping_key
 from .remote_sim_registration import TRANSPORTS
@@ -162,6 +163,13 @@ def sync_accounts(db, key):
                       if entry['action'] == 'pptp.remove_peer' and entry['entity_id'] in accounts]
     assigned = tunnel_sources(db)
     request = {'action': 'sync', 'accounts': accounts, 'legacy_revoked': legacy_revoked}
+    # Control timing is a property of the gateway, independent of its public IP.
+    gst = [row['id'] for row in db.execute(
+        f"SELECT id FROM devices WHERE kind='gateway' AND capacity IN (4,8,16,32) AND firmware IN {GST_FIRMWARE} "
+        "ORDER BY id"
+    ) if accounts.get(row['id'])]
+    if gst:
+        request['gst_devices'] = gst
     if assigned:
         request['reserved_addresses'] = sorted(assigned.values())
     store_tunnel_sources(db, service(request), assigned)

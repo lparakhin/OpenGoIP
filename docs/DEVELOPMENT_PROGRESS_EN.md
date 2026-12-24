@@ -1,8 +1,12 @@
 # Development progress
 
+## PPTP timing and stalled GST assignments
+
+SIM-06, SIM-07, DIST-05, SEC-03, SEC-04 and UI-02. The [PPTP listener](../goipcontrol/pptp_server.py) restores the 65-second idle interval for SIM Bank and GoIP-1. It keeps 35 seconds for authenticated multiport GST gateways. The [relay](../goipcontrol/native_sim_relay.py) now handles an early A1, a busy line and delayed SIM Bank identity reports without extending the recovery deadline. **Device connections** shows when recovery starts, waits, expires or stops. See the [field evidence, test commands and limits](stage_reports/15_RESULT_EN.md#pptp-timing-and-stalled-gst-assignments).
+
 ## GST Remote SIM and radio controls
 
-SIM-06, SIM-07, INV-01, SEC-04, UI-02 and API-02. Schema 108 stores the modem family for each port and the time of a recovery attempt for a SIM assignment. The [relay](../goipcontrol/native_sim_relay.py) can restart one idle modem after a stalled reconnect. The [PPTP service](../goipcontrol/pptp_server.py) checks the GoIP control connection before the first client timer expires. The [line card](../portal/app.js) uses the [reported modem](../goipcontrol/gst_modems.py) to select radio controls. See the [protocol comparison and test limits](stage_reports/15_RESULT_EN.md#gst-remote-sim-and-radio-controls).
+SIM-06, SIM-07, INV-01, SEC-04, UI-02 and API-02. Schema 108 stores the modem family for each port and the time of a recovery attempt for a SIM assignment. The [relay](../goipcontrol/native_sim_relay.py) can restart one idle modem after a stalled reconnect. The [PPTP service](../goipcontrol/pptp_server.py) records the duration and echo counts when a control connection ends. The [line card](../portal/app.js) uses the [reported modem](../goipcontrol/gst_modems.py) to select radio controls. See the [protocol comparison and test limits](stage_reports/15_RESULT_EN.md#gst-remote-sim-and-radio-controls).
 
 ## Roaming and packet data on SIM routes
 

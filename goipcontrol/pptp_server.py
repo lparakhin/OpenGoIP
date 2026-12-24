@@ -31,11 +31,11 @@ CALL_TIMEOUT = 10
 CONTROL_TIMEOUT = 10
 IDLE_TIMEOUT = 60
 ECHO_TIMEOUT = 30
-# GoIP pptpcd probes every 60 s and exits on a missed reply at the next
-# tick. Keep the control path active between those ticks. The SCCRQ
-# prefix selects timing only, never authentication or peer identity.
+# These clients share the same SCCRQ and probe every 60 seconds. Let
+# the client go first, except for authenticated multiport GST gateways.
 GOIP_START_PREFIX = pack('!HHIIHH6s', pptp.VERSION, 0, 2, 1, 5, 0, b'local\0')
-GOIP_PROBE_INTERVAL = 35
+GOIP_PROBE_INTERVAL = 65
+GST_PROBE_INTERVAL = 35
 REORDER_TIMEOUT = 0.20
 ACK_TIMEOUT = 1.0
 
@@ -343,10 +343,7 @@ class ControlConnection:
             version = unpack_from('!H', data)[0]
             await self.reply(pptp.Control.START_REPLY, pptp.start_reply(version))
             if version == pptp.VERSION:
-                idle_timeout = IDLE_TIMEOUT
-                if data.startswith(GOIP_START_PREFIX):
-                    idle_timeout = GOIP_PROBE_INTERVAL
-                await self.run_established(idle_timeout)
+                await self.run_established(data.startswith(GOIP_START_PREFIX))
         except asyncio.IncompleteReadError:
             if not self.writer.is_closing():
                 self.control_end = 'peer_eof'
@@ -361,7 +358,11 @@ class ControlConnection:
             self.writer.close()
             await self.close_call()
 
-    async def run_established(self, idle_timeout):
+    async def run_established(self, goip):
+        # Inspect the assigned device at the first possible probe, after
+        # authentication. A new call on this stream needs its own decision.
+        idle_timeout = IDLE_TIMEOUT
+        check_device = False
         echo = None
         loop = asyncio.get_running_loop()
         deadline = loop.time() + CALL_TIMEOUT
@@ -372,6 +373,13 @@ class ControlConnection:
                 if self.call_id is None or echo is not None:
                     self.control_end = 'echo_timeout' if echo is not None else 'call_timeout'
                     return
+                if check_device:
+                    check_device = False
+                    if not (self.authenticated and self.server.accounts.gst_multiport(
+                            self.channel.device_id, self.channel.account.address)):
+                        idle_timeout = GOIP_PROBE_INTERVAL
+                        deadline += idle_timeout - GST_PROBE_INTERVAL
+                        continue
                 echo = secrets.randbits(32)
                 await self.reply(pptp.Control.ECHO_REQUEST, pack('!I', echo))
                 self.echo_sent += 1
@@ -383,6 +391,8 @@ class ControlConnection:
                 return
             if kind == pptp.Control.OUTGOING_CALL:
                 await self.open_call(data)
+                check_device = goip
+                idle_timeout = GST_PROBE_INTERVAL if goip else IDLE_TIMEOUT
             elif kind == pptp.Control.ECHO_REQUEST:
                 self.echo_received += 1
                 await self.reply(pptp.Control.ECHO_REPLY, data + pack('!BBH', 1, 0, 0))

@@ -197,6 +197,16 @@ class Accounts:
         except (OSError, ValueError, TypeError, KeyError):
             return None, None, None
 
+    def gst_multiport(self, device_id, address):
+        # The first inventory sync after an upgrade may follow PPP login.
+        try:
+            state = json.loads(self.path.read_text())
+            peer = state['peers'][device_id]
+            return (state['enabled'] is True and peer['address'] == str(address)
+                    and peer.get('gst_multiport') is True and device_id not in state.get('revoked', ()))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            return False
+
     def claim(self, address, username, session):
         previous = self.claimed.get(address)
         if previous is not None and not previous.done.is_set():
