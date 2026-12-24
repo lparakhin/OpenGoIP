@@ -1,5 +1,9 @@
 # Development progress
 
+## Saved ICCID on occupied slots
+
+SIM-06, SIM-07, UI-02 and SEC-04. The [slot query](../portal/inventory.py) checks the current IMSI, the card history, the slot and the group. The [slot list and dialog](../portal/app.js) show the number in the existing ICCID field. The [test procedure](stage_reports/15_RESULT_EN.md#saved-iccid-on-occupied-slots) includes replacement, permissions, current reports and the browser display. All 35 selected PostgreSQL tests and the Chromium checks passed.
+
 ## ICCID after a SIM Bank card change
 
 SIM-06, SIM-07, COMP-P0-03 and SEC-04. The [bank listener](../goipcontrol/native_simbank.py) allows two seconds for native reports on a new card. The [worker](../goipcontrol/slot_identity.py) gives priority to a free card with only an IMSI. On assigned GST routes, the [relay](../goipcontrol/native_sim_relay.py) can use a verified ICCID from an existing card exchange. It sends no extra commands on that route. The four Remote SIM and SIM Bank test modules passed 92 tests. See the [Scheduler comparison, commands and field limits](stage_reports/15_RESULT_EN.md#iccid-after-a-sim-bank-card-change).

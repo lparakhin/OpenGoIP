@@ -193,6 +193,7 @@ function lineRegistration(record){
 function slotIdentity(record){
   if(record.presence!=='present'&&(record.identity_read!=='interrupted'||record.slot_in_use))return '—';
   if(record.identity_read==='reading')return 'Reading…';
+  if(record.slot_in_use&&record.saved_iccid&&!record.iccid)return 'In use';
   if(record.slot_in_use&&(!record.iccid||!record.imsi))return (record.iccid?'ICCID only':record.imsi?'IMSI only':'Not reported')+' · In use';
   if(record.identity_read==='interrupted'){
     const note=record.identity_note||'';
@@ -221,6 +222,7 @@ function cell(key,value,record=null){
   if(key==='capacity_source')return value==='xml'?'RADMIN · XML':'RADMIN · HTML';
   if(key==='capacity'&&record?.kind==='gateway'&&summaryEnabled)return esc(gatewayCapacity(record));
   if(key==='line_id'&&record?.vowifi_id)return esc(entityName('lines','wifi:'+record.vowifi_id));
+  if(key==='iccid'&&!value&&record?.saved_iccid)return esc(record.saved_iccid);
   if(key==='imsi'&&record?.usim_read_at)return esc(value)+'<br><small>'+esc(imsiNote(record))+'</small>';
   if(key==='identified'&&record&&'iccid' in record){
     const read=['iccid','imsi'].filter(field=>record[field]&&!(field==='imsi'&&record.usim_read_at));
@@ -1713,6 +1715,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       col.name==='gsm_state'?lineRegistration(record):
       col.name==='signal'&&pendingModem(record)?record.modem_report.rssi:
       col.name==='last_seen'&&pendingModem(record)?record.modem_report.observed_at:
+      col.name==='iccid'&&record.saved_iccid?record.iccid||record.saved_iccid:
       col.name==='card_identification'?slotIdentity(record):
       col.name==='imsi'&&(record.usim_read_at||record.multi_imsi)?[record.imsi||'—',
         record.usim_read_at&&imsiNote(record),record.multi_imsi&&'Multi-IMSI ('+record.observed_imsis.length+')'].filter(Boolean).join(' · '):
@@ -5313,7 +5316,7 @@ function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>(key!=='observed_imsis'||record.multi_imsi)&&
       !['text','redacted_text','password','can_manage_assignment','can_restart_assignment','can_reinitialize_sim',
-      'assignment_eligible','saved_identifiers','usim_read_at','registration_reject','vowifi_id',
+      'assignment_eligible','saved_identifiers','saved_iccid','usim_read_at','registration_reject','vowifi_id',
       'uptime','simtest','bank_read','card_timing','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }

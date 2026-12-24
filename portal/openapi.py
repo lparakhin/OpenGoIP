@@ -616,6 +616,9 @@ schemas['SIMBankSlotState'] = request({
     'multi_imsi': {'const': True, 'description': 'Multiple IMSIs observed for the same physical card.'},
     'observed_imsis': {'type': 'array', 'minItems': 2, 'uniqueItems': True,
                        'items': string(pattern='^[0-9]{6,15}$'), 'description': 'Most recent observation first.'},
+    'saved_iccid': {'type': 'string', 'pattern': '^[0-9]{18,22}$',
+                    'description': 'Display only. Last saved ICCID for the same SIM, slot and current IMSI on an '
+                                   'occupied slot. The current iccid stays null until the card reports it.'},
     'saved_identifiers': {'type': 'array', 'maxItems': 0, 'deprecated': True,
                           'description': 'Always empty. Missing slot identifiers stay null.'},
     'usim_read_at': {'type': 'string', 'format': 'date-time',
@@ -629,7 +632,8 @@ for path in ('/api/v1/slots', '/api/v1/slots/{id}'):
     paths[path]['get']['description'] += (
         ' An SMBT32 observation adds card data and its source. Remote SIM status and last registration are separate fields.'
         ' For a slot with an inventory card, assignment_available uses the same rule as the SIM list.'
-        ' Operators can see slot_in_use. The slot shows only current identifiers. For the current connection, slot_atr is the latest'
+        ' Operators can see slot_in_use. When iccid is null, saved_iccid can supply a display value'
+        ' for the same card on an occupied slot with a matching IMSI. For the current connection, slot_atr is the latest'
         ' validated answer in hexadecimal. slot_atr_at and slot_atr_source give its time and source.'
     )
 paths['/api/v1/slots/{id}/card']['get']['responses']['200']['content']['application/json']['schema'] = {

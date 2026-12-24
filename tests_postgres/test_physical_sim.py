@@ -290,6 +290,69 @@ class PhysicalSimTests(PhysicalSimCase):
         self.assertEqual(self.card(), {**first, 'imsi': C})
         self.assertEqual(self.identities(), [C, A, B])
 
+    def test_occupied_slot_displays_saved_iccid_on_matching_imsi_only_reconnect(self):
+        self.db.execute("INSERT INTO groups(id,name,created_at) VALUES ('fleet','Fleet',now())")
+        self.db.execute("UPDATE devices SET group_id='fleet'")
+        self.seed_user()
+        reader = self.seed_user('reader', 'viewer')
+        self.db.execute("INSERT INTO group_memberships(group_id,user_id) VALUES ('fleet',?)", (reader,))
+        self.native(1, 1, startup={'imsi': (A, 10), 'iccid': (ICCID, 11)})
+        card = self.card()
+        portal = self.enterContext(self.client())
+        self.login(portal)
+
+        def slot():
+            return portal.get('/api/v1/slots/slot').json()
+
+        self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+        self.native(1, 2, startup={'imsi': (A, 12)})
+        self.assertNotIn('saved_iccid', slot())  # The free slot can read the card.
+        self.db.execute("INSERT INTO bindings(id,sim_id,line_id,created_at) VALUES ('bind',?,'line',?)",
+                        (card['id'], self.start.isoformat()))
+        for value in (slot(), portal.get('/api/v1/slots').json()['items'][0],
+                      portal.get('/api/v1/slots/slot/card').json()):
+            self.assertEqual(value['saved_iccid'], ICCID)
+            self.assertIsNone(value['iccid'])
+            self.assertEqual(value['imsi'], A)
+            self.assertTrue(value['slot_in_use'])
+            self.assertFalse(value['assignment_available'])
+        self.assertIsNone(self.db.execute("SELECT iccid FROM current_slot_reports").fetchone()['iccid'])
+        self.assertEqual(portal.get('/api/v1/sims/' + card['id']).json()['iccid'], '')
+        with self.client() as scoped:
+            self.login(scoped, 'reader')
+            for path in ('slots', 'slots/slot', 'slots/slot/card'):
+                response = scoped.get('/api/v1/' + path)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn(ICCID, response.text)
+                self.assertNotIn('saved_iccid', response.text)
+
+        self.db.execute("INSERT INTO sims(id,label,group_id,imsi,iccid,created_at) "
+                        "VALUES ('ambiguous','Other','fleet',?,?,now())", (A, OTHER))
+        self.assertNotIn('saved_iccid', slot())
+        self.db.execute("DELETE FROM sims WHERE id='ambiguous'")
+        self.assertEqual(slot()['saved_iccid'], ICCID)
+        simbank_observations.store(self.db, 'bank', 'web', datetime.now(timezone.utc), [
+            simbank_observations.SlotObservation(1, 'present', 'on', None, A)])
+        self.assertEqual(slot()['observation_source'], 'radmin')
+        self.assertEqual(slot()['saved_iccid'], ICCID)
+        self.db.execute("UPDATE simbank_native_slots SET connection_id=NULL")
+        self.assertNotIn('saved_iccid', slot())
+        self.native(1, 3)
+        self.assertNotIn('saved_iccid', slot())
+        self.native(76, 12, A)
+        self.native(77, 13, ICCID)
+        self.assertEqual(slot()['iccid'], ICCID)
+        self.assertNotIn('saved_iccid', slot())
+        self.native(93, 14)
+        self.assertNotIn('saved_iccid', slot())
+        self.native(76, 15, B)
+        self.assertNotIn('saved_iccid', slot())
+        self.native(77, 16, OTHER)
+        self.assertEqual(slot()['iccid'], OTHER)
+        self.assertNotIn('saved_iccid', slot())
+        self.native(11, 17)
+        self.assertNotIn('saved_iccid', slot())
+
     def test_native_fresh_pairs_and_session_boundaries(self):
         self.native(1, 1)
         self.native(76, 2, A)

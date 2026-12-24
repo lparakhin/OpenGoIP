@@ -230,6 +230,16 @@ def bank_slot_observations(db, user, slot_ids):
     rows = db.execute(
         "SELECT s.id AS slot_id,COALESCE(o.presence,'unknown') AS presence,COALESCE(o.power,'unknown') AS power,"
         "o.iccid,o.imsi,"
+        # Keep the display fallback separate from the current card and all assignment checks.
+        "CASE WHEN o.iccid IS NULL AND o.imsi IS NOT NULL AND o.presence='present' AND o.power='on' "
+        "AND ns.connection_id IS NOT NULL AND ns.generation=r.generation AND ns.imsi=o.imsi "
+        "THEN (SELECT c.iccid FROM sims c JOIN physical_sim_imsis h ON h.sim_id=c.id AND h.iccid=c.iccid "
+        "AND h.imsi=o.imsi AND h.group_id IS NOT DISTINCT FROM c.group_id "
+        "WHERE c.id=a.id AND c.slot_id=s.id AND c.group_id IS NOT DISTINCT FROM d.group_id AND c.imsi=o.imsi "
+        "AND (ns.iccid IS NULL OR ns.iccid=c.iccid) "
+        "AND NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>c.id "
+        "AND other.group_id IS NOT DISTINCT FROM c.group_id AND (other.imsi=o.imsi OR other.iccid=c.iccid))) "
+        "END AS saved_iccid,"
         "physical.id AS physical_id,"
         "CASE WHEN ns.connection_id IS NOT NULL AND ns.generation=r.generation AND o.presence='present' "
         "AND o.power='on' THEN upper(encode(ns.slot_atr,'hex')) END AS slot_atr,"
@@ -265,6 +275,8 @@ def bank_slot_observations(db, user, slot_ids):
     for item in rows:
         slot_id = item.pop('slot_id')
         physical_id = item.pop('physical_id')
+        if user['role'] == 'viewer' or not item['slot_in_use'] or not item['saved_iccid']:
+            item.pop('saved_iccid')
         if item['slot_in_use']:
             item['assignment_available'] = False
             if timings.get(slot_id):
