@@ -471,6 +471,10 @@ For a GST tunnel with TCP keepalive, the server sends one extra control Echo fiv
 
 The field `echo_replied` counts replies that the server wrote to the control stream. It cannot confirm delivery to the client program. The fields `echo_sent` and `echo_matched` count only the normal watchdog requests and replies. The value `peer_eof` indicates that the peer closed its side of the control stream. Compare its time with the gateway system log.
 
+The idle timer waits for the first byte. The server then has 10 seconds to read the complete message. This rule does not extend a pending watchdog or call setup. The server answers each complete Echo request, including a request in the buffer when the peer closes its output.
+
+Check `echo_at_eof` to see how many Echo requests the server processed with an empty input buffer and a known end of stream. Zero does not exclude a FIN in transit. The value `max_echo_write_ms` measures the longest time from a complete request to the end of the local write and drain operations. It excludes network transit and processing on the gateway.
+
 To check a stalled connection, set `gateway` to the gateway serial number. Run this read-only query on the VPS after the gateway reconnects. Times are UTC. Each row gives the last time the server recorded that event for the line.
 
 ```bash

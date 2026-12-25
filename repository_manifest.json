@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-24",
+  "generated_on": "2026-12-25",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 125817,
-      "sha256": "0efeaed0906d5eda5becf080a85f2230fa56f35e8dff1d87a8ee567139f8a0f4"
+      "bytes": 126433,
+      "sha256": "a9ff76b107243744b6a5382cf73617ef6c00ce89f9d07a4ff7dbe535f7319a24"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 67283,
-      "sha256": "5427e68e7f6f72c162c1e4f6ad48fe8ee5cf65b0a157032b92b9f700e8b396d4"
+      "bytes": 67641,
+      "sha256": "b247d8786d7907094cd629d6f7af90d5df44f8dbbda841881d2d5e0469e63793"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -425,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 107105,
-      "sha256": "16d956ece1ca07cb9f9e3c8903ca3819d24c3e677672be1b80c6aef1e4c8ff05"
+      "bytes": 107739,
+      "sha256": "ded3b9d7ea07a6bc1ca2ff9fb1b304e82b87d18ff51c39089eaf9dbca542f4f5"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 584358,
-      "sha256": "fe04d3fdb06e59f5f5c5c22a033d3ec2789524c4b0d9e1eb052711feec730445"
+      "bytes": 587541,
+      "sha256": "e7e83811fb945c4ca6d264210f9baa9b3b7228d0cccbc17f6a71e9fa4cb47dec"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1645,8 +1645,8 @@
     },
     {
       "path": "goipcontrol/pptp_server.py",
-      "bytes": 25984,
-      "sha256": "ab48c5a31e85110cb2557b8e9253ded0110acb32e91cdd870d05f9b6ae2a7ad6"
+      "bytes": 27210,
+      "sha256": "d4bad04fd0eb2d1f885f93a74e64490ca50dd8c05e4d676a26bd7b1f1e513b52"
     },
     {
       "path": "goipcontrol/provision_listener.py",
@@ -131870,8 +131870,8 @@
     },
     {
       "path": "tests/test_native_pptp.py",
-      "bytes": 43295,
-      "sha256": "19013ade458e17c80e32091a117b70d9ba3cb9fec7dd73c831a62218f856e571"
+      "bytes": 46298,
+      "sha256": "4f172067c791f7eb684cf39c2bd268dedfcd9a6f4a9d8d985c782b137d1a3c8a"
     },
     {
       "path": "tests/test_network.py",

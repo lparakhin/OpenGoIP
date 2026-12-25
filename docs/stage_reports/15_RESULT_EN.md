@@ -2,6 +2,24 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## PPTP control frames at the idle deadline
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. On 25 December, each of three assigned lines had 28 Remote SIM reconnections in about 56 minutes. The last three reconnect times were within 166 ms. The next reports showed GSM registration only on line 2. Compare fresh reports on each line after 15 minutes on a separate protected route. A silent line with no recent traffic does not establish stability.
+
+The [listener](../../goipcontrol/pptp_server.py) previously applied the idle deadline to the entire message. In a loopback test, the header arrived before the deadline and the four-byte identifier arrived after it. The listener closed the stream. A split header could also start an unnecessary probe. The first byte now starts one 10-second completion period on an idle call. An outstanding probe keeps its deadline. See the [log fields](../NATIVE_DEPLOYMENT_EN.md#check-a-multiport-gst-gateway).
+
+This timing error does not explain the [observed FIN](#pptp-observations). The gateway closed its stream before the second reply. The service recorded two replies and an answer to a separate control check. Neither the local write count nor that check proves that the client processed the first reply.
+
+### GoIP-1 and GST clients
+
+The [GHSFVT images](../GOIP1_COMPARISON_EN.md) for 68-2 and 68-9 contain identical copies of `/usr/bin/pptpcd` and `/usr/bin/start_pptp`. The two GST1610 images 70-15 and 70-19-clcclog contain identical copies of `/bin/pptpcd` and `/bin/start_pptp` within that family. The client differs between families. The GoIP-1 script uses `VPN_DNS`. The line that sets `LAN_PORT_STATE=down` is a comment. The GST script uses `PPTP_SERVER_ADDR` and sets the LAN state to down. The GST application file `/usr/etc/svc.conf` requires the up state for `smb` and `rmsim_mon`. This dependency can interrupt all Remote SIM connections when the GST client restarts.
+
+The extracted 68-10 and 68-11 file systems refer to the launch script in the service configuration. They do not contain the script or the client at the specified paths. The review cannot establish the running client on those devices.
+
+An isolated ARM test exercised the timer and control message handlers with simulated I/O on 68-2, 68-9, 70-15 and 70-19. Each client processed 15 successive replies at simulated 60-second intervals. When the test withheld the first reply, each client answered a separate check but exited at the second timer event. The 70-15 client also completed 15 cycles with the Python listener on loopback. The tests did not reproduce signal 11. No equipment or live SIM was used.
+
+Run `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_pptp` with a disposable PostgreSQL cluster. The [socket tests](../../tests/test_native_pptp.py) split the Echo request after bytes 7 and 12. They also check two buffered requests at EOF, a stalled partial frame and a pending watchdog. The [account tests](../../tests_postgres/test_pptp.py) check which gateways qualify for GST control checks. The 438 application tests, 60 protocol tests, portal syntax check and 28 PostgreSQL PPTP tests passed.
+
 ## Repeated GST reconnections and PPTP control replies
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. On 24 December the gateway reported GSM registration on bank line 2 at 13:33:19 UTC after a recovery C40 at 13:31:40. Remote SIM reconnected at 13:33:41. The first subsequent report of lost GSM registration arrived at 13:34:00. The later gateway log contained 21 SIM absence errors on line 2. Lines 1 and 3 read their cards and searched for a network. The log contained no explicit network rejection for those lines.
