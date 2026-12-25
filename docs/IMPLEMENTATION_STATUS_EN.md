@@ -1,5 +1,7 @@
 # Development stage status
 
+GoIP gateways and SIM Bank now use [one PPTP Echo procedure](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank). Only a specific client disconnect near 120 seconds can enable a single repeat on the next connection. The [firmware tests](stage_reports/15_RESULT_EN.md#common-pptp-echo-procedure) cover GoIP-1, GST1610 and SMBT32. Tunnel stability on physical devices still needs verification.
+
 The [PPTP listener](NATIVE_DEPLOYMENT_EN.md#check-a-multiport-gst-gateway) can complete a control message across the idle deadline. The [GoIP-1 and GST comparison](stage_reports/15_RESULT_EN.md#pptp-control-frames-at-the-idle-deadline) covers client timing and the effect of a tunnel restart on Remote SIM. The cause of the reported signal 11 remains open.
 
 Schema 109 permits [bounded SIM recovery after a new module connection](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) on supported GST gateways with 4, 8, 16 or 32 lines. See [PPTP control checks](NATIVE_DEPLOYMENT_EN.md#check-a-multiport-gst-gateway) for the distinction between TCP delivery and a reply from the gateway.

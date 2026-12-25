@@ -32,11 +32,13 @@ CONTROL_TIMEOUT = 10
 IDLE_TIMEOUT = 60
 ECHO_TIMEOUT = 30
 # GoIP and SIM Bank initiate a control exchange every 60 seconds.
-# Keep the GST TCP mapping alive without starting a second PPTP timer.
+# Keep the TCP mapping alive without changing the client Echo interval.
 GOIP_START_PREFIX = pack('!HHIIHH6s', pptp.VERSION, 0, 2, 1, 5, 0, b'local\0')
 GOIP_PROBE_INTERVAL = 65
-GST_KEEPIDLE = 25
-GST_ECHO_CHECK_DELAY = 5
+GOIP_KEEPIDLE = 25
+GOIP_ECHO_CHECK_DELAY = 5
+GOIP_REPLY_REPEAT_DELAY = 1
+GOIP_RECONNECT_WINDOW = 300
 REORDER_TIMEOUT = 0.20
 ACK_TIMEOUT = 1.0
 
@@ -237,6 +239,9 @@ class PptpServer:
         self.make_channel = make_channel
         self.connections = {}
         self.calls = {}
+        # One (device ID, close time) per assigned address. Echo identifiers
+        # and reply bytes never cross connections.
+        self.echo_reconnects = {}
         self.auth_failures = AuthFailures()
 
     async def connect(self, reader, writer):
@@ -298,12 +303,14 @@ class ControlConnection:
         self.echo_sent = self.echo_matched = self.echo_received = self.echo_replied = 0
         self.echo_at_eof = 0
         self.max_echo_write_ms = 0.0
+        self.first_echo_at = self.last_echo_at = None
+        self.echo_repeat_timer = None
+        self.echo_repeat_result = 'off'
         self.control_end = 'control_closed'
-        self.gst_keepalive = False
-        self.keepalive_check = None
-        self.gst_check_timer = None
-        self.gst_check_id = None
-        self.gst_check_result = 'off'
+        self.goip_keepalive = False
+        self.echo_check_timer = None
+        self.echo_check_id = None
+        self.echo_check_result = 'off'
 
     @property
     def authenticated(self):
@@ -378,60 +385,93 @@ class ControlConnection:
     def record_control_end(self):
         now = asyncio.get_running_loop().time()
         age = now - self.accepted_at
+        # The affected GST closes TCP immediately after its second
+        # 60 s Echo, despite answering our independent check. Try one
+        # extra copy of the first reply on the next connection only.
+        if (self.goip_keepalive and self.owns_tunnel() and self.control_end == 'peer_eof'
+                and self.echo_check_result == 'matched' and self.echo_repeat_result == 'off'
+                and self.echo_received == self.echo_replied == 2 and not self.echo_sent
+                and 55 <= self.first_echo_at - self.accepted_at <= 65
+                and 115 <= age <= 125 and 0 <= now - self.last_echo_at <= 1):
+            self.server.echo_reconnects[self.channel.account.address] = (self.channel.device_id, now)
+            self.echo_repeat_result = 'armed'
         LOG.info('PPTP control ended peer=%s reason=%s age=%.1fs echo_sent=%d echo_matched=%d '
-                 'echo_received=%d tunnel=%s gst_keepalive=%s echo_replied=%d gst_check=%s '
-                 'echo_at_eof=%d max_echo_write_ms=%.2f',
+                 'echo_received=%d tunnel=%s goip_keepalive=%s echo_replied=%d echo_check=%s '
+                 'echo_at_eof=%d max_echo_write_ms=%.2f echo_repeat=%s',
                  self.peer, self.control_end, age,
                  self.echo_sent, self.echo_matched, self.echo_received,
-                 getattr(self.channel.account, 'address', None), self.gst_keepalive,
-                 self.echo_replied, self.gst_check_result, self.echo_at_eof, self.max_echo_write_ms)
+                 getattr(self.channel.account, 'address', None), self.goip_keepalive,
+                 self.echo_replied, self.echo_check_result, self.echo_at_eof, self.max_echo_write_ms,
+                 self.echo_repeat_result)
 
-    def configure_gst_keepalive(self):
-        # Many devices can share the same public IP. Match the authenticated
-        # device and its assigned address, never the source IP alone.
-        if not (self.authenticated and self.server.accounts.gst_multiport(
-                self.channel.device_id, self.channel.account.address)):
+    def owns_tunnel(self):
+        # Many devices can share the same public IP.
+        return (self.authenticated and self.channel.device_id is not None
+                and self.server.accounts.claimed.get(self.channel.account.address) is self.channel)
+
+    def configure_goip_keepalive(self):
+        if not self.owns_tunnel():
             return
         conn = self.writer.get_extra_info('socket')
         if conn is None:
             return
         try:
-            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, GST_KEEPIDLE)
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, GOIP_KEEPIDLE)
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 7)
             conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            self.gst_keepalive = True
+            self.goip_keepalive = True
+            previous = self.server.echo_reconnects.pop(self.channel.account.address, None)
+            if (previous and previous[0] == self.channel.device_id
+                    and 0 <= self.accepted_at - previous[1] <= GOIP_RECONNECT_WINDOW):
+                self.echo_repeat_result = 'pending'
         except (AttributeError, OSError):
             LOG.warning('PPTP TCP keepalive unavailable. The control timeout still applies.')
 
     async def answer_echo(self, ident, *, probe_pending):
         loop = asyncio.get_running_loop()
-        started = loop.time()
+        self.last_echo_at = loop.time()
+        if self.echo_received == 0:
+            self.first_echo_at = self.last_echo_at
         self.echo_received += 1
         if self.reader.at_eof():
             self.echo_at_eof += 1
         reply = ident + pack('!BBH', 1, 0, 0)
         await self.reply(pptp.Control.ECHO_REPLY, reply)
         self.echo_replied += 1
-        self.max_echo_write_ms = max(self.max_echo_write_ms, (loop.time() - started) * 1000)
-        if self.gst_keepalive and self.gst_check_result == 'off' and not probe_pending:
-            self.gst_check_result = 'scheduled'
-            self.gst_check_timer = loop.call_later(GST_ECHO_CHECK_DELAY, self.check_gst_control)
+        self.max_echo_write_ms = max(self.max_echo_write_ms, (loop.time() - self.last_echo_at) * 1000)
+        if self.goip_keepalive and self.echo_check_result == 'off' and not probe_pending:
+            if self.echo_repeat_result == 'pending' and self.echo_received == 1:
+                self.echo_repeat_timer = loop.call_later(GOIP_REPLY_REPEAT_DELAY, self.repeat_echo_reply, reply)
+            self.echo_check_result = 'scheduled'
+            self.echo_check_timer = loop.call_later(GOIP_ECHO_CHECK_DELAY, self.check_goip_control)
 
-    def check_gst_control(self):
+    def repeat_echo_reply(self, reply):
+        self.echo_repeat_timer = None
+        if (self.echo_repeat_result != 'pending' or not self.goip_keepalive or self.echo_received != 1
+                or self.writer.is_closing() or self.reader.at_eof() or not self.owns_tunnel()):
+            self.echo_repeat_result = 'cancelled'
+            return
+        try:
+            self.writer.write(pptp.control_message(pptp.Control.ECHO_REPLY, reply))
+            self.echo_repeat_result = 'sent'
+        except OSError:
+            self.echo_repeat_result = 'write_error'
+
+    def check_goip_control(self):
         # A TCP ACK does not show whether pptpcd still reads control messages.
         # One independent Echo after the first reply tests that direction.
         # Do not shorten the idle deadline or close a call on a missing response.
-        self.gst_check_timer = None
-        if not self.authenticated or not self.gst_keepalive or self.writer.is_closing():
+        self.echo_check_timer = None
+        if not self.goip_keepalive or not self.owns_tunnel() or self.writer.is_closing() or self.reader.at_eof():
             return
-        self.gst_check_id = secrets.randbits(32)
+        self.echo_check_id = secrets.randbits(32)
         try:
-            self.writer.write(pptp.control_message(pptp.Control.ECHO_REQUEST, pack('!I', self.gst_check_id)))
-            self.gst_check_result = 'sent'
+            self.writer.write(pptp.control_message(pptp.Control.ECHO_REQUEST, pack('!I', self.echo_check_id)))
+            self.echo_check_result = 'sent'
         except OSError:
-            self.gst_check_id = None
-            self.gst_check_result = 'write_error'
+            self.echo_check_id = None
+            self.echo_check_result = 'write_error'
 
     async def run_established(self, goip):
         idle_timeout = GOIP_PROBE_INTERVAL if goip else IDLE_TIMEOUT
@@ -447,9 +487,9 @@ class ControlConnection:
                     self.control_end = 'echo_timeout' if echo is not None else 'call_timeout'
                     return
                 echo = secrets.randbits(32)
-                if echo == self.gst_check_id:
+                if echo == self.echo_check_id:
                     echo ^= 1
-                self.gst_check_id = None
+                self.echo_check_id = None
                 await self.reply(pptp.Control.ECHO_REQUEST, pack('!I', echo))
                 self.echo_sent += 1
                 deadline = loop.time() + ECHO_TIMEOUT
@@ -460,18 +500,15 @@ class ControlConnection:
                 return
             if kind == pptp.Control.OUTGOING_CALL:
                 await self.open_call(data, goip=goip)
-                if goip and self.keepalive_check is None and self.call_id is not None:
-                    # Allow time for the account sync and PPP authentication.
-                    self.keepalive_check = loop.call_later(PENDING_TIMEOUT, self.configure_gst_keepalive)
             elif kind == pptp.Control.ECHO_REQUEST:
                 await self.answer_echo(data, probe_pending=echo is not None)
             elif kind == pptp.Control.ECHO_REPLY:
                 ident, result, _, _ = unpack('!IBBH', data)
-                if self.gst_check_result == 'sent' and ident == self.gst_check_id and echo is None:
-                    self.gst_check_result = 'matched' if result == 1 else 'rejected'
+                if self.echo_check_result == 'sent' and ident == self.echo_check_id and echo is None:
+                    self.echo_check_result = 'matched' if result == 1 else 'rejected'
                     if self.authenticated:
-                        LOG.info('PPTP GST control check tunnel=%s gst_check=%s',
-                                 self.channel.account.address, self.gst_check_result)
+                        LOG.info('PPTP GoIP control check tunnel=%s echo_check=%s echo_repeat=%s',
+                                 self.channel.account.address, self.echo_check_result, self.echo_repeat_result)
                     continue
                 if ident == echo and result == 1:
                     self.echo_matched += 1
@@ -500,10 +537,16 @@ class ControlConnection:
         if self.call_id is not None:
             await self.reply(pptp.Control.OUTGOING_REPLY, pptp.call_reply(0, peer_id, result=7))
             return
+
+        def on_authenticated():
+            self.cancel_pending_timer()
+            if goip:
+                self.configure_goip_keepalive()
+
         channel = self.server.make_channel(self.server.accounts, self.send_frame,
                                            peer=self.peer,
                                            auth_blocked=self.auth_blocked,
-                                           on_authenticated=self.cancel_pending_timer,
+                                           on_authenticated=on_authenticated,
                                            on_auth_failure=lambda name, known: self.server.auth_failed(self.peer, name, known))
         call_id = secrets.randbelow(65535) + 1
         while (self.peer, call_id) in self.server.calls:
@@ -533,22 +576,23 @@ class ControlConnection:
     async def close_call(self):
         if self.call_id is None:
             return
-        if self.keepalive_check is not None:
-            self.keepalive_check.cancel()
-            self.keepalive_check = None
-        if self.gst_check_timer is not None:
-            self.gst_check_timer.cancel()
-            self.gst_check_timer = None
-        self.gst_check_id = None
-        self.gst_check_result = 'off'
-        if self.gst_keepalive:
+        if self.echo_check_timer is not None:
+            self.echo_check_timer.cancel()
+            self.echo_check_timer = None
+        if self.echo_repeat_timer is not None:
+            self.echo_repeat_timer.cancel()
+            self.echo_repeat_timer = None
+        self.echo_repeat_result = 'off'
+        self.echo_check_id = None
+        self.echo_check_result = 'off'
+        if self.goip_keepalive:
             conn = self.writer.get_extra_info('socket')
             if conn is not None and not self.writer.is_closing():
                 try:
                     conn.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 0)
                 except OSError:
                     pass
-            self.gst_keepalive = False
+            self.goip_keepalive = False
         self.server.calls.pop((self.peer, self.call_id), None)
         self.call.close()
         self.call_id = None

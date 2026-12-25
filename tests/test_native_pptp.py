@@ -117,6 +117,7 @@ class MemoryChannel:
         self.on_authenticated = on_authenticated
         self.on_auth_failure = on_auth_failure
         self.account = None
+        self.device_id = None
         self.frames = []
         self.started = False
         self.closed = asyncio.Event()
@@ -188,38 +189,41 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((kind, peer_id, result), (8, 0x1234, 1))
         return call_id
 
-    async def test_gst_tcp_keepalive_only_on_assigned_tunnel_and_both_clients_probe_first(self):
-        self.assertLess(pptp_server.GST_KEEPIDLE, 60)
+    async def goip_call(self, device='gst', address='10.243.84.13', *, start=GOIP_START, claim=True):
+        reader, writer = await self.connect()
+        await self.open_call(reader, writer, start)
+        channel = self.channels[-1]
+        channel.device_id = device
+        channel.account = pptp_ppp.Account(bytes(16), ipaddress.IPv4Address(address))
+        if claim:
+            self.daemon.accounts.claimed[channel.account.address] = channel
+        channel.on_authenticated()
+        return reader, writer, channel.send.__self__
+
+    async def test_goip_and_bank_share_echo_timing_but_not_recovery_state(self):
+        self.assertLess(pptp_server.GOIP_KEEPIDLE, 60)
         self.assertGreater(pptp_server.GOIP_PROBE_INTERVAL, 60)
-        with (TemporaryDirectory() as test_dir,
-              patch.object(pptp_server, 'PENDING_TIMEOUT', 0.2),
-              patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.55)):
-            self.daemon.accounts.path = Path(test_dir) / 'accounts.json'
-            reader, writer = await self.connect()
-            await self.open_call(reader, writer, GOIP_START)
-            bank, other = await self.connect()
-            await self.open_call(bank, other, GOIP_START)
-            peers = {}
-            for n, device in enumerate(('gst', 'bank'), 10):
-                channel = self.channels[n - 10]
-                channel.device_id = device
+        with (patch.object(pptp_server, 'GOIP_ECHO_CHECK_DELAY', 0.12),
+              patch.object(pptp_server, 'GOIP_REPLY_REPEAT_DELAY', 0.025)):
+            peers = []
+            for n, device in enumerate(('goip1', 'gst', 'bank'), 10):
                 address = ipaddress.IPv4Address('10.243.84.' + str(n))
-                channel.account = pptp_ppp.Account(bytes(16), address)
-                channel.on_authenticated()
-                peers[device] = {'address': str(address)}
-            peers['gst']['gst_multiport'] = True
-            self.daemon.accounts.path.write_text(json.dumps({'enabled': True, 'peers': peers}))
-            await asyncio.sleep(0.25)
-            gateway_socket, bank_socket = [c.send.__self__.writer.get_extra_info('socket') for c in self.channels]
-            self.assertEqual(gateway_socket.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE), 1)
-            self.assertEqual(gateway_socket.getsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE), 25)
-            self.assertEqual(bank_socket.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE), 0)
-            for ident in (b'ABCD', b'EFGH'):
-                for source, sink in ((reader, writer), (bank, other)):
-                    sink.write(message(5, ident))
-                    self.assertEqual(await self.read_message(source), (6, ident + bytes((1, 0, 0, 0))))
-            # A silent peer still receives the normal PPTP watchdog request.
-            self.assertEqual((await self.read_message(reader))[0], 5)
+                if device == 'gst':
+                    self.daemon.echo_reconnects[address] = (device, asyncio.get_running_loop().time())
+                reader, writer, control = await self.goip_call(device, str(address))
+                sock = control.writer.get_extra_info('socket')
+                self.assertEqual(sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE), 1)
+                self.assertEqual(sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE), 25)
+                peers.append((device, reader, writer))
+                writer.write(message(5, b'ABCD'))
+            for device, reader, writer in peers:
+                reply = (6, b'ABCD' + bytes((1, 0, 0, 0)))
+                self.assertEqual(await self.read_message(reader), reply)
+                if device == 'gst':
+                    self.assertEqual(await self.read_message(reader), reply)
+                kind, challenge = await self.read_message(reader)
+                self.assertEqual(kind, 5)
+                writer.write(message(6, challenge + bytes((1, 0, 0, 0))))
 
     async def test_goip_control_negotiates_the_gst_framing_and_call_speed(self):
         # GST1610 70-15 requests framing 2 and a range from 2,400 to 10,000,000.
@@ -232,21 +236,13 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
             kind, body = await self.read_message(reader)
             self.assertEqual((kind, struct.unpack_from('!I', body, 8)[0]), (8, speed))
 
-    async def test_gst_checks_the_control_reader_once_without_replacing_the_watchdog(self):
-        with (patch.object(pptp_server, 'GST_ECHO_CHECK_DELAY', 0.04),
+    async def test_echo_checks_the_control_reader_once_without_replacing_the_watchdog(self):
+        with (patch.object(pptp_server, 'GOIP_ECHO_CHECK_DELAY', 0.04),
               patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.35),
               patch.object(pptp_server, 'ECHO_TIMEOUT', 0.15),
-              patch.object(self.daemon.accounts, 'gst_multiport', return_value=True),
               patch.object(pptp_server.secrets, 'randbits', return_value=12345)):
             for respond in (True, False):
-                reader, writer = await self.connect()
-                await self.open_call(reader, writer, GOIP_START)
-                channel = self.channels[-1]
-                channel.device_id = 'gst'
-                channel.account = pptp_ppp.Account(bytes(16), ipaddress.IPv4Address('10.243.84.13'))
-                channel.on_authenticated()
-                control = channel.send.__self__
-                control.configure_gst_keepalive()
+                reader, writer, control = await self.goip_call()
                 # The two client identifiers have a specific byte order on the wire.
                 for n, token in enumerate(('73483366', '51dcb074')):
                     ident = bytes.fromhex(token)
@@ -257,7 +253,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(kind, 5)
                         if respond:
                             writer.write(message(6, check + bytes((1, 0, 0, 0))))
-                self.assertEqual(control.gst_check_result, 'matched' if respond else 'sent')
+                self.assertEqual(control.echo_check_result, 'matched' if respond else 'sent')
                 self.assertEqual((control.echo_replied, control.echo_sent, control.echo_matched), (2, 0, 0))
                 with self.assertRaises(TimeoutError):
                     await asyncio.wait_for(reader.read(1), 0.1)
@@ -268,7 +264,94 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
                 self.assertEqual(control.control_end, 'echo_timeout')
 
-    async def test_goip_without_inventory_does_not_get_early_probe(self):
+    async def test_goip_peer_eof_arms_one_copy_of_the_next_calls_first_reply_only(self):
+        success = bytes((1, 0, 0, 0))
+        with (patch.object(pptp_server, 'GOIP_ECHO_CHECK_DELAY', 0.1),
+              patch.object(pptp_server, 'GOIP_REPLY_REPEAT_DELAY', 0.025)):
+            for attempt, age in enumerate((90, 120, 120)):
+                reader, writer, control = await self.goip_call()
+                ident = struct.pack('!I', attempt + 1)
+                writer.write(message(5, ident))
+                self.assertEqual(await self.read_message(reader), (6, ident + success))
+                if attempt == 2:
+                    self.assertEqual(await self.read_message(reader), (6, ident + success))
+                    self.assertEqual(control.echo_repeat_result, 'sent')
+                kind, challenge = await self.read_message(reader)
+                self.assertEqual(kind, 5)
+                writer.write(message(6, challenge + success) + message(5, b'next'))
+                self.assertEqual(await self.read_message(reader), (6, b'next' + success))
+                self.assertEqual(control.echo_check_result, 'matched')
+                self.assertEqual((control.echo_received, control.echo_replied), (2, 2))
+                # Set the two elapsed times without waiting two minutes.
+                control.accepted_at = control.last_echo_at - age
+                control.first_echo_at = control.accepted_at + 60
+                with self.assertRaises(TimeoutError):
+                    await asyncio.wait_for(reader.read(1), 0.06)
+                with self.assertLogs(pptp_server.LOG, level='INFO') as logs:
+                    writer.write_eof()
+                    self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+                ended = next(item for item in logs.output if 'PPTP control ended' in item)
+                self.assertIn('echo_replied=2 echo_check=matched', ended)
+                self.assertIn('max_echo_write_ms=', ended)
+                self.assertIn('echo_repeat=' + ('off', 'armed', 'sent')[attempt], ended)
+                self.assertEqual(bool(self.daemon.echo_reconnects), attempt == 1)
+
+    async def test_two_echoes_without_the_observed_close_sequence_do_not_arm_a_repeat(self):
+        success = bytes((1, 0, 0, 0))
+        with patch.object(pptp_server, 'GOIP_ECHO_CHECK_DELAY', 0.02):
+            for case in ('unanswered', 'early_first', 'late_close', 'lost_claim'):
+                with self.subTest(case=case):
+                    reader, writer, control = await self.goip_call()
+                    writer.write(message(5, b'one!'))
+                    self.assertEqual(await self.read_message(reader), (6, b'one!' + success))
+                    kind, check = await self.read_message(reader)
+                    self.assertEqual(kind, 5)
+                    if case != 'unanswered':
+                        writer.write(message(6, check + success))
+                    writer.write(message(5, b'two!'))
+                    self.assertEqual(await self.read_message(reader), (6, b'two!' + success))
+                    control.accepted_at = control.last_echo_at - 120
+                    control.first_echo_at = control.accepted_at + (30 if case == 'early_first' else 60)
+                    if case == 'late_close':
+                        control.last_echo_at -= 3
+                    if case == 'lost_claim':
+                        self.daemon.accounts.release(control.channel.account.address, control.channel)
+                    writer.write_eof()
+                    self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+                    self.assertEqual(control.control_end, 'peer_eof')
+                    self.assertFalse(self.daemon.echo_reconnects)
+
+    async def test_echo_repeat_cannot_cross_devices_or_survive_a_new_request_or_clear(self):
+        address = ipaddress.IPv4Address('10.243.84.13')
+        with patch.object(pptp_server, 'GOIP_REPLY_REPEAT_DELAY', 0.04):
+            for case in ('unclaimed', 'generic_start', 'other_device', 'other_address', 'expired',
+                         'overlap', 'new_request', 'clear', 'replaced'):
+                with self.subTest(case=case):
+                    elapsed = {'expired': 301, 'overlap': -10}.get(case, 1)
+                    self.daemon.echo_reconnects[address] = ('gst', asyncio.get_running_loop().time() - elapsed)
+                    reader, writer, control = await self.goip_call(
+                        'other' if case == 'other_device' else 'gst',
+                        '10.243.84.12' if case == 'other_address' else str(address),
+                        start=START if case == 'generic_start' else GOIP_START, claim=case != 'unclaimed')
+                    eligible = case in ('new_request', 'clear', 'replaced')
+                    self.assertEqual(control.echo_repeat_result, 'pending' if eligible else 'off')
+                    writer.write(message(5, b'peer'))
+                    self.assertEqual(await self.read_message(reader), (6, b'peer' + bytes((1, 0, 0, 0))))
+                    if case == 'replaced':
+                        self.daemon.accounts.release(address, control.channel)
+                    elif case == 'new_request':
+                        writer.write(message(5, b'new!'))
+                        self.assertEqual(await self.read_message(reader), (6, b'new!' + bytes((1, 0, 0, 0))))
+                    elif case == 'clear':
+                        writer.write(message(12, struct.pack('!HH', 0x1234, 0)))
+                        self.assertEqual((await self.read_message(reader))[0], 13)
+                        self.assertIsNone(control.echo_repeat_timer)
+                    with self.assertRaises(TimeoutError):
+                        await asyncio.wait_for(reader.read(1), 0.1)
+                    writer.close()
+                    await writer.wait_closed()
+
+    async def test_goip_without_authentication_does_not_get_early_probe(self):
         with patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.15):
             reader, writer = await self.connect()
             await self.open_call(reader, writer, GOIP_START)

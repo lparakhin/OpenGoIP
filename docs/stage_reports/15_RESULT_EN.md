@@ -2,6 +2,26 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Common PPTP Echo procedure
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. Four field records showed peer EOF at 120.1 seconds. Each had two Echo requests, two primary replies, a matched control check and no watchdog request. The [listener](../../goipcontrol/pptp_server.py) uses the [same timing and repeat limits](../NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) for GoIP and SIM Bank. The retry decision uses the active PPP assignment. The next connection must match the device ID and tunnel address. The server never copies a reply from a different connection. The [host service](../../deploy/native/opengoip-pptp) accepts the old sync format and removes the GST list without changing addresses.
+
+### SIM Bank firmware
+
+The [firmware inventory](../firmware_capabilities.json) identifies SMBT32-1.01-4-10. Its [base files](../../research/firmware_analysis/extracted/smb_base_lzma/bin) include `pptpcd`, `pppmon` and `start_pptp`. The client differs from GST1610 70-15. The monitor and launch script match byte for byte. The script sets `LAN_PORT_STATE=down` and keeps a route to the PPTP server through the original interface.
+
+The [application service configuration](../../research/firmware_analysis/extracted/smb_app_lzma/etc/svc.conf) requires `VOIP_LIC=1` for `smb`. It has no LAN state condition for that service. With PPTP enabled, [start_smb](../../research/firmware_analysis/extracted/smb_app_lzma/bin/start_smb) waits two seconds and checks for `pptp0` to update the VPN status before it starts `smb_sim`. Loss of the tunnel can interrupt data from several slots. These files do not establish that the bank resets the cards or restarts its SIM service each time.
+
+### Tests and remaining checks
+
+Isolated ARM tests used the control message handlers and timer callbacks from GHSFVT 68-2, GHSFVT 68-9 and SMBT32 4-10. Each completed 120 simulated cycles per successful case. Cases included a single reply, a duplicate, two replies in one read, a delayed copy with a previous identifier, and an independent request before, during or after the client exchange. A missing reply caused a normal client exit at the second timer event even when the client answered the separate check. This result does not explain the reported signal 11.
+
+Loopback tests connected the emulated control handlers to the Python listener with simulated PPP ownership. A previous close sequence enabled one repeat. In real time, GHSFVT 68-9 and SMBT32 4-10 processed both copies. For GHSFVT 68-2 and GST1610 70-15, the test harness withheld the primary reply and delivered only the repeat. All four clients answered the check at 65 seconds and remained connected for the full 125-second observation period. In separate accelerated tests, all four processed 15 cycles with either delivery pattern. The tests did not use physical modems or SIM cards.
+
+Run `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_pptp` on a disposable PostgreSQL cluster. The 441 application tests, 60 protocol tests, portal syntax check and 28 PostgreSQL PPTP tests passed. The [socket tests](../../tests/test_native_pptp.py) cover shared public addresses, expiry, an unmatched probe, stream closure, a replaced owner, a new request and call release. The [host tests](../../tests_postgres/test_pptp.py) cover all five gateway capacities, SIM Bank and upgrade from the old list.
+
+On hardware, compare 15-minute intervals with and without the tunnel. Check the tunnel lifetime, Remote SIM reconnections, card traffic and cellular registration separately. A local write of a second copy cannot establish that the client processed it.
+
 ## PPTP control frames at the idle deadline
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. On 25 December, each of three assigned lines had 28 Remote SIM reconnections in about 56 minutes. The last three reconnect times were within 166 ms. The next reports showed GSM registration only on line 2. Compare fresh reports on each line after 15 minutes on a separate protected route. A silent line with no recent traffic does not establish stability.

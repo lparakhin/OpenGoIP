@@ -215,9 +215,6 @@ def active_accounts(state):
 def account_view(state):
     peers = {ident: {key: peer[key] for key in ('username', 'nt_hash', 'address')}
              for ident, peer in active_accounts(state).items()} if state['enabled'] else {}
-    for ident in state.get('gst_devices', ()):
-        if ident in peers:
-            peers[ident]['gst_multiport'] = True
     inactive = {peer['username']: ident for ident, peer in state['peers'].items()
                 if ident not in peers and peer.get('username')} if state['enabled'] else {}
     return json.dumps({'enabled': state['enabled'], 'peers': peers, 'inactive_usernames': inactive}) + '\n'
@@ -382,14 +379,12 @@ def desired_state(state, request):
             for ident, account in accounts.items()
         ):
             raise RequestError(422, 'Invalid PPTP device data.')
-        # Keep timing metadata out of the account comparison in apply().
-        # Discovering a gateway model must not restart unrelated tunnels.
+        # Accept the previous sync format during an upgrade. All devices now
+        # use the same Echo policy. Remove the obsolete list without a restart.
         gst = request.get('gst_devices', [])
         if not isinstance(gst, list) or any(not isinstance(ident, str) or not accounts.get(ident) for ident in gst):
             raise RequestError(422, 'Invalid PPTP gateway selection.')
         result.pop('gst_devices', None)
-        if gst:
-            result['gst_devices'] = sorted(set(gst))
         serials = [account['username'] for account in accounts.values() if account is not None]
         if len(set(serials)) != len(serials):
             raise RequestError(422, 'PPTP serial numbers must be unique.')
