@@ -110,9 +110,10 @@ class WireTests(unittest.TestCase):
 
 
 class MemoryChannel:
-    def __init__(self, send, peer, auth_blocked, on_authenticated, on_auth_failure):
+    def __init__(self, send, peer, auth_blocked, on_authenticated, on_auth_failure, ipcp_first):
         self.send = send
         self.peer = peer
+        self.ipcp_first = ipcp_first
         self.auth_blocked = auth_blocked
         self.on_authenticated = on_authenticated
         self.on_auth_failure = on_auth_failure
@@ -235,6 +236,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((kind, struct.unpack_from('!I', body, 4)[0]), (2, framing))
             kind, body = await self.read_message(reader)
             self.assertEqual((kind, struct.unpack_from('!I', body, 8)[0]), (8, speed))
+            self.assertEqual(self.channels[-1].ipcp_first, start == GOIP_START)
 
     async def test_echo_checks_the_control_reader_once_without_replacing_the_watchdog(self):
         with (patch.object(pptp_server, 'GOIP_ECHO_CHECK_DELAY', 0.04),
@@ -811,27 +813,77 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         decoder = pptp_crypto.StatelessMppe(TRANSMIT_KEY)
         self.assertEqual(decoder.decrypt(sent[-1][4:]), b'\x00\x21' + output)
 
-    async def test_goip_negotiates_stateless_mppe_40_after_nak(self):
-        session, sent, response = self.session()
+    async def test_goip_waits_for_both_ipcp_directions_and_still_requires_mppe(self):
+        session, sent, response = self.session(ipcp_first=True)
         session.deliver(response)
-        ccp, ipcp = sent[-2:]
-        self.assertEqual(ccp[8:], bytes.fromhex('12 06 01 00 00 40'))
+        ipcp = sent[-1]
+        self.assertEqual(ipcp, ppp_control(0x8021, 1, ipcp[5], b'\x03\x06' + pptp_ppp.LOCAL.packed))
+        self.assertEqual(set(session.pending), {pptp_ppp.IPCP})
+        assigned_ip = b'\x03\x06' + session.account.address.packed
+        session.deliver(ppp_control(0x8021, 1, 1, assigned_ip))
+        self.assertEqual(sent[-1], ppp_control(0x8021, 2, 1, assigned_ip))
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], b''))
+        self.assertEqual(set(session.pending), {pptp_ppp.IPCP})
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        ccp = sent[-1]
+        self.assertEqual(ccp, ppp_control(0x80fd, 1, ccp[5], pptp_ppp.MPPE_128))
+        n = len(sent)
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        session.deliver(ppp_control(0x8021, 1, 2, assigned_ip))
+        self.assertEqual(sent[n:], [ppp_control(0x8021, 2, 2, assigned_ip)])
+        session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
+        session.deliver(b'\xff\x03\x00\x21' + ipv4('10.243.84.10', '10.243.84.1'))
+        self.assertIsNone(session.link_setup)
+        self.assertIsNone(session.receive_mppe)
+        self.assertFalse(session.early_packets)
+        self.assertEqual(self.accounts.status.devices, {})
+        session.deliver(ppp_control(0x80fd, 1, 3, pptp_ppp.MPPE_128))
+        await session.link_setup
+        self.assertEqual(session.link.packets, [])
+
+    async def test_goip_does_not_skip_ipcp_on_retry_or_open_a_link_without_ccp(self):
+        session, sent, response = self.session(ipcp_first=True)
+        session.deliver(response)
+        ipcp = sent[-1]
+        session.timer.cancel()
+        session.retry()
+        self.assertEqual(sent[-1], ipcp)
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        session.deliver(ppp_control(0x8021, 1, 1, b'\x03\x06' + session.account.address.packed))
+        ccp = sent[-1]
+        self.assertEqual(set(session.pending), {pptp_ppp.CCP})
+        session.timer.cancel()
+        session.retry()
+        self.assertEqual(sent[-1], ccp)
+        session.deliver(ppp_control(0x80fd, 4, ccp[5], ccp[8:]))
+        self.assertTrue(session.done.is_set())
+        self.assertIsNone(session.link_setup)
+        self.assertEqual(self.accounts.status.devices, {})
+
+    async def test_goip_negotiates_stateless_mppe_40_after_nak(self):
+        session, sent, response = self.session(ipcp_first=True)
+        session.deliver(response)
+        ipcp = sent[-1]
         mppe_40 = bytes.fromhex('12 06 01 00 00 20')
         ip_request = bytes.fromhex('03 06 00 00 00 00')
         dns_request = bytes.fromhex('81 06 00 00 00 00 83 06 00 00 00 00')
         session.deliver(ppp_control(0x8021, 1, 1, ip_request + dns_request))
         self.assertEqual(sent[-1], ppp_control(0x8021, 4, 1, dns_request))
+        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
+        session.deliver(ppp_control(0x8021, 1, 2, ip_request))
+        assigned_ip = bytes.fromhex('03 06 0a f3 54 0a')
+        self.assertEqual(sent[-1], ppp_control(0x8021, 3, 2, assigned_ip))
+        self.assertFalse(session.pending)
+        session.deliver(ppp_control(0x8021, 1, 3, assigned_ip))
+        self.assertEqual(sent[-2], ppp_control(0x8021, 2, 3, assigned_ip))
+        ccp = sent[-1]
+        self.assertEqual(ccp, ppp_control(0x80fd, 1, ccp[5], pptp_ppp.MPPE_128))
         session.deliver(ppp_control(0x80fd, 1, 1, mppe_40))
         self.assertEqual(sent[-1], ppp_control(0x80fd, 2, 1, mppe_40))
         session.deliver(ppp_control(0x80fd, 3, ccp[5], mppe_40))
         retry = sent[-1]
         self.assertEqual(retry, ppp_control(0x80fd, 1, retry[5], mppe_40))
         self.assertNotEqual(retry[5], ccp[5])
-        session.deliver(ppp_control(0x8021, 2, ipcp[5], ipcp[8:]))
-        session.deliver(ppp_control(0x8021, 1, 2, ip_request))
-        assigned_ip = bytes.fromhex('03 06 0a f3 54 0a')
-        self.assertEqual(sent[-1], ppp_control(0x8021, 3, 2, assigned_ip))
-        session.deliver(ppp_control(0x8021, 1, 3, assigned_ip))
         self.assertIsNone(session.link)
         session.deliver(ppp_control(0x80fd, 2, ccp[5], ccp[8:]))
         self.assertIsNone(session.link)

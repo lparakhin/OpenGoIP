@@ -1,5 +1,9 @@
 # Development progress
 
+## PPP startup on GoIP and SIM Bank
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [PPP session](../goipcontrol/pptp_ppp.py) now waits for both IPCP acknowledgments before it sends its first CCP request on a GoIP connection. All 20 accelerated firmware checks passed. The commands `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_pptp` passed 443 application tests, 60 protocol tests, the portal syntax check and 28 PostgreSQL tests. See [field evidence and test limits](stage_reports/15_RESULT_EN.md#ppp-startup-on-goip-and-sim-bank). Verify [tunnel duration and Remote SIM activity](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) on hardware.
+
 ## Common PPTP Echo procedure
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [listener](../goipcontrol/pptp_server.py) uses the authenticated tunnel owner and the observed Echo sequence. The [host service](../deploy/native/opengoip-pptp) retires the old GST device list on sync. Both `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_pptp` passed. All four emulated clients stayed connected through 125 seconds. Physical tunnel stability remains unverified. See the [firmware tests and field checks](stage_reports/15_RESULT_EN.md#common-pptp-echo-procedure) and the [log procedure](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank).

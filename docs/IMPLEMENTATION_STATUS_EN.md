@@ -1,5 +1,7 @@
 # Development stage status
 
+The [PPP session](../goipcontrol/pptp_ppp.py) now completes IPCP before the server starts CCP for GoIP and SIM Bank. Both negotiations and MPPE remain mandatory. The [full client tests](stage_reports/15_RESULT_EN.md#ppp-startup-on-goip-and-sim-bank) include PPP negotiation and the control timers. Check the duration of each physical tunnel and the GSM state of each assigned line separately.
+
 GoIP gateways and SIM Bank now use [one PPTP Echo procedure](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank). Only a specific client disconnect near 120 seconds can enable a single repeat on the next connection. The [firmware tests](stage_reports/15_RESULT_EN.md#common-pptp-echo-procedure) cover GoIP-1, GST1610 and SMBT32. Tunnel stability on physical devices still needs verification.
 
 The [PPTP listener](NATIVE_DEPLOYMENT_EN.md#check-a-multiport-gst-gateway) can complete a control message across the idle deadline. The [GoIP-1 and GST comparison](stage_reports/15_RESULT_EN.md#pptp-control-frames-at-the-idle-deadline) covers client timing and the effect of a tunnel restart on Remote SIM. The cause of the reported signal 11 remains open.

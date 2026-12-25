@@ -319,7 +319,7 @@ def ipv4_matches(packet, address, offset):
 
 class PppSession:
     def __init__(self, accounts, transmit, make_link=Tun, *, peer=None, auth_blocked=None,
-                 on_authenticated=None, on_auth_failure=None):
+                 on_authenticated=None, on_auth_failure=None, ipcp_first=False):
         self.accounts = accounts
         self.transmit = transmit
         self.make_link = make_link
@@ -327,6 +327,7 @@ class PppSession:
         self.auth_blocked = auth_blocked
         self.on_authenticated = on_authenticated
         self.on_auth_failure = on_auth_failure
+        self.ipcp_first = ipcp_first
         self.loop = asyncio.get_running_loop()
         self.done = asyncio.Event()
         self.timer = None
@@ -454,6 +455,13 @@ class PppSession:
         if self.challenge is None and LCP in self.our_acks and LCP in self.peer_options:
             self.challenge = secrets.token_bytes(16)
             self.request(CHAP, 1, b'\x10' + self.challenge + b'OpenGoIP')
+        # GoIP starts IPCP on CHAP success. Overlapping the two Configure
+        # exchanges can stop its control client at the second 60-second Echo.
+        # Either IPCP direction can finish first. Issue only one CCP request.
+        if (self.ipcp_first and protocol == IPCP and self.account and not self.done.is_set()
+                and IPCP in self.our_acks and IPCP in self.peer_options
+                and CCP not in self.pending and CCP not in self.our_acks):
+            self.request(CCP, CONFIGURE, self.receive_mppe_option)
         if (self.account and self.link is None and self.link_setup is None and not self.done.is_set()
                 and {CCP, IPCP} <= self.our_acks and {CCP, IPCP} <= self.peer_options.keys()):
             # A Configure-Request selects the decompressor at its sender.
@@ -604,7 +612,8 @@ class PppSession:
         success = pptp_crypto.authenticator_response(hash_hash, expected, challenge) + b' M=Access granted'
         self.chap_success = ident, body, success
         self.send(CHAP, 3, ident, success)
-        self.request(CCP, CONFIGURE, self.receive_mppe_option)
+        if not self.ipcp_first:
+            self.request(CCP, CONFIGURE, self.receive_mppe_option)
         self.request(IPCP, CONFIGURE, b'\x03\x06' + LOCAL.packed)
 
     def send_ip(self, packet):

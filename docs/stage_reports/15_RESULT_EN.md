@@ -2,6 +2,20 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## PPP startup on GoIP and SIM Bank
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. A subsequent field sample contained 23 peer closures across four tunnel addresses at 120.1 to 120.2 seconds. Every session had two primary Echo replies and a successful independent control check. The server wrote an extra reply on 10 of these sessions. The other 13 records enabled a possible repeat on a later connection. The field log does not show the internal state of the peer.
+
+The earlier tests of the control handler simulated PPP ownership. A new offline comparison used the client event loop, the firmware C library, a test account and the [OpenGoIP PPP session](../../goipcontrol/pptp_ppp.py). The clients started IPCP after authentication. With the previous concurrent server requests, the emulated GST1610 70-15, GHSFVT 68-9 and SMBT32 4-10 clients stopped at the second control interval despite a successful first exchange.
+
+The [listener](../../goipcontrol/pptp_server.py) uses the GoIP Start message to select the same startup order for all gateway capacities and SIM Bank. The server starts CCP after both IPCP acknowledgments. Other clients keep the previous order. The server still requires both directions of CCP and IPCP before it opens the IPv4 interface. This change does not change the Echo schedule or send a SIM command.
+
+Each of GST1610 70-15 and 70-19, GHSFVT 68-2 and 68-9, and SMBT32 4-10 completed 15 Echo cycles with the new order. The 20 accelerated runs used two simulated I/O delays with and without an extra Echo reply. The harness simulated network interfaces, time and operating system services. The [regression tests](../../tests/test_native_pptp.py) cover IPCP acknowledgments in either order, duplicate packets, retries, rejection and the MPPE requirement. Run `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_pptp` with a disposable PostgreSQL cluster.
+
+Each of the five firmware clients also ran for 128 seconds in real time. The [listener](../../goipcontrol/pptp_server.py) used a loopback TCP connection, simulated GRE transport, a test account and an in-memory tunnel. All five clients completed PPP setup, answered the independent check and stayed connected past the second Echo. The tests used the extra reply for GST1610 70-19, GHSFVT 68-9 and SMBT32 4-10. GST1610 70-15 and GHSFVT 68-2 received only the primary replies.
+
+The 443 application tests, 60 protocol tests, portal syntax check and 28 PostgreSQL tests passed. Use the [field procedure](../NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) to check tunnel duration after the upgrade. These results cannot establish the exact cause of a signal on a physical device or confirm cellular registration.
+
 ## Common PPTP Echo procedure
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. Four field records showed peer EOF at 120.1 seconds. Each had two Echo requests, two primary replies, a matched control check and no watchdog request. The [listener](../../goipcontrol/pptp_server.py) uses the [same timing and repeat limits](../NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) for GoIP and SIM Bank. The retry decision uses the active PPP assignment. The next connection must match the device ID and tunnel address. The server never copies a reply from a different connection. The [host service](../../deploy/native/opengoip-pptp) accepts the old sync format and removes the GST list without changing addresses.

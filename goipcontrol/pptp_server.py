@@ -545,6 +545,7 @@ class ControlConnection:
 
         channel = self.server.make_channel(self.server.accounts, self.send_frame,
                                            peer=self.peer,
+                                           ipcp_first=goip,
                                            auth_blocked=self.auth_blocked,
                                            on_authenticated=on_authenticated,
                                            on_auth_failure=lambda name, known: self.server.auth_failed(self.peer, name, known))
