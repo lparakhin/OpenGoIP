@@ -341,6 +341,57 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         reader, writer = await self.connect()
         await self.open_call(reader, writer)
 
+    async def test_idle_deadline_does_not_interrupt_a_peer_echo_in_progress(self):
+        # A TCP segment can end within the header or before the identifier.
+        with (patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.15),
+              patch.object(pptp_server, 'CONTROL_TIMEOUT', 0.8)):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer, GOIP_START)
+            for cut, ident in ((12, bytes.fromhex('73483366')), (7, bytes.fromhex('51dcb074'))):
+                request = message(5, ident)
+                writer.write(request[:cut])
+                await writer.drain()
+                await asyncio.sleep(0.23)
+                writer.write(request[cut:])
+                self.assertEqual(await self.read_message(reader), (6, ident + bytes((1, 0, 0, 0))))
+            self.assertEqual(self.channels[0].send.__self__.echo_sent, 0)
+
+    async def test_partial_frame_cannot_extend_a_pending_watchdog(self):
+        with (patch.object(pptp_server, 'GOIP_PROBE_INTERVAL', 0.08),
+              patch.object(pptp_server, 'ECHO_TIMEOUT', 0.1)):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer, GOIP_START)
+            kind, challenge = await self.read_message(reader)
+            self.assertEqual(kind, 5)
+            writer.write(message(6, challenge + bytes((1, 0, 0, 0)))[:12])
+            self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+
+    async def test_buffered_echo_requests_still_get_replies_after_input_eof(self):
+        reader, writer = await self.connect()
+        await self.open_call(reader, writer, GOIP_START)
+        channel = self.channels[0]
+        channel.account = pptp_ppp.Account(bytes(16), ipaddress.IPv4Address('10.243.84.13'))
+        channel.on_authenticated()
+        control = channel.send.__self__
+        # Deliver both messages and EOF before the listener can run.
+        ids = (bytes.fromhex('73483366'), bytes.fromhex('51dcb074'))
+        with self.assertLogs(pptp_server.LOG, level='INFO') as logs:
+            control.reader.feed_data(b''.join(message(5, ident) for ident in ids))
+            control.reader.feed_eof()
+            for ident in ids:
+                self.assertEqual(await self.read_message(reader), (6, ident + bytes((1, 0, 0, 0))))
+            self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+        self.assertIn('echo_at_eof=1 max_echo_write_ms=', '\n'.join(logs.output))
+        self.assertEqual((control.echo_received, control.echo_replied, control.echo_at_eof), (2, 2, 1))
+        self.assertEqual(control.control_end, 'peer_eof')
+
+    async def test_partial_idle_frame_has_a_bounded_completion_time(self):
+        with patch.object(pptp_server, 'CONTROL_TIMEOUT', 0.1):
+            reader, writer = await self.connect()
+            await self.open_call(reader, writer, GOIP_START)
+            writer.write(message(5, b'ABCD')[:1])
+            self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+
     async def test_pending_limits_reject_one_source_and_evict_oldest_globally(self):
         with patch.object(pptp_server, 'MAX_PENDING_PER_IP', 1), patch.object(pptp_server, 'MAX_PENDING_CONNECTIONS', 2):
             reader, writer = await self.connect()

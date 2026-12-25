@@ -1,5 +1,9 @@
 # Development progress
 
+## PPTP control frames at the idle deadline
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [listener](../goipcontrol/pptp_server.py) uses a separate deadline to complete a control frame. The [socket tests](../tests/test_native_pptp.py) cover split requests, buffered requests at EOF and watchdog expiry. See the [firmware comparison, test commands and field limits](stage_reports/15_RESULT_EN.md#pptp-control-frames-at-the-idle-deadline). The offline checks and 28 PostgreSQL PPTP tests passed. The hardware check still requires a stable alternate route and separate observations of GSM registration.
+
 ## Repeated GST reconnections and PPTP control replies
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. [Schema 109](../goipcontrol/migrations/109_gst_recovery.sql) retains the previous C40 reservation and counts attempts without card data. The [relay](../goipcontrol/native_sim_relay.py) can recover the same assignment on a later module connection after a five-minute interval. The [PPTP listener](../goipcontrol/pptp_server.py) uses the GoIP framing and call speed limit and checks the authenticated GST control connection after the first Echo. See the [test results and remaining field checks](stage_reports/15_RESULT_EN.md#repeated-gst-reconnections-and-pptp-control-replies).
