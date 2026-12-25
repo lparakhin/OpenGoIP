@@ -469,6 +469,8 @@ An update to the PPTP service restarts the tunnels. Allow time for all clients t
 
 ## Check PPTP on GoIP and SIM Bank
 
+After authentication, OpenGoIP waits for both sides to accept the IP Control Protocol (IPCP) settings before it starts the Compression Control Protocol (CCP) exchange with a GoIP or SIM Bank client. OpenGoIP opens the IPv4 tunnel only after both sides also agree on MPPE. The installer restarts the PPTP service when this code changes. Allow time for all devices to reconnect.
+
 GoIP-1, GoIP-4, GoIP-8, GoIP-16, GoIP-32 and SIM Bank use the same Echo procedure. The server checks the GoIP Start message and the authenticated tunnel assignment. Linux checks the idle TCP connection after 25 seconds. This check carries no PPTP command. The PPTP watchdog waits for 65 seconds of control inactivity.
 
 Run this command on the VPS. Compare events for the same tunnel address. Several devices can share one public IP address.
@@ -483,7 +485,9 @@ Look for `echo_repeat=armed` at disconnect. This requires two client requests an
 
 If the same device reconnects at the same tunnel address within five minutes, the server can send one extra copy of the first reply after one second. It uses the new request identifier. A new request, a closed connection or a change of tunnel owner cancels the copy. A connection that used the repeat cannot schedule one for its successor. A service restart clears the pending repeats.
 
-The value `echo_repeat=sent` indicates a local write of the extra copy. Check that the tunnel stays up past 120 seconds and compare Remote SIM events with fresh GSM reports. A repeat does not reset a modem or issue a SIM command.
+The value `echo_repeat=sent` indicates a local write of the extra copy. A repeat does not reset a modem or issue a SIM command. In the field sample, connections with and without this extra copy closed after 120 seconds.
+
+Check **Connected at** and the current duration for each device. After 15 minutes, check that the start time has stayed the same and that the connection is still active. A quiet log alone cannot confirm this. Compare Remote SIM reconnections with fresh GSM reports separately.
 
 The field `echo_replied` counts primary replies that the server wrote to the control stream. It cannot confirm delivery to the client program. The fields `echo_sent` and `echo_matched` count only the normal watchdog requests and replies. The value `peer_eof` indicates that the peer closed its side of the control stream. Compare its time with the device system log.
 
