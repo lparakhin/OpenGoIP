@@ -1,5 +1,9 @@
 # Development progress
 
+## Common PPTP Echo procedure
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [listener](../goipcontrol/pptp_server.py) uses the authenticated tunnel owner and the observed Echo sequence. The [host service](../deploy/native/opengoip-pptp) retires the old GST device list on sync. Both `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_pptp` passed. All four emulated clients stayed connected through 125 seconds. Physical tunnel stability remains unverified. See the [firmware tests and field checks](stage_reports/15_RESULT_EN.md#common-pptp-echo-procedure) and the [log procedure](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank).
+
 ## PPTP control frames at the idle deadline
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [listener](../goipcontrol/pptp_server.py) uses a separate deadline to complete a control frame. The [socket tests](../tests/test_native_pptp.py) cover split requests, buffered requests at EOF and watchdog expiry. See the [firmware comparison, test commands and field limits](stage_reports/15_RESULT_EN.md#pptp-control-frames-at-the-idle-deadline). The offline checks and 28 PostgreSQL PPTP tests passed. The hardware check still requires a stable alternate route and separate observations of GSM registration.

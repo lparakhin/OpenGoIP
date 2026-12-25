@@ -461,21 +461,39 @@ The server detects the transport from the authenticated registration of each Rem
 
 ## Check a multiport GST gateway
 
-An update to the PPTP service restarts the tunnels. Allow time for all clients to reconnect. For clients with the GoIP control request, the server waits for 65 seconds of control inactivity before it sends an echo request. For an authenticated multiport GST gateway, Linux also checks the idle TCP connection after 25 seconds. This check carries no PPTP command. The service log identifies the tunnel address and shows whether TCP keepalive was active when the connection closed. The account sync updates the device list without restarting other tunnels. For a GoIP-4, GoIP-8, GoIP-16 or GoIP-32 with supported GST firmware, do these checks.
+An update to the PPTP service restarts the tunnels. Allow time for all clients to reconnect. For a GoIP-4, GoIP-8, GoIP-16 or GoIP-32 with supported GST firmware, do these checks.
 
 1. In **Device setup**, check RADMIN and **Web login**. Enable monitoring. After the first successful uptime check, OpenGoIP can read the modem table even if the SIM has no network registration. Check the model on each line. See [GST radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#gst-radio-settings).
-2. Observe the lines for at least five minutes. Check for simultaneous Remote SIM reconnects. Run `journalctl -u opengoip-pptp.service --utc --since '10 minutes ago' --no-pager -g 'PPTP (GST control check|control ended)'`.
+2. Observe the lines for at least five minutes. Check for simultaneous Remote SIM reconnects. Compare the times with the [PPTP service log](#check-pptp-on-goip-and-sim-bank).
 3. Check each assigned line for a SIM reset (A50), the card exchange and a fresh GSM registration report. The online indicator shows the transport state only. The [recovery procedure](REMOTE_SIM_REGISTRATION_EN.md#restore-a-physical-sim-assignment) can restart one stalled modem. It does not reboot the gateway.
 
-For a GST tunnel with TCP keepalive, the server sends one extra control Echo five seconds after it replies to the first client Echo. Check the same tunnel address in the service log. The result `gst_check=matched` means the gateway answered this later request. A result of `sent` at disconnect means the server saw no matching reply to the check. A missing reply to this check cannot close the tunnel. The normal idle watchdog has a separate identifier and deadline.
+## Check PPTP on GoIP and SIM Bank
 
-The field `echo_replied` counts replies that the server wrote to the control stream. It cannot confirm delivery to the client program. The fields `echo_sent` and `echo_matched` count only the normal watchdog requests and replies. The value `peer_eof` indicates that the peer closed its side of the control stream. Compare its time with the gateway system log.
+GoIP-1, GoIP-4, GoIP-8, GoIP-16, GoIP-32 and SIM Bank use the same Echo procedure. The server checks the GoIP Start message and the authenticated tunnel assignment. Linux checks the idle TCP connection after 25 seconds. This check carries no PPTP command. The PPTP watchdog waits for 65 seconds of control inactivity.
+
+Run this command on the VPS. Compare events for the same tunnel address. Several devices can share one public IP address.
+
+```bash
+journalctl -u opengoip-pptp.service --utc --since '15 minutes ago' --no-pager -g 'PPTP (GoIP control check|control ended)'
+```
+
+The server replies immediately to each complete Echo request. Five seconds after the first reply, it sends one independent Echo request. The result `echo_check=matched` means the client answered this later request. A missing answer to the check cannot close the tunnel or satisfy the idle watchdog.
+
+Look for `echo_repeat=armed` at disconnect. This requires two client requests and two primary replies, a matched check and no watchdog request. The first request must arrive at 55 to 65 seconds. The client must close its stream at 115 to 125 seconds, within one second of its second request.
+
+If the same device reconnects at the same tunnel address within five minutes, the server can send one extra copy of the first reply after one second. It uses the new request identifier. A new request, a closed connection or a change of tunnel owner cancels the copy. A connection that used the repeat cannot schedule one for its successor. A service restart clears the pending repeats.
+
+The value `echo_repeat=sent` indicates a local write of the extra copy. Check that the tunnel stays up past 120 seconds and compare Remote SIM events with fresh GSM reports. A repeat does not reset a modem or issue a SIM command.
+
+The field `echo_replied` counts primary replies that the server wrote to the control stream. It cannot confirm delivery to the client program. The fields `echo_sent` and `echo_matched` count only the normal watchdog requests and replies. The value `peer_eof` indicates that the peer closed its side of the control stream. Compare its time with the device system log.
 
 The idle timer waits for the first byte. The server then has 10 seconds to read the complete message. This rule does not extend a pending watchdog or call setup. The server answers each complete Echo request, including a request in the buffer when the peer closes its output.
 
 Check `echo_at_eof` to see how many Echo requests the server processed with an empty input buffer and a known end of stream. Zero does not exclude a FIN in transit. The value `max_echo_write_ms` measures the longest time from a complete request to the end of the local write and drain operations. It excludes network transit and processing on the gateway.
 
-To check a stalled connection, set `gateway` to the gateway serial number. Run this read-only query on the VPS after the gateway reconnects. Times are UTC. Each row gives the last time the server recorded that event for the line.
+### Check a stalled Remote SIM connection
+
+Set `gateway` to the gateway serial number. Run this read-only query on the VPS after the gateway reconnects. Times are UTC. Each row gives the last time the server recorded that event for the line.
 
 ```bash
 gateway='REPLACE_WITH_GATEWAY_SERIAL'

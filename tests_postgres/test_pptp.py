@@ -153,7 +153,7 @@ class PptpTests(PostgresCase):
         with Connection(self.settings) as db:
             self.assertEqual(pptp_api.tunnel_sources(db), {})
 
-    def test_probe_timing_depends_on_detected_capacity_and_firmware_only(self):
+    def test_echo_policy_does_not_partition_managed_devices_by_firmware_or_capacity(self):
         with self.client() as client:
             csrf = self.login(client)
             self.save_setup(client, csrf, self.gateway, 'fixture', PASSWORD, GATEWAY_SERIAL)
@@ -161,11 +161,13 @@ class PptpTests(PostgresCase):
         with Connection(self.settings) as db, patch.object(pptp_api, 'service', return_value={
                 'available': True, 'tunnel_sources': {}}) as service:
             for capacity in (1, 4, 8, 16, 32):
-                db.execute("UPDATE devices SET capacity=?,firmware='GST1610-1.01-70-15' WHERE id=?",
-                           (capacity, self.gateway))
+                firmware = 'GHSFVT-1.1-68-9' if capacity == 1 else 'GST1610-1.01-70-15'
+                db.execute("UPDATE devices SET capacity=?,firmware=? WHERE id=?", (capacity, firmware, self.gateway))
                 pptp_api.sync_accounts(db, bytes.fromhex('45' * 32))
-                self.assertEqual(service.call_args.args[0].get('gst_devices', []),
-                                 [] if capacity == 1 else [self.gateway])
+                request = service.call_args.args[0]
+                self.assertNotIn('gst_devices', request)
+                self.assertEqual(set(request['accounts']), {self.device, self.gateway})
+                self.assertTrue(all(request['accounts'].values()))
 
     def test_radmin_alias_does_not_become_a_serial(self):
         with self.client() as client:
@@ -458,25 +460,25 @@ tcp LISTEN 0 64 192.0.2.10:443 0.0.0.0:*
             host['apply'](expanded, rotated, '192.0.2.10')
             self.assertEqual(commands, [('/usr/bin/systemctl', 'restart', host['SERVICE'])])
 
-    def test_timing_sync_does_not_restart_the_service_or_reassign_addresses(self):
+    def test_old_timing_list_is_retired_without_restart_or_address_change(self):
         host = self.load_host()
         device, bank = uuid4().hex, uuid4().hex
         request = {'action': 'sync', 'legacy_revoked': [], 'accounts': {
             device: peer(GATEWAY_SERIAL, PASSWORD), bank: peer(BANK_SERIAL, PASSWORD)}}
         state = host['desired_state']({'enabled': True, 'peers': {}}, request)
-        tagged = host['desired_state'](state, {**request, 'gst_devices': [device]})
-        self.assertEqual(state['peers'], tagged['peers'])
+        tagged = {**state, 'gst_devices': [device]}
+        self.assertEqual(host['desired_state'](tagged, request), state)
+        self.assertEqual(host['desired_state'](tagged, {**request, 'gst_devices': [device]}), state)
+        with self.assertRaises(host['RequestError']):
+            host['desired_state'](tagged, {**request, 'gst_devices': ['unknown']})
         with patch.dict(host['apply'].__globals__, {
                 'STATE': self.runtime, 'service_active': lambda: True, 'status': lambda *_: {},
                 'command': lambda *args, **kwargs: self.fail(str(args))}):
-            host['apply'](state, tagged, '192.0.2.10')
+            host['apply'](tagged, state, '192.0.2.10')
             accounts = pptp_ppp.Accounts(self.runtime / 'accounts.json')
-            address = accounts.get(GATEWAY_SERIAL).address
-            self.assertTrue(accounts.gst_multiport(device, address))
-            self.assertFalse(accounts.gst_multiport(bank, accounts.get(BANK_SERIAL).address))
-            self.assertFalse(accounts.gst_multiport(device, accounts.get(BANK_SERIAL).address))
-            host['apply'](tagged, host['desired_state'](tagged, request), '192.0.2.10')
-            self.assertFalse(accounts.gst_multiport(device, address))
+            for ident, serial in ((device, GATEWAY_SERIAL), (bank, BANK_SERIAL)):
+                self.assertEqual(str(accounts.get(serial).address), tagged['peers'][ident]['address'])
+            self.assertNotIn('gst_multiport', accounts.path.read_text())
 
     def test_runtime_accounts_exclude_disabled_and_revoked_credentials(self):
         host = self.load_host()
