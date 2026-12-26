@@ -128,6 +128,7 @@ MIGRATIONS = (
     Migration(107, '107_telnet_source.sql'),
     Migration(108, '108_gst_line_modems.sql'),
     Migration(109, '109_gst_recovery.sql'),
+    Migration(110, '110_pptp_check.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

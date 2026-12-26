@@ -30,6 +30,12 @@ The GST1610-1.01-70-15 Telnet server reads ordinary options in groups of three b
 
 For GSM diagnostics, the administrator sends only `{"action":"start-gsm"}`. The server verifies that the monitoring login belongs to the web user `admin`. The [collector](../goipcontrol/system_logs.py) checks the RADMIN generation, hardware identity, authorized source, session and current monitoring login nonce before sending credentials. It supplies the fixed console username `ctlcmd`. After the command prompt, it sends `infogsmall` once on a single connection for the gateway. The [GST script](../research/firmware_analysis/extracted/gst_app/sbin/infogsmall) sets SIP_DEBUG to 0 and GSM_DEBUG to 33. The reader ignores the command echo and processes bursts in batches of up to 256 lines. A new login prompt or an explicit command refusal pauses collection. The service shell and the SIM Bank do not use this link.
 
+### One-time GST PPTP check (schema 110)
+
+An HTTPS administrator can request `{"action":"check-pptp"}` on an idle multiport GST gateway. The [collector](../goipcontrol/system_logs.py) uses the same restricted source and web administrator checks as GSM diagnostics. It waits for the `ctlcmd` prompt on each connection. The first session runs [ps](../research/firmware_analysis/extracted/gst_app/sbin/ps). The second runs [route](../research/firmware_analysis/extracted/gst_app/sbin/route). Neither request accepts arguments. A command does not start a debug stream.
+
+The [reader](../goipcore/telnet_log.py) limits each reply to 64 KiB and 12 seconds. It discards process arguments, addresses and terminal output. Only fixed labels enter the encrypted archive. Saving each summary releases its session in the same transaction. An interrupted sign-in or command pauses the check. A new web login revokes the request. The two steps share a two-minute deadline. An expired request cannot claim another terminal. An administrator can cancel it.
+
 ## 2. TCP registration and cryptography
 
 Plaintext registration: `RADMIN: <device-id>\n` (real LF byte0A, no symbols backslash-n transmitted). Similarly, RLOGIN/TELNET.. ID - text, not LE32 native SIM ID. Identity key broker: device-id + mode + configured tenant mapping. Each compound has its own RC4 state objects, but legacy deployment uses configured shared key..

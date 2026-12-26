@@ -1458,12 +1458,16 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
                 'password': string(limit=128, writeOnly=True)}, ('action','username','password')),
      'additionalProperties': False},
     {**request({'action': {'const': 'start-gsm'}}, ('action',)), 'additionalProperties': False},
+    {**request({'action': {'const': 'check-pptp'}}, ('action',)), 'additionalProperties': False},
     {**request({'action': {'enum': ['stop','delete']}}, ('action',)), 'additionalProperties': False}
 ]}, description='HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. '
                 'Use start with a separate service login to read system files. Use start-gsm without credentials '
                 'to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall '
                 'once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug '
-                'stream and disables SIP tracing. Stop removes any service login. Delete also removes the log. '
+                'stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp '
+                'uses the saved web login with ctlcmd to run ps and route once each in separate sessions. '
+                'Stop active collection first. The check expires after two minutes. Only fixed process and route '
+                'indicators enter the log. Stop removes any service login. Delete also removes the log. '
                 'Both actions keep the gateway monitoring login.')
 operation('get', log_path, 'Read device log collection status')
 operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')
@@ -1476,7 +1480,9 @@ paths[log_path]['get']['responses']['200']['content']['application/json']['schem
                     'description':'Last sign-in step interrupted by a timeout or transport failure. No terminal content.'},
     'login_timeout': {'type':['boolean','null'],'description':'True for a sign-in timeout. False for a transport failure.'},
     'web_login_available': {'type': 'boolean', 'description': 'The gateway has a saved monitoring login. GSM startup verifies that the web user is admin.'},
-    'mode': {'enum':['shell','gsm',None]}, 'state': string(limit=32), 'size_bytes': {'type':'integer','minimum':0,'maximum':262144},
+    'pptp_supported': {'type':'boolean', 'description':'The gateway profile permits a one-time PPTP check.'},
+    'pptp_step': {'enum':['ps','route','done',None]},
+    'mode': {'enum':['shell','gsm','pptp',None]}, 'state': string(limit=32), 'size_bytes': {'type':'integer','minimum':0,'maximum':262144},
     **{field:{'type':['string','null'],'format':'date-time'} for field in ('registered_at','checked_at','received_at','saved_at')}
 })
 paths[log_path+'/entries']['get']['responses']['200']['content']['application/json']['schema'] = request({

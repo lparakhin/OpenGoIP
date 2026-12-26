@@ -152,6 +152,10 @@ def configure(db, settings, user, ident, body, idem):
 def update_gsm_login(db, generation, nonce):
     # Revoke the old session before a new login can be used. Never repeat an uncertain sign-in.
     db.execute("""
+        UPDATE device_system_logs SET nonce=NULL,session_id=NULL,state='stopped'
+        WHERE generation=? AND mode='pptp' AND nonce IS NOT NULL
+    """, (generation,))
+    db.execute("""
         UPDATE device_system_logs SET nonce=?, session_id=NULL,
             state=CASE WHEN ?::bytea IS NULL THEN 'stopped' WHEN state='login' THEN 'unconfirmed'
                        WHEN state IN ('collecting','empty') THEN 'waiting' ELSE state END,

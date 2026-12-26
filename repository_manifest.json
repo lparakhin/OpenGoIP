@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 128825,
-      "sha256": "392ddd1253518c7945c6985cbe0d21bacd9c2bcf93382a36c49da8a027011b0c"
+      "bytes": 129616,
+      "sha256": "80052d0ce55f32bb057523ff81293319e9e7b90b745f19e9b6bc1eb96f93f54f"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 68897,
-      "sha256": "8ca63b12dd16c6d2da77d424be6fc8ed7b049a24c6a2092732b87f6744971e53"
+      "bytes": 69190,
+      "sha256": "1c15db7e97363178f62bbec4eb484949320ff7f406659faa1a37599783b25e4e"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -425,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 111421,
-      "sha256": "988224495c42368e156d3bfcc6acceca6232eec9dddb3539ada713bc5516096b"
+      "bytes": 113212,
+      "sha256": "f49c41d725deee4cd04f88d5d886f0112d7af872abbc7de0d5eb69b9d711bfbb"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -500,8 +500,8 @@
     },
     {
       "path": "docs/RADMIN_WIRE_PROTOCOL_SPEC_EN.md",
-      "bytes": 13304,
-      "sha256": "815c7dc4360e9d87ee912726d149682dda8fa8431d7752217978b83cc6ffcd8d"
+      "bytes": 14344,
+      "sha256": "0462718d20ef41b5be227f9ef785a46c381e4c344b0fd9f588fb860472628d16"
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
@@ -640,8 +640,8 @@
     },
     {
       "path": "docs/openapi.json",
-      "bytes": 1233423,
-      "sha256": "75d24ebab709c28a0ed4b54e9c799cbf2eadd692ce0e41e984f4c99d04f7ba62"
+      "bytes": 1234542,
+      "sha256": "8f0b64fdb84de96d482f94f384710132473855549a23d0361ea5222b5730c4be"
     },
     {
       "path": "docs/php_inventory.json",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 598522,
-      "sha256": "5903840633c66667085feae3016bd9fe8847871b1b8b8a4fb164099751d47500"
+      "bytes": 601369,
+      "sha256": "5148e06ff7720765fc24b96a8a8603628fcb89fd3c4d4a2f3bc5931dabadb298"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -865,8 +865,8 @@
     },
     {
       "path": "goipcontrol/database.py",
-      "bytes": 9174,
-      "sha256": "037eff2a9c6eb73c5fbb0dc8ff06683cdd632bc5ebb17ee58fbdbe008f53cd76"
+      "bytes": 9216,
+      "sha256": "18a29c1faa98c765efffb04c20e271a0ebe43e554d9449c650d3d0aa07806a14"
     },
     {
       "path": "goipcontrol/device_connections.py",
@@ -875,8 +875,8 @@
     },
     {
       "path": "goipcontrol/device_identity.py",
-      "bytes": 10124,
-      "sha256": "2430caf5ad5827cf4d5dbbab4fb93e118488e4bf8d725852acec1b3aa907377a"
+      "bytes": 10135,
+      "sha256": "ce0e213960a2c4c81d48e635f3a23007584cd52bea9c3edbe6a286fb11837eef"
     },
     {
       "path": "goipcontrol/device_networks.py",
@@ -945,8 +945,8 @@
     },
     {
       "path": "goipcontrol/gateway_uptime.py",
-      "bytes": 19717,
-      "sha256": "47d75405e0cd66fb6546c2b20097a06f939e58edb2eae456d43751a8fc047d38"
+      "bytes": 19906,
+      "sha256": "ba3e9ee33c7929d01da089f156a32896a3a90f48771a5ed92159912108539751"
     },
     {
       "path": "goipcontrol/gst_modems.py",
@@ -1544,6 +1544,11 @@
       "sha256": "8205e651451e53389acf5daf8e3a504b02075a65cd4abf08a9f5f82715eff6cd"
     },
     {
+      "path": "goipcontrol/migrations/110_pptp_check.sql",
+      "bytes": 617,
+      "sha256": "128f738b816401b4f6fa14bd0eceeec2e5f150e06e927c502646c031e8c9a99a"
+    },
+    {
       "path": "goipcontrol/native_call.py",
       "bytes": 8840,
       "sha256": "3dd55e6c016d92140c44b273dc13728b06394ed309217888861da0e5e1b0aa26"
@@ -1780,8 +1785,8 @@
     },
     {
       "path": "goipcontrol/system_logs.py",
-      "bytes": 21267,
-      "sha256": "a0187ad82dca855df49c3316d5e6ffa932de543c98c03b68d1b155b2ac25cd52"
+      "bytes": 23532,
+      "sha256": "40913f47b9bb46e0a936d9d01e4f4349f033316895dc30d7a35268270629b5dc"
     },
     {
       "path": "goipcontrol/tcp_admission.py",
@@ -2095,8 +2100,8 @@
     },
     {
       "path": "goipcore/telnet_log.py",
-      "bytes": 8654,
-      "sha256": "a02f3305945b5e4e42dd4e6500ed04325f10c74fdde5ca6141bade34fd800828"
+      "bytes": 13036,
+      "sha256": "ea755860f589f7391d11161e1b772c4e9084e3b3fbf1d1354d9e95c83e8cbabb"
     },
     {
       "path": "goipcore/toolkit.py",
@@ -2130,8 +2135,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 397399,
-      "sha256": "328192f649eb5928b77861bc824153d53041f0bc6412742f39c6f10388427d97"
+      "bytes": 399346,
+      "sha256": "f89010b83fd95139e72109ba7c65b5f8297193c46a68a6e11a86253b7c2e0dab"
     },
     {
       "path": "portal/auth.py",
@@ -2160,8 +2165,8 @@
     },
     {
       "path": "portal/openapi.py",
-      "bytes": 141469,
-      "sha256": "305511f4a46967b14fdf8b75084927c948007d905fbb3269421050e94a9510a6"
+      "bytes": 142070,
+      "sha256": "61e23bcdfda12f35771bf1b30ecd35732e6eabcbd7c8b00c67cb05b7cd6dcf2f"
     },
     {
       "path": "portal/permissions.py",
@@ -131945,8 +131950,8 @@
     },
     {
       "path": "tests/test_telnet_log.py",
-      "bytes": 6986,
-      "sha256": "d08615fb7c51315dd725bba5f7fee660fa0cf7e8c294852025a862e70befb86b"
+      "bytes": 9341,
+      "sha256": "575b1f6bea0fab2ca0a2973c7a9bd19e1a4e46b64054c5ec6fc018093118f477"
     },
     {
       "path": "tests/test_toolkit.py",
@@ -132090,8 +132095,8 @@
     },
     {
       "path": "tests_postgres/test_system_logs.py",
-      "bytes": 32879,
-      "sha256": "58b526e0b823c38859922e763050f6bd00f370130a1900b5c9af3ebf89ec87ff"
+      "bytes": 40031,
+      "sha256": "4de0604cd227c4d871c0f9f5515e31cf651275b9d25830f178a1f3a94b7a2ba6"
     },
     {
       "path": "tests_postgres/test_telegram_monitor.py",
@@ -132290,8 +132295,8 @@
     },
     {
       "path": "tools/test_noc_browser.mjs",
-      "bytes": 166989,
-      "sha256": "111a46f2f6011e9d4b8b7b251f740007142ae26642331e24b6f541beefaa1741"
+      "bytes": 168219,
+      "sha256": "000c46ef224b8db8474143471b50ec433d98b0ab0ffa3aa36449033db2e3cb21"
     },
     {
       "path": "tools/test_postgres.sh",

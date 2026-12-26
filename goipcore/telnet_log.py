@@ -1,5 +1,6 @@
 """Fixed log reader for an authenticated GoIP service shell. No terminal passthrough."""
 import asyncio
+from ipaddress import IPv4Address, IPv4Network
 import re
 import secrets
 
@@ -26,6 +27,82 @@ FILES = {
 
 class LogError(Exception):
     """Only a static reason code may leave the protocol handler."""
+
+
+def _process_summary(lines):
+    # BusyBox can include the full PPTP login in argv. Only compare command
+    # names, never pass terminal output (including unrecognized rows) to a log.
+    commands = set()
+    header = False
+    for line in lines:
+        fields = line.split()
+        if not header:
+            header = fields[:1] == [b'PID'] and fields[-1].lower() in (b'command', b'cmd', b'args')
+            continue
+        if len(fields) < 4 or not fields[0].isdigit():
+            continue
+        # PID Uid [VmSize] Stat Command. Kernel threads can omit VmSize.
+        index = 3 if fields[2].isdigit() else 2
+        if not re.fullmatch(rb'[RSDTZWIX][<NsLW+l]*', fields[index]):
+            continue
+        args = fields[index + 1:]
+        if args and args[0].startswith(b'{'):
+            args = args[1:]
+        if args and args[0] in (b'/bin/sh', b'sh'):
+            args = args[1:]
+        if args:
+            commands.add(args[0].split(b'/')[-1])
+            if args[0].split(b'/')[-1] == b'sleep' and args[1:] == [b'600']:
+                commands.add(b'sleep_600')
+    if not commands:
+        return b'Process list unavailable'
+    return b' '.join(name + (b'=seen' if name in commands else b'=not_seen')
+                     for name in (b'eth0_reload', b'sleep_600', b'pptpcd'))
+
+
+def _route_summary(lines, server_ipv4):
+    # A host route is distinct from a default route. Neither proves which path
+    # a packet took. Do not copy addresses, unknown interface names or flags.
+    server = IPv4Address(server_ipv4) if server_ipv4 else None
+    host, default, best = set(), set(), set()
+    best_rank = None
+    header = valid = False
+    for line in lines:
+        fields = line.split()
+        if not header:
+            header = fields[:5] == [b'Destination', b'Gateway', b'Genmask', b'Flags', b'Metric']
+            continue
+        if (len(fields) != 8 or b'U' not in fields[3] or b'!' in fields[3]
+                or not fields[4].isdigit() or len(fields[4]) > 10):
+            continue
+        try:
+            network = IPv4Network((fields[0].decode('ascii'), fields[2].decode('ascii')))
+            IPv4Address(fields[1].decode('ascii'))
+        except ValueError:
+            continue
+        valid = True
+        interface = fields[-1] if fields[-1] in (b'eth0', b'pptp0', b'br0') else b'other'
+        if network.prefixlen == 0:
+            default.add(interface)
+        if server is None or server not in network:
+            continue
+        if network.prefixlen == 32:
+            host.add(interface)
+        # Rank the displayed routes only. Do not guess in case of equal costs.
+        rank = (-network.prefixlen, int(fields[4]))
+        if best_rank is None or rank < best_rank:
+            best_rank = rank
+            best.clear()
+        if rank == best_rank:
+            best.add(interface)
+    if not valid:
+        return b'Routing table unavailable'
+
+    def label(names):
+        return b','.join(sorted(names)) or b'not_seen'
+
+    return (b'Server /32=' + (label(host) if server else b'unknown') + b' default=' + label(default)
+            + b' best_match=' + (label(best) if server else b'unknown'))
 
 
 class Telnet:
@@ -117,6 +194,33 @@ class Telnet:
         await self.stream.write(b"echo 'OG'" + tag + b"\r\n")
         await self.until(re.compile(rb'(?m)^OG' + tag + rb'\n'), reject=True)
         self.login_stage = None
+
+    async def pptp_snapshot(self, step, server_ipv4):
+        """One fixed command per authenticated channel. Return only derived labels."""
+        command = {'ps': b'ps\r\n', 'route': b'route\r\n'}[step]
+        await self.stream.write(command)
+        data, self.pending = self.pending, b''
+        size = len(data)
+        async with asyncio.timeout(12):
+            while True:
+                # Some versions return to Login after each diagnostic.
+                if match := LOGIN.search(data) or COMMAND.search(data):
+                    data = data[:match.start()]
+                    break
+                packet = await self.stream.read()
+                if not packet:
+                    break
+                size += len(packet)
+                if size > 65536:
+                    raise LogError('invalid')
+                decoded, reply = self.decode(packet)
+                if reply:
+                    await self.stream.write(reply)
+                data += decoded
+        if not data.strip():
+            raise LogError('console')
+        lines = data.splitlines()
+        return _process_summary(lines) if step == 'ps' else _route_summary(lines, server_ipv4)
 
     async def gsm_batches(self):
         """One vendor diagnostic, only after an explicit selection and the ctlcmd prompt."""

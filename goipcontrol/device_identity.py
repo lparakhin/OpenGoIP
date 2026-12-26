@@ -34,7 +34,7 @@ def monitoring_devices(*, telnet=False):
               if telnet else "")
     # A status report can supply missing inventory fields, but cannot override a conflict.
     return f"""
-SELECT d.id,d.kind,d.enabled=1 AS available,c.generation,c.radmin_connection_id IS NOT NULL AS connected,
+SELECT d.id,d.kind,d.capacity,d.enabled=1 AS available,c.generation,c.radmin_connection_id IS NOT NULL AS connected,
        hw.serial,hw.firmware,
        COALESCE(hw.serial<>'' AND (
           (d.kind='gateway' AND d.capacity=1 AND hw.firmware IN
