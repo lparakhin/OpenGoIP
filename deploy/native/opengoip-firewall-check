@@ -71,6 +71,27 @@ def firewall_ports(backend, objects, address):
     raise ValueError('Unknown firewall backend')
 
 
+def monitor_echo(expr, peer):
+    # Check the whole allowance, including the per-source rate limit.
+    length = match('ip', 'length', 256)
+    length['match']['op'] = '<='
+    if len(expr) != 7 or expr[:3] != [peer, match('ip', 'daddr', '10.243.84.1'), length]:
+        return False
+    if expr[3] not in (match('icmp', 'type', 'echo-request'), match('icmp', 'type', 8)):
+        return False
+    if expr[4] != match('icmp', 'code', 0) or expr[-1] != {'accept': None}:
+        return False
+    update = expr[5].get('set', {})
+    if (update.get('op') != 'update' or update.get('set') != '@pptp_echo_rate'
+            or update.get('elem') != {'payload': {'protocol': 'ip', 'field': 'saddr'}}):
+        return False
+    if 'stmt' not in update:
+        # Older nft versions omit the nested limit in JSON.
+        listing = command('nft', 'list', 'chain', 'inet', TUNNEL, 'input').stdout
+        return 'update @pptp_echo_rate { ip saddr limit rate 2/second burst 6 packets }' in listing
+    return update['stmt'] == [{'limit': {'rate': 2, 'per': 'second', 'burst': 6}}]
+
+
 def tunnel_rules(objects, address):
     # A full nftables reload can remove the destination translation even when
     # firewalld still lists the listener ports. Only authenticated peers use it.
@@ -78,15 +99,22 @@ def tunnel_rules(objects, address):
     ntp = [match('ip', 'daddr', '10.243.84.1'), match('udp', 'dport', 123)]
     pair = {'concat': [{'meta': {'key': 'iif'}}, {'payload': {'protocol': 'ip', 'field': 'saddr'}}]}
     peer = {'match': {'op': '==', 'left': pair, 'right': '@peers'}}
+    echo = False
     ntp_rules = [[peer, *ntp, {'accept': None}], [*ntp, {'drop': None}]]
     for (family, table, chain), rule in paths(objects):
         if family != 'inet' or table != TUNNEL or chain not in ('prerouting', 'input'):
             continue
-        expr = rule['expr']
-        if chain == 'input' and ntp_rules:
-            if [entry for entry in expr if 'counter' not in entry] != ntp_rules.pop(0):
+        expr = [entry for entry in rule['expr'] if 'counter' not in entry]
+        if chain == 'input':
+            if ntp_rules:
+                if expr != ntp_rules.pop(0):
+                    return False
+                continue
+            if not echo and any('drop' in entry or 'reject' in entry for entry in expr):
                 return False
-            continue
+            if monitor_echo(expr, peer):
+                echo = True
+                continue
         if not any(item.get('match', {}).get('right') == '@peers' for item in expr):
             continue
         if chain == 'prerouting':
@@ -97,7 +125,7 @@ def tunnel_rules(objects, address):
         for proto, ports in DEVICE.items():
             if match(proto, 'dport', {'set': ports}) in expr:
                 pending.discard((chain, proto))
-    return not pending and not ntp_rules
+    return not pending and not ntp_rules and echo
 
 
 def inspect(address):

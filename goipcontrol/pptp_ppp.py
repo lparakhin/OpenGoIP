@@ -53,6 +53,9 @@ NEGOTIATION_TIMEOUT = 45
 RETRY_INTERVAL = 3
 LCP_ECHO_INTERVAL = 10
 LCP_ECHO_FAILURES = 3
+STALL_MIN_REJECTS = 8
+STALL_MIN_REPLIES = 2
+STALL_GRACE = 2 * LCP_ECHO_INTERVAL
 TUNSETIFF = 0x400454ca
 IFF_TUN = 0x0001
 IFF_NO_PI = 0x1000
@@ -317,6 +320,66 @@ def ipv4_matches(packet, address, offset):
             and unpack_from('!H', packet, 2)[0] == len(packet) and packet[offset:offset + 4] == address.packed)
 
 
+@dataclass
+class ReceiveHealth:
+    """Observe one call after GRE ordering. Never change the MPPE receiver state."""
+
+    gre_gap_max: int = 0
+    mppe_gap_max: int = 0
+    mppe_frames: int = 0
+    mppe_rejected: int = 0
+    ipv4_packets: int = 0
+    last_ipv4: float | None = None
+    wire_count: int | None = None
+    large_gap: bool = False
+    rejected_since: float | None = None
+    rejected_run: int = 0
+    lcp_replies: int = 0
+
+    def gre_gap(self, missing):
+        self.gre_gap_max = max(self.gre_gap_max, missing)
+        if self.last_ipv4 is None or missing < pptp_crypto.MPPE_MAX_GAP:
+            return False
+        self.large_gap = True
+        return True
+
+    def observe_mppe(self, packet, rejected, now):
+        self.mppe_frames += 1
+        self.mppe_rejected += int(rejected)
+        # A data frame must fit the MPPE header, at least one PPP
+        # protocol byte and the minimum IPv4 header.
+        if len(packet) < 2 + 1 + 20 or packet[0] & 0xf0 != 0x90:
+            return
+        mask = pptp_crypto.MPPE_COUNTER_MASK
+        count = unpack_from('!H', packet)[0] & mask
+        # The first discontinuity can span several wraps. After that,
+        # ignore duplicate and backward counters. Measure the gap between
+        # wire frames independently of the last accepted receiver counter.
+        step = 1 if self.wire_count is None else (count - self.wire_count) & mask
+        first_gap = self.large_gap and self.rejected_since is None
+        if not step or (step > mask // 2 and not first_gap):
+            if not rejected:
+                self.wire_count = count
+            return
+        self.mppe_gap_max = max(self.mppe_gap_max, step - 1)
+        self.wire_count = count
+        if rejected and self.large_gap:
+            if first_gap:
+                self.rejected_since = now
+            self.rejected_run += 1
+
+    def ipv4(self, now):
+        self.ipv4_packets += 1
+        self.last_ipv4 = now
+        self.large_gap = False
+        self.rejected_since = None
+        self.rejected_run = self.lcp_replies = 0
+
+    def stalled(self, now):
+        return (self.rejected_since is not None and now - self.rejected_since >= STALL_GRACE
+                and self.rejected_run >= STALL_MIN_REJECTS and self.lcp_replies >= STALL_MIN_REPLIES)
+
+
 class PppSession:
     def __init__(self, accounts, transmit, make_link=Tun, *, peer=None, auth_blocked=None,
                  on_authenticated=None, on_auth_failure=None, ipcp_first=False):
@@ -330,6 +393,8 @@ class PppSession:
         self.ipcp_first = ipcp_first
         self.loop = asyncio.get_running_loop()
         self.done = asyncio.Event()
+        self.rx = ReceiveHealth()
+        self.close_reason = None
         self.timer = None
         self.pending = {}
         self.peer_options = {}
@@ -384,6 +449,11 @@ class PppSession:
         if self.done.is_set():
             return
         if self.missed_echoes >= LCP_ECHO_FAILURES:
+            self.close_reason = 'lcp_timeout'
+            self.finish()
+            return
+        if self.link is not None and self.rx.stalled(self.loop.time()):
+            self.close_reason = 'data_stall'
             self.finish()
             return
         self.identifier = (self.identifier + 1) & 255
@@ -411,6 +481,7 @@ class PppSession:
 
     def control(self, protocol, code, ident, body):
         if protocol == LCP and code == TERMINATE:
+            self.close_reason = 'peer_terminate'
             self.send(LCP, TERMINATE_ACK, ident, body)
             self.done.set()
         elif protocol == LCP and code == ECHO_REQUEST and len(body) >= 4:
@@ -419,6 +490,8 @@ class PppSession:
         elif protocol == LCP and code == ECHO_REPLY and ident == self.echo_id and len(body) >= 4:
             self.missed_echoes = 0
             self.echo_id = None
+            if self.rx.rejected_since is not None:
+                self.rx.lcp_replies += 1
         elif protocol == CHAP and code == 2:
             self.authenticate(ident, body)
         elif protocol == CCP and code == 14 and self.account:
@@ -624,10 +697,13 @@ class PppSession:
         if self.receive_mppe is None:
             return
         result = self.receive_mppe.decrypt(packet)
+        now = self.loop.time()
+        self.rx.observe_mppe(packet, result is None, now)
         if result is None:
             return
         protocol, body = ppp_protocol(result)
         if protocol == IPV4 and len(body) <= self.our_mru and ipv4_matches(body, self.account.address, 12):
+            self.rx.ipv4(now)
             self.missed_echoes = 0
             if self.link is not None:
                 self.link.send(body)

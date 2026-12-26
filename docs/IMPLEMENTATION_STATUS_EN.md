@@ -1,5 +1,7 @@
 # Development stage status
 
+The PPTP listener can close one stalled data session while LCP still responds. The firewall timer checks the GoIP monitor rule. Use the [15-minute VPS check](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) to compare tunnel uptime, Remote SIM reconnections and cellular reports. The [GoIP-4 test](stage_reports/15_RESULT_EN.md#gre-gaps-and-ppp-data-recovery) reproduced the counter gaps offline. The cause of the original gap on the device remains open.
+
 The [PPP session](../goipcontrol/pptp_ppp.py) now completes IPCP before the server starts CCP for GoIP and SIM Bank. Both negotiations and MPPE remain mandatory. The [full client tests](stage_reports/15_RESULT_EN.md#ppp-startup-on-goip-and-sim-bank) include PPP negotiation and the control timers. Check the duration of each physical tunnel and the GSM state of each assigned line separately.
 
 GoIP gateways and SIM Bank now use [one PPTP Echo procedure](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank). Only a specific client disconnect near 120 seconds can enable a single repeat on the next connection. The [firmware tests](stage_reports/15_RESULT_EN.md#common-pptp-echo-procedure) cover GoIP-1, GST1610 and SMBT32. Tunnel stability on physical devices still needs verification.

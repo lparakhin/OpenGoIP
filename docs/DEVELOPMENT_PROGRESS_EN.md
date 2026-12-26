@@ -1,5 +1,11 @@
 # Development progress
 
+## GRE gaps and PPP data recovery
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [listener](../goipcontrol/pptp_server.py) records GRE gaps and the reason for PPP closure. The [PPP session](../goipcontrol/pptp_ppp.py) can release one failed link while other clients stay online. The [firewall check](../deploy/native/opengoip-firewall-check) verifies the monitor rule. The [stage report](stage_reports/15_RESULT_EN.md#gre-gaps-and-ppp-data-recovery) gives the GoIP-4 routing evidence, fault simulation and hardware limits.
+
+`python3 tools/check_dev.py` passed 447 application tests, 60 protocol tests and the portal syntax check. `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_native_pptp test_pptp test_native_firewall` passed 83 tests. The 20 accelerated firmware checks passed. The [VPS check](../tools/check_pptp_health.sh) passed with PostgreSQL test data and simulated host status. Check tunnel stability and registration on the deployed system.
+
 ## PPP startup on GoIP and SIM Bank
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [PPP session](../goipcontrol/pptp_ppp.py) now waits for both IPCP acknowledgments before it sends its first CCP request on a GoIP connection. All 20 accelerated firmware checks passed. The commands `python3 tools/check_dev.py` and `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_pptp` passed 443 application tests, 60 protocol tests, the portal syntax check and 28 PostgreSQL tests. See [field evidence and test limits](stage_reports/15_RESULT_EN.md#ppp-startup-on-goip-and-sim-bank). Verify [tunnel duration and Remote SIM activity](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) on hardware.

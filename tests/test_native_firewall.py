@@ -134,6 +134,32 @@ esac
                 else:
                     expression.extend([check.match('ip', 'daddr', SERVER), {'accept': None}])
                 objects.append({'rule': dict(family='inet', table=check.TUNNEL, chain=stage, expr=expression)})
+        length = check.match('ip', 'length', 256)
+        length['match']['op'] = '<='
+        limit = {'rate': 2, 'per': 'second', 'burst': 6}
+        update = {'set': {'op': 'update', 'elem': pair['concat'][1],
+                          'set': '@pptp_echo_rate', 'stmt': [{'limit': limit}]}}
+        echo = [peer, ntp[0], length, check.match('icmp', 'type', 'echo-request'),
+                check.match('icmp', 'code', 0), update, {'counter': {'packets': 50}}, {'accept': None}]
+        objects.append({'rule': dict(family='inet', table=check.TUNNEL, chain='input', expr=echo)})
+        drop = {'rule': dict(family='inet', table=check.TUNNEL, chain='input', expr=[
+            {'match': {'left': {'meta': {'key': 'iifname'}}, 'op': '==', 'right': 'ogpptp*'}}, {'drop': None}])}
+        self.assertTrue(check.tunnel_rules(objects + [drop], SERVER))
+        self.assertFalse(check.tunnel_rules(objects[:-1] + [drop, objects[-1]], SERVER))
+        for index, value in ((0, {}), (2, check.match('ip', 'length', 256)), (4, check.match('icmp', 'code', 1)),
+                             (5, {}), (7, {'drop': None})):
+            original, echo[index] = echo[index], value
+            self.assertFalse(check.tunnel_rules(objects, SERVER))
+            echo[index] = original
+        with patch.dict(limit, rate=200):
+            self.assertFalse(check.tunnel_rules(objects, SERVER))
+        with patch.dict(update['set']):
+            del update['set']['stmt']
+            listing = SimpleNamespace(stdout='update @pptp_echo_rate { ip saddr limit rate 2/second burst 6 packets }')
+            with patch.dict(check.monitor_echo.__globals__, command=Mock(return_value=listing)):
+                self.assertTrue(check.tunnel_rules(objects, SERVER))
+                listing.stdout = 'update @pptp_echo_rate { ip saddr }'
+                self.assertFalse(check.tunnel_rules(objects, SERVER))
         self.assertTrue(check.tunnel_rules(objects, SERVER))
         for index in range(len(objects)):
             self.assertFalse(check.tunnel_rules(objects[:index] + objects[index+1:], SERVER))

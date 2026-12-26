@@ -473,11 +473,21 @@ After authentication, OpenGoIP waits for both sides to accept the IP Control Pro
 
 GoIP-1, GoIP-4, GoIP-8, GoIP-16, GoIP-32 and SIM Bank use the same Echo procedure. The server checks the GoIP Start message and the authenticated tunnel assignment. Linux checks the idle TCP connection after 25 seconds. This check carries no PPTP command. The PPTP watchdog waits for 65 seconds of control inactivity.
 
-Run this command on the VPS. Compare events for the same tunnel address. Several devices can share one public IP address.
+After the devices reconnect, wait 15 minutes. As root, run the [read-only check](../tools/check_pptp_health.sh) on the VPS. It reads service status, ICMP settings, firewall rules, the last 40 matching journal entries in the interval, session times and PostgreSQL observations. It sends no test traffic.
 
 ```bash
-journalctl -u opengoip-pptp.service --utc --since '15 minutes ago' --no-pager -g 'PPTP (GoIP control check|control ended)'
+cd /srv/opengoip && bash tools/check_pptp_health.sh
 ```
+
+Compare events for the same tunnel address. Several devices can share one public IP address. Check that `vpn_sec` is at least 900 and that `via_vpn` is true on each active gateway line. Check `sim_age_s` and `gsm_age_s` for fresh observations. A reconnect during the initial startup can appear in the 15-minute window. A dash indicates missing or inapplicable data. A SIM Bank has no gateway lines.
+
+The `opengoip-firewall-check` timer checks the ICMP allowance about once a minute. It checks the peer, destination, length, Echo type, code, rate limit and rule order. If the rule is missing or follows the tunnel drop rule, the controller restores the managed firewall rules for the active peers. Check for `Result=success` on this one-shot service. It can be inactive between checks. Check `net.ipv4.icmp_echo_ignore_all=0` and any other host firewall policies separately.
+
+The listener logs `PPTP GRE gap` for a gap of at least 256 sequence numbers after valid IPv4 traffic. It records at most one such event per minute for each call. If the event recurs, save the gateway log from one minute before the event to two minutes after it. Use UTC to compare the logs.
+
+- `data_stall` means that the listener closed one call after a large gap. It requires at least eight rejected data frames with advancing counters, two matching LCP replies and at least 20 seconds without a valid IPv4 packet since the first rejection. A valid IPv4 packet cancels the check. The client must reconnect and negotiate a new session. All lines on that device can lose service during the interruption.
+- `lcp_timeout` means the PPP link failed its own Echo check. `peer_eof` indicates that the peer closed the control stream.
+- `gre_gap_max` and `mppe_gap_max` count skipped sequence numbers after GRE ordering. The MPPE counter wraps at 4096. Neither number measures packets lost on the network. `mppe_rejected` counts frames that the MPPE receiver rejected. `ipv4_rx` counts valid incoming IPv4 packets. The value `ipv4_idle_s=-1` means that the session had no valid IPv4 packet.
 
 The server replies immediately to each complete Echo request. Five seconds after the first reply, it sends one independent Echo request. The result `echo_check=matched` means the client answered this later request. A missing answer to the check cannot close the tunnel or satisfy the idle watchdog.
 

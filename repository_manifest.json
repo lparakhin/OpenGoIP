@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository_version": "0.18-en",
-  "generated_on": "2026-12-25",
+  "generated_on": "2026-12-26",
   "files": [
     {
       "path": ".github/workflows/postgres-release.yml",
@@ -135,8 +135,8 @@
     },
     {
       "path": "deploy/native/opengoip-firewall-check",
-      "bytes": 6595,
-      "sha256": "df6d2e0d333ecc5689d6419de4f8641a28e8c400c8cd39ff1bc0fa61d448013e"
+      "bytes": 7929,
+      "sha256": "85ab2c000c802d0ee2c41bac7e760de1bb5b5e35f5b7f28e1a0f9282e39820d1"
     },
     {
       "path": "deploy/native/opengoip-firewall-check.service",
@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 127845,
-      "sha256": "0dba70bbde2cc6ec04397b5fb3b4d10d09f5a22a47399bfab0dd2722e49f1413"
+      "bytes": 128825,
+      "sha256": "392ddd1253518c7945c6985cbe0d21bacd9c2bcf93382a36c49da8a027011b0c"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -400,8 +400,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 68433,
-      "sha256": "a700ec8db09b97be06044eb4fcc72ad0012deac0d667f4ad9c44def702f10a8c"
+      "bytes": 68897,
+      "sha256": "8ca63b12dd16c6d2da77d424be6fc8ed7b049a24c6a2092732b87f6744971e53"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -425,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 109251,
-      "sha256": "ef947471800da4a7bda4b754cd8204f55521af827cf62e4ce3292faf8be0e036"
+      "bytes": 111421,
+      "sha256": "988224495c42368e156d3bfcc6acceca6232eec9dddb3539ada713bc5516096b"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 593948,
-      "sha256": "89556549329b0fe94ac00fa897e1e76b21c0a0a7a12ae1e3fafe9473e0bd2966"
+      "bytes": 598522,
+      "sha256": "5903840633c66667085feae3016bd9fe8847871b1b8b8a4fb164099751d47500"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1640,13 +1640,13 @@
     },
     {
       "path": "goipcontrol/pptp_ppp.py",
-      "bytes": 27985,
-      "sha256": "c60684d07792035f8a2dc5a1f6aff00c47aa99a4dddaed71abec4ad2a8d60dc3"
+      "bytes": 30880,
+      "sha256": "da595e0eca21f7df2f4921f659cd6d70e961746cb225e2c7c85329dae2b98f89"
     },
     {
       "path": "goipcontrol/pptp_server.py",
-      "bytes": 29589,
-      "sha256": "3eb191f0508857c4b63910ed23baae463454af7b517a10b725fd558d33a06563"
+      "bytes": 31357,
+      "sha256": "938acf2934e992087e6c30960ef0beaa3392c42f85683071debfa63809177464"
     },
     {
       "path": "goipcontrol/provision_listener.py",
@@ -131865,13 +131865,13 @@
     },
     {
       "path": "tests/test_native_firewall.py",
-      "bytes": 8763,
-      "sha256": "fe5a4f537d113e7a738514336ba28debbb2601b7525b9d70a849ed469ccbf91f"
+      "bytes": 10645,
+      "sha256": "b6181a26d615902afba05fc720407cb416a7ce930ed4da8fee0a6f9efd08738d"
     },
     {
       "path": "tests/test_native_pptp.py",
-      "bytes": 54481,
-      "sha256": "b2a1dae43e34e336faa2d14586c18237669704d588887120bca8ccb14657541e"
+      "bytes": 60421,
+      "sha256": "3c3ece3888fbe7a0ad6fd3aa18956bee8e7827bd991294985bba835dca009fda"
     },
     {
       "path": "tests/test_network.py",
@@ -132157,6 +132157,11 @@
       "path": "tools/check_dev.py",
       "bytes": 721,
       "sha256": "3717fcfa39652891d3f3194505ea4534ea2db102c3673f8fc679cdade6ddf29d"
+    },
+    {
+      "path": "tools/check_pptp_health.sh",
+      "bytes": 2272,
+      "sha256": "ea562f8aed26263c75a9e37a58be90c226ddfc2a7421e7f799c5cfca17f335ee"
     },
     {
       "path": "tools/check_pptp_systemd.sh",

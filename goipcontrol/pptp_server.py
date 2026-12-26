@@ -82,11 +82,12 @@ def ipv4_gre(datagram, public):
 
 
 class GreCall:
-    def __init__(self, peer_id, peer_window, send, deliver):
+    def __init__(self, peer_id, peer_window, send, deliver, *, on_gap=None):
         self.peer_id = peer_id
         self.peer_window = min(64, max(1, peer_window))
         self.send = send
         self.deliver = deliver
+        self.on_gap = on_gap
         self.loop = asyncio.get_running_loop()
         self.sequence = 0
         self.received = None
@@ -155,8 +156,14 @@ class GreCall:
             if self.reorder:
                 self.reorder_timer.cancel()
                 self.skip_missing()
-            self.received = sequence
+            self.advance_over_gap(sequence)
             self.deliver(frame)
+
+    def advance_over_gap(self, sequence):
+        missing = (sequence - self.received - 1) & pptp.SEQUENCE_MASK
+        self.received = sequence
+        if self.on_gap is not None and missing:
+            self.on_gap(missing)
 
     def drain_ordered(self):
         while (sequence := (self.received + 1) & pptp.SEQUENCE_MASK) in self.reorder:
@@ -170,7 +177,7 @@ class GreCall:
         self.reorder_timer = None
         while self.reorder:
             sequence = min(self.reorder, key=lambda value: (value - self.received) & pptp.SEQUENCE_MASK)
-            self.received = sequence
+            self.advance_over_gap(sequence)
             self.deliver(self.reorder.pop(sequence))
             self.drain_ordered()
         if self.send(pptp.GrePacket(self.peer_id, ack=self.received)):
@@ -298,6 +305,8 @@ class ControlConnection:
         self.accepted_at = asyncio.get_running_loop().time()
         self.call_id = None
         self.channel = None
+        self.tunnel = None
+        self.last_gap_report = None
         self.channel_watch = None
         self.pending_timer = None
         self.echo_sent = self.echo_matched = self.echo_received = self.echo_replied = 0
@@ -376,7 +385,7 @@ class ControlConnection:
         except (OSError, TimeoutError, pptp.ProtocolError) as error:
             self.control_end = type(error).__name__
         finally:
-            if self.authenticated:
+            if self.authenticated or self.tunnel is not None:
                 self.record_control_end()
             self.cancel_pending_timer()
             self.writer.close()
@@ -385,6 +394,9 @@ class ControlConnection:
     def record_control_end(self):
         now = asyncio.get_running_loop().time()
         age = now - self.accepted_at
+        self.control_end = self.channel.close_reason or self.control_end
+        rx = self.channel.rx
+        ipv4_idle = now - rx.last_ipv4 if rx.last_ipv4 is not None else -1
         # The affected GST closes TCP immediately after its second
         # 60 s Echo, despite answering our independent check. Try one
         # extra copy of the first reply on the next connection only.
@@ -397,12 +409,15 @@ class ControlConnection:
             self.echo_repeat_result = 'armed'
         LOG.info('PPTP control ended peer=%s reason=%s age=%.1fs echo_sent=%d echo_matched=%d '
                  'echo_received=%d tunnel=%s goip_keepalive=%s echo_replied=%d echo_check=%s '
-                 'echo_at_eof=%d max_echo_write_ms=%.2f echo_repeat=%s',
+                 'echo_at_eof=%d max_echo_write_ms=%.2f echo_repeat=%s '
+                 'gre_gap_max=%d mppe_gap_max=%d mppe_frames=%d mppe_rejected=%d '
+                 'ipv4_rx=%d ipv4_idle_s=%.1f stall_rejected=%d stall_lcp_replies=%d',
                  self.peer, self.control_end, age,
                  self.echo_sent, self.echo_matched, self.echo_received,
-                 getattr(self.channel.account, 'address', None), self.goip_keepalive,
+                 self.tunnel, self.goip_keepalive,
                  self.echo_replied, self.echo_check_result, self.echo_at_eof, self.max_echo_write_ms,
-                 self.echo_repeat_result)
+                 self.echo_repeat_result, rx.gre_gap_max, rx.mppe_gap_max, rx.mppe_frames,
+                 rx.mppe_rejected, rx.ipv4_packets, ipv4_idle, rx.rejected_run, rx.lcp_replies)
 
     def owns_tunnel(self):
         # Many devices can share the same public IP.
@@ -517,6 +532,10 @@ class ControlConnection:
                 if self.call_id is not None and unpack_from('!H', data)[0] in (self.call_id, self.peer_id):
                     call_id = self.call_id
                     was_authenticated = self.authenticated
+                    if was_authenticated or self.tunnel is not None:
+                        self.control_end = 'peer_clear'
+                        self.record_control_end()
+                        self.control_end = 'control_closed'
                     await self.close_call()
                     if was_authenticated:
                         self.pending_timer = loop.call_later(PENDING_TIMEOUT, self.expire_pending)
@@ -539,6 +558,8 @@ class ControlConnection:
             return
 
         def on_authenticated():
+            # PPP can release the account before TCP teardown.
+            self.tunnel = getattr(channel.account, 'address', None)
             self.cancel_pending_timer()
             if goip:
                 self.configure_goip_keepalive()
@@ -553,12 +574,23 @@ class ControlConnection:
         while (self.peer, call_id) in self.server.calls:
             call_id = secrets.randbelow(65535) + 1
         self.call_id, self.peer_id, self.channel = call_id, peer_id, channel
-        self.call = GreCall(peer_id, window, lambda packet: self.server.send_gre(self.peer, packet), channel.deliver)
+        self.call = GreCall(peer_id, window, lambda packet: self.server.send_gre(self.peer, packet),
+                            channel.deliver, on_gap=self.receive_gap)
         self.server.calls[self.peer, call_id] = self.call
         limit = maximum if goip and 0 < maximum and minimum <= maximum else None
         await self.reply(pptp.Control.OUTGOING_REPLY, pptp.call_reply(call_id, peer_id, speed_limit=limit))
         channel.start()
         self.channel_watch = asyncio.create_task(self.watch_channel(channel, call_id))
+
+    def receive_gap(self, missing):
+        rx = self.channel.rx
+        if not rx.gre_gap(missing) or not self.owns_tunnel():
+            return
+        now = asyncio.get_running_loop().time()
+        if self.last_gap_report is None or now - self.last_gap_report >= 60:
+            self.last_gap_report = now
+            LOG.info('PPTP GRE gap tunnel=%s gre_missing=%d ipv4_idle_s=%.1f',
+                     self.tunnel, missing, now - rx.last_ipv4)
 
     def send_frame(self, frame):
         if self.call_id is not None:
@@ -596,6 +628,8 @@ class ControlConnection:
             self.goip_keepalive = False
         self.server.calls.pop((self.peer, self.call_id), None)
         self.call.close()
+        self.tunnel = None
+        self.last_gap_report = None
         self.call_id = None
         channel, watch = self.channel, self.channel_watch
         self.channel, self.channel_watch = None, None
