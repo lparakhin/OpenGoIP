@@ -2,6 +2,29 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GRE gaps and PPP data recovery
+
+SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. At 18:50:55 UTC the field sample showed the last interval with IPv4 traffic on the TUN interface. Two LCP Echo requests had no visible reply. The interval at 18:51:15 had 321 MPPE frames and no incoming IPv4 packets on TUN. Later intervals showed LCP replies with no IPv4 traffic. At 18:53:58 the gateway sent the first TCP FIN. In another sample at 18:11:28 the server sent a disconnect after three unanswered probes. These are different failure sequences.
+
+### GoIP-4 routing and transmission
+
+The GST1610 70-15, 70-18 and 70-19 copies of [start_pptp](../../research/firmware_analysis/extracted/gst_base/bin/start_pptp), [pptpcd](../../research/firmware_analysis/extracted/gst_base/bin/pptpcd) and [pppmon](../../research/firmware_analysis/extracted/gst_base/bin/pppmon) matched byte for byte across the three builds.
+
+1. The script gives the previous default route metric 2. It adds a route to the public PPTP server through the LAN gateway for fixed IP or DHCP. For PPPoE it uses `ppp0`. It does not check the result of the route command.
+2. The client connects a raw GRE socket at `0xa474` to `0xa488`. The monitor adds the default route through `pptp0` at `0x96c4` to `0x96e4`. The [DHCP renewal script](../../research/firmware_analysis/extracted/gst_base/etc/udhcpc/default.renew) updates the LAN default when the router changes. It does not rebuild the server route. In an isolated Linux routing test, the public server used the LAN and the private peer used the tunnel. After removal of the host route the public server also used the tunnel. No device route table or gateway log was available for the time of this gap.
+3. The client reads TUN at `0x9c70` and advances the GRE counter at `0x9c1c` to `0x9c20` before the write at `0x9c48`. On failure it logs `gre write data error`. The caller returns to polling at `0x912c` to `0x9130`. Control traffic also advances the counter before the write at `0x9e3c`. An earlier device log contained 268 data write errors. It covers a different interval.
+4. The two measured gaps agree with 46,108 missing data numbers and two missing LCP replies. The remainder of 46,108 divided by 4,096 is 1,052. The capture reported the maximum forward gap per interval. It cannot establish the number of failed writes, packets transmitted or packets lost in transit.
+
+### Session and firewall checks
+
+The [listener](../../goipcontrol/pptp_server.py) measures gaps after reordering. The [PPP receiver](../../goipcontrol/pptp_ppp.py) checks for valid IPv4 traffic before the gap, at least 256 missing GRE sequence numbers, eight advancing rejected frames, two matching LCP replies and a 20-second grace period. A valid IPv4 packet clears the pending failure. The listener sends one Call Disconnect Notify and closes the affected connection. The client initiates a fresh login. The MPPE acceptance window, credentials and SIM commands are unchanged.
+
+In the isolated ARM test the simulated operating system failed 46,108 data writes and two LCP writes. The original client and server reproduced both gaps and delivered no IPv4 traffic after the pause. With the new server, the first frame after the pause arrived at 25.501 seconds. The listener recorded 321 rejected frames and two LCP replies. It sent one disconnect at 50.021 seconds. With only two LCP writes lost, all 383 subsequent IPv4 packets passed. A separate monitor simulation showed that a lack of incoming traffic and repeated failed ICMP checks could make `pppmon` stop the client. It did not establish the reason for the field FIN.
+
+An isolated nftables 1.1.3 test used two network namespaces. The [checker](../../deploy/native/opengoip-firewall-check) detected an absent rule and a rule below the tunnel drop. It accepted the restored rules. Linux answered the authorized 192-byte ICMP requests and enforced the burst limit. A wrong source, an excessive length, a wrong code and a revoked peer received no reply. An INPUT rule alone cannot explain a zero TUN receive count.
+
+`python3 tools/check_dev.py` passed 447 application tests, 60 protocol tests and the portal syntax check. `PYTHONPATH=tests_postgres:tests:. python3 -m unittest test_native_pptp test_pptp test_native_firewall` passed 83 tests. The 20 accelerated startup and Echo runs covered GST1610 70-15 and 70-19, GHSFVT 68-2 and 68-9, and SMBT32 4-10. The [field check](../NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) still requires live hardware. A tunnel reconnect does not confirm cellular registration.
+
 ## PPP startup on GoIP and SIM Bank
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. A subsequent field sample contained 23 peer closures across four tunnel addresses at 120.1 to 120.2 seconds. Every session had two primary Echo replies and a successful independent control check. The server wrote an extra reply on 10 of these sessions. The other 13 records enabled a possible repeat on a later connection. The field log does not show the internal state of the peer.

@@ -119,6 +119,8 @@ class MemoryChannel:
         self.on_auth_failure = on_auth_failure
         self.account = None
         self.device_id = None
+        self.rx = pptp_ppp.ReceiveHealth()
+        self.close_reason = None
         self.frames = []
         self.started = False
         self.closed = asyncio.Event()
@@ -546,6 +548,42 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
                 self.channels[-1].on_authenticated()
             rejected, _ = await self.connect('127.0.0.2')
             self.assertEqual(await asyncio.wait_for(rejected.read(), 1), b'')
+
+    async def test_ppp_close_keeps_diagnostics_and_only_disconnects_one_call(self):
+        other, writer, bank = await self.goip_call('bank', '10.243.84.11')
+        reader, _, control = await self.goip_call()
+        channel = control.channel
+        channel.rx.ipv4(asyncio.get_running_loop().time())
+        with self.assertLogs(pptp_server.LOG, level='INFO') as logs:
+            control.receive_gap(46110)
+            control.receive_gap(1024)
+        gap, = logs.output
+        self.assertIn('PPTP GRE gap tunnel=10.243.84.13 gre_missing=46110', gap)
+        channel.rx.mppe_gap_max = 1052
+        channel.close_reason = 'data_stall'
+        channel.account = None  # PPP has already released it.
+        with self.assertLogs(pptp_server.LOG, level='INFO') as logs:
+            channel.finish()
+            kind, body = await self.read_message(reader)
+            self.assertEqual(kind, pptp.Control.DISCONNECT)
+            self.assertEqual(await asyncio.wait_for(reader.read(), 1), b'')
+        ended, = [line for line in logs.output if 'PPTP control ended' in line]
+        self.assertIn('reason=data_stall', ended)
+        self.assertIn('tunnel=10.243.84.13', ended)
+        self.assertIn('gre_gap_max=46110 mppe_gap_max=1052', ended)
+        self.assertFalse(self.daemon.echo_reconnects)
+        self.assertTrue(bank.owns_tunnel())
+        writer.write(message(5, b'bank'))
+        self.assertEqual((await self.read_message(other))[0], 6)
+
+    async def test_gre_gaps_exclude_reordered_duplicates_and_ack_only(self):
+        gaps = []
+        call = pptp_server.GreCall(10, 4, lambda packet: True, lambda frame: None, on_gap=gaps.append)
+        self.addCleanup(call.close)
+        for seq in (0xfffffffe, 0, 0, 0xffffffff, 2, 4, 46115):
+            call.receive(pptp.GrePacket(11, seq, payload=LCP))
+        call.receive(pptp.GrePacket(11, ack=5))
+        self.assertEqual(gaps, [1, 1, 46110])
 
     async def test_gre_ordering_wrap_and_window_credit(self):
         received, sent = [], []
@@ -987,6 +1025,89 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(self.accounts.claimed[address], allowed)
         self.assertFalse(json.loads(self.accounts.alerts_path.read_text())[0]['throttled'])
 
+    async def test_stalled_data_after_large_gre_gap_with_live_lcp(self):
+        session, sent, response = self.session()
+        session.deliver(response)
+        link = await self.open_link(session, sent)
+        call = pptp_server.GreCall(10, 4, lambda packet: True, session.deliver, on_gap=session.rx.gre_gap)
+        self.addCleanup(call.close)
+        peer = pptp_crypto.StatelessMppe(RECEIVE_KEY)
+        packet = ipv4('10.243.84.10', '10.243.84.1')
+        first = pptp_ppp.ppp_packet(pptp_ppp.MPPE, peer.encrypt(b'\x00\x21' + packet))
+        call.receive_frame(45, first)
+        # 46,108 missing data frames modulo 4096 plus two missing LCP replies.
+        for offset in range(321):
+            frame = struct.pack('!HHH', 0xff03, pptp_ppp.MPPE, 0x9000 | (1053 + offset)) + bytes(22)
+            call.receive_frame(46 + 46110 + offset, frame)
+        rx = session.rx
+        self.assertEqual((rx.gre_gap_max, rx.mppe_gap_max), (46110, 1052))
+        self.assertEqual((rx.mppe_frames, rx.mppe_rejected, rx.ipv4_packets), (322, 321, 1))
+        self.assertEqual(link.packets, [packet])
+        for _ in range(2):
+            session.timer.cancel()
+            session.echo()
+            reply = ppp_control(0xc021, 10, session.echo_id, bytes(4))
+            session.deliver(reply)
+            session.deliver(reply)
+        self.assertEqual(rx.lcp_replies, 2)
+        self.assertFalse(rx.stalled(rx.rejected_since + 19))
+        rx.rejected_since -= 21
+        session.timer.cancel()
+        session.echo()
+        self.assertEqual(session.close_reason, 'data_stall')
+        await session.close()
+        self.assertTrue(link.closed)
+        self.assertFalse(self.accounts.claimed)
+        new, output, login = self.session()
+        new.deliver(login)
+        recovered = await self.open_link(new, output)
+        fresh = pptp_crypto.StatelessMppe(RECEIVE_KEY)
+        new.deliver(pptp_ppp.ppp_packet(pptp_ppp.MPPE, fresh.encrypt(b'\x00\x21' + packet)))
+        self.assertEqual(recovered.packets, [packet])
+        self.assertEqual((new.rx.gre_gap_max, new.rx.mppe_rejected), (0, 0))
+
+    async def test_recovery_requires_a_working_link_advancing_drops_and_matching_lcp(self):
+        session, sent, response = self.session()
+        session.deliver(response)
+        link = await self.open_link(session, sent)
+        rx = session.rx
+        rx.gre_gap(46110)
+        self.assertFalse(rx.large_gap)
+        peer = pptp_crypto.StatelessMppe(RECEIVE_KEY)
+        packet = ipv4('10.243.84.10', '10.243.84.1')
+
+        def valid_ip():
+            session.deliver(pptp_ppp.ppp_packet(pptp_ppp.MPPE, peer.encrypt(b'\x00\x21' + packet)))
+
+        valid_ip()
+        rx.gre_gap(10)
+        self.assertFalse(rx.large_gap)
+        rx.gre_gap(46110)
+        for n in range(25):
+            session.receive_ip(struct.pack('!H', 0x9400 + n) + bytes(3))
+            session.receive_ip(b'\x94\x1d' + bytes(22))
+            session.receive_ip(b'bad')
+        self.assertEqual(rx.rejected_run, 1)
+        for i in range(3):
+            session.timer.cancel()
+            session.echo()
+            session.deliver(ppp_control(0xc021, 10, session.echo_id, bytes(4)))
+        self.assertFalse(rx.stalled(rx.rejected_since + 300))
+        valid_ip()
+        self.assertEqual(link.packets, [packet, packet])
+        self.assertFalse(rx.large_gap)
+        self.assertIsNone(rx.rejected_since)
+        rx.gre_gap(46110)
+        for count in range(1053, 1063):
+            session.receive_ip(struct.pack('!H', 0x9000 | count) + bytes(22))
+        session.deliver(ppp_control(0xc021, 9, 1, bytes(4)))
+        session.deliver(ppp_control(0xc021, 10, 1, bytes(4)))
+        self.assertEqual(rx.lcp_replies, 0)
+        self.assertFalse(rx.stalled(rx.rejected_since + 300))
+        valid_ip()
+        self.assertEqual(link.packets, [packet] * 3)
+        self.assertFalse(rx.stalled(session.loop.time() + 300))
+
     async def test_lcp_echo_closes_unresponsive_link(self):
         session, sent, response = self.session()
         session.deliver(response)
@@ -1006,6 +1127,7 @@ class PppTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(link.closed)
         session.deliver(ppp_control(0xc021, 10, echo[5], bytes(4)))
         tick()
+        self.assertEqual(session.close_reason, 'lcp_timeout')
         await session.close()
         self.assertTrue(link.closed)
         self.assertTrue(session.done.is_set())
