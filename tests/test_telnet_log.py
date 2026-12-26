@@ -70,6 +70,44 @@ class TelnetLogTests(TestCase):
 
 
 class GsmConsoleTests(IsolatedAsyncioTestCase):
+    async def test_pptp_gst_short_ps_and_terminal_formatting(self):
+        stream = AsyncMock()
+        stream.read.side_effect = [
+            b'ps\r\x1b[7m  PID    COM', b'MAND\x1b[m\r'
+            b'   29    /bin/sh /usr/sbin/eth0_reload\r'
+            b'   33    sleep 600\r'
+            b'  888    /bin/pptpcd 192.0.2.1 test-user private-value\rLogin: ']
+        summary = await Telnet(stream).pptp_snapshot('ps', '192.0.2.1')
+        self.assertEqual(summary, b'eth0_reload=seen sleep_600=seen pptpcd=seen')
+        stream.write.assert_awaited_once_with(b'ps\r\n')
+
+    async def test_pptp_headerless_route_requires_a_complete_row(self):
+        stream = AsyncMock()
+        stream.read.side_effect = [
+            b'route\r\n192.0.2.1 * 255.255.255.255 UH 0 0 0 eth0\r\n'
+            b'192.0.2.1 * 255.255.255.255 U! 0 0 0 pptp0\r\n'
+            b'default 192.0.2.2 0.0.0.0 UG 0 0 0 pptp0\r\nEnter command: ']
+        summary = await Telnet(stream).pptp_snapshot('route', '192.0.2.1')
+        self.assertEqual(summary, b'Server /32=eth0 default=pptp0 best_match=eth0')
+        stream.write.assert_awaited_once_with(b'route\r\n')
+
+    async def test_pptp_unavailable_reasons_are_fixed_and_preserved_in_the_archive(self):
+        for step, response, evidence in (
+            ('ps', b'ps\r\nLogin: ', b'echo_only end=login lines=0'),
+            ('route', b'route\r\ncommand route not found\r\nEnter command: ', b'command_rejected end=prompt lines=1'),
+            ('ps', b'cannot open /proc private-value\r\n', b'command_error end=eof lines=1'),
+            ('ps', b'  PID    COMMAND\r\nprivate-value\r\n', b'no_readable_rows end=eof lines=2'),
+            ('route', b'192.0.2.1 * 255.255.255.255 UH 0 0 0\r\nprivate-value\r\n', b'format_unknown end=eof lines=2'),
+        ):
+            with self.subTest(step=step, evidence=evidence):
+                stream = AsyncMock()
+                stream.read.side_effect = [response, b'']
+                summary = await Telnet(stream).pptp_snapshot(step, None)
+                title = b'Process list' if step == 'ps' else b'Routing table'
+                self.assertEqual(summary, title + b' unavailable reason=' + evidence)
+                self.assertEqual(clean(summary, ()), summary.decode())
+                stream.write.assert_awaited_once_with(step.encode()+b'\r\n')
+
     async def test_pptp_processes_are_not_inferred_from_argv_or_echo(self):
         stream = AsyncMock()
         stream.read.side_effect = [
@@ -102,7 +140,8 @@ class GsmConsoleTests(IsolatedAsyncioTestCase):
         for step in ('ps', 'route'):
             stream = AsyncMock()
             stream.read.side_effect = [b'Unknown command\r\nuser secret\r\n', b'']
-            self.assertTrue((await Telnet(stream).pptp_snapshot(step, None)).endswith(b' unavailable'))
+            self.assertTrue((await Telnet(stream).pptp_snapshot(step, None)).endswith(
+                b' unavailable reason=command_rejected end=eof lines=2'))
             stream.read.side_effect = [b'x'*65537]
             with self.assertRaisesRegex(LogError, '^invalid$'):
                 await Telnet(stream).pptp_snapshot(step, None)

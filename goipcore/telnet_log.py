@@ -29,23 +29,50 @@ class LogError(Exception):
     """Only a static reason code may leave the protocol handler."""
 
 
-def _process_summary(lines):
+def _unavailable(step, lines, end, header):
+    # Never include command arguments, addresses or an excerpt from the console.
+    # The administrator needs to distinguish an echo from a table we cannot read.
+    title = b'Process list' if step == b'ps' else b'Routing table'
+    output = [line.strip().lower() for line in lines if line.strip() and line.strip().lower() != step]
+    if not output:
+        reason = b'echo_only'
+    elif any(re.search(rb'\b(?:unknown command|invalid command|command \S+ not found|'
+                       rb'permission denied|access denied|not allowed|not permitted|not found)\b', line)
+             for line in output):
+        reason = b'command_rejected'
+    elif any(b'cannot exec' in line or b'cannot open' in line for line in output):
+        reason = b'command_error'
+    elif header:
+        reason = b'no_readable_rows'
+    else:
+        reason = b'format_unknown'
+    return (title + b' unavailable reason=' + reason + b' end=' + end
+            + b' lines=' + str(len(output)).encode('ascii'))
+
+
+def _process_summary(lines, end):
     # BusyBox can include the full PPTP login in argv. Only compare command
     # names, never pass terminal output (including unrecognized rows) to a log.
     commands = set()
-    header = False
+    header = None
     for line in lines:
         fields = line.split()
-        if not header:
-            header = fields[:1] == [b'PID'] and fields[-1].lower() in (b'command', b'cmd', b'args')
+        if fields[:1] == [b'PID'] and fields[-1].lower() in (b'command', b'cmd', b'args'):
+            header = fields
             continue
-        if len(fields) < 4 or not fields[0].isdigit():
+        if not header or len(fields) < 2 or not fields[0].isdigit():
             continue
-        # PID Uid [VmSize] Stat Command. Kernel threads can omit VmSize.
-        index = 3 if fields[2].isdigit() else 2
-        if not re.fullmatch(rb'[RSDTZWIX][<NsLW+l]*', fields[index]):
-            continue
-        args = fields[index + 1:]
+        if len(header) == 2:
+            # GST shell ps reads /proc/<pid>/cmdline and prints PID COMMAND.
+            args = fields[1:]
+        else:
+            # BusyBox PID Uid [VmSize] Stat Command. Kernel threads can omit VmSize.
+            if len(fields) < 4:
+                continue
+            index = 3 if fields[2].isdigit() else 2
+            if not re.fullmatch(rb'[RSDTZWIX][<NsLW+l]*', fields[index]):
+                continue
+            args = fields[index + 1:]
         if args and args[0].startswith(b'{'):
             args = args[1:]
         if args and args[0] in (b'/bin/sh', b'sh'):
@@ -55,12 +82,12 @@ def _process_summary(lines):
             if args[0].split(b'/')[-1] == b'sleep' and args[1:] == [b'600']:
                 commands.add(b'sleep_600')
     if not commands:
-        return b'Process list unavailable'
+        return _unavailable(b'ps', lines, end, header)
     return b' '.join(name + (b'=seen' if name in commands else b'=not_seen')
                      for name in (b'eth0_reload', b'sleep_600', b'pptpcd'))
 
 
-def _route_summary(lines, server_ipv4):
+def _route_summary(lines, server_ipv4, end):
     # A host route is distinct from a default route. Neither proves which path
     # a packet took. Do not copy addresses, unknown interface names or flags.
     server = IPv4Address(server_ipv4) if server_ipv4 else None
@@ -69,15 +96,19 @@ def _route_summary(lines, server_ipv4):
     header = valid = False
     for line in lines:
         fields = line.split()
-        if not header:
-            header = fields[:5] == [b'Destination', b'Gateway', b'Genmask', b'Flags', b'Metric']
+        if fields[:5] == [b'Destination', b'Gateway', b'Genmask', b'Flags', b'Metric']:
+            header = True
             continue
-        if (len(fields) != 8 or b'U' not in fields[3] or b'!' in fields[3]
-                or not fields[4].isdigit() or len(fields[4]) > 10):
+        # A terminal can omit the heading. Accept only the complete eight-column
+        # layout and do not resolve symbolic names or send them to the archive.
+        if (len(fields) != 8 or not re.fullmatch(rb'U[A-Z]*', fields[3])
+                or not all(n.isdigit() for n in fields[4:7]) or len(fields[4]) > 10):
             continue
         try:
-            network = IPv4Network((fields[0].decode('ascii'), fields[2].decode('ascii')))
-            IPv4Address(fields[1].decode('ascii'))
+            dest = '0.0.0.0' if fields[0] == b'default' else fields[0].decode('ascii')
+            network = IPv4Network((dest, fields[2].decode('ascii')))
+            if fields[1] != b'*':
+                IPv4Address(fields[1].decode('ascii'))
         except ValueError:
             continue
         valid = True
@@ -96,7 +127,7 @@ def _route_summary(lines, server_ipv4):
         if rank == best_rank:
             best.add(interface)
     if not valid:
-        return b'Routing table unavailable'
+        return _unavailable(b'route', lines, end, header)
 
     def label(names):
         return b','.join(sorted(names)) or b'not_seen'
@@ -113,12 +144,14 @@ class Telnet:
         self.pending = b''
         self.login_stage = None
 
-    def decode(self, packet):
+    def decode(self, packet, *, cr_as_newline=False):
         data, reply = bytearray(), bytearray()
         for b in packet:
             if self.mode is None:
                 if b == IAC:
                     self.mode = IAC
+                elif b == 13 and cr_as_newline:
+                    data.append(10)
                 elif b not in (0, 13):
                     data.append(b)
             elif self.mode == IAC:
@@ -201,10 +234,12 @@ class Telnet:
         await self.stream.write(command)
         data, self.pending = self.pending, b''
         size = len(data)
+        end = b'eof'
         async with asyncio.timeout(12):
             while True:
                 # Some versions return to Login after each diagnostic.
                 if match := LOGIN.search(data) or COMMAND.search(data):
+                    end = b'login' if match.re is LOGIN else b'prompt'
                     data = data[:match.start()]
                     break
                 packet = await self.stream.read()
@@ -213,14 +248,14 @@ class Telnet:
                 size += len(packet)
                 if size > 65536:
                     raise LogError('invalid')
-                decoded, reply = self.decode(packet)
+                decoded, reply = self.decode(packet, cr_as_newline=True)
                 if reply:
                     await self.stream.write(reply)
                 data += decoded
         if not data.strip():
             raise LogError('console')
-        lines = data.splitlines()
-        return _process_summary(lines) if step == 'ps' else _route_summary(lines, server_ipv4)
+        lines = re.sub(rb'\x1b\[[0-9;]*[a-zA-Z]', b'', data).splitlines()
+        return _process_summary(lines, end) if step == 'ps' else _route_summary(lines, server_ipv4, end)
 
     async def gsm_batches(self):
         """One vendor diagnostic, only after an explicit selection and the ctlcmd prompt."""

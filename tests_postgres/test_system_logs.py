@@ -321,6 +321,26 @@ class SystemLogTests(PostgresCase):
         self.assertIsNone(self.status()['pptp_step'])
         self.assertEqual(self.portal.get(self.route+'/entries').json()['text'], text)
 
+    def test_pptp_check_archives_only_safe_failure_indicators(self):
+        self.enroll(capacity=4, firmware='GST1610-1.01-70-15')
+        self.web_login()
+        self.write(self.path, {'action':'check-pptp'})
+        for step, reply in [('ps', b'ps\r\nLogin: '),
+                            ('route', b'route\r\ncommand route not found: private-value 192.0.2.1\r\n')]:
+            row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+            self.assertEqual(row['pptp_step'], step)
+            stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=[
+                b'Login: ', b'Password: ', b'Enter command: ', reply, b'']))
+            asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+        self.assertFalse(self.status()['enabled'])
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        text = self.portal.get(self.route+'/entries').json()['text']
+        self.assertEqual(text.splitlines()[1::2], [
+            '  Process list unavailable reason=echo_only end=login lines=0',
+            '  Routing table unavailable reason=command_rejected end=eof lines=1'])
+        self.assertNotIn('private-value', text)
+        self.assertNotIn('192.0.2.1', text)
+
     def test_pptp_check_revocation_expiry_and_no_replay_after_failure(self):
         self.enroll(capacity=16, firmware='GST1610-1.01-70-18')
         self.web_login()

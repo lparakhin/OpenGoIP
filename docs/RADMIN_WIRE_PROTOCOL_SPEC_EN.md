@@ -36,6 +36,8 @@ An HTTPS administrator can request `{"action":"check-pptp"}` on an idle multipor
 
 The [reader](../goipcore/telnet_log.py) limits each reply to 64 KiB and 12 seconds. It discards process arguments, addresses and terminal output. Only fixed labels enter the encrypted archive. Saving each summary releases its session in the same transaction. An interrupted sign-in or command pauses the check. A new web login revokes the request. The two steps share a two-minute deadline. An expired request cannot claim another terminal. An administrator can cancel it.
 
+The reader accepts both the BusyBox process list and the GST two-column `PID COMMAND` layout. It accepts complete eight-column route rows without a heading. It does not resolve host names. For an unreadable table, the reader records a reason from a fixed list, the reply boundary and a line count. See [Check PPTP](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-a-multiport-gst-gateway). These fields contain no terminal text.
+
 ## 2. TCP registration and cryptography
 
 Plaintext registration: `RADMIN: <device-id>\n` (real LF byte0A, no symbols backslash-n transmitted). Similarly, RLOGIN/TELNET.. ID - text, not LE32 native SIM ID. Identity key broker: device-id + mode + configured tenant mapping. Each compound has its own RC4 state objects, but legacy deployment uses configured shared key..

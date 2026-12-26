@@ -364,6 +364,18 @@ The `best_match` field uses the longest matching network prefix and then the low
 
 `not_seen` means the returned rows did not include a match. `unknown` means there is no configured server address. `unavailable` means OpenGoIP could not read that table. A snapshot cannot prove a routing loop or continuous operation. If necessary, compare snapshots before and after the next interruption.
 
+If a table is unavailable, check the `reason` field. `end` identifies the next login prompt, command prompt or stream closure. `lines` counts nonempty lines after removal of the command echo. An older log with only `unavailable` cannot identify the cause.
+
+| Reason | What OpenGoIP received |
+| --- | --- |
+| `echo_only` | Only the command echo |
+| `command_rejected` | An unknown command or access error |
+| `command_error` | An error opening a file or starting a command |
+| `no_readable_rows` | A table heading without usable rows |
+| `format_unknown` | Other output that the reader could not classify |
+
+These results do not establish that a process or route is absent. Share only the two new summary entries. Do not send a raw terminal trace.
+
 #### Gateway diagnostic commands
 
 Enter one command per session. To record the output in PuTTY, select **Session → Logging → All session output** and choose a local log file before you open the session. Use an isolated management network. Protect the file as it can contain subscriber information. Running a command can interrupt the OpenGoIP stream or a manual session.

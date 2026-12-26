@@ -2,6 +2,14 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GST terminal reply formats
+
+REM-01, SEC-03 and SEC-04. A GoIP-4 field report on 26 December 2026 at 21:10:52 and 21:10:55 UTC contained only `Process list unavailable` and `Routing table unavailable`. The two entries do not identify the original console replies. Earlier logs showed `using audio device: fvdsp` five times. This supports the startup condition for [eth0_reload](../../research/firmware_analysis/extracted/gst_app/etc/init.d/rc#L32) with PPPoE off. It does not establish that the process ran at the time of a GRE gap.
+
+The [base shell](../../research/firmware_analysis/extracted/gst_base/bin/sh) and [application shell](../../research/firmware_analysis/extracted/gst_app/sbin/sh) contain `PID    COMMAND` and `/proc/%s/cmdline`. Both files match across the inspected 70-15, 70-18 and 70-19 builds. The previous reader discarded two-column records. The [reader](../../goipcore/telnet_log.py) now distinguishes these rows from BusyBox output and retains only process indicators. The [operator guide](../NATIVE_DEPLOYMENT_EN.md#check-pptp-on-a-multiport-gst-gateway) explains the safe reply classifications. The installed console command set and actual route remain unverified.
+
+Verification passed with `python3 tools/check_dev.py` (453 application and 60 protocol tests), `python3 -m unittest -v test_system_logs` (22 tests on an isolated PostgreSQL instance) and `python3 tools/build_openapi.py --check`. The [terminal tests](../../tests/test_telnet_log.py) cover split headers, carriage returns, route rows and command errors. The [archive test](../../tests_postgres/test_system_logs.py) checks that the log excludes terminal text when both tables are unavailable.
+
 ## Multiport GST process and route check
 
 REM-01, SEC-01 to SEC-06, UI-02 and LANG-01. A field test with the log collector off showed two gaps in GRE sequence numbers ten minutes apart. The [GST startup script](../../research/firmware_analysis/extracted/gst_app/etc/init.d/rc#L32) starts [eth0_reload](../../research/firmware_analysis/extracted/gst_app/sbin/eth0_reload) for FVDSP when PPPoE is off. The script cycles eth0 every 600 seconds. It does not restore the server host route from [start_pptp](../../research/firmware_analysis/extracted/gst_base/bin/start_pptp). The inspected 70-15, 70-18 and 70-19 scripts share this behavior. An isolated Linux test lost the host route on interface shutdown. That test cannot establish which process ran on the installed gateway or how its kernel routed packets.

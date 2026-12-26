@@ -320,8 +320,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 129616,
-      "sha256": "80052d0ce55f32bb057523ff81293319e9e7b90b745f19e9b6bc1eb96f93f54f"
+      "bytes": 130044,
+      "sha256": "3d3616909bf0c6971c59a47821e30300ab383447bb57f07b9771d981d4308f23"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -425,8 +425,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 113212,
-      "sha256": "f49c41d725deee4cd04f88d5d886f0112d7af872abbc7de0d5eb69b9d711bfbb"
+      "bytes": 113961,
+      "sha256": "4dc20426c08eed249c0ab59bc652b8f2ac28e74cdf0e7036acf3d6dddbd20ed9"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -500,8 +500,8 @@
     },
     {
       "path": "docs/RADMIN_WIRE_PROTOCOL_SPEC_EN.md",
-      "bytes": 14344,
-      "sha256": "0462718d20ef41b5be227f9ef785a46c381e4c344b0fd9f588fb860472628d16"
+      "bytes": 14763,
+      "sha256": "0fe0055fb73fa25565fd2a303268086d6134527ee84510b6930645b5dd511130"
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
@@ -765,8 +765,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 601369,
-      "sha256": "5148e06ff7720765fc24b96a8a8603628fcb89fd3c4d4a2f3bc5931dabadb298"
+      "bytes": 603053,
+      "sha256": "f554810b6fbedc1ba3a44bd78ab994a2e1244e13da115169183059ddefee77f1"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -2100,8 +2100,8 @@
     },
     {
       "path": "goipcore/telnet_log.py",
-      "bytes": 13036,
-      "sha256": "ea755860f589f7391d11161e1b772c4e9084e3b3fbf1d1354d9e95c83e8cbabb"
+      "bytes": 14899,
+      "sha256": "1816403d06db8dd820eebf53225306f5ff73a16d85a9107362d2ab7846800373"
     },
     {
       "path": "goipcore/toolkit.py",
@@ -131950,8 +131950,8 @@
     },
     {
       "path": "tests/test_telnet_log.py",
-      "bytes": 9341,
-      "sha256": "575b1f6bea0fab2ca0a2973c7a9bd19e1a4e46b64054c5ec6fc018093118f477"
+      "bytes": 11723,
+      "sha256": "0c864aca562fa37202fdf362dc85fba7a4ce495c3c61dc459a164c478443f8dc"
     },
     {
       "path": "tests/test_toolkit.py",
@@ -132095,8 +132095,8 @@
     },
     {
       "path": "tests_postgres/test_system_logs.py",
-      "bytes": 40031,
-      "sha256": "4de0604cd227c4d871c0f9f5515e31cf651275b9d25830f178a1f3a94b7a2ba6"
+      "bytes": 41288,
+      "sha256": "e7f2fe8017d59777b5224084f082a463f3e58ea59b48c9c39228d87df6110ebe"
     },
     {
       "path": "tests_postgres/test_telegram_monitor.py",

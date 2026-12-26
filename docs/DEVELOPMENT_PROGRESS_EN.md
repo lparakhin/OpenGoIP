@@ -1,5 +1,9 @@
 # Development progress
 
+## GST terminal reply formats
+
+REM-01, SEC-03 and SEC-04. The [terminal reader](../goipcore/telnet_log.py) accepts the short GST process list and complete route rows without a heading. It records a fixed reason for unreadable replies. The offline checks and 22 PostgreSQL log tests passed. See the [stage report](stage_reports/15_RESULT_EN.md#gst-terminal-reply-formats) for the field result, firmware evidence and test scope.
+
 ## Multiport GST process and route check
 
 REM-01, SEC-01 to SEC-06, UI-02 and LANG-01. [Check PPTP](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-a-multiport-gst-gateway) uses two authorized RADMIN terminal sessions to add fixed indicators to the system log. [Schema 110](../goipcontrol/migrations/110_pptp_check.sql) records the current step and deadline. See the [stage report](stage_reports/15_RESULT_EN.md#multiport-gst-process-and-route-check) for evidence and verification.
