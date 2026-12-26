@@ -351,6 +351,19 @@ For the inspected GoIP-1 builds, open **Tools → User Management → Administra
 * Changing the saved admin password revokes the previous session. The next permitted connection uses the new password. A failed or uncertain login stays paused until an administrator starts diagnostics again. Turning off uptime monitoring or changing the saved web user to another account stops GSM collection. This does not stop a separate service shell.
 * The bank has no confirmed GSM console command. OpenGoIP rejects GSM diagnostic requests for banks. It never uses the gateway login convention to sign in to a bank.
 
+#### Check PPTP on a multiport GST gateway
+
+1. Open **GoIP gateways** and select a supported GST1610 gateway with 4, 8, 16 or 32 ports. Use **Device setup → Web login** to save the web administrator login if necessary.
+2. Open **System log · RADMIN Telnet**. If a collector is active, select **Stop collection** first. This keeps the log.
+3. Select **Check PPTP** and confirm. Allow up to two minutes for two terminal connections. This check leaves the network, GSM diagnostics and SIP tracing unchanged. **Cancel check** prevents further commands.
+4. When the check finishes, select **Download log**. Find the latest UTC entries for `PPTP ps` and `PPTP route`. If only one entry arrives, check the panel for the second connection or an error.
+
+The process summary shows whether the console listed `eth0_reload`, `sleep 600` and `pptpcd`. A timer alone does not identify its parent. The route summary shows interfaces with an active host route to the configured OpenGoIP server IPv4 address (`Server /32`) and interfaces with default routes (`default`). Check the server address separately if a different host terminates PPTP.
+
+The `best_match` field uses the longest matching network prefix and then the lowest metric. It lists all interfaces that tie. For example, `Server /32=eth0 default=pptp0 best_match=eth0` means that the table lists a separate LAN route to the server. If the PPTP server uses the same address and `best_match=pptp0`, check the LAN route to that server.
+
+`not_seen` means the returned rows did not include a match. `unknown` means there is no configured server address. `unavailable` means OpenGoIP could not read that table. A snapshot cannot prove a routing loop or continuous operation. If necessary, compare snapshots before and after the next interruption.
+
 #### Gateway diagnostic commands
 
 Enter one command per session. To record the output in PuTTY, select **Session → Logging → All session output** and choose a local log file before you open the session. Use an isolated management network. Protect the file as it can contain subscriber information. Running a command can interrupt the OpenGoIP stream or a manual session.

@@ -1806,6 +1806,7 @@ try {
       const enabled=['start','start-gsm'].includes(data.action);
       const mode=data.action==='start-gsm'?'gsm':data.action==='start'?'shell':logState.mode;
       Object.assign(logState,{enabled,mode,state:enabled?'collecting':'stopped',size_bytes:100});
+      if(data.action==='check-pptp')Object.assign(logState,{enabled:true,mode:'pptp',state:'waiting',pptp_step:'ps'});
       return route.fulfill({json:{ok:true}});
     }
     return route.fulfill({json:logState});
@@ -1849,6 +1850,7 @@ try {
   page.once('dialog',dialog=>dialog.accept());
   await logPanel.getByRole('button',{name:'Start GSM diagnostics'}).click();
   await logPanel.getByText(/Collecting · GSM diagnostics · 100 bytes/).waitFor();
+  assert.equal(await logPanel.locator('[value="check-pptp"]').isVisible(),false);
   assert.equal(await logPanel.locator('[value="start-gsm"]').isVisible(),false);
   await logPanel.getByRole('button',{name:'Download log'}).waitFor();
   assert.deepEqual(logWrites[1],{action:'start-gsm'});
@@ -1866,7 +1868,7 @@ try {
   await uptimePanel.waitFor({state:'hidden'});
   assert.deepEqual(monitorWrites[4],{boot_at:'2026-12-20T17:44:18Z',cause:'scheduled'});
   Object.assign(sampleGateway,{model:'',simtest:{enabled:false,supported:true,connected:true,automatic:false}});
-  Object.assign(logState,{enabled:false,registered_at:'2026-12-23T19:50:25Z',mode:null,state:'off',size_bytes:0});
+  Object.assign(logState,{enabled:false,registered_at:'2026-12-23T19:50:25Z',mode:null,state:'off',size_bytes:0,pptp_supported:true});
   for(const [ports,build] of [[4,'15'],[32,'19-clcclog']]){
     Object.assign(logState,ports===4?
       {terminal_ip:'192.0.2.42',tunnel_ip:'10.243.84.13',terminal_allowed:false,mode:'gsm',state:'stopped'}:
@@ -1884,7 +1886,7 @@ try {
       await logPanel.getByText(/Telnet source 192\.0\.2\.42/).waitFor();
       await logPanel.getByText(/Expected PPTP address 10\.243\.84\.13.*10\.243\.84\.1 \(TCP 1920\)/).waitFor();
     }else{
-      await logPanel.getByText(/No entries to download/).waitFor();
+      await logPanel.getByText(/No entries to download.*Check PPTP/).waitFor();
       assert.equal(await logPanel.locator('[data-log-source]').isVisible(),false);
     }
     assert.equal(await logPanel.locator('[value="download"]').isVisible(),false);
@@ -1893,6 +1895,24 @@ try {
     await checkGatewayLog();
     await gsmSetup.scrollIntoViewIfNeeded();
     await capture('gateway-diagnostics-'+ports);
+    const pptpCheck=logPanel.getByRole('button',{name:'Check PPTP'});
+    await pptpCheck.waitFor();
+    if(ports===32){
+      page.once('dialog',dialog=>dialog.dismiss());
+      await pptpCheck.click();
+      assert.equal(logWrites.length,2);
+      page.once('dialog',dialog=>dialog.accept());
+      await pptpCheck.click();
+      await logPanel.getByText(/Waiting for the Telnet channel to read processes/).waitFor();
+      assert.deepEqual(logWrites.at(-1),{action:'check-pptp'});
+      assert.equal(await gsmSetup.locator('button').isVisible(),false);
+      await logPanel.getByRole('button',{name:'Cancel check'}).waitFor();
+      Object.assign(logState,{enabled:false,state:'stopped',pptp_step:'done'});
+      await logPanel.getByText('System log · RADMIN Telnet').click();
+      await logPanel.getByText('System log · RADMIN Telnet').click();
+      await logPanel.getByText(/PPTP check finished/).waitFor();
+      await logPanel.getByRole('button',{name:'Download log'}).waitFor();
+    }
     await page.keyboard.press('Escape');
   }
   Object.assign(sampleGateway,{capacity:4,reported_capacity:4,firmware:'Unknown',

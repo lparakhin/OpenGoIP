@@ -2,6 +2,22 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Multiport GST process and route check
+
+REM-01, SEC-01 to SEC-06, UI-02 and LANG-01. A field test with the log collector off showed two gaps in GRE sequence numbers ten minutes apart. The [GST startup script](../../research/firmware_analysis/extracted/gst_app/etc/init.d/rc#L32) starts [eth0_reload](../../research/firmware_analysis/extracted/gst_app/sbin/eth0_reload) for FVDSP when PPPoE is off. The script cycles eth0 every 600 seconds. It does not restore the server host route from [start_pptp](../../research/firmware_analysis/extracted/gst_base/bin/start_pptp). The inspected 70-15, 70-18 and 70-19 scripts share this behavior. An isolated Linux test lost the host route on interface shutdown. That test cannot establish which process ran on the installed gateway or how its kernel routed packets.
+
+The [console reader](../../goipcore/telnet_log.py) and [collector](../../goipcontrol/system_logs.py) use separate sessions for the two fixed commands. [Parser tests](../../tests/test_telnet_log.py) cover split replies, process arguments, routing flags and size limits. [PostgreSQL tests](../../tests_postgres/test_system_logs.py) cover authorization, session replacement, revocation, expiry, completion and archive isolation. Hardware confirmation is pending.
+
+The GST [route command](../../research/firmware_analysis/extracted/gst_app/sbin/route) uses numeric output. The reader ranks the active rows for the configured server by prefix length and metric. It keeps all tied interfaces. The result cannot establish which route the kernel used when the gap occurred.
+
+Verification on an isolated database and simulated devices
+
+* `python3 tools/check_dev.py` passed 450 application tests and 60 protocol tests. `python3 tools/build_openapi.py --check` passed.
+* `npm ci --offline`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. Chromium checked the 4-port and 32-port panels, dismissal and confirmation of the check, the waiting state and the download control.
+* `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` check the delivery files.
+* `python3 -m unittest -v test_system_logs test_gateway_uptime test_simtest test_remote_lab test_native_remote_web test_foundation.PostgresTests.test_bootstrap_upgrade_and_readiness test_foundation.PostgresTests.test_runtime_openapi_and_english_portal` passed 67 tests with `tests_postgres` on the module path. The upgrade from schema 109 kept the GSM streams and archives.
+* Two additional legacy SQLite import tests failed on this branch and on the unchanged parent `0bcfa1e9`. The [importer](../../goipcontrol/legacy_import.py) rejects the built-in GST radio profiles from [migration 108](../../goipcontrol/migrations/108_gst_line_modems.sql) in a new target database. A native upgrade uses the PostgreSQL migrations.
+
 ## GRE gaps and PPP data recovery
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. At 18:50:55 UTC the field sample showed the last interval with IPv4 traffic on the TUN interface. Two LCP Echo requests had no visible reply. The interval at 18:51:15 had 321 MPPE frames and no incoming IPv4 packets on TUN. Later intervals showed LCP replies with no IPv4 traffic. At 18:53:58 the gateway sent the first TCP FIN. In another sample at 18:11:28 the server sent a disconnect after three unanswered probes. These are different failure sequences.

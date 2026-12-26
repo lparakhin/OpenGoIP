@@ -29,8 +29,10 @@ PPP_TRACE = re.compile(
 )
 DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
+PPTP_PROFILE = f"d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_FIRMWARE}"
 DEVICE = f"""
     SELECT d.*,c.telnet_registered_at,c.source_ip IS NOT NULL OR p.address IS NOT NULL AS pinned,
+           {PPTP_PROFILE} AS pptp_supported,
            host(c.telnet_peer_ip) AS terminal_ip,host(p.address) AS tunnel_ip,
            CASE WHEN c.telnet_peer_ip IS NOT NULL THEN
                log_source_allowed(d.id,c.source_ip,host(c.telnet_peer_ip)) END AS terminal_allowed,
@@ -43,10 +45,11 @@ DEVICE = f"""
 ELIGIBLE = f"""
     FROM device_system_logs s JOIN ({DEVICES}) d USING(generation)
     JOIN gateway_credentials c USING(generation)
-    LEFT JOIN gateway_uptime u ON s.mode='gsm' AND u.generation=s.generation AND u.nonce=s.nonce
+    LEFT JOIN gateway_uptime u ON s.mode IN ('gsm','pptp') AND u.generation=s.generation AND u.nonce=s.nonce
     WHERE d.generation=? AND d.available AND d.supported
       AND s.serial=d.serial AND s.firmware=d.firmware AND s.nonce IS NOT NULL
       AND (s.mode='shell' OR (d.kind='gateway' AND {WEB_READY}))
+      AND (s.mode<>'pptp' OR ({PPTP_PROFILE} AND s.pptp_until>clock_timestamp()))
       AND log_source_allowed(d.id,c.source_ip,?)
 """
 
@@ -87,12 +90,15 @@ def configure(db, settings, user, ident, body, idem):
         gen = device['generation']
         action = body.get('action')
         gsm = action == 'start-gsm' and body.keys() == {'action'}
-        if gsm or (action == 'start' and body.keys() == {'action','username','password'}):
+        pptp = action == 'check-pptp' and body.keys() == {'action'}
+        if pptp or gsm or (action == 'start' and body.keys() == {'action','username','password'}):
+            if pptp and not device['pptp_supported']:
+                raise APIError(409, 'PPTP diagnostics require a supported multiport GST gateway.')
             if gsm and device['kind'] != 'gateway':
                 raise APIError(409, 'GSM console diagnostics require a supported GoIP gateway.')
             if not (device['available'] and device['supported'] and settings.secure_cookie and device['pinned']):
                 raise APIError(409, 'Check the hardware profile and the RADMIN source address or PPTP assignment.')
-            if gsm:
+            if gsm or pptp:
                 web = db.execute("SELECT nonce,ciphertext FROM gateway_uptime u WHERE generation=? "
                                  f"AND {WEB_READY} FOR SHARE", (gen,)).fetchone()
                 if not web:
@@ -112,13 +118,20 @@ def configure(db, settings, user, ident, body, idem):
                 nonce = os.urandom(12)
                 ciphertext = AESGCM(key).encrypt(nonce, (name+'\n'+password).encode(), aad(device, 'login'))
             saved = db.execute("""
-                INSERT INTO device_system_logs AS s(generation,serial,firmware,mode,nonce,ciphertext,state)
-                VALUES(?,?,?,?,?,?,'waiting') ON CONFLICT(generation) DO UPDATE SET
+                INSERT INTO device_system_logs AS s(generation,serial,firmware,mode,nonce,ciphertext,state,pptp_step,pptp_until)
+                VALUES(?,?,?,?,?,?,'waiting',?,CASE WHEN ? THEN clock_timestamp()+interval '2 minutes' END)
+                ON CONFLICT(generation) DO UPDATE SET
                     mode=excluded.mode,nonce=excluded.nonce,ciphertext=excluded.ciphertext,state='waiting',
+                    pptp_step=excluded.pptp_step,pptp_until=excluded.pptp_until,
                     session_id=NULL,due_at=now(),checked_at=NULL,received_at=NULL,login_stage=NULL,login_timeout=NULL
                 WHERE s.serial=excluded.serial AND s.firmware=excluded.firmware
-            """, (gen, device['serial'], device['firmware'], 'gsm' if gsm else 'shell', nonce, ciphertext))
+                  AND (s.nonce IS NULL OR (s.mode<>'pptp' AND excluded.mode<>'pptp'))
+            """, (gen, device['serial'], device['firmware'], 'pptp' if pptp else 'gsm' if gsm else 'shell',
+                  nonce, ciphertext, 'ps' if pptp else None, pptp))
             if not saved.rowcount:
+                existing = db.execute("SELECT serial,firmware FROM device_system_logs WHERE generation=?", (gen,)).fetchone()
+                if existing and all(existing[k] == device[k] for k in ('serial','firmware')):
+                    raise APIError(409, 'Stop the current collection or PPTP check first.')
                 raise APIError(409, 'Hardware changed. Delete the old log before starting a new collection.')
         elif action == 'stop' and body.keys() == {'action'}:
             db.execute("UPDATE device_system_logs SET nonce=NULL,ciphertext=NULL,state='stopped',session_id=NULL "
@@ -145,7 +158,8 @@ def report(db, settings, user, ident, download=False):
     registration.device(db, user, ident)
     device = db.execute(DEVICE, (ident,)).fetchone()
     row = db.execute("""
-        SELECT s.*, CASE WHEN state='login' AND due_at<now() THEN 'unconfirmed'
+        SELECT s.*, CASE WHEN mode='pptp' AND state IN ('waiting','login') AND pptp_until<=now() THEN 'expired'
+                    WHEN state='login' AND due_at<now() THEN 'unconfirmed'
                     WHEN state IN ('collecting','empty') AND due_at<now() THEN 'disconnected'
                     ELSE state END AS current_state FROM device_system_logs s WHERE generation=?
     """, (device['generation'],)).fetchone() if device else None
@@ -161,6 +175,8 @@ def report(db, settings, user, ident, download=False):
     supported = bool(device and device['supported'] and device['available'] and
                      (not row or aad(row, 'login') == aad(device, 'login')))
     return {'supported': supported, 'pinned': bool(device and device['pinned']),
+            'pptp_supported': bool(supported and device['pptp_supported']),
+            'pptp_step': row['pptp_step'] if row else None,
             **{k: device[k] if device else None for k in ('terminal_ip','tunnel_ip','terminal_allowed')},
             'web_login_available': bool(supported and device['web_login_available']),
             'mode': row['mode'] if row else None,
@@ -275,7 +291,7 @@ def save(settings, key, row, files, secrets):
     previous, text = unpack(key, row)
     stamp = datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')
     # A live stream contains new events, including legitimate repeated lines.
-    live = row['mode'] == 'gsm'
+    live = row['mode'] in ('gsm','pptp')
     index, text, added = merge({} if live else previous, text, files, secrets, stamp)
     collecting = any(index.values()) or (live and row['state']=='collecting')
     if live:
@@ -288,18 +304,25 @@ def save(settings, key, row, files, secrets):
         archive = nonce + AESGCM(key).encrypt(nonce, payload, aad(row, 'archive'))
     with Connection(settings) as db, db.raw.transaction():
         check(db, row)
+        # Commit each summary and retire its session together. The next channel
+        # may be claimed immediately, even before the old reader's finally block.
+        step = row.get('pptp_step')
+        next_state = {'ps': 'waiting', 'route': 'stopped'}.get(step, 'collecting' if collecting else 'empty')
         result = db.execute("""
             UPDATE device_system_logs SET state=?,received_at=clock_timestamp(),
-                due_at=clock_timestamp()+interval '90 seconds',
+                session_id=CASE WHEN mode='pptp' THEN NULL ELSE session_id END,
+                nonce=CASE WHEN pptp_step='route' THEN NULL ELSE nonce END,
+                pptp_step=CASE pptp_step WHEN 'ps' THEN 'route' WHEN 'route' THEN 'done' END,
+                due_at=clock_timestamp()+CASE WHEN mode='pptp' THEN interval '0' ELSE interval '90 seconds' END,
                 saved_at=CASE WHEN ? THEN clock_timestamp() ELSE saved_at END,
                 archive=CASE WHEN ? THEN ? ELSE archive END,size_bytes=?
             WHERE generation=? AND session_id=? AND nonce=?
-        """, ('collecting' if collecting else 'empty', added, changed, archive, len(text.encode()),
+        """, (next_state, added, changed, archive, len(text.encode()),
               row['generation'], row['session_id'], row['nonce']))
         if not result.rowcount:
             raise Revoked
     row['archive'] = archive
-    row['state'] = 'collecting' if collecting else 'empty'
+    row['state'] = next_state
 
 
 def finish(settings, row, state, login_stage=None, login_timeout=None):
@@ -319,8 +342,8 @@ async def collect(settings, key, row, stream, transport_key):
     login_stage = login_timeout = None
     client = Telnet(stream)
     try:
-        gsm = row['mode'] == 'gsm'
-        if gsm:
+        console = row['mode'] in ('gsm', 'pptp')
+        if console:
             username = GSM_USER
             password = gsm_password(key, row['generation'], row['nonce'], row['web_ciphertext'])
         else:
@@ -328,9 +351,15 @@ async def collect(settings, key, row, stream, transport_key):
             username, password = login.split(b'\n', 1)
         async with asyncio.timeout(15):
             await authorize()
-            await client.login(username, password, authorize, gsm=gsm)
+            await client.login(username, password, authorize, gsm=console)
         state = 'console'
-        if gsm:
+        if row['mode'] == 'pptp':
+            await authorize()
+            step = row['pptp_step']
+            summary = await client.pptp_snapshot(step, settings.server_ipv4)
+            await asyncio.to_thread(save, settings, key, row, {'PPTP '+step: [summary]}, ())
+            return
+        if row['mode'] == 'gsm':
             await authorize()
             refresh = 0
             async for lines in client.gsm_batches():

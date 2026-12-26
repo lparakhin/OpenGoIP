@@ -4950,7 +4950,13 @@ function systemLogPanel(r){
     <p class="field-hint" data-log-empty hidden></p>
     ${r.kind==='gateway'?`<p class="field-hint"><a data-close href="#connections?device_id=${encodeURIComponent(r.id)}&amp;service=sim&amp;result=observed">Remote SIM events</a> include modem reports even when Telnet is offline.</p>`:''}
     <form id="system-log-form" autocomplete="off">
-      ${r.kind==='gateway'?`<div data-gsm-login hidden>
+      ${r.kind==='gateway'?`<div data-pptp-check hidden>
+        <strong>PPTP diagnostics · ctlcmd</strong>
+        <p class="field-hint">Check for eth0_reload and a route to the server. Only a summary goes into the log. This check leaves GSM and SIP tracing unchanged.</p>
+        <p class="field-hint" data-pptp-help></p>
+        <div class="modal-actions"><button type="submit" value="check-pptp" hidden>Check PPTP</button></div>
+      </div>
+      <div data-gsm-login hidden>
         <strong>GoIP GSM diagnostics · ctlcmd</strong>
         <p class="field-hint" data-gsm-help></p>
         <p class="field-hint">The infogsmall command starts GSM diagnostics for all physical lines on this gateway. It replaces the current diagnostic stream and switches off SIP tracing.
@@ -4992,7 +4998,7 @@ function logPath(panel){
 function logSignInProblem(status){
   const step={terminal:'before any Telnet reply',login:'before the Login prompt',
     password:'before the Password prompt',command:'before the Enter command prompt',shell:'before shell confirmation'}[status.login_stage];
-  if(!step)return status.mode==='gsm'?'Sign-in unconfirmed. Check the Telnet connection and the saved web admin login.':logStates.unconfirmed;
+  if(!step)return status.mode!=='shell'?'Sign-in unconfirmed. Check the Telnet connection and the saved web admin login.':logStates.unconfirmed;
   const cause=status.login_timeout?'Timed out':'Connection interrupted';
   return cause+' '+step+'. '+(['terminal','login','password'].includes(status.login_stage)?
     'No password was sent. Check the device Telnet service.':'Sign-in unconfirmed. Automatic attempts paused.');
@@ -5006,14 +5012,20 @@ async function refreshSystemLog(panel){
     const status=await api(logPath(panel),{cache:'no-store'});
     if(!panel.isConnected||panel.logRequest!==requestId)return;
     const ready=status.supported&&status.pinned;
+    const pptp=status.mode==='pptp';
+    const checking=pptp&&status.enabled;
     const message=!status.supported&&status.registered_at?'OpenGoIP received the Telnet registration. Log collection is unavailable for this device and firmware.':
       !status.supported?'Check RADMIN, the device serial number and the supported firmware.':
       !status.pinned?'Assign a PPTP peer or a fixed RADMIN source address.':
-      status.mode==='gsm'&&status.state==='denied'?'Login rejected. Check the web admin password under Device setup → Web login.':
+      pptp&&status.pptp_step==='done'?'PPTP check finished. Select Download log for the results.':
+      pptp&&status.state==='expired'?'PPTP check expired. Cancel the check before you try again.':
+      pptp&&status.state==='waiting'?'Waiting for the Telnet channel to read '+(status.pptp_step==='route'?'routes':'processes'):
+      pptp&&status.state==='console'?'No complete reply for the PPTP check. Automatic attempts paused.':
+      (pptp||status.mode==='gsm')&&status.state==='denied'?'Login rejected. Check the web admin password under Device setup → Web login.':
       status.state==='unconfirmed'?logSignInProblem(status):
       status.mode==='gsm'&&status.state==='console'?'The console did not accept infogsmall or returned an unexpected prompt. Collection paused.':
       logStates[status.state]||'Unknown';
-    target.textContent=[message,status.mode==='gsm'?'GSM diagnostics':status.mode==='shell'?'System files':'',
+    target.textContent=[message,status.mode==='gsm'?'GSM diagnostics':status.mode==='shell'?'System files':pptp?'PPTP diagnostics':'',
       status.terminal_ip?'Telnet source '+status.terminal_ip:'',status.registered_at?'Last Telnet registration '+date(status.registered_at,true)+' UTC':
       (status.state==='off'?'No Telnet registration recorded':''),status.checked_at?'Last attempt '+date(status.checked_at,true)+' UTC':'',
       status.received_at?'Last read '+date(status.received_at,true)+' UTC':'',
@@ -5024,6 +5036,14 @@ async function refreshSystemLog(panel){
       (status.tunnel_ip?'Expected PPTP address '+status.tunnel_ip+'. Check Device VPN and confirm that you have another way to reach the device. When the VPN is online, set the RADMIN server on the device to 10.243.84.1 (TCP 1920). Keep the PPTP server address unchanged.':
         'Use the assigned PPTP tunnel or configure a trusted fixed address under Device setup → RADMIN.')+
       (status.enabled&&status.state==='waiting'?' Collection will start when an authorized channel connects.':'');
+    const check=panel.querySelector('[data-pptp-check]');
+    if(check){
+      check.hidden=!ready||!status.pptp_supported;
+      check.querySelector('button').hidden=status.enabled||!status.web_login_available;
+      check.querySelector('[data-pptp-help]').textContent=checking?
+        (['waiting','login'].includes(status.state)?'The check can take up to two minutes.':'Cancel the check before starting another operation.'):
+        status.enabled?'Stop collection before you check PPTP.':!status.web_login_available?'Save the web admin login first.':'';
+    }
     const gsm=panel.querySelector('[data-gsm-login]');
     if(gsm){
       gsm.hidden=!ready;
@@ -5031,7 +5051,7 @@ async function refreshSystemLog(panel){
         'OpenGoIP signs in as ctlcmd with the web admin password saved for this gateway.':
         'Save the web admin login under Device setup → Web login to start GSM diagnostics.';
       const active=status.mode==='gsm'&&status.enabled&&['waiting','login','collecting','empty','disconnected'].includes(status.state);
-      gsm.querySelector('[value="start-gsm"]').hidden=!status.web_login_available||active;
+      gsm.querySelector('[value="start-gsm"]').hidden=!status.web_login_available||active||checking;
     }
     const login=panel.querySelector('[data-service-login]');
     if(login){
@@ -5041,11 +5061,13 @@ async function refreshSystemLog(panel){
     panel.querySelector('[data-log-note]').hidden=!ready;
     panel.dataset.serviceActive=String(status.mode==='shell'&&status.enabled);
     const empty=panel.querySelector('[data-log-empty]');
-    empty.hidden=!!status.size_bytes||!ready||!gsm||!status.web_login_available||status.terminal_allowed===false||status.mode==='shell'&&status.enabled;
+    empty.hidden=!!status.size_bytes||!ready||!gsm||!status.web_login_available||status.terminal_allowed===false||status.mode==='shell'&&status.enabled||checking;
     empty.textContent=status.enabled?'Download log appears here when the first entry arrives. You can download during collection.':
+      status.pptp_supported?'No entries to download. Select Check PPTP or Start GSM diagnostics.':
       'No entries to download. Select Start GSM diagnostics. Download log appears here after the first entry.';
     panel.querySelector('[value="download"]').hidden=!status.size_bytes;
     panel.querySelector('[value="stop"]').hidden=!status.enabled;
+    panel.querySelector('[value="stop"]').textContent=checking?'Cancel check':'Stop collection';
     panel.querySelector('[value="delete"]').hidden=status.state==='off';
   }catch(error){if(panel.logRequest===requestId)target.textContent=error.message;}
 }
@@ -5068,6 +5090,7 @@ async function systemLogAction(form,action){
       return;
     }
     const body={action};
+    if(action==='check-pptp'&&!window.confirm('Run ps and route once each in separate ctlcmd sessions with the saved web admin password? OpenGoIP saves only process and route indicators.'))return;
     if(action==='start-gsm'){
       const replace=serviceActive?' This replaces the existing system file collector and removes its service login.':'';
       if(!window.confirm('Start GSM diagnostics on all lines as ctlcmd with this gateway’s saved web admin password?'+replace+' This interrupts other diagnostic streams and stops SIP tracing.'))return;

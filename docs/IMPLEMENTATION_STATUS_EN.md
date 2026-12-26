@@ -1,5 +1,7 @@
 # Development stage status
 
+Schema 110 adds [Check PPTP](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-a-multiport-gst-gateway) to the system log for supported GST gateways with 4, 8, 16 or 32 ports. The check saves process and route indicators without enabling GSM diagnostics. Confirmation on an installed gateway is pending.
+
 The PPTP listener can close one stalled data session while LCP still responds. The firewall timer checks the GoIP monitor rule. Use the [15-minute VPS check](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) to compare tunnel uptime, Remote SIM reconnections and cellular reports. The [GoIP-4 test](stage_reports/15_RESULT_EN.md#gre-gaps-and-ppp-data-recovery) reproduced the counter gaps offline. The cause of the original gap on the device remains open.
 
 The [PPP session](../goipcontrol/pptp_ppp.py) now completes IPCP before the server starts CCP for GoIP and SIM Bank. Both negotiations and MPPE remain mandatory. The [full client tests](stage_reports/15_RESULT_EN.md#ppp-startup-on-goip-and-sim-bank) include PPP negotiation and the control timers. Check the duration of each physical tunnel and the GSM state of each assigned line separately.

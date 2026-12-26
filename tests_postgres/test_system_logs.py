@@ -17,6 +17,26 @@ import test_native_remote_web
 
 
 class GsmLoginUpgradeTests(PostgresCase):
+    def test_pptp_upgrade_preserves_running_gst_streams(self):
+        migrate(self.settings, target=109)
+        with Connection(self.settings) as db:
+            for ports in (8, 32):
+                ident = 'gst-' + str(ports)
+                db.execute("INSERT INTO devices(id,name,kind,capacity,serial,firmware,created_at) "
+                           "VALUES(?,?,'gateway',?,?,'GST1610-1.01-70-19',now()::text)", (ident,ident,ports,ident))
+                db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext) "
+                           "VALUES(?,'radmin',0,?,?,repeat('1',12)::bytea,'placeholder')", (ident,ident,ident))
+                db.execute("INSERT INTO device_system_logs(generation,mode,serial,firmware,nonce,state,archive) "
+                           "VALUES(?,'gsm',?,'GST1610-1.01-70-19',repeat('2',12)::bytea,'collecting','archive')",
+                           (ident,ident))
+            before = db.execute("SELECT * FROM device_system_logs ORDER BY generation").fetchall()
+            migrate(self.settings)
+            for row in before:
+                ident = row['generation']
+                self.assertEqual(dict(row, pptp_step=None, pptp_until=None),
+                                 db.execute("SELECT * FROM device_system_logs WHERE generation=?", (ident,)).fetchone())
+                self.assertTrue(db.execute(system_logs.DEVICE, (ident,)).fetchone()['pptp_supported'])
+
     def test_terminal_source_upgrade_retains_registration_without_inventing_a_peer(self):
         migrate(self.settings, target=106)
         with Connection(self.settings) as db:
@@ -46,7 +66,7 @@ class GsmLoginUpgradeTests(PostgresCase):
                            (mode,mode))
             shell = db.execute("SELECT * FROM device_system_logs WHERE mode='shell'").fetchone()
             migrate(self.settings)
-            self.assertEqual(dict(shell, login_stage=None, login_timeout=None),
+            self.assertEqual(dict(shell, login_stage=None, login_timeout=None, pptp_step=None, pptp_until=None),
                              db.execute("SELECT * FROM device_system_logs WHERE mode='shell'").fetchone())
             gsm = db.execute("SELECT * FROM device_system_logs WHERE mode='gsm'").fetchone()
             self.assertEqual(gsm['state'],'stopped')
@@ -242,6 +262,99 @@ class SystemLogTests(PostgresCase):
         with Connection(self.settings) as db, db.write_transaction():
             pause_restored_access(db,107)
             self.assertIsNone(db.execute('SELECT telnet_peer_ip FROM gateway_credentials').fetchone()['telnet_peer_ip'])
+
+    def test_gst_pptp_check_consumes_two_channels_and_keeps_only_indicators(self):
+        self.enroll(pinned=False, capacity=4, firmware='GST1610-1.01-70-15')
+        self.web_login()
+        action = {'action': 'check-pptp'}
+        self.assertTrue(self.status()['pptp_supported'])
+        self.write(self.path, action, status=409)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES(?,'10.243.84.13')", (self.device,))
+        self.write(self.path, dict(action, command='ps'), status=422)
+        self.write(self.path, dict(action, password='other'), status=422)
+        self.write(self.path, {'action':'start-gsm'})
+        self.write(self.path, action, status=409)
+        self.write(self.path, {'action':'stop'})
+        headers = {**self.csrf, 'Idempotency-Key':uuid4().hex}
+        self.assertEqual(self.portal.post(self.route, json=action, headers=headers).status_code, 200)
+        self.write(self.path, action, status=409)
+        self.write(self.path, {'action':'start-gsm'}, status=409)
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '192.0.2.42'))
+
+        async def exercise():
+            channels = system_logs.Channels(self.settings, self.wrapping)
+            entry = {'generation':self.gen, 'wire_id':'log-device'}
+            for step, reply in [
+                ('ps', b'ps\r\n  PID  Uid     VmSize Stat Command\r\n'
+                 b'  232 root        324 S   /bin/sh /usr/sbin/eth0_reload\r\n'
+                 b'  244 root        328 S   sleep 600\r\n'
+                 b'  265 root        320 R   /bin/pptpcd 192.0.2.20 user private-argv\r\nLogin: '),
+                ('route', b'route\r\nKernel IP routing table\r\n'
+                 b'Destination Gateway Genmask Flags Metric Ref Use Iface\r\n'
+                 b'192.0.2.20 192.0.2.1 255.255.255.255 UGH 0 0 0 eth0\r\n'
+                 b'0.0.0.0 0.0.0.0 0.0.0.0 U 0 0 0 pptp0\r\n'),
+            ]:
+                status = self.status()
+                self.assertEqual((status['mode'], status['state'], status['pptp_step']), ('pptp','waiting',step))
+                stream = Mock(tail=b'', write=AsyncMock(), read=AsyncMock(side_effect=[
+                    b'Login: ', b'Password: ', b'Enter command: ', reply[:23], reply[23:], b'']))
+                await channels.park(entry, '10.243.84.13', stream, self.key)
+                self.assertEqual([a.args[0] for a in stream.write.await_args_list],
+                                 [b'\xff\xfd\x03', b'ctlcmd\r\n', b'synthetic-log-credential\r\n', step.encode()+b'\r\n'])
+
+        asyncio.run(asyncio.wait_for(exercise(), 8))
+        self.assertEqual(self.portal.post(self.route, json=action, headers=headers).status_code, 200)
+        status = self.status()
+        self.assertFalse(status['enabled'])
+        self.assertTrue(status['web_login_available'])
+        self.assertEqual((status['pptp_step'], status['state']), ('done','stopped'))
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '10.243.84.13'))
+        text = self.portal.get(self.route+'/entries').json()['text']
+        self.assertIn('eth0_reload=seen sleep_600=seen pptpcd=seen', text)
+        self.assertIn('Server /32=eth0 default=pptp0 best_match=eth0', text)
+        with Connection(self.settings) as db:
+            events = str(db.execute('SELECT * FROM audit').fetchall())
+        for secret in ('private-argv', 'synthetic-log-credential', '192.0.2.20', '192.0.2.1', '/bin/sh'):
+            self.assertNotIn(secret, str(status)+text+events)
+        self.write(self.path, {'action':'start-gsm'})
+        self.assertIsNone(self.status()['pptp_step'])
+        self.assertEqual(self.portal.get(self.route+'/entries').json()['text'], text)
+
+    def test_pptp_check_revocation_expiry_and_no_replay_after_failure(self):
+        self.enroll(capacity=16, firmware='GST1610-1.01-70-18')
+        self.web_login()
+        action = {'action':'check-pptp'}
+        self.write(self.path, action)
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.write(self.path, {'action':'stop'})
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.save(self.settings, self.wrapping, row, {'PPTP ps':[b'too late']}, ())
+        self.write(self.path, action)
+        self.web_login(password='replacement')
+        self.assertFalse(self.status()['enabled'])
+        self.write(self.path, action)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_system_logs SET pptp_until=now()-interval '1 second'")
+        self.assertEqual(self.status()['state'], 'expired')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.write(self.path, {'action':'stop'})
+        self.write(self.path, action)
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=[
+            b'Login: ', b'Password: ', b'Enter command: ', b'']))
+        asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+        self.assertEqual(self.status()['state'], 'console')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_system_logs SET due_at=now()-interval '1 second'")
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.assertEqual(self.status()['size_bytes'], 0)
+
+    def test_pptp_check_does_not_run_on_goip_one(self):
+        self.enroll()
+        self.web_login()
+        self.assertFalse(self.status()['pptp_supported'])
+        self.write(self.path, {'action':'check-pptp'}, status=409)
 
     def test_waiting_gsm_collection_switches_to_the_assigned_tunnel_without_a_second_start(self):
         self.enroll(pinned=False, capacity=4, firmware='GST1610-1.01-70-15')

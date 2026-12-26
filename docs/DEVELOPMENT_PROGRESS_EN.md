@@ -1,5 +1,11 @@
 # Development progress
 
+## Multiport GST process and route check
+
+REM-01, SEC-01 to SEC-06, UI-02 and LANG-01. [Check PPTP](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-a-multiport-gst-gateway) uses two authorized RADMIN terminal sessions to add fixed indicators to the system log. [Schema 110](../goipcontrol/migrations/110_pptp_check.sql) records the current step and deadline. See the [stage report](stage_reports/15_RESULT_EN.md#multiport-gst-process-and-route-check) for evidence and verification.
+
+The offline checks and 67 targeted PostgreSQL tests passed. The [stage report](stage_reports/15_RESULT_EN.md#multiport-gst-process-and-route-check) records the separate legacy import failures on the parent commit. A field check is still necessary to identify the running process and the route during an interruption.
+
 ## GRE gaps and PPP data recovery
 
 SIM-06, SIM-07, COMP-P0-03, DIST-05, SEC-03 and SEC-04. The [listener](../goipcontrol/pptp_server.py) records GRE gaps and the reason for PPP closure. The [PPP session](../goipcontrol/pptp_ppp.py) can release one failed link while other clients stay online. The [firewall check](../deploy/native/opengoip-firewall-check) verifies the monitor rule. The [stage report](stage_reports/15_RESULT_EN.md#gre-gaps-and-ppp-data-recovery) gives the GoIP-4 routing evidence, fault simulation and hardware limits.

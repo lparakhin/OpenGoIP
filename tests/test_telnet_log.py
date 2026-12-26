@@ -70,6 +70,47 @@ class TelnetLogTests(TestCase):
 
 
 class GsmConsoleTests(IsolatedAsyncioTestCase):
+    async def test_pptp_processes_are_not_inferred_from_argv_or_echo(self):
+        stream = AsyncMock()
+        stream.read.side_effect = [
+            b'ps\r\nPID Uid VmSize Stat Command\r\n'
+            b'20 root 144 S /bin/pptpcd host eth0_reload sleep 600\r\n'
+            b'21 root 128 S radmcli private-key\r\nEnter com',
+            b'mand: secret\r\n', b'']
+        summary = await Telnet(stream).pptp_snapshot('ps', '192.0.2.10')
+        self.assertEqual(summary, b'eth0_reload=not_seen sleep_600=not_seen pptpcd=seen')
+        stream.write.assert_awaited_once_with(b'ps\r\n')
+
+    async def test_pptp_route_distinguishes_server_host_from_default_and_unknown(self):
+        for server, response, expected, best in (
+            ('192.0.2.1', b'192.0.2.1 0.0.0.0 255.255.255.255 UH 0 0 0 secret\r\n', b'other', b'other'),
+            ('192.0.2.1', b'192.0.2.0 0.0.0.0 255.255.255.0 U 9 0 0 eth0\r\n', b'not_seen', b'eth0'),
+            ('192.0.2.1', b'', b'not_seen', b'pptp0'),
+            ('192.0.2.1', b'0.0.0.0 0.0.0.0 0.0.0.0 U 0 0 0 eth0\r\n', b'not_seen', b'eth0,pptp0'),
+            (None, b'', b'unknown', b'unknown'),
+        ):
+            stream = AsyncMock()
+            stream.read.side_effect = [
+                b'Destination Gateway Genmask Flags Metric Ref Use Iface\r\n'+response,
+                b'0.0.0.0 192.0.2.10 0.0.0.0 UG 2 0 0 eth0\r\n'
+                b'0.0.0.0 0.0.0.0 0.0.0.0 U 0 0 0 pptp0\r\nLogin: ']
+            self.assertEqual(await Telnet(stream).pptp_snapshot('route', server),
+                             b'Server /32='+expected+b' default=eth0,pptp0 best_match='+best)
+            stream.write.assert_awaited_once_with(b'route\r\n')
+
+    async def test_pptp_unknown_output_and_bounds(self):
+        for step in ('ps', 'route'):
+            stream = AsyncMock()
+            stream.read.side_effect = [b'Unknown command\r\nuser secret\r\n', b'']
+            self.assertTrue((await Telnet(stream).pptp_snapshot(step, None)).endswith(b' unavailable'))
+            stream.read.side_effect = [b'x'*65537]
+            with self.assertRaisesRegex(LogError, '^invalid$'):
+                await Telnet(stream).pptp_snapshot(step, None)
+        stream = AsyncMock()
+        with self.assertRaises(KeyError):
+            await Telnet(stream).pptp_snapshot('ps; route', None)
+        stream.write.assert_not_awaited()
+
     async def test_gst_busybox_negotiation_leaves_the_login_line_empty(self):
         # GST1610-1.01-70-15 sends DO ECHO, DO NAWS, DO LFLOW, WILL ECHO,
         # WILL SUPPRESS-GO-AHEAD. Its ordinary option reader consumes triples.
