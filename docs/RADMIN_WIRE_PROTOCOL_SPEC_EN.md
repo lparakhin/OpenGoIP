@@ -30,6 +30,15 @@ The GST1610-1.01-70-15 Telnet server reads ordinary options in groups of three b
 
 For GSM diagnostics, the administrator sends only `{"action":"start-gsm"}`. The server verifies that the monitoring login belongs to the web user `admin`. The [collector](../goipcontrol/system_logs.py) checks the RADMIN generation, hardware identity, authorized source, session and current monitoring login nonce before sending credentials. It supplies the fixed console username `ctlcmd`. After the command prompt, it sends `infogsmall` once on a single connection for the gateway. The [GST script](../research/firmware_analysis/extracted/gst_app/sbin/infogsmall) sets SIP_DEBUG to 0 and GSM_DEBUG to 33. The reader ignores the command echo and processes bursts in batches of up to 256 lines. A new login prompt or an explicit command refusal pauses collection. The service shell and the SIM Bank do not use this link.
 
+### GoIP-1 and SIM Bank resource readings (schema 113)
+
+The [5VT1310 command](../FW/OGIP002-5VT1310/infogsmres) returns the same four rows as the GST command.
+The new profiles require the OGIP002 suffix on GHSFVT 68-2, 68-9, 68-10, 68-11 or SMBT32 4-10.
+The bank must have a successful SIMTEST status check for the same serial number and firmware.
+A bank grant uses the bank login nonce and authenticated storage context. A gateway grant uses its uptime login.
+Each grant requires explicit authorization. A login change or deletion revokes the associated grant.
+An automatic resource check does not enable SIMTEST, log collection or GSM tracing.
+
 ### GST CPU and memory readings (schema 112)
 
 An HTTPS administrator selects `start-resources` or `stop-resources` on the system log endpoint.

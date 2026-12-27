@@ -35,7 +35,7 @@ try {
   let softsimWrites = 0;
   let pptpRestarts = 0;
   let firmwareLinks = false;
-  const sampleRelease = {name:'GST1610-demo.pkg', revision:'a'.repeat(64),
+  const sampleRelease = {name:'GST1610-demo.pkg', changelog:'Sample <b>change</b>', revision:'a'.repeat(64),
     files:[{suffix:'.fv', models:'GoIPx4', sha256:'b'.repeat(64), size:3200000, requested_at:null}]};
   const pptpDevice = 'a'.repeat(32);
   const pptpSerial = 'GOIPTEST00000001';
@@ -177,6 +177,16 @@ try {
   showMetrics({supported:false,enabled:false,state:'off',sample:null});
   assert(resourceCard.querySelector('button').hidden);
   assert.match(resourceCard.textContent,/OGIP002/);
+  const bankRoot = document.createElement('div');
+  bankRoot.innerHTML = window.resourcePanel(true);
+  const bankCard = bankRoot.querySelector('[data-resources]');
+  window.renderResources(bankCard, {resources:{supported:true,enabled:false},pinned:true,web_login_available:false});
+  assert.match(bankCard.textContent,/SIM Bank resources/);
+  assert.match(bankCard.textContent,/SIMTEST monitoring/);
+  assert(bankCard.querySelector('button').hidden);
+  window.renderResources(bankCard, {resources:metrics,pinned:true,web_login_available:true});
+  assert.match(bankCard.textContent,/64.0 MiB/);
+  assert.equal(bankCard.querySelector('button').value,'stop-resources');
   const classify = window.classifyGatewayLog;
   assert.equal(classify('ata: It is time to reboot!').cause, 'scheduled');
   assert.equal(classify('svcd: no packet receive, rebooting...').cause, 'network');
@@ -306,6 +316,8 @@ try {
     if (hash === '#firmware') {
       assert.equal(backend, 'postgres');
       assert.match(document.querySelector('#fw-list').textContent, /FVDSP/);
+      assert.equal(document.querySelector('.fw-changes p').textContent,'Sample <b>change</b>');
+      assert.equal(document.querySelector('.fw-changes b'),null);
       assert.match(document.querySelector('#fw-list').textContent, /Unavailable for this release/);
       const originalConfirm = window.confirm;
       window.confirm = () => true;

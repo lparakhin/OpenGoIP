@@ -8,7 +8,7 @@ from psycopg import sql
 
 from .database import Connection, require_current_schema, WRITE_LOCK
 from .jobs import DEVICE_RESTART_PROFILES, ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE, RESTART_PROFILE, SLOT_RESTART_PROFILE
-from .sms_profiles import GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH, GHSFVT_SMS_BENCH
+from .sms_profiles import GHSFVT_IDS, GST_IDS
 from .settings import Settings
 
 
@@ -85,10 +85,11 @@ def import_sqlite(path: Path, settings: Settings) -> dict[str, int]:
                 if table == 'settings':
                     continue
                 if table == 'device_profiles':
-                    if target.execute('SELECT 1 FROM device_profiles WHERE id NOT IN (?,?,?,?,?,?,?,?,?) LIMIT 1',
-                                      (ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE, GHSFVT_SMS_BENCH,
-                                       GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH, RESTART_PROFILE, SLOT_RESTART_PROFILE,
-                                       *DEVICE_RESTART_PROFILES.values())).fetchone():
+                    profiles = [ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE, *GHSFVT_IDS,
+                                RESTART_PROFILE, SLOT_RESTART_PROFILE, *DEVICE_RESTART_PROFILES.values(),
+                                *GST_IDS]
+                    if target.execute('SELECT 1 FROM device_profiles WHERE NOT (id = ANY(?)) LIMIT 1',
+                                      (profiles,)).fetchone():
                         raise LegacyImportError('Import requires a new database')
                     continue
                 query = sql.SQL('SELECT 1 FROM {} LIMIT 1').format(sql.Identifier(table))

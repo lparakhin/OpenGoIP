@@ -1,5 +1,13 @@
 # Development progress
 
+## GoIP-1 and SIM Bank monitoring
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. Schema 113 binds resource checks to the saved login for each device.
+The [five 5VT1310 packages](../FW/OGIP002-5VT1310/TESTS.md) add a read-only command.
+The installer imports change logs for all matching releases. Tunnel downloads check the device type.
+See [stage 15](stage_reports/15_RESULT_EN.md#goip-1-and-bank-resources) for verification and remaining risks.
+The [VPN assessment](../FW/CAPACITY_AND_VPN.md) leaves the production policy unchanged.
+
 ## Gateway CPU and memory
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [OGIP002 laboratory release](../FW/OGIP002/TESTS.md)

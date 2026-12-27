@@ -32716,7 +32716,7 @@
     },
     "/api/v1/server/firmware": {
       "get": {
-        "summary": "List private gateway firmware packages and active links",
+        "summary": "List private gateway and SIM Bank firmware packages and active links",
         "description": "HTTPS administrators only. Copy the base URL into Upgrade Site without a DSP suffix.",
         "responses": {
           "200": {
@@ -32734,6 +32734,14 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "changelog": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 16384,
+                            "description": "Bundled release notes when all file digests match the release."
+                          },
                           "name": {
                             "type": "string",
                             "maxLength": 100,
@@ -32813,6 +32821,7 @@
                           }
                         },
                         "required": [
+                          "changelog",
                           "name",
                           "revision",
                           "files",
@@ -33105,7 +33114,7 @@
     "/api/v1/server/firmware/upload": {
       "post": {
         "summary": "Upload one binary firmware variant",
-        "description": "HTTPS administrators only. Accept GST1610 and GHSFVT packages up to 8 MiB. Adding a variant revokes existing links for the release.",
+        "description": "HTTPS administrators only. Accept GST1610, GHSFVT and SMBT32 packages up to 8 MiB. Adding a variant revokes existing links for the release.",
         "responses": {
           "200": {
             "description": "Success",
@@ -37041,7 +37050,7 @@
     "/api/v1/devices/{id}/system-log": {
       "post": {
         "summary": "Start or stop collection, or delete the device log",
-        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login. On OGIP002 gateways with 4, 8, 16 or 32 ports, start-resources schedules infogsmres with the saved admin login every five minutes. An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.",
+        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login. On supported OGIP002 gateways and SIM Banks, start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.",
         "responses": {
           "200": {
             "description": "Success",

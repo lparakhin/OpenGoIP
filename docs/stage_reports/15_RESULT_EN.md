@@ -2,6 +2,33 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GoIP-1 and bank resources
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [5VT1310 laboratory report](../../FW/OGIP002-5VT1310/TESTS.md)
+covers the four GHSFVT builds and SMBT32 4-10, file comparisons, version strings, ten console samples and five RAM updates.
+[Migration 113](../../goipcontrol/migrations/113_legacy_resources.sql) preserves existing GST grants.
+Each new device needs an explicit start. A bank uses its own verified SIMTEST login.
+The [protocol notes](../RADMIN_WIRE_PROTOCOL_SPEC_EN.md#goip-1-and-sim-bank-resource-readings-schema-113)
+describe how the collector binds each reading to the device and login.
+The 68-2 and 68-9 OGIP002 modem profiles inherit the matching static capabilities of the original builds.
+The 68-10 and 68-11 builds do not gain a modem profile. The legacy importer now recognizes the seeded GST and OGIP002 profiles.
+
+The [firmware installer](../../goipcontrol/firmware_bundle.py) requires a change log in each bundled release directory.
+It imports matching notes without rotating current URLs. Tunnel downloads require the correct device type.
+The [capacity assessment](../../FW/CAPACITY_AND_VPN.md) covers existing advisories, MPPE client negotiation and IPsec traffic estimates.
+No test changed VPN policy, connected to a device or established physical compatibility.
+
+Checks used an isolated PostgreSQL instance and the checkout, tests and tests_postgres directories on PYTHONPATH.
+
+- `python3 tools/check_dev.py` passed 458 tests and 60 reference checks.
+- `python3 -m unittest test_system_logs test_gateway_resources test_telnet_log test_gateway_uptime test_line_restart test_simtest test_device_setup test_native_pptp test_sms_worker test_foundation test_gateway_calls test_inventory_jobs`
+  covered 182 tests. A separate local API exercise changed the original hardware profile to each of the five exact identities and obtained a monitoring claim for each one.
+- `python3 -m unittest test_firmware_bundle test_firmware` passed 12 tests. The installer imported all 14 files, then imported zero files on a repeat run. Tests covered digest conflicts, release notes, direct and VPN downloads and rejection of the wrong tunnel type.
+- `python3 tools/build_openapi.py` regenerated the contract. `npm ci` and `npm run test:ui` checked 20 sections and 14 dialogs. The DOM checks cover plain-text release notes and the SIM Bank login hint.
+- `sha256sum -c SHA256SUMS` passed in all four release directories. The delivery check is `python3 tools/repository_checks.py --verify-manifest`.
+
+Hardware boot, local recovery, peak memory, sustained call and SIM load, and physical updater downloads remain unverified.
+
 ## OGIP002 resource monitoring
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [ARM bench report](../../FW/OGIP002/TESTS.md)

@@ -22,6 +22,12 @@ def read_packages(root: Path, *, stage: Path | None = None):
             if folder.is_dir() and any(firmware.NAME.fullmatch(f.name) for f in folder.iterdir()):
                 raise ValueError(f'Missing checksum list in {folder.name}.')
             continue
+        notes = folder / 'CHANGELOG.md'
+        if notes.is_symlink() or not notes.is_file() or notes.stat().st_size > 16384:
+            raise ValueError(f'Missing or invalid change log in {folder.name}.')
+        changelog = notes.read_text(encoding='utf-8').strip()
+        if not changelog or '\0' in changelog:
+            raise ValueError(f'Empty or invalid change log in {folder.name}.')
         entries = manifest.read_text(encoding='ascii').splitlines()
         if not entries:
             raise ValueError(f'Empty checksum list in {folder.name}.')
@@ -29,6 +35,7 @@ def read_packages(root: Path, *, stage: Path | None = None):
             # The service account cannot necessarily read the checkout.
             target = stage / folder.name
             target.mkdir()
+            (target / 'CHANGELOG.md').write_text(changelog, encoding='utf-8')
         for line in entries:
             match = re.fullmatch(r'([a-f0-9]{64})  (.+)', line)
             if not match or not firmware.NAME.fullmatch(match[2]) or '..' in match[2]:
@@ -47,7 +54,7 @@ def read_packages(root: Path, *, stage: Path | None = None):
             variants = releases.setdefault(name, {})
             if suffix in variants:
                 raise ValueError(f'Duplicate firmware file {filename}.')
-            variants[suffix] = (models, digest, data)
+            variants[suffix] = (models, digest, data, changelog)
             if stage is not None:
                 (target / filename).write_bytes(data)
         if stage is not None:
@@ -70,9 +77,12 @@ def import_packages(db, root: Path):
                 # Never mix a manually uploaded build with a different build under the same name.
                 conflicts.append(name)
                 continue
-            for suffix in sorted(variants.keys() - stored.keys()):
-                models, digest, data = variants[suffix]
-                firmware.add_variant(db, name, suffix, models, digest, data)
-                audit(db, {'username': 'installer'}, 'firmware.import', name + suffix, digest)
-                added += 1
+            for suffix, (models, digest, data, changelog) in sorted(variants.items()):
+                if suffix not in stored:
+                    firmware.add_variant(db, name, suffix, models, digest, data)
+                    audit(db, {'username': 'installer'}, 'firmware.import', name + suffix, digest)
+                    added += 1
+                db.execute('UPDATE gateway_firmware SET changelog=? WHERE name=? AND suffix=? '
+                           'AND digest=? AND changelog IS DISTINCT FROM ?',
+                           (changelog, name, suffix, digest, changelog))
     return added, conflicts

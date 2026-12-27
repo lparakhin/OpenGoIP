@@ -35,6 +35,24 @@ class GsmLoginUpgradeTests(PostgresCase):
             db.execute("UPDATE gateway_credentials SET generation='other' WHERE generation='gen'")
             self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
 
+    def test_schema_113_keeps_gst_grant_until_login_rotation(self):
+        migrate(self.settings, target=112)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,serial,firmware,created_at) "
+                       "VALUES('gst','GST','gateway',4,'unit',?,now()::text)", (device_identity.GST_RESOURCES,))
+            db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext) "
+                       "VALUES('gst','radmin',0,'gw','gen',repeat('1',12)::bytea,'placeholder')")
+            db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext) "
+                       "VALUES('gen',repeat('2',12)::bytea,'fixture')")
+            db.execute("INSERT INTO gateway_resources(generation,serial,firmware,nonce) "
+                       "VALUES('gen','unit',?,repeat('2',12)::bytea)", (device_identity.GST_RESOURCES,))
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            grant = db.execute("SELECT web_generation,bank_generation FROM gateway_resources").fetchone()
+            self.assertEqual(grant, {'web_generation':'gen', 'bank_generation':None})
+            db.execute("UPDATE gateway_uptime SET nonce=repeat('3',12)::bytea")
+            self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
+
     def test_pptp_upgrade_preserves_running_gst_streams(self):
         migrate(self.settings, target=109)
         with Connection(self.settings) as db:
@@ -109,10 +127,10 @@ class SystemLogTests(PostgresCase):
         migrate(self.settings)
         self.csrf = self.login(self.portal)
 
-    def enroll(self, bank=False, pinned=True, *, capacity=1, firmware='GHSFVT-1.1-68-9'):
+    def enroll(self, bank=False, pinned=True, *, capacity=1, firmware=None):
         self.device = self.write('devices', {'name':'Local bank' if bank else 'Local gateway', 'kind':'simbank' if bank else 'gateway',
             'capacity':32 if bank else capacity, 'serial':'SMB-LOCAL' if bank else 'GOIP-LOCAL',
-            'firmware':'SMBT32-1.01-4-10' if bank else firmware})['id']
+            'firmware':firmware or ('SMBT32-1.01-4-10' if bank else 'GHSFVT-1.1-68-9')})['id']
         self.path = 'devices/'+self.device+'/system-log'
         self.route = '/api/v1/'+self.path
         self.reg = {'protocol':'radmin','line':0,'wire_id':'log-device','secret':self.key.decode()}
@@ -280,6 +298,62 @@ class SystemLogTests(PostgresCase):
         with Connection(self.settings) as db, db.write_transaction():
             pause_restored_access(db,107)
             self.assertIsNone(db.execute('SELECT telnet_peer_ip FROM gateway_credentials').fetchone()['telnet_peer_ip'])
+
+    def test_goip1_monitor_keeps_model_specific_profile(self):
+        self.enroll(firmware='GHSFVT-1.1-68-9-OGIP002')
+        with Connection(self.settings) as db:
+            row = db.execute("SELECT profile_id FROM devices WHERE id=?", (self.device,)).fetchone()
+            self.assertEqual(row['profile_id'], 'ghsfvt-68-9-m26-bench-ogip002')
+        self.web_login()
+        self.assertTrue(self.status()['resources']['supported'])
+        self.write(self.path, {'action':'start-resources'})
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.assertEqual(row['mode'], 'resources')
+        self.assertIsNone(row['bank_generation'])
+        self.write(self.path, {'action':'stop-resources'})
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.authorized(self.settings, row)
+
+    def test_bank_uses_verified_simtest_login_only_and_revokes_on_rotation(self):
+        self.enroll(bank=True, firmware=device_identity.BANK_RESOURCES)
+        action = {'action':'start-resources'}
+        self.write(self.path, action, status=409)
+        path = 'devices/'+self.device+'/simtest'
+        saved = {'username':'admin', 'password':'synthetic-log-credential', 'automatic':False}
+        self.write(path, saved)
+        self.write(self.path, action, status=409)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_simtest SET result='ok' WHERE generation=?", (self.gen,))
+            self.assertTrue(self.status()['web_login_available'])
+            self.assertTrue(self.status()['resources']['supported'])
+            self.write(self.path, action)
+            row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+            self.assertEqual(row['bank_generation'], self.gen)
+            self.assertIsNone(row['web_generation'])
+            stream = Mock(tail=b'', write=AsyncMock(), read=AsyncMock(side_effect=[
+                b'Login: ', b'Password: ', b'Enter command: ', b'infogsmres\r\nexec external command: /bin/sed\r\n',
+                b'cpu  4 0 46 12 0 0 0\r\nexec external command: /bin/sleep\r\ncpu  6 0 49 207 0 0 0\r\n',
+                b'MemTotal: 27340 kB\r\nMemFree: 23956 kB\r\n']))
+            asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+            self.assertEqual([x.args[0] for x in stream.write.await_args_list],
+                             [b'\xff\xfd\x03', b'ctlcmd\r\n', b'synthetic-log-credential\r\n', b'infogsmres\r\n'])
+            self.assertEqual(self.status()['resources']['sample']['cpu_percent'], 2.5)
+            self.assertIsNone(db.execute("SELECT FROM gateway_uptime").fetchone())
+            self.write(path, dict(saved, password='synthetic-replacement'))
+            self.assertFalse(self.status()['resources']['enabled'])
+            db.execute("UPDATE device_simtest SET result='ok' WHERE generation=?", (self.gen,))
+            self.write(self.path, action)
+            row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+            db.execute("UPDATE device_simtest SET result='denied' WHERE generation=?", (self.gen,))
+            with self.assertRaises(system_logs.Revoked):
+                system_logs.authorized(self.settings, row)
+            self.write(path, {'enabled':False})
+            self.assertFalse(self.status()['resources']['enabled'])
+
+    def test_stock_bank_cannot_start_resource_monitoring(self):
+        self.enroll(bank=True)
+        self.assertFalse(self.status()['resources']['supported'])
+        self.write(self.path, {'action':'start-resources'}, status=409)
 
     def test_resource_monitor_uses_two_counters_without_creating_a_log(self):
         self.enroll(capacity=4, firmware=device_identity.GST_RESOURCES)

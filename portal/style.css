@@ -588,3 +588,7 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
   .fw-table td::before {content:attr(data-label);font-size:12px;color:var(--muted);margin-right:8px}
   .fw-table details {display:inline}
 }
+
+.fw-changes{margin-block:0.75rem}
+.fw-changes summary{cursor:pointer;color:var(--accent)}
+.fw-changes p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}

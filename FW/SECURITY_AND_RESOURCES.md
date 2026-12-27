@@ -1,5 +1,7 @@
 # GST1610 security advisories and resource checks
 
+See the [OGIP002 resource budget and VPN assessment](CAPACITY_AND_VPN.md) for GoIP-1, GST1610 and SIM Bank.
+
 ## Scope
 
 This review compares published CVE records with six earlier laboratory packages in [FW](README.md).

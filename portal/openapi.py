@@ -1086,7 +1086,7 @@ for method, supported in (('get',bearer_reads|bearer_only),('post',bearer_writes
             if parameter['name']=='X-CSRF-Token':
                 parameter.update(required=False,description='Required for cookie authentication.')
 firmware = '/api/v1/server/firmware'
-operation('get', firmware, 'List private gateway firmware packages and active links',
+operation('get', firmware, 'List private gateway and SIM Bank firmware packages and active links',
           description='HTTPS administrators only. Copy the base URL into Upgrade Site without a DSP suffix.')
 firmware_file = {
     'suffix': {'enum': ['', '.cm', '.fv']}, 'models': string(limit=2048), 'sha256': string(limit=64),
@@ -1094,6 +1094,8 @@ firmware_file = {
     'requested_at': {'type':['string','null'],'format':'date-time'},
 }
 firmware_release = {
+    'changelog': {'type': ['string', 'null'], 'maxLength': 16384,
+                  'description': 'Bundled release notes when all file digests match the release.'},
     'name': string(limit=100), 'revision': string(limit=64),
     'files': {'type': 'array', 'items': {'type': 'object', 'properties': firmware_file, 'required': list(firmware_file)}},
     'direct_url': {'type':['string','null']}, 'pptp_url': {'type':['string','null']},
@@ -1109,7 +1111,7 @@ operation('post', firmware, 'Publish, revoke or delete a firmware release',
           description='HTTPS administrators only. Publishing creates fresh links for 30 minutes. '
                       'The device initiates the HTTP transfer on port 3977. This operation never starts a firmware update.')
 operation('post', firmware + '/upload', 'Upload one binary firmware variant',
-          description='HTTPS administrators only. Accept GST1610 and GHSFVT packages up to 8 MiB. '
+          description='HTTPS administrators only. Accept GST1610, GHSFVT and SMBT32 packages up to 8 MiB. '
                       'Adding a variant revokes existing links for the release.',
           params=[{'in':'header','name':'X-Firmware-Name','required':True,'schema':string(limit=103)}])
 upload = paths[firmware + '/upload']['post']
@@ -1503,8 +1505,8 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
                 'uses the saved web login with ctlcmd to run ps and route once each in separate sessions. '
                 'Stop active collection first. The check expires after two minutes. Only fixed process and route '
                 'indicators enter the log. Stop removes any service login. Delete also removes the log. '
-                'Both actions keep the gateway monitoring login. On OGIP002 gateways with 4, 8, 16 or 32 ports, '
-                'start-resources schedules infogsmres with the saved admin login every five minutes. '
+                'Both actions keep the gateway monitoring login. On supported OGIP002 gateways and SIM Banks, '
+                'start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. '
                 'An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.')
 operation('get', log_path, 'Read device log collection status')
 operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')

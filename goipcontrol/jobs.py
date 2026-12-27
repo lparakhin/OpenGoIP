@@ -8,7 +8,7 @@ from portal.permissions import JOB_TARGETS
 from portal.resources import APIError, audit, row
 
 from .database import Connection, require_current_schema
-from .device_identity import GATEWAY_PORTS, GST_70_19
+from .device_identity import GATEWAY_PORTS, GHS_FIRMWARE, GST_70_19
 from .settings import Settings
 from .external_auth import dispatch_allowed
 from . import gst_modems, sms_profiles
@@ -35,8 +35,7 @@ NATIVE_MODES = ('sms_native', 'sim_native')
 RESTART_PROFILE = 'native-line-restart'
 SLOT_RESTART_PROFILE = 'native-slot-restart'
 DEVICE_RESTART_PROFILES = {'gateway': 'native-gateway-restart', 'simbank': 'native-bank-restart'}
-RESTART_FIRMWARE = {'GHSFVT-1.1-68-2', 'GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-10',
-                    'GHSFVT-1.1-68-11', 'GS-4.01-102', 'GST1610-1.01-70-18'}
+RESTART_FIRMWARE = {*GHS_FIRMWARE, 'GS-4.01-102', 'GST1610-1.01-70-18'}
 # These builds share the GST 70-18 Remote SIM dispatcher. Keep SMS admission separate.
 GST_REMOTE_RESTART = {'GST1610-1.01-70-15', *GST_70_19}
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
@@ -199,7 +198,7 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if mode == 'sms_native':
                 if job['kind'] == 'call.dial' and profile_id not in sms_profiles.GHSFVT_IDS:
                     raise QueueError('The dial test requires a built-in GHSFVT GoIP-1 profile')
-                if job['kind'] == 'toolkit.session' and profile_id != sms_profiles.GHSFVT_M26_BENCH:
+                if job['kind'] == 'toolkit.session' and profile_id not in sms_profiles.M26_IDS:
                     raise QueueError('SIM Toolkit control requires the M26 profile')
                 if job['kind'] == 'toolkit.probe' and profile_id not in sms_profiles.G610_IDS:
                     raise QueueError('The SIM Toolkit check requires a G610 profile')

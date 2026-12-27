@@ -23,6 +23,10 @@ GATEWAY_CELL_IDS = {'sn': 'serial', 'version': 'firmware', 'model': 'model'}
 FIELDS = ('serial', 'firmware', 'model')
 PORT_FIELD = re.compile(r'l([0-9]+)_(status_line|gsm_status|gsm_sim|module_status(?:_voip|_gsm)?)')
 GATEWAY_PORTS = (1, 4, 8, 16, 32)
+GHS_STOCK = tuple(f'GHSFVT-1.1-68-{n}' for n in (2, 9, 10, 11))
+GHS_RESOURCES = tuple(f'{version}-OGIP002' for version in GHS_STOCK)
+GHS_FIRMWARE = GHS_STOCK + GHS_RESOURCES
+BANK_RESOURCES = 'SMBT32-1.01-4-10-OGIP002'
 GST_RESOURCES = 'GST1610-1.01-70-19-OGIP002'
 GST_70_19 = ('GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog', 'GST1610-1.01-70-19-OGIP001', GST_RESOURCES)
 GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1', *GST_70_19)
@@ -38,11 +42,10 @@ def monitoring_devices(*, telnet=False):
 SELECT d.id,d.kind,d.capacity,d.enabled=1 AS available,c.generation,c.radmin_connection_id IS NOT NULL AS connected,
        hw.serial,hw.firmware,
        COALESCE(hw.serial<>'' AND (
-          (d.kind='gateway' AND d.capacity=1 AND hw.firmware IN
-           ('GHSFVT-1.1-68-2','GHSFVT-1.1-68-9','GHSFVT-1.1-68-10','GHSFVT-1.1-68-11'))
+          (d.kind='gateway' AND d.capacity=1 AND hw.firmware IN {GHS_FIRMWARE})
           OR (d.kind='gateway' AND d.capacity IN {GATEWAY_PORTS} AND hw.firmware IN {GST_FIRMWARE})
           {legacy}
-          OR (d.kind='simbank' AND hw.firmware='SMBT32-1.01-4-10' AND d.capacity BETWEEN 1 AND 32))
+          OR (d.kind='simbank' AND hw.firmware IN ('SMBT32-1.01-4-10','{BANK_RESOURCES}') AND d.capacity BETWEEN 1 AND 32))
        AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id
             AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=hw.firmware))
        AND (i.serial IS NULL OR i.serial='' OR i.serial=hw.serial)

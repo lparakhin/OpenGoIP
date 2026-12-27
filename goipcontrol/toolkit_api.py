@@ -51,7 +51,7 @@ def context(db, settings, actor, line_id):
 
 def read(db, settings, actor, line_id):
     card, profile, issue = context(db, settings, actor, line_id)
-    result = {'available': not issue and profile == sms_profiles.GHSFVT_M26_BENCH, 'reason': issue}
+    result = {'available': not issue and profile in sms_profiles.M26_IDS, 'reason': issue}
     if not card:
         return result
     state = card['toolkit']

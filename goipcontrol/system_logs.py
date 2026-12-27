@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from goipcore.telnet_log import GSM_COMMAND, LogError, Telnet
 from portal.resources import APIError, audit
-from . import device_identity, gateway_registration as registration, gateway_uptime
+from . import device_identity, gateway_registration as registration, gateway_uptime, simtest
 from .database import Connection
 
 
@@ -30,14 +30,23 @@ PPP_TRACE = re.compile(
 DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 PPTP_PROFILE = f"d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_FIRMWARE}"
-RESOURCE_PROFILE = (f"d.kind='gateway' AND d.capacity IN (4,8,16,32) "
-                    f"AND d.firmware='{device_identity.GST_RESOURCES}'")
+RESOURCE_PROFILE = f"""(
+    (d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware='{device_identity.GST_RESOURCES}')
+    OR (d.kind='gateway' AND d.capacity=1 AND d.firmware IN {device_identity.GHS_RESOURCES})
+    OR (d.kind='simbank' AND d.firmware='{device_identity.BANK_RESOURCES}' AND d.capacity BETWEEN 1 AND 32)
+)"""
+# Accept a bank login only after a successful status check for this exact device.
+BANK_READY = "b.ciphertext IS NOT NULL AND b.result='ok' AND b.serial=d.serial AND b.firmware=d.firmware"
+RESOURCE_LOGIN = f"""(
+    (d.kind='gateway' AND {WEB_READY}) OR (d.kind='simbank' AND {BANK_READY})
+)"""
 RESOURCE_ELIGIBLE = f"""
     FROM gateway_resources r JOIN ({DEVICES}) d USING(generation)
     JOIN gateway_credentials c USING(generation)
-    JOIN gateway_uptime u USING(generation)
+    LEFT JOIN gateway_uptime u ON u.generation=r.web_generation AND u.nonce=r.nonce
+    LEFT JOIN device_simtest b ON b.generation=r.bank_generation AND b.nonce=r.nonce
     WHERE d.generation=? AND d.available AND d.supported AND {RESOURCE_PROFILE}
-      AND r.serial=d.serial AND r.firmware=d.firmware AND r.nonce=u.nonce AND {WEB_READY}
+      AND r.serial=d.serial AND r.firmware=d.firmware AND {RESOURCE_LOGIN}
       AND log_source_allowed(d.id,c.source_ip,?)
 """
 DEVICE = f"""
@@ -46,9 +55,10 @@ DEVICE = f"""
            host(c.telnet_peer_ip) AS terminal_ip,host(p.address) AS tunnel_ip,
            CASE WHEN c.telnet_peer_ip IS NOT NULL THEN
                log_source_allowed(d.id,c.source_ip,host(c.telnet_peer_ip)) END AS terminal_allowed,
-           d.kind='gateway' AND {WEB_READY} AS web_login_available
+           {RESOURCE_LOGIN} AS web_login_available
     FROM ({DEVICES}) d JOIN gateway_credentials c USING(generation)
     LEFT JOIN gateway_uptime u USING(generation)
+    LEFT JOIN device_simtest b USING(generation)
     LEFT JOIN pptp_tunnel_sources p ON p.device_id=d.id WHERE d.id=?
 """
 # A legacy transport key alone cannot authorize release of a service password.
@@ -68,15 +78,29 @@ def aad(row, purpose):
     return json.dumps(['system-log', purpose, row['generation'], row['serial'], row['firmware']]).encode()
 
 
-def gsm_password(key, generation, nonce, ciphertext):
-    login = AESGCM(key).decrypt(nonce, ciphertext, gateway_uptime.aad(generation))
+def gsm_password(key, generation, nonce, ciphertext, *, bank=None):
+    context = simtest.aad(bank) if bank else gateway_uptime.aad(generation)
+    login = AESGCM(key).decrypt(nonce, ciphertext, context)
     name, _, password = login.partition(b':')
     if name != b'admin' or not re.fullmatch(rb'[ -~]{1,128}', password):
         raise LogError('credential_error')
     return password
 
 
-def console_nonce(db, key, generation):
+def console_nonce(db, key, generation, *, bank=None):
+    if bank:
+        entry = db.execute("""
+            SELECT nonce,ciphertext FROM device_simtest
+            WHERE generation=? AND serial=? AND firmware=? AND result='ok'
+              AND ciphertext IS NOT NULL FOR SHARE
+        """, (generation, bank['serial'], bank['firmware'])).fetchone()
+        if not entry:
+            raise APIError(409, 'Wait for a successful SIM Bank status check with the web admin login.')
+        try:
+            gsm_password(key, generation, entry['nonce'], entry['ciphertext'], bank=bank)
+        except (InvalidTag, LogError):
+            raise APIError(409, 'Update the web admin login in SIM Bank monitoring.') from None
+        return entry['nonce']
     web = db.execute("SELECT nonce,ciphertext FROM gateway_uptime u WHERE generation=? "
                      f"AND {WEB_READY} FOR SHARE", (generation,)).fetchone()
     if not web:
@@ -117,7 +141,7 @@ def configure(db, settings, user, ident, body, idem):
             if not (device['available'] and device['supported'] and device['resources_supported']
                     and settings.secure_cookie and device['pinned']):
                 raise APIError(409, 'Check the OGIP002 profile and the RADMIN source address or PPTP assignment.')
-            nonce = console_nonce(db, key, gen)
+            nonce = console_nonce(db, key, gen, bank=device if device['kind'] == 'simbank' else None)
             if not db.execute("""
                 INSERT INTO gateway_resources(generation,serial,firmware,nonce)
                 VALUES(?,?,?,?) ON CONFLICT DO NOTHING
@@ -328,7 +352,7 @@ def claim(settings, generation, source):
             if not channel['due']:
                 return None
             # An active log or a PPTP check owns the console, even between commands.
-            row = db.execute("SELECT r.*,u.ciphertext AS web_ciphertext " + RESOURCE_ELIGIBLE + """
+            row = db.execute("SELECT r.*,coalesce(u.ciphertext,b.ciphertext) AS web_ciphertext " + RESOURCE_ELIGIBLE + """
                 AND r.state='waiting' AND r.due_at<=clock_timestamp()
                 AND NOT EXISTS (SELECT FROM device_system_logs s WHERE s.generation=r.generation AND s.nonce IS NOT NULL)
                 FOR UPDATE OF r SKIP LOCKED
@@ -446,7 +470,8 @@ async def collect(settings, key, row, stream, transport_key):
         console = row['mode'] in ('gsm', 'pptp', 'resources')
         if console:
             username = GSM_USER
-            password = gsm_password(key, row['generation'], row['nonce'], row['web_ciphertext'])
+            password = gsm_password(key, row['generation'], row['nonce'], row['web_ciphertext'],
+                                    bank=row if row.get('bank_generation') else None)
         else:
             login = AESGCM(key).decrypt(row['nonce'], row['ciphertext'], aad(row, 'login'))
             username, password = login.split(b'\n', 1)

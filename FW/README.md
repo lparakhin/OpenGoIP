@@ -1,8 +1,31 @@
-# GST1610 gateway firmware
+# GoIP and SIM Bank firmware
 
 These are modified laboratory builds. The files are public. The native VPS installer adds these releases to **Platform → Firmware**.
 It does not create device download links or install firmware on a gateway.
-Read the [security advisory and resource review](SECURITY_AND_RESOURCES.md) before a hardware test.
+Open **Changelog** on an imported release to read the changes. The installer checks for a nonempty
+CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected models, changes and limitations
+when adding a release. The portal displays these notes only when they match all variants of that release.
+Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
+
+## 5VT1310 laboratory packages
+
+[Change log](OGIP002-5VT1310/CHANGELOG.md) · [ARM tests and original hashes](OGIP002-5VT1310/TESTS.md) · [Package hashes](OGIP002-5VT1310/SHA256SUMS)
+
+| Original firmware | Package with CPU and RAM monitoring |
+|---|---|
+| GHSFVT-1.1-68-2 | [GoIP-1 68-2 OGIP002](OGIP002-5VT1310/GHSFVT-1.1-68-2-OGIP002.pkg) |
+| GHSFVT-1.1-68-9 | [GoIP-1 68-9 OGIP002](OGIP002-5VT1310/GHSFVT-1.1-68-9-OGIP002.pkg) |
+| GHSFVT-1.1-68-10 | [GoIP-1 68-10 OGIP002](OGIP002-5VT1310/GHSFVT-1.1-68-10-OGIP002.pkg) |
+| GHSFVT-1.1-68-11 | [GoIP-1 68-11 OGIP002](OGIP002-5VT1310/GHSFVT-1.1-68-11-OGIP002.pkg) |
+| SMBT32-1.01-4-10 | [SMBT-32 4-10 OGIP002](OGIP002-5VT1310/SMBT32-1.01-4-10-OGIP002.pkg) |
+
+Use the exact original build and hardware. Keep a configuration backup and a local recovery method.
+The GoIP-1 updater writes both partitions. Do not select 68-10 or 68-11 for a device that needs PPTP.
+Follow the [monitoring instructions](../docs/NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources) after the update.
+
+## GST1610 laboratory packages
+
+Change logs for [70-15](70-15/CHANGELOG.md), [OGIP001](OGIP001/CHANGELOG.md) and [OGIP002](OGIP002/CHANGELOG.md).
 
 | Directory | Firmware shown by the gateway | Purpose |
 |---|---|---|
@@ -12,7 +35,7 @@ Read the [security advisory and resource review](SECURITY_AND_RESOURCES.md) befo
 
 Use only one release. Do not install the older release as an intermediate step.
 
-## Select the package
+### Select the GST package
 
 **Caution.** An incompatible file or an interruption during writing can prevent a gateway from starting.
 Check the CPU, model, board revision and DSP before an update. Save the original image and configuration.
@@ -34,7 +57,7 @@ The standard and CM headers list the same models. Keep each file name and suffix
    Do not use a GitHub page or ZIP file as the update URL.
 4. After the gateway starts, [verify the hardware profile](../docs/NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip-update).
 
-## Changes and limits
+### GST changes and limits
 
 All three releases include the previous changes to the local home and serving network checks in the GST application.
 Only the FVDSP packages include the change to skip the periodic Ethernet restart when PPTP is active or configured.

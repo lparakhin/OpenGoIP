@@ -1,0 +1,6 @@
+#!/bin/sh
+/bin/sed -n '/^cpu /p' /proc/stat
+/bin/sleep 2
+/bin/sed -n '/^cpu /p' /proc/stat
+/bin/sed -n '/^MemTotal:/p' /proc/meminfo
+/bin/sed -n '/^MemFree:/p' /proc/meminfo

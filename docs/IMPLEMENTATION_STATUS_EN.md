@@ -1,5 +1,9 @@
 # Development stage status
 
+Schema 113 extends [CPU and memory monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources)
+to matching GoIP-1 and SMBT32 OGIP002 laboratory builds. The firmware library shows the bundled change logs.
+The [ARM results](../FW/OGIP002-5VT1310/TESTS.md) cover five packages. Physical testing remains open.
+
 Schema 111 adds the private [firmware library](NATIVE_DEPLOYMENT_EN.md#serve-gateway-firmware).
 Administrators can upload GoIP packages and enable temporary direct and PPTP downloads on TCP 3977.
 Firmware installation stays under device control. Physical updates and live VPN transfers require hardware verification.

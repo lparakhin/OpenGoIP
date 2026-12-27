@@ -11,8 +11,9 @@ from . import gst_modems
 GHSFVT_SMS_BENCH = 'ghsfvt-68-2-sms-bench'
 GHSFVT_DIAL_BENCH = 'ghsfvt-68-2-dial-bench'
 GHSFVT_M26_BENCH = 'ghsfvt-68-9-m26-bench'
-G610_IDS = (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH)
-GHSFVT_IDS = (*G610_IDS, GHSFVT_M26_BENCH)
+G610_IDS = (GHSFVT_SMS_BENCH, GHSFVT_DIAL_BENCH, GHSFVT_DIAL_BENCH + '-ogip002')
+M26_IDS = (GHSFVT_M26_BENCH, GHSFVT_M26_BENCH + '-ogip002')
+GHSFVT_IDS = (*G610_IDS, *M26_IDS)
 AT_JOBS = ('radio.control', 'toolkit.session', 'toolkit.probe')
 GHSFVT_ID_SQL = "p.id IN ('" + "','".join(GHSFVT_IDS) + "')"
 DEFAULT_PROFILE = sms_wire.Profile('native-sms-utf8')
@@ -33,7 +34,7 @@ ADMITTED = (
 
 
 GST_IDS = ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35')
-QUECCELL = (GHSFVT_M26_BENCH, 'gst-radio-m26', 'gst-radio-m35')
+QUECCELL = (*M26_IDS, 'gst-radio-m26', 'gst-radio-m35')
 # Static GST profiles are never selected by a device-wide assignment.
 LINE_PROFILE = f"COALESCE(d.profile_id,'gst-radio-' || lower({gst_modems.MODEL}))"
 LINE_ADMITTED = (

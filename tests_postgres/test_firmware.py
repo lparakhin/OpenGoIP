@@ -182,6 +182,29 @@ class FirmwareTests(FirmwareCase):
                 self.assertEqual(result.status_code, 200)
                 self.assertEqual(sha256(result.content).hexdigest(), sums[name + suffix])
 
+    def test_5vt1310_files_and_tunnel_device_types(self):
+        folder = Path(__file__).resolve().parents[1] / 'FW' / 'OGIP002-5VT1310'
+        bank = 'SMBT32-1.01-4-10-OGIP002.pkg'
+        goip = 'GHSFVT-1.1-68-9-OGIP002.pkg'
+        other = '10.243.84.14'
+        with Connection(self.settings) as db:
+            for kind, address, capacity in [('simbank', TUNNEL, 32), ('gateway', other, 1)]:
+                db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES(?,?,?,?,now()::text)",
+                           (kind, kind, kind, capacity))
+                db.execute("INSERT INTO pptp_tunnel_sources VALUES(?,?)", (kind, address))
+        for name, wrong, peer, denied in [(bank, goip, TUNNEL, other), (goip, bank, other, TUNNEL)]:
+            data = (folder / name).read_bytes()
+            for bad in (wrong, name + '.cm', name + '.fv'):
+                self.assertEqual(self.upload(data=data, filename=bad).status_code, 422)
+            self.assertEqual(self.upload(data=data, filename=name).status_code, 200)
+            group = next(r for r in self.releases() if r['name'] == name)
+            self.assertEqual(self.change('publish', group).status_code, 200)
+            group = next(r for r in self.releases() if r['name'] == name)
+            self.assertEqual(self.fetch(group['direct_url']).content, data)
+            self.assertEqual(self.fetch(group['pptp_url'], peer).content, data)
+            self.assertEqual(self.fetch(group['pptp_url'], denied).status_code, 404)
+            self.assertEqual(self.fetch(group['pptp_url'] + '.fv', peer).status_code, 404)
+
     def test_large_vendor_envelopes(self):
         root = Path(__file__).resolve().parents[1] / 'research/hardware/firmware'
         for name in ('GHSFVT-1.1-68-9.pkg', 'GST1610-1.01-70-18.pkg'):

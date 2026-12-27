@@ -31,7 +31,7 @@ const specs={
  jobs:{title:'Jobs',desc:'Each action has a separate result and a reason if it is pending.',table:'jobs',icon:'clock',cols:['kind','status','reason','created_at']},
  webhooks:{title:'Integrations',desc:'Event recipients. Outgoing delivery is not implemented yet.',table:'webhooks',create:'Add webhook',icon:'link',cols:['name','url','enabled']},
  server:{title:'Platform server',desc:'Settings, components, and inventory export.',icon:'server'},
- firmware:{title:'Firmware',desc:'Store gateway packages and create temporary download links for the Upgrade Site field.',icon:'file'},
+ firmware:{title:'Firmware',desc:'Store gateway and SIM Bank packages and create temporary download links for the Upgrade Site field.',icon:'file'},
  pptp:{title:'Device VPN',desc:'Manage PPTP connections for GoIP gateways and SIM Banks.',icon:'link'},
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
@@ -55,6 +55,7 @@ Object.assign(statusNames,{denied:'Registration denied',submitted:'Submitted',re
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
 const m26BenchProfile='ghsfvt-68-9-m26-bench';
+const goip1Profiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,dialBenchProfile+'-ogip002',m26BenchProfile+'-ogip002'];
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','pdp_addresses','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','cell_info','packet_attached',
   'sim_id','gateway_sim_wire_id','gateway_sim_seen_at',
@@ -310,7 +311,7 @@ async function firmwarePage(spec,ticket){
         <label>Package files<input type="file" required multiple accept=".pkg,.fv,.cm" id="fw-input"></label>
         <button class="primary" type="submit">Upload packages</button>
       </form>
-      <p class="muted">The VPS installer adds bundled releases automatically. To add another release, select its extracted files. Keep the same base name for .pkg, .pkg.cm and .pkg.fv. GHSFVT uses .pkg.</p>
+      <p class="muted">The VPS installer adds bundled releases automatically. To add another release, select its extracted files. Keep the same base name for .pkg, .pkg.cm and .pkg.fv. GHSFVT and SMBT32 use .pkg.</p>
       <p id="fw-message" role="status"></p>
     </section>
     <div id="fw-list"></div>`;
@@ -331,6 +332,7 @@ async function firmwarePage(spec,ticket){
           ${active?'<button data-fw="revoke">Revoke links</button>':'<button class="primary" data-fw="publish">Create links</button>'}
           <button data-fw="delete">Delete release</button>
         </div></div>
+        ${group.changelog?`<details class="fw-changes"><summary>Changelog</summary><p>${esc(group.changelog)}</p></details>`:''}
         <div class="fw-table"><table><thead><tr><th>Variant</th><th>Models in header</th><th>Size</th><th>Last request · UTC</th><th>SHA-256</th></tr></thead>
         <tbody>${group.files.map(f=>`<tr>
           <td><strong>${label[f.suffix]}</strong> <code>.pkg${esc(f.suffix)}</code></td>
@@ -339,12 +341,12 @@ async function firmwarePage(spec,ticket){
           <td data-label="SHA-256"><details><summary>${esc(f.sha256.slice(0,12))}…</summary><code>${esc(f.sha256)}</code></details></td>
         </tr>`).join('')}</tbody></table></div>
         ${missing.length?`<p class="muted">Unavailable for this release · ${missing.map(s=>'.pkg'+s).join(', ')}</p>`:''}
-        ${active?`<p>Copy one URL into <strong>Upgrade Site</strong>. Leave the .pkg ending in place. The gateway selects its DSP variant.</p>
+        ${active?`<p>Copy one URL into <strong>Upgrade Site</strong>. Leave the .pkg ending in place. ${group.name.startsWith('GST1610-')?'The gateway selects its DSP variant.':'Check the device model before you start.'}</p>
           <div class="fw-links">${link('Direct',group.direct_url)}${link('PPTP',group.pptp_url)}</div>
           <p class="muted">Links expire on ${date(group.expires_at,true)} UTC. Use PPTP with an active Device VPN. Direct access requires an admitted source IP.</p>`
         :'<p class="muted">Create links to allow downloads from admitted device networks for 30 minutes.</p>'}
       </section>`;
-    }).join('')||'<section class="panel firmware-panel"><h2>No firmware yet</h2><p>Upload a GST1610 or GHSFVT package to create a release. Each file can contain up to 8 MiB.</p></section>';
+    }).join('')||'<section class="panel firmware-panel"><h2>No firmware yet</h2><p>Upload a GST1610, GHSFVT or SMBT32 package to create a release. Each file can contain up to 8 MiB.</p></section>';
   }
   paint(state.items);
   async function change(operation){
@@ -3837,7 +3839,7 @@ function deviceSetupRequest(form,data){
 }
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
-  const builtInProfiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,'enrolled-remote-sim-tcp',
+  const builtInProfiles=[...goip1Profiles,'enrolled-remote-sim-tcp',
     'gst-radio-g610','gst-radio-m26','gst-radio-m35',
     'ghsfvt-68-2-softsim-bench','native-line-restart','native-slot-restart','native-gateway-restart','native-bank-restart'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
@@ -3850,7 +3852,7 @@ async function showHardwareProfile(id){
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">Automatic</option>${options}</select></label>
       ${device.kind==='gateway'?'<p class="field-hint">OpenGoIP selects supported commands for known firmware. Select a tested profile for other firmware.</p>':''}
-      ${[smsBenchProfile,dialBenchProfile,m26BenchProfile].includes(device.profile_id)?'<p>This firmware supports SMS, USSD menus, dial tests and line restart.</p>':''}
+      ${goip1Profiles.includes(device.profile_id)?'<p>This firmware supports SMS, USSD menus, dial tests and line restart.</p>':''}
       ${device.kind==='gateway'&&device.capacity===1&&device.firmware?.startsWith('GHSFVT-')&&!device.profile_id?'<p class="field-hint">Built-in dial tests: model GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26).</p>':''}
     </div>
     <p id="form-error" class="error" role="alert"></p>
@@ -5048,9 +5050,9 @@ function simtestSwitch(r){
   return `<label class="simtest-switch"><input type="checkbox" name="automatic" role="switch" ${r.simtest.automatic?'checked':''}>Auto-enable SIMTEST</label>
     <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'all lines on this gateway'}. Turning this off leaves the current test running.</p>`;
 }
-function resourcePanel(){
-  return `<section class="gateway-uptime" data-resources>
-    <div class="uptime-heading"><strong>Gateway resources</strong><span data-resource-badge></span></div>
+function resourcePanel(bank){
+  return `<section class="gateway-uptime" data-resources data-bank="${bank}">
+    <div class="uptime-heading"><strong>${bank?'SIM Bank':'Gateway'} resources</strong><span data-resource-badge></span></div>
     <div class="uptime-values">
       <div><small>CPU load · 2 s</small><strong data-cpu>—</strong></div>
       <div><small>Free memory / total</small><strong data-memory>—</strong></div>
@@ -5066,20 +5068,22 @@ function renderResources(card,status){
   const button=card.querySelector('[data-resource-action]');
   const ready=r?.supported&&status.pinned&&status.web_login_available;
   const messages={
-    waiting:'Waiting for an authorized Telnet connection.',login:'Reading the gateway counters…',
+    waiting:'Waiting for an authorized Telnet connection.',login:'Reading the device counters…',
     scheduled:'OpenGoIP checks every 5 minutes. Free memory excludes buffers and cache.',
     paused:'Monitoring will resume when the log collector or PPTP check releases the console.',
     identity_changed:'Check the device identity and firmware before you restart monitoring.',
     source:'Check the fixed RADMIN address or the assigned PPTP tunnel.',
     web_login:'Check the saved web admin login.',
-    denied:'The gateway rejected the login. Check the web admin password.',
+    denied:'The device rejected the login. Check the web admin password.',
     console:'The console did not return a complete reading. Check the firmware.',
-    invalid:'The gateway returned invalid counters. Monitoring paused.',
+    invalid:'The device returned invalid counters. Monitoring paused.',
     unconfirmed:'Sign-in unconfirmed. Check service access before you restart monitoring.',
     credential_error:'Cannot read the saved login. Check the server key.'
   };
-  const problem=!r?'Monitoring status unavailable.':!r.supported?'Monitoring requires GST1610 OGIP002 and a verified gateway profile.':
-    !status.pinned?messages.source:!status.web_login_available?'Save the admin login under Device setup → Web login first.':'';
+  const loginHint=card.dataset.bank==='true'?'Save the web admin login in SIMTEST monitoring and wait for a successful check.':
+    'Save the admin login under Device setup → Web login first.';
+  const problem=!r?'Monitoring status unavailable.':!r.supported?'Monitoring requires OGIP002 and a verified device profile.':
+    !status.pinned?messages.source:!status.web_login_available?loginHint:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
   const label=!r||(!r.supported&&!r.enabled)?'Unavailable':!r.enabled?'Off':r.state==='paused'?'Paused':s&&!s.fresh?'Stale':
@@ -5109,7 +5113,8 @@ async function resourceAction(button,panel){
 
 function systemLogPanel(r){
   if(me.role!=='admin'||location.protocol!=='https:')return '';
-  const resources=r.kind==='gateway'&&[4,8,16,32].includes(Number(r.capacity))?resourcePanel():'';
+  const resources=r.kind==='simbank'||(r.kind==='gateway'&&[1,4,8,16,32].includes(Number(r.capacity)))?
+    resourcePanel(r.kind==='simbank'):'';
   return resources+`<details class="system-log" data-system-log="${esc(r.id)}">
     <summary>System log · RADMIN Telnet</summary>
     <p data-log-status aria-live="polite">Checking collection status…</p>

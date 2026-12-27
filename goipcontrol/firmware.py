@@ -14,7 +14,7 @@ from .device_setup import PORT
 ROOT = '/api/v1/server/firmware'
 UPLOAD = ROOT + '/upload'
 MAX_BYTES = 8 * 1024 * 1024
-NAME = re.compile(r'((?:GST1610|GHSFVT)-[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.pkg)(\.cm|\.fv)?')
+NAME = re.compile(r'((?:GST1610|GHSFVT|SMBT32)-[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}\.pkg)(\.cm|\.fv)?')
 DOWNLOAD = re.compile(r'/fw/([A-Za-z0-9_-]{22})/g\.pkg(\.cm|\.fv)?')
 # In these GST builds the standard and CM APP headers list the same models.
 # Reject a renamed BASE when we have identified the vendor variant.
@@ -30,7 +30,7 @@ def inspect(filename, data):
     """Check the DBL envelope and APP/BASE boundaries without unpacking device code."""
     match = NAME.fullmatch(filename)
     if not match or '..' in filename:
-        raise APIError(422, 'Select a GST1610 or GHSFVT .pkg, .pkg.cm or .pkg.fv file.')
+        raise APIError(422, 'Select a GST1610, GHSFVT or SMBT32 .pkg, .pkg.cm or .pkg.fv file.')
     name, suffix = match[1], match[2] or ''
     if (len(data) < 84 or len(data) > MAX_BYTES or data[:8] != bytes.fromhex('dbad475e00010000')
             or int.from_bytes(data[8:12], 'big') != len(data)
@@ -58,6 +58,15 @@ def inspect(filename, data):
     gst = name.startswith('GST1610-')
     cpu = b'5VT1610' if gst else b'5VT1310'
     fv = b'DSP\x00FVDSP\x00'
+    if name.startswith('SMBT32-'):
+        # Refuse renamed gateway files or a different bank board or BASE.
+        bank_header = b'MODEL\x00SMBT-32\x00'
+        if (suffix or models != [b'SMBT-32'] or bank_header not in base
+                or b'CPU\x005VT1310\x00' not in app or b'CPU\x005VT1310\x00' not in base
+                or sha256(memoryview(data)[offset:]).hexdigest() !=
+                '0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0'):
+            raise APIError(422, 'The SIM Bank file must match the SMBT-32 board and BASE.')
+        return name, suffix, 'SMBT-32'
     if (not models or any(not model.startswith(b'GoIP') for model in models)
             or b'CPU\0' + cpu + b'\0' not in app or (not gst and suffix)
             or (suffix == '.fv') != (fv in app) or (suffix == '.fv') != (fv in base)
@@ -68,7 +77,7 @@ def inspect(filename, data):
 
 def inventory(db, settings):
     rows = db.execute(
-        'SELECT name,suffix,models,digest,octet_length(package) AS size,uploaded_at,requested_at,'
+        'SELECT name,suffix,models,digest,changelog,octet_length(package) AS size,uploaded_at,requested_at,'
         'CASE WHEN expires_at > now() THEN ticket END AS active,expires_at '
         'FROM gateway_firmware ORDER BY name DESC,suffix'
     ).fetchall()
@@ -79,11 +88,14 @@ def inventory(db, settings):
             ticket = row['active']
             path = f":{PORT}/fw/{ticket}/g.pkg"
             groups[name] = {
-                'name': name, 'files': [],
+                'name': name, 'files': [], 'changelog': row['changelog'],
                 'expires_at': row['expires_at'].isoformat() if ticket else None,
                 'direct_url': f'http://{settings.server_ipv4}{path}' if ticket and settings.server_ipv4 else None,
                 'pptp_url': f'http://10.243.84.1{path}' if ticket else None,
             }
+        if groups[name]['changelog'] != row['changelog']:
+            # A manual variant can be part of a bundled release.
+            groups[name]['changelog'] = None
         groups[name]['files'].append({
             'suffix': row['suffix'], 'models': row['models'], 'sha256': row['digest'], 'size': row['size'],
             'uploaded_at': row['uploaded_at'].isoformat(),
@@ -168,7 +180,8 @@ def download(db, ticket, suffix, source):
         'UPDATE gateway_firmware SET requested_at=clock_timestamp() '
         "WHERE ticket=? AND suffix=? AND expires_at>clock_timestamp() AND ("
         "NOT (?::inet <<= inet '10.243.84.0/24') OR EXISTS (SELECT 1 FROM pptp_tunnel_sources t "
-        "JOIN devices d ON d.id=t.device_id WHERE t.address=?::inet AND d.kind='gateway' AND d.enabled=1)) "
+        "JOIN devices d ON d.id=t.device_id WHERE t.address=?::inet AND d.enabled=1 "
+        "AND d.kind=CASE WHEN starts_with(gateway_firmware.name,'SMBT32-') THEN 'simbank' ELSE 'gateway' END)) "
         'RETURNING package,digest', (ticket, suffix, source, source)
     ).fetchone()
     if row and sha256(row['package']).hexdigest() == row['digest']:

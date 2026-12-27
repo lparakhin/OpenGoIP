@@ -25,10 +25,7 @@ POLL_SECONDS = 120
 TOLERANCE = timedelta(seconds=6)
 # The standard GHSFVT status page includes frame.html, which runs getuptime.
 UPTIME = re.compile(rb'\bvar\s+uptime_s\s*=\s*(["\'])([0-9]{1,10})(?:\.[0-9]{1,6})?\1\s*;')
-GSM_PROFILE = (
-    "d.capacity=1 AND d.firmware IN "
-    "('GHSFVT-1.1-68-2','GHSFVT-1.1-68-9','GHSFVT-1.1-68-10','GHSFVT-1.1-68-11') "
-)
+GSM_PROFILE = f"d.capacity=1 AND d.firmware IN {device_identity.GHS_FIRMWARE} "
 # A read of the gateway status requires no modem profile. Retain the identity
 # and profile checks and keep the GoIP-1 GSM supplement separate.
 SUPPORTED = (

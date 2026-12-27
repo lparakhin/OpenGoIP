@@ -173,7 +173,7 @@ class NativeRadio:
             request = {'target': 'pdp', 'action': 'read'}
             pdp = packet_data.Exchange(request, automatic=True, roaming=roaming, recovery_apn=recovery_apn,
                                        resume_attached=resume_attached,
-                                       m26=profile == sms_profiles.GHSFVT_M26_BENCH,
+                                       m26=profile in sms_profiles.M26_IDS,
                                        detached=report['line_packet_attached'] is False)
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
                       request, pdp.commands, now + SESSION_SECONDS, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
@@ -199,7 +199,7 @@ class NativeRadio:
         probe = record['kind'] == 'toolkit.probe'
         menu = record['kind'] == 'toolkit.session'
         if (probe and (record['profile_id'] not in sms_profiles.G610_IDS or request.get('action') != 'probe')
-                or menu and (record['profile_id'] != sms_profiles.GHSFVT_M26_BENCH or request.get('action') != 'read')):
+                or menu and (record['profile_id'] not in sms_profiles.M26_IDS or request.get('action') != 'read')):
             issue = 'The SIM Toolkit request does not match the device profile.'
         elif (menu or probe) and not native_toolkit.current(db, admission.line_id, request):
             issue = 'The physical SIM session changed or the modem is handling a SIM request.'
@@ -224,7 +224,7 @@ class NativeRadio:
             if request['action'] == 'apply':
                 previous = db.execute('SELECT observation FROM line_radio_results WHERE job_id=?',
                                       (request['snapshot'],)).fetchone()['observation']
-            pdp = packet_data.Exchange(request, previous, m26=record['profile_id'] == sms_profiles.GHSFVT_M26_BENCH)
+            pdp = packet_data.Exchange(request, previous, m26=record['profile_id'] in sms_profiles.M26_IDS)
             commands = pdp.commands
         else:
             commands = radio_wire.commands(request, queccell=record['profile_id'] in sms_profiles.QUECCELL)

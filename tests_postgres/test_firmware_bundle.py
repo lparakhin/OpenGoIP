@@ -13,6 +13,7 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
         root = Path(self.enterContext(TemporaryDirectory()))
         folder = root / 'build'
         folder.mkdir()
+        (folder / 'CHANGELOG.md').write_text('Test release')
         entries = []
         for suffix in suffixes:
             data = test_firmware.package(suffix)
@@ -24,16 +25,23 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
     def test_native_install_and_repeat_with_live_links(self):
         checkout = Path(__file__).resolve().parents[1]
         stage = Path(self.enterContext(TemporaryDirectory()))
+        for folder in (checkout / 'FW').glob('*/SHA256SUMS'):
+            self.assertTrue(folder.with_name('CHANGELOG.md').read_text().strip(), folder.parent.name)
         releases = firmware_bundle.read_packages(checkout / 'FW', stage=stage)
         self.assertIn('GST1610-1.01-70-19-OGIP002.pkg', releases)
-        files = len(releases) * 3
+        self.assertIn('SMBT32-1.01-4-10-OGIP002.pkg', releases)
+        for version in (2, 9, 10, 11):
+            self.assertIn(f'GHSFVT-1.1-68-{version}-OGIP002.pkg', releases)
+        files = sum(map(len, releases.values()))
         with Connection(self.settings) as db:
             self.assertEqual(firmware_bundle.import_packages(db, stage), (files, []))
             self.assertEqual({group['name'] for group in self.releases()}, set(releases))
             for group in self.releases():
+                self.assertTrue(group['changelog'])
                 self.assertIsNone(group['direct_url'])
                 self.assertIsNone(group['pptp_url'])
-                self.assertEqual({f['suffix'] for f in group['files']}, {'', '.cm', '.fv'})
+                self.assertEqual({f['suffix'] for f in group['files']},
+                                 {'', '.cm', '.fv'} if group['name'].startswith('GST1610-') else {''})
             self.assertEqual(self.change('publish').status_code, 200)
             before = self.releases()
             active, = [group for group in before if group['direct_url']]
@@ -69,6 +77,27 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
             self.assertEqual(self.releases(), [])
             self.assertEqual(firmware_bundle.import_packages(db, root), (3, []))
             self.assertIsNone(self.releases()[0]['direct_url'])
+
+    def test_notes_require_a_match_and_can_change_without_republishing(self):
+        root = self.bundle(suffixes=('',))
+        notes = root / 'build' / 'CHANGELOG.md'
+        self.assertEqual(self.upload().status_code, 200)
+        self.assertEqual(self.change('publish').status_code, 200)
+        before, = self.releases()
+        self.assertIsNone(before['changelog'])
+        with Connection(self.settings) as db:
+            for text in ['Test release', 'Corrected notes']:
+                notes.write_text(text)
+                self.assertEqual(firmware_bundle.import_packages(db, root), (0, []))
+                self.assertEqual(self.releases(), [dict(before, changelog=text)])
+            notes.unlink()
+            with self.assertRaisesRegex(ValueError, 'change log'):
+                firmware_bundle.import_packages(db, root)
+            notes.symlink_to(root / 'build' / 'SHA256SUMS')
+            with self.assertRaisesRegex(ValueError, 'change log'):
+                firmware_bundle.import_packages(db, root)
+        self.assertEqual(self.upload('.cm').status_code, 200)
+        self.assertIsNone(self.releases()[0]['changelog'])
 
     def test_bad_bundle_never_partially_loads(self):
         root = self.bundle()

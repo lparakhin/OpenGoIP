@@ -750,7 +750,7 @@ class NativeRelay:
             route = Route(pair['id'], pair['generation'], line, bank, ghsfvt_long=ghsfvt_long)
             if bank is not None and pair['data_format'] == 'long':
                 route.gst_long = pair['capacity'] in GATEWAY_PORTS and pair['firmware'] in GST_FIRMWARE
-                if route.gst_long or (pair['capacity'] == 1 and pair['firmware'] == 'GHSFVT-1.1-68-9'):
+                if route.gst_long or (pair['capacity'] == 1 and pair['firmware'] in ('GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-9-OGIP002')):
                     route.trace = card_diagnostics.Trace(headers_only=True)
             if not self.valid_pair(pair, route):
                 continue

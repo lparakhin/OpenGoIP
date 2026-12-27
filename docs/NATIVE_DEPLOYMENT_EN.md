@@ -90,12 +90,14 @@ When a source fills its pending quota, the listener closes its oldest pending co
 ## Serve gateway firmware
 
 Use **Platform → Firmware** with an HTTPS administrator session on the native VPS.
-The portal stores each file in PostgreSQL. The gateway downloads it from the device HTTP listener.
+The portal stores each file in PostgreSQL. The gateway or SIM Bank downloads it from the device HTTP listener.
 OpenGoIP does not send an update command or change the device configuration.
 
 For an existing sparse Git checkout, the installer adds `FW` to the checkout.
 On each native installation or upgrade, the installer adds missing packages from [FW](../FW/README.md).
-It checks the SHA-256 lists, DBL headers and DSP suffixes before it stops the services.
+It checks the change logs, SHA-256 lists, DBL headers and DSP suffixes before it stops the services.
+Open **Changelog** on a bundled release to see its changes. The installer updates the notes on matching files.
+A manual variant without matching release notes hides the change log for the group.
 After database migration, it imports the verified files in one transaction.
 The installer reports the number of new files. An unchanged installation reports zero.
 For an included release, check the board and recovery procedure in step 1. Then go to step 3.
@@ -115,20 +117,21 @@ If you delete an included release, the next native upgrade imports it again with
    Keep the supplier's suffixes. Some standard and CM images have identical model lists.
 4. Select **Create links**. The two URLs use one private download token for 30 minutes.
    Copy **Direct** for an admitted source that can reach the VPS IPv4 address on TCP 3977.
-   Copy **PPTP** for an enabled gateway with an assigned tunnel address and an active Device VPN.
+   Copy **PPTP** for an enabled device with an assigned tunnel address and an active Device VPN.
+   The server checks the tunnel device type. Only a SIM Bank tunnel can request an SMBT32 image through the VPN.
    The VPN uses the existing mapping from 10.243.84.1 on TCP 3977. The source must pass
    [device network admission](#device-source-networks) in both cases. Keep the token private.
-5. Paste the complete URL ending in `.pkg` into **Upgrade Site** on the gateway.
+5. Paste the complete URL ending in `.pkg` into **Upgrade Site** on the device.
    Use only a trusted network. The device uses HTTP. A person with the link on an admitted network
    can read all variants of that release. HTTP does not protect the transfer against changes.
-   A device update can interrupt all lines before it downloads the package.
+   A device update can interrupt all lines or bank slots before it downloads the package.
 6. After the transfer, select **Refresh** to see **Last request** in UTC. This time records a file request.
    Check the installed version and operation on the gateway separately. Some updaters skip an equal version.
    Select **Revoke links** to stop new downloads. Revocation cannot stop a transfer already in progress.
 
 | Gateway update behavior | Request path after the token |
 |---|---|
-| GST standard or GHSFVT single file | `g.pkg` |
+| GST standard, GHSFVT or SMBT32 single file | `g.pkg` |
 | GST CM5001 | `g.pkg.cm` |
 | GST FVDSP | `g.pkg.fv` |
 
@@ -141,37 +144,42 @@ Allow disk space for the files in the database, transaction log and backups.
 
 ### Verify the gateway after an OGIP update
 
-The native installer imports the [GST1610 laboratory packages](../FW/README.md) into the firmware library.
+The native installer imports the [GoIP and SIM Bank laboratory packages](../FW/README.md) into the firmware library.
 An OpenGoIP upgrade does not start a firmware update.
 
-1. On the gateway **Status** page, check the serial number, model and firmware.
-   For OGIP002 the full version is `GST1610-1.01-70-19-OGIP002`.
-2. In **GoIP gateways**, select **Read device details** for that gateway and sign in.
+1. On the device **Status** page, check the serial number, model and firmware.
+   Check the exact version, including the OGIP002 suffix. A GoIP-1 or bank must match its original
+   [5VT1310 build](../FW/OGIP002-5VT1310/TESTS.md). A GST gateway reports `GST1610-1.01-70-19-OGIP002`.
+2. In **GoIP gateways** or **SIM Bank**, select **Read device details** for that device and sign in.
    If a serial number or model differs, stop and check the equipment.
 3. If the inventory still shows the previous firmware, open **Hardware profile**.
    Enter the exact new firmware. Keep **Automatic** for a gateway that used the automatic profile.
    Do not reuse a tested profile for another version. Select **Save profile**.
-4. Read the device details again. Check the physical line count and modem types.
+4. Read the device details again. Check the physical line count and modem types or the bank slots.
    Check the Remote SIM path and cellular registration separately.
 5. If SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
    Save any system log that you need before you delete the old log and start a new collection.
 
 ### Monitor gateway resources
 
-This check requires an OGIP002 GST1610 with 4, 8, 16 or 32 ports. See the [laboratory results](../FW/OGIP002/TESTS.md).
-Updating the VPS alone does not add the command to an older gateway.
+This check requires a supported OGIP002 firmware image. See the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
+for GoIP-1 68-2, 68-9, 68-10, 68-11 and SMBT32 4-10, or the [GST results](../FW/OGIP002/TESTS.md)
+for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to older devices.
 
-1. Verify the gateway hardware profile. Use the fixed RADMIN source address or the assigned PPTP tunnel.
-   Under **Device setup → Web login**, save the gateway login for `admin`. Do not expose a Telnet port to the Internet.
-2. As an HTTPS administrator, open **GoIP gateways** and select the gateway. Under **Gateway resources**,
-   select **Monitor CPU and memory** and confirm. A status read alone does not start a check.
+1. Verify the device identity. Use the fixed RADMIN source address or the assigned PPTP tunnel.
+   On a gateway, save the web login for `admin` under **Device setup → Web login**.
+   On a bank, save the web administrator login under **SIMTEST** and wait for a successful status check.
+   Leave **Auto-enable SIMTEST** off if you only need monitoring. Do not expose Telnet to the Internet.
+2. As an HTTPS administrator, open the device card in **GoIP gateways** or **SIM Bank**.
+   Under **Gateway resources** or **SIM Bank resources**, select **Monitor CPU and memory** and confirm.
+   A status read alone does not start a check.
 3. Check **Last reading · UTC**. The first reading needs a free RADMIN Telnet channel. Further checks start
    five minutes after the last complete reading. Log collection and **Check PPTP** have priority.
    A reading older than six minutes is stale. A dash means no reading.
 4. **CPU load** is the percentage of CPU time in use over two seconds. It excludes idle time and I/O wait.
    **Free memory / total** shows MemFree and MemTotal in MiB. MemFree excludes reclaimable cache.
    A single low reading does not establish a memory leak.
-5. If the gateway rejects the login or the check fails, check the device profile and login before you restart monitoring.
+5. If the device rejects the login or the check fails, check the device profile and login before you restart monitoring.
    **Stop resource monitoring** removes the authorization and the last reading. It keeps logs and the saved web login.
    A new web login also stops resource monitoring.
 
@@ -401,10 +409,10 @@ Check the exact firmware and the physical line count before you start. The follo
 
 | Firmware | Lines or slots | SIMTEST | GSM console |
 | --- | --- | --- | --- |
-| GHSFVT-1.1-68-2, -9, -10, -11 | 1 | Yes | Yes |
+| GHSFVT-1.1-68-2, -9, -10, -11 and their OGIP002 builds | 1 | Yes | Yes |
 | GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001, -19-OGIP002 | 1, 4, 8, 16, 32 | Yes | Yes |
 | GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
-| SMBT32-1.01-4-10 | 1 to 32 slots | Yes | No |
+| SMBT32-1.01-4-10 and -OGIP002 | 1 to 32 slots | Yes | No |
 
 Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
 
