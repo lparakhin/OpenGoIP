@@ -1,5 +1,15 @@
 # Development progress
 
+## Physical slots, SIMTEST and GST radio reports
+
+INV-03, REM-01, SEC-03, UI-02, LANG-01, FW-05, ATREF-004 and ATREF-005.
+The [bank card](NATIVE_DEPLOYMENT_EN.md#compare-sim-bank-readings-with-gateway-events) follows the SMB32 case markings.
+The [route list](NOC_SUMMARY_EN.md) uses physical slot numbers for GoIP and VoWiFi and identifies SoftSIM separately.
+An administrator can view the current bank web login in Device setup. The SIMTEST worker checks completed STATUS polls separately from other traffic.
+The [GST checks](stage_reports/15_RESULT_EN.md#physical-slots-simtest-and-gst-radio-reports) cover the GSM cell format and operator scans on 4, 8, 16 and 32 ports.
+`python3 tools/check_dev.py` passed 461 application tests and 60 protocol tests. All 226 PostgreSQL tests in the two [targeted suites](stage_reports/15_RESULT_EN.md#physical-slots-simtest-and-gst-radio-reports) and `npm run test:browser` passed with synthetic responses.
+Live SIMTEST activation and the original M26 search response still require hardware verification.
+
 ## SIM Bank card and SIMTEST
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. Schema 115 keeps the bank login and separates slot monitoring from SIMTEST activation.

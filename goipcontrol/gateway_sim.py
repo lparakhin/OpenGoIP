@@ -6,7 +6,7 @@ from .native_sim_relay import INTERRUPTED_EXCHANGE, observe_gateway
 from .native_simbank import slot_connection_status, slot_report_source
 from .device_identity import save_imei
 from .settings import REGISTRATION_GAP_SECONDS
-from . import jobs, line_restart, pdp_defaults, physical_sim, sms_profiles
+from . import gst_modems, jobs, line_restart, pdp_defaults, physical_sim, sms_profiles
 
 
 LIVE_REPORT = (
@@ -123,8 +123,12 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
 def binding_reports(db, line_ids, *, include_local_card=False, location=False):
     if not line_ids:
         return {}
+    # Use the detected module on this port only. Do not assign a gateway-wide
+    # command profile to interpret a passive GST location report.
+    modem = gst_modems.MODEL if location else 'NULL::text'
     records = db.execute(
-        'SELECT l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
+        f"SELECT CASE WHEN d.profile_id IS NULL AND g.cell_info IS NOT NULL THEN {modem} END AS gst_modem,"
+        'l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,g.location_since,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
         'sess.network_valid_until>clock_timestamp() AS network_fresh,'
@@ -135,7 +139,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_EXCHANGE}),FALSE) AS relay_can_resume,"
         'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.msisdn,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
-        's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,s.iccid,s.imsi,'
+        's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,physical.ordinal AS slot_ordinal,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'
         "(f.evidence_kind IS DISTINCT FROM 'synthetic') AS softsim_admitted,"
         f"EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id AND {sms_profiles.ADMITTED} "
@@ -272,6 +276,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
             'gateway_sim_wire_id': report['gateway_sim_wire_id'],
             'gateway_sim_state': gateway_sim_state(report),
             'bank_sim_wire_id': report['bank_sim_wire_id'], 'bank_slot_id': report['slot_id'],
+            'bank_slot_ordinal': report['slot_ordinal'],
             'gateway_sim_seen_at': report['gateway_sim_seen_at'].isoformat() if report['gateway_sim_seen_at'] else None,
             'bank_sim_seen_at': report['bank_sim_seen_at'].isoformat() if report['bank_sim_seen_at'] else None,
             'bank_sim_status': report['bank_sim_status'], 'bank_card_source': report['bank_card_source'],
@@ -305,6 +310,8 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
                 'registration': report['registration'], 'rssi': report['rssi'],
                 'observed_at': report['observed_at'].isoformat(),
             }
+        if location and show_line_radio:
+            values[report['line_id']]['line_gst_modem'] = report['gst_modem']
         if location and show_line_radio and report['location_since']:
             values[report['line_id']]['line_location_since'] = report['location_since'].isoformat()
     return values

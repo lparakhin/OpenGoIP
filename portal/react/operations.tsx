@@ -1,10 +1,10 @@
-import {useState} from 'react';
 import type {ReactNode} from 'react';
 import type {Inspect, Line, Service, Snapshot, VirtualLine} from './types';
 import {label,providerNames,registrationLabel,registrationStatus,time} from './types';
 
 const symbols={
   bank:'M3 3h18v8H3zM3 13h18v8H3zM6 7h1m3 0h1m-5 10h1m3 0h1',
+  chip:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
   sim:'M6 2h8l5 5v15H5V2zM8 11h8v7H8zM12 11v7m-4-3h8',
   radio:'M8 21l4-13 4 13M9 17h6M8 5a5 5 0 0 0 0 7m8-7a5 5 0 0 1 0 7M5 2a9 9 0 0 0 0 13M19 2a9 9 0 0 1 0 13M11.5 8h1',
   globe:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
@@ -32,7 +32,9 @@ function nodeTone(state:string) {
 
 function Node({icon,name,detail,tone,markers}:{icon:keyof typeof symbols;name:string;detail:ReactNode;tone:string;markers?:ReactNode}) {
   return <span className={'flow-node '+tone}>
-    <i><Icon name={icon}/>{markers}</i><strong title={name}>{name}</strong><span>{detail}</span>
+    <i><Icon name={icon}/></i>
+    <span className="flow-copy"><strong title={name}>{name}</strong><span>{detail}</span></span>
+    {markers}
   </span>;
 }
 
@@ -68,41 +70,50 @@ function expires(until:string,now:number) {
   return Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
 }
 
+type Route = Line|VirtualLine;
+const routeNames=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+const sourceOrder=['dbl_sim_bank','software_sim','pcsc_reader','gateway_local'];
+
+function compareRoutes(a:Route,b:Route) {
+  const rank=(r:Route)=>r.source&&sourceOrder.includes(r.source)?sourceOrder.indexOf(r.source):sourceOrder.length;
+  const destination=(r:Route)=>'gateway' in r?r.gateway:r.name;
+  return rank(a)-rank(b)||routeNames.compare(a.source_label||'',b.source_label||'')||
+    routeNames.compare(a.source_id||'',b.source_id||'')||
+    (a.bank_slot??Number.MAX_SAFE_INTEGER)-(b.bank_slot??Number.MAX_SAFE_INTEGER)||routeNames.compare(destination(a),destination(b))||
+    ('ordinal' in a?a.ordinal:0)-('ordinal' in b?b.ordinal:0)||routeNames.compare(a.id||'',b.id||'');
+}
+
 export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;now:number;inspect:Inspect;wallboard:boolean;signal:(line:Line)=>ReactNode}) {
-  const [offset,setOffset]=useState(0);
-  const attention=new Set(data.incidents.filter(item=>!item.suppressed).map(item=>item.line_id));
   const virtual=data.vowifi_lines||[];
-  const physical=[...data.lines].sort((a,b)=>Number(attention.has(b.id))-Number(attention.has(a.id)));
-  const paths:(VirtualLine|Line)[]=[...physical.slice(0,2),...virtual.slice(0,1),...physical.slice(2),...virtual.slice(1)];
-  if(!paths.length)return <p className="noc-empty">No lines match this scope.</p>;
-  const start=offset<paths.length?offset:0;
-  const routes=paths.slice(start,start+3);
-  const shared=routes.length===3&&routes[0].source_id&&routes.every(r=>r.source_id===routes[0].source_id);
+  const routes=[...data.lines,...virtual].sort(compareRoutes);
+  if(!routes.length)return <p className="noc-empty">No lines match this scope.</p>;
+  const attention=new Set(data.incidents.filter(item=>!item.suppressed).map(item=>item.line_id));
   return <div className="flow-map">
-    <ul className={'noc-route-list flow-list'+(shared?' common-source':'')}>
-      {routes.map((line,index)=>{
+    <ul className="noc-route-list flow-list" aria-label="Routes by SIM source and physical slot" tabIndex={0}>
+      {routes.map(line=>{
         const ims='assigned' in line;
         const assigned=ims?line.assigned:line.desired==='bound';
         const state=ims?line.state:registrationStatus(line);
         const end=nodeTone(state);
         const binding=ims?(assigned?'assigned':'unassigned'):line.binding;
-        const source=ims?(assigned?'assigned':'quiet'):nodeTone(binding);
         const dataset=ims?'vowifi':'lines';
-        const slot=line.bank_slot?'Slot '+line.bank_slot:assigned?'Assigned SIM':'SIM';
-        const card=line.home_operator&&assigned&&!wallboard?line.home_operator:slot;
-        const seen=!ims&&line.slot_last_seen;
+        const bank=line.source==='dbl_sim_bank';
+        const software=line.source==='software_sim';
+        const origin=(line.source&&providerNames[line.source])||(assigned?'Unknown source':'Unassigned');
+        const slot=bank&&line.bank_slot?'Slot '+line.bank_slot:'';
+        const carrier=assigned&&!wallboard?line.home_operator:null;
+        const card=slot||(!ims&&!wallboard&&line.sim_label)||carrier||(assigned?'Assigned SIM':'No SIM');
         const status=label(binding);
-        return <li key={dataset+(ims?line.id||line.name:line.id)}>
-          {shared&&index!==1&&<svg className={'branch '+source} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <path vectorEffect="non-scaling-stroke" d="M0 100 C58 100 42 0 100 0"/>
-            <path className="branch-flow" pathLength="100" vectorEffect="non-scaling-stroke" d="M0 100 C58 100 42 0 100 0"/>
-          </svg>}
+        const seen=!ims&&line.slot_last_seen;
+        const note=[carrier!==card&&carrier,status].filter(Boolean).join(' · ');
+        return <li key={dataset+(ims?line.id||line.name:line.id)} className={!ims&&attention.has(line.id)?'attention':''}>
           <button type="button" className="flow-path" disabled={wallboard} onClick={()=>inspect(dataset,line.id,ims?'VoWiFi line':'GoIP line')}>
-            <Node icon="bank" name={wallboard&&ims?'SIM source':sourceName(line)} detail={line.source?providerNames[line.source]:'—'} tone="quiet"/>
-            <Node icon="sim" name={card} detail={<span title={seen?status+' · Last slot report '+seen:status}>
-              {card!==slot?slot+' · ':''}{status}</span>} tone={source}/>
+            <Node icon={bank?'bank':software?'chip':'sim'} name={origin} tone={bank?'bank':software?'software':'quiet'}
+              detail={<span title={line.source_label||undefined}>{line.source_label||'—'}</span>}/>
+            <Node icon="sim" name={card} detail={<span title={seen?note+' · Last slot report '+seen:note}>{note}</span>}
+              tone={ims?(assigned?'assigned':'quiet'):nodeTone(binding)}/>
             <Node icon={ims?'wifi':'radio'} name={ims?line.name:line.gateway} markers={!ims&&<PacketBadges line={line}/>}
-              detail={ims?'Virtual line':<>{line.channel?'Channel '+line.channel:'Line '+line.ordinal}
+              detail={ims?'Virtual line':<>Line {line.ordinal}{line.channel?' · Channel '+line.channel:''}
                 {!wallboard&&line.observed_at&&<span className="flow-age" title="Time since registration report"> · {elapsed(line.observed_at,now)}</span>}</>} tone={end}/>
             <Node icon={ims?'ims':'globe'} name={ims?'IMS':line.serving_operator||line.serving_plmn||'Unknown PLMN'}
               markers={!ims&&<RoamingBadge line={line} now={now}/>}
@@ -115,10 +126,9 @@ export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;no
       })}
     </ul>
     {!wallboard&&<div className="noc-panel-actions">
-      <button onClick={()=>inspect('lines',undefined,'GoIP lines')}>GoIP lines · {physical.length}</button>
+      <button onClick={()=>inspect('lines',undefined,'GoIP lines')}>GoIP lines · {data.lines.length}</button>
       {data.vowifi_lines&&<button onClick={()=>inspect('vowifi',undefined,'VoWiFi lines')}>VoWiFi lines · {virtual.length}</button>}
-      {paths.length>3&&<button type="button" onClick={()=>setOffset(start+3<paths.length?start+3:0)}>
-        {start+1}–{start+routes.length} of {paths.length} · {start+3<paths.length?'Next':'First'} routes</button>}
+      {routes.length>8&&<span>{routes.length} routes · Scroll for more</span>}
     </div>}
   </div>;
 }
@@ -133,7 +143,7 @@ export function VirtualLines({lines,inspect,wallboard,zone}:{lines:VirtualLine[]
         <Icon name="wifi"/>
         <span><strong>{line.name}</strong>{!wallboard&&<>
           <small className="ims-operator">{[line.home_operator,line.bank_slot?'Slot '+line.bank_slot:null].filter(Boolean).join(' · ')}</small>
-          <small>{sourceName(line)}</small></>}</span>
+          <small>{[line.source&&providerNames[line.source],line.source_label].filter(Boolean).join(' · ')||sourceName(line)}</small></>}</span>
         <span><b className={nodeTone(line.state)}>{label(line.state)}</b>
           {line.expires_at?<small>SIP until {time(line.expires_at,zone,true)}</small>:
             line.updated_at&&<small>Updated {time(line.updated_at,zone,true)}</small>}</span>

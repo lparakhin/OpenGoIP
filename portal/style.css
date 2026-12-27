@@ -608,7 +608,7 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .bank-summary strong{font-size:15px}
 .bank-counts{margin:12px 0}
 .bank-counts strong{font-size:21px;line-height:1.1}
-.bank-slots{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px}
+.bank-slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
 #modal .bank-card .bank-slots>:is(button,span){display:grid;place-items:center;min-width:0;min-height:32px;padding:3px 0;
   background:var(--slot-fill);color:var(--slot-text);border:1px solid var(--slot-edge);border-radius:5px;font-weight:600;font-size:13px;line-height:1.2}
 #modal .bank-card .bank-slots button:is(:hover,:focus-visible){outline:2px solid var(--teal);outline-offset:1px}
@@ -621,10 +621,11 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .bank-legend span{display:inline-flex;align-items:center;gap:6px}
 .bank-legend span::before{content:'';width:11px;height:11px;border:1px solid var(--slot-edge);background:var(--slot-fill);border-radius:3px}
 .bank-monitoring{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
-.bank-monitoring>:only-child{grid-column:1/-1}
+.bank-monitoring:not(:has([data-resources]:not([hidden]))) {grid-template-columns:1fr}
+.bank-monitoring:not(:has([data-resources]:not([hidden]))) .uptime-values{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
 .bank-monitoring .uptime-values{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .bank-monitoring .uptime-values strong{font-size:14px;overflow-wrap:anywhere}
-.bank-monitoring .resource-unsupported .uptime-values{display:none}
+.bank-card [data-resources][hidden],.bank-card [data-bank-log][hidden]{display:none}
 .bank-card .modal-actions{margin-top:12px;gap:8px;justify-content:flex-start}
 .bank-card [data-bank-auto]{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .bank-card [data-bank-auto] label,.bank-card .field-hint:last-child{margin-bottom:0}
@@ -639,7 +640,6 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .bank-card .bank-comparison .table-wrap{overflow:auto}
 @media(max-width:800px){
   .bank-summary,.bank-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .bank-slots{grid-template-columns:repeat(8,minmax(0,1fr))}
   .bank-monitoring{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:520px){

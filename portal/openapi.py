@@ -1447,7 +1447,10 @@ revocation_transport = {
 }
 reveal_route = '/api/v1/devices/{id}/registration/reveal'
 operation('post', reveal_route, 'Show one saved device credential',
-          request({**revocation_transport, 'field': {'type': 'string', 'enum': ['password', 'encryption_key']}},
+          request({**revocation_transport,
+                   'protocol': {'type': 'string', 'enum': ['sms', 'radmin', 'sim', 'web'],
+                                'description': 'Use web with line 0 and field password for a SIM Bank web login.'},
+                   'field': {'type': 'string', 'enum': ['password', 'encryption_key']}},
                   ('protocol', 'line', 'field')),
           description='Administrator access over HTTPS. The response must not be cached. Access is audited.')
 reveal_operation = paths[reveal_route]['post']
@@ -1692,6 +1695,7 @@ operation('get', setup_route, 'Read device setup', description='Administrator ac
 paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {
     'type': 'object', 'properties': {**registration_metadata['properties'],
         'capacity': {'type': 'integer'}, 'serial': string(), 'server_address': {'type': ['string', 'null'], 'format': 'ipv4'},
+        'web_username': {'type': 'string', 'description': 'Saved SIM Bank web username for administrator setup.'},
         'web_login_saved': {'type': 'boolean', 'description': 'The current RADMIN registration has a saved gateway or SIM Bank web login.'},
         'setup': {'type': ['object', 'null'], 'properties': {
             **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim')},

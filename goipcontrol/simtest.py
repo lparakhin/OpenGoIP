@@ -5,6 +5,7 @@ import os
 import re
 from html.parser import HTMLParser
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from portal.resources import APIError, audit
@@ -35,6 +36,29 @@ def reports(db, device_ids):
 
 def aad(device):
     return json.dumps(['simtest', device['generation'], device['serial'], device['firmware']]).encode()
+
+
+def bank_login(db, settings, ident):
+    """Only for admin setup and audited reveal. Never include a password in the setup response."""
+    entry = db.execute("""
+        SELECT s.generation,s.serial,s.firmware,s.nonce,s.ciphertext,
+               s.serial=d.serial AND s.firmware=d.firmware AS current_device
+        FROM gateway_credentials c JOIN devices d ON d.id=c.device_id
+        JOIN device_simtest s USING(generation)
+        WHERE d.id=? AND d.kind='simbank' AND c.protocol='radmin' AND s.ciphertext IS NOT NULL
+    """, (ident,)).fetchone()
+    if not entry:
+        return None
+    if entry['current_device'] and settings.gateway_wrapping_key is not None:
+        try:
+            login = AESGCM(registration.wrapping_key(settings)).decrypt(
+                entry['nonce'], entry['ciphertext'], aad(entry))
+            username, password = login.split(b':', 1)
+            return username.decode('ascii'), password
+        except (InvalidTag, ValueError):
+            pass
+    # Keep setup and removal available after a key or firmware change.
+    return None, None
 
 
 def configure(db, settings, user, ident, body, idem):

@@ -428,6 +428,62 @@ class SimtestTests(PostgresCase):
         self.config(self.bank, {'enabled':False})
         self.assertFalse(self.portal.get(path+'/setup').json()['web_login_saved'])
 
+    def test_bank_web_login_only_reveals_one_secret_to_a_live_admin(self):
+        path = f'/api/v1/devices/{self.bank[0]}'
+        reveal = path+'/registration/reveal'
+        target = dict(protocol='web', line=0, field='password')
+        self.config(self.bank, dict(self.login_data, username='operator', password='fixture:only'))
+        setup = self.portal.get(path+'/setup')
+        self.assertEqual(setup.json()['web_username'], 'operator')
+        self.assertNotIn('fixture:only', setup.text)
+        self.assertNotIn('web_username', self.portal.get(path).json())
+        self.assertEqual(self.portal.post(reveal, json=target).status_code, 403)
+        self.seed_user('viewer', 'viewer')
+        with self.client() as viewer:
+            headers = self.login(viewer, 'viewer')
+            self.assertEqual(viewer.get(path+'/setup').status_code, 403)
+            self.assertEqual(viewer.post(reveal, headers=headers, json=target).status_code, 403)
+        for bad in (dict(target, line=1), dict(target, line=False), dict(target, field='encryption_key')):
+            self.assertEqual(self.portal.post(reveal, headers=self.csrf, json=bad).status_code, 422)
+        result = self.portal.post(reveal, headers=self.csrf, json=target)
+        self.assertEqual(result.json(), {'value':'fixture:only'})
+        self.assertIn('no-store', result.headers['cache-control'])
+        with Connection(self.settings) as db:
+            rows = db.execute("SELECT * FROM audit WHERE entity_id=? AND action='device.registration.credential_revealed'",
+                              (self.bank[0],)).fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertNotIn('fixture:only', str(rows))
+            db.execute("UPDATE device_simtest SET firmware='another' WHERE generation=?", (self.bank[1],))
+            self.assertNotIn('web_username', self.portal.get(path+'/setup').json())
+            self.assertEqual(self.portal.post(reveal, headers=self.csrf, json=target).status_code, 409)
+        self.config(self.bank, {'enabled':False})
+        self.assertEqual(self.portal.post(reveal, headers=self.csrf, json=target).status_code, 404)
+
+    def test_manual_bank_request_rechecks_after_recent_card_traffic(self):
+        def read(active=False):
+            self.advance(self.bank)
+            check = worker.claim(self.settings, self.bank)
+            return check, worker.finish(self.settings, check, 'ok', active)
+        self.config(self.bank, self.login_data)
+        read()
+        self.config(self.bank, {'activate':True})
+        self.assertFalse(read()[1])
+        with patch.object(worker, 'busy', return_value={'reason':'traffic','slot':1}):
+            self.assertFalse(read()[1])
+        self.assertTrue(self.report(self.bank)['confirming_off'])
+        check, submit = read()
+        self.assertTrue(submit)
+        with patch.object(worker, 'busy', return_value={'reason':'response','slot':2}):
+            self.assertFalse(worker.reserve(self.settings, check, True))
+        self.assertTrue(self.report(self.bank)['activation_requested'])
+        check, submit = read()
+        self.assertTrue(submit)
+        self.assertTrue(worker.reserve(self.settings, check, True))
+        self.assertFalse(worker.reserve(self.settings, check, True))
+        self.assertEqual(self.report(self.bank)['outcome'], 'pending')
+        self.assertFalse(read(True)[1])
+        self.assertEqual(self.report(self.bank)['outcome'], 'confirmed')
+
     def test_bank_one_activation_requires_two_reads_and_verified_result(self):
         def read(active=False):
             self.advance(self.bank)

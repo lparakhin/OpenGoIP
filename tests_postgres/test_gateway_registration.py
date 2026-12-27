@@ -355,9 +355,27 @@ class GatewayRegistrationTests(PostgresCase):
                 post('bindings', {'sim_id': sim, 'line_id': lines[-1]['id']}, 202)
                 peer = ('127.0.0.1', 17000 + size)
                 ident = f'{name}{size:02d}'
-                packet = f'req:71;id:{ident};pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;'.encode()
+                def location():
+                    rows = admin.get('/api/v1/dashboards/summary').json()['cell_locations']['items']
+                    return next(row for row in rows if row['line_id'] == lines[-1]['id'])
+
+                packet = (f'req:71;id:{ident};pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;'
+                          'pro:LUXGSM;CELLINFO:LAC:001A,CELL ID:00AB;').encode()
                 self.assertTrue(gateway_listener.sms_registration(self.settings, key, packet, *peer))
                 worker.receive(packet, peer)
+                cell = location()
+                self.assertEqual((cell['status'], cell.get('area'), cell.get('cell'), cell.get('operator')),
+                                 ('no_plmn', 26, 171, 'LUXGSM'))
+                self.assertIsNone(cell['plmn'])
+                # A confirmed serving code on the map is separate from network selection.
+                post('dashboards/cell-operator', {'line_id': lines[-1]['id'], 'operator': 'LUXGSM', 'plmn': '00101'})
+                self.assertEqual(location()['plmn'], '00101')
+                with Connection(self.settings) as db:
+                    db.execute("UPDATE gateway_uptime SET modems_at=now()-interval '11 minutes' WHERE generation=?",
+                               (generation,))
+                self.assertEqual(location()['status'], 'unsupported')
+                with Connection(self.settings) as db:
+                    db.execute("UPDATE gateway_uptime SET modems_at=now() WHERE generation=?", (generation,))
                 post(path, {'target': 'pdp', 'action': 'read'}, 409)
                 if size == 4:
                     with Connection(self.settings) as db:
@@ -379,6 +397,27 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertTrue(stop.startswith(b'ATSTOP '))
                 worker.receive(b'STOP ' + session + b' OK', peer)
                 self.assertEqual(admin.get('/api/v1/' + path).json()['operations'][0]['status'], 'succeeded')
+                # The bridge can split a scan at an arbitrary byte and reorder the final OK.
+                post(path, {'target': 'operator', 'action': 'scan'}, 202)
+                [(start, address)] = worker.poll()
+                self.assertEqual(address, peer)
+                session = start.split()[1]
+                [at] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                self.assertEqual(at.split()[2], b'AT+COPS=?')
+                def scan_fragment(seq, data):
+                    return worker.receive(b'AT:' + session + b';count:' + str(seq).encode() + b';id:' +
+                                          ident.encode() + b';password:fixture-sms-key;receive:' + data, peer)
+
+                self.assertEqual(scan_fragment(1, b'GETCMD:AT+COPS=?\r\nOK\r\nwrite:AT+CO'), ())
+                self.assertEqual(scan_fragment(2, b'PS=?\r\n+COPS: (2, "Current", ,"001'), ())
+                self.assertEqual(scan_fragment(4, b'OK'), ())
+                [stop] = scan_fragment(3, b'01", 0), (3,,,"00102"),,(0-4),(0-2)')
+                self.assertTrue(stop.startswith(b'ATSTOP '))
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                scan = admin.get('/api/v1/' + path).json()['operations'][0]
+                self.assertEqual(scan['status'], 'succeeded')
+                self.assertEqual([(x['plmn'], x['availability']) for x in scan['observation']['operators']],
+                                 [('00101', 2), ('00102', 3)])
                 logout = packet.replace(b'req:71', b'req:72').replace(b'LOGIN', b'LOGOUT')
                 self.assertTrue(gateway_listener.sms_registration(self.settings, key, logout, *peer))
                 worker.receive(logout, peer)
@@ -3306,6 +3345,9 @@ class M26ProfileUpgradeTests(PostgresCase):
         expected['native-bank-restart'] = ['device.restart']
         for profile in ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35'):
             expected[profile] = ['radio.control']
+        # Migration 113 copies only these two verified GoIP-1 profiles.
+        for profile in (GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH):
+            expected[profile + '-ogip002'] = expected[profile].copy()
         migrate(self.settings)
         self.assertEqual(capabilities(), expected)
 

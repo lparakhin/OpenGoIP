@@ -64,6 +64,22 @@ def busy(db, ident):
                     AND h.updated_at>clock_timestamp()-interval '10 minutes') THEN 'call'
                 WHEN r.card_timing->>'waiting_for' IS NOT NULL THEN 'response'
                 WHEN r.reset_at>clock_timestamp()-interval '15 seconds' THEN 'reset'
+                -- Count a run of completed STATUS polls as idle after one quiet second.
+                -- Walk back in pairs so an earlier write, fragment or unpaired reply
+                -- keeps the five-second guard even when the last poll succeeded.
+                WHEN sl.device_id=? AND r.card_timing->>'received_at'=r.apdu_trace->-1->>'at'
+                    AND r.card_timing->>'sent_at'=r.apdu_trace->-2->>'at'
+                    AND (r.apdu_trace->-1->>'at')::timestamptz<=clock_timestamp()-interval '1 second'
+                    AND NOT EXISTS (
+                        SELECT FROM generate_series(1,jsonb_array_length(r.apdu_trace),2) AS pairs(n)
+                        WHERE (r.apdu_trace->(-n)->>'at')::timestamptz>clock_timestamp()-interval '5 seconds'
+                          AND (r.apdu_trace->(-n-1)->>'direction'='to_card'
+                            AND r.apdu_trace->(-n-1)->>'kind'='command'
+                            AND left(r.apdu_trace->(-n-1)->>'code',5) IN ('A0 F2','80 F2','00 F2')
+                            AND r.apdu_trace->(-n)->>'direction'='from_card'
+                            AND r.apdu_trace->(-n)->>'kind'='status'
+                            AND r.apdu_trace->(-n)->>'code'='90 00') IS NOT TRUE
+                    ) THEN NULL
                 WHEN (r.apdu_trace->-1->>'at')::timestamptz>clock_timestamp()-interval '5 seconds'
                     THEN 'traffic' END AS reason
             FROM lines l LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released'
@@ -71,7 +87,13 @@ def busy(db, ident):
             LEFT JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.closed_at IS NULL
             WHERE l.device_id=? OR sl.device_id=?
         ) activity WHERE reason IS NOT NULL ORDER BY slot LIMIT 1
-    """, (ident, ident, ident)).fetchone()
+    """, (ident, ident, ident, ident)).fetchone()
+
+
+def retry_card_check(row, blocked):
+    # A short manual request can otherwise miss every quiet interval between modem polls.
+    return (not row['automatic'] and row['activate_until'] is not None
+            and blocked['reason'] in ('response', 'traffic'))
 
 
 def activation_allowed(row):
@@ -138,11 +160,14 @@ def finish(settings, check, result, active=None, uptime_seconds=None):
             if (row['off_at'] and timedelta(seconds=4) <= now-row['off_at'] <= timedelta(seconds=30)
                     and (not row['attempted_at'] or now-row['attempted_at'] > timedelta(minutes=2))):
                 blocked = busy(db, check['id'])
+                off_at = None
                 if blocked:
                     result, delay = 'busy', 10 if check['kind'] == 'simbank' else 30
+                    if check['kind'] == 'simbank' and retry_card_check(row, blocked):
+                        # This GET is the first off observation of the next pair.
+                        off_at, delay = now, 5
                 else:
                     submit = True
-                off_at = None
         db.execute("""
             UPDATE device_simtest SET active=?,observed_at=?,since_at=?,off_at=?,result=?,outcome=?,
                 blocked_reason=?,blocked_slot=?,activate_until=CASE WHEN ? THEN NULL ELSE activate_until END,
@@ -171,10 +196,11 @@ def reserve(settings, check, write):
         blocked = busy(db, check['id'])
         if blocked:
             bank = check['kind'] == 'simbank'
-            db.execute("UPDATE device_simtest SET result='busy',blocked_reason=?,blocked_slot=?,"
+            retry = bank and retry_card_check(row, blocked)
+            db.execute("UPDATE device_simtest SET result='busy',blocked_reason=?,blocked_slot=?,off_at=?,"
                        "due_at=clock_timestamp()+?*interval '1 second' WHERE generation=?",
                        (blocked['reason'] if bank else None, blocked['slot'] if bank else None,
-                        10 if bank else 30, row['generation']))
+                        row['observed_at'] if retry else None, 5 if retry else 10 if bank else 30, row['generation']))
             return False
         db.execute("UPDATE device_simtest SET attempted_at=clock_timestamp(),outcome='pending',activate_until=NULL,"
                    "due_at=clock_timestamp()+interval '5 seconds' WHERE generation=?", (row['generation'],))

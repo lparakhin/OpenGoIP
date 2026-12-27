@@ -130,6 +130,7 @@ If the gateway reports **Not registered**, the portal pauses automatic reads whe
 **Network operator**
 
 - Turn off **Automatic** to search for visible operators (`AT+COPS=?`). The search can take up to three minutes. The switch works before registration, during a network search, after a denial and while registered. Select an available operator to request registration. The portal disables entries that the modem marks as forbidden.
+- OpenGoIP assembles the operator list in packet order after the command echo. If a name is missing, the list shows the available name or the numeric network code. The modem must supply a five-digit or six-digit code for each entry. A failed search does not change the network. A forbidden network stays unavailable.
 - If the mode is **Unknown** but the modem answered `AT+CREG?` in this session, the first switch action starts the same search. The portal clears the list when the SIM assignment changes.
 - Manual selection uses `AT+COPS=4,2,"PLMN"` (3GPP TS 27.007 §7.3). OpenGoIP accepts readback mode 1 or 4 with the requested numeric operator code. If the modem reports mode 0, OpenGoIP marks the manual selection as failed. Registration has a separate status. These checks use simulated G610 and M26 replies. Hardware verification is pending.
 - After the operator read, OpenGoIP restores the long name format with `AT+COPS=3,0`. If the session ends first, the next successful operator query with the same gateway credentials completes the pending format change. It does not repeat the network selection.

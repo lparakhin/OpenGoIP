@@ -161,6 +161,9 @@ An OpenGoIP upgrade does not start a firmware update.
 5. If SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
    Save any system log that you need before you delete the old log and start a new collection.
 
+On a bank, the resource panel appears when the server recognizes the supported firmware and device profile.
+Select **Monitor CPU and memory** to authorize readings. A firmware change alone does not start monitoring.
+
 ### Monitor gateway resources
 
 This check requires a supported OGIP002 image or [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md).
@@ -333,6 +336,7 @@ The status command groups lines by result and shows each available gateway chann
 | `searching` | The modem is searching for a network. |
 | `unknown` or `stale` | The server has no registration result or the last report expired. |
 | `registration_conflict` or `conflict` | Check the registration reports or the serving PLMN values for disagreement. The worker waits for consistent evidence. |
+| `unsupported` | Check the firmware, current modem detection for this port and the [GSM cell format](NETWORK_ROAMING_EN.md#collect-observations). |
 | `no_cell` | Wait for a current report with both area and cell ID. |
 | `no_plmn` | Check **Set MCC/MNC** in [Gateway sites](NOC_SUMMARY_EN.md#find-a-gateway-on-the-map). |
 | `cell` or `area` | WLOC returned a cell match or a wider area estimate. |
@@ -376,7 +380,11 @@ Only an XML result with matching SIM identity and consistent network data can su
 ### Compare SIM Bank readings with gateway events
 
 On an SMBT32-1.01-4-10, save the bank web login under **Device setup → Web login**. You can leave **Auto-enable SIMTEST** off.
-Open the bank over HTTPS as an administrator. The top section shows the RADMIN connection, the number of online Remote SIM slots and the last source IP address.
+In the HTTPS portal, an administrator can see the saved username in **Device setup → Web login**.
+Select the eye to view the password for up to 30 seconds. This action creates an audit entry without the password.
+Hide the password before you enter a replacement.
+The slot rows on an SMB32 run from 1 to 8, 9 to 16, 17 to 24 and 25 to 32. The numbers match the case markings.
+The top section shows the RADMIN connection, the number of online Remote SIM slots and the last source IP address.
 An online slot can be empty. Check the slot map for SIM presence, power and differences between XML and Remote SIM.
 A GSM indication comes from the bank. Verify cellular registration on **GoIP lines**.
 
@@ -424,8 +432,8 @@ Check the exact firmware and the physical line count before you start. The follo
 Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
 
 1. Check the device serial number and firmware. Configure its RADMIN registration and a fixed allowed source address or a matching OpenGoIP PPTP peer.
-2. As an administrator, open the HTTPS portal. Select **GoIP gateways** or **SIM Bank**. Select the device name and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
-3. Authorize collection for each device separately. The gateway card uses the fixed console user `ctlcmd` and the saved web password for `admin`. OpenGoIP does not create a service account on the device. Only the SIM Bank card shows the separate service login form.
+2. As an administrator, open the HTTPS portal. Select **GoIP gateways**. Select the device name and expand **System log · RADMIN Telnet**. **Last Telnet registration** shows the last accepted channel registration in UTC. This timestamp is available before login. It does not confirm command access.
+3. Authorize collection for each device separately. The gateway card uses the fixed console user `ctlcmd` and the saved web password for `admin`. OpenGoIP does not create a service account on the device. The bank card has no separate service login form. If a bank already has an active collector or a saved log, you can still stop collection, download the file or delete the log. Stock bank firmware does not supply the OGIP resource readings.
 4. After the first entries arrive, select **Download log** in the same section. You can download during collection. **Stopped** and **0 bytes** mean that collection is off and the archive is empty. Select **Start GSM diagnostics** to start a new session on a gateway. Check **Last attempt**, **Last read** and **Last entry** before you stop collection. Review the file before sharing it. **Stop collection** removes the service login or the GSM link and retains the log. **Delete log** also removes the log. Both actions keep the gateway monitoring login. A replacement RADMIN registration or a database restore clears the saved collection state.
 
 If **Waiting for the Telnet channel** persists, compare **Telnet source** with the assigned address in **Device VPN**. A working RADMIN web session can use a different connection. A PPTP account alone does not route Telnet through the tunnel. OpenGoIP withholds the login on an unapproved connection.
@@ -531,6 +539,8 @@ On a bank, **Check now** schedules the SIMTEST and slot checks. The minimum inte
 If **Auto-enable SIMTEST** is off and the bank has reported a fresh off state, select **Activate once** and confirm.
 The request expires after two minutes. Select **Cancel request** before submission to withdraw it.
 The panel shows the reason for a delay and the slot number when available.
+During a one-time request, the server can check again after five seconds if the card is busy or a response is pending.
+A complete series of successful STATUS polls permits activation after one quiet second. Other recent card activity still delays activation for five seconds. A pending response, reset, active call, job or reservation can delay activation longer.
 The server checks for activity again immediately before submission. Only a later device reading confirms activation.
 Removing the bank web login stops the checks and deletes stored slot diagnostics. It leaves a running test unchanged.
 

@@ -32,6 +32,11 @@ For GSM diagnostics, the administrator sends only `{"action":"start-gsm"}`. The 
 
 ### SIM Bank monitoring (schema 115)
 
+The bank setup response can show the saved web username to an administrator over HTTPS.
+The eye uses the audited `POST /api/v1/devices/{id}/registration/reveal` operation with `{"protocol":"web","line":0,"field":"password"}`.
+The server checks the current bank identity and credential generation. The response prohibits caching.
+The portal keeps the revealed value out of the replacement form data.
+
 The [SIMTEST worker](../goipcontrol/simtest_worker.py) reads the bank form over RADMIN. A valid off reading can have the result `busy` when the worker defers activation. The [slot reader](../goipcontrol/device_status.py) can use this login for the same serial number, firmware and registration. It reads all slots in one request. It can retry temporary failures after 60 seconds. A rejected login stops the automatic retries. A snapshot belongs to a single login nonce.
 
 An administrator can request one activation with `{"activate":true}` while automatic activation is off. The server requires two new off readings, a matching status page and an idle bank. The worker checks activity again before it reserves the write. It clears the two-minute request at reservation. A cancellation, login change or expiry before reservation prevents submission. The worker reads back the form after submission, including when the response is lost. A pending attempt permits no second write.

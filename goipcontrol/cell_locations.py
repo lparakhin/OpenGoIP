@@ -90,12 +90,17 @@ def evidence(context, observation, gateway):
             return dict(rat=rat, region=region, cell=cell, plmn=next(iter(codes), None),
                         operator=operator, observed_at=stamp(record), session=session,
                         cell_domain=record['domain'] if record['kind'] == 'registration' else cell_domain)
-    # G610 and M26 use the verified hexadecimal GSM formatter. Other hardware
-    # requires RAT and width from the normalized network ledger.
+    # Only use a known GSM formatter. Other hardware requires RAT and
+    # width from the normalized network ledger.
     if gateway and gateway['line_gsm_state'] == 'registered' and gateway['line_cell_info']:
-        if context['profile_id'] not in sms_profiles.GHSFVT_IDS:
+        gst = context['profile_id'] is None and gateway.get('line_gst_modem') in ('M26', 'G610', 'M35')
+        if not gst and context['profile_id'] not in sms_profiles.GHSFVT_IDS:
             return {'status': 'unsupported'}
         match = re.fullmatch(r'LAC:([0-9A-Fa-f]{1,4}), *CELL ID:([0-9A-Fa-f]{1,4})', gateway['line_cell_info'])
+        # GST also has a decimal LAC-only writer. Only accept its full
+        # paired %04X formatter on a verified 2G port. Never substitute BCCH.
+        if gst and (not match or len(match[1]) != 4 or len(match[2]) != 4):
+            return {'status': 'unsupported'}
         if match and int(match[1], 16) not in (0, 0xfffe, 0xffff) and int(match[2], 16) not in (0, 0xffff):
             return dict(rat='GSM', region=area(match[1], 16), cell=cell_identity(match[2], 'GSM', 16),
                         plmn=next(iter(codes), None), operator=operator, observed_at=gateway['line_observed_at'],

@@ -152,6 +152,20 @@ const lookupText:Record<string,string>={
   interrupted:'Cell lookup interrupted',missing:'Cell absent from WLOC',no_location:'No coordinates for this cell',unavailable:'WLOC unreachable',
   http_error:'WLOC request failed',invalid_reply:'Invalid WLOC reply'
 };
+const simPathText:Record<string,string>={
+  relay_wait_reset:'Waiting for the modem to reset the SIM (A50)',
+  relay_reset:'Waiting for a SIM Bank reset response',
+  relay_atr_received:'Waiting for card data after the reset response',
+  relay_confirming:'Card data received. Waiting for the gateway to identify the assigned SIM',
+  relay_closed:'SIM connection closed before confirmation',
+  relay_reconnecting:'Waiting for the SIM connection to reopen',
+  softsim_atr_sent:'Waiting for the gateway to read the SoftSIM',
+  bank_sim_card_identity_pending:'Waiting for the SIM Bank to identify the card',
+  bank_sim_card_identity_mismatch:'The SIM Bank reported a different card',
+  bank_sim_selected_slot_offline:'The assigned SIM Bank slot is offline',
+  bank_sim_card_unavailable:'The SIM Bank did not detect the assigned card',
+  gateway_sim_registration_missing:'The gateway has no Remote SIM connection',
+};
 type ChangeCode=(row:CellEstimate,plmn:string|null)=>Promise<void>;
 function OperatorCode({row,change}:{row:CellEstimate;change:ChangeCode}) {
   const [editing,setEditing]=useState(false);
@@ -228,7 +242,8 @@ export function SiteMap({sites,lines,gateways,wallboard,select,edit,cells,zone,c
         const operator=state.startsWith('registered')&&(line.serving_operator||line.serving_plmn);
         const source=[operator,line.observed_source?.replace(/_/g,' '),
           line.observed_at&&time(line.observed_at,zone,false,true)+' '+zone].filter(Boolean).join(' · ');
-        const reason=lookupText[row.status];
+        const reason=row.status==='awaiting_sim_report'&&line.remote_sim_path?
+          simPathText[line.remote_sim_path]||lookupText[row.status]:lookupText[row.status];
         return <li key={row.line_id} className={row.line_id===chosen?.key?'map-selected':''}>
           <div className="map-evidence">
             <button type="button" onClick={()=>inspect('lines',row.line_id,'GoIP line')}>{id}</button>

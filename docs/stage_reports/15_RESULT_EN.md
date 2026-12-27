@@ -2,6 +2,39 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Physical slots, SIMTEST and GST radio reports
+
+INV-03, REM-01, SEC-03, UI-02, LANG-01, FW-05, ATREF-004 and ATREF-005. The [SMB32 manual](../../research/hardware/manuals/SIMbank_user_manual.pdf), page 18, shows four rows of eight slots.
+The [bank status page](../../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/include/smb_status_content.html) uses the same order.
+The [route list](../../portal/react/operations.tsx) sorts by source and physical slot. Wire IDs stay available in diagnostics.
+[Device setup](../../goipcontrol/device_setup.py) returns the saved bank username to an administrator.
+The [password request](../../goipcontrol/gateway_registration.py) checks the current administrator, device and generation. It records an audit event without the password.
+The bank card keeps controls for existing logs. The resource panel requires a supported profile, and readings require authorization.
+
+The [SIMTEST worker](../../goipcontrol/simtest_worker.py) checks all recent command and reply pairs before it shortens the quiet period for completed STATUS polls.
+Other card traffic, pending replies, recent resets, leases and calls still delay activation.
+A one-time request can reuse the latest off reading for the next pair of checks after a busy card. It cannot repeat a submission.
+The [SIMTEST tests](../../tests_postgres/test_simtest.py) check reservation, read-back and credential access.
+
+The [map](../../goipcontrol/cell_locations.py) reads the paired hexadecimal GST formatter only on a verified M26, G610 or M35 port.
+See the [firmware findings](../FIRMWARE_FINDINGS_EN.md) and [per-port model check](../../goipcontrol/gst_modems.py).
+The [radio worker](../../goipcontrol/native_radio.py) joins ordered fragments before it parses an operator list.
+The [scan cases](../../tests/test_radio_scan.py) cover split UTF-8 data, empty names, continuation lines, incomplete tuples and forbidden networks.
+The [Quectel manual](../../research/modems/documents/Quectel_M35_AT_V1_0.pdf) gives a four-field `AT+COPS=?` example with a separate mode and format line.
+The tests use synthetic responses. No capture of the failed M26 search was available.
+
+- `python3 tools/build_openapi.py` generated 173 paths and 224 operations. `python3 tools/check_dev.py` passed 461 application and 60 protocol tests.
+- `npm ci --offline`, `npm run build:portal`, `npm run check:portal` and `npm run test:ui` passed. The DOM check covered 20 sections and 14 dialogs.
+- `npm run test:browser` passed. The inventory link now loads the slots once. The close handler refreshes the bank list only on return to that list.
+- `python3 -m unittest -q test_dashboard test_foundation test_system_logs test_gateway_uptime test_line_restart test_slot_restart test_device_setup` passed 121 PostgreSQL tests.
+- `python3 -m unittest -q test_gateway_registration test_simtest test_remote_sim_registration.RemoteSimRegistrationTests.test_lost_bank_response_starts_fresh_exchange_without_replaying_apdu` passed 105 PostgreSQL tests. The upgrade test now checks the two existing OGIP002 profiles from migration 113.
+- The [Chromium bank check](../../tools/test_bank_card.mjs) and [route check](../../tools/test_sim_routes.mjs) passed on a local HTTPS fixture. Seven routes fit at 1366 and 1920 pixels. The 32-slot list scrolls. Mobile checks covered 320 and 390 pixels.
+- `python3 -m unittest -q test_simtest test_remote_sim_registration.RemoteSimRegistrationTests.test_lost_bank_response_starts_fresh_exchange_without_replaying_apdu` passed 24 PostgreSQL tests, including consecutive STATUS polls and an earlier command that still blocks activation.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` passed for all 26,514 delivery files.
+
+The tests sent no commands to physical devices and made no request for external coordinates.
+Verify the activation result on an idle bank, and compare the M26 operator list and serving cell with the gateway after deployment.
+
 ## SIM Bank card and SIMTEST
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [portal](../../portal/app.js) uses **Device setup → Web login** for bank credentials. The [device API](../../portal/api.py) updates registration and source data in the device detail response. The [inventory query](../../portal/inventory.py) counts slots with the current connection generation. The [slot reader](../../goipcontrol/device_status.py) can use a valid check while activation waits. It records the sample time separately from the latest attempt.

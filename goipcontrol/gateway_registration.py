@@ -71,7 +71,8 @@ def reveal(db, settings, user, device_id, body):
     device(db, user, device_id)
     if body.keys() != {'protocol', 'line', 'field'}:
         raise APIError(422, 'Select one credential to show')
-    protocol, line = target(body)
+    web = body['protocol'] == 'web' and type(body['line']) is int and body['line'] == 0
+    protocol, line = ('web', 0) if web else target(body)
     field = body['field']
     if field != 'password' and not (field == 'encryption_key' and protocol == 'sim'):
         raise APIError(422, 'Select one credential to show')
@@ -82,7 +83,13 @@ def reveal(db, settings, user, device_id, body):
             raise APIError(403, 'Administrator permissions are required')
         device(db, live, device_id)
         key = wrapping_key(settings)
-        if protocol == 'sim':
+        if web:
+            from .simtest import bank_login
+            login = bank_login(db, settings, device_id)
+            if login and not login[1]:
+                raise APIError(409, 'Check the SIM Bank identity and saved web login.')
+            value = login[1] if login else None
+        elif protocol == 'sim':
             entry = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal LIMIT 1',
                                (device_id,)).fetchone()
             if entry:

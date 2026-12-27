@@ -8,7 +8,7 @@ from portal.api import create
 from portal.db import uid
 from portal.resources import APIError, audit, integer
 
-from . import gateway_registration as registration, remote_sim_registration as remote_sim
+from . import gateway_registration as registration, remote_sim_registration as remote_sim, simtest
 from .device_networks import parse_ipv4
 
 
@@ -46,10 +46,10 @@ def read(db, settings, user, ident):
             "WHERE c.device_id=? AND c.protocol='radmin' AND u.ciphertext IS NOT NULL", (ident,),
         ).fetchone())
     else:
-        result['web_login_saved'] = bool(db.execute(
-            "SELECT 1 FROM gateway_credentials c JOIN device_simtest s USING(generation) "
-            "WHERE c.device_id=? AND c.protocol='radmin' AND s.ciphertext IS NOT NULL", (ident,),
-        ).fetchone())
+        login = simtest.bank_login(db, settings, ident)
+        result['web_login_saved'] = login is not None
+        if login and login[0]:
+            result['web_username'] = login[0]
     setup = db.execute(
         'SELECT server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id,last_download::text AS last_download '
         'FROM device_setup WHERE device_id=?', (ident,),

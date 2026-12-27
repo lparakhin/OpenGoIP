@@ -36893,8 +36893,10 @@
                     "enum": [
                       "sms",
                       "radmin",
-                      "sim"
+                      "sim",
+                      "web"
                     ],
+                    "description": "Use web with line 0 and field password for a SIM Bank web login.",
                     "minLength": 1
                   },
                   "line": {
@@ -38485,6 +38487,10 @@
                         "null"
                       ],
                       "format": "ipv4"
+                    },
+                    "web_username": {
+                      "type": "string",
+                      "description": "Saved SIM Bank web username for administrator setup."
                     },
                     "web_login_saved": {
                       "type": "boolean",

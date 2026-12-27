@@ -143,7 +143,7 @@ class Run:
     outcome: tuple | None = None
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
     pdp: packet_data.Exchange | None = None
-    pdp_tail: bytes = field(default=b'', repr=False)
+    command_tail: bytes = field(default=b'', repr=False)
     gap_deadline: float | None = None
     pdp_interruption: str | None = None
     pending_write: tuple[int, str] | None = None
@@ -414,7 +414,7 @@ class NativeRadio:
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
         run.echo = False
-        run.pdp_tail = b''
+        run.command_tail = b''
         run.lines.clear()
         if run.command.startswith('AT+COPS=4,'):
             # Commit the cleanup marker before the worker sends the selection packet.
@@ -541,10 +541,12 @@ class NativeRadio:
                 continue
             if run.phase != 'command':
                 continue
-            if run.pdp:
+            if run.pdp or run.command == 'AT+COPS=?':
                 try:
-                    fragment, run.pdp_tail = radio_wire.pdp_fragment(run.command, run.pdp_tail, fragment)
+                    fragment, run.command_tail = radio_wire.command_fragment(run.command, run.command_tail, fragment)
                 except ValueError:
+                    if not run.pdp:
+                        return self.fail(db, run, 'unknown', 'The operator list exceeded the output limit.')
                     return self.interrupt_pdp(db, run, problem='line length limit exceeded')
             for kind, line in radio_wire.read_lines(run.command, fragment, pdp=run.pdp is not None):
                 if kind == 'echo':
@@ -554,6 +556,8 @@ class NativeRadio:
                 elif kind == 'other_command':
                     # The gateway also emits write: records for its own
                     # commands. Their final results cannot confirm ours.
+                    if not run.pdp:
+                        return self.fail(db, run, 'unknown', 'Another gateway command interrupted the operator scan.')
                     return self.interrupt_pdp(db, run, problem='another gateway command preceded the final result')
                 elif kind == 'data':
                     if len(run.lines) >= MAX_LINES:
@@ -596,6 +600,10 @@ class NativeRadio:
             run.change_accepted = True
         result = radio_wire.observe(run.command, run.lines)
         if result is None:
+            if run.command == 'AT+COPS=?':
+                reason = ('The modem returned an incomplete or unsupported operator list.' if run.lines else
+                          'The modem ended the scan without an operator list.')
+                return self.fail(db, run, 'unknown', reason)
             if run.request['action'] == 'read' and run.command == 'AT+COPS?':
                 return self.read_failure(db, run, 'The modem returned no recognized operator setting.')
             if run.command == 'AT+CREG?':

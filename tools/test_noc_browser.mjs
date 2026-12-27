@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { checkSimRoutes } from './test_sim_routes.mjs';
 import { checkBankCard } from './test_bank_card.mjs';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
@@ -331,7 +332,7 @@ try {
   await page.goto(new URL('#dashboard?preset=operations',fixture.url).href);
   await page.locator('.panel-vowifi .ims-line').first().waitFor();
   assert.match(await page.locator('.panel-vowifi .ims-operator').first().textContent(),/TEST · Slot 2/);
-  assert.match(await page.locator('.flow-list').textContent(),/TEST.*Slot 2/);
+  assert.match(await page.locator('.flow-list').textContent(),/Slot 2.*TEST/);
   // Use one physical line snapshot for the routes and map. IMS has no serving cell.
   let lost=true;
   const cellSnapshot=async route=>{
@@ -370,9 +371,9 @@ try {
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await page.locator('.noc-map .estimated-cell').waitFor();
   assert.deepEqual(await page.locator('.map-registration strong').allTextContents(),['Registered roaming','Registered','Registered']);
-  assert.equal(await routes.locator('.flow-path').filter({hasText:'Channel'}).getByText('Registered',{exact:true}).count(),2);
+  assert.equal(await routes.locator('.flow-path').filter({hasText:'Channel'}).getByText('Registered',{exact:true}).count(),3);
   assert.equal(await routes.locator('.noc-r.current').count(),1);
-  assert.deepEqual(await routes.locator('.noc-packet-badges').allTextContents(),['GPRSPDP','GPRS']);
+  assert.deepEqual(await routes.locator('.noc-packet-badges').allTextContents(),['GPRSPDP','GPRS','GPRS']);
   assert.equal(await routes.locator('.flow-path').filter({hasText:'Virtual line'}).locator('.noc-r,.noc-packet-badges').count(),0);
   assert.match(await page.locator('.map-evidence').last().textContent(),/Registered.*Serving MCC\/MNC required/);
   for(const [width,height] of [[1920,1080],[320,680],[1366,768]]){
@@ -1711,7 +1712,7 @@ try {
   await uptimeRow.getByText('00:04:01',{exact:true}).waitFor();
   await uptimeRow.getByText(/17:44:18/).waitFor();
   await uptimeRow.locator('button.name').click();
-  const uptimePanel=page.locator('.gateway-uptime');
+  const uptimePanel=page.locator('.gateway-uptime:not([data-resources])');
   await uptimePanel.getByText(/1 physical line · RADMIN XML/).waitFor();
   await uptimePanel.getByText('Uptime decreased',{exact:true}).waitFor();
   await uptimePanel.getByText('02:01:50',{exact:true}).waitFor();
@@ -1980,21 +1981,7 @@ try {
   await bankHistoryPanel.getByText('s1_gsm',{exact:true}).waitFor();
   await bankHistoryPanel.locator('summary').click();
   await page.unroute(slotHistoryRoute);
-  const bankLogRoute='**/api/v1/devices/*/system-log';
-  Object.assign(logState,{supported:true,enabled:false,state:'off',mode:null,registered_at:null,size_bytes:0,web_login_available:false,
-    terminal_ip:'10.243.84.11',tunnel_ip:'10.243.84.11',terminal_allowed:true});
-  await page.route(bankLogRoute,serveLog);
-  await logPanel.getByText('System log · RADMIN Telnet').click();
-  await logPanel.getByText('Set up automatic collection').click();
-  assert.equal(await logPanel.locator('[data-gsm-login]').count(),0);
-  await logPanel.getByLabel('Service username').fill('logger');
-  await logPanel.getByLabel('Service password').fill('fixture-only');
-  await logPanel.getByRole('button',{name:'Start collection'}).click();
-  await logPanel.getByText(/Collecting · System files · Telnet source 10\.243\.84\.11 · 100 bytes/).waitFor();
-  assert.deepEqual(logWrites.at(-1),{action:'start',username:'logger',password:'fixture-only'});
-  assert.equal(await logPanel.getByLabel('Service password').inputValue(),'');
-  await logPanel.getByText('System log · RADMIN Telnet').click();
-  await page.unroute(bankLogRoute);
+  assert.equal(await logPanel.locator('[data-service-login],[data-gsm-login]').count(),0);
   await page.locator('#modal').getByRole('button',{name:'Device setup',exact:true}).click();
   await currentSettings.getByLabel('Remote SIM base ID').waitFor();
   assert.equal(await settings.getByRole('button',{name:'SMS Server',exact:true}).count(),0);
@@ -2531,6 +2518,7 @@ try {
   await freeCard.waitFor({state:'detached',timeout:20000});
   await page.getByRole('row').filter({hasText:'8912345678901234560'}).getByRole('button',{name:'Open',exact:true}).click();
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
+  await checkSimRoutes(page.context(),fixture.url);
   await checkBankCard(page.context(),fixture.url);
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',

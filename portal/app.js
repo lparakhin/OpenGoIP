@@ -3665,6 +3665,12 @@ function credentialInput(name,label,limit,{required=false,saved,pattern}={}){
   </div>`;
 }
 let telegramMaskTimer;
+function maskBankLogin(){
+  const button=$('#web-login-form [data-eye]');
+  if(button)maskCredential(button);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)maskBankLogin();});
+window.addEventListener('pagehide',maskBankLogin);
 function maskTelegramToken(){
   const button=$('[data-telegram-sms] [data-eye]');
   if(button)maskCredential(button);
@@ -3672,8 +3678,10 @@ function maskTelegramToken(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)maskTelegramToken();});
 window.addEventListener('pagehide',maskTelegramToken);
 function maskCredential(button){
+  clearTimeout(button.maskTimer);
   const field=button.closest('.credential-field');
   const input=field.querySelector('[data-credential]'), revealed=field.querySelector('[data-revealed]');
+  if(button.dataset.saved==='web')button.closest('form').querySelector('[value="on"]').disabled=false;
   if(revealedDeviceInputs.delete(input))input.value='';
   revealed.value='';revealed.hidden=true;input.hidden=false;input.type='password';
   button.setAttribute('aria-pressed','false');
@@ -3687,7 +3695,8 @@ async function toggleCredential(button){
   const protocol=button.dataset.saved;
   const softsim=protocol==='softsim';
   const telegram=form.hasAttribute('data-telegram-sms');
-  const id=softsim||telegram?form.dataset.id:form.dataset.gatewayId;
+  const web=protocol==='web';
+  const id=softsim||telegram||web?form.dataset.id:form.dataset.gatewayId;
   if(!input.value&&protocol&&id){
     button.disabled=true;
     try{
@@ -3702,8 +3711,9 @@ async function toggleCredential(button){
         method:'POST',cache:'no-store',body:JSON.stringify(body),
       });
       if(!input.isConnected||form.hidden||!$('#modal').open||input.value||input.disabled||
-         (telegram&&document.hidden)||((softsim||telegram)&&form.querySelector('[type="submit"]').disabled)||field.closest('fieldset[disabled]'))return;
-      if(softsim||telegram){
+         ((telegram||web)&&document.hidden)||((softsim||telegram)&&form.querySelector('[type="submit"]').disabled)||field.closest('fieldset[disabled]'))return;
+      if(softsim||telegram||web){
+        if(web)form.querySelector('[value="on"]').disabled=true;
         revealed.value=value;revealed.hidden=false;input.hidden=true;
       }else{
         // Keep the original editor, constraints and form name in both modes.
@@ -3716,6 +3726,7 @@ async function toggleCredential(button){
   }
   button.setAttribute('aria-pressed','true');
   button.setAttribute('aria-label',button.getAttribute('aria-label').replace(/^Show /,'Hide '));
+  if(protocol==='web')button.maskTimer=setTimeout(()=>maskCredential(button),30000);
   if(telegram){
     clearTimeout(telegramMaskTimer);
     telegramMaskTimer=setTimeout(maskTelegramToken,30000);
@@ -4117,10 +4128,17 @@ function webLoginPane(data,id){
   const ready=data.items.some(item=>item.protocol==='radmin');
   const saved=data.web_login_saved,bank=data.kind==='simbank';
   const product=bank?'SIM Bank':'gateway';
+  const hint=!saved?'Use the login for the '+product+' web interface. OpenGoIP encrypts it on the server.':
+    !bank?'Web login saved. Enter both fields to replace it.':
+    !data.web_username?'The saved login is unavailable. Check the bank identity, firmware and server credential store.':
+    'Use the eye to view the saved password for 30 seconds. Enter a new password to change the login.';
   return `<form id="web-login-form" class="device-settings-form" data-id="${esc(id)}" data-bank="${bank}" data-device-pane="web" autocomplete="off" hidden>
     <div class="entity-form-fields">
-      ${ready?`<p class="field-hint">${saved?'Web login saved. Enter both fields to replace it.':'Use the login for the '+product+' web interface. OpenGoIP encrypts it on the server.'}</p>
-        ${monitoringLogin(true)}
+      ${ready?`<p class="field-hint">${esc(hint)}</p>
+        ${bank?`<div class="line-radio-grid">
+          <label>Web username<input name="username" autocomplete="off" maxlength="64" required value="${esc(data.web_username||'')}"></label>
+          ${credentialInput('password','Web password',128,{required:true,saved:saved&&data.web_username?{protocol:'web',line:0}:null})}
+        </div>`:monitoringLogin(true)}
         <p class="field-hint">${bank?'OpenGoIP reads the SIMTEST state and slot status over RADMIN. The first login starts read-only checks. Replacing it keeps the automatic activation setting.':'OpenGoIP reads gateway status over RADMIN to detect physical lines and monitor uptime. Saving the login keeps the current SIMTEST settings.'}</p>
         ${saved?`<p class="field-hint">Removing the login stops ${bank?'SIMTEST checks, slot readings and resource monitoring. It deletes stored slot diagnostics.':'uptime checks, linked SIMTEST monitoring and GSM diagnostics.'}</p>`:''}`:
         '<p class="field-hint">Save the RADMIN credentials for this '+product+' first.</p>'}
@@ -5023,6 +5041,10 @@ function simtestReadings(r){
   const remaining=t?.estimated_end?Math.ceil((Date.parse(t.estimated_end)-Date.now())/60000):0;
   let note='';
   if(!t)note='Configure RADMIN to monitor SIMTEST.';
+  else if(r.kind==='simbank'&&r.reported_firmware&&r.firmware&&r.reported_firmware!==r.firmware)
+    note='The bank reports '+r.reported_firmware+'. Check the serial number and update Hardware profile. The saved version is '+r.firmware+'.';
+  else if(!t.supported&&r.kind==='simbank'&&t.enabled)
+    note='Check the bank identity and Hardware profile. After a firmware change, remove the old web login and save it again in Device setup.';
   else if(!t.supported)note=r.kind==='gateway'&&r.capacity>1?
     'OpenGoIP cannot monitor SIMTEST on this gateway and firmware. The current SIMTEST state is unknown.':
     'Check the device serial number and firmware on the Status page.';
@@ -5064,7 +5086,7 @@ function simtestSwitch(r){
     <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'all lines on this gateway'}. Turning this off leaves the current test running.</p>`;
 }
 function resourcePanel(bank){
-  return `<section class="gateway-uptime" data-resources data-bank="${bank}">
+  return `<section class="gateway-uptime" data-resources data-bank="${bank}" ${bank?'hidden':''}>
     <div class="uptime-heading"><strong>${bank?'SIM Bank':'Gateway'} resources</strong><span data-resource-badge></span></div>
     <div class="uptime-values">
       <div><small>CPU load · 2 s</small><strong data-cpu>—</strong></div>
@@ -5095,7 +5117,7 @@ function renderResources(card,status){
   };
   const loginHint=card.dataset.bank==='true'?'Save the admin login under Device setup → Web login and wait for a successful SIMTEST check.':
     'Save the admin login under Device setup → Web login first.';
-  card.classList.toggle('resource-unsupported',Boolean(r&&!r.supported&&!r.enabled));
+  if(card.dataset.bank==='true')card.hidden=!(r?.supported||r?.enabled);
   const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
     'CPU and memory readings require SMBT32 4-10 OGIP002 or OGIP003.':'Monitoring requires OGIP002 and a verified device profile.'):
     !status.pinned?messages.source:!status.web_login_available?loginHint:'';
@@ -5130,7 +5152,7 @@ function systemLogPanel(r){
   if(me.role!=='admin'||location.protocol!=='https:')return '';
   const resources=(r.kind==='gateway'&&[1,4,8,16,32].includes(Number(r.capacity)))?
     resourcePanel(false):'';
-  return resources+`<details class="system-log" data-system-log="${esc(r.id)}">
+  return resources+`<details class="system-log" data-system-log="${esc(r.id)}" ${r.kind==='simbank'?'data-bank-log hidden':''}>
     <summary>System log · RADMIN Telnet</summary>
     <p data-log-status aria-live="polite">Checking collection status…</p>
     <p class="operation-note" data-log-source hidden></p>
@@ -5151,16 +5173,6 @@ function systemLogPanel(r){
           Device debug settings may remain active.</p>
         <div class="modal-actions"><button type="submit" class="primary" value="start-gsm" hidden>Start GSM diagnostics</button></div>
       </div>`:''}
-      ${r.kind==='simbank'?`<details data-service-login hidden>
-        <summary>Set up automatic collection</summary>
-        <p class="field-hint">Use a service account with shell access on this device. OpenGoIP encrypts the saved login.
-          A failed sign-in stops automatic attempts. Use a protected management network.</p>
-        <div class="uptime-login">
-          <label>Service username<input name="username" maxlength="48" autocomplete="off"></label>
-          <label>Service password<input type="password" name="password" maxlength="128" autocomplete="new-password"></label>
-        </div>
-        <div class="modal-actions"><button type="submit" value="start">Start collection</button></div>
-      </details>`:''}
       <div class="modal-actions">
         <button type="submit" value="download" formnovalidate hidden>Download log</button>
         <button type="submit" value="stop" formnovalidate hidden>Stop collection</button>
@@ -5201,6 +5213,10 @@ async function refreshSystemLog(panel){
     const status=await api(logPath(panel),{cache:'no-store'});
     if(!panel.isConnected||panel.logRequest!==requestId)return;
     if(card)renderResources(card,status);
+    if(panel.hasAttribute('data-bank-log')){
+      panel.hidden=!(status.enabled||status.size_bytes);
+      if(panel.hidden)panel.open=false;
+    }
     if(!panel.open)return;
     const ready=status.supported&&status.pinned;
     const pptp=status.mode==='pptp';
@@ -5244,11 +5260,6 @@ async function refreshSystemLog(panel){
       const active=status.mode==='gsm'&&status.enabled&&['waiting','login','collecting','empty','disconnected'].includes(status.state);
       gsm.querySelector('[value="start-gsm"]').hidden=!status.web_login_available||active||checking;
     }
-    const login=panel.querySelector('[data-service-login]');
-    if(login){
-      login.hidden=!ready;
-      login.querySelector('summary').textContent=status.enabled?'Replace service login':'Set up automatic collection';
-    }
     panel.querySelector('[data-log-note]').hidden=!ready;
     panel.dataset.serviceActive=String(status.mode==='shell'&&status.enabled);
     const empty=panel.querySelector('[data-log-empty]');
@@ -5290,11 +5301,6 @@ async function systemLogAction(form,action){
     if(action==='start-gsm'){
       const replace=serviceActive?' This replaces the existing system file collector and removes its service login.':'';
       if(!window.confirm('Start GSM diagnostics on all lines as ctlcmd with this gateway’s saved web admin password?'+replace+' This interrupts other diagnostic streams and stops SIP tracing.'))return;
-    }
-    if(action==='start'){
-      body.username=form.elements.username.value;
-      body.password=form.elements.password.value;
-      if(!body.username||!body.password){error.textContent='Enter both service login fields.';return;}
     }
     await api(path,{method:'POST',body:JSON.stringify(body)});
     form.reset();
@@ -5539,7 +5545,11 @@ function detailFields(record,line){
 // the selected network domain when the operator returns to the table.
 $('#modal').addEventListener('close',()=>{
   const section=route();
-  if(me&&summaryEnabled&&['lines','slots','gateways','banks'].includes(section)&&!$('#modal').open&&$('#modal-content [data-line-summary], #modal-content [data-bank-card], #restart-form [role=status]:not(:empty)')){
+  // Following the inventory link changes the hash before the close event.
+  // The destination already loads its own rows on navigation.
+  const returning=(section==='banks'&&$('#modal-content [data-bank-card]'))||
+    (section==='lines'&&$('#modal-content [data-line-summary]'))||$('#restart-form [role=status]:not(:empty)');
+  if(me&&summaryEnabled&&['lines','slots','gateways','banks'].includes(section)&&!$('#modal').open&&returning){
     void listPage(specs[section],++requestSerial).catch(error=>toast(error.message));
   }
 });
@@ -5746,7 +5756,7 @@ function bankSummary(r){
   return item('SIM Bank',esc(r.reported_model||r.model||'—'),r.reported_firmware||r.firmware||'Firmware unknown')+
     item('RADMIN',connected,web?date(web,true)+' UTC':'No registration')+
     item('Remote SIM',remote,sim?date(sim,true)+' UTC':'No registration')+
-    item('Last source IP',esc(r.peer_ip||'—'),t?.enabled?'Web login saved':'No saved web login');
+    item('Last source IP',esc(r.peer_ip||'—'),r.serial||'');
 }
 function bankSlotOverview(r){
   const read=r.bank_read,slots=read?.snapshot?.slots||[];
@@ -5948,12 +5958,6 @@ function detail(id){
       void refreshSystemLog(logs);
     }
     logs.addEventListener('toggle',()=>void refreshSystemLog(logs));
-    logs.addEventListener('keydown',e=>{
-      if(e.key==='Enter'&&e.target.matches('input')){
-        e.preventDefault();
-        e.target.closest('details').querySelector('button').click();
-      }
-    });
   }
   if(radio)void loadLineRadio($('#modal-content [data-line-radio]'));
 }
@@ -6069,6 +6073,7 @@ if(form.id==='simtest-form'||form.id==='uptime-form'||form.id==='web-login-form'
   const bank=form.dataset.bank==='true';
   const bankLogin=bank&&form.id==='web-login-form';
   const uptime=!bank&&form.id!=='simtest-form'&&action!=='save';
+  if(bankLogin&&action==='on'&&form.elements.password.hidden)return;
   if(bankLogin&&action==='off'&&!window.confirm('Remove this login, stop bank monitoring and delete stored slot diagnostics?'))return;
   if(bank&&action==='activate'&&!window.confirm('Request one SIMTEST activation within two minutes? Activation can interrupt every slot on this bank.'))return;
   if(action==='off'&&uptime&&!window.confirm('Remove the saved web login and stop all checks that use it?'))return;

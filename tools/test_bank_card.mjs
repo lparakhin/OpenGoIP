@@ -19,17 +19,25 @@ export async function checkBankCard(context,portal){
       differences:i===5?['identity']:[],matches:i<7?{imsi:true,iccid:i!==5}:{},api_at:stamp
     }))}}};
   const writes=[];
-  const setup={kind:'simbank',credential_store_ready:true,web_login_saved:true,capacity:32,serial:bank.serial,
+  const setup={kind:'simbank',credential_store_ready:true,web_login_saved:true,web_username:'admin',capacity:32,serial:bank.serial,
     items:[{protocol:'radmin',line:0}],sim:[]};
   const source='**/api/v1/devices/bankfixture';
   await page.route('**/api/v1/devices?**',route=>route.fulfill({json:{items:[bank],total:1,offset:0,limit:50}}));
   await page.route(source,route=>route.fulfill({json:bank}));
   await page.route(source+'/setup',route=>route.fulfill({json:setup}));
+  let reveals=0;
+  await page.route(source+'/registration/reveal',route=>{
+    assert.equal(route.request().method(),'POST');
+    assert.deepEqual(route.request().postDataJSON(),{protocol:'web',line:0,field:'password'});
+    reveals++;
+    return route.fulfill({json:{value:'saved:fixture'}});
+  });
   await page.route(source+'/slot-diagnostics',route=>route.fulfill({json:{
     slots:[{ordinal:3,wire_id:103,sample:{fields:{l_ol:'1'},at:stamp}}],events:[]}}));
   const resources={supported:true,enabled:true,state:'scheduled',
     sample:{cpu_percent:2.5,free_kib:23860,total_kib:27340,at:stamp,fresh:true}};
-  await page.route(source+'/system-log',route=>route.fulfill({json:{resources,pinned:true,web_login_available:true}}));
+  const log={state:'off',enabled:false,resources,pinned:true,supported:true,web_login_available:true};
+  await page.route(source+'/system-log',route=>route.fulfill({json:log}));
   await page.route(source+'/simtest',route=>{
     const body=route.request().postDataJSON();
     writes.push(body);
@@ -50,6 +58,16 @@ export async function checkBankCard(context,portal){
       await mkdir(out,{recursive:true});
       await page.screenshot({path:join(out,'bank-'+width+'.png')});
     }
+    const rows=await card.locator('.bank-slots').evaluate(grid=>{
+      const byTop=new Map();
+      for(const slot of grid.children){
+        const {top}=slot.getBoundingClientRect();
+        if(!byTop.has(top))byTop.set(top,[]);
+        byTop.get(top).push(Number(slot.textContent));
+      }
+      return [...byTop.values()];
+    });
+    assert.deepEqual(rows,Array.from({length:4},(_,row)=>Array.from({length:8},(_,col)=>row*8+col+1)));
     const extra=await card.evaluate(x=>x.scrollWidth-x.clientWidth);
     assert.ok(extra<=1,'Bank overflow '+extra);
   }
@@ -87,8 +105,24 @@ export async function checkBankCard(context,portal){
   await card.getByRole('button',{name:'Device setup',exact:true}).click();
   await page.locator('[data-setup-tab="web"]').click();
   const web=page.locator('#web-login-form');
-  await web.getByLabel('Web username').fill('admin');
-  await web.getByLabel('Web password').fill('fixture-only');
+  assert.equal(await web.getByLabel('Web username').inputValue(),'admin');
+  const eye=web.locator('[data-eye]'),password=web.locator('[name=password]');
+  assert.equal(reveals,0);
+  assert.equal(await password.inputValue(),'');
+  await eye.click();
+  const shown=web.locator('[data-revealed]');
+  await shown.waitFor({state:'visible'});
+  assert.equal(await shown.inputValue(),'saved:fixture');
+  assert.ok(await web.getByText('Save web login',{exact:true}).isDisabled());
+  await page.locator('[data-setup-tab="radmin"]').click();
+  assert.equal(await shown.inputValue(),'');
+  await page.locator('[data-setup-tab="web"]').click();
+  await password.fill('fixture-only');
+  await eye.click();
+  assert.equal(await password.getAttribute('type'),'text');
+  await eye.click();
+  assert.equal(await password.getAttribute('type'),'password');
+  assert.equal(reveals,1);
   await web.getByText('Save web login',{exact:true}).click();
   await web.waitFor({state:'hidden'});
   assert.deepEqual(writes.at(-1),{username:'admin',password:'fixture-only'});
@@ -96,9 +130,18 @@ export async function checkBankCard(context,portal){
   Object.assign(resources,{supported:false,enabled:false,sample:null});
   await page.reload();
   await page.getByText(bank.name,{exact:true}).first().click();
-  await card.getByText(/CPU and memory readings require SMBT32/).waitFor();
-  assert.equal(await card.locator('[data-resource-action]').isVisible(),false);
+  const readings=card.locator('[data-resources]');
   await card.locator('[data-simtest]').getByText('Enabled',{exact:true}).waitFor();
+  assert.equal(await readings.isVisible(),false);
+  assert.equal(await card.locator('[data-system-log]').isVisible(),false);
+  assert.equal(await card.locator('input[name=password]').count(),0);
+  bank.firmware+='-OGIP003';
+  Object.assign(resources,{supported:true,enabled:false});
+  Object.assign(log,{mode:'shell',state:'stopped',size_bytes:100});
+  await readings.getByRole('button',{name:'Monitor CPU and memory'}).waitFor({timeout:14500});
+  await card.locator('[data-system-log] summary').click();
+  await card.getByText('Download log',{exact:true}).waitFor();
+  assert.equal(await card.locator('[data-service-login]').count(),0);
   assert.deepEqual(errors,[]);
   await page.close();
 }

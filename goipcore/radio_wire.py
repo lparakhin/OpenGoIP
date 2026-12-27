@@ -1,4 +1,4 @@
-"""GoIP-1 operator selection and profile-specific GSM BCCH controls."""
+"""GoIP operator selection and profile-specific GSM BCCH controls."""
 
 import re
 
@@ -12,7 +12,8 @@ AT_EVENT = re.compile(
 AT_REPLY = re.compile(rb'(ATSTART|ATCMD|ATALIVE|STOP|ERROR) ([0-9]{1,10}) (OK|Not_Start|PasswordError)')
 PLMN = re.compile(r'[0-9]{5,6}')
 OPERATOR = re.compile(
-    r'\(([0-3]),\s*"([^"]*)",\s*"([^"]*)",\s*"([0-9]{5,6})"(?:,\s*([0-9]{1,2}))?\s*\)'
+    r'\(\s*([0-3])\s*,\s*(?:"([^"]*)")?\s*,\s*(?:"([^"]*)")?\s*,\s*'
+    r'("[0-9]{5,6}"|[0-9]{5,6})\s*(?:,\s*([0-9]{1,2})?\s*)?\)'
 )
 COPS = re.compile(r'\+COPS:\s*([0-4])(?:\s*,\s*([0-2])\s*,\s*"([^"]*)"(?:\s*,\s*[0-9]+)?)?\s*')
 CHANNEL = re.compile(r'(?:\+BCCH(?:[13])?|\+GTBCCH):\s*([0-9]{1,4})(?=\s*(?:,|$))')
@@ -64,11 +65,14 @@ def commands(request, *, queccell=False):
     return ('AT+GTBCCH=0', 'AT+GTBCCH?')
 
 
-def pdp_fragment(command, tail, payload):
-    """Reassemble consecutive AT output fragments within one PDP command."""
+def command_fragment(command, tail, payload):
+    """Reassemble consecutive AT output fragments for PDP and operator scans."""
     # Some gateways send one line per datagram without a trailing CR/LF.
     # A new record or final result then terminates the previous data line.
-    if tail and tail not in (b'AT', b'write:AT', b'GETCMD:AT') and (payload.startswith((b'+', b'write:', b'GETCMD:')) or
+    scan = command == 'AT+COPS=?'
+    starts = ((b'+COPS:', b'+CME ERROR:', b'+CMS ERROR:', b'write:', b'GETCMD:') if scan
+              else (b'+', b'write:', b'GETCMD:'))
+    if tail and tail not in (b'AT', b'write:AT', b'GETCMD:AT') and (payload.startswith(starts) or
                  payload.split(b'\r', 1)[0].split(b'\n', 1)[0].strip() in (b'OK', b'ERROR', b'NO CARRIER')):
         tail += b'\r\n'
     data = tail + payload
@@ -83,14 +87,14 @@ def pdp_fragment(command, tail, payload):
             or (extended and last.partition(b':')[2].strip())
             or (last.startswith(b'write:AT') and not write.startswith(last))):
         return data, b''
-    if len(data) - boundary > 2048:
-        raise ValueError('PDP line too long')
+    if len(data) - boundary > (16384 if scan else 2048):
+        raise ValueError('AT line too long')
     return data[:boundary], data[boundary:]
 
 
 def read_lines(command, payload, *, pdp=False):
     """Keep only lines associated with the selected radio command."""
-    prefixes = {'AT+COPS=?': ('+COPS:', '('), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
+    prefixes = {'AT+COPS=?': ('+COPS:', '(', ','), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
                 'AT+QLOCKF?': ('+QLOCKF:',), 'AT+QLOCKF=?': ('+QLOCKF:',), 'AT+QENG?': ('+QENG:',),
                 'AT+GTBCCH=?': ('+BCCH:', '+BCCH1:', '+GTBCCH:', '+BCCH '),
                 'AT+GTBCCH?': ('+BCCH:', '+BCCH1:', '+BCCH3:', '+GTBCCH:', '+BCCH ')}
@@ -112,19 +116,23 @@ def read_lines(command, payload, *, pdp=False):
                 yield 'error', line if re.fullmatch(r'\+CME ERROR:\s*[0-9]{1,5}', line) else ''
         elif line in (command, 'write:' + command):
             yield 'echo', ''
-        elif pdp and line.startswith('write:AT'):
+        elif (pdp or command == 'AT+COPS=?') and line.startswith('write:AT'):
             yield 'other_command', ''
 
 
 def scans_operators(lines):
-    if not any(line.startswith('+COPS:') for line in lines):
+    if not lines or not lines[0].startswith('+COPS:'):
         return None
     data = ' '.join(line.removeprefix('+COPS:') for line in lines).strip()
+    # A name can be absent, but each operator must have a complete numeric PLMN.
+    # Do not publish a partial list if the modem truncated a tuple.
     remainder = OPERATOR.sub('', data).strip(' ,')
-    if remainder and not re.fullmatch(r'\([\d,\s-]+\)\s*,\s*\([\d,\s-]+\)', remainder):
+    if remainder and not re.fullmatch(
+            r'\(\s*[0-4](?:\s*[,-]\s*[0-4])*\s*\)\s*,\s*\(\s*[0-2](?:\s*[,-]\s*[0-2])*\s*\)', remainder):
         return None
     operators = {}
-    for status, long, short, plmn, rat in OPERATOR.findall(data):
+    for status, long, short, number, rat in OPERATOR.findall(data):
+        plmn = number.strip('"')
         if len(operators) >= 64 and plmn not in operators:
             return None
         item = operators.setdefault(plmn, {'plmn': plmn, 'name': (long or short or plmn)[:64],

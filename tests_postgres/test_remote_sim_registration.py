@@ -2656,6 +2656,27 @@ class RemoteSimRegistrationTests(PostgresCase):
                         with patch.object(simtest_worker.device_restart, 'whole_device_busy', return_value=False):
                             self.assertTrue(simtest_worker.busy(db, self.bank))
                             self.assertTrue(simtest_worker.busy(db, self.gateway))
+                            stamp = db.execute("SELECT (clock_timestamp()-interval '2 seconds')::text AS at").fetchone()['at']
+                            poll = [{'direction':'to_card','kind':'command','code':'A0 F2 00 00 16','at':stamp},
+                                    {'direction':'from_card','kind':'status','code':'90 00','at':stamp}]
+                            timing = {'sent_at':stamp, 'received_at':stamp}
+                            def update():
+                                db.execute("UPDATE native_sim_routes SET apdu_trace=?::jsonb,card_timing=?::jsonb "
+                                           "WHERE binding_id=?", (json.dumps(poll), json.dumps(timing), assignment['id']))
+                            update()
+                            self.assertIsNone(simtest_worker.busy(db, self.bank))
+                            self.assertEqual(simtest_worker.busy(db, self.gateway)['reason'], 'traffic')
+                            previous = db.execute("SELECT (clock_timestamp()-interval '4 seconds')::text AS at").fetchone()['at']
+                            poll[:0] = [dict(item, at=previous) for item in poll]
+                            update()
+                            self.assertIsNone(simtest_worker.busy(db, self.bank))
+                            timing['waiting_for'] = 'card'
+                            update()
+                            self.assertEqual(simtest_worker.busy(db, self.bank)['reason'], 'response')
+                            del timing['waiting_for']
+                            poll[0]['code'] = 'A0 88 00 00 10'
+                            update()
+                            self.assertEqual(simtest_worker.busy(db, self.bank)['reason'], 'traffic')
                 await exchange(module_writer, bank_reader, ID, wire.MODULE, 0, 16, b'\xa0\xa4\x00\x00\x02', destination=bank_id)
                 # M26 already answered TERMINAL PROFILE and STATUS before the lock.
                 # That first response may have reached the database in the meantime.

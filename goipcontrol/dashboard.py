@@ -219,7 +219,7 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'binding_id': context['binding_id'], 'binding_generation': context['binding_generation'],
             'binding': binding, 'desired': context['desired_state'], 'observed': observed_state,
             'channel': gateway['gateway_sim_wire_id'] if gateway else None,
-            'bank_slot': gateway['bank_sim_wire_id'] if gateway and provider and provider['kind']=='dbl_sim_bank' else None,
+            'bank_slot': gateway['bank_slot_ordinal'] if gateway and provider and provider['kind']=='dbl_sim_bank' else None,
             'remote_sim_path': gateway['remote_sim_path'] if gateway and provider else None,
             'slot_last_seen': gateway['bank_sim_seen_at'] if gateway and provider else None,
             'observed_at': state.get('registration_observed_at') or report.get('observed_at') or report.get('received_at'),
@@ -446,7 +446,7 @@ def virtual_lines(db, user, filters, now):
         SELECT v.id,v.name,v.display_number,v.binding_number,v.state,v.updated_at,v.generation,v.restart_pending,v.expired,
                v.sim_id IS NOT NULL AS assigned,s.imsi,s.iccid,v.ims_imsi,v.ims_iccid,v.ims_plmn,p.mnc_length,
                v.lease_until,v.expires_at,s.source_id,{kind} AS source,
-               COALESCE(bank.name,src.name) AS source_label,COALESCE(c.wire_id,sl.ordinal) AS bank_slot
+               COALESCE(bank.name,src.name) AS source_label,sl.ordinal AS bank_slot
         FROM (SELECT id,name,state,updated_at,sim_id,generation,restart_pending,binding_number,lease_until,
                      row_number() OVER (ORDER BY sim_id IS NULL,state='idle',binding_number,name,id) AS display_number,
                      ims_session->>'imsi' AS ims_imsi,ims_session->>'iccid' AS ims_iccid,ims_session->>'plmn' AS ims_plmn,
@@ -457,7 +457,6 @@ def virtual_lines(db, user, filters, now):
         LEFT JOIN sim_sources src ON src.id=s.source_id
         LEFT JOIN slots sl ON sl.id=s.slot_id
         LEFT JOIN devices bank ON bank.id=sl.device_id
-        LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.ordinal AND c.role=1
         WHERE {where}
         ORDER BY v.display_number
     """, tuple(values))

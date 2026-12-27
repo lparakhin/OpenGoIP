@@ -1,5 +1,9 @@
 # Development stage status
 
+The current portal shows physical slot numbers in the bank card and [Summary routes](NOC_SUMMARY_EN.md).
+The [map](NETWORK_ROAMING_EN.md#collect-observations) supports complete GSM cell reports on identified GST ports.
+The radio worker assembles fragmented operator scans. These changes use schema 115.
+
 Schema 115 moves the bank web login to **Device setup**. The [bank card](NATIVE_DEPLOYMENT_EN.md#monitor-simtest) shows Remote SIM connections, slot readings, reasons for a deferred SIMTEST activation and the time of each observation.
 The upgrade keeps existing logins and automatic activation settings. It creates no one-time activation requests.
 Physical bank checks remain open.

@@ -471,7 +471,7 @@ class DashboardTests(NetworkFixture):
         self.assertIsNone(lines[1]['home_operator'])
         scoped=self.read(ROOT+'summary',source_id=bank,source='dbl_sim_bank')['vowifi_lines']
         self.assertEqual(scoped,lines[:1])
-        self.assertEqual((scoped[0]['source_label'],scoped[0]['bank_slot']),('IMS source',101))
+        self.assertEqual((scoped[0]['source_label'],scoped[0]['bank_slot']),('IMS source',1))
         self.assertEqual(self.read(ROOT+'summary',group_id=self.group)['vowifi_lines'],scoped)
 
     def test_sms_cohort_delivery_and_inbound_dedup(self):

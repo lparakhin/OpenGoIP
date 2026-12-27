@@ -7,7 +7,7 @@ class PacketDataTests(unittest.TestCase):
     def test_gateway_queue_receipt_does_not_replace_or_hide_the_echo(self):
         tail = b''
         for data, expected in ((b'GETCMD:AT+CGACT?', []), (b'AT+CGACT?', [('echo', '')])):
-            fragment, tail = radio_wire.pdp_fragment(pdp.STATES, tail, data)
+            fragment, tail = radio_wire.command_fragment(pdp.STATES, tail, data)
             self.assertEqual(list(radio_wire.read_lines(pdp.STATES, fragment)), expected)
             self.assertFalse(tail)
 
@@ -18,12 +18,12 @@ class PacketDataTests(unittest.TestCase):
             tail = b''
             lines = []
             for payload in (data[:split], data[split:]):
-                fragment, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, tail, payload)
+                fragment, tail = radio_wire.command_fragment(pdp.DEFINITIONS, tail, payload)
                 lines.extend(radio_wire.read_lines(pdp.DEFINITIONS, fragment))
             self.assertEqual(lines, expected, split)
             self.assertFalse(tail)
         with self.assertRaises(ValueError):
-            radio_wire.pdp_fragment(pdp.DEFINITIONS, b'', b'A' * 2049)
+            radio_wire.command_fragment(pdp.DEFINITIONS, b'', b'A' * 2049)
 
     def exchange(self, steps, **kwargs):
         exchange = pdp.Exchange({'action': 'read', 'target': 'pdp'}, **kwargs)
@@ -65,16 +65,16 @@ class PacketDataTests(unittest.TestCase):
                 self.assertEqual(report['contexts'][0]['apn'], '')
 
     def test_pdp_final_results_and_foreign_commands_do_not_expose_values(self):
-        fragment, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, b'', b'+CME ERROR: ')
+        fragment, tail = radio_wire.command_fragment(pdp.DEFINITIONS, b'', b'+CME ERROR: ')
         self.assertFalse(fragment)
-        fragment, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, tail, b'107')
+        fragment, tail = radio_wire.command_fragment(pdp.DEFINITIONS, tail, b'107')
         self.assertFalse(tail)
         self.assertEqual(list(radio_wire.read_lines(pdp.DEFINITIONS, fragment, pdp=True)), [('error', '+CME ERROR: 107')])
         for data, result in [(b'ERROR', 'ERROR'), (b'NO CARRIER', 'NO CARRIER'),
                              (b'+CMS ERROR: 304', '+CMS ERROR: 304'),
                              (b'+CME ERROR: private data', '+CME ERROR')]:
             self.assertEqual(list(radio_wire.read_lines(pdp.DEFINITIONS, data, pdp=True)), [('error', result)])
-        payload, tail = radio_wire.pdp_fragment(pdp.DEFINITIONS, b'', b'write:AT+OTHER=secret')
+        payload, tail = radio_wire.command_fragment(pdp.DEFINITIONS, b'', b'write:AT+OTHER=secret')
         self.assertFalse(tail)
         self.assertEqual(list(radio_wire.read_lines(pdp.DEFINITIONS, payload, pdp=True)), [('other_command', '')])
 
