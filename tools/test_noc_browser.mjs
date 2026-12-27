@@ -649,7 +649,9 @@ try {
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
-  let pdpApn='initial', packetDenied=false, packetDetached=false, missingPdpTypes=false;
+  let pdpApn='', packetDenied=false, packetDetached=false, missingPdpTypes=false, claimOnRead=false;
+  let rejectPdp=false;
+  const rejectedActions=[];
   let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
   function observeRadio(result){
     if(result.observation?.mode)radioState.observed=[
@@ -665,6 +667,15 @@ try {
   await page.route(radioPath,route=>{
     if(route.request().method()==='GET')return route.fulfill({json:radioState});
     const request=route.request().postDataJSON();
+    if(rejectPdp&&request.target==='pdp'){
+      rejectedActions.push(request.action);
+      return route.fulfill({status:409,json:{error:'Automatic IPv4 activation is in progress.'}});
+    }
+    if(claimOnRead&&request.target==='pdp'&&request.action==='read'){
+      claimOnRead=false;
+      Object.assign(radioState.pdp_defaults,{busy:true,roaming:true});
+      return route.fulfill({status:409,json:{error:'Automatic IPv4 activation is in progress.'}});
+    }
     if(request.action==='defaults'){
       assert.equal(request.binding_id,radioState.binding_id);
       assert.equal(request.binding_generation,radioState.binding_generation);
@@ -722,6 +733,10 @@ try {
   const bcchRadio=lineDetails.getByRole('group',{name:'BCCH channel',exact:true});
   const automaticOperator=operatorRadio.getByRole('switch',{name:'Automatic',exact:true});
   const automaticBcch=bcchRadio.getByRole('switch',{name:'Automatic',exact:true});
+  const readSettings=lineDetails.getByRole('button',{name:'Read radio settings'});
+  await operatorRadio.getByText(/No confirmed setting/).waitFor();
+  assert.deepEqual(radioRequests,[]);
+  await readSettings.click();
   await operatorRadio.getByText('Reading modem settings…').waitFor();
   assert.equal(await lineDetails.getByText('Read current').count(),0);
   assert.equal(await operatorRadio.getByText(/Old carrier/).count(),0);
@@ -966,6 +981,9 @@ try {
   radioState.reason=null;
   nextOperatorRead={mode:'manual',operator_name:'Reopened carrier',registration:1};
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
+  await readSettings.waitFor();
+  assert.equal(radioRequests.length,beforeReopen);
+  await readSettings.click();
   await operatorRadio.getByText(/^Manual · Reopened carrier/).waitFor();
   await bcchRadio.getByText(/^Automatic · /).waitFor();
   assert.ok(!await automaticOperator.isChecked());
@@ -1033,6 +1051,9 @@ try {
     modem:'M35',pdp_supported:false,
     gateway_report:null,observed:[],operations:[]});
   nextOperatorRead={mode:'auto',registration:0};
+  await lineDetails.getByText('Modem M35',{exact:true}).waitFor();
+  assert.equal(radioRequests.length,beforeRelease);
+  await readSettings.click();
   await operatorRadio.getByText('Not registered',{exact:true}).waitFor();
   await bcchRadio.getByText(/^Automatic · /).waitFor();
   assert.ok(await automaticOperator.isEnabled());
@@ -1044,7 +1065,6 @@ try {
   const beforeM26=radioRequests.length;
   Object.assign(radioState,{binding_id:'m26-assignment',modem:'M26',pdp_supported:true,bcch_supported:true,observed:[],operations:[],
     gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
-  const readSettings=lineDetails.getByRole('button',{name:'Read radio settings'});
   await readSettings.waitFor();
   const packetToggle=lineDetails.locator('[data-pdp] summary');
   await packetToggle.click();
@@ -1080,14 +1100,22 @@ try {
   await lineDetails.locator('[data-radio-paused]').waitFor({state:'hidden'});
   assert.ok(await readSettings.isEnabled());
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
+  claimOnRead=true;
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
+  await pdp.getByText('Checking automatic IPv4 activation…').waitFor();
+  assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
+  Object.assign(radioState.pdp_defaults,{busy:false,started_at:'2026-01-17T10:00:00Z',
+    reason:'The modem rejected AT+CGACT. +CME ERROR 100. Unknown modem error. Try an explicit APN for the next test on context 1.'});
+  await pdp.getByText(/Last automatic check.*CME ERROR 100.*explicit APN/).waitFor();
   await pdp.getByText('Registered · Roaming (R)',{exact:true}).waitFor();
   await pdp.getByText('Attached',{exact:true}).waitFor();
   const pdpSwitch=pdp.getByRole('switch',{name:'PDP context 1'});
   const autoPdp=pdp.getByRole('checkbox',{name:'Auto-activate IPv4 on context 1'});
   const allowRoaming=pdp.getByRole('checkbox',{name:'Allow automatic activation while roaming'});
-  assert.ok(await autoPdp.isChecked()&&!await allowRoaming.isChecked());
+  assert.ok(await autoPdp.isChecked()&&await allowRoaming.isChecked());
+  await allowRoaming.click();
   await pdp.getByText('Automatic activation is off while roaming.').waitFor();
+  assert.ok(!await allowRoaming.isChecked());
   await allowRoaming.click();
   await pdp.locator('[data-pdp-roaming]:checked:enabled').waitFor();
   assert.ok(radioState.pdp_defaults.roaming);
@@ -1125,6 +1153,16 @@ try {
   assert.ok(!await pdpSwitch.isChecked());
   assert.deepEqual(radioRequests.slice(-2).map(x=>x.mode),['activate','deactivate']);
   assert.ok(!await autoPdp.isChecked()&&await allowRoaming.isDisabled()&&!await allowRoaming.isChecked());
+  rejectPdp=true;
+  const declined=pdp.getByText('The gateway was busy. The server declined the request.');
+  await autoPdp.click();
+  await declined.waitFor();
+  assert.deepEqual(rejectedActions,['defaults']);
+  await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-pdp-status]').textContent.includes('declined'));
+  await pdp.locator('[data-pdp-refresh]:enabled').waitFor();
+  assert.deepEqual(rejectedActions,['defaults','read','read']);
+  rejectPdp=false;
   packetDenied=true;
   await pdp.getByRole('button',{name:'Refresh',exact:true}).click();
   await pdp.getByText('GMM cause 14 · GPRS services not allowed on this network').waitFor();

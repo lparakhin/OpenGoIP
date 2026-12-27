@@ -48,6 +48,30 @@ RESUMED_SOFTSIM = (
 )
 
 
+def confirmed_operator_alias(db, generation, operator):
+    # A gateway LOGIN can switch between the two COPS output formats. Only
+    # the current modem session can establish that they identify one network.
+    previous = db.execute(
+        'SELECT g.line_id,g.serving_operator,m.module_logout_at FROM gateway_sim_observations g '
+        'JOIN lines l ON l.id=g.line_id LEFT JOIN remote_sim_credentials m ON m.device_id=l.device_id '
+        'AND m.ordinal=l.ordinal AND m.role=2 '
+        "WHERE g.generation=? AND g.registration='registered' AND g.serving_operator<>? "
+        "AND (g.serving_operator ~ '^[0-9]{5,6}$')<>? AND g.observed_at>clock_timestamp()-interval '60 seconds'",
+        (generation, operator, bool(re.fullmatch('[0-9]{5,6}', operator))),
+    ).fetchone()
+    if not previous:
+        return None
+    line = previous['line_id']
+    report = binding_reports(db, [line])[line]
+    creg = report['line_creg']
+    if (report['line_gsm_state'] != 'registered' or not creg or not creg['fresh']
+            or (previous['module_logout_at'] and previous['module_logout_at'] >= creg['observed_at'])):
+        return None
+    if {operator, previous['serving_operator']} == {creg['operator_name'], creg['operator_plmn']}:
+        return previous['serving_operator']
+    return None
+
+
 def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION_GAP_SECONDS):
     fields = event.metadata
     iccid, imsi, number = (fields.get(key) for key in ('iccid', 'imsi', 'num'))
@@ -65,6 +89,7 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
         cell_info = None
     packet_attached = {'Y': True, 'N': False, '1': True, '0': False}.get(fields.get('CGATT'))
     disabled = {'1': True, '0': False}.get(fields.get('disable_status'))
+    alias = confirmed_operator_alias(db, credential['generation'], operator) if state == 'registered' and operator else None
     # Continuity of a registration is independent of permission to dispatch.
     # Only a recent report can authorize an operation, even during a short gap.
     saved = db.execute(
@@ -77,7 +102,8 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
         'rssi=EXCLUDED.rssi,cell_info=EXCLUDED.cell_info,packet_attached=EXCLUDED.packet_attached,'
         'call_reports_disabled=EXCLUDED.call_reports_disabled,'
         f'registration_since=CASE WHEN {NEW_ATTACHMENT} OR '
-        'gateway_sim_observations.serving_operator IS DISTINCT FROM EXCLUDED.serving_operator '
+        '(gateway_sim_observations.serving_operator IS DISTINCT FROM EXCLUDED.serving_operator '
+        'AND NOT COALESCE(gateway_sim_observations.serving_operator=?,FALSE)) '
         'THEN EXCLUDED.registration_since ELSE gateway_sim_observations.registration_since END,'
         f'location_since=CASE WHEN {NEW_ATTACHMENT} THEN EXCLUDED.registration_since '
         'ELSE COALESCE(gateway_sim_observations.location_since,gateway_sim_observations.registration_since) END,'
@@ -89,7 +115,7 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
         'RETURNING line_id,observed_at,registration_since',
         (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached, disabled,
-         credential['device_id'], credential['line'], registration_gap_seconds, registration_gap_seconds),
+         credential['device_id'], credential['line'], registration_gap_seconds, alias, registration_gap_seconds),
     ).fetchone()
     if not saved:
         return
@@ -248,12 +274,13 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
             creg = {'stat': stat, 'observed_at': report['creg_at'], 'epoch': report['radio_epoch'],
                     'profile': report['profile_id'], 'fresh': report['network_fresh'],
                     'valid_until': report['registration_valid_until'],
-                    'operator_plmn': (report['radio_result'] or {}).get('value')}
+                    'operator_name': report['radio_result'].get('operator_name'),
+                    'operator_plmn': report['radio_result'].get('value')}
         operator = report['serving_operator']
         if creg and creg['fresh'] and (not operator or operator == creg['operator_plmn']):
             # A LOGIN can contain the numeric value while COPS format 2 is
             # active. Keep the name from this same confirmed network only.
-            operator = report['radio_result'].get('operator_name') or creg['operator_plmn']
+            operator = creg['operator_name'] or creg['operator_plmn']
         report_matches_assignment = active and report['after_assignment'] and current_card and (
             report['matches'] and not report['mismatch']
         )

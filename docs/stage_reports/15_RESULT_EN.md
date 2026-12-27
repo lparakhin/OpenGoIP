@@ -2,6 +2,30 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Operator reports and PDP activation
+
+FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.
+
+On 27 December, GoIP-4 line 4 showed `LUXGSM` and then `27001`. The modem had reported both values for the same network.
+On a SoftSIM and a SIM Bank card, activation with an empty APN returned `+CME ERROR 100`.
+The modem reported `CGREG 5` and `CGATT 1` before and after the request. These values confirm packet registration in roaming and GPRS attachment. The error does not identify the cause.
+
+* The [portal](../../portal/app.js) displays saved results on opening a line. The [worker](../../goipcontrol/registration_poll.py) still checks the modem after registration. **Read radio settings** requests a new check. If another session starts before the server accepts a read, the portal can queue that read once. It never repeats a change.
+* The [gateway handler](../../goipcontrol/gateway_sim.py) checks the operator name and numeric code against the same current modem result. An exact match preserves the registration time, roaming status, selection mode and BCCH result. A format change alone cannot start a second PDP activation. The SIM, connection and registration checks still apply.
+* The [packet worker](../../goipcore/packet_data.py) asks for an explicit APN for the next test if activation returns code 100 and a new read confirms packet service and the inactive context with an empty APN. The message includes the context number and omits APN values. Saving the APN and activating the context are separate operations.
+
+The [packet tests](../../tests/test_packet_data.py) cover manual and automatic failures, a custom APN and a detach.
+The [SoftSIM test](../../tests_postgres/test_remote_sim_registration.py) simulates alternating name and code reports, a rejected activation, an APN edit, explicit activation with an IPv4 address and a different operator.
+The [browser test](../../tools/test_noc_browser.mjs) checks the requests on opening and reopening a line and a conflict with automatic activation.
+The tests use simulated responses. The installed modem, subscription and roaming partner still require a live check. No command went to customer equipment.
+
+Verification on the recovered changes
+
+* `python3 tools/check_dev.py` passed 469 application tests and 60 protocol tests. The application suite includes the 34 packet data tests. `python3 tools/build_openapi.py --check` confirmed 173 paths and 224 operations.
+* `bash tools/test_postgres.sh` used disposable PostgreSQL 17 containers. All 84 tests in `test_gateway_registration` passed. The other 89 tests passed in `test_gateway_uptime`, `test_network_observations`, `test_foundation` and `test_remote_sim_registration`. An earlier run read two versions of the portal script during an edit. The complete group passed with unchanged files.
+* The virtual tests covered GoIP-1 and GST profiles with 4, 8, 16 and 32 ports. They checked modem-specific commands, operator selection, BCCH, SIM Toolkit, SIM Bank, Remote SIM, SoftSIM and network location data. Check the installed modem and firmware on each physical gateway before deployment.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed. Chromium used the PostgreSQL fixture over HTTPS. The portal waited for automatic activation, retried a rejected read once and stopped after a second conflict. It did not retry a rejected preference change.
+
 ## GST M26 packet data and operator selection
 
 FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.

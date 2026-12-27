@@ -333,6 +333,34 @@ class PacketDataTests(unittest.TestCase):
             self.assertIsNone(self.feed(change, settings + transition + self.visited))
             self.assertEqual(list(change.commands), ['AT+CGACT=1,1'])
 
+    def test_cme_100_apn_guidance_requires_attached_inactive_default_context(self):
+        custom = [(pdp.DEFINITIONS, ['+CGDCONT: 1,"IP","example.private"']), self.off[1]]
+        for before, service, after, hint in (
+            (self.off, self.visited, self.off, True),
+            (self.off, self.detached, self.off, False),
+            (self.off, self.visited, custom, False),
+            (custom, self.visited, custom, False),
+        ):
+            reject = [('AT+CGACT=1,1', [], '+CME ERROR: 100')]
+            _, (status, reason) = self.exchange(self.visited + before + self.visited + reject
+                                                + service[::-1] + after, m26=True, automatic=True, roaming=True)
+            self.assertEqual(status, 'failed')
+            self.assertIn('CME ERROR 100. Unknown modem error', reason)
+            self.assertEqual('Try an explicit APN for the next test on context 1' in reason, hint)
+            self.assertNotIn('example.private', reason)
+
+    def test_manual_cme_100_guidance_names_the_affected_context(self):
+        off = [(pdp.DEFINITIONS, ['+CGDCONT: 2,"IP",""']), (pdp.STATES, ['+CGACT: 2,0'])]
+        previous, _ = self.exchange(self.visited[::-1] + off + self.caps, m26=True)
+        request = dict(target='pdp', action='apply', mode='activate', snapshot='a' * 32, cid=2)
+        change = pdp.Exchange(request, previous, m26=True)
+        reject = [('AT+CGACT=1,2', [], '+CME ERROR: 100')]
+        status, reason = self.feed(change, off + self.visited + reject + self.visited[::-1] + off)
+        self.assertEqual(status, 'failed')
+        self.assertIn('Try an explicit APN for the next test on context 2', reason)
+        self.assertFalse(change.commands)
+        self.assertIsNone(change.rejected_apn)
+
     def test_g610_auto_activation_uses_new_evidence_after_cme_148(self):
         transition = [self.home[0], self.detached[1]]
         reject = [('AT+CGACT=1,1', [], '+CME ERROR: 148')]

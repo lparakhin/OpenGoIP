@@ -19,7 +19,8 @@ PREFIXES = {cmd: (cmd[2:].rstrip('=?') + ':',)
             for cmd in (REGISTRATION, ATTACH, CAPABILITIES, DEFINITIONS, STATES)}
 # TS 27.007 section 9.2. These are command errors, independent of CGREG status.
 PDP_ERRORS = {
-    30: 'No network service', 31: 'Network timeout', 107: 'GPRS services not allowed',
+    30: 'No network service', 31: 'Network timeout', 100: 'Unknown modem error',
+    107: 'GPRS services not allowed',
     111: 'PLMN not allowed', 113: 'Roaming not allowed in this location area',
     114: 'GPRS services not allowed on this network', 127: 'Missing or unknown APN',
     132: 'Service option not supported', 133: 'Service option not subscribed',
@@ -211,6 +212,7 @@ class Exchange:
         self.results = {}
         self.write = None
         self.rejection = None
+        self.default_apn_cid = None
         self.verify = None
         self.recovered = False
 
@@ -479,7 +481,16 @@ class Exchange:
 
     def finish(self):
         if self.rejection:
-            return 'failed', f'{self.rejection} After the request · {self.service_detail()}.'
+            reason = f'{self.rejection} After the request · {self.service_detail()}.'
+            # CME 100 gives no cause. Suggest a controlled test only if the
+            # same empty context is still inactive and GPRS is available.
+            cid = (self.verify or self).default_apn_cid
+            item = context(self.report, cid) if cid else None
+            if (item and item['apn'] == '' and item['active'] is False
+                    and self.report.get('attached') and self.report.get('packet_registration') in (1, 5)):
+                reason += (f' Try an explicit APN for the next test on context {cid}.'
+                           ' Enter the APN from your SIM provider and select Save APN before activation.')
+            return 'failed', reason
         if self.verify:
             return self.verify.confirm_change(self.report)
         if self.automatic:
@@ -548,6 +559,8 @@ class Exchange:
                     self.rejection += f' Before activation · {self.service_detail()}.'
                     if item and item['apn'] == '':
                         self.rejection += ' The context used the network default APN.'
+                        if code and number == 100:
+                            self.default_apn_cid = cid
             self.results.clear()
             self.recheck = None
             if command == ATTACH_GPRS:

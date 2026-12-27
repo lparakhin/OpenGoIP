@@ -1,5 +1,10 @@
 # Development stage status
 
+Chromium and the virtual GoIP-4 with an M26 modem passed the [operator and PDP checks](stage_reports/15_RESULT_EN.md#operator-reports-and-pdp-activation). Tests on physical gateways are still pending.
+Opening a GoIP line shows the stored operator and BCCH settings. Select **Read radio settings** for a new check.
+[Stage 15](stage_reports/15_RESULT_EN.md#operator-reports-and-pdp-activation) describes how the server matches a name to its numeric network code.
+If the modem rejects activation with an empty APN, see [Check the APN after CME error 100](GS_AND_MODEM_AT_REFERENCE_EN.md#check-the-apn-after-cme-error-100).
+
 [Packet data and GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on GST GoIP-4, 8, 16 and 32 require a confirmed M26 on the selected port.
 The server can activate IPv4 context 1 at home. Automatic activation in roaming requires permission for the current SIM assignment.
 [Stage 15](stage_reports/15_RESULT_EN.md#gst-m26-packet-data-and-operator-selection) describes the simulated SoftSIM checks and the remaining hardware tests.

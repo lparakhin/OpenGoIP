@@ -58,7 +58,9 @@ The worker checks the local queue every four seconds. At the first idle opportun
 
 The [line card](GS_AND_MODEM_AT_REFERENCE_EN.md#radio-settings-after-registration) uses the results from this registration. The map uses the serving MCC and MNC together with a complete LAC and cell ID. It preserves leading zeros in both codes. A conflicting serving code blocks location lookup. The server does not substitute the home code from the SIM. The external lookup setting stays unchanged.
 
-The worker saves the start time before sending the command. A timeout, an invalid reply or a worker restart does not schedule another attempt for the same registration. If the result is unknown, open the line details to read the operator settings. A manual operator operation can also read registration.
+The worker saves the start time before sending the command. A timeout, an invalid reply or a worker restart does not schedule another attempt for the same registration. If the result is unknown, open the line details and select **Read radio settings**. A manual operator operation can also read registration.
+
+A gateway can report the same operator as a name or as a numeric code. If a current modem report confirms the exact pair, a change between these formats preserves the registration time and the roaming result. It cannot start a second automatic PDP activation. A different operator, a change of SIM or a new connection still requires a new check.
 
 **Serving operator** shows **R** for voice roaming. **Network observations** shows **Registered while roaming**, **R** and the observation time for **Voice (CS)**. The network filter can select another domain without changing the voice indicator in the line table.
 

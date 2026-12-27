@@ -1,5 +1,16 @@
 # Development progress
 
+## Operator reports and PDP activation
+
+FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.
+[Stage 15](stage_reports/15_RESULT_EN.md#operator-reports-and-pdp-activation) records the field reports and test limits.
+The [portal](../portal/app.js) reads stored settings when a line opens.
+The [registration handler](../goipcontrol/gateway_sim.py) preserves the current session when a confirmed operator name and code alternate.
+The [packet worker](../goipcore/packet_data.py) gives [APN instructions](GS_AND_MODEM_AT_REFERENCE_EN.md#check-the-apn-after-cme-error-100) after a verified rejection with an empty APN.
+The [SoftSIM test](../tests_postgres/test_remote_sim_registration.py) covers rejection, APN configuration and separate activation with a simulated modem.
+The offline checks passed 469 application tests and 60 protocol tests. Chromium verified that a second conflict stops the read and that the portal does not repeat a rejected preference change.
+The installed modem and the mobile network still require a live check.
+
 ## GST M26 packet data and operator selection
 
 FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.

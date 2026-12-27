@@ -537,6 +537,9 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_gst_softsim_waits_for_roaming_permission(self):
         self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='roaming')
 
+    def test_gst_softsim_operator_format_does_not_repeat_roaming_activation(self):
+        self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='rejected')
+
     def test_gst_softsim_waits_for_confirmed_registration_type(self):
         self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='unknown')
 
@@ -548,8 +551,15 @@ class RemoteSimRegistrationTests(PostgresCase):
         path = f'lines/{line}/radio'
         packet = (f'req:71;id:fixture-sms;pass:fixture-sms-password;imsi:{imsi};'
                   'iccid:89010000000000000001;gsm_status:LOGIN;pro:27001;CGATT:N;').encode()
-        self.assertTrue(gateway_listener.sms_registration(self.settings, WRAPPING_KEY, packet, *peer))
-        worker.receive(packet, peer)
+        if network == 'rejected':
+            packet = packet.replace(b'27001', b'Visited').replace(b'CGATT:N', b'CGATT:Y')
+
+        def heartbeat(seq, operator):
+            login = packet.replace(b'req:71;', f'req:{seq};'.encode()).replace(b'pro:Visited;', b'pro:' + operator + b';')
+            self.assertTrue(gateway_listener.sms_registration(self.settings, WRAPPING_KEY, login, *peer))
+            worker.receive(login, peer)
+
+        heartbeat(71, b'Visited')
         view = admin.get('/api/v1/' + path).json()
         self.assertTrue(view['available'], view['reason'])
         self.assertTrue(view['pdp_supported'])
@@ -567,11 +577,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                 self.assertEqual(at.split()[2], query)
                 [at] = worker.receive(b'AT:' + session + b';count:' + str(seq).encode() +
                     b';id:fixture-sms;password:fixture-sms-password;receive:write:' +
-                    query + b'\r\n' + answer + b'\r\nOK', peer)
+                    query + b'\r\n' + answer + (b'' if answer.startswith(b'+CME ERROR:') else b'\r\nOK'), peer)
             self.assertTrue(at.startswith(b'ATSTOP '))
             worker.receive(b'STOP ' + session + b' OK', peer)
 
-        stat = {'roaming': b'5', 'home': b'1', 'unknown': b'4'}[network]
+        stat = {'roaming': b'5', 'rejected': b'5', 'home': b'1', 'unknown': b'4'}[network]
         registration = [(b'AT+CREG?', b'+CREG: 0,' + stat)]
         if network != 'unknown':
             registration.extend([(b'AT+QLOCKF?', b'+QLOCKF: 0'), (b'AT+COPS?', b'+COPS: 0,0,"Visited"'),
@@ -585,13 +595,57 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             return
         self.assertEqual(gateway['operator_name'], 'Visited')
-        if network == 'roaming':
+        if network in ('roaming', 'rejected'):
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
             policy = write('POST', path, dict(target='pdp', action='defaults', enabled=True, roaming=True,
                            binding_id=view['binding_id'], binding_generation=view['binding_generation']))
             self.assertTrue(policy['pdp_defaults']['roaming'])
         attached = [(b'AT+CGATT?', b'+CGATT: 1'), (b'AT+CGREG?', b'+CGREG: 0,' + stat)]
+
+        if network == 'rejected':
+            off = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""'), (b'AT+CGACT?', b'+CGACT: 1,0')]
+            exchange([*attached, *off, *attached, (b'AT+CGACT=1,1', b'+CME ERROR: 100'), *attached[::-1], *off])
+            for seq, operator in enumerate((b'27001', b'Visited', b'27001'), 72):
+                heartbeat(seq, operator)
+                worker.check_at = 0
+                self.assertEqual(worker.poll(), [])
+                current = admin.get('/api/v1/' + path).json()
+                self.assertEqual(current['gateway_report']['creg_stat'], 5)
+                self.assertEqual(current['gateway_report']['operator_name'], 'Visited')
+                self.assertEqual(current['gateway_report']['serving_plmn'], '27001')
+                self.assertEqual({i['target'] for i in current['observed']}, {'bcch', 'operator'})
+                self.assertIn('CME ERROR 100', current['pdp_defaults']['reason'])
+                self.assertIn('Try an explicit APN for the next test on context 1',
+                              current['pdp_defaults']['reason'])
+                line_status = admin.get('/api/v1/lines/' + line).json()
+                self.assertEqual(line_status['serving_operator'], 'Visited')
+                self.assertEqual(line_status['serving_plmn'], '27001')
+                self.assertEqual(line_status['roaming_badge'], 'current')
+                self.assertTrue(line_status['packet_attached'])
+                self.assertFalse(line_status['pdp_active'])
+            caps = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),("IP"),,,(0),(0)')]
+            defined = (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"')
+            exchange([*attached[::-1], *off, *caps], dict(target='pdp', action='read'))
+            snapshot = admin.get('/api/v1/' + path).json()['operations'][0]
+            exchange([*caps, *off, (b'AT+CGDCONT=1,"IP","example.net"', b''), *attached[::-1], defined, off[1]],
+                     dict(target='pdp', action='apply', cid=1, mode='configure', apn='example.net',
+                          pdp_type='IP', snapshot=snapshot['id']))
+            saved = admin.get('/api/v1/' + path).json()['operations'][0]
+            self.assertEqual(saved['status'], 'succeeded')
+            self.assertFalse(saved['observation']['contexts'][0]['active'])
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            exchange([defined, off[1], *attached, (b'AT+CGACT=1,1', b''), *attached[::-1], defined,
+                      (b'AT+CGACT?', b'+CGACT: 1,1'), (b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.4"'), *caps],
+                     dict(target='pdp', action='apply', cid=1, mode='activate', snapshot=saved['id']))
+            self.assertEqual(admin.get('/api/v1/lines/' + line).json()['pdp_addresses'], ['10.0.0.4'])
+            heartbeat(75, b'Another')
+            changed = admin.get('/api/v1/' + path).json()
+            self.assertNotIn('creg_stat', changed['gateway_report'])
+            self.assertNotIn('serving_plmn', changed['gateway_report'])
+            self.assertEqual(changed['observed'], [])
+            return
         contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"')]
         exchange([(b'AT+CGATT?', b'+CGATT: 0'), (b'AT+CGREG?', b'+CGREG: 0,0'), (b'AT+CGATT=1', b''),
                   *attached, *contexts, (b'AT+CGACT?', b'+CGACT: 1,0'), *attached, (b'AT+CGACT=1,1', b''),

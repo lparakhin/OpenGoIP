@@ -121,11 +121,11 @@ Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-
 
 ### Radio settings after registration
 
-On GoIP-1, 4, 8, 16 and 32, **Radio selection** uses the [registration check](NETWORK_ROAMING_EN.md). A current result shows **Automatic** or **Manual**, the operator, MCC, MNC and the lock state. Select **Read radio settings** for a new check. The portal requests missing settings when you open a registered line. The portal waits while the gateway has an active AT session.
+On GoIP-1, 4, 8, 16 and 32, **Radio selection** uses the [registration check](NETWORK_ROAMING_EN.md). A current result shows **Automatic** or **Manual**, the operator, MCC, MNC and the lock state. When you open a line, the portal shows the stored results. It sends no AT commands. If a setting is missing, select **Read radio settings** for a new check. The portal waits until the current AT session ends.
 
 The worker sends `AT+CREG?`, the lock query and `AT+COPS?` in sequence. G610 uses `AT+GTBCCH?`. M26 and M35 use `AT+QLOCKF?`. If the registered modem reports a name, `AT+COPS=3,2` sets the output format for a second `AT+COPS?`. The worker accepts a five- or six-digit code only for the same selection mode. It restores the previous long or short name format. These checks do not select a network, scan for cells or change the BCCH lock.
 
-If the gateway reports **Not registered**, the portal pauses automatic reads when you open the line. Select **Read radio settings** to request the operator and supported BCCH settings. In **Packet data / GPRS**, select **Refresh** to request a packet report.
+If the gateway reports **Not registered**, you can still select **Read radio settings** to request the operator and supported BCCH settings. In **Packet data / GPRS**, select **Refresh** to request a packet report.
 
 **Registration denied** means the modem reported a current `+CREG` status of 3 for this assignment. The portal shows the observation time and the cause when the modem supplies one. A command error, a GSM logout or an unanswered card request alone cannot establish a network denial. After an operator query returns an error, the scheduled registration query can still provide this status.
 
@@ -209,6 +209,17 @@ On M26 the automatic check starts with `AT+CGATT?` and `AT+CGREG?` even if the g
 If **GPRS login** shows **Not registered** and **GPRS attach** shows **Detached**, check **Configurations → SIM → GPRS Registration** on the GoIP. On the reviewed GoIP-1 firmware, **Disable** can detach the modem at startup. OpenGoIP does not change this gateway setting. **Registration denied** requires an explicit registration status of 3. A missing context report does not establish a denial or an empty list.
 
 The server leaves any active context alone. It uses context 1 only when the modem supports IPv4. It preserves the configured APN. If two complete reads show no contexts, it defines context 1 with the network default APN and verifies the definition before activation. A different PDP type or a list containing only other context IDs requires manual selection. Check **Last automatic check** for the result. If activation fails, check the APN and use **Refresh** before making a manual change.
+
+#### Check the APN after CME error 100
+
+`+CME ERROR 100` means that the modem did not give a specific cause. `CGREG 5` confirms packet registration in roaming. `CGATT 1` confirms GPRS attachment. These results do not confirm an active PDP context.
+
+If `AT+CGACT` fails with code 100 and an empty APN, the worker checks the packet service and the context again. If GPRS is still available and the context is still inactive with an empty APN, the message asks for an explicit APN for the next test. The network default can work on a different gateway. The server does not guess an APN or repeat the failed activation.
+
+1. Get the APN for this SIM from the SIM provider.
+2. In **Packet data / GPRS**, select **Refresh**. Find the inactive context in the message.
+3. Select **Edit APN and PDP type**. Enter the APN and select **Save APN**.
+4. Check the saved APN. Activation is a separate step. If you accept the data charges, switch on the context and check its status and address.
 
 #### Recovery after CME error 148
 

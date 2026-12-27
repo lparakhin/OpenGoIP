@@ -111,7 +111,7 @@ def radio_issue(db, line_id, request):
     if request['target'] == 'operator' and operator_recovery(db, report, setting):
         return None
     if setting and not locked and (setting['status'] != 'succeeded' or observation.get('mode') in (None, 'unknown')):
-        return 'Open the line again to read the modem setting.'
+        return 'Select Read radio settings to check the modem before a change.'
     if request['target'] == 'bcch' and not bcch_registration_ready(db, line_id, report):
         if request.get('mode') != 'auto' or not (locked or observation.get('mode') == 'manual'):
             return BCCH_REGISTRATION_REQUIRED

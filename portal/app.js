@@ -4324,7 +4324,7 @@ const radioPanels=new WeakMap();
 function lineRadioPanel(id){
   return `<section class="line-radio card-diagnostics" data-line-radio="${esc(id)}">
     <h3>Radio selection</h3>
-    <p data-radio-paused hidden>Automatic reads are paused while the gateway has no GSM registration.</p>
+    <p data-radio-paused hidden>The gateway has no GSM registration. Select Read radio settings to check the modem.</p>
     <button type="button" data-radio-read hidden>Read radio settings</button>
     <p class="muted" data-radio-availability role="status">Checking SMS Server…</p>
     <div class="line-radio-grid">${Object.entries(radioTargets).map(([target,label])=>`
@@ -4399,7 +4399,7 @@ function pdpResults(report,editable,activationFailed){
     <div><small>GPRS login</small><strong>${registration}</strong>${cause?`<div>${esc(cause)}</div>`:''}</div>
     <div><small>GPRS attach</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
     </div>
-    ${activationFailed?'<p role="status">Check the APN and packet service with the SIM provider. Select Refresh before another change.</p>':
+    ${activationFailed?'<p role="status">Select Refresh to check the context. If it is inactive, select Edit APN and PDP type to change its APN.</p>':
       attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
     ${report.transport_note?`<p class="muted" role="status">${esc(report.transport_note)}</p>`:''}
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
@@ -4484,7 +4484,8 @@ function showPacketData(section,state,busy){
   message.classList.toggle('line-radio-searching',Boolean(pending||waiting));
   setRadioText(message,loadError||data?.reason||pdp.error||progress||
     (pending?.action==='automatic'?'Checking automatic IPv4 activation…':pending?.action==='defaults'?'Saving preferences…':'')||
-    (pending||waiting?'Reading packet data…':result||'Refresh to read the current settings.'));
+    (waiting&&!pending&&busy?'Waiting for the current AT session to finish…':pending||waiting?'Reading packet data…':
+      result||'Refresh to read the current settings.'));
   // Keep the last confirmed switch position during a change. Never show an optimistic result.
   if(available&&pending?.action==='apply'&&pdp.rendered){
     for(const input of output.querySelectorAll('input,button,select'))input.disabled=true;
@@ -4708,6 +4709,9 @@ function showRadioState(section,state){
       }
     }
     if(!sending&&pending&&job.status==='queued')result='Waiting for the SMS Server to start the operation…';
+    if(available&&!verified&&!recovery&&!result&&!busy&&!checking){
+      result='No confirmed setting. Select Read radio settings to check the modem.';
+    }
     const output=card.querySelector('[data-radio-result]');
     output.hidden=!available||!result;
     output.classList.toggle('line-radio-searching',Boolean(pending&&result));
@@ -4729,7 +4733,9 @@ function nextRadioRead(state){
   }
   const active=pendingRadio(state.data);
   if(active){
-    if(active.request.action==='read')state.reads.delete(active.request.target);
+    if(active.request.action==='read'&&!state[active.request.target]?.deferredRead){
+      state.reads.delete(active.request.target);
+    }
     return;
   }
   for(const target of Object.keys(radioTargets)){
@@ -4776,7 +4782,6 @@ async function loadLineRadio(section){
       for(const target of Object.keys(radioTargets))state[target]={};
       state.explicitRead=false;
       state.reads.clear();
-      if(data.available&&!paused)queueRadioSettings(state,data);
       state.pdp={onOpen:section.querySelector('[data-pdp]').open};
       if(data.available&&!paused&&data.pdp_supported!==false&&state.pdp.onOpen)state.reads.add('pdp');
     }else if(paused&&!state.explicitRead){
@@ -4834,6 +4839,8 @@ async function submitLineRadio(card,request){
   }
   clearTimeout(state.timer);
   ++state.ticket;
+  const retry=panel.deferredRead;
+  delete panel.deferredRead;
   state.sending={target,...request};
   panel.error='';
   if(request.action==='scan'){
@@ -4850,8 +4857,17 @@ async function submitLineRadio(card,request){
       delete panel.manual;
     }
   }catch(error){
-    panel.error=error.message;
-    if(request.action!=='read'&&target!=='pdp')state.reads.add(target);
+    // A worker can claim the gateway between the GET and the POST. A
+    // rejected read is safe to queue once. Never resubmit a change.
+    const occupied=error.status===409&&['Automatic IPv4 activation is in progress.',
+      'A radio operation is already pending on this line.'].includes(error.message);
+    if(request.action==='read'&&occupied&&!retry){
+      panel.deferredRead=true;
+      state.reads.add(target);
+    }else{
+      panel.error=occupied?'The gateway was busy. The server declined the request.':error.message;
+      if(request.action!=='read'&&target!=='pdp')state.reads.add(target);
+    }
   }finally{
     delete state.sending;
     if(section.isConnected&&$('#modal').open)await loadLineRadio(section);
