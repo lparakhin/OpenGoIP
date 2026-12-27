@@ -119,7 +119,11 @@ Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-
 | Confirmed SIM with GSM registration | Automatic or manual selection | Automatic or manual selection |
 | Gateway offline or incompatible profile | Unavailable | Unavailable |
 
-When the line is available, **Radio selection** reads the operator mode and GSM registration (`AT+COPS?` and `AT+CREG?`). It then reads the BCCH lock state with `AT+GTBCCH?` on G610 or `AT+QLOCKF?` on M26. These queries preserve the selected network and channel. If a radio job is in progress, the portal waits for it to finish.
+### Radio settings after registration
+
+On GoIP-1, 4, 8, 16 and 32, **Radio selection** uses the [registration check](NETWORK_ROAMING_EN.md). A current result shows **Automatic** or **Manual**, the operator, MCC, MNC and the lock state. Select **Read radio settings** for a new check. The portal requests missing settings when you open a registered line. The portal waits while the gateway has an active AT session.
+
+The worker sends `AT+CREG?`, the lock query and `AT+COPS?` in sequence. G610 uses `AT+GTBCCH?`. M26 and M35 use `AT+QLOCKF?`. If the registered modem reports a name, `AT+COPS=3,2` sets the output format for a second `AT+COPS?`. The worker accepts a five- or six-digit code only for the same selection mode. It restores the previous long or short name format. These checks do not select a network, scan for cells or change the BCCH lock.
 
 If the gateway reports **Not registered**, the portal pauses automatic reads when you open the line. Select **Read radio settings** to request the operator and supported BCCH settings. In **Packet data / GPRS**, select **Refresh** to request a packet report.
 
@@ -134,7 +138,7 @@ If the gateway reports **Not registered**, the portal pauses automatic reads whe
 - OpenGoIP assembles the operator list in packet order after the command echo. If a name is missing, the list shows the available name or the numeric network code. The modem must supply a five-digit or six-digit code for each entry. A failed search does not change the network. A forbidden network stays unavailable.
 - If the mode is **Unknown** but the modem answered `AT+CREG?` in this session, the first switch action starts the same search. The portal clears the list when the SIM assignment changes.
 - Manual selection uses `AT+COPS=4,2,"PLMN"` (3GPP TS 27.007 §7.3). OpenGoIP accepts readback mode 1 or 4 with the requested numeric operator code. If the modem reports mode 0, OpenGoIP marks the manual selection as failed. Registration has a separate status. These checks use simulated G610 and M26 replies. Hardware verification is pending.
-- After the operator read, OpenGoIP restores the long name format with `AT+COPS=3,0`. If the session ends first, the next successful operator query with the same gateway credentials completes the pending format change. It does not repeat the network selection.
+- After manual selection, OpenGoIP restores the long name format with `AT+COPS=3,0`. If the session ends first, the next successful operator query with the same gateway credentials completes the pending format change. It does not repeat the network selection.
 - Turn **Automatic** back on to close the list. If the modem is already in automatic mode, closing the list sends no command. Otherwise, this requests automatic selection with `AT+COPS=0`. Turn **Automatic** off again to repeat the search.
 
 **BCCH channel**

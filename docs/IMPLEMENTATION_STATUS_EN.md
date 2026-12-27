@@ -1,5 +1,10 @@
 # Development stage status
 
+[Schema 117](../goipcontrol/migrations/117_modem_settings.sql) adds [radio settings after registration](GS_AND_MODEM_AT_REFERENCE_EN.md#radio-settings-after-registration).
+GoIP-1, 4, 8, 16 and 32 share one AT session per gateway. The map can use a numeric serving PLMN with the current cell.
+The [M26 menu](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) temporarily enables external control when necessary.
+See the [stage report](stage_reports/15_RESULT_EN.md#radio-settings-and-temporary-sim-toolkit-control) for the test limits.
+
 [Schema 116](../goipcontrol/migrations/116_gst_m26_toolkit.sql) enables [SIM Toolkit menu reads](PHYSICAL_SIM_TOOLKIT_EN.md) for confirmed M26 ports on GST GoIP-4, 8, 16 and 32 gateways.
 A cached menu alone is read-only. The [operator search](GS_AND_MODEM_AT_REFERENCE_EN.md) distinguishes background reports from scan results.
 The [stage 15 report](stage_reports/15_RESULT_EN.md#gst-operator-scans-and-m26-sim-toolkit) lists firmware evidence and test limits. Physical modem verification remains open.

@@ -8,7 +8,7 @@ from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
 
-from . import gst_modems, pdp_defaults, sms_profiles
+from . import gst_modems, pdp_defaults, registration_poll, sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
@@ -93,6 +93,8 @@ def read(db, settings, user, line_id):
             gateway['packet_attached'] = report['line_packet_attached']
         if report['line_creg'] and report['line_creg']['fresh']:
             gateway['creg_stat'] = report['line_creg']['stat']
+            if plmn := report['line_creg']['operator_plmn']:
+                gateway['serving_plmn'] = plmn
     if modem and profile_id is None and not modem['model']:
         reason = 'No supported modem identified on this line. Check Web login and the GSM status on the gateway.'
     reason = reason or sim_issue(report)
@@ -127,11 +129,21 @@ def read(db, settings, user, line_id):
             record['observed_at'] = stamp.isoformat()
         if record['request']['action'] in ('read', 'apply'):
             settings_by_target.setdefault(record['request']['target'], record)
+    cached = registration_poll.settings(db, line_id, report)
     observed = [
         {'target': target, 'observed_at': record['observed_at'], 'observation': record['observation']}
         for target, record in settings_by_target.items()
-        if record['status'] == 'succeeded' and (record['observation'] or {}).get('mode') not in (None, 'unknown')
+        if target not in cached and record['status'] == 'succeeded'
+        and (record['observation'] or {}).get('mode') not in (None, 'unknown')
     ]
+    for item in observed:
+        if item['target'] in ('operator', 'bcch') and report['registration_state'] == 'registered':
+            latest = settings_by_target[item['target']]
+            if (report['line_registration_since'] and item['observed_at'] >= report['line_registration_since']
+                    and current_session(db, latest['id'])):
+                item['source'] = 'operation'
+    observed.extend(cached.values())
+    info['bridge_busy'] = registration_poll.bridge_busy(db, line_id)
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
             **({} if modem else {'pdp_defaults': pdp_defaults.settings(db, line_id, report)}),

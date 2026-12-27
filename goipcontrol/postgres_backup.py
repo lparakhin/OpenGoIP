@@ -158,7 +158,8 @@ def pause_restored_access(db, version):
         db.execute('UPDATE integration_channels SET enabled=false,inbound_enabled=false,revision=revision+1 '
                    'WHERE enabled OR inbound_enabled')
     if version >= 60:
-        db.execute('UPDATE gateway_credentials SET operator_format_generation=NULL WHERE operator_format_generation IS NOT NULL')
+        db.execute('UPDATE gateway_credentials SET operator_format_generation=NULL,operator_restore_format=NULL,'
+                   'toolkit_restore=NULL WHERE operator_format_generation IS NOT NULL OR toolkit_restore IS NOT NULL')
     if version >= 16:
         db.execute('UPDATE gateway_credentials SET last_seen=NULL WHERE last_seen IS NOT NULL')
     if version >= 17:

@@ -566,7 +566,7 @@ try {
   });
   await page.goto(new URL('#lines',fixture.url).href);
   const carrierRow=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
-  // The fixture sends a single heartbeat. Keep using the same line after its carrier expires.
+  // Keep the same line when the simulated registration changes.
   const carrierLineId=await carrierRow.getByRole('button',{name:'Open',exact:true}).getAttribute('data-detail');
   const liveLine=page.locator('#records-table').getByRole('row').filter({has:page.locator(`[data-detail="${carrierLineId}"]`)});
   await liveLine.getByText('Registered',{exact:true}).waitFor();
@@ -624,7 +624,6 @@ try {
   await page.route('**/api/v1/lines?*',async route=>{
     const response=await route.fetch();
     const body=await response.json();
-    // The single startup heartbeat can expire before the next refresh.
     const item=body.items.find(row=>row.id===carrierLineId);
     Object.assign(item,{gsm_state:'registered',serving_operator:'Fixture carrier',
       roaming_state:'roaming',roaming_badge:'current',roaming_source:'CREG'});
@@ -633,7 +632,8 @@ try {
   await page.route('**/api/v1/network/summary?*',async route=>{
     const response=await route.fetch();
     const body=await response.json();
-    const item=body.items.find(row=>row.registration_state==='registered');
+    const item=body.items.find(row=>row.line_id===carrierLineId);
+    assert.ok(item);
     Object.assign(item,{registration_state:'registered_roaming',roaming_state:'roaming',roaming_badge:'current'});
     await route.fulfill({response,json:body});
   },{times:1});
@@ -746,7 +746,7 @@ try {
   await operatorRadio.getByText('Registering on network 00101…',{exact:true}).waitFor();
   finishRadio();
   await operatorRadio.getByText('Searching for a network',{exact:true}).waitFor();
-  await operatorRadio.getByText(/^Manual · 00101/).waitFor();
+  await operatorRadio.getByText(/^Manual · MCC 001 · MNC 01/).waitFor();
   assert.ok(await automaticBcch.isDisabled());
   radioState.bcch_manual_available=true;
   radioState.gateway_report={observed_at:'2026-01-17T10:00:05Z',registration:'registered',operator_name:'Fixture operator'};
@@ -889,6 +889,18 @@ try {
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
   await Promise.all([updatedLines,updatedNetwork]);
   const beforeReopen=radioRequests.length;
+  const previousReadings=radioState.observed;
+  radioState.observed=[
+    {target:'operator',source:'registration',observed_at:'2026-01-17T10:00:00Z',
+      observation:{mode:'auto',operator_name:'Visited',value:'001010',registration:5}},
+    {target:'bcch',source:'registration',observed_at:'2026-01-17T10:00:00Z',observation:{mode:'manual',value:115}},
+  ];
+  await liveLine.getByRole('button',{name:'Open',exact:true}).click();
+  await operatorRadio.getByText(/^Automatic · Visited · MCC 001 · MNC 010/).waitFor();
+  await bcchRadio.getByText(/^Manual · 115/).waitFor();
+  assert.equal(radioRequests.length,beforeReopen);
+  await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
+  radioState.observed=previousReadings;
   const inventoryLine=/\/api\/v1\/lines\/[^/]+$/;
   await page.route(inventoryLine,async route=>{
     const response=await route.fetch();
@@ -1055,7 +1067,7 @@ try {
   await operatorChoice.click();
   await operatorRadio.getByText('Registering on network 00101…').waitFor();
   finishRadio();
-  await operatorRadio.getByText(/^Manual · 00101/).waitFor();
+  await operatorRadio.getByText(/^Manual · MCC 001 · MNC 01/).waitFor();
   await automaticOperator.click();
   await operatorRadio.getByText('Restoring Automatic…').waitFor();
   finishRadio();

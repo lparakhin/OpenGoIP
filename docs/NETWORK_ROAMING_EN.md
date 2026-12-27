@@ -52,9 +52,11 @@ A change in the current gateway registration starts a new interval. The dashboar
 
 ### Check roaming in GoIP lines
 
-The native SMS Server checks voice registration even when the portal is closed. Schema 61 enables the checks on admitted GHSFVT GoIP-1 profiles for G610 (68-2) and M26 (68-9). The gateway must have an authenticated SMS session and report GSM registration. For an assigned SIM, its identity must match the current assignment and card exchange. For a local SIM, the gateway must report an IMSI or ICCID.
+The native SMS Server checks voice registration even when the portal is closed. It supports the admitted GoIP-1 profiles with G610 or M26 and identified GST GoIP-4, 8, 16 and 32 ports with G610, M26 or M35. Each port needs a unique authenticated SMS endpoint. The gateway must report registration and confirm the assigned SIM on the current card path. For a local SIM, the gateway must report an IMSI or ICCID.
 
-The worker checks the local queue every four seconds. It starts up to eight checks per pass. It sends `AT+CREG?` once per continuous registration when the line is idle. A matching operator read can already supply this result. Status 5 confirms roaming. Status 1 confirms home registration. Queued work, active calls and other operations on the gateway take priority.
+The worker checks the local queue every four seconds. At the first idle opportunity it sends `AT+CREG?`. Status 5 confirms roaming. Status 1 confirms home registration. The worker then reads the BCCH lock and operator selection mode. It asks for the numeric serving network if the modem supplied a name. The worker starts at most eight checks on different gateways per pass. It serializes checks on each gateway. Queued work has priority. The delay for packet data on a physical bank card is separate.
+
+The [line card](GS_AND_MODEM_AT_REFERENCE_EN.md#radio-settings-after-registration) uses the results from this registration. The map uses the serving MCC and MNC together with a complete LAC and cell ID. It preserves leading zeros in both codes. A conflicting serving code blocks location lookup. The server does not substitute the home code from the SIM. The external lookup setting stays unchanged.
 
 The worker saves the start time before sending the command. A timeout, an invalid reply or a worker restart does not schedule another attempt for the same registration. If the result is unknown, open the line details to read the operator settings. A manual operator operation can also read registration.
 

@@ -235,8 +235,11 @@ function cell(key,value,record=null){
     value=lineRegistration(record);
     if(pendingModem(record))return badge(value==='modem_not_registered'?'not_registered':'awaiting_sim_report',statusNames[value]);
   }
-  if(key==='serving_operator'&&record?.roaming_badge){
-    return esc(value||'—')+' '+roamingHtml(roamingIndicator(record));
+  if(key==='serving_operator'&&(record?.roaming_badge||record?.serving_plmn)){
+    const code=networkCode(record.serving_plmn);
+    const label=value===record.serving_plmn&&code?'':esc(value||'—');
+    return label+(record.roaming_badge?' '+roamingHtml(roamingIndicator(record)):'')+
+      (code?`<small class="muted">${label?'<br>':''}${esc(code)}</small>`:'');
   }
   if(key==='observed_imsis')return value.map(esc).join('<br>');
   if(key==='multi_imsi')return '<span class="badge">Multi-IMSI</span>';
@@ -4600,9 +4603,14 @@ function showRadioScan(card,scan,pending,current){
     </button></li>`).join('');
 }
 
+function networkCode(value){
+  return typeof value==='string'&&/^[0-9]{5,6}$/.test(value)?`MCC ${value.slice(0,3)} · MNC ${value.slice(3)}`:'';
+}
+
 function pendingRadio(data){
   if(data?.pdp_defaults?.busy)return {request:{target:'pdp',action:'automatic'}};
-  return data?.operations.find(item=>pendingRadioPhases.includes(item.status));
+  return data?.operations.find(item=>pendingRadioPhases.includes(item.status))||
+    (data?.bridge_busy?{request:{target:'bridge',action:'automatic'}}:null);
 }
 
 function showRadioNetwork(card,gateway,observed,reject){
@@ -4626,7 +4634,8 @@ function showRadioState(section,state){
   const busy=sending||job?.request;
   const availability=loadError||data?.reason||(data?'':'Checking SMS Server…');
   setRadioText(section.querySelector('[data-radio-availability]'),
-    [data?.modem && 'Modem '+data.modem,availability].filter(Boolean).join(' · '));
+    [data?.modem && 'Modem '+data.modem,availability,
+      job?.request.target==='bridge'&&'Waiting for the current AT session to finish…'].filter(Boolean).join(' · '));
   section.querySelector('[data-radio-paused]').hidden=!data?.available||data.gateway_report?.registration!=='not_registered';
   section.querySelector('[data-radio-read]').disabled=Boolean(busy)||state.reads.size>0;
   for(const card of section.querySelectorAll('[data-radio-target]')){
@@ -4643,15 +4652,19 @@ function showRadioState(section,state){
     const unsupported=target==='bcch'&&data?.available&&data.bcch_supported===false;
     const available=data?.available&&!loadError&&!unsupported;
     const verified=available&&!checking&&!panel.error&&pending?.action!=='apply'&&
-      setting?.status==='succeeded'&&setting.observed_at===observed?.observed_at&&current&&current.mode!=='unknown';
+      (observed?.source==='registration'||(setting?.status==='succeeded'&&setting.observed_at===observed?.observed_at))&&
+      current&&current.mode!=='unknown';
     const recovery=target==='operator'&&available&&data.operator_recovery&&!checking&&!panel.error&&pending?.action!=='apply';
     const controllable=verified||recovery;
     const allowed=target==='operator'||Boolean(data?.bcch_manual_available);
     const manual=locked||['manual','fallback','deregistered'].includes(current?.mode)||(allowed&&panel.manual);
-    const latest=operations[0];
+    const latest=observed?.source==='registration'&&!pending?null:operations[0];
     const mode=({auto:'Automatic',manual:'Manual',deregistered:'Deregistered',fallback:'Manual with automatic fallback',
       unknown:'Unknown mode'})[current?.mode];
-    const summary=[mode,current?.operator_name||current?.value,date(observed?.observed_at)].filter(value=>value!=null).join(' · ');
+    const code=target==='operator'?networkCode(current?.value):'';
+    const gatewayName=data?.gateway_report?.serving_plmn===current?.value?data?.gateway_report?.operator_name:null;
+    const name=current?.operator_name||(code&&gatewayName!==current.value?gatewayName:code?'':current?.value);
+    const summary=[mode,name,code,date(observed?.observed_at)].filter(value=>value!=null&&value!=='').join(' · ');
     const label=unsupported?'This profile does not support BCCH control.':
       verified?(panel.manual&&current.mode==='auto'?'Modem · ':'')+summary:checking&&available?'':'Unknown';
     setRadioText(card.querySelector('[data-radio-observed]'),label);
@@ -4705,6 +4718,11 @@ function showRadioState(section,state){
 // The gateway has one AT session per line. Consume each read once and wait for the job
 // to finish before starting the next one. Polling the history must never replay a change.
 function nextRadioRead(state){
+  if(!state.explicitRead){
+    for(const entry of state.data.observed||[]){
+      if(entry.source&&['operator','bcch'].includes(entry.target))state.reads.delete(entry.target);
+    }
+  }
   const active=pendingRadio(state.data);
   if(active){
     if(active.request.action==='read')state.reads.delete(active.request.target);
@@ -5514,7 +5532,7 @@ function uptimePanel(r){
 
 function lineStatus(record){
   const modem=pendingModem(record);
-  const operator=record.gsm_state==='registered'&&record.serving_operator
+  const operator=record.gsm_state==='registered'&&(record.serving_operator||record.serving_plmn)
     ?cell('serving_operator',record.serving_operator,record):'—';
   return `<div class="uptime-heading"><strong>Cellular registration</strong>
       <div>${cell('gsm_state',record.gsm_state||'unknown',record)}</div></div>
@@ -5633,6 +5651,7 @@ function toolkitView(data){
     `<p class="muted">${esc(evidence[data.event]||(canRead&&!data.status?'No menu observed yet. Select Read menu to check the modem.':'No confirmed menu from the current card.'))}</p>`;
   return `<div class="stk-actions"><button type="button" data-stk="refresh">Refresh</button>
     ${canRead?'<button type="button" class="primary" data-stk="read">Read menu</button>':''}${actions}</div>
+    ${canRead?'<p class="field-hint">Read menu temporarily enables external SIM Toolkit control if necessary. Close the session to restore the previous settings.</p>':''}
     ${data.epoch?`<p>SIM Bank IMSI <code>${esc(data.imsi||'—')}</code></p>`:''}
     ${data.imsis?.length?`<p>Multi-IMSI · Previously reported <br>${data.imsis.filter(value=>value!==data.imsi).map(value=>`<code>${esc(value)}</code>`).join(' · ')}</p>`:''}
     ${toolkitProbeView(data)}
@@ -5644,6 +5663,20 @@ function toolkitView(data){
 }
 
 const toolkitPanels=new WeakMap();
+function closeMainMenu(section){
+  const state=toolkitPanels.get(section);
+  const data=state?.data;
+  // Never send a choice or a terminal response when the user leaves.
+  if(!data?.prompt||data.menu?.type!==0x25||state.sending||!me)return;
+  state.data=null;
+  const body={action:'close',epoch:data.epoch,prompt:data.prompt};
+  void api('lines/'+encodeURIComponent(section.dataset.toolkit)+'/toolkit',
+    {method:'POST',body:JSON.stringify(body)}).catch(()=>toast('Menu close unconfirmed. The session will expire.'));
+}
+$('#modal').addEventListener('close',()=>{
+  const section=$('#modal-content details[data-toolkit]');
+  if(section&&!$('#modal').open)closeMainMenu(section);
+});
 async function loadToolkit(section,body=null){
   const state=toolkitPanels.get(section)||{ticket:0};
   toolkitPanels.set(section,state);
@@ -5695,6 +5728,7 @@ document.addEventListener('toggle',event=>{
   else{
     const state=toolkitPanels.get(section);
     if(state){
+      closeMainMenu(section);
       clearTimeout(state.timer);
       state.view=state.data=null;
       section.querySelector('[data-stk-content]').textContent='Reading card observations…';

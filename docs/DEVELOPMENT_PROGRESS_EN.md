@@ -1,5 +1,25 @@
 # Development progress
 
+## Radio settings and temporary SIM Toolkit control
+
+FW-05, ATREF-004, ATREF-005, ATREF-007, REM-01, SEC-03, UI-02 and LANG-01.
+[Stage 15](stage_reports/15_RESULT_EN.md#radio-settings-and-temporary-sim-toolkit-control) records the modem handler checks and the test limits.
+The [dispatcher](../goipcontrol/sms_live.py) reserves one AT session per gateway.
+The [registration check](../goipcontrol/registration_poll.py) reads the operator mode and BCCH on the first idle pass after registration.
+[Serving network data](../goipcontrol/network_store.py) supplies MCC and MNC for the [cell lookup](../goipcontrol/cell_locations.py).
+[Migration 117](../goipcontrol/migrations/117_modem_settings.sql) stores the settings for recovery.
+The [M26 menu session](../goipcontrol/native_toolkit.py) restores the original mode, automatic response setting and timer.
+The offline tests used simulated gateways and M26FBR03A02_RSIM handlers. Tests on the installed modem revision and live networks remain open.
+
+`python3 tools/check_dev.py` passed 467 application and 60 protocol tests.
+`python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+`python3 -m unittest -q test_gateway_registration` passed 82 PostgreSQL tests.
+A separate `python3 -m unittest -q` run passed 21 tests in `test_network_observations`, `test_foundation` and selected gateway cases.
+Seven [gateway](../tests_postgres/test_gateway_registration.py) and [restore](../tests_postgres/test_device_setup.py) cases passed again after the response parser change.
+`npm ci`, `npm run check:portal` and `npm run test:ui` passed.
+`npm run test:browser` passed in Chromium. The [line dialog test](../tools/test_noc_browser.mjs) checked the cached settings without a second modem request.
+`python3 tools/repository_checks.py --verify-manifest` verified the updated file list.
+
 ## GST operator scans and M26 SIM Toolkit
 
 FW-05, ATREF-004, ATREF-005, REM-01, SEC-03, UI-02 and LANG-01.

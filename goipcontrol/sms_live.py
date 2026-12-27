@@ -133,8 +133,11 @@ class NativeSms:
 
     def check_registration(self, db, busy_lines):
         outgoing = []
+        # The candidate query precedes the first lease in this transaction.
+        # Reserve at most one AT bridge per gateway, also within this batch.
+        claimed = set()
         for entry, report, automatic in registration_poll.due(db, ADMISSIONS):
-            if entry['line_id'] in busy_lines:
+            if entry['line_id'] in busy_lines or entry['device_id'] in claimed:
                 continue
             try:
                 endpoint = self.endpoint(db, entry)
@@ -150,6 +153,7 @@ class NativeSms:
                                                    resume_attached=bool(entry['resume_attached'] and not entry['pdp_due']),
                                                    recovery_apn=None if entry['pdp_due'] else entry['recovery_apn'])
             if packet:
+                claimed.add(entry['device_id'])
                 outgoing.append((packet, peer))
             if len(outgoing) >= registration_poll.BATCH_SIZE:
                 break

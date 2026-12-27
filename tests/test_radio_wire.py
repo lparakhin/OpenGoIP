@@ -4,6 +4,21 @@ from goipcore import radio_wire
 
 
 class RegistrationTests(unittest.TestCase):
+    def test_foreign_command_is_detected_before_a_following_final_result(self):
+        for command in ('AT+CREG?', 'AT+QLOCKF?', 'AT+GTBCCH?', 'AT+COPS?', 'AT+COPS=3,2'):
+            output = b'write:' + command.encode() + b'\r\nwrite:AT+CSQ\r\nOK'
+            self.assertEqual(list(radio_wire.read_lines(command, output)),
+                             [('echo', ''), ('other_command', ''), ('ok', '')])
+
+    def test_numeric_operator_preserves_width_and_rejects_mixed_replies(self):
+        for value in ('00101', '001010', '310260'):
+            for raw in (value, f'"{value}"'):
+                reply = radio_wire.observe('AT+COPS?', [f'+COPS: 1,2,{raw},0'])
+                self.assertEqual(reply, dict(mode='manual', value=value, operator_name=None))
+        self.assertIsNone(radio_wire.observe('AT+COPS?', ['+COPS: 1,2,1234']))
+        self.assertIsNone(radio_wire.observe('AT+COPS?', ['+COPS: 1,2,00101', '+COPS: 1,2,00102']))
+        self.assertIsNone(radio_wire.observe('AT+COPS?', ['+COPS: 1,1,00101']))
+
     def test_denial_with_and_without_extended_cause(self):
         for line, expected in (
             ('+CREG: 2,3', {'registration': 3}),

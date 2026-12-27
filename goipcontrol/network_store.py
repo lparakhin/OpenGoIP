@@ -89,6 +89,8 @@ def line_roaming(db, gateways, allowed):
     for key, network in display_snapshots(db, ids, gateways).items():
         voice = network['domains']['CS']
         fields = {'roaming_state': voice['roaming_state'], 'roaming_badge': voice['roaming_badge']}
+        if registered(voice) and network['serving']['plmn']:
+            fields['serving_plmn'] = network['serving']['plmn']
         if not gateways[key]['line_operator'] and voice['registration_state'] in ('registered_home', 'registered_roaming'):
             fields['serving_operator'] = network['serving']['operator'] or network['serving']['plmn']
         if voice['roaming_badge']:
@@ -242,6 +244,17 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
             'epoch': epoch, 'binding_generation': gateway['generation'], 'observed_at': at, 'received_at': at,
             'valid_until': creg['valid_until'], 'normalized': {'registration': REGISTRATION[creg['stat']]},
         }
+        # A scoped modem read supplies the visited network, even when LOGIN
+        # only names it. Keep conflicting evidence out of the location key.
+        plmn = creg.get('operator_plmn')
+        if plmn and creg['fresh'] and online and creg['valid_until'] > now:
+            if serving['plmn'] and serving['plmn'] != plmn:
+                serving = dict(plmn=None, operator=None, country=None, basis='conflict', report=None)
+            elif serving['basis'] == 'unknown':
+                match = next((item for item in catalog['data']['networks'] if item['plmn'] == plmn), {})
+                operator_report = dict(radio, kind='operator', source='COPS', normalized={'serving_plmn': plmn})
+                serving = dict(plmn=plmn, operator=gateway['line_operator'] or match.get('name'),
+                               country=match.get('country'), basis='reported', report=public_report(operator_report))
         reports = sorted([*reports, radio], key=lambda r: r['observed_at'] or r['received_at'], reverse=True)
     domains = {}
     for domain in DOMAINS:

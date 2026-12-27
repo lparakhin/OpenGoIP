@@ -117,8 +117,16 @@ def seed_network_fixture(settings, actor):
             "AS samples(kind,n,minutes) CROSS JOIN LATERAL "
             "(SELECT now()-h*interval '1 hour'-minutes*interval '1 minute' AS stamp) AS observed", (device,))
 
+    def refresh(sequence):
+        from dataclasses import replace
+        with Connection(settings) as db, db.write_transaction():
+            gateway_registration.record(db, credential['generation'], peer)
+            gateway_sim.record(db, credential, replace(event, sequence=sequence), peer)
+    return refresh
+
 
 def postgres_fixture(password, credentials, tls_dir=None):
+    import threading
     import psycopg
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
@@ -161,7 +169,7 @@ def postgres_fixture(password, credentials, tls_dir=None):
                     CREATE TRIGGER seed_browser_history AFTER INSERT ON vowifi_lines
                         FOR EACH ROW WHEN (NEW.binding_number=4) EXECUTE FUNCTION seed_ims_events();
                 """)
-        seed_network_fixture(settings, {'id':owner,'username':'englishqa','role':'admin'})
+        refresh = seed_network_fixture(settings, {'id':owner,'username':'englishqa','role':'admin'})
         tls = {}
         if tls_dir is not None:
             cert, key = tls_dir / 'tls.crt', tls_dir / 'tls.key'
@@ -174,7 +182,23 @@ def postgres_fixture(password, credentials, tls_dir=None):
             listener.listen()
             config = uvicorn.Config(create_app(settings), access_log=False, log_level='warning', **tls)
             credentials(listener.getsockname()[1], 'https' if tls else 'http')
-            uvicorn.Server(config).run(sockets=[listener])
+            # Keep the one simulated gateway registration current during
+            # the full browser run, even on a slow host.
+            stop = threading.Event()
+
+            def heartbeat():
+                sequence = 1
+                while not stop.wait(25):
+                    sequence += 1
+                    refresh(sequence)
+
+            thread = threading.Thread(target=heartbeat, daemon=True)
+            thread.start()
+            try:
+                uvicorn.Server(config).run(sockets=[listener])
+            finally:
+                stop.set()
+                thread.join()
     finally:
         with psycopg.connect(database_url, autocommit=True) as db:
             db.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(sql.Identifier(schema)))

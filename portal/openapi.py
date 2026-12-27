@@ -228,7 +228,9 @@ operation('get', toolkit_path, 'Inspect the current physical SIM menu',
 operation('post', toolkit_path, 'Check STK support or use a SIM Toolkit menu', 'ToolkitRequest',
           description='HTTPS administrators only. Probe checks a G610 once per physical SIM session. '
                       'Recheck requests a new read-only check. Neither action enables menu control. '
-                      'Read starts an M26 session on GoIP-1 or a verified GST port. Select uses the item ID supplied '
+                      'Read starts an M26 session on GoIP-1 or a verified GST port. The worker temporarily enables '
+                      'external control when necessary. It restores the previous mode and timer at close. '
+                      'If the connection fails, the next authorized read checks restoration first. Select uses the item ID supplied '
                       'by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. '
                       'A selection may change the IMSI or activate a paid service.')
 toolkit_check = request({
@@ -472,12 +474,14 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
         'registration': {'type': 'string', 'enum': ['registered', 'not_registered']},
         'packet_attached': {'type': 'boolean', 'description': 'GPRS attachment from this gateway report. '
                             'This value does not confirm packet registration or an active context.'},
+        'serving_plmn': plmn_field,
         'creg_stat': {'type': 'integer', 'enum': [1, 5],
                       'description': 'Current CREG confirmation of home (1) or roaming (5) registration.'},
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
     }, ('registration', 'observed_at')), {'type': 'null'}]},
     'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
                           'even though the modem did not report its selection mode.'},
+    'bridge_busy': {'type': 'boolean', 'description': 'An AT session holds the gateway lease.'},
     'bcch_supported': {'type': 'boolean', 'description': 'The current line profile permits BCCH commands.'},
     'bcch_manual_available': {'type': 'boolean', 'description': 'The line can scan or select BCCH channels.'},
     'operations': {'type': 'array', 'items': request({
@@ -488,6 +492,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     }, ('id', 'status', 'reason', 'request', 'created_at'))},
     'observed': {'type': 'array', 'items': request({
         'target': radio_target, 'observed_at': string(format='date-time'), 'observation': radio_observation,
+        'source': string(enum=['registration', 'operation']),
     }, ('target', 'observed_at', 'observation'))},
 }, ('available', 'profile_supported', 'operator_recovery', 'bcch_supported', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
 paths[radio_path]['post']['responses']['200'] = {
@@ -535,6 +540,7 @@ line_status_description = (
     'A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. '
     'registration_reject supplies the source, time and optional numeric cause for visible assignments. '
     'For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). '
+    'A fresh registration can include serving_plmn with a two- or three-digit MNC. '
     'roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, '
     'and the nullable serving_plmn and home_operator. The operator name does not contain the badge. '
     'Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. '

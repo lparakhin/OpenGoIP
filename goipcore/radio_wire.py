@@ -15,7 +15,7 @@ OPERATOR = re.compile(
     r'\(\s*([0-3])\s*,\s*(?:"([^"]*)")?\s*,\s*(?:"([^"]*)")?\s*,\s*'
     r'("[0-9]{5,6}"|[0-9]{5,6})\s*(?:,\s*([0-9]{1,2})?\s*)?\)'
 )
-COPS = re.compile(r'\+COPS:\s*([0-4])(?:\s*,\s*([0-2])\s*,\s*"([^"]*)"(?:\s*,\s*[0-9]+)?)?\s*')
+COPS = re.compile(r'\+COPS:\s*([0-4])(?:\s*,\s*([0-2])\s*,\s*(?:"([^"\r\n]*)"|([0-9]{5,6}))(?:\s*,\s*[0-9]+)?)?\s*')
 CHANNEL = re.compile(r'(?:\+BCCH(?:[13])?|\+GTBCCH):\s*([0-9]{1,4})(?=\s*(?:,|$))')
 CREG = re.compile(r'\+CREG:\s*([0-3])\s*,\s*([0-9]|1[01])(?:\s*,(.*))?')
 
@@ -66,7 +66,7 @@ def commands(request, *, queccell=False):
 
 
 def command_fragment(command, tail, payload):
-    """Reassemble numbered output for PDP, operator scans and M26 toolkit sessions."""
+    """Reassemble numbered output for the radio and M26 toolkit sessions."""
     # Some gateways send one line per datagram without a trailing CR/LF.
     # A new record or final result then terminates the previous data line.
     scan = command == 'AT+COPS=?'
@@ -121,7 +121,8 @@ def read_lines(command, payload, *, pdp=False):
                 yield 'error', line if re.fullmatch(r'\+CME ERROR:\s*[0-9]{1,5}', line) else ''
         elif line in (command, 'write:' + command):
             yield 'echo', ''
-        elif (pdp or command == 'AT+COPS=?') and line.startswith('write:AT'):
+        elif line.startswith('write:AT') and (pdp or command.startswith('AT+COPS')
+                                             or command in ('AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?')):
             yield 'other_command', ''
 
 
@@ -253,6 +254,8 @@ def registration(line):
 
 
 def observe(command, lines):
+    if command == 'AT+COPS?' and len(lines) != 1:
+        return None
     if command == 'AT+QENG?':
         return queccell_channels(lines)
     if command == 'AT+QLOCKF?':
@@ -266,7 +269,10 @@ def observe(command, lines):
     for line in lines:
         if command == 'AT+COPS?' and (match := COPS.fullmatch(line)):
             mode = {'0': 'auto', '1': 'manual', '2': 'deregistered', '4': 'fallback'}.get(match[1], 'unknown')
-            value = match[3] if match[2] == '2' and PLMN.fullmatch(match[3]) else None
+            if match[4] and match[2] != '2':
+                return None
+            raw = match[3] or match[4] or ''
+            value = raw if match[2] == '2' and PLMN.fullmatch(raw) else None
             return {'mode': mode, 'value': value, 'operator_name': match[3][:64] if match[2] in ('0', '1') else None}
         if command == 'AT+GTBCCH?':
             if re.fullmatch(r'\+(?:BCCH[13]?|GTBCCH)(?::\s*|\s+)UNLOCKED', line, re.I):

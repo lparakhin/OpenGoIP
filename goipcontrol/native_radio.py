@@ -100,6 +100,10 @@ def radio_issue(db, line_id, request):
                 or not current_session(db, setting['id'])):
             return 'Refresh packet data for the current SIM and modem session.'
         return packet_data.change_issue(request, observation)
+    cached = registration_poll.settings(db, line_id, report).get(request['target'])
+    if cached:
+        observation = cached['observation']
+        setting = None
     locked = observation.get('locked')
     if request['target'] == 'operator' and operator_recovery(db, report, setting):
         return None
@@ -140,6 +144,10 @@ class Run:
     observation: dict = field(default_factory=dict)
     registration_at: datetime | None = None
     format_changed: bool = False
+    restore_format: int = 0
+    original_format: int | None = None
+    reading_code: bool = False
+    lock_query: str | None = None
     change_accepted: bool = False
     outcome: tuple | None = None
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
@@ -181,7 +189,8 @@ class NativeRadio:
             pdp_defaults.reserve(db, run, profile, report)
         else:
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
-                      {'action': 'read'}, deque(['AT+CREG?']), now + 10, now + 5, now + KEEPALIVE_SECONDS)
+                      {'action': 'read'}, deque(['AT+CREG?']), now + 50, now + 5, now + KEEPALIVE_SECONDS,
+                      lock_query='AT+QLOCKF?' if profile in sms_profiles.QUECCELL else 'AT+GTBCCH?')
             registration_poll.reserve(db, run, profile, report)
         self.runs[run.session_id] = run
         return run.packet(b'ATSTART')
@@ -278,7 +287,9 @@ class NativeRadio:
             if run.pdp:
                 pdp_defaults.finish(db, run, reason, stopped=stopped)
             else:
-                registration_poll.finish(db, run, outcome == 'succeeded' and run.registration_at is not None)
+                # A later optional query can fail without invalidating the
+                # completed CREG. Keep it only after an admitted STOP reply.
+                registration_poll.finish(db, run, (stopped or outcome == 'succeeded') and run.registration_at is not None)
             return ()
         attempt = db.execute('SELECT phase FROM job_attempts WHERE id=?', (run.attempt_id,)).fetchone()
         if not attempt or attempt['phase'] != 'dispatching':
@@ -288,6 +299,9 @@ class NativeRadio:
                        "jsonb_build_object('checked_at',clock_timestamp()) WHERE job_id=?",
                        (json.dumps(run.toolkit.report()), run.job_id))
         elif run.toolkit:
+            if run.toolkit.original:
+                outcome = 'unknown'
+                reason += ' SIM Toolkit restoration is pending. Select Read menu on this port to restore settings.'
             db.execute("UPDATE line_toolkit_sessions SET prompt=NULL,menu=NULL,action=NULL,state='closed' WHERE job_id=?",
                        (run.job_id,))
         if run.observation:
@@ -350,9 +364,12 @@ class NativeRadio:
         return (fresh.packet(b'ATSTART'),)
 
     def fail(self, db, run, outcome, reason):
-        if run.format_changed and run.command != 'AT+COPS=3,0' and monotonic() + 12 < run.end:
+        if isinstance(run.toolkit, native_toolkit.Session):
+            return run.toolkit.close(self, db, run, outcome, reason, interrupted=True)
+        if (run.format_changed and run.command != f'AT+COPS=3,{run.restore_format}'
+                and outcome != 'unknown' and monotonic() + 6 < run.end):
             run.outcome = outcome, reason
-            run.remaining = deque(('AT+COPS=3,0',))
+            run.remaining = deque((f'AT+COPS=3,{run.restore_format}',))
             return self.step(db, run)
         return self.close(run, outcome, reason)
 
@@ -422,20 +439,24 @@ class NativeRadio:
         run.scan_background = 0
         run.command_tail = b''
         run.lines.clear()
-        if run.command.startswith('AT+COPS=4,'):
-            # Commit the cleanup marker before the worker sends the selection packet.
-            db.execute('UPDATE gateway_credentials SET operator_format_generation=generation WHERE generation=?',
-                       (run.admission.native_generation,))
+        if run.command.startswith('AT+COPS=4,') or (run.reading_code and run.command == 'AT+COPS=3,2'):
+            # Commit the cleanup marker before the worker sends the packet.
+            db.execute('UPDATE gateway_credentials SET operator_format_generation=generation,'
+                       'operator_restore_format=? WHERE generation=?',
+                       (run.restore_format, run.admission.native_generation))
             run.format_changed = True
         timeout = (180 if run.command == 'AT+COPS=?' else 100 if run.command.startswith(('AT+COPS=4,', 'AT+COPS=0'))
                    else 30)
-        if isinstance(run.toolkit, g610_probe.Probe):
+        if isinstance(run.toolkit, g610_probe.Probe) or run.command.startswith('AT+QSTK'):
             timeout = 8
+        if run.lock_query or run.reading_code or run.command.startswith('AT+COPS=3,'):
+            timeout = 6
         if run.command.startswith('AT+CGACT='):
             timeout = 160
         if run.command == packet_data.ATTACH_GPRS:
             timeout = 90
-        run.deadline = min(run.end, monotonic() + timeout)
+        reserve = 40 if isinstance(run.toolkit, native_toolkit.Session) and not run.toolkit.restoring else 0
+        run.deadline = min(run.end - reserve, monotonic() + timeout)
         packet = run.packet(b'ATCMD', run.command)
         if run.job_id is None and run.pdp and run.command == run.pdp.write:
             pdp_defaults.reserve_change(db, run, SESSION_SECONDS)
@@ -484,6 +505,8 @@ class NativeRadio:
                 return self.recover_pdp(db, run)
             return self.finalize(db, run, *run.outcome, stopped=True)
         if verb == b'ATSTART' and status == b'OK' and run.phase == 'starting':
+            if isinstance(run.toolkit, native_toolkit.Session):
+                return run.toolkit.start(self, db, run)
             return self.step(db, run)
         if verb == b'ERROR' and status == b'PasswordError' and run.phase != 'closing':
             return self.finalize(db, run, 'failed', 'The gateway rejected the SMS Server password.')
@@ -492,12 +515,21 @@ class NativeRadio:
         return ()
 
     def read_failure(self, db, run, reason):
+        if run.reading_code and run.command in ('AT+COPS=3,2', 'AT+COPS?'):
+            # A rejected auxiliary format or query must not discard the mode or CREG.
+            return self.fail(db, run, 'succeeded', 'Operator mode read. MCC/MNC unavailable.')
+        if run.lock_query and run.command == run.lock_query:
+            return self.step(db, run)
+        if run.lock_query and run.command == 'AT+COPS?':
+            return self.close(run, 'succeeded', 'Registration read. Operator mode unavailable.')
         # An operator read has two independent queries. Preserve a failed
         # setting read while letting the scheduled registration query finish.
         if (run.request['action'] == 'read' and run.command == 'AT+COPS?' and
                 run.remaining and run.remaining[0] == 'AT+CREG?'):
             run.outcome = ('failed', reason)
             return self.step(db, run)
+        if run.command.startswith('AT+COPS=3,'):
+            return self.close(run, 'unknown', 'The modem did not confirm the original operator format.')
         if run.outcome:
             return self.close(run, *run.outcome)
         if run.request['action'] == 'read' and run.command == 'AT+CREG?' and run.observation.get('mode') in (
@@ -547,12 +579,12 @@ class NativeRadio:
                 continue
             if run.phase != 'command':
                 continue
-            if run.pdp or run.command == 'AT+COPS=?':
+            if run.pdp or run.command.startswith('AT+COPS') or run.command in SETTING_QUERIES:
                 try:
                     fragment, run.command_tail = radio_wire.command_fragment(run.command, run.command_tail, fragment)
                 except ValueError:
                     if not run.pdp:
-                        return self.fail(db, run, 'unknown', 'The operator list exceeded the output limit.')
+                        return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                     return self.interrupt_pdp(db, run, problem='line length limit exceeded')
             for kind, line in radio_wire.read_lines(run.command, fragment, pdp=run.pdp is not None):
                 if kind == 'echo':
@@ -564,6 +596,8 @@ class NativeRadio:
                     # commands. Their final results cannot confirm ours.
                     if run.pdp:
                         return self.interrupt_pdp(db, run, problem='another gateway command preceded the final result')
+                    if run.command != 'AT+COPS=?':
+                        return self.fail(db, run, 'unknown', 'A gateway command interrupted the settings check.')
                     if run.lines:
                         return self.fail(db, run, 'unknown', 'A gateway command interrupted the end of the operator list.')
                     run.scan_background += 1
@@ -611,10 +645,16 @@ class NativeRadio:
         return ()
 
     def command_ok(self, db, run):
-        if run.command == 'AT+COPS=3,0':
-            db.execute('UPDATE gateway_credentials SET operator_format_generation=NULL WHERE generation=?',
+        if run.command == f'AT+COPS=3,{run.restore_format}':
+            db.execute('UPDATE gateway_credentials SET operator_format_generation=NULL,operator_restore_format=NULL '
+                       'WHERE generation=?',
                        (run.admission.native_generation,))
             run.format_changed = False
+        if run.command == run.lock_query:
+            setting = radio_wire.observe(run.command, run.lines)
+            if setting:
+                run.observation['bcch'] = setting
+            return self.step(db, run)
         if run.command in ('AT+QLOCKF?', 'AT+QLOCKF=?') and run.remaining and not run.change_accepted:
             return self.queccell_probe(db, run)
         if run.command.startswith(('AT+COPS=0', 'AT+COPS=4,', 'AT+GTBCCH=0', 'AT+QLOCKF=0', 'AT+QLOCKF=1,')):
@@ -630,22 +670,45 @@ class NativeRadio:
             if run.command == 'AT+CREG?':
                 return self.read_failure(db, run, 'The modem returned no recognized registration status.')
             return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
-        if run.command == 'AT+COPS?' and not run.format_changed and db.execute(
-            'SELECT 1 FROM gateway_credentials WHERE generation=? AND operator_format_generation=generation',
-            (run.admission.native_generation,),
-        ).fetchone():
-            # A prior AT session ended before it could restore the operator name.
-            # Finish only this pending format change. Never resend the PLMN request.
-            run.remaining.appendleft('AT+COPS=3,0')
+        if run.command == 'AT+COPS?' and run.reading_code:
+            # Merge only a second, numeric response for the same selection mode.
+            # Keep the original display name and its timestamp.
+            if result.get('value') and result['mode'] == run.observation['mode']:
+                run.observation['value'] = result['value']
+            else:
+                return self.read_failure(db, run, 'MCC/MNC unavailable.')
+            return self.step(db, run)
+        if run.command == 'AT+COPS?' and not run.format_changed:
+            pending = db.execute(
+                'SELECT operator_restore_format FROM gateway_credentials '
+                'WHERE generation=? AND operator_format_generation=generation',
+                (run.admission.native_generation,),
+            ).fetchone()
+            if pending:
+                # Restore a prior session without replaying its selection.
+                run.restore_format = pending['operator_restore_format'] or 0
+                run.remaining.appendleft(f'AT+COPS=3,{run.restore_format}')
+            elif result.get('operator_name') and result['mode'] in ('auto', 'manual', 'fallback'):
+                run.original_format = int(radio_wire.COPS.fullmatch(run.lines[0])[2])
         if run.command == 'AT+QENG?' and run.request['action'] == 'apply':
             # QLOCKF? is only a flag. Confirm the requested channel independently.
             result = {'value': result['serving_channel']}
+        if run.request.get('target') == 'bcch' and run.request['action'] in ('read', 'apply'):
+            result['_sms_epoch'] = run.epoch
         if 'registration' in result:
             run.registration_at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
             result['_sms_epoch'] = run.epoch
         if run.command == 'AT+COPS?' and result.get('mode') == 'auto':
             radio_audit.finish(db, run, unknown=False)
         run.observation.update(result)
+        if run.observation.get('registration') in (1, 5):
+            if run.lock_query and run.command == 'AT+CREG?':
+                run.remaining.extend((run.lock_query, 'AT+COPS?'))
+            if (run.original_format is not None and not run.reading_code and not run.remaining
+                    and run.request['action'] == 'read' and monotonic() + 18 < run.end):
+                run.restore_format = run.original_format
+                run.reading_code = True
+                run.remaining.extend(('AT+COPS=3,2', 'AT+COPS?', f'AT+COPS=3,{run.restore_format}'))
         return self.step(db, run)
 
     def tick(self, db, *, recover):
@@ -676,8 +739,13 @@ class NativeRadio:
                 packets = self.interrupt_pdp(db, run, min(run.pending, default=None))
                 outgoing.extend((packet, run.peer) for packet in packets)
             elif now >= run.deadline:
-                packets = (run.toolkit.close(self, db, run, 'unknown', self.timeout_reason(run))
-                           if run.toolkit else self.fail(db, run, 'unknown', self.timeout_reason(run)))
+                if isinstance(run.toolkit, native_toolkit.Session):
+                    packets = run.toolkit.close(self, db, run, 'unknown', self.timeout_reason(run),
+                                                interrupted=run.phase == 'command' or bool(run.pending))
+                elif run.toolkit:
+                    packets = run.toolkit.close(self, db, run, 'unknown', self.timeout_reason(run))
+                else:
+                    packets = self.fail(db, run, 'unknown', self.timeout_reason(run))
                 outgoing.extend((packet, run.peer) for packet in packets)
             else:
                 if interactive:

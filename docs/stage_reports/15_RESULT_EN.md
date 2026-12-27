@@ -2,6 +2,44 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Radio settings and temporary SIM Toolkit control
+
+FW-05, ATREF-004, ATREF-005, ATREF-007, REM-01, SEC-03, UI-02 and LANG-01.
+
+[Migration 117](../../goipcontrol/migrations/117_modem_settings.sql) stores the original output format and M26 settings under the SMS credential generation.
+Credential rotation clears recovery data. [Backup restore](../../goipcontrol/postgres_backup.py) clears it too.
+The [worker](../../goipcontrol/native_radio.py) uses the [registration lease](../../goipcontrol/registration_poll.py) for the first idle check after registration.
+[Job claims](../../goipcontrol/jobs.py) and the [batch dispatcher](../../goipcontrol/sms_live.py) exclude concurrent sessions on one gateway.
+The [GST bridge](../../research/firmware_analysis/results/gst_ata/annotated/00049754_FUN_00049754.c#L749-L823) stores an AT session ID.
+An ATCMD acknowledgement alone cannot advance the sequence. A missing reply or an unexpected writer can end a check.
+A lost connection can prevent cleanup. The next authorized menu read on the same M26 port restores pending settings before menu access.
+
+The [parser](../../goipcore/radio_wire.py) accepts quoted and unquoted numeric COPS replies.
+Mode 3 changes the output format under [3GPP TS 27.007, section 7.3](https://www.etsi.org/deliver/etsi_ts/127000_127099/127007/16.10.00_60/ts_127007v161000p.pdf).
+The [network display](../../goipcontrol/network_store.py) and [cell lookup](../../goipcontrol/cell_locations.py) use current serving evidence.
+A read cannot grant permission to start activity. A cached menu cannot authorize a choice.
+The [M26 session](../../goipcontrol/native_toolkit.py) requires a matching menu from the physical SIM.
+
+The offline ARM Thumb test used M26FBR03A02_RSIM with SHA-256 `0b41f854d05074df5a86c37bd0f463f5be3dcf05e3df8a89d2304e7031ed8f7d`.
+The harness simulated the command arguments, configuration storage and network state.
+The handlers returned the operator name, `00101` or `310260`, then the original name.
+They accepted QSTK modes 0 and 1. Mode 1 sent menu indications to the external application.
+Mode 0 returned result 0x30 for a simulated SELECT ITEM. Both modes could read a populated menu cache.
+The harness did not emulate RF service or the full gateway. Physical tests of the installed modem revision remain open.
+No gateway firmware changed.
+
+`python3 tools/check_dev.py` passed 467 application and 60 protocol tests.
+`python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+`python3 -m unittest -q test_gateway_registration` passed 82 PostgreSQL tests.
+A separate `python3 -m unittest -q` run passed 21 tests in `test_network_observations`, `test_foundation` and selected gateway cases.
+Seven [gateway](../../tests_postgres/test_gateway_registration.py) and [restore](../../tests_postgres/test_device_setup.py) cases passed again after the response parser change.
+`npm ci`, `npm run check:portal` and `npm run test:ui` passed.
+`npm run test:browser` passed in Chromium. The [line dialog test](../../tools/test_noc_browser.mjs) checked the cached settings without a second modem request.
+`python3 tools/repository_checks.py --verify-manifest` verified the updated file list.
+
+Two workers competed for the same simulated gateway. The second worker waited for the ATSTOP reply before it started a check on a different port.
+The location test used a six-digit serving network code. The modem tests also checked leading zeros, a failed numeric read and a lost menu session.
+
 ## GST operator scans and M26 SIM Toolkit
 
 FW-05, ATREF-004, ATREF-005, REM-01, SEC-03, UI-02 and LANG-01.
@@ -52,7 +90,7 @@ A modem failure can report a numeric CME code. The worker does not send an opera
 [Migration 116](../../goipcontrol/migrations/116_gst_m26_toolkit.sql) adds menu sessions only to the built-in GST M26 profile.
 The [planner](../../goipcontrol/jobs.py) and worker check the current port, its unique SMS endpoint and the physical card.
 The [observer](../../goipcontrol/toolkit_trace.py) follows logical channels and split FETCH and TERMINAL RESPONSE transfers.
-The [menu session](../../goipcontrol/native_toolkit.py) leaves modem settings unchanged.
+In schema 116, the menu session left modem settings unchanged.
 The requesting administrator can retrieve a read-only cache preview for two minutes on the same card session.
 A choice requires the current card menu, matching modem data, manual responses and a single-use prompt.
 

@@ -1219,6 +1219,11 @@ class RemoteSimRegistrationTests(PostgresCase):
                             self.assertEqual(query.split()[2], b'AT+CREG?')
                             [stop] = sms.receive(b'AT:' + session + b';count:1;id:bench-sms;password:fixture-bench-sms;'
                                                  b'receive:write:AT+CREG?\r\n+CREG: 0,1\r\nOK', peer)
+                            for count, reply in ((b'2', b'ERROR'), (b'3', b'+COPS: 0\r\nOK')):
+                                query = stop.split()[2]
+                                self.assertIn(query, (b'AT+GTBCCH?', b'AT+QLOCKF?') if count == b'2' else (b'AT+COPS?',))
+                                [stop] = sms.receive(b'AT:' + session + b';count:' + count +
+                                    b';id:bench-sms;password:fixture-bench-sms;receive:write:' + query + b'\r\n' + reply, peer)
                             self.assertEqual(stop.split()[0], b'ATSTOP')
                             sms.receive(b'STOP ' + session + b' OK', peer)
                             sms.check_at = 0
