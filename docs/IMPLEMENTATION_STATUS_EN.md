@@ -1,5 +1,9 @@
 # Development stage status
 
+Schema 114 adds monitoring support for [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md).
+This bank release removes four home MCC exclusions from local card processing. The installer imports the package
+and its change log. Physical bank and network tests remain open.
+
 Schema 113 extends [CPU and memory monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources)
 to matching GoIP-1 and SMBT32 OGIP002 laboratory builds. The firmware library shows the bundled change logs.
 The [ARM results](../FW/OGIP002-5VT1310/TESTS.md) cover five packages. Physical testing remains open.

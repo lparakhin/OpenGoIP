@@ -33,7 +33,9 @@ For GSM diagnostics, the administrator sends only `{"action":"start-gsm"}`. The 
 ### GoIP-1 and SIM Bank resource readings (schema 113)
 
 The [5VT1310 command](../FW/OGIP002-5VT1310/infogsmres) returns the same four rows as the GST command.
-The new profiles require the OGIP002 suffix on GHSFVT 68-2, 68-9, 68-10, 68-11 or SMBT32 4-10.
+The profiles require the OGIP002 suffix on GHSFVT 68-2, 68-9, 68-10, 68-11 or SMBT32 4-10.
+Schema 114 also accepts [SMBT32-1.01-4-10-OGIP003](../FW/OGIP003-SMBT32/TESTS.md) for the same command.
+A firmware mismatch prevents collection. An upgrade of OpenGoIP alone preserves existing OGIP002 grants.
 The bank must have a successful SIMTEST status check for the same serial number and firmware.
 A bank grant uses the bank login nonce and authenticated storage context. A gateway grant uses its uptime login.
 Each grant requires explicit authorization. A login change or deletion revokes the associated grant.

@@ -2,6 +2,28 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SMBT32 home MCC handling
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [bank change log](../../FW/OGIP003-SMBT32/CHANGELOG.md)
+identifies the four home MCCs. The [ARM checks](../../FW/OGIP003-SMBT32/TESTS.md) cover the SIM reader,
+SIMTEST expiry, slot data handler, version display, resource command, update and rollback.
+Each program ran 4,960 synthetic cases. The original blocked 784 cases, including 392 after timer expiry.
+OGIP003 processed all 4,960 cases normally. A separate ATR test cleared the previous exclusion on all 32 slots.
+The tests used synthetic cards and RAM partitions. Physical flash, card timing, operator acceptance and roaming remain unverified.
+
+[Migration 114](../../goipcontrol/migrations/114_bank_mcc.sql) preserves the previous grants and samples.
+A bank that changes firmware requires a new SIMTEST login check. The [deployment procedure](../NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip-update)
+describes the profile and monitoring steps.
+
+- `python3 -m unittest test_system_logs test_gateway_resources test_goip_resources test_simtest test_foundation` passed 64 tests.
+  A separate API test changed stock and OGIP002 bank profiles to OGIP003 and changed OGIP003 back to OGIP002.
+  A previous monitoring claim stopped working after the change. After removal and verification of the bank login, a new claim succeeded.
+- `python3 -m unittest test_firmware_bundle test_firmware` passed 12 tests. The installer imported all 15 files with their change logs.
+  A second import preserved existing links. The tests checked the bank file over direct HTTP and the bank tunnel and rejected a gateway tunnel.
+- `python3 tools/build_openapi.py` generated 173 paths and 224 operations. `python3 tools/check_dev.py` passed 458 tests,
+  60 protocol checks and the portal syntax check. `npm ci` and `npm run test:ui` passed. The DOM check covered 20 sections and 14 dialogs.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` check the delivery files.
+
 ## GoIP-1 and bank resources
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [5VT1310 laboratory report](../../FW/OGIP002-5VT1310/TESTS.md)

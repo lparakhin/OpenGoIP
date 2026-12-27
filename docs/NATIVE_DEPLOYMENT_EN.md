@@ -148,8 +148,9 @@ The native installer imports the [GoIP and SIM Bank laboratory packages](../FW/R
 An OpenGoIP upgrade does not start a firmware update.
 
 1. On the device **Status** page, check the serial number, model and firmware.
-   Check the exact version, including the OGIP002 suffix. A GoIP-1 or bank must match its original
-   [5VT1310 build](../FW/OGIP002-5VT1310/TESTS.md). A GST gateway reports `GST1610-1.01-70-19-OGIP002`.
+   Check the full version, including the OGIP suffix. A GoIP-1 or bank must match its original
+   [5VT1310 build](../FW/OGIP002-5VT1310/TESTS.md). A bank with the [home MCC change](../FW/OGIP003-SMBT32/CHANGELOG.md)
+   reports `SMBT32-1.01-4-10-OGIP003`. A GST gateway with monitoring reports `GST1610-1.01-70-19-OGIP002`.
 2. In **GoIP gateways** or **SIM Bank**, select **Read device details** for that device and sign in.
    If a serial number or model differs, stop and check the equipment.
 3. If the inventory still shows the previous firmware, open **Hardware profile**.
@@ -162,7 +163,8 @@ An OpenGoIP upgrade does not start a firmware update.
 
 ### Monitor gateway resources
 
-This check requires a supported OGIP002 firmware image. See the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
+This check requires a supported OGIP002 image or [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md).
+For OGIP002, see the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
 for GoIP-1 68-2, 68-9, 68-10, 68-11 and SMBT32 4-10, or the [GST results](../FW/OGIP002/TESTS.md)
 for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to older devices.
 
@@ -412,7 +414,7 @@ Check the exact firmware and the physical line count before you start. The follo
 | GHSFVT-1.1-68-2, -9, -10, -11 and their OGIP002 builds | 1 | Yes | Yes |
 | GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001, -19-OGIP002 | 1, 4, 8, 16, 32 | Yes | Yes |
 | GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
-| SMBT32-1.01-4-10 and -OGIP002 | 1 to 32 slots | Yes | No |
+| SMBT32-1.01-4-10, -OGIP002 and -OGIP003 | 1 to 32 slots | Yes | No |
 
 Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
 

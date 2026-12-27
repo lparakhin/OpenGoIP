@@ -7,6 +7,14 @@ CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected 
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
 
+## SMBT32 4-10 OGIP003
+
+[SMBT-32 OGIP003 package](OGIP003-SMBT32/SMBT32-1.01-4-10-OGIP003.pkg) · [Change log](OGIP003-SMBT32/CHANGELOG.md) · [ARM checks](OGIP003-SMBT32/TESTS.md) · [Package hash](OGIP003-SMBT32/SHA256SUMS)
+
+For the 5VT1310 bank only. OGIP003 removes the bank's home MCC filter for 454, 455, 460 and 466
+and keeps OGIP002 monitoring. The previous bank release is available below. Neither release changes
+the radio network or subscription. An update interrupts all slots. Prepare a local recovery method first.
+
 ## 5VT1310 laboratory packages
 
 [Change log](OGIP002-5VT1310/CHANGELOG.md) · [ARM tests and original hashes](OGIP002-5VT1310/TESTS.md) · [Package hashes](OGIP002-5VT1310/SHA256SUMS)

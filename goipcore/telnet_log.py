@@ -231,7 +231,7 @@ class Telnet:
         self.login_stage = None
 
     async def resource_snapshot(self):
-        """One short, read-only OGIP002 command. Do not retain terminal output."""
+        """One short, read-only resource command. Do not retain terminal output."""
         await self.stream.write(b'infogsmres\r\n')
         end = re.compile(rb'(?m)^MemFree:[ \t]+[0-9]{1,10}[ \t]+kB[ \t]*\n')
         async with asyncio.timeout(12):

@@ -1505,7 +1505,7 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
                 'uses the saved web login with ctlcmd to run ps and route once each in separate sessions. '
                 'Stop active collection first. The check expires after two minutes. Only fixed process and route '
                 'indicators enter the log. Stop removes any service login. Delete also removes the log. '
-                'Both actions keep the gateway monitoring login. On supported OGIP002 gateways and SIM Banks, '
+                'Both actions keep the gateway monitoring login. On supported OGIP002 devices and SMBT32 4-10 OGIP003 banks, '
                 'start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. '
                 'An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.')
 operation('get', log_path, 'Read device log collection status')

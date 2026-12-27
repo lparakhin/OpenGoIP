@@ -30,6 +30,7 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
         releases = firmware_bundle.read_packages(checkout / 'FW', stage=stage)
         self.assertIn('GST1610-1.01-70-19-OGIP002.pkg', releases)
         self.assertIn('SMBT32-1.01-4-10-OGIP002.pkg', releases)
+        self.assertIn('SMBT32-1.01-4-10-OGIP003.pkg', releases)
         for version in (2, 9, 10, 11):
             self.assertIn(f'GHSFVT-1.1-68-{version}-OGIP002.pkg', releases)
         files = sum(map(len, releases.values()))
@@ -38,6 +39,8 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
             self.assertEqual({group['name'] for group in self.releases()}, set(releases))
             for group in self.releases():
                 self.assertTrue(group['changelog'])
+                if group['name'] == 'SMBT32-1.01-4-10-OGIP003.pkg':
+                    self.assertIn('454, 455, 460 or 466', group['changelog'])
                 self.assertIsNone(group['direct_url'])
                 self.assertIsNone(group['pptp_url'])
                 self.assertEqual({f['suffix'] for f in group['files']},

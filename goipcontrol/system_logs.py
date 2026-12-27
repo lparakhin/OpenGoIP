@@ -33,7 +33,7 @@ PPTP_PROFILE = f"d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware I
 RESOURCE_PROFILE = f"""(
     (d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware='{device_identity.GST_RESOURCES}')
     OR (d.kind='gateway' AND d.capacity=1 AND d.firmware IN {device_identity.GHS_RESOURCES})
-    OR (d.kind='simbank' AND d.firmware='{device_identity.BANK_RESOURCES}' AND d.capacity BETWEEN 1 AND 32)
+    OR (d.kind='simbank' AND d.firmware IN {device_identity.BANK_RESOURCE_FIRMWARE} AND d.capacity BETWEEN 1 AND 32)
 )"""
 # Accept a bank login only after a successful status check for this exact device.
 BANK_READY = "b.ciphertext IS NOT NULL AND b.result='ok' AND b.serial=d.serial AND b.firmware=d.firmware"
@@ -140,7 +140,7 @@ def configure(db, settings, user, ident, body, idem):
         if action == 'start-resources' and body.keys() == {'action'}:
             if not (device['available'] and device['supported'] and device['resources_supported']
                     and settings.secure_cookie and device['pinned']):
-                raise APIError(409, 'Check the OGIP002 profile and the RADMIN source address or PPTP assignment.')
+                raise APIError(409, 'Check the resource monitoring profile and the RADMIN source address or PPTP assignment.')
             nonce = console_nonce(db, key, gen, bank=device if device['kind'] == 'simbank' else None)
             if not db.execute("""
                 INSERT INTO gateway_resources(generation,serial,firmware,nonce)

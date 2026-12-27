@@ -5082,7 +5082,7 @@ function renderResources(card,status){
   };
   const loginHint=card.dataset.bank==='true'?'Save the web admin login in SIMTEST monitoring and wait for a successful check.':
     'Save the admin login under Device setup → Web login first.';
-  const problem=!r?'Monitoring status unavailable.':!r.supported?'Monitoring requires OGIP002 and a verified device profile.':
+  const problem=!r?'Monitoring status unavailable.':!r.supported?'Monitoring requires a verified OGIP002 profile or SMBT32 4-10 OGIP003.':
     !status.pinned?messages.source:!status.web_login_available?loginHint:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);

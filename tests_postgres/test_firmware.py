@@ -185,6 +185,7 @@ class FirmwareTests(FirmwareCase):
     def test_5vt1310_files_and_tunnel_device_types(self):
         folder = Path(__file__).resolve().parents[1] / 'FW' / 'OGIP002-5VT1310'
         bank = 'SMBT32-1.01-4-10-OGIP002.pkg'
+        updated = 'SMBT32-1.01-4-10-OGIP003.pkg'
         goip = 'GHSFVT-1.1-68-9-OGIP002.pkg'
         other = '10.243.84.14'
         with Connection(self.settings) as db:
@@ -192,8 +193,14 @@ class FirmwareTests(FirmwareCase):
                 db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES(?,?,?,?,now()::text)",
                            (kind, kind, kind, capacity))
                 db.execute("INSERT INTO pptp_tunnel_sources VALUES(?,?)", (kind, address))
-        for name, wrong, peer, denied in [(bank, goip, TUNNEL, other), (goip, bank, other, TUNNEL)]:
-            data = (folder / name).read_bytes()
+        for name, wrong, peer, denied in [(bank, goip, TUNNEL, other), (goip, bank, other, TUNNEL),
+                                          (updated, goip, TUNNEL, other)]:
+            source = folder.parent / 'OGIP003-SMBT32' if name == updated else folder
+            data = (source / name).read_bytes()
+            if name == updated:
+                self.assertIn(b'APP-1.01-4-10-S', data[:512])
+                self.assertEqual(data[-1462272:], (folder / bank).read_bytes()[-1462272:])
+                self.assertEqual(sha256(data).hexdigest(), (source / 'SHA256SUMS').read_text().split()[0])
             for bad in (wrong, name + '.cm', name + '.fv'):
                 self.assertEqual(self.upload(data=data, filename=bad).status_code, 422)
             self.assertEqual(self.upload(data=data, filename=name).status_code, 200)

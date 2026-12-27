@@ -1,5 +1,13 @@
 # Development progress
 
+## SMBT32 4-10 OGIP003
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [bank build](../FW/OGIP003-SMBT32/CHANGELOG.md)
+removes four home MCC exclusions and retains the CPU and RAM command.
+Schema 114 associates both bank versions with the verified bank login. OGIP002 remains available for rollback.
+The [stage 15 report](stage_reports/15_RESULT_EN.md#smbt32-home-mcc-handling) lists the commands and results.
+The ARM guest and server tests passed. Physical bank and live operator tests remain open.
+
 ## GoIP-1 and SIM Bank monitoring
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. Schema 113 binds resource checks to the saved login for each device.

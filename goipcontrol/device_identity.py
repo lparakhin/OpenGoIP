@@ -27,6 +27,9 @@ GHS_STOCK = tuple(f'GHSFVT-1.1-68-{n}' for n in (2, 9, 10, 11))
 GHS_RESOURCES = tuple(f'{version}-OGIP002' for version in GHS_STOCK)
 GHS_FIRMWARE = GHS_STOCK + GHS_RESOURCES
 BANK_RESOURCES = 'SMBT32-1.01-4-10-OGIP002'
+BANK_MCC = 'SMBT32-1.01-4-10-OGIP003'
+BANK_RESOURCE_FIRMWARE = (BANK_RESOURCES, BANK_MCC)
+BANK_FIRMWARE = ('SMBT32-1.01-4-10', *BANK_RESOURCE_FIRMWARE)
 GST_RESOURCES = 'GST1610-1.01-70-19-OGIP002'
 GST_70_19 = ('GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog', 'GST1610-1.01-70-19-OGIP001', GST_RESOURCES)
 GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1', *GST_70_19)
@@ -45,7 +48,7 @@ SELECT d.id,d.kind,d.capacity,d.enabled=1 AS available,c.generation,c.radmin_con
           (d.kind='gateway' AND d.capacity=1 AND hw.firmware IN {GHS_FIRMWARE})
           OR (d.kind='gateway' AND d.capacity IN {GATEWAY_PORTS} AND hw.firmware IN {GST_FIRMWARE})
           {legacy}
-          OR (d.kind='simbank' AND hw.firmware IN ('SMBT32-1.01-4-10','{BANK_RESOURCES}') AND d.capacity BETWEEN 1 AND 32))
+          OR (d.kind='simbank' AND hw.firmware IN {BANK_FIRMWARE} AND d.capacity BETWEEN 1 AND 32))
        AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id
             AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=hw.firmware))
        AND (i.serial IS NULL OR i.serial='' OR i.serial=hw.serial)

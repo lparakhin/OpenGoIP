@@ -28,7 +28,8 @@ For transient allocations, test at least 4–32 KiB of extra working memory per 
 Only a compiled diff and a peak-memory test can establish actual use. There is no defensible combined size
 or CPU percentage for all six records from version strings alone.
 
-The 68-9 BASE has 441 bytes of padding. The bank APP has 974 bytes. GST OGIP002 APP padding ranges
+The 68-9 BASE has 441 bytes of padding. The bank APP has 974 bytes of padding in OGIP002 and
+1,112 bytes in [OGIP003](OGIP003-SMBT32/TESTS.md). GST OGIP002 APP padding ranges
 from 228 to 3752 bytes across DSP variants. Separate partitions cannot share that space.
 A replacement component needs an independent size check after compression. Measure CPU, free memory,
 login latency and packet loss before and after the change under the same load. Keep administration on an isolated network.

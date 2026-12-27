@@ -132,6 +132,7 @@ MIGRATIONS = (
     Migration(111, '111_gateway_firmware.sql'),
     Migration(112, '112_gateway_resources.sql'),
     Migration(113, '113_legacy_resources.sql'),
+    Migration(114, '114_bank_mcc.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571
