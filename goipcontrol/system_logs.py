@@ -36,7 +36,7 @@ RESOURCE_PROFILE = f"""(
     OR (d.kind='simbank' AND d.firmware IN {device_identity.BANK_RESOURCE_FIRMWARE} AND d.capacity BETWEEN 1 AND 32)
 )"""
 # Accept a bank login only after a successful status check for this exact device.
-BANK_READY = "b.ciphertext IS NOT NULL AND b.result='ok' AND b.serial=d.serial AND b.firmware=d.firmware"
+BANK_READY = "b.ciphertext IS NOT NULL AND b.result IN ('ok','busy') AND b.serial=d.serial AND b.firmware=d.firmware"
 RESOURCE_LOGIN = f"""(
     (d.kind='gateway' AND {WEB_READY}) OR (d.kind='simbank' AND {BANK_READY})
 )"""
@@ -91,7 +91,7 @@ def console_nonce(db, key, generation, *, bank=None):
     if bank:
         entry = db.execute("""
             SELECT nonce,ciphertext FROM device_simtest
-            WHERE generation=? AND serial=? AND firmware=? AND result='ok'
+            WHERE generation=? AND serial=? AND firmware=? AND result IN ('ok','busy')
               AND ciphertext IS NOT NULL FOR SHARE
         """, (generation, bank['serial'], bank['firmware'])).fetchone()
         if not entry:
@@ -99,7 +99,7 @@ def console_nonce(db, key, generation, *, bank=None):
         try:
             gsm_password(key, generation, entry['nonce'], entry['ciphertext'], bank=bank)
         except (InvalidTag, LogError):
-            raise APIError(409, 'Update the web admin login in SIM Bank monitoring.') from None
+            raise APIError(409, 'Update the bank admin login under Device setup → Web login.') from None
         return entry['nonce']
     web = db.execute("SELECT nonce,ciphertext FROM gateway_uptime u WHERE generation=? "
                      f"AND {WEB_READY} FOR SHARE", (generation,)).fetchone()

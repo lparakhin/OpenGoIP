@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { checkBankCard } from './test_bank_card.mjs';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const scratch=await mkdtemp(join(tmpdir(),'goip-noc-browser-'));
@@ -24,7 +25,8 @@ try {
   const fixture=JSON.parse(await readFile(file,'utf8'));
   browser=await chromium.launch({executablePath:process.env.GOIP_TEST_CHROMIUM||'/usr/bin/chromium',headless:true,
     args:['--disable-dev-shm-usage']});
-  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1,ignoreHTTPSErrors:true});
+  const context=await browser.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1,ignoreHTTPSErrors:true});
+  const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>{errors.push(error.message);});
   const capture=async label=>{
@@ -1665,6 +1667,7 @@ try {
     await page.setViewportSize(viewport);
     await table.evaluate(element=>{element.scrollLeft=0;});
     await row.locator('button.name').click();
+    if(label==='Delete SIM Bank')await page.locator('#modal .bank-inventory summary').click();
     await page.locator('#modal').getByRole('button',{name:label,exact:true}).click();
     const form=page.locator('#action-form');
     assert.equal(await form.getAttribute('data-id'),id);
@@ -2528,6 +2531,7 @@ try {
   await freeCard.waitFor({state:'detached',timeout:20000});
   await page.getByRole('row').filter({hasText:'8912345678901234560'}).getByRole('button',{name:'Open',exact:true}).click();
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
+  await checkBankCard(page.context(),fixture.url);
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
     flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','gateway uptime and boot history','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM Toolkit menus','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');

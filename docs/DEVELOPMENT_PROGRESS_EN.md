@@ -1,5 +1,12 @@
 # Development progress
 
+## SIM Bank card and SIMTEST
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. Schema 115 keeps the bank login and separates slot monitoring from SIMTEST activation.
+The [bank card](NATIVE_DEPLOYMENT_EN.md#compare-sim-bank-readings-with-gateway-events) refreshes connections and slot status and keeps the selected slot and unsaved switch setting.
+The [stage 15 report](stage_reports/15_RESULT_EN.md#sim-bank-card-and-simtest) lists the evidence, commands and results.
+The remaining check requires an authorized idle bank.
+
 ## SMBT32 4-10 OGIP003
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [bank build](../FW/OGIP003-SMBT32/CHANGELOG.md)

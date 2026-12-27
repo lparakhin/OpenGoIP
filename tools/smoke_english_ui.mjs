@@ -182,7 +182,7 @@ try {
   const bankCard = bankRoot.querySelector('[data-resources]');
   window.renderResources(bankCard, {resources:{supported:true,enabled:false},pinned:true,web_login_available:false});
   assert.match(bankCard.textContent,/SIM Bank resources/);
-  assert.match(bankCard.textContent,/SIMTEST monitoring/);
+  assert.match(bankCard.textContent,/Device setup → Web login/);
   assert(bankCard.querySelector('button').hidden);
   window.renderResources(bankCard, {resources:metrics,pinned:true,web_login_available:true});
   assert.match(bankCard.textContent,/64.0 MiB/);

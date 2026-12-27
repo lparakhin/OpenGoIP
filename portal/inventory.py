@@ -555,6 +555,15 @@ def device_identity_reports(db, devices):
 
     result = {report['device_id']: {k: v for k, v in report.items() if k != 'device_id' and v is not None}
               for report in reports}
+    from goipcontrol.native_simbank import slot_connection_status
+    for bank in db.execute(f"""
+        SELECT p.device_id, count(*) FILTER (WHERE {slot_connection_status('r','n')}='online') AS online
+        FROM slots p JOIN devices d ON d.id=p.device_id AND d.enabled=1 AND d.kind='simbank'
+        LEFT JOIN remote_sim_credentials r ON r.device_id=p.device_id AND r.role=1 AND r.ordinal=p.ordinal
+        LEFT JOIN simbank_native_slots n ON n.slot_id=p.id
+        WHERE p.device_id=ANY(?) GROUP BY p.device_id
+    """, (devices,)):
+        result.setdefault(bank['device_id'], {})['bank_slots_online'] = bank['online']
     for ident, info in gateway_uptime.reports(db, devices).items():
         result.setdefault(ident, {})['uptime'] = info
     for ident, info in simtest.reports(db, devices).items():

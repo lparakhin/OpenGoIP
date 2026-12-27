@@ -21,6 +21,9 @@ def reports(db, device_ids):
                s.generation IS NOT NULL AS enabled,COALESCE(s.automatic,false) AS automatic,
                s.generation IS NOT NULL AND s.ciphertext IS NULL AS uses_uptime,
                s.checked_at::text,s.result,s.active,s.observed_at::text,s.outcome,
+               s.due_at::text, s.activate_until::text,
+               COALESCE(s.activate_until>clock_timestamp(),false) AS activation_requested,
+               s.blocked_reason,s.blocked_slot,s.off_at IS NOT NULL AS confirming_off,
                s.attempted_at::text,s.restored_at::text,COALESCE(s.restorations,0) AS restorations,
                COALESCE(s.observed_at>clock_timestamp()-interval '150 seconds',false) AS fresh,
                (s.since_at+CASE WHEN d.kind='gateway' THEN interval '30 minutes'
@@ -68,12 +71,41 @@ def _save(db, device, body, settings, key, *, use_uptime=False):
         return 'disabled'
     current = db.execute('SELECT * FROM device_simtest WHERE generation=? FOR UPDATE', (generation,)).fetchone()
     if current and not use_uptime and body.keys() == {'automatic'} and body['automatic'] is False:
-        db.execute('UPDATE device_simtest SET automatic=false,off_at=NULL WHERE generation=?', (generation,))
+        db.execute('UPDATE device_simtest SET automatic=false,off_at=NULL,activate_until=NULL,blocked_reason=NULL,blocked_slot=NULL WHERE generation=?', (generation,))
         return 'automatic_off'
+    bank = device['kind'] == 'simbank'
+    if bank and body.keys() == {'activate'} and body['activate'] is False and current:
+        canceled = db.execute('''
+            UPDATE device_simtest SET activate_until=NULL,off_at=NULL,checked_at=NULL,
+                blocked_reason=NULL,blocked_slot=NULL,due_at=clock_timestamp()
+            WHERE generation=? AND activate_until>clock_timestamp()
+        ''', (generation,))
+        if not canceled.rowcount:
+            raise APIError(409, 'No pending activation request. Check the current SIMTEST state.')
+        return 'activation_canceled'
     if not (device['available'] and device['supported'] and settings.server_ipv4 and settings.secure_cookie):
         raise APIError(409, 'Check the serial number, firmware and HTTPS remote web settings.')
     if current and aad(current) != aad(device):
         raise APIError(409, 'Hardware changed. Turn off monitoring and set it up again.')
+    if bank and body.keys() == {'username','password'}:
+        # Keep the existing opt-in under the row lock. Initial setup is read-only.
+        body = dict(body, automatic=bool(current and current['automatic']))
+    if bank and body.keys() == {'activate'} and body['activate'] is True:
+        if not current or not device['connected'] or current['result'] not in ('ok','busy'):
+            raise APIError(409, 'Wait for a successful SIM Bank check over RADMIN.')
+        if current['automatic'] or current['active'] is not False or current['outcome'] in ('pending','unconfirmed'):
+            raise APIError(409, 'Check the SIMTEST state and automatic activation settings first.')
+        # Invalidate any earlier poll. One request permits two fresh reads and at most one write.
+        changed = db.execute('''
+            UPDATE device_simtest SET activate_until=clock_timestamp()+interval '2 minutes',
+                off_at=NULL,checked_at=NULL,due_at=clock_timestamp(),blocked_reason=NULL,blocked_slot=NULL
+            WHERE generation=? AND observed_at>clock_timestamp()-interval '150 seconds'
+                AND (activate_until IS NULL OR activate_until<=clock_timestamp())
+                AND (attempted_at IS NULL OR attempted_at<clock_timestamp()-interval '2 minutes')
+        ''', (generation,))
+        if not changed.rowcount:
+            raise APIError(409, 'Wait for a fresh reading or the current activation request to finish.')
+        return 'activation_queued'
     if body.keys() == {'check'} and body['check'] is True:
         if not current:
             raise APIError(409, 'Set up monitoring first.')
@@ -82,6 +114,9 @@ def _save(db, device, body, settings, key, *, use_uptime=False):
         db.execute("UPDATE device_simtest SET due_at=clock_timestamp(),"
                    "result=CASE WHEN result IN ('invalid','identity_changed') THEN NULL ELSE result END "
                    "WHERE generation=?", (generation,))
+        if bank:
+            db.execute("UPDATE bank_status_reads SET changed_at=COALESCE(changed_at,clock_timestamp()) "
+                       "WHERE generation=? AND result NOT IN ('denied','credential_error')", (generation,))
         return 'check_requested'
     if not isinstance(body.get('automatic'), bool) or body.keys() not in (
             {'automatic'}, {'automatic', 'username', 'password'}):
@@ -103,13 +138,14 @@ def _save(db, device, body, settings, key, *, use_uptime=False):
     else:
         nonce, ciphertext = current['nonce'], current['ciphertext']
     if current and current['nonce'] == nonce:
-        db.execute('UPDATE device_simtest SET automatic=?,off_at=NULL,checked_at=NULL,'
+        db.execute('UPDATE device_simtest SET automatic=?,off_at=NULL,checked_at=NULL,activate_until=NULL,blocked_reason=NULL,blocked_slot=NULL,'
                    'due_at=clock_timestamp() WHERE generation=?', (automatic, generation))
     else:
         db.execute("""
             INSERT INTO device_simtest(generation,serial,firmware,nonce,ciphertext,automatic)
             VALUES(?,?,?,?,?,?) ON CONFLICT(generation) DO UPDATE SET nonce=excluded.nonce,
             ciphertext=excluded.ciphertext,automatic=excluded.automatic,off_at=NULL,
+            activate_until=NULL,blocked_reason=NULL,blocked_slot=NULL,
             result=NULL,checked_at=NULL,due_at=clock_timestamp()
         """, (generation, device['serial'], device['firmware'], nonce, ciphertext, automatic))
     # A new, explicit opt-in can release a failed attempt only after a read-back.

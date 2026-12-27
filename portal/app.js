@@ -1663,7 +1663,9 @@ function watchInventory(spec,ticket,params,previous,renderRows){
     const uptime=spec===specs.gateways&&!document.hidden&&$('#modal').open&&$('#modal-content [data-uptime]');
     const simtest=spec.table==='devices'&&!document.hidden&&$('#modal').open&&$('#modal-content [data-simtest]');
     if(spec.table==='devices'&&!document.hidden&&$('#modal').open)void refreshSystemLog($('#modal-content [data-system-log]'));
-    if(uptime||simtest){
+    const bank=simtest&&simtest.closest('[data-bank-card]');
+    if(bank)await refreshBankCard(bank);
+    else if(uptime||simtest){
       try{
         const id=simtest?.dataset.simtest||uptime.dataset.uptime;
         const fresh=await api('devices/'+encodeURIComponent(id),{cache:'no-store'});
@@ -4113,14 +4115,15 @@ function firmwareProfiles(kind,count){
 
 function webLoginPane(data,id){
   const ready=data.items.some(item=>item.protocol==='radmin');
-  const saved=data.web_login_saved;
-  return `<form id="web-login-form" class="device-settings-form" data-id="${esc(id)}" data-device-pane="web" autocomplete="off" hidden>
+  const saved=data.web_login_saved,bank=data.kind==='simbank';
+  const product=bank?'SIM Bank':'gateway';
+  return `<form id="web-login-form" class="device-settings-form" data-id="${esc(id)}" data-bank="${bank}" data-device-pane="web" autocomplete="off" hidden>
     <div class="entity-form-fields">
-      ${ready?`<p class="field-hint">${saved?'Web login saved. Enter both fields to replace it.':'Use the login for the gateway web interface. OpenGoIP encrypts it on the server.'}</p>
+      ${ready?`<p class="field-hint">${saved?'Web login saved. Enter both fields to replace it.':'Use the login for the '+product+' web interface. OpenGoIP encrypts it on the server.'}</p>
         ${monitoringLogin(true)}
-        <p class="field-hint">OpenGoIP reads gateway status over RADMIN to detect physical lines and monitor uptime. Saving the login keeps the current SIMTEST settings.</p>
-        ${saved?'<p class="field-hint">Removing the login stops uptime checks, linked SIMTEST monitoring and GSM diagnostics.</p>':''}`:
-        '<p class="field-hint">Save the RADMIN credentials for this gateway first.</p>'}
+        <p class="field-hint">${bank?'OpenGoIP reads the SIMTEST state and slot status over RADMIN. The first login starts read-only checks. Replacing it keeps the automatic activation setting.':'OpenGoIP reads gateway status over RADMIN to detect physical lines and monitor uptime. Saving the login keeps the current SIMTEST settings.'}</p>
+        ${saved?`<p class="field-hint">Removing the login stops ${bank?'SIMTEST checks, slot readings and resource monitoring. It deletes stored slot diagnostics.':'uptime checks, linked SIMTEST monitoring and GSM diagnostics.'}</p>`:''}`:
+        '<p class="field-hint">Save the RADMIN credentials for this '+product+' first.</p>'}
     </div>
     <p class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-close>Close</button>
@@ -4229,7 +4232,7 @@ async function showDeviceSetup(id){
     return;
   }
   const services=Object.entries(deviceServices).filter(([name])=>name!=='sms'||data.kind==='gateway');
-  const web=data.kind==='gateway';
+  const web=data.kind==='gateway'||data.kind==='simbank';
   const tabs=[...services,...(web?[['web','Web login']]:[]),['general','Device & Auto-provision']].map(([name,label])=>
     `<button type="button" data-setup-tab="${name}">${label}</button>`).join('');
   const forms=services.map(([protocol])=>credentialPane(data,id,protocol)).join('');
@@ -5014,7 +5017,7 @@ function simtestState(r){
 }
 function simtestReadings(r){
   const t=r.simtest,state=simtestState(r);
-  const paused=t?.automatic&&t.outcome==='unconfirmed';
+  const paused=(t?.automatic||r.kind==='simbank')&&t?.outcome==='unconfirmed';
   const issue=t?.enabled&&(!t.supported||!t.connected||simtestErrors[t.result]||paused);
   const tone=issue?'bad':state==='Enabled'?'good':t?.enabled?'warn':'';
   const remaining=t?.estimated_end?Math.ceil((Date.parse(t.estimated_end)-Date.now())/60000):0;
@@ -5023,22 +5026,32 @@ function simtestReadings(r){
   else if(!t.supported)note=r.kind==='gateway'&&r.capacity>1?
     'OpenGoIP cannot monitor SIMTEST on this gateway and firmware. The current SIMTEST state is unknown.':
     'Check the device serial number and firmware on the Status page.';
+  else if(r.kind==='simbank'&&!t.enabled)note='Save the bank login under Device setup → Web login to start read-only checks.';
   else if(r.kind==='gateway'&&!r.uptime?.enabled&&!t.enabled)note='Save the gateway login under Device setup → Web login to monitor SIMTEST.';
   else if(t.result==='denied'||t.result==='credential_error')note='Checks paused. Update the device web login.';
   else if(t.result==='invalid'||t.result==='identity_changed')note='Checks paused. Verify the device and firmware before you check again.';
-  else if(paused)note='Activation unconfirmed. Automatic activation is paused. Check the device, then save Auto-enable off and turn it on again.';
-  else if(t.result==='busy'&&t.automatic)note='Activation deferred while lines or cards are busy.';
+  else if(paused)note='Activation unconfirmed. Check the device before you enable automatic activation again.';
+  else if(r.kind==='simbank'&&t.activate_until&&!t.activation_requested)note='Activation request expired without submission.';
+  else if((t.result==='busy'||t.blocked_reason)&&(t.automatic||t.activation_requested)){
+    const why=bankBlockers[t.blocked_reason]||'lines or cards are busy';
+    note='Activation deferred'+(t.blocked_slot?' · Slot '+t.blocked_slot:'')+' · '+why+'.';
+  }
+  else if(t.activation_requested)note='One activation requested. Waiting for two off readings and an idle bank.';
+  else if(t.automatic&&t.confirming_off)note='Waiting for the second off reading.';
   else if(t.outcome==='pending')note='Waiting for the device to confirm activation.';
+  if(r.kind==='simbank'&&t?.activation_requested)note+=' Request expires at '+date(t.activate_until,true)+' UTC.';
+  const scheduled=t?.enabled&&r.enabled&&t.supported&&t.connected&&!['denied','credential_error','invalid','identity_changed'].includes(t.result);
   return `<div class="uptime-heading"><strong>SIMTEST</strong><span class="badge ${tone}">${esc(state)}</span></div>
     ${t?.enabled?`<div class="uptime-values">
       <div><small>Last check · UTC</small><strong>${date(t.checked_at,true)}</strong></div>
+      ${r.kind==='simbank'?`<div><small>Next check · UTC</small><strong>${scheduled?date(t.due_at,true):'—'}</strong></div>`:''}
       <div><small>Auto-enable</small><strong>${paused?'Paused':t.automatic?'On':'Off'}</strong></div>
       <div><small>Estimated time left</small><strong>${state==='Enabled'&&remaining>0?remaining+' min':'—'}</strong></div>
-      <div><small>Last attempt · UTC</small><strong>${date(t.attempted_at,true)}</strong></div>
+      ${r.kind!=='simbank'||t.attempted_at?`<div><small>Last attempt · UTC</small><strong>${date(t.attempted_at,true)}</strong></div>
       <div><small>Last activation · UTC</small><strong>${date(t.restored_at,true)}</strong></div>
-      <div><small>Confirmed activations</small><strong>${Number(t.restorations)||0}</strong></div>
+      <div><small>Confirmed activations</small><strong>${Number(t.restorations)||0}</strong></div>`:''}
     </div>`:''}
-    ${note?`<p class="field-hint">${esc(note)}</p>`:''}`;
+    ${note?`<p class="field-hint${r.kind==='simbank'&&t?.blocked_reason?' bank-blocked':''}">${esc(note)}</p>`:''}`;
 }
 function monitoringLogin(required){
   return `<div class="line-radio-grid">
@@ -5080,9 +5093,11 @@ function renderResources(card,status){
     unconfirmed:'Sign-in unconfirmed. Check service access before you restart monitoring.',
     credential_error:'Cannot read the saved login. Check the server key.'
   };
-  const loginHint=card.dataset.bank==='true'?'Save the web admin login in SIMTEST monitoring and wait for a successful check.':
+  const loginHint=card.dataset.bank==='true'?'Save the admin login under Device setup → Web login and wait for a successful SIMTEST check.':
     'Save the admin login under Device setup → Web login first.';
-  const problem=!r?'Monitoring status unavailable.':!r.supported?'Monitoring requires a verified OGIP002 profile or SMBT32 4-10 OGIP003.':
+  card.classList.toggle('resource-unsupported',Boolean(r&&!r.supported&&!r.enabled));
+  const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
+    'CPU and memory readings require SMBT32 4-10 OGIP002 or OGIP003.':'Monitoring requires OGIP002 and a verified device profile.'):
     !status.pinned?messages.source:!status.web_login_available?loginHint:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
@@ -5113,8 +5128,8 @@ async function resourceAction(button,panel){
 
 function systemLogPanel(r){
   if(me.role!=='admin'||location.protocol!=='https:')return '';
-  const resources=r.kind==='simbank'||(r.kind==='gateway'&&[1,4,8,16,32].includes(Number(r.capacity)))?
-    resourcePanel(r.kind==='simbank'):'';
+  const resources=(r.kind==='gateway'&&[1,4,8,16,32].includes(Number(r.capacity)))?
+    resourcePanel(false):'';
   return resources+`<details class="system-log" data-system-log="${esc(r.id)}">
     <summary>System log · RADMIN Telnet</summary>
     <p data-log-status aria-live="polite">Checking collection status…</p>
@@ -5345,8 +5360,9 @@ function slotHistoryView(panel,data){
       return `<tr${changed?' class="slot-changed"':''}><td>${name}<small>${key[0]}${selected}${key.slice(1)}</small></td>
         ${values.map(v=>`<td>${cell(v)}</td>`).join('')}</tr>`;
     }).join('')}</tbody></table></div>`:'<p>No comparable slot reading for this event.</p>';
+  const previous=body.querySelector('.slot-fields')?.parentElement;
   const scroll=body.querySelector('.slot-events')?.scrollTop||0;
-  body.innerHTML=`<p class="field-hint">OpenGoIP reads all slots through RADMIN after a gateway event or slot change.
+  body.innerHTML=`<p class="field-hint">OpenGoIP reads the slots through RADMIN every minute and after changes.
     Events use UTC. XML values use the device format. A dash means no data.</p>
     <div class="uptime-heading"><label>Filter by slot <select data-slot-filter><option value="0">All slots</option>
       ${[...slots.keys()].sort((a,b)=>a-b).map(i=>`<option value="${i}" ${slot===i?'selected':''}>${esc(label(i))}</option>`).join('')}
@@ -5364,17 +5380,20 @@ function slotHistoryView(panel,data){
       ${event?'<button type="button" data-slot-event="">Latest reading</button>':''}</div>${details}`:
       '<p>No slot readings yet. Check the SIM Bank monitoring settings and RADMIN connection.</p>'}`;
   if(body.querySelector('.slot-events'))body.querySelector('.slot-events').scrollTop=scroll;
+  const next=body.querySelector('.slot-fields')?.parentElement;
+  if(previous&&next){next.scrollTop=previous.scrollTop;next.scrollLeft=previous.scrollLeft;}
 }
 function bindSlotHistory(panel){
   let data,serial=0;
   const body=panel.querySelector('[data-slot-history-body]');
-  panel.reload=async()=>{
+  panel.reload=async(force=false)=>{
     if(!panel.open)return;
     const token=++serial;
     if(!data)body.textContent='Loading saved readings…';
     try{
       const answer=await api('devices/'+encodeURIComponent(panel.dataset.slotHistory)+'/slot-diagnostics',{cache:'no-store'});
       if(token!==serial||!panel.isConnected||!panel.open)return;
+      if(!force&&data&&JSON.stringify(data)===JSON.stringify(answer))return;
       data=answer;
       slotHistoryView(panel,data);
     }catch(error){
@@ -5393,7 +5412,7 @@ function bindSlotHistory(panel){
     }
   });
   panel.addEventListener('click',e=>{
-    if(e.target.matches('[data-slot-reload]'))void panel.reload();
+    if(e.target.matches('[data-slot-reload]'))void panel.reload(true);
     if(data&&e.target.matches('[data-slot-event]')){
       if(!e.target.dataset.slotEvent){
         const selected=data.events.find(item=>item.id===panel.dataset.event);
@@ -5406,13 +5425,14 @@ function bindSlotHistory(panel){
 }
 function statusPanel(r){
   const bank=r.kind==='simbank',enabled=bank?r.simtest?.enabled:r.uptime?.enabled;
-  if(!enabled||(!bank&&r.capacity>1))return '';
+  if(!enabled||(!bank&&r.capacity>1))return bank?'<p class="field-hint">Set up the bank web login to compare slot readings.</p>':'';
   const row=bank?r.bank_read:r.uptime?.gsm_read;
   const labels={ok:'Received',pending:'Reading',interrupted:'Interrupted',denied:'Web login rejected',
     identity_changed:'SIM identity mismatch',unverified:'SIM identity unconfirmed',conflict:'Conflicting GSM report',
     unavailable:'No response',invalid:'No usable data',credential_error:'Update web login'};
   const awaiting=bank?'Waiting for the first successful monitoring check.':'Waiting for a fresh GSM registration.';
-  const title=bank?'Slot XML vs Remote SIM API':'GSM XML vs SMS Server API';
+  if(bank)return row?.snapshot?`<p class="field-hint">Last reading · ${date(row.sampled_at||row.checked_at,true)} UTC · ${!row.fresh&&row.result==='ok'?'Stale':labels[row.result]||'Unknown'}</p>`+statusComparison(row.snapshot):`<p class="field-hint">${esc(row?labels[row.result]:awaiting)}</p>`;
+  const title='GSM XML vs SMS Server API';
   const time=row?date(row.checked_at,true)+' UTC · '+(labels[row.result]||'Unknown'):awaiting;
   const message=row?.changed?' · New reading pending':'';
   return `<section class="device-status"><div class="uptime-heading"><strong>${title}</strong>
@@ -5462,20 +5482,7 @@ function simtestPanel(r){
         <div class="modal-actions">${controls||'<button type="submit" value="save">Monitor only</button>'}</div>
       </form>`;
     }
-  }else if(allow){
-    settings=`<details><summary>${t.enabled?'SIMTEST settings':'Set up SIMTEST'}</summary>
-      <form id="simtest-form" data-id="${esc(r.id)}">
-        <p class="field-hint">Check the device every minute over RADMIN. Use the web login for this device. ${t.enabled?'Leave both fields empty to keep it. Turning off checks removes it.':'OpenGoIP encrypts the saved login.'}</p>
-        ${monitoringLogin(!t.enabled)}
-        ${simtestSwitch(r)}
-        <p class="error" role="alert"></p>
-        <div class="modal-actions">
-          <button type="submit" value="save" class="primary">${t.enabled?'Save settings':'Start monitoring'}</button>
-          ${controls}
-        </div>
-      </form>
-    </details>`;
-  }
+  }else if(r.kind==='simbank')settings=bankMonitoringPanel(r);
   return `<section class="simtest-panel">
     <div data-simtest="${esc(r.id)}">${simtestReadings(r)}</div>
     ${settings}
@@ -5532,7 +5539,7 @@ function detailFields(record,line){
 // the selected network domain when the operator returns to the table.
 $('#modal').addEventListener('close',()=>{
   const section=route();
-  if(me&&summaryEnabled&&['lines','slots','gateways','banks'].includes(section)&&!$('#modal').open&&$('#modal-content [data-line-summary], #restart-form [role=status]:not(:empty)')){
+  if(me&&summaryEnabled&&['lines','slots','gateways','banks'].includes(section)&&!$('#modal').open&&$('#modal-content [data-line-summary], #modal-content [data-bank-card], #restart-form [role=status]:not(:empty)')){
     void listPage(specs[section],++requestSerial).catch(error=>toast(error.message));
   }
 });
@@ -5724,6 +5731,172 @@ function slotSummary(r){
     '</section><div class="detail-grid">'+detailFields(r,false)+'</div>';
 }
 
+const bankBlockers={
+  job:'a bank job is queued or running',lease:'the card is reserved',identity:'the bank is reading a card',
+  vowifi:'a VoWiFi session uses the card',line:'an assigned line is busy',call:'a call is in progress',
+  response:'a card reply is pending',reset:'a card was reset recently',traffic:'recent card traffic'
+};
+function bankSummary(r){
+  const sim=r.registration?.sim,web=r.registration?.radmin,t=r.simtest,online=r.bank_slots_online;
+  const remote=online==null?'—':badge(online===r.capacity?'online':online?'starting':'offline',
+    online+' / '+r.capacity+' slots online');
+  const connected=!r.enabled?badge('','Disabled'):!t?badge('','Setup needed'):
+    t.connected?badge('online','Connected'):badge('offline','Offline');
+  const item=(name,value,note)=>`<div><small>${name}</small><strong>${value}</strong><small>${esc(note)}</small></div>`;
+  return item('SIM Bank',esc(r.reported_model||r.model||'—'),r.reported_firmware||r.firmware||'Firmware unknown')+
+    item('RADMIN',connected,web?date(web,true)+' UTC':'No registration')+
+    item('Remote SIM',remote,sim?date(sim,true)+' UTC':'No registration')+
+    item('Last source IP',esc(r.peer_ip||'—'),t?.enabled?'Web login saved':'No saved web login');
+}
+function bankSlotOverview(r){
+  const read=r.bank_read,slots=read?.snapshot?.slots||[];
+  const known=key=>slots.filter(s=>typeof s.xml[key]==='boolean');
+  const count=key=>known(key).length?known(key).filter(s=>s.xml[key]).length:'—';
+  const diff=slots.filter(s=>s.differences.length).length;
+  const observed=slots.length>0;
+  const state=!r.simtest?.enabled?'Set up web login':!read?'Waiting for XML':
+    read.result!=='ok'?({denied:'Login rejected',credential_error:'Check login',invalid:'Invalid XML',
+      interrupted:'Read interrupted',unavailable:'No response',pending:'Reading'}[read.result]||'Unknown'):
+    !read.fresh?'Stale':read.changed?'Update pending':'Received';
+  const stat=(label,value)=>`<div><strong>${value}</strong><small>${label}</small></div>`;
+  const slotMap=new Map(slots.map(s=>[s.ordinal,s]));
+  const canInspect=me.role==='admin'&&location.protocol==='https:';
+  const tiles=Array.from({length:Math.min(Number(r.capacity),32)},(_,i)=>{
+    const row=slotMap.get(i+1),x=row?.xml;
+    const [tone,label]=row?.differences.length?['diff','XML and API differ']:
+      x?.present===false?['vacant','Empty']:x?.present===true?['present','SIM present']:['unknown','Unknown'];
+    const hint=esc('Slot '+(i+1)+' · '+label+(row?.wire_id?' · ID '+row.wire_id:''));
+    return canInspect&&row?`<button type="button" class="${tone}" data-inspect-slot="${i+1}" title="${hint}" aria-label="${hint}">${i+1}</button>`:
+      `<span class="${tone}" title="${hint}">${i+1}</span>`;
+  });
+  return `<div class="uptime-heading"><strong>Slots · ${esc(r.capacity)}</strong>
+    <span class="bank-time">${read?(read.sampled_at&&read.result!=='ok'?'Last reading · ':'')+esc(date(read.sampled_at||read.checked_at,true))+' UTC · ':''}${state}</span></div>
+    <div class="bank-counts">${stat('SIM present',count('present'))}${stat('Power on',count('power'))}
+      ${stat('GSM reported by bank',count('gsm'))}${stat('XML / API differences',observed?diff:'—')}</div>
+    ${observed?`<div class="bank-slots">${tiles.join('')}</div>
+      <div class="bank-legend"><span class="present">SIM present</span><span class="vacant">Empty</span>
+        <span class="diff">Difference</span><span class="unknown">Unknown</span>
+        ${canInspect?'Select a slot for diagnostics.':''}</div>`:
+      '<p class="field-hint">Slot readings require a verified web login and an available RADMIN connection.</p>'}`;
+}
+function bankMonitoringPanel(r){
+  if(me.role!=='admin'||location.protocol!=='https:')return '';
+  return `<form id="simtest-form" data-id="${esc(r.id)}" data-bank="true">
+    <div class="modal-actions">
+      <button type="submit" value="check">Check now</button>
+      <button type="submit" value="activate">Activate once</button>
+      <button type="submit" value="cancel">Cancel request</button>
+    </div>
+    <div data-bank-auto>
+      <label class="simtest-switch"><input type="checkbox" name="automatic" role="switch">Auto-enable SIMTEST</label>
+      <button type="submit" value="save" class="primary">Save settings</button>
+    </div>
+    <p class="field-hint" data-bank-warning>Activation can interrupt all slots. OpenGoIP checks twice for the off state and waits for idle cards and lines.</p>
+    <p class="error" role="alert"></p></form>`;
+}
+function updateBankControls(root,r){
+  const form=root.querySelector('#simtest-form'),t=r.simtest;
+  if(!form)return;
+  const ready=t?.enabled&&r.enabled&&t.supported;
+  const allow=ready&&!['denied','credential_error'].includes(t.result);
+  const check=form.querySelector('[value=check]');
+  check.hidden=!allow;
+  check.disabled=!t?.connected;
+  const once=form.querySelector('[value=activate]');
+  once.hidden=!allow||t.automatic||t.activation_requested||t.active!==false||['pending','unconfirmed'].includes(t.outcome);
+  once.disabled=!t?.connected||!t.fresh||!['ok','busy'].includes(t.result);
+  form.querySelector('[value=cancel]').hidden=!t?.activation_requested;
+  const toggle=form.elements.automatic;
+  form.querySelector('[data-bank-auto]').hidden=!t?.enabled||(!allow&&!t.automatic)||t.activation_requested;
+  form.querySelector('[data-bank-warning]').hidden=!ready;
+  form.querySelector('.modal-actions').hidden=!allow&&!t?.activation_requested;
+  if(!form.dirty)toggle.checked=Boolean(t?.automatic);
+  form.querySelector('[value=save]').disabled=toggle.checked===Boolean(t?.automatic);
+}
+function bankCard(r){
+  const admin=me.role==='admin';
+  return `<article class="bank-card" data-bank-card="${esc(r.id)}">
+    <header class="bank-toolbar">
+      ${deviceDetailActions(r)}
+      <span data-bank-updated role="status">Refreshing…</span>
+    </header>
+    <div class="bank-summary" data-bank-summary>${bankSummary(r)}</div>
+    <section class="device-status" data-bank-slots>${bankSlotOverview(r)}</section>
+    <div class="bank-monitoring">
+      ${simtestPanel(r)}
+      ${admin&&location.protocol==='https:'?resourcePanel(true):''}
+    </div>
+    <details class="device-status bank-comparison"><summary>Slot comparison · XML and Remote SIM</summary>
+      <div data-xml-snapshot>${statusPanel(r)}</div></details>
+    ${slotHistoryPanel(r)}${systemLogPanel(r)}
+    <details class="device-status bank-inventory"><summary>Device information</summary>
+      <div class="detail-grid" data-bank-inventory>${bankInventory(r)}</div>
+      ${admin?`<div class="device-detail-actions"><button type="button" data-op="delete" data-id="${esc(r.id)}">Delete SIM Bank</button></div>`:''}
+    </details>
+  </article>`;
+}
+function bankInventory(r){
+  const fields=['name','serial','model','firmware','reported_serial','reported_model','reported_firmware',
+    'hardware_reported_at','capacity','host','group_id','enabled','created_at','id'];
+  const info=Object.fromEntries(fields.filter(k=>r[k]!=null&&r[k]!=='').map(k=>[k,r[k]]));
+  return detailFields(info,false);
+}
+function updateBankCard(root,r){
+  const update=(selector,html)=>{
+    const panel=root.querySelector(selector);
+    if(panel.contentKey===html)return;
+    const scroll=panel.querySelector('.table-wrap');
+    const focused=panel.contains(document.activeElement)?document.activeElement.dataset.inspectSlot:null;
+    panel.innerHTML=html;
+    panel.contentKey=html;
+    const table=panel.querySelector('.table-wrap');
+    if(scroll&&table){table.scrollTop=scroll.scrollTop;table.scrollLeft=scroll.scrollLeft;}
+    if(focused)panel.querySelector('[data-inspect-slot="'+focused+'"]')?.focus({preventScroll:true});
+  };
+  update('[data-bank-summary]',bankSummary(r));
+  update('[data-bank-slots]',bankSlotOverview(r));
+  update('[data-bank-inventory]',bankInventory(r));
+  update('[data-simtest]',simtestReadings(r));
+  update('[data-xml-snapshot]',statusPanel(r));
+  updateBankControls(root,r);
+  const history=root.querySelector('[data-slot-history]');
+  if(history?.open)void history.reload();
+}
+async function refreshBankCard(root){
+  const current=()=>root.isConnected&&$('#modal').open&&root.dataset.bankCard===id&&root.serial===serial;
+  const id=root.dataset.bankCard,serial=root.serial=(root.serial||0)+1;
+  const stamp=root.querySelector('[data-bank-updated]');
+  try{
+    const r=await api('devices/'+encodeURIComponent(id),{cache:'no-store'});
+    if(!current()||r.id!==id)return;
+    updateBankCard(root,r);
+    const index=currentRows.findIndex(x=>x.id===id);
+    if(index>=0)currentRows[index]=r;
+    stamp.textContent='Updated '+date(new Date(),true)+' UTC';
+  }catch{
+    if(current())stamp.textContent='Refresh failed · showing previous readings';
+  }
+}
+function bindBankCard(root,r){
+  updateBankControls(root,r);
+  const form=root.querySelector('#simtest-form');
+  form?.elements.automatic.addEventListener('change',()=>{
+    form.dirty=true;
+    form.querySelector('[value=save]').disabled=false;
+  });
+  root.addEventListener('click',e=>{
+    const slot=e.target.closest('[data-inspect-slot]')?.dataset.inspectSlot;
+    if(!slot)return;
+    const history=root.querySelector('[data-slot-history]');
+    history.dataset.slot=slot;
+    history.dataset.event='';
+    if(history.open)void history.reload(true);
+    else history.open=true;
+    history.scrollIntoView({block:'nearest'});
+  });
+  void refreshBankCard(root);
+}
+
 function deviceDetailActions(record){
   const id=esc(record.id);
   const gateway=record.kind==='gateway';
@@ -5733,7 +5906,7 @@ function deviceDetailActions(record){
       <button type="button" data-hardware-settings="${id}">Hardware profile</button>
       <a href="#connections?device_id=${encodeURIComponent(record.id)}" data-close>Connection log</a>`:''}
     <a href="#${gateway?'lines':'slots?device_id='+encodeURIComponent(record.id)}" data-close>Open ${gateway?'lines':'slots'} in the inventory →</a>
-    ${admin?`<button type="button" data-op="delete" data-id="${id}">Delete ${gateway?'gateway':'SIM Bank'}</button>`:''}
+    ${admin&&gateway?`<button type="button" data-op="delete" data-id="${id}">Delete ${gateway?'gateway':'SIM Bank'}</button>`:''}
   </div>`;
 }
 
@@ -5750,7 +5923,8 @@ function detail(id){
     return;
   }
   if(s===specs.gateways&&summaryEnabled)diagnostics=uptimePanel(r);
-  if(s.table==='devices'&&summaryEnabled)diagnostics+=slotHistoryPanel(r)+`<div data-xml-snapshot>${statusPanel(r)}</div>`+systemLogPanel(r)+simtestPanel(r);
+  const bank=s.table==='devices'&&summaryEnabled&&r.kind==='simbank';
+  if(s.table==='devices'&&summaryEnabled&&!bank)diagnostics+=`<div data-xml-snapshot>${statusPanel(r)}</div>`+systemLogPanel(r)+simtestPanel(r);
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
     diagnostics=`<div data-line-cards="${esc(lineCardKey(r))}">${lineCardSections(r)}</div>`;
@@ -5762,9 +5936,10 @@ function detail(id){
     }
   }
   const status=line?`<section class="device-status" data-line-summary="${esc(id)}">${lineStatus(r)}</section>`:'';
-  modal(title,`${status}${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''} ${line?'data-line-inventory':''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
+  modal(title,bank?bankCard(r):`${status}${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''} ${line?'data-line-inventory':''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
   const historyPanel=$('#modal-content [data-slot-history]');
   if(historyPanel)bindSlotHistory(historyPanel);
+  if(bank)bindBankCard($('#modal-content [data-bank-card]'),r);
   const logs=$('#modal-content [data-system-log]');
   if(logs){
     const monitor=$('#modal-content [data-resource-action]');
@@ -5891,11 +6066,20 @@ if(form.id==='boot-evidence'){
 }
 if(form.id==='simtest-form'||form.id==='uptime-form'||form.id==='web-login-form'){
   const action=e.submitter?.value||(form.id==='simtest-form'?'save':'on');
-  const uptime=form.id!=='simtest-form'&&action!=='save';
+  const bank=form.dataset.bank==='true';
+  const bankLogin=bank&&form.id==='web-login-form';
+  const uptime=!bank&&form.id!=='simtest-form'&&action!=='save';
+  if(bankLogin&&action==='off'&&!window.confirm('Remove this login, stop bank monitoring and delete stored slot diagnostics?'))return;
+  if(bank&&action==='activate'&&!window.confirm('Request one SIMTEST activation within two minutes? Activation can interrupt every slot on this bank.'))return;
   if(action==='off'&&uptime&&!window.confirm('Remove the saved web login and stop all checks that use it?'))return;
   const data=new FormData(form),error=form.querySelector('[role=alert]');
   error.textContent='';
   const body=action==='off'?{enabled:false}:action==='check'?{check:true}:uptime?{enabled:true}:{automatic:data.has('automatic')};
+  if(bankLogin&&action==='on')delete body.automatic;
+  if(bank&&(action==='activate'||action==='cancel')){
+    delete body.automatic;
+    body.activate=action==='activate';
+  }
   if(action==='on'&&form.elements.namedItem('automatic'))body.simtest_automatic=data.has('automatic');
   if((action==='on'||action==='save')&&(data.get('username')||data.get('password'))){
     if(!data.get('username')||!data.get('password')){
@@ -5910,17 +6094,34 @@ if(form.id==='simtest-form'||form.id==='uptime-form'||form.id==='web-login-form'
   buttons.forEach(b=>b.disabled=true);
   try{
     await api('devices/'+encodeURIComponent(form.dataset.id)+(uptime?'/uptime':'/simtest'),{method:'POST',body:JSON.stringify(body)});
+    if(bank&&!bankLogin){
+      if(action==='save'){form.dirty=false;}
+      toast(({save:'SIMTEST settings saved.',check:'SIMTEST and slot checks requested.',
+        activate:'One activation requested. Waiting for confirmation.',cancel:'Activation request canceled.'})[action]);
+      const root=form.closest('[data-bank-card]');
+      if(root&&root.isConnected&&$('#modal').open){
+        await refreshBankCard(root);
+        setTimeout(()=>{if(root.isConnected&&$('#modal').open)void refreshBankCard(root);},3000);
+      }
+      return;
+    }
     if(action==='check'){toast('SIMTEST check requested.');return;}
     form.reset();
     if(form.isConnected&&$('#modal').open){
       $('#modal').close();
       await load();
     }
-    if(form.id==='web-login-form')toast(action==='off'?'Gateway checks off. Web login removed.':'Web login saved. Waiting for gateway status over RADMIN.');
+    if(bankLogin)toast(action==='off'?'Bank web login removed.':'Web login saved. Waiting for bank status over RADMIN.');
+    else if(form.id==='web-login-form')toast(action==='off'?'Gateway checks off. Web login removed.':'Web login saved. Waiting for gateway status over RADMIN.');
     else if(uptime)toast('Monitoring settings saved.');
     else toast(action==='off'?'SIMTEST monitoring stopped.':'SIMTEST settings saved.');
   }catch(e){error.textContent=e.message;}
-  finally{buttons.forEach(b=>b.disabled=false);}
+  finally{
+    buttons.forEach(b=>b.disabled=false);
+    const root=form.closest('[data-bank-card]');
+    const row=currentRows.find(r=>r.id===form.dataset.id);
+    if(root&&row)updateBankControls(root,row);
+  }
   return;
 }
 if(form.id==='restart-form'){

@@ -45,6 +45,11 @@ def read(db, settings, user, ident):
             "SELECT 1 FROM gateway_credentials c JOIN gateway_uptime u USING(generation) "
             "WHERE c.device_id=? AND c.protocol='radmin' AND u.ciphertext IS NOT NULL", (ident,),
         ).fetchone())
+    else:
+        result['web_login_saved'] = bool(db.execute(
+            "SELECT 1 FROM gateway_credentials c JOIN device_simtest s USING(generation) "
+            "WHERE c.device_id=? AND c.protocol='radmin' AND s.ciphertext IS NOT NULL", (ident,),
+        ).fetchone())
     setup = db.execute(
         'SELECT server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id,last_download::text AS last_download '
         'FROM device_setup WHERE device_id=?', (ident,),

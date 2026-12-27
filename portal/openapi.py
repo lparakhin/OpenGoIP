@@ -1546,21 +1546,30 @@ operation('post', '/api/v1/devices/{id}/simtest', 'Configure SIMTEST or request 
                           'username': string(limit=64, writeOnly=True),
                           'password': string(limit=128, writeOnly=True)},
                          ('automatic', 'username', 'password')), 'additionalProperties': False},
+              {**request({'username': string(limit=64, writeOnly=True),
+                          'password': string(limit=128, writeOnly=True)},
+                         ('username', 'password')), 'additionalProperties': False},
+              {**request({'activate': {'type':'boolean'}}, ('activate',)), 'additionalProperties': False},
               {**request({'automatic': {'type': 'boolean'}}, ('automatic',)), 'additionalProperties': False},
               {**request({'enabled': {'const': False}}, ('enabled',)), 'additionalProperties': False},
               {**request({'check': {'const': True}}, ('check',)), 'additionalProperties': False},
           ]}, description='HTTPS administrators only. For the first check, supply a web login or use the saved '
           'uptime login on this gateway by sending only automatic. SIMTEST applies to the whole device, '
           'including all lines on supported 1, 4, 8, 16 and 32-port gateways. Auto-enable is off by default. '
-          'Stopping SIMTEST leaves uptime checks unchanged. Check requests are asynchronous.')
+          'For a bank, send username and password alone to start read-only monitoring or keep the current automatic setting. '
+          'Send activate=true to request one bank activation within two minutes after two off readings and an idle check. '
+          'Use activate=false to cancel before submission. Activation can interrupt all slots. '
+          'Stopping bank monitoring removes its saved login. Check requests are asynchronous.')
 simtest_report = request({
-    **{k: {'type': 'boolean'} for k in ('enabled', 'supported', 'connected', 'fresh', 'automatic')},
+    **{k: {'type': 'boolean'} for k in ('enabled', 'supported', 'connected', 'fresh', 'automatic', 'confirming_off', 'activation_requested')},
     'uses_uptime': {'type': 'boolean', 'description': 'SIMTEST uses the saved uptime login on this gateway.'},
     **{k: {'type': ['string', 'null'], 'format': 'date-time'}
-       for k in ('observed_at', 'checked_at', 'attempted_at', 'restored_at', 'estimated_end')},
+       for k in ('observed_at', 'checked_at', 'attempted_at', 'restored_at', 'estimated_end', 'due_at', 'activate_until')},
     'active': {'type': ['boolean', 'null'], 'description': 'Last successful read. Check freshness and result.'},
     'result': {'enum': [None, 'ok', 'unavailable', 'denied', 'invalid', 'credential_error', 'identity_changed', 'busy']},
     'outcome': {'enum': [None, 'pending', 'confirmed', 'unconfirmed']},
+    'blocked_reason': {'enum':[None,'job','lease','identity','vowifi','line','call','response','reset','traffic']},
+    'blocked_slot': {'type':['integer','null'], 'minimum':1, 'maximum':32},
     'restorations': {'type': 'integer', 'minimum': 0},
 })
 status_flag = {'type':['boolean','null']}
@@ -1577,6 +1586,8 @@ comparison_fields = {
     'differences':{'type':'array','items':{'type':'string'}},
 }
 bank_read = request({
+    'sampled_at': {'type':['string','null'],'format':'date-time','description':'Time of the stored XML reading.'},
+    'fresh': {'type':'boolean'},
     'checked_at': string(format='date-time'), 'changed': {'type':'boolean'},
     'result':{'enum':['pending','ok','invalid','denied','unavailable','credential_error','interrupted']},
     'snapshot':{'oneOf':[{'type':'null'},request({'slots':{'type':'array','maxItems':32,'items':request({
@@ -1631,7 +1642,10 @@ setup_route = '/api/v1/devices/{id}/setup'
 setup_secret = string('Leave empty to keep the saved credential.', 128, minLength=0, writeOnly=True)
 setup_legacy = {'wire_id': string(limit=128), 'secret': setup_secret}
 for resource, properties in (
-    ('devices', {'simtest': simtest_report, 'bank_read': bank_read, 'uptime': uptime_report, 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
+    ('devices', {'simtest': simtest_report, 'bank_read': bank_read, 'uptime': uptime_report,
+                 'bank_slots_online': {'type':'integer', 'minimum':0, 'maximum':32,
+                                       'description':'Connected slots on the current Remote SIM registration.'},
+                 'reported_serial': string(limit=64), 'reported_model': string(limit=96),
                  'reported_firmware': string(limit=96), 'hardware_reported_at': string(format='date-time'),
                  'reported_capacity': {'type': 'integer', 'enum': [1, 4, 8, 16, 32],
                                        'description': 'Physical lines in the first complete gateway status report.'},
@@ -1678,7 +1692,7 @@ operation('get', setup_route, 'Read device setup', description='Administrator ac
 paths[setup_route]['get']['responses']['200']['content']['application/json']['schema'] = {
     'type': 'object', 'properties': {**registration_metadata['properties'],
         'capacity': {'type': 'integer'}, 'serial': string(), 'server_address': {'type': ['string', 'null'], 'format': 'ipv4'},
-        'web_login_saved': {'type': 'boolean', 'description': 'Gateway only. The current RADMIN registration has a saved web login.'},
+        'web_login_saved': {'type': 'boolean', 'description': 'The current RADMIN registration has a saved gateway or SIM Bank web login.'},
         'setup': {'type': ['object', 'null'], 'properties': {
             **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim')},
             'server_ip': setup_fields['server_ip'], 'source_ip': source_restriction,

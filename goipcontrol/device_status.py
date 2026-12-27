@@ -1,4 +1,4 @@
-"""Read the monitored bank once per burst of slot changes. Compare status without changing inventory."""
+"""Read a monitored bank periodically and after slot changes. Compare status without changing inventory."""
 import json
 import re
 from xml.etree import ElementTree
@@ -13,9 +13,10 @@ BANK_SOURCE = f"""
     FROM ({simtest.DEVICES}) d JOIN devices hw ON hw.id=d.id
     JOIN device_simtest s ON s.generation=d.generation AND s.serial=d.serial AND s.firmware=d.firmware
     LEFT JOIN bank_status_reads r ON r.generation=d.generation
-    WHERE d.kind='simbank' AND d.available AND d.supported AND d.connected AND s.result='ok'
+    WHERE d.kind='simbank' AND d.available AND d.supported AND d.connected AND s.result IN ('ok','busy')
     AND s.ciphertext IS NOT NULL AND (
         r.login_nonce IS DISTINCT FROM s.nonce OR
+        (r.result IN ('ok','pending','unavailable') AND r.checked_at<clock_timestamp()-interval '60 seconds') OR
         (r.result NOT IN ('denied','credential_error') AND r.changed_at IS NOT NULL
          AND r.checked_at<clock_timestamp()-interval '30 seconds'
          AND (r.changed_at<clock_timestamp()-interval '3 seconds'
@@ -34,8 +35,11 @@ def claim(db, identity, idle):
         row = db.execute("""
             INSERT INTO bank_status_reads(generation,login_nonce,result) VALUES(?,?,'pending')
             ON CONFLICT(generation) DO UPDATE SET checked_at=clock_timestamp(),login_nonce=excluded.login_nonce,
-                changed_at=NULL,result='pending',snapshot=NULL
+                changed_at=NULL,result='pending',
+                snapshot=CASE WHEN bank_status_reads.login_nonce=excluded.login_nonce THEN bank_status_reads.snapshot END,
+                sampled_at=CASE WHEN bank_status_reads.login_nonce=excluded.login_nonce THEN bank_status_reads.sampled_at END
             WHERE bank_status_reads.changed_at IS NOT NULL OR bank_status_reads.login_nonce<>excluded.login_nonce
+               OR bank_status_reads.checked_at<clock_timestamp()-interval '60 seconds'
             RETURNING checked_at
         """, (check['generation'],check['nonce'])).fetchone()
         if not row:
@@ -63,19 +67,23 @@ def finish(settings, check, status, snapshot=None):
                           (check['generation'], check['nonce'])).fetchone():
             return
         saved = db.execute(f"""
-            UPDATE bank_status_reads r SET result=?,snapshot=?::jsonb
+            UPDATE bank_status_reads r SET result=?,
+                snapshot=CASE WHEN ? THEN r.snapshot ELSE ?::jsonb END,
+                sampled_at=CASE WHEN ? THEN r.sampled_at WHEN ? THEN clock_timestamp() END
             FROM device_simtest s JOIN ({simtest.DEVICES}) d USING(generation)
             WHERE r.generation=s.generation AND r.generation=? AND r.login_nonce=s.nonce AND s.nonce=?
             AND r.checked_at=? AND r.result='pending' AND d.available AND d.supported
             AND d.firmware=s.firmware AND d.serial=s.serial RETURNING r.generation
-        """, (status,json.dumps(snapshot),check['generation'],check['nonce'],check['checked_at'])).fetchone()
+        """, (status, status=='unavailable', json.dumps(snapshot) if status=='ok' else None,
+              status=='unavailable', status=='ok', check['generation'], check['nonce'], check['checked_at'])).fetchone()
         if saved:
             bank_diagnostics.save(db, settings, check, status, snapshot)
 
 
 def reports(db, devices):
     return db.execute("""
-        SELECT c.device_id,r.checked_at::text AS checked_at,r.snapshot,r.changed_at IS NOT NULL AS changed,
+        SELECT c.device_id,r.checked_at::text AS checked_at,r.sampled_at::text AS sampled_at,r.snapshot,r.changed_at IS NOT NULL AS changed,
+               COALESCE(r.result='ok' AND r.sampled_at>clock_timestamp()-interval '150 seconds',false) AS fresh,
                CASE WHEN r.result='pending' AND r.checked_at<clock_timestamp()-interval '30 seconds'
                     THEN 'interrupted' ELSE r.result END AS result
         FROM bank_status_reads r JOIN device_simtest s USING(generation) JOIN gateway_credentials c USING(generation)

@@ -170,7 +170,7 @@ for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to old
 
 1. Verify the device identity. Use the fixed RADMIN source address or the assigned PPTP tunnel.
    On a gateway, save the web login for `admin` under **Device setup → Web login**.
-   On a bank, save the web administrator login under **SIMTEST** and wait for a successful status check.
+   On a bank, save the web administrator login under **Device setup → Web login** and wait for a successful status check.
    Leave **Auto-enable SIMTEST** off if you only need monitoring. Do not expose Telnet to the Internet.
 2. As an HTTPS administrator, open the device card in **GoIP gateways** or **SIM Bank**.
    Under **Gateway resources** or **SIM Bank resources**, select **Monitor CPU and memory** and confirm.
@@ -367,15 +367,20 @@ Open a gateway or bank in the HTTPS portal. The comparison shows the last automa
 | Panel | Requirements | Trigger and interpretation |
 |---|---|---|
 | **GSM XML vs SMS Server API** | Supported GoIP-1 with uptime monitoring, a recent successful check and a fresh authenticated SMS Server LOGIN | One `status.xml?type=gsm` read per registration, including complete LOGIN reports. Compare registration, operator, signal, packet attachment, LAC and Cell ID. LAC and Cell ID appear in decimal. Signal can change between reports. |
-| **Slot XML vs Remote SIM API** | SMBT32-1.01-4-10 with the web login saved under SIMTEST monitoring. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
+| **Slot comparison · XML and Remote SIM** | SMBT32-1.01-4-10, including OGIP002 and OGIP003, with the web login saved under **Device setup → Web login**. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
 
-The bank waits three seconds after a change to combine a group of events. Reads are at least 30 seconds apart for a given login. With continuous changes, the next read becomes eligible after 60 seconds. A heartbeat or RADMIN reconnect alone never starts a new read. A closed TCP session or missing report cannot prove that a SIM is absent. Monitoring uses idle RADMIN connections and yields to existing remote web sessions. The portal refreshes the stored snapshot without requesting another device read.
+The bank waits three seconds after a change to combine a group of events. Reads are at least 30 seconds apart for a given login. The server also schedules a read after 60 seconds, even if the slots did not change. A deferred SIMTEST activation does not block this read. After a temporary failure, the portal shows the last successful snapshot with its original time. If the device rejects the credentials, update the web login. A heartbeat or RADMIN reconnect alone never starts a new read. A closed TCP session or missing report cannot prove that a SIM is absent. Monitoring uses idle RADMIN connections and yields to existing remote web sessions. The portal refreshes the stored snapshot without requesting another device read.
 
 Only an XML result with matching SIM identity and consistent network data can supply missing operator or cell fields on Summary, for up to 60 seconds. The read cannot establish registration, extend its lifetime, set roaming or authorize a modem command. It works independently of the optional external WLOC service. An interrupted or failed request consumes its attempt. The bank comparison leaves the SIM inventory unchanged.
 
 ### Compare SIM Bank readings with gateway events
 
-On an SMBT32-1.01-4-10, save the bank web login under **SIMTEST**. You can leave **Auto-enable SIMTEST** off. Open the bank over HTTPS as an administrator and expand **Slot diagnostics · 34 XML fields and gateway events**. Select a slot or the UTC time of an event. The table highlights changed values. **Latest reading** returns to the last successful observation. **Reload saved readings** reads the database only.
+On an SMBT32-1.01-4-10, save the bank web login under **Device setup → Web login**. You can leave **Auto-enable SIMTEST** off.
+Open the bank over HTTPS as an administrator. The top section shows the RADMIN connection, the number of online Remote SIM slots and the last source IP address.
+An online slot can be empty. Check the slot map for SIM presence, power and differences between XML and Remote SIM.
+A GSM indication comes from the bank. Verify cellular registration on **GoIP lines**.
+
+Select a numbered slot or expand **Slot diagnostics · 34 XML fields and gateway events**. Select a slot or the UTC time of an event. The table highlights changed values. **Latest reading** returns to the last successful observation. **Reload saved readings** reads the database only.
 
 * The first successful monitoring check enables a read of all configured slots. Schema 103 schedules one initial refresh for an existing monitor unless the web login failed. New gateway registration states from the SMS Server, Remote SIM module login and logout reports, and Remote SIM disconnects, idle timeouts and reconnects also schedule a read. They use the same queue and timing as slot changes. SIMTEST activation is independent.
 * OpenGoIP uses the active line assignment, its generation and the physical slot when the event arrives. It rejects conflicting gateway identifiers. A missing identifier leaves the card identity unconfirmed. Assignment changes and conflicting SIM identities prevent a new reading from being attached to the old event. The feature starts with new events after the upgrade.
@@ -511,7 +516,7 @@ SIMTEST applies to the whole device, including all modules on GST. See the [firm
 3. Use the controls for that device.
    - On a gateway with uptime checks, expand **Monitoring settings**, select **Auto-enable SIMTEST** and select **Save settings**. The server uses the saved gateway web login. For read-only checks, select **Monitor only** in the SIMTEST panel. Clearing **Auto-enable SIMTEST** keeps existing checks read-only.
    - On a new gateway, save the login in **Device setup → Web login**. Open the gateway card again to configure SIMTEST. Saving the login alone keeps the current SIMTEST settings.
-   - On a bank, expand **Set up SIMTEST**. Enter the bank web username and password and select **Start monitoring**. Leave **Auto-enable SIMTEST** off for read-only checks.
+   - On a bank, open **Device setup → Web login**. Enter the bank web username and password and select **Save web login**. The first login starts read-only checks. Replacing the login keeps the automatic activation setting. It cancels a pending one-time request and stops resource monitoring.
 4. Check the SIMTEST column or open the device again. The portal refreshes the readings every 10 seconds. The server normally reads the form once a minute through RADMIN. **Check now** schedules a new check. The server waits if a remote web session is in use.
 
 **Enabled** reports the device checkbox. Verify cellular registration on **GoIP lines**. The test stops after 30 minutes on the gateway, after two hours on the bank, or at reboot. The estimate requires an observed change from off to on. The server cannot determine the start time of a test that was already on at the first check.
@@ -522,7 +527,14 @@ On the reviewed SMBT32, saving an already selected checkbox does not renew the t
 
 The server requires two recent off readings. It defers activation during detected calls, card traffic and other busy periods. After one submission, it reads the device again. If the device still reports off, automatic activation pauses. Check the device before you save the switch off and then on again. If a login fails, update the web login. For an unexpected page or identity, verify the equipment and firmware before you select **Check now**.
 
-**Stop monitoring** in the SIMTEST panel deletes the SIMTEST readings and any separate SIMTEST login. It keeps the gateway uptime login and leaves the running test unchanged. A change of RADMIN registration or a database restore also removes these settings. See the [firmware evidence and limits](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form).
+On a bank, **Check now** schedules the SIMTEST and slot checks. The minimum interval for slot reads still applies.
+If **Auto-enable SIMTEST** is off and the bank has reported a fresh off state, select **Activate once** and confirm.
+The request expires after two minutes. Select **Cancel request** before submission to withdraw it.
+The panel shows the reason for a delay and the slot number when available.
+The server checks for activity again immediately before submission. Only a later device reading confirms activation.
+Removing the bank web login stops the checks and deletes stored slot diagnostics. It leaves a running test unchanged.
+
+On a gateway, **Stop monitoring** in the SIMTEST panel deletes the SIMTEST readings and any separate SIMTEST login. It keeps the gateway uptime login and leaves the running test unchanged. A change of RADMIN registration or a database restore also removes these settings. See the [firmware evidence and limits](stage_reports/15_RESULT_EN.md#monitor-the-device-simtest-form).
 
 ## Discover cards from an SMBT32
 

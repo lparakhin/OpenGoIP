@@ -592,3 +592,60 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .fw-changes{margin-block:0.75rem}
 .fw-changes summary{cursor:pointer;color:var(--accent)}
 .fw-changes p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+
+/* SIM Bank overview and slot map */
+#modal:has(.bank-card){width:min(1024px,96vw)}
+.bank-card{display:grid;grid-template-columns:minmax(0,1fr);padding-top:14px;gap:14px;min-width:0;font-variant-numeric:tabular-nums}
+.bank-card :is(.device-status,.gateway-uptime,.simtest-panel,.system-log,.device-detail-actions){margin:0;min-width:0}
+.bank-card [hidden]{display:none!important}
+.bank-toolbar,.bank-legend,.bank-card [data-bank-auto]{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bank-toolbar,.bank-card [data-bank-auto]{justify-content:space-between}
+.bank-toolbar .device-detail-actions{gap:12px}
+.bank-card [data-bank-updated],.bank-time,.bank-legend,.bank-card small{color:var(--muted);font-size:12px}
+.bank-summary,.bank-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bank-summary{padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.bank-summary>div,.bank-counts>div{display:grid;gap:5px;align-content:start;overflow-wrap:anywhere}
+.bank-summary strong{font-size:15px}
+.bank-counts{margin:12px 0}
+.bank-counts strong{font-size:21px;line-height:1.1}
+.bank-slots{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px}
+#modal .bank-card .bank-slots>:is(button,span){display:grid;place-items:center;min-width:0;min-height:32px;padding:3px 0;
+  background:var(--slot-fill);color:var(--slot-text);border:1px solid var(--slot-edge);border-radius:5px;font-weight:600;font-size:13px;line-height:1.2}
+#modal .bank-card .bank-slots button:is(:hover,:focus-visible){outline:2px solid var(--teal);outline-offset:1px}
+.bank-card .vacant{--slot-fill:#1f2938;--slot-text:#b7c6d9;--slot-edge:#3b4b60}
+.bank-card .present{--slot-fill:#1f413d;--slot-text:#9bedc1;--slot-edge:#357569}
+.bank-card .diff{--slot-fill:#533822;--slot-text:#ffd099;--slot-edge:#a5733a}
+.bank-card .unknown{--slot-fill:transparent;--slot-text:var(--muted);--slot-edge:var(--line)}
+#modal .bank-card .bank-slots .unknown,.bank-legend .unknown::before{border-style:dashed}
+.bank-legend{margin-top:11px;gap:8px 18px}
+.bank-legend span{display:inline-flex;align-items:center;gap:6px}
+.bank-legend span::before{content:'';width:11px;height:11px;border:1px solid var(--slot-edge);background:var(--slot-fill);border-radius:3px}
+.bank-monitoring{display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
+.bank-monitoring>:only-child{grid-column:1/-1}
+.bank-monitoring .uptime-values{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bank-monitoring .uptime-values strong{font-size:14px;overflow-wrap:anywhere}
+.bank-monitoring .resource-unsupported .uptime-values{display:none}
+.bank-card .modal-actions{margin-top:12px;gap:8px;justify-content:flex-start}
+.bank-card [data-bank-auto]{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.bank-card [data-bank-auto] label,.bank-card .field-hint:last-child{margin-bottom:0}
+.bank-card [data-bank-auto] label{margin-top:0}
+.bank-card .field-hint{line-height:1.5}
+#modal .bank-card .bank-blocked{padding:9px 10px;background:#372d23;border-left:3px solid #e8ad60;
+  color:#ffda99;font-size:13px;border-radius:4px}
+#modal .bank-card .bank-slots .present{box-shadow:inset 0 -3px 0 var(--slot-edge)}
+#modal .bank-card .bank-slots .diff{border-width:2px}
+.bank-card summary{cursor:pointer;color:var(--teal);font-weight:600}
+.bank-card .bank-inventory .detail-grid{margin-block:14px}
+.bank-card .bank-comparison .table-wrap{overflow:auto}
+@media(max-width:800px){
+  .bank-summary,.bank-counts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bank-slots{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .bank-monitoring{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:520px){
+  .bank-card{gap:10px}
+  .bank-card :is(.bank-summary,.device-status,.gateway-uptime,.simtest-panel,.system-log){padding:11px}
+  .bank-summary strong{font-size:13px}
+  .bank-slots{gap:3px}
+  .bank-card .bank-inventory .detail-grid{grid-template-columns:minmax(0,1fr)}
+}

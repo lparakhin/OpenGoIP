@@ -64,26 +64,29 @@ def list_items(db,user,collection,query):
     except (ValueError,TypeError):raise APIError(422,'Invalid page')
     page=values[offset:offset+limit]
     if collection=='devices' and page and getattr(db,'group_scopes',False):
-        ids=[item['id'] for item in page]
-        registration={}
-        for entry in db.execute(
-            "SELECT device_id,protocol,MAX(last_seen)::text AS last_seen FROM ("
-            "SELECT device_id,protocol,last_seen FROM gateway_credentials WHERE device_id=ANY(?) UNION ALL "
-            "SELECT device_id,'sim',last_seen FROM remote_sim_credentials WHERE device_id=ANY(?)"
-            ") AS evidence GROUP BY device_id,protocol",(ids,ids)
-        ):
-            registration.setdefault(entry['device_id'],{})[entry['protocol']]=entry['last_seen']
-        peers={entry['device_id']:entry['peer_ip'] for entry in db.execute(
-            "SELECT DISTINCT ON (device_id) device_id,host(peer_ip) AS peer_ip FROM device_connections "
-            "WHERE device_id=ANY(?) AND result='accepted' AND service<>'provision' "
-            'ORDER BY device_id,last_at DESC,id DESC',(ids,),
-        )}
-        reports=inventory.device_identity_reports(db,ids)
-        for item in page:
-            item['registration']=registration.get(item['id'],{})
-            item['peer_ip']=peers.get(item['id'])
-            item.update(reports.get(item['id'],{}))
+        add_device_observations(db,page)
     return {'items':page,'total':len(values),'offset':offset,'limit':limit}
+
+def add_device_observations(db,page):
+    ids=[item['id'] for item in page]
+    registration={}
+    for entry in db.execute(
+        "SELECT device_id,protocol,MAX(last_seen)::text AS last_seen FROM ("
+        "SELECT device_id,protocol,last_seen FROM gateway_credentials WHERE device_id=ANY(?) UNION ALL "
+        "SELECT device_id,'sim',last_seen FROM remote_sim_credentials WHERE device_id=ANY(?)"
+        ") AS evidence GROUP BY device_id,protocol",(ids,ids)
+    ):
+        registration.setdefault(entry['device_id'],{})[entry['protocol']]=entry['last_seen']
+    peers={entry['device_id']:entry['peer_ip'] for entry in db.execute(
+        "SELECT DISTINCT ON (device_id) device_id,host(peer_ip) AS peer_ip FROM device_connections "
+        "WHERE device_id=ANY(?) AND result='accepted' AND service<>'provision' "
+        'ORDER BY device_id,last_at DESC,id DESC',(ids,),
+    )}
+    reports=inventory.device_identity_reports(db,ids)
+    for item in page:
+        item['registration']=registration.get(item['id'],{})
+        item['peer_ip']=peers.get(item['id'])
+        item.update(reports.get(item['id'],{}))
 
 def redact(db,user,collection,item):
     item.pop('ims_receipt',None)
@@ -390,7 +393,7 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
             if collection in ('slots','sims','bindings','lines','devices'):
                 inventory.inventory_status(db,user,collection,[item])
             if collection=='devices' and scoped:
-                item.update(inventory.device_identity_reports(db,[item['id']]).get(item['id'],{}))
+                add_device_observations(db,[item])
             return redact(db,user,collection,item)
         raise APIError(404,'Unknown API')
     if method not in ('POST','PATCH'):raise APIError(405,'Method not supported')

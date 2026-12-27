@@ -374,7 +374,7 @@ class SystemLogTests(PostgresCase):
                    {'username':'admin', 'password':'synthetic-log-credential', 'automatic':False})
         action = {'action':'start-resources'}
         with Connection(self.settings) as db:
-            db.execute("UPDATE device_simtest SET result='ok',firmware=?", (device_identity.BANK_RESOURCES,))
+            db.execute("UPDATE device_simtest SET result='busy',firmware=?", (device_identity.BANK_RESOURCES,))
             self.write(self.path, action, status=409)
             db.execute("UPDATE device_simtest SET firmware=?", (device_identity.BANK_MCC,))
             self.assertTrue(self.status()['resources']['supported'])

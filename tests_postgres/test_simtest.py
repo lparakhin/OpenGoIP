@@ -2,7 +2,7 @@
 import asyncio
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -42,7 +42,8 @@ class MonitorLoginUpgradeTests(PostgresCase):
                        "VALUES('registration','gw','GHSFVT-1.1-68-2',repeat('3',12)::bytea,'simtest-login',true)")
             before = db.execute('SELECT * FROM device_simtest').fetchone()
             migrate(self.settings)
-            self.assertEqual(db.execute('SELECT * FROM device_simtest').fetchone(), before)
+            self.assertEqual(db.execute('SELECT * FROM device_simtest').fetchone(),
+                             dict(before, activate_until=None, blocked_reason=None, blocked_slot=None))
             self.assertFalse(simtest.reports(db, ['gw'])['gw']['uses_uptime'])
 
 
@@ -385,6 +386,120 @@ class SimtestTests(PostgresCase):
         self.assertIsNone(self.report(self.gw)['outcome'])
         self.assertFalse(off())
 
+    def test_bank_login_and_periodic_slot_snapshot_during_deferred_activation(self):
+        path = '/api/v1/devices/' + self.bank[0]
+        self.assertFalse(self.portal.get(path+'/setup').json()['web_login_saved'])
+        login = {k:self.login_data[k] for k in ('username','password')}
+        self.config(self.bank, login)
+        self.assertFalse(self.report(self.bank)['automatic'])
+        self.config(self.bank, {'automatic':True})
+        self.config(self.bank, dict(login, password='updated'))
+        self.assertTrue(self.report(self.bank)['automatic'])
+        setup = self.portal.get(path+'/setup')
+        self.assertTrue(setup.json()['web_login_saved'])
+        self.assertNotIn('updated',setup.text)
+        self.config(self.gw, login, 422)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET last_seen=now() WHERE generation=?", (self.bank[1],))
+            detail = self.portal.get(path).json()
+            self.assertTrue(detail['registration']['radmin'])
+            db.execute("UPDATE device_simtest SET result='busy',active=false,observed_at=now()")
+            check = gateway_uptime.claim(self.settings, self.bank)
+            gateway_uptime.finish(self.settings,check,'ok',{'slots':[]})
+            self.assertTrue(self.portal.get(path).json()['bank_read']['fresh'])
+            self.assertIsNone(gateway_uptime.claim(self.settings,self.bank))
+            db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '61 seconds'")
+            check = gateway_uptime.claim(self.settings,self.bank)
+            self.assertIsNotNone(check)
+            sample = self.portal.get(path).json()['bank_read']
+            self.assertEqual(sample['snapshot'],{'slots':[]})
+            self.assertFalse(sample['fresh'])
+            gateway_uptime.finish(self.settings,check,'unavailable')
+            previous = self.portal.get(path).json()['bank_read']
+            self.assertEqual(previous['sampled_at'],sample['sampled_at'])
+            self.assertEqual(previous['snapshot'],sample['snapshot'])
+            db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '61 seconds'")
+            check = gateway_uptime.claim(self.settings,self.bank)
+            gateway_uptime.finish(self.settings,check,'denied')
+            self.assertIsNone(self.portal.get(path).json()['bank_read']['snapshot'])
+            db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '5 minutes'")
+            self.config(self.bank,{'check':True})
+            self.assertIsNone(gateway_uptime.claim(self.settings,self.bank))
+        self.config(self.bank, {'enabled':False})
+        self.assertFalse(self.portal.get(path+'/setup').json()['web_login_saved'])
+
+    def test_bank_one_activation_requires_two_reads_and_verified_result(self):
+        def read(active=False):
+            self.advance(self.bank)
+            check = worker.claim(self.settings,self.bank)
+            return check,worker.finish(self.settings,check,'ok',active)
+        self.config(self.bank,self.login_data)
+        self.config(self.gw,{'activate':True},422)
+        self.config(self.bank,{'activate':True},409)
+        read()
+        self.config(self.bank,{'activate':True})
+        self.config(self.bank,{'activate':True},409)
+        self.assertTrue(self.report(self.bank)['activation_requested'])
+        self.assertFalse(read()[1])
+        with patch.object(worker.device_restart,'whole_device_busy',return_value={'reason':'identity','slot':17}):
+            self.assertFalse(read()[1])
+        report = self.report(self.bank)
+        self.assertEqual((report['blocked_reason'],report['blocked_slot']),('identity',17))
+        self.assertEqual(report['result'],'busy')
+        self.assertFalse(read()[1])
+        check,submit = read()
+        self.assertTrue(submit)
+        broker = NativeBroker()
+        stream = AsyncMock()
+        with patch.object(worker.device_restart,'whole_device_busy',return_value={'reason':'lease','slot':2}), \
+                patch.object(broker,'take',new=AsyncMock(return_value=(stream,'localhost'))), \
+                patch.object(worker.remote_http,'exchange',new=AsyncMock()) as send:
+            asyncio.run(worker.request(self.settings,broker,check,b'fixture',simtest.PAGE,write=True))
+            send.assert_not_awaited()
+            stream.close.assert_awaited_once()
+        self.assertEqual(self.report(self.bank)['result'],'busy')
+        self.assertEqual(self.report(self.bank)['blocked_slot'],2)
+        self.assertFalse(read()[1])
+        check,submit = read()
+        self.assertTrue(submit)
+        self.assertTrue(worker.reserve(self.settings,check,True))
+        self.assertFalse(worker.reserve(self.settings,check,True))
+        self.config(self.bank,{'activate':False},409)
+        report = self.report(self.bank)
+        self.assertFalse(report['activation_requested'])
+        self.assertEqual(report['outcome'],'pending')
+        self.assertFalse(report['active'])
+        self.assertFalse(read(True)[1])
+        report = self.report(self.bank)
+        self.assertEqual(report['outcome'],'confirmed')
+        self.assertFalse(report['automatic'])
+        self.assertTrue(report['active'])
+        self.assertFalse(read()[1])
+        self.assertFalse(read()[1])
+
+    def test_canceled_expired_and_replaced_bank_grants_cannot_submit(self):
+        self.config(self.bank,self.login_data)
+        def read():
+            self.advance(self.bank)
+            check = worker.claim(self.settings,self.bank)
+            return check,worker.finish(self.settings,check,'ok',False)
+        read()
+        for reason in ('cancel','expire','login'):
+            self.config(self.bank,{'activate':True})
+            self.assertFalse(read()[1])
+            check,submit = read()
+            self.assertTrue(submit)
+            if reason == 'expire':
+                with Connection(self.settings) as db:
+                    db.execute("UPDATE device_simtest SET activate_until=now()-interval '1 second'")
+            elif reason == 'cancel':
+                self.config(self.bank,{'activate':False})
+            else:
+                self.config(self.bank,dict(self.login_data,password='rotated'))
+            self.assertFalse(worker.reserve(self.settings,check,True))
+            self.assertFalse(self.report(self.bank)['activation_requested'])
+            self.assertFalse(read()[1])
+
     def test_automatic_bank_status_compares_once_per_batch_without_identifiers(self):
         async def exercise():
             identity = self.bank
@@ -420,6 +535,7 @@ class SimtestTests(PostgresCase):
                 self.assertEqual(body,b'type=')
                 answer = self.portal.get('/api/v1/devices/' + identity[0])
                 self.assertNotIn('00101000000000', answer.text)
+                self.assertEqual(answer.json()['bank_slots_online'],3)
                 row = answer.json()['bank_read']
                 self.assertEqual(row['result'], 'ok')
                 data = row['snapshot']['slots']

@@ -54,20 +54,28 @@ def live(db, check):
 
 def busy(db, ident):
     # A bank reload affects every attached line. Defer during card traffic as well as jobs.
-    if device_restart.whole_device_busy(db, ident):
-        return True
-    return bool(db.execute("""
-        SELECT 1 FROM lines l LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released'
-        LEFT JOIN sims m ON m.id=b.sim_id LEFT JOIN slots sl ON sl.id=m.slot_id
-        LEFT JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.closed_at IS NULL
-        WHERE (l.device_id=? OR sl.device_id=?) AND (
-            EXISTS(SELECT 1 FROM gateway_call_history h WHERE h.line_id=l.id AND h.ended_at IS NULL
-                AND h.updated_at>clock_timestamp()-interval '10 minutes')
-            OR r.card_timing->>'waiting_for' IS NOT NULL
-            OR r.reset_at>clock_timestamp()-interval '15 seconds'
-            OR (r.apdu_trace->-1->>'at')::timestamptz>clock_timestamp()-interval '5 seconds')
-        LIMIT 1
-    """, (ident, ident)).fetchone())
+    blocked = device_restart.whole_device_busy(db, ident)
+    if blocked:
+        return blocked
+    return db.execute("""
+        SELECT * FROM (
+            SELECT CASE WHEN sl.device_id=? THEN sl.ordinal END AS slot, CASE
+                WHEN EXISTS(SELECT 1 FROM gateway_call_history h WHERE h.line_id=l.id AND h.ended_at IS NULL
+                    AND h.updated_at>clock_timestamp()-interval '10 minutes') THEN 'call'
+                WHEN r.card_timing->>'waiting_for' IS NOT NULL THEN 'response'
+                WHEN r.reset_at>clock_timestamp()-interval '15 seconds' THEN 'reset'
+                WHEN (r.apdu_trace->-1->>'at')::timestamptz>clock_timestamp()-interval '5 seconds'
+                    THEN 'traffic' END AS reason
+            FROM lines l LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released'
+            LEFT JOIN sims m ON m.id=b.sim_id LEFT JOIN slots sl ON sl.id=m.slot_id
+            LEFT JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.closed_at IS NULL
+            WHERE l.device_id=? OR sl.device_id=?
+        ) activity WHERE reason IS NOT NULL ORDER BY slot LIMIT 1
+    """, (ident, ident, ident)).fetchone()
+
+
+def activation_allowed(row):
+    return row['automatic'] or (row['activate_until'] is not None and row['activate_until'] > row['stamp'])
 
 
 def next_read(kind, since, now):
@@ -93,7 +101,7 @@ def finish(settings, check, result, active=None, uptime_seconds=None):
         now = row['stamp']
         pending = row['outcome'] == 'pending'
         if active is None:
-            db.execute("UPDATE device_simtest SET result=?,off_at=NULL,due_at=? WHERE generation=?",
+            db.execute("UPDATE device_simtest SET result=?,off_at=NULL,blocked_reason=NULL,blocked_slot=NULL,due_at=? WHERE generation=?",
                        (result, now + timedelta(seconds=15 if pending else 60), row['generation']))
             return False
         if (result == 'ok' and check['kind'] == 'gateway' and row['ciphertext'] is None
@@ -123,21 +131,26 @@ def finish(settings, check, result, active=None, uptime_seconds=None):
             since = None
         delay = next_read(check['kind'], since, now)
         submit = False
-        if not active and row['automatic'] and outcome != 'unconfirmed':
+        blocked = None
+        if not active and activation_allowed(row) and outcome != 'unconfirmed':
             delay = 5
             off_at = now
             if (row['off_at'] and timedelta(seconds=4) <= now-row['off_at'] <= timedelta(seconds=30)
                     and (not row['attempted_at'] or now-row['attempted_at'] > timedelta(minutes=2))):
-                if busy(db, check['id']):
-                    result, delay = 'busy', 30
+                blocked = busy(db, check['id'])
+                if blocked:
+                    result, delay = 'busy', 10 if check['kind'] == 'simbank' else 30
                 else:
                     submit = True
                 off_at = None
         db.execute("""
             UPDATE device_simtest SET active=?,observed_at=?,since_at=?,off_at=?,result=?,outcome=?,
+                blocked_reason=?,blocked_slot=?,activate_until=CASE WHEN ? THEN NULL ELSE activate_until END,
                 due_at=?,restored_at=CASE WHEN ? THEN ? ELSE restored_at END,restorations=restorations+?
             WHERE generation=?
-        """, (active, now, since, off_at, result, outcome, now+timedelta(seconds=delay),
+        """, (active, now, since, off_at, result, outcome,
+              blocked['reason'] if blocked and check['kind']=='simbank' else None,
+              blocked['slot'] if blocked and check['kind']=='simbank' else None, active, now+timedelta(seconds=delay),
               restored, now, int(restored), row['generation']))
         return submit
 
@@ -150,16 +163,20 @@ def reserve(settings, check, write):
             return False
         if not write:
             return True
-        if (not row['automatic'] or row['active'] is not False or row['outcome'] in ('pending','unconfirmed')
+        if (not activation_allowed(row) or row['active'] is not False or row['outcome'] in ('pending','unconfirmed')
                 or row['result'] != 'ok' or row['off_at'] is not None
                 or row['observed_at'] < row['checked_at']
                 or row['stamp'] - row['observed_at'] > timedelta(seconds=15)):
             return False
-        if busy(db, check['id']):
-            db.execute("UPDATE device_simtest SET result='busy',due_at=clock_timestamp()+interval '30 seconds' "
-                       "WHERE generation=?", (row['generation'],))
+        blocked = busy(db, check['id'])
+        if blocked:
+            bank = check['kind'] == 'simbank'
+            db.execute("UPDATE device_simtest SET result='busy',blocked_reason=?,blocked_slot=?,"
+                       "due_at=clock_timestamp()+?*interval '1 second' WHERE generation=?",
+                       (blocked['reason'] if bank else None, blocked['slot'] if bank else None,
+                        10 if bank else 30, row['generation']))
             return False
-        db.execute("UPDATE device_simtest SET attempted_at=clock_timestamp(),outcome='pending',"
+        db.execute("UPDATE device_simtest SET attempted_at=clock_timestamp(),outcome='pending',activate_until=NULL,"
                    "due_at=clock_timestamp()+interval '5 seconds' WHERE generation=?", (row['generation'],))
         audit(db, WORKER, 'device.simtest.requested', check['id'])
         return True
@@ -176,6 +193,9 @@ async def request(settings, broker, check, login, target, *, write=False):
         broker.active.add(stream)
         try:
             if not await asyncio.to_thread(reserve, settings, check, write):
+                if write:
+                    # No POST. Preserve the final busy reason or the operator's cancellation.
+                    return
                 raise CheckError('unavailable')
             status, _, page = await remote_http.exchange(
                 stream, Endpoint(host, b'Basic ' + b64encode(login)), 'POST' if write else 'GET', target,

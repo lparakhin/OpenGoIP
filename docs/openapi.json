@@ -877,6 +877,12 @@
                                   "automatic": {
                                     "type": "boolean"
                                   },
+                                  "confirming_off": {
+                                    "type": "boolean"
+                                  },
+                                  "activation_requested": {
+                                    "type": "boolean"
+                                  },
                                   "uses_uptime": {
                                     "type": "boolean",
                                     "description": "SIMTEST uses the saved uptime login on this gateway."
@@ -916,6 +922,20 @@
                                     ],
                                     "format": "date-time"
                                   },
+                                  "due_at": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "date-time"
+                                  },
+                                  "activate_until": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "date-time"
+                                  },
                                   "active": {
                                     "type": [
                                       "boolean",
@@ -943,6 +963,28 @@
                                       "unconfirmed"
                                     ]
                                   },
+                                  "blocked_reason": {
+                                    "enum": [
+                                      null,
+                                      "job",
+                                      "lease",
+                                      "identity",
+                                      "vowifi",
+                                      "line",
+                                      "call",
+                                      "response",
+                                      "reset",
+                                      "traffic"
+                                    ]
+                                  },
+                                  "blocked_slot": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "minimum": 1,
+                                    "maximum": 32
+                                  },
                                   "restorations": {
                                     "type": "integer",
                                     "minimum": 0
@@ -953,6 +995,17 @@
                               "bank_read": {
                                 "type": "object",
                                 "properties": {
+                                  "sampled_at": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "format": "date-time",
+                                    "description": "Time of the stored XML reading."
+                                  },
+                                  "fresh": {
+                                    "type": "boolean"
+                                  },
                                   "checked_at": {
                                     "type": "string",
                                     "maxLength": 256,
@@ -1280,6 +1333,12 @@
                                   }
                                 },
                                 "required": []
+                              },
+                              "bank_slots_online": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 32,
+                                "description": "Connected slots on the current Remote SIM registration."
                               },
                               "reported_serial": {
                                 "type": "string",
@@ -1728,6 +1787,12 @@
                         "automatic": {
                           "type": "boolean"
                         },
+                        "confirming_off": {
+                          "type": "boolean"
+                        },
+                        "activation_requested": {
+                          "type": "boolean"
+                        },
                         "uses_uptime": {
                           "type": "boolean",
                           "description": "SIMTEST uses the saved uptime login on this gateway."
@@ -1767,6 +1832,20 @@
                           ],
                           "format": "date-time"
                         },
+                        "due_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "activate_until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
                         "active": {
                           "type": [
                             "boolean",
@@ -1794,6 +1873,28 @@
                             "unconfirmed"
                           ]
                         },
+                        "blocked_reason": {
+                          "enum": [
+                            null,
+                            "job",
+                            "lease",
+                            "identity",
+                            "vowifi",
+                            "line",
+                            "call",
+                            "response",
+                            "reset",
+                            "traffic"
+                          ]
+                        },
+                        "blocked_slot": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 32
+                        },
                         "restorations": {
                           "type": "integer",
                           "minimum": 0
@@ -1804,6 +1905,17 @@
                     "bank_read": {
                       "type": "object",
                       "properties": {
+                        "sampled_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "Time of the stored XML reading."
+                        },
+                        "fresh": {
+                          "type": "boolean"
+                        },
                         "checked_at": {
                           "type": "string",
                           "maxLength": 256,
@@ -2131,6 +2243,12 @@
                         }
                       },
                       "required": []
+                    },
+                    "bank_slots_online": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 32,
+                      "description": "Connected slots on the current Remote SIM registration."
                     },
                     "reported_serial": {
                       "type": "string",
@@ -37731,7 +37849,7 @@
     "/api/v1/devices/{id}/simtest": {
       "post": {
         "summary": "Configure SIMTEST or request a fresh check",
-        "description": "HTTPS administrators only. For the first check, supply a web login or use the saved uptime login on this gateway by sending only automatic. SIMTEST applies to the whole device, including all lines on supported 1, 4, 8, 16 and 32-port gateways. Auto-enable is off by default. Stopping SIMTEST leaves uptime checks unchanged. Check requests are asynchronous.",
+        "description": "HTTPS administrators only. For the first check, supply a web login or use the saved uptime login on this gateway by sending only automatic. SIMTEST applies to the whole device, including all lines on supported 1, 4, 8, 16 and 32-port gateways. Auto-enable is off by default. For a bank, send username and password alone to start read-only monitoring or keep the current automatic setting. Send activate=true to request one bank activation within two minutes after two off readings and an idle check. Use activate=false to cancel before submission. Activation can interrupt all slots. Stopping bank monitoring removes its saved login. Check requests are asynchronous.",
         "responses": {
           "200": {
             "description": "Success",
@@ -37899,6 +38017,42 @@
                       "automatic",
                       "username",
                       "password"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "username": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 1
+                      },
+                      "password": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "description": "",
+                        "writeOnly": true,
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "username",
+                      "password"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "activate": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "activate"
                     ],
                     "additionalProperties": false
                   },
@@ -38334,7 +38488,7 @@
                     },
                     "web_login_saved": {
                       "type": "boolean",
-                      "description": "Gateway only. The current RADMIN registration has a saved web login."
+                      "description": "The current RADMIN registration has a saved gateway or SIM Bank web login."
                     },
                     "setup": {
                       "type": [

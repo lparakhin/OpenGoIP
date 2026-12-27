@@ -2,6 +2,21 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SIM Bank card and SIMTEST
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [portal](../../portal/app.js) uses **Device setup → Web login** for bank credentials. The [device API](../../portal/api.py) updates registration and source data in the device detail response. The [inventory query](../../portal/inventory.py) counts slots with the current connection generation. The [slot reader](../../goipcontrol/device_status.py) can use a valid check while activation waits. It records the sample time separately from the latest attempt.
+
+The [bank template](../../research/firmware_analysis/extracted/smb_app_lzma/share/httpd/default/en_US/simtest_content.html) calls the setting SIMTEST and uses `test_cnsim`. It applies to the whole bank.
+[Migration 115](../../goipcontrol/migrations/115_bank_monitoring.sql) preserves existing settings. The [worker](../../goipcontrol/simtest_worker.py) verifies identity and checks activity again at dispatch.
+The first off reading after an explicit one-time request cannot trigger a write. A timeout after submission requires a read-back. The [operator instructions](../NATIVE_DEPLOYMENT_EN.md#monitor-simtest) cover cancellation, expiry and recovery.
+
+- `python3 tools/build_openapi.py` generated 173 paths and 224 operations. `python3 tools/check_dev.py` passed 458 application tests and 60 protocol reference tests.
+- `npm ci --offline` used the lock file and the local package cache. `npm run test:ui` and `npm run check:portal` passed.
+- The [Chromium bank scenario](../../tools/test_bank_card.mjs) from `tools/test_noc_browser.mjs` passed in isolation at 1440 and 390 pixels. It checked the slot map, live registration updates, unsaved edits, diagnostics, activation, cancellation, confirmation and login replacement. The portal used a local HTTPS fixture and synthetic device responses.
+- `python3 -m unittest -q test_foundation test_simtest test_system_logs test_gateway_uptime test_line_restart test_slot_restart test_device_setup test_remote_sim_registration.RemoteSimRegistrationTests.test_lost_bank_response_starts_fresh_exchange_without_replaying_apdu` passed 121 tests in isolated PostgreSQL schemas. The [SIMTEST cases](../../tests_postgres/test_simtest.py) cover login changes, blocked submissions, expiry, cancellation and retention of a previous XML reading.
+
+A physical bank must still confirm activation, slot service recovery and the timing of reads over a live RADMIN connection. No test submitted a request to the operator's bank.
+
 ## SMBT32 home MCC handling
 
 INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [bank change log](../../FW/OGIP003-SMBT32/CHANGELOG.md)

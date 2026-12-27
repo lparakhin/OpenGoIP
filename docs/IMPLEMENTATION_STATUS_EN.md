@@ -1,5 +1,9 @@
 # Development stage status
 
+Schema 115 moves the bank web login to **Device setup**. The [bank card](NATIVE_DEPLOYMENT_EN.md#monitor-simtest) shows Remote SIM connections, slot readings, reasons for a deferred SIMTEST activation and the time of each observation.
+The upgrade keeps existing logins and automatic activation settings. It creates no one-time activation requests.
+Physical bank checks remain open.
+
 Schema 114 adds monitoring support for [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md).
 This bank release removes four home MCC exclusions from local card processing. The installer imports the package
 and its change log. Physical bank and network tests remain open.

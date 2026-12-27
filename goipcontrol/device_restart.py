@@ -61,16 +61,16 @@ def lines_busy(db, target_id, exclude='', *, whole=False):
 
 def whole_device_busy(db, ident, exclude=''):
     return db.execute(
-        "SELECT 1 FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE p.device_id=? AND j.id<>? "
+        "SELECT 'job' AS reason,NULL::integer AS slot FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE p.device_id=? AND j.id<>? "
         "AND j.status IN ('queued','claimed','dispatching') UNION ALL "
-        "SELECT 1 FROM slots p JOIN simbank_card_leases a ON a.slot_id=p.id WHERE p.device_id=? "
+        "SELECT 'lease',p.ordinal FROM slots p JOIN simbank_card_leases a ON a.slot_id=p.id WHERE p.device_id=? "
         "AND a.ended_at IS NULL AND a.expires_at>clock_timestamp() UNION ALL "
-        "SELECT 1 FROM slots p JOIN simbank_native_slots n ON n.slot_id=p.id WHERE p.device_id=? "
+        "SELECT 'identity',p.ordinal FROM slots p JOIN simbank_native_slots n ON n.slot_id=p.id WHERE p.device_id=? "
         "AND n.identity_read='reading' UNION ALL "
-        "SELECT 1 FROM slots p JOIN sims s ON s.slot_id=p.id JOIN vowifi_lines v ON v.sim_id=s.id "
+        "SELECT 'vowifi',p.ordinal FROM slots p JOIN sims s ON s.slot_id=p.id JOIN vowifi_lines v ON v.sim_id=s.id "
         "WHERE p.device_id=? AND v.state NOT IN ('idle','failed') LIMIT 1",
         (ident, exclude, ident, ident, ident),
-    ).fetchone() or lines_busy(db, ident, exclude, whole=True)
+    ).fetchone() or (dict(reason='line', slot=None) if lines_busy(db, ident, exclude, whole=True) else None)
 
 
 def validate(db, device, job, mode):
