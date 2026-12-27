@@ -99,6 +99,11 @@ if __name__ == '__main__':
     if not any(item['properties']['action'].get('const') == 'restart'
                and set(item['required']) == {'action', 'id', 'generation'} for item in actions):
         parser.exit(1, 'Document restart for an assigned VoWiFi line.\n')
+    library = '/api/v1/server/firmware'
+    upload = paths[library + '/upload']['post']
+    if (set(paths[library]) != {'get', 'post'} or 'application/octet-stream' not in upload['requestBody']['content']
+            or not any(p['name'] == 'X-Firmware-Name' and p['required'] for p in upload['parameters'])):
+        parser.exit(1, 'Document authenticated firmware uploads and the package name.\n')
     target = ROOT / 'docs/openapi.json'
     output = json.dumps(document, ensure_ascii=False, indent=2)
     if args.check:

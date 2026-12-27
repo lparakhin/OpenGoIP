@@ -21,7 +21,7 @@ from portal.openapi import contract
 
 from .database import Connection, CURRENT_VERSION, SchemaError, require_current_schema
 from . import card_diagnostics, channel_ingress, dashboard, dashboard_api, external_api, external_auth, integration_api
-from . import device_connections, device_setup, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
+from . import device_connections, device_setup, firmware, gateway_registration, network_api, remote_lease, softsim_api, subscription_api
 from . import bank_diagnostics, system_logs, gateway_calls, gateway_uptime, simtest, line_restart, operations, pptp_api, radio_api, toolkit_api, vowifi
 from .pcsc_store import metadata as pcsc_metadata
 from .sim_lab import binding_status as sim_binding_status
@@ -59,17 +59,19 @@ def response(value, status=200, headers=None):
 
 
 async def bounded_body(request):
+    limit = (firmware.MAX_BYTES if request.method == 'POST' and request.scope['path'] == firmware.UPLOAD
+             else MAX_BODY)
     length = request.headers.get('content-length')
     if length is not None:
         try:
             size = int(length)
         except ValueError:
             raise APIError(400, 'Invalid Content-Length') from None
-        if not 0 <= size <= MAX_BODY:
+        if not 0 <= size <= limit:
             raise APIError(413, 'Request size limit exceeded')
     data = bytearray()
     async for chunk in request.stream():
-        if len(data) + len(chunk) > MAX_BODY:
+        if len(data) + len(chunk) > limit:
             raise APIError(413, 'Request size limit exceeded')
         data.extend(chunk)
     return data
@@ -178,6 +180,22 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if method in ('POST', 'PATCH', 'DELETE'):
             auth.check_csrf(user, request.headers.get('x-csrf-token', ''))
             auth.check_origin(origin, host)
+        if path in (firmware.ROOT, firmware.UPLOAD):
+            if wallboard is not None or request.scope['scheme'] != 'https' or user['role'] != 'admin':
+                raise APIError(403, 'Firmware management requires an HTTPS administrator session.')
+            if method == 'GET' and path == firmware.ROOT:
+                return response(firmware.inventory(db, settings))
+            if method != 'POST':
+                raise APIError(405, 'Use POST for firmware changes.')
+            filename = ''
+            if path == firmware.UPLOAD:
+                if request.headers.get('content-type', '').lower() != 'application/octet-stream':
+                    raise APIError(415, 'Send a binary package as application/octet-stream.')
+                filename = request.headers.get('x-firmware-name', '')
+                payload = data
+            else:
+                payload = parse_body(request, data)
+            return response(firmware.write(db, user, path, payload, request.headers.get('idempotency-key'), filename))
         if path == '/api/v1/logout':
             auth.sign_out(db, user)
             cookie = auth.session_cookie('', settings.secure_cookie, expire=True)

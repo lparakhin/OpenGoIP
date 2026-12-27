@@ -31,6 +31,7 @@ const specs={
  jobs:{title:'Jobs',desc:'Each action has a separate result and a reason if it is pending.',table:'jobs',icon:'clock',cols:['kind','status','reason','created_at']},
  webhooks:{title:'Integrations',desc:'Event recipients. Outgoing delivery is not implemented yet.',table:'webhooks',create:'Add webhook',icon:'link',cols:['name','url','enabled']},
  server:{title:'Platform server',desc:'Settings, components, and inventory export.',icon:'server'},
+ firmware:{title:'Firmware',desc:'Store gateway packages and create temporary download links for the Upgrade Site field.',icon:'file'},
  pptp:{title:'Device VPN',desc:'Manage PPTP connections for GoIP gateways and SIM Banks.',icon:'link'},
  users:{title:'Users',desc:'User accounts and access roles.',table:'users',create:'Add user',icon:'user',cols:['username','role','enabled','created_at']},
  audit:{title:'Audit log',desc:'User operation history that cannot be changed through the API.',table:'audit',icon:'file',cols:['created_at','actor','action','entity_id']}
@@ -75,7 +76,7 @@ async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...op
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value,seconds=false){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:seconds===true?'2-digit':undefined,timeZone:'UTC'}).format(new Date(value));}catch{return value;}}
 function badge(value,label){let cls=['online','sent','delivered','running','active','present','registered','registered_home','registered_roaming','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(label||statusNames[value]||value||'—')}</span>`;}
-function route(){const key=location.hash.slice(1).split('?')[0];if(key==='vowifi'&&(!summaryEnabled||me?.role!=='admin'))return 'dashboard';return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
+function route(){const key=location.hash.slice(1).split('?')[0];if(['vowifi','firmware'].includes(key)&&(!summaryEnabled||me?.role!=='admin'))return 'dashboard';return ['softsim','sim-summary'].includes(key)&&!softsimTemplates.length?'dashboard':key||'dashboard';}
 function editable(collection){return me&&me.role!=='viewer'&&(!['devices','sims','groups','configs','schedules','contacts','templates','webhooks','users'].includes(collection)||me.role==='admin');}
 function stopSummary(){closeSummary?.();closeSummary=null;closeRecords?.();closeRecords=null;$('#workspace').classList.remove('noc-mode','noc-wallboard-mode');}
 function showLogin(){stopSummary();document.body.classList.remove('ops-active');requestSerial++;$('#content').replaceChildren();if($('#modal').open)$('#modal').close();$('#workspace').hidden=true;$('#login').hidden=false;me=null;csrf='';cache={};softsimTemplates=[];softsimRows=[];currentRows=[];summaryEnabled=false;specs.dashboard.title=oldSummaryTitle;}
@@ -91,7 +92,7 @@ function loadSummaryAssets(){
   });
   return summaryAssets;
 }
-function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','vowifi','slots','sims','sim-summary','softsim','bindings','groups','connections']],['OPERATIONS',['messages','ussd','calls','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','pptp','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(!['users','pptp'].includes(k)||me.role==='admin')&&(k!=='pptp'||summaryEnabled)&&(!['connections','vowifi'].includes(k)||(summaryEnabled&&me.role==='admin'))&&(k!=='calls'||summaryEnabled)&&(!['softsim','sim-summary'].includes(k)||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
+function navigation(){const groups=[['',['dashboard']],['DEVICES',['gateways','banks','lines','vowifi','slots','sims','sim-summary','softsim','bindings','groups','connections']],['OPERATIONS',['messages','ussd','calls','remotes','configs','schedules','contacts','templates','jobs']],['PLATFORM',['server','pptp','firmware','webhooks','users','audit']]];$('#nav').innerHTML=groups.map(([label,items])=>(label?`<div class="nav-section">${label}</div>`:'')+items.filter(k=>(!['users','pptp'].includes(k)||me.role==='admin')&&(k!=='pptp'||summaryEnabled)&&(!['connections','vowifi','firmware'].includes(k)||(summaryEnabled&&me.role==='admin'))&&(k!=='calls'||summaryEnabled)&&(!['softsim','sim-summary'].includes(k)||softsimTemplates.length)).map(k=>`<a href="#${k}" class="${route()===k?'active':''}">${icon(specs[k].icon)}${specs[k].title}</a>`).join('')).join('');$('#current-user').textContent=me.username+' · '+({admin:'Administrator',operator:'Operator',viewer:'Viewer'}[me.role]);}
 async function loadFeatures(){
   try { softsimTemplates=(await api('virtual-card-templates')).items;summaryEnabled=true;specs.dashboard.title='Summary'; }
   catch(error){ if(error.status===401)throw error; softsimTemplates=[];summaryEnabled=false; }
@@ -277,8 +278,9 @@ async function load(){
       return;
     }
     if(key==='vowifi'){await wifiPage(s,ticket);return;}
-    if(key==='pptp'){
-      await pptpPage(s,ticket);
+    if(key==='pptp'||key==='firmware'){
+      if(key==='pptp')await pptpPage(s,ticket);
+      else await firmwarePage(s,ticket);
       if(ticket===requestSerial)$('#refresh-time').textContent='Updated '+date(new Date().toISOString())+' · UTC';
       return;
     }
@@ -297,6 +299,111 @@ async function load(){
   }catch(e){if(ticket===requestSerial)$('#content').innerHTML=pageHead(s)+`<div class="notice">${esc(e.message)}</div>`;}
 }
 async function dashboard(s){const d=await api('dashboard');const cards=[['Devices',d.counts.devices,'Online: '+d.counts.online,'device'],['GoIP lines',d.counts.lines,'Physical lines in the inventory','lines'],['SIM cards',d.counts.sims,'SIM cards are counted separately from slots','sim'],['Jobs',d.counts.jobs,'Operations with a complete history','clock']];$('#content').innerHTML=pageHead(s)+notice()+`<div class="kpis">${cards.map(([label,value,note,i])=>`<div class="kpi"><span class="kpi-label">${label}</span><div class="kpi-icon">${icon(i)}</div><div class="kpi-value">${value}</div><span class="kpi-note">${note}</span></div>`).join('')}</div><div class="grid-two"><section class="panel"><div class="panel-title"><h2>Recent activity</h2><a href="#audit">View all activity →</a></div>${d.recent_audit.length?`<div class="timeline">${d.recent_audit.map(e=>`<div class="event"><span class="dot"></span><div><p>${esc(e.action)} <span class="muted">· ${esc(e.actor)}</span></p><small>${date(e.created_at)} · ${esc(e.entity_id.slice(0,12))}</small></div></div>`).join('')}</div>`:'<div class="empty"><h3>Activity will appear here</h3><p>Add devices to start platform setup.</p></div>'}</section><section class="panel"><div class="panel-title"><h2>Platform components</h2></div><div class="module-row"><div>Portal and API<small>Accounts, inventory, and audit log</small></div>${badge('running')}</div>${['SIM / Remote SIM','SMS / USSD','Remote web-access'].map(x=>`<div class="module-row"><div>${x}<small>Waiting for adapter connection</small></div>${badge('waiting_adapter')}</div>`).join('')}<div class="module-row"><div>Voice / Relay<small>Next phase</small></div><span class="badge">Phase 2</span></div></section></div><section class="panel"><div class="panel-title"><h2>Getting started</h2><small>Recommended order</small></div><div class="module-row"><div>01 · Add gateways and SIM Bank<small>Physical lines and slots are created automatically.</small></div><a href="#gateways">Devices →</a></div><div class="module-row"><div>02 · Specify cards and Wire ID lines<small>Use actual identifiers from a verified profile.</small></div><a href="#sims">SIM cards →</a></div><div class="module-row"><div>03 · Connect verified adapters<small>Jobs remain queued until a device worker is available.</small></div><a href="#jobs">Job queue →</a></div></section>`;}
+async function firmwarePage(spec,ticket){
+  const root='server/firmware',content=$('#content');
+  const current=()=>ticket===requestSerial&&me?.role==='admin';
+  const state=await api(root);
+  if(!current())return;
+  content.innerHTML=pageHead(spec)+`
+    <section class="panel firmware-panel">
+      <form id="fw-upload">
+        <label>Package files<input type="file" required multiple accept=".pkg,.fv,.cm" id="fw-input"></label>
+        <button class="primary" type="submit">Upload packages</button>
+      </form>
+      <p class="muted">Select the extracted files for one release. Keep the same base name for .pkg, .pkg.cm and .pkg.fv. GHSFVT uses .pkg.</p>
+      <p id="fw-message" role="status"></p>
+    </section>
+    <div id="fw-list"></div>`;
+  const message=$('#fw-message'),list=$('#fw-list'),form=$('#fw-upload');
+  const label={'.fv':'FVDSP','.cm':'CM5001','':'Standard'};
+  let busy=false;
+  function paint(items){
+    list.innerHTML=items.map((group,i)=>{
+      const active=group.expires_at&&Date.parse(group.expires_at)>Date.now();
+      const missing=(group.name.startsWith('GST1610-')?['','.fv','.cm']:[''])
+        .filter(suffix=>!group.files.some(file=>file.suffix===suffix));
+      const link=(title,url)=>url?`<div class="fw-link">
+        <label>${title}<input readonly value="${esc(url)}" spellcheck="false"></label>
+        <button type="button" data-fw="copy" aria-label="Copy ${title} URL">Copy</button></div>`
+        :'<p class="muted">Set the server IPv4 address to get a direct URL.</p>';
+      return `<section class="panel firmware-panel" data-release="${i}">
+        <div class="panel-title"><h2>${esc(group.name)}</h2><div class="head-actions">
+          ${active?'<button data-fw="revoke">Revoke links</button>':'<button class="primary" data-fw="publish">Create links</button>'}
+          <button data-fw="delete">Delete release</button>
+        </div></div>
+        <div class="fw-table"><table><thead><tr><th>Variant</th><th>Models in header</th><th>Size</th><th>Last request · UTC</th><th>SHA-256</th></tr></thead>
+        <tbody>${group.files.map(f=>`<tr>
+          <td><strong>${label[f.suffix]}</strong> <code>.pkg${esc(f.suffix)}</code></td>
+          <td data-label="Models">${esc(f.models)}</td><td data-label="Size">${(f.size/1048576).toFixed(2)} MiB</td>
+          <td data-label="Last request · UTC">${date(f.requested_at,true)}</td>
+          <td data-label="SHA-256"><details><summary>${esc(f.sha256.slice(0,12))}…</summary><code>${esc(f.sha256)}</code></details></td>
+        </tr>`).join('')}</tbody></table></div>
+        ${missing.length?`<p class="muted">Unavailable for this release · ${missing.map(s=>'.pkg'+s).join(', ')}</p>`:''}
+        ${active?`<p>Copy one URL into <strong>Upgrade Site</strong>. Leave the .pkg ending in place. The gateway selects its DSP variant.</p>
+          <div class="fw-links">${link('Direct',group.direct_url)}${link('PPTP',group.pptp_url)}</div>
+          <p class="muted">Links expire on ${date(group.expires_at,true)} UTC. Use PPTP with an active Device VPN. Direct access requires an admitted source IP.</p>`
+        :'<p class="muted">Create links to allow downloads from admitted device networks for 30 minutes.</p>'}
+      </section>`;
+    }).join('')||'<section class="panel firmware-panel"><h2>No firmware yet</h2><p>Upload a GST1610 or GHSFVT package to create a release. Each file can contain up to 8 MiB.</p></section>';
+  }
+  paint(state.items);
+  async function change(operation){
+    if(busy)return;
+    busy=true;
+    const buttons=content.querySelectorAll('button,input[type=file]');
+    buttons.forEach(el=>el.disabled=true);
+    try{
+      message.textContent=await operation();
+    }catch(error){message.textContent=error.message;}
+    try{
+      if(current()){
+        const next=await api(root);
+        if(current()){state.items=next.items;paint(state.items);}
+      }
+    }catch(error){message.textContent+=' Refresh failed. '+error.message;}
+    finally{busy=false;buttons.forEach(el=>el.disabled=false);}
+  }
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const files=[...$('#fw-input').files];
+    if(!files.length)return;
+    if(files.some(f=>!/^([A-Za-z0-9._-]+)\.pkg(\.cm|\.fv)?$/.test(f.name)||f.size>8388608)){
+      message.textContent='Select package files up to 8 MiB each. Extract ZIP files first.';return;
+    }
+    void change(async()=>{
+      let count=0;
+      for(const file of files){
+        if(!current())return '';
+        message.textContent=`Uploading ${count+1} of ${files.length} · ${file.name}`;
+        try{
+          await api(root+'/upload',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Firmware-Name':file.name},body:file});
+        }catch(error){return `${count} of ${files.length} accepted. ${file.name} · ${error.message}`;}
+        count++;
+      }
+      form.reset();
+      return `Accepted ${count} of ${files.length} files. Check the models and SHA-256 values before you create links.`;
+    });
+  };
+  list.onclick=async event=>{
+    const button=event.target.closest('button[data-fw]');
+    if(!button||busy)return;
+    const group=state.items[Number(button.closest('[data-release]').dataset.release)],action=button.dataset.fw;
+    if(action==='copy'){
+      const input=button.parentElement.querySelector('input');
+      if(Date.parse(group.expires_at)<=Date.now()){message.textContent='Links expired. Create new links.';paint(state.items);return;}
+      try{await navigator.clipboard.writeText(input.value);button.textContent='Copied';}
+      catch{input.select();message.textContent='Copy the selected URL.';}
+      return;
+    }
+    if(action==='delete'&&!window.confirm(`Delete all files for ${group.name} and revoke its links?`))return;
+    if(action==='publish'&&!window.confirm('Allow HTTP downloads for 30 minutes? Anyone on an admitted network with the link can download the package. Use a trusted network.'))return;
+    void change(async()=>{
+      await api(root,{method:'POST',body:JSON.stringify({name:group.name,revision:group.revision,action})});
+      return {delete:'Release deleted.',revoke:'Links revoked.',publish:'Links ready. Start the update in the gateway interface.'}[action];
+    });
+  };
+}
+
 async function pptpPage(spec,ticket){
   const [state,devices]=await Promise.all([api('server/pptp'),api('devices?limit=500').catch(()=>null)]);
   if(ticket!==requestSerial)return;

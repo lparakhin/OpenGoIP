@@ -67,7 +67,7 @@ Direct connections and PPTP can operate at the same time. The listener checks th
 | HTTPS portal | TCP | 443 |
 | HTTPS device web interface | TCP | 8443 |
 | RADMIN registration | TCP | 1920 |
-| Auto-provision | TCP | 3977 |
+| Auto-provision and firmware downloads | TCP | 3977 |
 | SMS Server | UDP | 44444 |
 | Remote SIM | UDP | 56011 |
 | Remote SIM | TCP | 56012 |
@@ -86,6 +86,46 @@ The native firmware protocols have their own security properties. The legacy SMS
 | Remote SIM TCP and TCP with RC4 combined | 64 | 32 | 512 |
 
 When a source fills its pending quota, the listener closes its oldest pending connection. When the total pending quota fills, the listener closes the oldest pending connection across sources. The listener then admits the incoming connection for authentication. When the authenticated quota fills, **Device connections** reports `tcp_registered_limit`. Authenticated connections use a shared quota across sources. In Remote SIM, the first valid signed startup report can move a slot to that quota before registration. A SIM Bank slot still waits for A1 before it can relay card traffic.
+
+## Serve gateway firmware
+
+Use **Platform → Firmware** with an HTTPS administrator session on the native VPS.
+The portal stores each file in PostgreSQL. The gateway downloads it from the device HTTP listener.
+OpenGoIP does not send an update command or change the device configuration.
+
+1. Extract the vendor ZIP on a trusted computer. Check the source, hardware revision, DSP and recovery procedure.
+   Back up the device configuration before you start an update. Use stable power and a reliable connection.
+2. Select **Choose Files** and select the package files. Use the same base name for all variants of a release.
+   Select **Upload packages**. The limit is 8 MiB per file. Each file has a separate transaction.
+   A failed upload leaves the other accepted files in the library.
+3. Compare the displayed SHA-256 values with your trusted copies. Check **Models in header** and the suffix.
+   The DBL length, checksum and section checks detect damage. They cannot establish the origin or hardware compatibility.
+   Keep the supplier's suffixes. Some standard and CM images have identical model lists.
+4. Select **Create links**. The two URLs use one private download token for 30 minutes.
+   Copy **Direct** for an admitted source that can reach the VPS IPv4 address on TCP 3977.
+   Copy **PPTP** for an enabled gateway with an assigned tunnel address and an active Device VPN.
+   The VPN uses the existing mapping from 10.243.84.1 on TCP 3977. The source must pass
+   [device network admission](#device-source-networks) in both cases. Keep the token private.
+5. Paste the complete URL ending in `.pkg` into **Upgrade Site** on the gateway.
+   Use only a trusted network. The device uses HTTP. A person with the link on an admitted network
+   can read all variants of that release. HTTP does not protect the transfer against changes.
+   A device update can interrupt all lines before it downloads the package.
+6. After the transfer, select **Refresh** to see **Last request** in UTC. This time records a file request.
+   Check the installed version and operation on the gateway separately. Some updaters skip an equal version.
+   Select **Revoke links** to stop new downloads. Revocation cannot stop a transfer already in progress.
+
+| Gateway update behavior | Request path after the token |
+|---|---|
+| GST standard or GHSFVT single file | `g.pkg` |
+| GST CM5001 | `g.pkg.cm` |
+| GST FVDSP | `g.pkg.fv` |
+
+The GST 70-15 and 70-19-clcclog scripts append the DSP suffix to the base URL.
+Do not add it yourself. A missing variant returns HTTP 404. The listener never substitutes another image.
+Adding a new variant revokes the links for that release. A repeated upload with the same digest keeps the links.
+To replace a file with different content, use a new release name or delete the release first.
+**Delete release** removes all its variants. A database restore keeps the files and revokes the links.
+Allow disk space for the files in the database, transaction log and backups.
 
 ## Add the optional PPTP device VPN
 

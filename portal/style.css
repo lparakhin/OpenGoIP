@@ -561,3 +561,30 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
   .slot-history .slot-events td:first-child{grid-column:span 2;display:flex;align-items:center;gap:12px}
   .slot-history .slot-events td:last-child:before{content:'Bank GSM · '}
 }
+
+.firmware-panel {margin-bottom:18px;padding:20px;overflow-wrap:anywhere}
+.firmware-panel .panel-title,.firmware-panel form,.fw-link {display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.firmware-panel .panel-title {justify-content:space-between;padding:0 0 16px}
+.firmware-panel h2 {margin:0;font-size:17px}
+.firmware-panel form,.fw-link {align-items:flex-end}
+.firmware-panel label {display:grid;gap:7px;min-width:0;flex:1 1 240px;margin:0}
+.firmware-panel input {width:100%;min-width:0}
+.firmware-panel input[type=file]::file-selector-button {color:inherit;background:transparent;border:0;border-right:1px solid var(--line);margin-right:12px;padding:2px 12px 2px 0;cursor:pointer}
+.firmware-panel p {margin:12px 0 0;line-height:1.55}
+.firmware-panel #fw-message:empty {display:none}
+.fw-table {overflow:auto}
+.fw-table table {min-width:720px;width:100%}
+.fw-table td {white-space:normal}
+.fw-table summary {cursor:pointer}
+.fw-table code {white-space:normal;overflow-wrap:anywhere;user-select:all}
+.fw-links {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(445px,100%),1fr));gap:18px;margin-top:16px}
+.firmware-panel form {padding:0}
+.firmware-panel .fw-table td {border-color:var(--line)}
+@media(max-width:720px) {
+  .fw-table table,.fw-table tbody,.fw-table tr,.fw-table td {display:block;min-width:0;width:100%}
+  .fw-table thead {display:none}
+  .fw-table tr {padding:10px 0;border-bottom:1px solid var(--line)}
+  .fw-table td {padding:4px 0;border:none}
+  .fw-table td::before {content:attr(data-label);font-size:12px;color:var(--muted);margin-right:8px}
+  .fw-table details {display:inline}
+}

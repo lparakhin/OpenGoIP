@@ -1,5 +1,9 @@
 # Development stage status
 
+Schema 111 adds the private [firmware library](NATIVE_DEPLOYMENT_EN.md#serve-gateway-firmware).
+Administrators can upload GoIP packages and enable temporary direct and PPTP downloads on TCP 3977.
+Firmware installation stays under device control. Physical updates and live VPN transfers require hardware verification.
+
 Schema 110 adds [Check PPTP](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-a-multiport-gst-gateway) to the system log for supported GST gateways with 4, 8, 16 or 32 ports. The check saves process and route indicators without enabling GSM diagnostics. Confirmation on an installed gateway is pending.
 
 The PPTP listener can close one stalled data session while LCP still responds. The firewall timer checks the GoIP monitor rule. Use the [15-minute VPS check](NATIVE_DEPLOYMENT_EN.md#check-pptp-on-goip-and-sim-bank) to compare tunnel uptime, Remote SIM reconnections and cellular reports. The [GoIP-4 test](stage_reports/15_RESULT_EN.md#gre-gaps-and-ppp-data-recovery) reproduced the counter gaps offline. The cause of the original gap on the device remains open.

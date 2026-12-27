@@ -12,7 +12,7 @@ from starlette.responses import Response
 
 from portal.resources import APIError
 
-from . import device_connections, device_setup, gateway_registration
+from . import device_connections, device_setup, firmware, gateway_registration
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
 
@@ -29,6 +29,28 @@ def create_app(settings, network):
     with Connection(settings) as db:
         require_current_schema(db)
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, redirect_slashes=False)
+
+    @app.get('/fw/{ticket}/{name}')
+    def package(request: Request, ticket: str, name: str):
+        missing = Response(status_code=404, headers=HEADERS)
+        match = firmware.DOWNLOAD.fullmatch(request.scope['path'])
+        if not match or not request.client or request.scope['query_string']:
+            return missing
+        try:
+            source = IPv4Address(request.client.host)
+        except ValueError:
+            return missing
+        if source not in allowed:
+            return missing
+        try:
+            with Connection(settings) as db:
+                data = firmware.download(db, ticket, match[2] or '', str(source))
+        except psycopg.Error:
+            LOG.error('The firmware database is unavailable')
+            return Response(status_code=503, headers=HEADERS)
+        if data is None:
+            return missing
+        return Response(data, media_type='application/octet-stream', headers=HEADERS)
 
     @app.get('/cfg/{ticket}')
     def profile(request: Request, ticket: str):

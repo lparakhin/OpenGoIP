@@ -332,13 +332,17 @@ server {
     client_max_body_size 1000000;
     access_log off;
     proxy_read_timeout 65s;
+    proxy_http_version 1.1;
+    proxy_set_header Host $server_ip;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_buffering off;
+    location = /api/v1/server/firmware/upload {
+        client_max_body_size 8m;
+        proxy_pass http://127.0.0.1:8080;
+    }
     location / {
         proxy_pass http://127.0.0.1:8080;
-        proxy_http_version 1.1;
-        proxy_set_header Host $server_ip;
-        proxy_set_header X-Forwarded-For \$remote_addr;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_buffering off;
     }
 }
 server {

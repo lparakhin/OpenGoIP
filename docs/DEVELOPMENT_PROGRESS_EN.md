@@ -1,5 +1,11 @@
 # Development progress
 
+## Gateway firmware library
+
+INV-03, UI-01, UI-02 and LANG-01. The [native portal](NATIVE_DEPLOYMENT_EN.md#serve-gateway-firmware)
+groups files by release and serves each DSP variant by its exact suffix. Schema 111 preserves files across upgrades.
+The [stage report](stage_reports/15_RESULT_EN.md#gateway-firmware-library) describes the HTTP and portal checks.
+
 ## GST terminal reply formats
 
 REM-01, SEC-03 and SEC-04. The [terminal reader](../goipcore/telnet_log.py) accepts the short GST process list and complete route rows without a heading. It records a fixed reason for unreadable replies. The offline checks and 22 PostgreSQL log tests passed. See the [stage report](stage_reports/15_RESULT_EN.md#gst-terminal-reply-formats) for the field result, firmware evidence and test scope.

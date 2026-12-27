@@ -1,0 +1,156 @@
+from hashlib import md5
+from pathlib import Path
+from struct import pack_into
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from goipcontrol import firmware, provision_listener
+from goipcontrol.database import Connection, migrate
+from goipcontrol.postgres_backup import pause_restored_access
+from test_foundation import PostgresCase
+
+
+NAME = 'GST1610-1.01-70-19-test.pkg'
+PUBLIC = '192.0.2.9'
+PEER = '192.0.2.10'
+TUNNEL = '10.243.84.13'
+
+
+def package(suffix=''):
+    """Synthetic DBL envelope with two opaque sections."""
+    data = bytearray(8192)
+    data[:8] = bytes.fromhex('dbad475e00010000')
+    pack_into('>I', data, 8, len(data))
+    for pos, part in ((28, 3), (156, 2)):
+        pack_into('>HBxIII', data, pos, 128, part, 2048, 2048, 4096 if part == 3 else 6144)
+        header = b'CPU\x005VT1610\0\0MODEL\0GoIPx8\0'
+        if suffix == '.fv':
+            header += b'DSP\0FVDSP\0'
+        data[pos+22:pos+22+len(header)] = header
+    data[-1] = len(suffix)
+    data[12:28] = md5(data[28:], usedforsecurity=False).digest()
+    return bytes(data)
+
+
+class FirmwareTests(PostgresCase):
+    def setUp(self):
+        super().setUp()
+        self.settings.gateway_wrapping_key = SecretStr('a1' * 32)
+        self.settings.server_ipv4 = PUBLIC
+        migrate(self.settings, target=110)
+        self.seed_user()
+        migrate(self.settings)
+        self.portal = self.client()
+        self.addCleanup(self.portal.close)
+        self.headers = self.login(self.portal)
+        self.listener = provision_listener.create_app(self.settings, f'{PEER}/32,10.243.84.0/24')
+
+    def upload(self, suffix='', data=None, key=None, filename=None):
+        return self.portal.post(firmware.UPLOAD, headers={
+            **self.headers, 'Idempotency-Key': key or uuid4().hex, 'X-Firmware-Name': filename or NAME + suffix,
+            'Content-Type': 'application/octet-stream',
+        }, content=package(suffix) if data is None else data)
+
+    def releases(self):
+        return self.portal.get(firmware.ROOT).json()['items']
+
+    def change(self, action, group=None, key=None):
+        group = group or self.releases()[0]
+        return self.portal.post(firmware.ROOT, headers={**self.headers, 'Idempotency-Key': key or uuid4().hex},
+                                json={'name': group['name'], 'revision': group['revision'], 'action': action})
+
+    def fetch(self, url, peer=PEER):
+        with TestClient(self.listener, client=(peer, 5030)) as client:
+            return client.get(url, headers={'X-Forwarded-For': PEER}, follow_redirects=False)
+
+    def test_variant_selection_public_and_pptp_no_fallback(self):
+        self.assertEqual(self.releases(), [])
+        self.assertEqual(self.upload('.fv').status_code, 200)
+        group = self.releases()[0]
+        self.assertIsNone(group['direct_url'])
+        self.assertEqual(self.change('publish').status_code, 200)
+        url = self.releases()[0]['direct_url']
+        self.assertEqual(self.fetch(url).status_code, 404)
+        self.assertEqual(self.fetch(url + '.cm').status_code, 404)
+        self.assertEqual(self.fetch(url + '.fv').content, package('.fv'))
+        self.assertEqual(self.upload('.cm').status_code, 200)
+        self.assertEqual(self.fetch(url + '.fv').status_code, 404)
+        self.assertEqual(self.change('publish', group).status_code, 409)
+        self.assertEqual(self.upload().status_code, 200)
+        self.assertEqual(self.change('publish').status_code, 200)
+        direct, vpn = (self.releases()[0][k] for k in ('direct_url', 'pptp_url'))
+        self.assertTrue(direct.startswith(f'http://{PUBLIC}:3977/fw/'))
+        self.assertEqual(vpn, direct.replace(PUBLIC, '10.243.84.1'))
+        self.assertTrue(vpn.endswith('.pkg'))
+        self.assertEqual(self.fetch(vpn, TUNNEL).status_code, 404)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('dev','Gateway','gateway',4,now()::text)")
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES('dev',?)", (TUNNEL,))
+        for address, peer in [(direct, PEER), (vpn, TUNNEL)]:
+            for suffix in ('', '.fv', '.cm'):
+                result = self.fetch(address + suffix, peer)
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.headers['content-type'], 'application/octet-stream')
+                self.assertEqual(int(result.headers['content-length']), len(package(suffix)))
+                self.assertEqual(result.content, package(suffix))
+            for invalid in ('.fv.fv', '.zip', '?extra=1', '.CM', '/'):
+                self.assertEqual(self.fetch(address + invalid, peer).status_code, 404)
+        self.assertTrue(all(f['requested_at'] for f in self.releases()[0]['files']))
+        self.assertEqual(self.fetch(direct, '192.0.2.99').status_code, 404)
+        self.assertEqual(self.fetch(direct.replace('/fw/', '/fw/X')).status_code, 404)
+        self.assertEqual(self.change('revoke').status_code, 200)
+        self.assertEqual(self.fetch(vpn + '.cm', TUNNEL).status_code, 404)
+        self.assertEqual(self.change('delete').status_code, 200)
+        self.assertEqual(self.releases(), [])
+
+    def test_expiry_restore_replay_and_audit(self):
+        self.assertEqual(self.upload(key='first').status_code, 200)
+        self.assertEqual(self.upload(key='first').status_code, 200)
+        self.assertEqual(self.upload('.cm', key='first').status_code, 409)
+        self.assertEqual(self.upload(data=package('.cm')).status_code, 409)
+        self.assertEqual(self.change('publish', key='link').status_code, 200)
+        url = self.releases()[0]['direct_url']
+        self.assertEqual(self.change('publish', key='link').status_code, 200)
+        self.assertEqual(url, self.releases()[0]['direct_url'])
+        with Connection(self.settings) as db:
+            token = urlsplit(url).path.split('/')[2]
+            self.assertNotIn(token, str(db.execute('SELECT * FROM audit').fetchall()))
+            self.assertNotIn(token, str(db.execute('SELECT * FROM idempotency').fetchall()))
+            db.execute("UPDATE gateway_firmware SET expires_at=now()-interval '1 second'")
+            self.assertIsNone(self.releases()[0]['pptp_url'])
+            self.assertEqual(self.fetch(url).status_code, 404)
+            self.assertEqual(self.change('publish').status_code, 200)
+            active = self.releases()[0]['direct_url']
+            self.assertNotEqual(url, active)
+            pause_restored_access(db, 111)
+            self.assertEqual(self.fetch(active).status_code, 404)
+            self.assertIsNone(db.execute('SELECT ticket FROM gateway_firmware').fetchone()['ticket'])
+
+    def test_permissions_integrity_and_upload_limits(self):
+        for suffix, data in [('.fv',package()), ('',package('.fv')), ('',b'bad'), ('',package()[:-1]),
+                             ('',package()[:-1]+b'x'), ('.../file',package())]:
+            self.assertEqual(self.upload(suffix, data).status_code, 422)
+        self.assertEqual(self.upload(data=bytes(firmware.MAX_BYTES+1)).status_code, 413)
+        self.assertEqual(self.portal.post(firmware.ROOT, content=bytes(1_000_001)).status_code, 413)
+        self.assertEqual(self.portal.post(firmware.UPLOAD, headers=self.headers, json={}).status_code, 415)
+        self.assertEqual(self.portal.post(firmware.UPLOAD, content=package()).status_code, 403)
+        self.assertEqual(self.releases(), [])
+        with self.client() as anonymous:
+            self.assertEqual(anonymous.get(firmware.ROOT).status_code, 401)
+        self.seed_user('viewer', 'viewer')
+        with self.client() as viewer:
+            headers = self.login(viewer, 'viewer')
+            self.assertEqual(viewer.get(firmware.ROOT).status_code, 403)
+            self.assertEqual(viewer.post(firmware.UPLOAD, headers=headers, content=package()).status_code, 403)
+
+    def test_large_vendor_envelopes(self):
+        root = Path(__file__).resolve().parents[1] / 'research/hardware/firmware'
+        for name in ('GHSFVT-1.1-68-9.pkg', 'GST1610-1.01-70-18.pkg'):
+            data = (root/name).read_bytes()
+            self.assertGreater(len(data), 1_000_000)
+            response = self.upload(data=data, filename=name)
+            self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(len(self.releases()), 2)

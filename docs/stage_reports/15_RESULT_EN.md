@@ -2,6 +2,26 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Gateway firmware library
+
+INV-03, UI-01, UI-02 and LANG-01. Migration 111 adds private release storage. The existing
+[device HTTP listener](../../goipcontrol/provision_listener.py) uses the admitted client address and an expiring
+release token. The portal requires an HTTPS administrator session. Changes require CSRF and idempotency checks.
+See the [installation procedure](../NATIVE_DEPLOYMENT_EN.md#serve-gateway-firmware).
+The gateway selects the file. The server does not read or execute the firmware file system.
+
+The GST1610 70-15 and 70-19-clcclog update scripts select the standard, CM5001 or FVDSP file.
+Local Chromium uploads of six packages matched all bytes on HTTP/1.0 loopback downloads
+and on test requests from an assigned PPTP address. The test did not use a physical tunnel.
+The images and private links are outside this repository.
+
+Checks include `python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`,
+`python3 -m unittest test_firmware test_device_setup test_foundation.PostgresTests.test_runtime_openapi_and_english_portal`
+with the PostgreSQL test environment, `npm ci`, `npm run test:ui` for both backends and
+`bash -n deploy/install-native.sh`. The [firmware tests](../../tests_postgres/test_firmware.py) cover migration,
+permissions, integrity, exact variants, revocation, expiry, replay and restore.
+Check the site firewall, Nginx configuration and hardware recovery plan before a live update.
+
 ## GST terminal reply formats
 
 REM-01, SEC-03 and SEC-04. A GoIP-4 field report on 26 December 2026 at 21:10:52 and 21:10:55 UTC contained only `Process list unavailable` and `Routing table unavailable`. The two entries do not identify the original console replies. Earlier logs showed `using audio device: fvdsp` five times. This supports the startup condition for [eth0_reload](../../research/firmware_analysis/extracted/gst_app/etc/init.d/rc#L32) with PPPoE off. It does not establish that the process ran at the time of a GRE gap.

@@ -1085,6 +1085,40 @@ for method, supported in (('get',bearer_reads|bearer_only),('post',bearer_writes
         for parameter in op['parameters']:
             if parameter['name']=='X-CSRF-Token':
                 parameter.update(required=False,description='Required for cookie authentication.')
+firmware = '/api/v1/server/firmware'
+operation('get', firmware, 'List private gateway firmware packages and active links',
+          description='HTTPS administrators only. Copy the base URL into Upgrade Site without a DSP suffix.')
+firmware_file = {
+    'suffix': {'enum': ['', '.cm', '.fv']}, 'models': string(limit=2048), 'sha256': string(limit=64),
+    'size': {'type': 'integer', 'maximum': 8388608}, 'uploaded_at': {'type':'string','format':'date-time'},
+    'requested_at': {'type':['string','null'],'format':'date-time'},
+}
+firmware_release = {
+    'name': string(limit=100), 'revision': string(limit=64),
+    'files': {'type': 'array', 'items': {'type': 'object', 'properties': firmware_file, 'required': list(firmware_file)}},
+    'direct_url': {'type':['string','null']}, 'pptp_url': {'type':['string','null']},
+    'expires_at': {'type':['string','null'],'format':'date-time'},
+}
+paths[firmware]['get']['responses']['200']['content']['application/json']['schema'] = {
+    'type':'object', 'required':['items'], 'properties': {
+        'items': {'type':'array','items':{'type':'object','properties':firmware_release,'required':list(firmware_release)}}}}
+operation('post', firmware, 'Publish, revoke or delete a firmware release',
+          {**request({'name':string(limit=100),'revision':string(limit=64),
+                      'action':{'enum':['publish','revoke','delete']}}, ['name','revision','action']),
+           'additionalProperties':False},
+          description='HTTPS administrators only. Publishing creates fresh links for 30 minutes. '
+                      'The device initiates the HTTP transfer on port 3977. This operation never starts a firmware update.')
+operation('post', firmware + '/upload', 'Upload one binary firmware variant',
+          description='HTTPS administrators only. Accept GST1610 and GHSFVT packages up to 8 MiB. '
+                      'Adding a variant revokes existing links for the release.',
+          params=[{'in':'header','name':'X-Firmware-Name','required':True,'schema':string(limit=103)}])
+upload = paths[firmware + '/upload']['post']
+upload['requestBody']['content'] = {'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}
+upload['responses']['415'] = {'description':'Expected application/octet-stream'}
+for route in (firmware, firmware + '/upload'):
+    paths[route]['post']['responses']['200']['content']['application/json']['schema'] = {
+        'type':'object', 'properties':{'ok':{'const':True}}, 'required':['ok']}
+
 schemas['PptpServerUpdate'] = {**request({'enabled': {'type': 'boolean'}}, ['enabled']),
                               'additionalProperties': False}
 operation('get', '/api/v1/server/pptp', 'Read native PPTP service and device status',

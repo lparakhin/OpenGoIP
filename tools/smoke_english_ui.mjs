@@ -34,6 +34,9 @@ try {
   const failures = [];
   let softsimWrites = 0;
   let pptpRestarts = 0;
+  let firmwareLinks = false;
+  const sampleRelease = {name:'GST1610-demo.pkg', revision:'a'.repeat(64),
+    files:[{suffix:'.fv', models:'GoIPx4', sha256:'b'.repeat(64), size:3200000, requested_at:null}]};
   const pptpDevice = 'a'.repeat(32);
   const pptpSerial = 'GOIPTEST00000001';
   const pptp = {available: true, active: false, enabled: true, server: '192.0.2.10',
@@ -68,6 +71,21 @@ try {
           return Response.json({status:'succeeded',reason:'The module reported startup.'});
         }
         // The UI fixture uses HTTP and has no privileged socket service.
+        if (backend === 'postgres' && path === '/api/v1/server/firmware') {
+          if (options.method === 'POST') {
+            assert.ok(options.headers['X-CSRF-Token']);
+            assert.ok(options.headers['Idempotency-Key']);
+            const request = JSON.parse(options.body);
+            assert.equal(request.name, sampleRelease.name);
+            assert.equal(request.revision, sampleRelease.revision);
+            firmwareLinks = request.action === 'publish';
+            return Response.json({ok:true});
+          }
+          return Response.json({items:[{...sampleRelease, ...(firmwareLinks ? {
+            expires_at:new Date(Date.now()+1800000).toISOString(),
+            direct_url:'http://192.0.2.9:3977/fw/demo/g.pkg',pptp_url:'http://10.243.84.1:3977/fw/demo/g.pkg'
+          } : {})}]});
+        }
         if (backend === 'postgres' && window.location.hash === '#pptp' && path === '/api/v1/devices?limit=500') {
           return Response.json({items: [{id: pptpDevice, kind: 'gateway', enabled: 1, name: 'PPTP test gateway'}]});
         }
@@ -155,7 +173,7 @@ try {
   assert.equal(document.querySelector('#login-error').textContent, 'Invalid username or password');
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 26 : 20), 'navigation');
+  await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 27 : 20), 'navigation');
   const interrupted = {presence:'present',identity_read:'interrupted',identity_note:'SIM Bank reset (ATR) timed out.'};
   assert.equal(window.slotIdentity(interrupted), 'Reset timed out');
   interrupted.identity_note = 'SIM Bank card command timed out. TCP acknowledgment was pending.';
@@ -264,6 +282,20 @@ try {
       } else {
         assert.match(hints, /without running cleanup/);
       }
+    }
+    if (hash === '#firmware') {
+      assert.equal(backend, 'postgres');
+      assert.match(document.querySelector('#fw-list').textContent, /FVDSP/);
+      assert.match(document.querySelector('#fw-list').textContent, /Unavailable for this release/);
+      const originalConfirm = window.confirm;
+      window.confirm = () => true;
+      document.querySelector('[data-fw="publish"]').click();
+      await waitFor(() => document.querySelector('[data-fw="revoke"]'), 'firmware links');
+      const urls = [...document.querySelectorAll('.fw-link input')].map(e => e.value);
+      assert.deepEqual(urls, ['http://192.0.2.9:3977/fw/demo/g.pkg','http://10.243.84.1:3977/fw/demo/g.pkg']);
+      document.querySelector('[data-fw="revoke"]').click();
+      await waitFor(() => !document.querySelector('.fw-link'), 'revoked firmware links');
+      window.confirm = originalConfirm;
     }
     if (hash === '#pptp') {
       const restart = document.querySelector('#pptp-restart');
