@@ -1,5 +1,18 @@
 # Development progress
 
+## GST M26 packet data and operator selection
+
+FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.
+[Stage 15](stage_reports/15_RESULT_EN.md#gst-m26-packet-data-and-operator-selection) records the field observations and test limits.
+The [modem check](../goipcontrol/gst_modems.py) keeps valid reports through a temporary connection failure.
+The [AT worker](../goipcontrol/native_radio.py) waits for the selected network code without repeating the selection.
+Confirmed GST M26 ports now use the [GoIP-1 packet settings](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs).
+Automatic IPv4 activation in roaming requires permission for the current SIM assignment.
+`python3 tools/check_dev.py` passed 527 tests. The PostgreSQL runs passed 84 gateway tests and 33 additional cases, including [SoftSIM](../tests_postgres/test_remote_sim_registration.py).
+Ten gateway cases passed again after the final changes.
+`python3 tools/build_openapi.py --check`, `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser` and `python3 tools/repository_checks.py --verify-manifest` passed.
+Live checks on the installed modem and the mobile network remain open.
+
 ## Radio settings and temporary SIM Toolkit control
 
 FW-05, ATREF-004, ATREF-005, ATREF-007, REM-01, SEC-03, UI-02 and LANG-01.

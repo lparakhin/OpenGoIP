@@ -2,6 +2,38 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GST M26 packet data and operator selection
+
+FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.
+
+The field reports for 27 December showed two problems. A GoIP-4 port with a confirmed SoftSIM had no modem controls.
+The next status sample identified an M26 on all four ports. The samples do not establish why the earlier report was missing.
+On another port, operator reads showed the requested names 25 and 64 seconds after the manual requests.
+The first replies had no numeric operator code. A name alone cannot confirm the selected network.
+
+* The [modem check](../../goipcontrol/gst_modems.py) keeps the last valid table during a transport failure. It can check again after 45 seconds. The ten-minute limit still starts at the original check. The [line API](../../goipcontrol/radio_api.py) distinguishes missing reports from reports with no supported model.
+* The [AT worker](../../goipcontrol/native_radio.py) allows 12 seconds for the gateway to acknowledge a registration session. After manual selection, it can wait up to 65 seconds in total between additional operator queries. It keeps the same session and sends the selection command once. A missing code leaves the result unconfirmed.
+* The [portal](../../portal/app.js) offers **Search operators** in manual mode and **Read radio settings** on a registered line. The [line report](../../goipcontrol/gateway_sim.py) can show the operator name when the numeric gateway report matches the current modem code.
+* The [profile list](../../goipcontrol/sms_profiles.py), [automatic checks](../../goipcontrol/registration_poll.py) and [packet status](../../goipcontrol/pdp_status.py) use the M26 on the selected GST port. A device-wide modem profile is unnecessary. The existing [assignment policy](../../goipcontrol/pdp_defaults.py) permits automatic IPv4 activation on context 1 at home. Roaming requires explicit permission for that assignment. Unknown voice registration cannot start automatic attachment. An active context can incur data charges.
+
+`python3 tools/check_dev.py` passed 467 application and 60 protocol tests.
+`python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+`python3 -m unittest -q test_gateway_registration` passed 84 [gateway tests](../../tests_postgres/test_gateway_registration.py) on PostgreSQL.
+Ten of these tests passed again after the report and format error changes.
+The checks covered all four port counts, stale reports, delayed selection, restoration of the operator format and cancellation on a SIM change.
+A separate `python3 -m unittest -q` run passed 33 tests from `test_gateway_uptime`, `test_network_observations`, `test_foundation` and four GST cases in `test_remote_sim_registration`.
+The [upgrade test](../../tests_postgres/test_gateway_uptime.py) checks the capability list for each profile after migration 116.
+The [SoftSIM tests](../../tests_postgres/test_remote_sim_registration.py) used a simulated GoIP-4, a Remote SIM connection and M26 replies.
+They checked home activation, roaming permission, unknown registration, an inactive APN edit, the assigned IP, a network search and manual selection.
+`npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+The [Chromium test](../../tools/test_noc_browser.mjs) checked the roaming checkbox and a second operator search.
+`python3 tools/repository_checks.py --verify-manifest` verified the file list.
+
+See [Packet data and GPRS](../GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) for the controls.
+No database migration or firmware change is necessary.
+Live verification still requires a current GSM report, operator selection and a packet service check on the installed modem.
+The network can reject attachment, an APN or a roaming request.
+
 ## Radio settings and temporary SIM Toolkit control
 
 FW-05, ATREF-004, ATREF-005, ATREF-007, REM-01, SEC-03, UI-02 and LANG-01.

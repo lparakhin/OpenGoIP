@@ -18,6 +18,9 @@ from .sms_lab import Admission, admitted_session
 
 KEEPALIVE_SECONDS = 5
 SESSION_SECONDS = 270
+# M26 can acknowledge manual selection and report only +COPS: 1 for
+# about a minute. Keep the existing session and never replay the selection.
+OPERATOR_DELAYS = (5, 10, 15, 15, 20)
 OUTPUT_WINDOW = 128
 PDP_REORDER_SECONDS = 3
 MAX_LINES = 128
@@ -148,6 +151,7 @@ class Run:
     original_format: int | None = None
     reading_code: bool = False
     lock_query: str | None = None
+    operator_checks: int = 0
     change_accepted: bool = False
     outcome: tuple | None = None
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
@@ -182,14 +186,14 @@ class NativeRadio:
             request = {'target': 'pdp', 'action': 'read'}
             pdp = packet_data.Exchange(request, automatic=True, roaming=roaming, recovery_apn=recovery_apn,
                                        resume_attached=resume_attached,
-                                       m26=profile in sms_profiles.M26_IDS,
+                                       m26=profile in sms_profiles.LINE_M26_IDS,
                                        detached=report['line_packet_attached'] is False)
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
                       request, pdp.commands, now + SESSION_SECONDS, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
             pdp_defaults.reserve(db, run, profile, report)
         else:
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
-                      {'action': 'read'}, deque(['AT+CREG?']), now + 50, now + 5, now + KEEPALIVE_SECONDS,
+                      {'action': 'read'}, deque(['AT+CREG?']), now + 50, now + 12, now + KEEPALIVE_SECONDS,
                       lock_query='AT+QLOCKF?' if profile in sms_profiles.QUECCELL else 'AT+GTBCCH?')
             registration_poll.reserve(db, run, profile, report)
         self.runs[run.session_id] = run
@@ -234,7 +238,7 @@ class NativeRadio:
             if request['action'] == 'apply':
                 previous = db.execute('SELECT observation FROM line_radio_results WHERE job_id=?',
                                       (request['snapshot'],)).fetchone()['observation']
-            pdp = packet_data.Exchange(request, previous, m26=record['profile_id'] in sms_profiles.M26_IDS)
+            pdp = packet_data.Exchange(request, previous, m26=record['profile_id'] in sms_profiles.LINE_M26_IDS)
             commands = pdp.commands
         else:
             commands = radio_wire.commands(request, queccell=record['profile_id'] in sms_profiles.QUECCELL)
@@ -510,7 +514,7 @@ class NativeRadio:
             return self.step(db, run)
         if verb == b'ERROR' and status == b'PasswordError' and run.phase != 'closing':
             return self.finalize(db, run, 'failed', 'The gateway rejected the SMS Server password.')
-        if verb == b'ATALIVE' and status == b'Not_Start' and run.phase in ('command', 'prompt', 'waiting'):
+        if verb == b'ATALIVE' and status == b'Not_Start' and run.phase in ('command', 'prompt', 'waiting', 'selecting'):
             return self.finalize(db, run, 'unknown', 'The gateway closed the AT session before the result.')
         return ()
 
@@ -527,6 +531,12 @@ class NativeRadio:
         if (run.request['action'] == 'read' and run.command == 'AT+COPS?' and
                 run.remaining and run.remaining[0] == 'AT+CREG?'):
             run.outcome = ('failed', reason)
+            return self.step(db, run)
+        if run.command == 'AT+COPS=3,2' and run.change_accepted:
+            # Selection was accepted, but verification failed. Skip the
+            # numeric query and restore the original format in this session.
+            run.outcome = ('unknown', 'The modem did not accept the numeric operator format.')
+            run.remaining = deque((f'AT+COPS=3,{run.restore_format}', 'AT+CREG?'))
             return self.step(db, run)
         if run.command.startswith('AT+COPS=3,'):
             return self.close(run, 'unknown', 'The modem did not confirm the original operator format.')
@@ -638,6 +648,9 @@ class NativeRadio:
                     if run.command == 'AT+COPS=?':
                         # read_lines emits only a numeric CME code or an empty string.
                         return self.read_failure(db, run, f'AT+COPS=? returned {line or "a modem error"}.')
+                    if run.command.startswith(('AT+COPS=4,', 'AT+COPS=0')):
+                        label = 'Automatic selection' if run.command == 'AT+COPS=0' else 'Manual selection'
+                        return self.read_failure(db, run, f'{label} returned {line or "a modem error"}.')
                     query = run.command if run.command in SETTING_QUERIES else 'The radio command'
                     return self.read_failure(db, run, f'{query} returned a modem error.')
                 else:
@@ -670,6 +683,21 @@ class NativeRadio:
             if run.command == 'AT+CREG?':
                 return self.read_failure(db, run, 'The modem returned no recognized registration status.')
             return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
+        if (run.command == 'AT+COPS?' and run.change_accepted and run.format_changed
+                and run.request.get('mode') == 'manual' and result['mode'] in ('manual', 'fallback')
+                and result.get('value') != run.request['value'] and run.operator_checks < len(OPERATOR_DELAYS)):
+            # An OK with no PLMN (or the previous one) can precede registration.
+            # Do not infer the selected PLMN from a name or from the scan.
+            now = monotonic()
+            delay = OPERATOR_DELAYS[run.operator_checks]
+            if now + delay + 45 < run.end:
+                run.phase = 'selecting'
+                run.deadline = now + delay
+                run.remaining.appendleft('AT+COPS?')
+                if run.operator_checks == 0 and not result.get('value'):
+                    run.remaining.appendleft('AT+COPS=3,2')
+                run.operator_checks += 1
+                return ()
         if run.command == 'AT+COPS?' and run.reading_code:
             # Merge only a second, numeric response for the same selection mode.
             # Keep the original display name and its timestamp.
@@ -729,10 +757,18 @@ class NativeRadio:
             # the wait for missing output on queries, never on a write.
             gap = (run.phase == 'command' and run.pdp and run.command != run.pdp.write
                    and run.gap_deadline is not None and now >= run.gap_deadline)
-            if not gap and now < run.deadline and not interactive and (run.phase != 'command' or now < run.keepalive):
+            if not gap and now < run.deadline and not interactive and (
+                    run.phase not in ('command', 'selecting') or now < run.keepalive):
                 continue
             if not self.still_admitted(db, run):
                 self.finalize(db, run, 'unknown', run.admission_error)
+            elif run.phase == 'selecting' and now >= run.deadline:
+                if run.pending or now + 40 >= run.end or sim_issue(binding_reports(
+                        db, [run.admission.line_id]).get(run.admission.line_id, {})):
+                    packets = self.close(run, 'unknown', 'Operator selection could not be verified on the current SIM.')
+                else:
+                    packets = self.step(db, run)
+                outgoing.extend((packet, run.peer) for packet in packets)
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
             elif (gap or now >= run.deadline) and run.phase == 'command' and run.pdp:

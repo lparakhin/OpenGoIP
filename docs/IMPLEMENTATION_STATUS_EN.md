@@ -1,5 +1,9 @@
 # Development stage status
 
+[Packet data and GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on GST GoIP-4, 8, 16 and 32 require a confirmed M26 on the selected port.
+The server can activate IPv4 context 1 at home. Automatic activation in roaming requires permission for the current SIM assignment.
+[Stage 15](stage_reports/15_RESULT_EN.md#gst-m26-packet-data-and-operator-selection) describes the simulated SoftSIM checks and the remaining hardware tests.
+
 [Schema 117](../goipcontrol/migrations/117_modem_settings.sql) adds [radio settings after registration](GS_AND_MODEM_AT_REFERENCE_EN.md#radio-settings-after-registration).
 GoIP-1, 4, 8, 16 and 32 share one AT session per gateway. The map can use a numeric serving PLMN with the current cell.
 The [M26 menu](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) temporarily enables external control when necessary.
@@ -199,7 +203,7 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
-Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on G610 and M26 GoIP-1 lines. The portal reads packet registration and attach status, edits APNs and switches individual PDP contexts. A field report shows an assigned IPv4 address on M26. Schema 63 adds automatic activation of context 1 at home, optional roaming and a persistent manual switch-off for the current assignment. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-ipv4-on-g610-and-m26) for simulated tests and pending hardware checks.
+Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on G610 and M26 GoIP-1 lines and confirmed M26 ports on GST gateways. The portal reads packet registration and attach status, edits APNs and switches individual PDP contexts. A field report shows an assigned IPv4 address on M26. Schema 63 adds automatic activation of context 1 at home, optional roaming and a persistent manual switch-off for the current assignment. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-ipv4-on-g610-and-m26) for simulated tests and pending hardware checks.
 
 The [PDP worker](stage_reports/15_RESULT_EN.md#pdp-recovery-after-a-goip-output-gap) can request one fresh report after an incomplete AT response. It never repeats a change after a lost reply. The line panel shows which command lost data. This change uses schema 63.
 

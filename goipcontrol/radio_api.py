@@ -78,11 +78,14 @@ def read(db, settings, user, line_id):
     require_admin(user)
     row(db, 'lines', line_id, user)
     modem = db.execute(
-        f'SELECT {gst_modems.MODEL} AS model FROM lines l JOIN devices d ON d.id=l.device_id '
+        "SELECT t.models->>l.ordinal::text AS model,t.models IS NOT NULL AS current_report "
+        "FROM lines l JOIN devices d ON d.id=l.device_id "
+        f"LEFT JOIN LATERAL (SELECT u.modems->'lines' AS models {gst_modems.SOURCE}) t ON true "
         f'WHERE l.id=? AND {gst_modems.GATEWAY}', (line_id,),
     ).fetchone()
-    info = {'modem': modem['model'], 'pdp_supported': False} if modem else {}
     profile_id, reason = radio_endpoint(db, settings, line_id, 'operator')
+    packet = profile_id in sms_profiles.PDP_IDS
+    info = {'modem': modem['model'], 'pdp_supported': packet} if modem else {}
     # A gateway reports GSM status independently of support for active modem commands.
     report = binding_reports(db, [line_id]).get(line_id, {})
     gateway = None
@@ -96,7 +99,9 @@ def read(db, settings, user, line_id):
             if plmn := report['line_creg']['operator_plmn']:
                 gateway['serving_plmn'] = plmn
     if modem and profile_id is None and not modem['model']:
-        reason = 'No supported modem identified on this line. Check Web login and the GSM status on the gateway.'
+        reason = ('The current GSM report does not identify a supported modem on this port.'
+                  if modem['current_report'] else
+                  'Waiting for a current modem report. Check Web login and the RADMIN connection.')
     reason = reason or sim_issue(report)
     if reason:
         return {**info, 'available': False, 'profile_supported': profile_id is not None, 'reason': reason,
@@ -146,7 +151,7 @@ def read(db, settings, user, line_id):
     info['bridge_busy'] = registration_poll.bridge_busy(db, line_id)
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
-            **({} if modem else {'pdp_defaults': pdp_defaults.settings(db, line_id, report)}),
+            **({'pdp_defaults': pdp_defaults.settings(db, line_id, report)} if packet else {}),
             'binding_id': report['binding_id'], 'binding_generation': report['generation'],
             'gateway_report': gateway, 'registration_reject': report['registration_reject'],
             'operator_recovery': operator_recovery(db, report, settings_by_target.get('operator')),

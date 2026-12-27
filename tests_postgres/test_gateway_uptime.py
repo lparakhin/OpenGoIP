@@ -28,8 +28,12 @@ class GatewayPortUpgradeTests(PostgresCase):
         with Connection(self.settings) as db:
             self.assertEqual(db.execute("SELECT l.wire_id,d.profile_id FROM lines l JOIN devices d ON d.id=l.device_id "
                                         "WHERE l.id='line4'").fetchone(), {'wire_id': '1004', 'profile_id': None})
-            profiles = db.execute("SELECT capabilities FROM device_profiles WHERE id LIKE 'gst-radio-%'").fetchall()
-            self.assertEqual(profiles, [{'capabilities': ['radio.control']}] * 3)
+            profiles = db.execute("SELECT id,capabilities FROM device_profiles WHERE id LIKE 'gst-radio-%'").fetchall()
+            self.assertEqual({row['id']: row['capabilities'] for row in profiles}, {
+                'gst-radio-g610': ['radio.control'],
+                'gst-radio-m26': ['radio.control', 'toolkit.session'],
+                'gst-radio-m35': ['radio.control'],
+            })
             self.assertFalse(db.execute('SELECT gst_recovery_at FROM native_sim_routes').fetchall())
 
     def test_existing_gateways_wait_for_complete_status_and_keep_their_lines(self):
@@ -346,6 +350,26 @@ class UptimeTests(PostgresCase):
             db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture'")
         claim = uptime.claim(self.settings, self.identity)
         self.assertTrue(claim['gst'])
+        # A failed HTTP exchange cannot erase or extend the previous table.
+        query = (f'SELECT {gst_modems.MODEL} AS model FROM lines l JOIN devices d ON d.id=l.device_id '
+                 'WHERE l.device_id=? AND l.ordinal=2')
+        with Connection(self.settings) as db:
+            stamp = db.execute('SELECT modems_at FROM gateway_uptime').fetchone()['modems_at']
+            uptime.finish(self.settings, claim, 'unavailable')
+            self.assertEqual(db.execute(query, (self.device,)).fetchone()['model'], 'M26')
+            self.assertEqual(db.execute('SELECT modems_at FROM gateway_uptime').fetchone()['modems_at'], stamp)
+            self.assertIsNone(uptime.claim(self.settings, self.identity))
+            db.execute("UPDATE gateway_uptime SET result='unavailable'")
+            self.assertEqual(db.execute(query, (self.device,)).fetchone()['model'], 'M26')
+            db.execute("UPDATE gateway_uptime SET result='denied'")
+            self.assertIsNone(db.execute(query, (self.device,)).fetchone()['model'])
+            db.execute("UPDATE gateway_uptime SET result='ok',modems_checked_at=now()-interval '46 seconds'")
+            claim = uptime.claim(self.settings, self.identity)
+            self.assertTrue(claim['gst'])
+            db.execute("UPDATE gateway_uptime SET boot_at=now()")
+            self.assertIsNone(db.execute(query, (self.device,)).fetchone()['model'])
+            db.execute("UPDATE gateway_uptime SET boot_at=now()-interval '1 hour',modems_at=now()-interval '11 minutes'")
+            self.assertIsNone(db.execute(query, (self.device,)).fetchone()['model'])
         for bad in (xml.replace(b'<l4_gsm_module/>', b''), xml.replace(b'<status>', b'<status><l2_gsm_module/>')):
             self.assertEqual(gst_modems.measurement(claim, 200, bad), ('invalid', None))
         self.write(self.config, {'enabled': False})

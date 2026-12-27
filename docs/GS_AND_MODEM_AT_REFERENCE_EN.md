@@ -104,9 +104,9 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 ## GST radio settings
 
-On supported GST1610 gateways with 4, 8, 16 or 32 ports, OpenGoIP reads `status.xml?type=gsm` through the authenticated RADMIN web channel. The check uses `lN_gsm_module` and `lN_gsm_module_ver` for each port N. It requires a complete table for the reported capacity. The server checks at intervals of at least three minutes during normal operation. A reboot or a change of login invalidates the previous result. A report expires after ten minutes.
+On supported GST1610 gateways with 4, 8, 16 or 32 ports, OpenGoIP reads `status.xml?type=gsm` through the authenticated RADMIN web channel. The check uses `lN_gsm_module` and `lN_gsm_module_ver` for each port N. It requires a complete table for the reported capacity. The server checks at intervals of at least three minutes during normal operation. If the connection fails, the server can check again after 45 seconds. The failure does not change the time of the last valid report. A login rejection or an invalid table stops access to the modem commands. A reboot or a change of login invalidates the previous result. A report expires after ten minutes.
 
-The line card shows the detected modem. G610 uses GTBCCH. M26 and M35 use QLOCKF. An unknown or conflicting model cannot enable radio commands. Each line needs a separate SMS Server endpoint because ATSTART has no port selector. After SIM confirmation, the operator recovery procedure can run before network registration. Manual BCCH selection requires registration. The GST radio profiles exclude packet data commands, calls, SMS and USSD. Only the M26 profile also permits [SIM Toolkit sessions on physical cards](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines).
+The line card shows the detected modem. G610 uses GTBCCH. M26 and M35 use QLOCKF. An unknown or conflicting model cannot enable radio commands. Each line needs a separate SMS Server endpoint because ATSTART has no port selector. After SIM confirmation, the operator recovery procedure can run before network registration. Manual BCCH selection requires registration. The GST radio profiles exclude calls, SMS and USSD. Only ports with a confirmed M26 also support [packet data](#packet-data-and-gprs) and [SIM Toolkit sessions on physical cards](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines).
 
 ## GoIP-1 radio settings
 
@@ -133,13 +133,13 @@ If the gateway reports **Not registered**, the portal pauses automatic reads whe
 
 **Network operator**
 
-- Turn off **Automatic** to search for visible operators (`AT+COPS=?`). The search can take up to three minutes. The switch works before registration, during a network search, after a denial and while registered. Select an available operator to request registration. The portal disables entries that the modem marks as forbidden.
+- Turn off **Automatic** to search for visible operators (`AT+COPS=?`). The search can take up to three minutes. In manual mode, select **Search operators** to repeat the search without changing the selection. **Current at scan** identifies the network at the time of the search. The switch works before registration, during a network search, after a denial and while registered. Select an available operator to request registration. The portal disables entries that the modem marks as forbidden.
 - The gateway can query signal strength, registration and the current operator during a search. The server waits for the scan echo and a `+COPS:` list. A background query or a queue receipt cannot supply the list. If another command interrupts the end of the list, the server discards the result. A search error can include the numeric `+CME ERROR` code from the modem.
 - OpenGoIP assembles the operator list in packet order after the command echo. If a name is missing, the list shows the available name or the numeric network code. The modem must supply a five-digit or six-digit code for each entry. A failed search does not change the network. A forbidden network stays unavailable.
 - If the mode is **Unknown** but the modem answered `AT+CREG?` in this session, the first switch action starts the same search. The portal clears the list when the SIM assignment changes.
-- Manual selection uses `AT+COPS=4,2,"PLMN"` (3GPP TS 27.007 §7.3). OpenGoIP accepts readback mode 1 or 4 with the requested numeric operator code. If the modem reports mode 0, OpenGoIP marks the manual selection as failed. Registration has a separate status. These checks use simulated G610 and M26 replies. Hardware verification is pending.
+- Manual selection uses `AT+COPS=4,2,"PLMN"` (3GPP TS 27.007 §7.3). OpenGoIP accepts readback mode 1 or 4 with the requested numeric operator code. If the code is missing or different, the worker can repeat `AT+COPS?` up to five times in the same session. It waits 5, 10, 15, 15 and 20 seconds between checks. The worker sends the selection command once. A missing match leaves the result unconfirmed. If the modem reports mode 0, OpenGoIP marks the manual selection as failed. Registration has a separate status. These checks use simulated G610 and M26 replies. Hardware verification is pending.
 - After manual selection, OpenGoIP restores the long name format with `AT+COPS=3,0`. If the session ends first, the next successful operator query with the same gateway credentials completes the pending format change. It does not repeat the network selection.
-- Turn **Automatic** back on to close the list. If the modem is already in automatic mode, closing the list sends no command. Otherwise, this requests automatic selection with `AT+COPS=0`. Turn **Automatic** off again to repeat the search.
+- Turn **Automatic** back on to close the list. If the modem is already in automatic mode, closing the list sends no command. Otherwise, this requests automatic selection with `AT+COPS=0`.
 
 **BCCH channel**
 
@@ -169,6 +169,8 @@ The native list functions on [GoIP-1](../research/firmware_analysis/results/g1_a
 [QuecCell V1.1](../research/modems/documents/Quectel_GSM_QuecCell_V1_1.pdf) sections 2.1.2, 2.1.3 and 3.3 describe the serving record, groups of ten neighbour fields and the lock status. The GoIP-1 firmware sends `AT+QLOCKF=1,2,<arfcn>`. The manual documents band selectors 0 and 1. OpenGoIP uses 2 only if `AT+QLOCKF=?` advertises it. With 0 and 1 both available, ARFCN 512 through 810 can refer to DCS 1800 or PCS 1900. Without an unambiguous selector the worker stops before it writes. Live M26 RSIM responses still need verification.
 
 ### Packet data and GPRS
+
+GoIP-1 supports the G610 and M26 profiles. GoIP-4, 8, 16 and 32 support this function on ports with a confirmed M26. The same rules apply to SoftSIM and SIM Bank assignments. Each gateway uses one AT session at a time.
 
 In **GoIP lines**, **Cellular registration** shows voice registration, GPRS attachment and PDP state separately. **GPRS attached** confirms access to packet service. **PDP active** requires a complete list with at least one active context. **PDP inactive** requires a complete list with no active contexts. **PDP unknown** means the server has no current confirmation.
 

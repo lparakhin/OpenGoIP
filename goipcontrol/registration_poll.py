@@ -56,7 +56,7 @@ def due(db, admissions):
         "WHERE g.registration='registered' AND g.observed_at>clock_timestamp()-interval '60 seconds' "
         'AND (m.module_logout_at IS NULL OR g.observed_at>m.module_logout_at) '
         'AND s.network_valid_until>clock_timestamp() '
-        f') candidates WHERE creg_due OR (packet_ready AND profile_id IN {sms_profiles.GHSFVT_IDS} '
+        f') candidates WHERE creg_due OR (packet_ready AND profile_id IN {sms_profiles.PDP_IDS} '
         'AND (pdp_due OR resume_attached OR recovery_apn IS NOT NULL)) '
         'ORDER BY checked_at NULLS FIRST,line_id'
     ).fetchall()
@@ -74,7 +74,7 @@ def due(db, admissions):
             if not entry['creg_due'] or not registered(report):
                 continue
             yield entry, report, False
-        elif (entry['packet_ready'] and entry['profile_id'] in sms_profiles.GHSFVT_IDS
+        elif (entry['packet_ready'] and entry['profile_id'] in sms_profiles.PDP_IDS
               and (entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None)
               and pdp_defaults.admitted(report, entry['allow_roaming'])):
             yield entry, report, True

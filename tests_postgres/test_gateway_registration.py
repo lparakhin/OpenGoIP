@@ -352,7 +352,9 @@ class GatewayRegistrationTests(PostgresCase):
                     view = admin.get('/api/v1/' + path).json()
                     self.assertEqual(view['modem'], None if index == 1 else models[index])
                     self.assertEqual(view['profile_supported'], index >= 2)
-                    self.assertFalse(view['pdp_supported'])
+                    self.assertEqual(view['pdp_supported'], models[index] == 'M26')
+                    if index == 1:
+                        self.assertIn('current GSM report', view['reason'])
                 imsi = f'2500101234567{fixture:02d}'
                 sim = post('sims', {'label': name, 'imsi': imsi})['id']
                 post('bindings', {'sim_id': sim, 'line_id': lines[-1]['id']}, 202)
@@ -377,9 +379,13 @@ class GatewayRegistrationTests(PostgresCase):
                     db.execute("UPDATE gateway_uptime SET modems_at=now()-interval '11 minutes' WHERE generation=?",
                                (generation,))
                 self.assertEqual(location()['status'], 'unsupported')
+                expired = admin.get('/api/v1/' + path).json()
+                self.assertFalse(expired['available'] or expired['pdp_supported'])
+                self.assertIn('Waiting for a current modem report', expired['reason'])
                 with Connection(self.settings) as db:
                     db.execute("UPDATE gateway_uptime SET modems_at=now() WHERE generation=?", (generation,))
-                post(path, {'target': 'pdp', 'action': 'read'}, 409)
+                if family != 'M26':
+                    post(path, {'target': 'pdp', 'action': 'read'}, 409)
                 if size == 4:
                     with Connection(self.settings) as db:
                         db.execute("UPDATE gateway_credentials SET peer_ip=?,peer_port=?,last_seen=now() "
@@ -428,6 +434,31 @@ class GatewayRegistrationTests(PostgresCase):
                                   if row['source'] == 'registration'}, {'bcch': 'auto', 'operator': 'auto'})
                 other.check_at = 0
                 self.assertEqual(other.poll(), [])
+                if family == 'M26':
+                    self.assertTrue(view['pdp_defaults']['enabled'])
+                    self.assertFalse(view['pdp_defaults']['roaming'])
+                    # No activation in roaming. The explicit read uses the port
+                    # profile and verifies the active IP independently of CS.
+                    post(path, {'target': 'pdp', 'action': 'read'}, 202)
+                    [(start, address)] = worker.poll()
+                    self.assertEqual(address, peer)
+                    session = start.split()[1]
+                    [at] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                    for seq, (query, answer) in enumerate((
+                            (b'AT+CGREG?', b'+CGREG: 0,5'), (b'AT+CGATT?', b'+CGATT: 1'),
+                            (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"'),
+                            (b'AT+CGACT?', b'+CGACT: 1,1'),
+                            (b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.4"'),
+                            (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),("IP"),,,(0),(0)')), 1):
+                        self.assertEqual(at.split()[2], query)
+                        [at] = worker.receive(b'AT:' + session + b';count:' + str(seq).encode() +
+                            b';id:' + ident.encode() + b';password:fixture-sms-key;receive:write:' +
+                            query + b'\r\n' + answer + b'\r\nOK', peer)
+                    self.assertTrue(at.startswith(b'ATSTOP '))
+                    worker.receive(b'STOP ' + session + b' OK', peer)
+                    status = admin.get('/api/v1/lines/' + lines[-1]['id']).json()
+                    self.assertEqual(status['pdp_addresses'], ['10.0.0.4'])
+                    self.assertTrue(status['packet_attached'] and status['pdp_active'])
                 post(path, {'target': 'bcch', 'action': 'read'}, 202)
                 [(start, address)] = worker.poll()
                 verb, session, password = start.split()
@@ -2247,6 +2278,46 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE jobs SET payload=? WHERE id=?", ('{"action":"read","target":"unknown"}', queued['job_id']))
             self.assertEqual(worker.poll(), [])
             self.assertEqual(admin.get('/api/v1/jobs/' + queued['job_id']).json()['status'], 'failed')
+
+    def test_operator_change_waits_for_plmn_without_replaying_selection(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
+            worker.check_at = float('inf')
+            path = f'lines/{line}/radio'
+            for result in ('confirmed', 'timeout', 'format_error'):
+                exchange({'action': 'read'}, [(b'AT+COPS?', b'+COPS: 0,2,"27001"\r\nOK'),
+                                              (b'AT+CREG?', b'+CREG: 0,5\r\nOK')])
+                write(path, {'target': 'operator', 'action': 'apply', 'mode': 'manual', 'value': '27077'}, expected=202)
+                [(start, _)] = worker.poll()
+                session = start.split()[1]
+                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                run = worker.radio.runs[int(session)]
+                steps = [(b'AT+COPS=4,2,"27077"', b'OK'), (b'AT+COPS?', b'+COPS: 1\r\nOK'),
+                         (b'AT+COPS=3,2', b'ERROR' if result == 'format_error' else b'OK')]
+                if result != 'format_error':
+                    steps += [(b'AT+COPS?', b'+COPS: 1\r\nOK')] * (1 if result == 'confirmed' else 5)
+                if result == 'confirmed':
+                    steps += [(b'AT+COPS?', b'+COPS: 1,2,"27077"\r\nOK')]
+                steps += [(b'AT+COPS=3,0', b'OK'), (b'AT+CREG?', b'+CREG: 0,5\r\nOK')]
+                for seq, (query, answer) in enumerate(steps, 1):
+                    self.assertEqual(command.split()[2], query)
+                    packets = worker.receive(b'AT:' + session + b';count:' + str(seq).encode() +
+                        b';id:fixture-line;password:fixture-sms-key;receive:write:' + query + b'\r\n' + answer, peer)
+                    if not packets:
+                        self.assertEqual(run.phase, 'selecting')
+                        self.assertTrue(admin.get('/api/v1/' + path).json()['bridge_busy'])
+                        self.assertEqual(worker.poll(), [])
+                        run.deadline = 0
+                        [(command, _)] = worker.poll()
+                    else:
+                        [command] = packets
+                self.assertTrue(command.startswith(b'ATSTOP '))
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                latest = admin.get('/api/v1/' + path).json()['operations'][0]
+                self.assertEqual(latest['status'], 'succeeded' if result == 'confirmed' else 'unknown')
+                self.assertEqual(latest['observation'].get('value'), '27077' if result == 'confirmed' else None)
+                if result == 'format_error':
+                    self.assertIn('numeric operator format', latest['reason'])
 
     def test_numeric_read_errors_preserve_the_operator_and_never_switch_networks(self):
         with self.client() as admin:

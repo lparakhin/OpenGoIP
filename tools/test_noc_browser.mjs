@@ -783,9 +783,7 @@ try {
   assert.ok(!await operatorChoice.isVisible());
   finishRadio({observation:{operators:[]}});
   await operatorRadio.getByText('No operators found.',{exact:true}).waitFor();
-  await automaticOperator.click();
-  assert.ok(await automaticOperator.isChecked());
-  await automaticOperator.click();
+  await operatorRadio.getByRole('button',{name:'Search operators',exact:true}).click();
   await operatorRadio.getByText('Searching for operators…',{exact:true}).waitFor();
   finishRadio({status:'unknown',reason:'The modem did not return a complete response in time.',observation:null});
   await operatorRadio.getByText('The modem did not return a complete response in time.').waitFor();
@@ -1044,7 +1042,7 @@ try {
   assert.deepEqual(radioRequests.slice(beforeRelease),[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
   // An M26 can search and select a network during LOGOUT. Never probe GTBCCH.
   const beforeM26=radioRequests.length;
-  Object.assign(radioState,{binding_id:'m26-assignment',modem:null,pdp_supported:true,bcch_supported:true,observed:[],operations:[],
+  Object.assign(radioState,{binding_id:'m26-assignment',modem:'M26',pdp_supported:true,bcch_supported:true,observed:[],operations:[],
     gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
   const readSettings=lineDetails.getByRole('button',{name:'Read radio settings'});
   await readSettings.waitFor();
@@ -1078,8 +1076,9 @@ try {
     {target:'operator',action:'apply',mode:'auto'},
   ]);
   const pdp=lineDetails.locator('[data-pdp]');
-  radioState.gateway_report={observed_at:'2026-01-17T10:02:00Z',registration:'registered'};
-  await readSettings.waitFor({state:'hidden'});
+  radioState.gateway_report={observed_at:'2026-01-17T10:02:00Z',registration:'registered',creg_stat:5};
+  await lineDetails.locator('[data-radio-paused]').waitFor({state:'hidden'});
+  assert.ok(await readSettings.isEnabled());
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
   await pdp.getByText('Registered · Roaming (R)',{exact:true}).waitFor();
@@ -1088,6 +1087,7 @@ try {
   const autoPdp=pdp.getByRole('checkbox',{name:'Auto-activate IPv4 on context 1'});
   const allowRoaming=pdp.getByRole('checkbox',{name:'Allow automatic activation while roaming'});
   assert.ok(await autoPdp.isChecked()&&!await allowRoaming.isChecked());
+  await pdp.getByText('Automatic activation is off while roaming.').waitFor();
   await allowRoaming.click();
   await pdp.locator('[data-pdp-roaming]:checked:enabled').waitFor();
   assert.ok(radioState.pdp_defaults.roaming);

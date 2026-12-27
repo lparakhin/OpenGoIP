@@ -34,7 +34,9 @@ ADMITTED = (
 
 
 GST_IDS = ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35')
-TOOLKIT_M26_IDS = (*M26_IDS, 'gst-radio-m26')
+LINE_M26_IDS = (*M26_IDS, 'gst-radio-m26')
+TOOLKIT_M26_IDS = LINE_M26_IDS
+PDP_IDS = (*GHSFVT_IDS, 'gst-radio-m26')
 QUECCELL = (*TOOLKIT_M26_IDS, 'gst-radio-m35')
 # Static GST profiles are never selected by a device-wide assignment.
 LINE_PROFILE = f"COALESCE(d.profile_id,'gst-radio-' || lower({gst_modems.MODEL}))"
@@ -47,6 +49,8 @@ LINE_ADMITTED = (
 
 
 def radio_profile_issue(profile_id, target):
+    if target == 'pdp' and profile_id in PDP_IDS:
+        return None
     if profile_id in GST_IDS:
         return None if target in ('operator', 'bcch') else 'This modem profile only supports operator and BCCH control.'
     if profile_id not in GHSFVT_IDS:

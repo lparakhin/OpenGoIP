@@ -531,8 +531,99 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_gst_softsim_reconnect_checks_card_and_waits_for_a_new_stall(self):
         self.exercise_native_softsim('tcp_rc4', 1, gst=True)
 
+    def test_gst_softsim_operator_selection_and_home_packet_data(self):
+        self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='home')
+
+    def test_gst_softsim_waits_for_roaming_permission(self):
+        self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='roaming')
+
+    def test_gst_softsim_waits_for_confirmed_registration_type(self):
+        self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='unknown')
+
+    def exercise_softsim_radio(self, admin, write, line, imsi, network):
+        from goipcontrol import gateway_listener
+
+        worker = NativeSms(self.settings, WRAPPING_KEY)
+        peer = ('127.0.0.1', 1234)
+        path = f'lines/{line}/radio'
+        packet = (f'req:71;id:fixture-sms;pass:fixture-sms-password;imsi:{imsi};'
+                  'iccid:89010000000000000001;gsm_status:LOGIN;pro:27001;CGATT:N;').encode()
+        self.assertTrue(gateway_listener.sms_registration(self.settings, WRAPPING_KEY, packet, *peer))
+        worker.receive(packet, peer)
+        view = admin.get('/api/v1/' + path).json()
+        self.assertTrue(view['available'], view['reason'])
+        self.assertTrue(view['pdp_supported'])
+        self.assertFalse(view['pdp_defaults']['roaming'])
+
+        def exchange(steps, request=None):
+            if request:
+                write('POST', path, {'target': 'operator', **request})
+            worker.check_at = 0
+            [(start, endpoint)] = worker.poll()
+            self.assertEqual(endpoint, peer)
+            session = start.split()[1]
+            [at] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for seq, (query, answer) in enumerate(steps, 1):
+                self.assertEqual(at.split()[2], query)
+                [at] = worker.receive(b'AT:' + session + b';count:' + str(seq).encode() +
+                    b';id:fixture-sms;password:fixture-sms-password;receive:write:' +
+                    query + b'\r\n' + answer + b'\r\nOK', peer)
+            self.assertTrue(at.startswith(b'ATSTOP '))
+            worker.receive(b'STOP ' + session + b' OK', peer)
+
+        stat = {'roaming': b'5', 'home': b'1', 'unknown': b'4'}[network]
+        registration = [(b'AT+CREG?', b'+CREG: 0,' + stat)]
+        if network != 'unknown':
+            registration.extend([(b'AT+QLOCKF?', b'+QLOCKF: 0'), (b'AT+COPS?', b'+COPS: 0,0,"Visited"'),
+                                 (b'AT+COPS=3,2', b''), (b'AT+COPS?', b'+COPS: 0,2,"27001"'),
+                                 (b'AT+COPS=3,0', b'')])
+        exchange(registration)
+        gateway = admin.get('/api/v1/' + path).json()['gateway_report']
+        if network == 'unknown':
+            self.assertNotIn('creg_stat', gateway)
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            return
+        self.assertEqual(gateway['operator_name'], 'Visited')
+        if network == 'roaming':
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            policy = write('POST', path, dict(target='pdp', action='defaults', enabled=True, roaming=True,
+                           binding_id=view['binding_id'], binding_generation=view['binding_generation']))
+            self.assertTrue(policy['pdp_defaults']['roaming'])
+        attached = [(b'AT+CGATT?', b'+CGATT: 1'), (b'AT+CGREG?', b'+CGREG: 0,' + stat)]
+        contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"')]
+        exchange([(b'AT+CGATT?', b'+CGATT: 0'), (b'AT+CGREG?', b'+CGREG: 0,0'), (b'AT+CGATT=1', b''),
+                  *attached, *contexts, (b'AT+CGACT?', b'+CGACT: 1,0'), *attached, (b'AT+CGACT=1,1', b''),
+                  *contexts, (b'AT+CGACT?', b'+CGACT: 1,1'), (b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.4"')])
+        status = admin.get('/api/v1/lines/' + line).json()
+        self.assertEqual(status['pdp_addresses'], ['10.0.0.4'])
+        worker.check_at = 0
+        self.assertEqual(worker.poll(), [])
+        if network == 'home':
+            # Verify the explicit APN workflow on the same GST port after
+            # context 1 has gone inactive. An edit must not activate it.
+            capabilities = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),("IP"),,,(0),(0)')]
+            inactive = [(b'AT+CGACT?', b'+CGACT: 1,0')]
+            exchange([*attached[::-1], *contexts, *inactive, *capabilities], dict(target='pdp', action='read'))
+            snapshot = admin.get('/api/v1/' + path).json()['operations'][0]
+            exchange([*capabilities, *contexts, *inactive, (b'AT+CGDCONT=1,"IP","internet"', b''),
+                      *attached[::-1], (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","internet"'), *inactive],
+                     dict(target='pdp', action='apply', cid=1, mode='configure', apn='internet',
+                          pdp_type='IP', snapshot=snapshot['id']))
+            edit = admin.get('/api/v1/' + path).json()['operations'][0]
+            self.assertEqual(edit['status'], 'succeeded')
+            self.assertEqual(edit['observation']['contexts'][0]['apn'], 'internet')
+        exchange([(b'AT+COPS=?', b'+COPS: (2,"One",,"27001"),(1,"Two",,"27077")')], dict(action='scan'))
+        exchange([(b'AT+COPS=4,2,"27077"', b''), (b'AT+COPS?', b'+COPS: 1,2,"27077"'),
+                  (b'AT+COPS=3,0', b''), (b'AT+CREG?', b'+CREG: 0,5')],
+                 dict(action='apply', mode='manual', value='27077'))
+        view = admin.get('/api/v1/' + path).json()
+        self.assertEqual(view['operations'][0]['status'], 'succeeded')
+        self.assertEqual(view['gateway_report']['serving_plmn'], '27077')
+
     def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False, automatic=False,
-                                explicit_profile=False, gst=False):
+                                explicit_profile=False, gst=False, radio=False):
         self.settings.softsim_wrapping_key = SecretStr('fa' * 32)
         mixed_classes = automatic or explicit_profile
         with self.client() as admin:
@@ -583,7 +674,19 @@ class RemoteSimRegistrationTests(PostgresCase):
                 return profile
 
             explicit_profile_id = None
-            if explicit_profile:
+            if radio:
+                write('POST', 'devices/' + self.gateway + '/registration', {
+                    'protocol': 'radmin', 'line': 0, 'wire_id': 'gst-radio', 'secret': 'fixture-admin'})
+                with Connection(self.settings) as db, db.write_transaction():
+                    hardware = dict(serial='GST4', firmware=firmware, reported_capacity=4, capacity_source='xml')
+                    device_identity.save(db, self.gateway, datetime.now(timezone.utc), hardware)
+                    models = dict(serial='GST4', firmware=firmware, capacity=4, lines={str(i): 'M26' for i in range(1, 5)})
+                    db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result,"
+                               "observed_at,boot_at,uptime_seconds,modems_at,modems_checked_at,modems) "
+                               "SELECT generation,?,?,now(),'ok',now(),now()-interval '10 minutes',600,now(),now(),?::jsonb "
+                               "FROM gateway_credentials WHERE protocol='radmin' AND device_id=?",
+                               (bytes(12), b'fixture', json.dumps(models), self.gateway))
+            elif explicit_profile:
                 explicit_profile_id = admit_profile()
             elif automatic:
                 # The M26 messaging profile does not admit SoftSIM routing; the enrolled profile still applies.
@@ -866,6 +969,9 @@ class RemoteSimRegistrationTests(PostgresCase):
                         self.assertEqual(admin.get(path).json()['remote_sim_path'], 'softsim_atr_sent')
                         await send(0, 14, bytes.fromhex('a0b000000a'))
                         await data(bytes.fromhex('b0981000000000000000109000'))
+                        if radio:
+                            self.exercise_softsim_radio(admin, write, line, imsi, radio)
+                            return
                         if gst:
                             # Simulate the same verified SoftSIM after consecutive tunnel drops.
                             for seq, serial, restart in ((15, '89010000000000000002', False),

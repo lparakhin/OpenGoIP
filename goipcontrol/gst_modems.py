@@ -16,7 +16,9 @@ DUE = (
     f"{GATEWAY} AND u.ciphertext IS NOT NULL AND u.result='ok' "
     "AND u.observed_at>clock_timestamp()-interval '5 minutes' "
     "AND (u.modems_checked_at IS NULL OR u.modems_checked_at<clock_timestamp()-interval '3 minutes' "
-    "OR u.modems_checked_at<u.boot_at) "
+    "OR u.modems_checked_at<u.boot_at "
+    "OR ((u.modems_at IS DISTINCT FROM u.modems_checked_at OR u.modems IS NULL) "
+    "AND u.modems_checked_at<clock_timestamp()-interval '45 seconds')) "
     f"AND EXISTS (SELECT 1 FROM device_identity_reports i WHERE {IDENTITY})"
 )
 # Correlated with the physical line l and the device d. Re-check the active
@@ -24,7 +26,8 @@ DUE = (
 SOURCE = (
     "FROM gateway_credentials a JOIN gateway_uptime u USING(generation) "
     f"JOIN device_identity_reports i ON i.device_id=a.device_id WHERE {IDENTITY} AND {GATEWAY} "
-    "AND a.protocol='radmin' AND u.nonce IS NOT NULL AND u.result='ok' "
+    "AND a.protocol='radmin' AND u.nonce IS NOT NULL "
+    "AND (u.result='ok' OR (u.result='unavailable' AND u.observed_at>clock_timestamp()-interval '5 minutes')) "
     "AND u.modems_at>=u.boot_at AND u.modems_at>clock_timestamp()-interval '10 minutes' "
     "AND u.modems->>'serial'=d.serial AND u.modems->>'firmware'=d.firmware "
     "AND u.modems->>'capacity'=d.capacity::text"
@@ -86,6 +89,10 @@ def measurement(check, status, payload):
 
 
 def finish(settings, check, status, models=None):
+    # Keep the original timestamp after a transport failure. DUE can
+    # retry on an idle RADMIN connection without extending the ten-minute limit.
+    if status == 'unavailable':
+        return
     with Connection(settings) as db:
         db.execute(
             "UPDATE gateway_uptime SET modems_at=modems_checked_at,modems=?::jsonb, result=COALESCE(?,result) "

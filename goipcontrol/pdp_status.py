@@ -1,6 +1,9 @@
 """Packet service evidence for the line list. Never initiate a modem operation here."""
 
 
+from . import sms_profiles
+
+
 def start(db, run, *, after_attach=False):
     # Do not keep a previous IP through an interrupted change or a failed read.
     line = run.admission.line_id
@@ -10,7 +13,7 @@ def start(db, run, *, after_attach=False):
     # subsequent positive CGATT? reply can open it again in that session.
     db.execute(
         'INSERT INTO line_pdp_status(line_id,binding_id,binding_generation,epoch,profile_id,session_id) '
-        'SELECT l.id,b.id,b.generation,?,d.profile_id,? FROM lines l JOIN devices d ON d.id=l.device_id '
+        f'SELECT l.id,b.id,b.generation,?,{sms_profiles.LINE_PROFILE},? FROM lines l JOIN devices d ON d.id=l.device_id '
         "JOIN bindings b ON b.line_id=l.id AND b.desired_state='bound' WHERE l.id=? "
         'ON CONFLICT(line_id) DO NOTHING',
         (run.epoch, run.session_id, line),
@@ -59,7 +62,7 @@ def for_lines(db, reports, allowed):
         'THEN p.attached ELSE g.packet_attached END AS attached '
         'FROM line_pdp_status p JOIN bindings b ON b.id=p.binding_id AND b.line_id=p.line_id '
         "AND b.generation=p.binding_generation AND b.desired_state='bound' "
-        'JOIN lines l ON l.id=p.line_id JOIN devices d ON d.id=l.device_id AND d.profile_id=p.profile_id '
+        f'JOIN lines l ON l.id=p.line_id JOIN devices d ON d.id=l.device_id AND {sms_profiles.LINE_PROFILE}=p.profile_id '
         'JOIN sms_lab_sessions s ON s.line_id=p.line_id AND s.epoch=p.epoch AND s.retired_at IS NULL '
         'AND s.network_valid_until>clock_timestamp() '
         'JOIN gateway_sim_observations g ON g.line_id=p.line_id '

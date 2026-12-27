@@ -4324,8 +4324,8 @@ const radioPanels=new WeakMap();
 function lineRadioPanel(id){
   return `<section class="line-radio card-diagnostics" data-line-radio="${esc(id)}">
     <h3>Radio selection</h3>
-    <p data-radio-paused hidden>Automatic reads are paused while the gateway has no GSM registration.
-      <button type="button" data-radio-read>Read radio settings</button></p>
+    <p data-radio-paused hidden>Automatic reads are paused while the gateway has no GSM registration.</p>
+    <button type="button" data-radio-read hidden>Read radio settings</button>
     <p class="muted" data-radio-availability role="status">Checking SMS Server…</p>
     <div class="line-radio-grid">${Object.entries(radioTargets).map(([target,label])=>`
       <fieldset data-radio-target="${target}" disabled>
@@ -4337,6 +4337,7 @@ function lineRadioPanel(id){
         <p class="muted" data-radio-registration hidden>Manual BCCH requires a current GSM registration report from the gateway.</p>
         <div class="line-radio-scan" data-radio-manual hidden>
           <div data-radio-scan-message role="status"></div>
+          ${target==='operator'?'<button type="button" data-radio-search>Search operators</button>':''}
           <ul class="line-radio-results" data-radio-choices aria-label="${target==='operator'?'Visible operators':'Visible BCCH channels'}" hidden></ul>
         </div>
       </fieldset>`).join('')}</div>
@@ -4577,7 +4578,8 @@ function showRadioScan(card,scan,pending,current){
   const operator=card.dataset.radioTarget==='operator';
   const label=operator?'operators':'BCCH channels';
   const scanning=pending||pendingRadioPhases.includes(scan?.status);
-  let message=`Turn Automatic on, then off to search for ${label}.`, choices=[];
+  let message=operator?'Search for networks without changing the current selection.':
+    `Turn Automatic on, then off to search for ${label}.`, choices=[];
   if(scanning){
     message=`Searching for ${label}…`;
   }else if(scan?.observation?.locked){
@@ -4586,7 +4588,7 @@ function showRadioScan(card,scan,pending,current){
     choices=operator?(scan.observation?.operators||[]).map(item=>({
       value:item.plmn,label:item.name===item.plmn?item.plmn:`${item.name} · ${item.plmn}`,
       marker:current?.value?(current.value===item.plmn?([1,5].includes(current.registration)?'Current':'Selected'):''):
-        (item.availability===2?'Current':''),
+        (item.availability===2?'Current at scan':''),
       forbidden:item.availability===3,
     })):(scan.observation?.channels||[]).map(value=>({
       value,label:String(value),marker:(scan.observation.serving_channel??current?.value)===value?'Current':'',
@@ -4637,7 +4639,9 @@ function showRadioState(section,state){
     [data?.modem && 'Modem '+data.modem,availability,
       job?.request.target==='bridge'&&'Waiting for the current AT session to finish…'].filter(Boolean).join(' · '));
   section.querySelector('[data-radio-paused]').hidden=!data?.available||data.gateway_report?.registration!=='not_registered';
-  section.querySelector('[data-radio-read]').disabled=Boolean(busy)||state.reads.size>0;
+  const refresh=section.querySelector('[data-radio-read]');
+  refresh.hidden=!data?.available;
+  refresh.disabled=Boolean(busy)||state.reads.size>0;
   for(const card of section.querySelectorAll('[data-radio-target]')){
     const target=card.dataset.radioTarget;
     const panel=state[target];
@@ -4658,7 +4662,7 @@ function showRadioState(section,state){
     const controllable=verified||recovery;
     const allowed=target==='operator'||Boolean(data?.bcch_manual_available);
     const manual=locked||['manual','fallback','deregistered'].includes(current?.mode)||(allowed&&panel.manual);
-    const latest=observed?.source==='registration'&&!pending?null:operations[0];
+    const latest=observed?.source==='registration'&&!pending&&operations[0]?.request.action!=='scan'?null:operations[0];
     const mode=({auto:'Automatic',manual:'Manual',deregistered:'Deregistered',fallback:'Manual with automatic fallback',
       unknown:'Unknown mode'})[current?.mode];
     const code=target==='operator'?networkCode(current?.value):'';
@@ -4715,7 +4719,7 @@ function showRadioState(section,state){
   else showPacketData(section,state,busy);
 }
 
-// The gateway has one AT session per line. Consume each read once and wait for the job
+// The gateway has one AT session. Consume each read once and wait for the job
 // to finish before starting the next one. Polling the history must never replay a change.
 function nextRadioRead(state){
   if(!state.explicitRead){
@@ -4820,9 +4824,9 @@ async function submitLineRadio(card,request){
   else delete panel.unconfirmed;
   if(request.mode==='auto'&&panel.manual){
     // Leaving an uncommitted search must not force a new network registration.
-    const setting=state.data.operations.find(item=>item.request.target===target&&item.request.action!=='scan');
+    const setting=state.data.observed.find(item=>item.target===target);
     const scan=state.data.operations.find(item=>item.id===panel.scanId);
-    if(!panel.error&&setting?.status==='succeeded'&&setting.observation?.mode==='auto'&&!scan?.observation?.locked){
+    if(!panel.error&&setting?.observation?.mode==='auto'&&!scan?.observation?.locked){
       delete panel.manual;
       showRadioState(section,state);
       return;
@@ -4866,7 +4870,9 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button');
   const card=button?.closest('[data-radio-target]');
   if(!card)return;
-  if(button.hasAttribute('data-radio-choice')){
+  if(button.hasAttribute('data-radio-search')){
+    void submitLineRadio(card,{action:'scan'});
+  }else if(button.hasAttribute('data-radio-choice')){
     const value=button.dataset.radioChoice;
     void submitLineRadio(card,{action:'apply',mode:'manual',value:card.dataset.radioTarget==='operator'?value:Number(value)});
   }

@@ -250,8 +250,10 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
                     'valid_until': report['registration_valid_until'],
                     'operator_plmn': (report['radio_result'] or {}).get('value')}
         operator = report['serving_operator']
-        if not operator and creg and creg['fresh']:
-            operator = report['radio_result'].get('operator_name') or report['radio_result'].get('value')
+        if creg and creg['fresh'] and (not operator or operator == creg['operator_plmn']):
+            # A LOGIN can contain the numeric value while COPS format 2 is
+            # active. Keep the name from this same confirmed network only.
+            operator = report['radio_result'].get('operator_name') or creg['operator_plmn']
         report_matches_assignment = active and report['after_assignment'] and current_card and (
             report['matches'] and not report['mismatch']
         )

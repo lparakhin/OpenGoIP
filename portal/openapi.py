@@ -448,7 +448,7 @@ operation('get', radio_path, 'Inspect line registration and radio controls',
 operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 preferences', 'RadioRequest',
           description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26, '
                       'or a recent GST modem report for the requested port on GoIP-4, 8, 16 or 32. '
-                      'GST supports operator and BCCH operations only. '
+                      'GST supports operator and BCCH controls. A confirmed M26 port also supports GPRS and PDP. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
                       'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26 and M35. '
                       'PDP changes require a current snapshot. Configure only inactive or unused contexts. '
