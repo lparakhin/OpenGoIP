@@ -93,7 +93,18 @@ Use **Platform → Firmware** with an HTTPS administrator session on the native 
 The portal stores each file in PostgreSQL. The gateway downloads it from the device HTTP listener.
 OpenGoIP does not send an update command or change the device configuration.
 
-1. Extract the vendor ZIP on a trusted computer. Check the source, hardware revision, DSP and recovery procedure.
+On each native installation or upgrade, the installer adds missing packages from [FW](../FW/README.md).
+It checks the SHA-256 lists, DBL headers and DSP suffixes before it stops the services.
+After database migration, it imports the verified files in one transaction.
+The installer reports the number of new files. An unchanged installation reports zero.
+For an included release, check the board and recovery procedure in step 1. Then go to step 3.
+
+The installer preserves other releases and existing files. If a file name has different content,
+the installer reports the conflict and skips that entire release. Check the SHA-256 values before you proceed.
+Unchanged releases keep their links. A new DSP variant revokes the links for its release.
+If you delete an included release, the next native upgrade imports it again without links.
+
+1. For a manual upload, extract the vendor ZIP on a trusted computer. Check the source, hardware revision, DSP and recovery procedure.
    Back up the device configuration before you start an update. Use stable power and a reliable connection.
 2. Select **Choose Files** and select the package files. Use the same base name for all variants of a release.
    Select **Upload packages**. The limit is 8 MiB per file. Each file has a separate transaction.
@@ -129,7 +140,7 @@ Allow disk space for the files in the database, transaction log and backups.
 
 ### Verify the gateway after an OGIP001 update
 
-The [GST1610 laboratory packages](../FW/README.md) require a separate administrator upload.
+The native installer imports the [GST1610 laboratory packages](../FW/README.md) into the firmware library.
 An OpenGoIP upgrade does not start a firmware update.
 
 1. On the gateway **Status** page, check the serial number, model and firmware.

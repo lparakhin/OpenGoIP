@@ -99,6 +99,14 @@ def revision(files):
     return sha256(json.dumps(values).encode()).hexdigest()
 
 
+def add_variant(db, name, suffix, models, digest, data):
+    """Call under the firmware lock. Old links must not grant access to new files."""
+    db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL WHERE name=? AND ticket IS NOT NULL',
+               (name,))
+    db.execute('INSERT INTO gateway_firmware(name,suffix,models,digest,package) VALUES(?,?,?,?,?)',
+               (name, suffix, models, digest, data))
+
+
 def write(db, user, path, body, idem, filename=''):
     if not idem or len(idem) > 200:
         raise APIError(400, 'Provide an Idempotency-Key.')
@@ -136,9 +144,7 @@ def write(db, user, path, body, idem, filename=''):
             if existing and existing['sha256'] != digest:
                 raise APIError(409, 'This file name already has different content. Use a new release name.')
             if not existing:
-                db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL WHERE name=?', (name,))
-                db.execute('INSERT INTO gateway_firmware(name,suffix,models,digest,package) VALUES(?,?,?,?,?)',
-                           (name, suffix, models, digest, bytes(body)))
+                add_variant(db, name, suffix, models, digest, bytes(body))
         else:
             if not files or body['revision'] != revision(files):
                 raise APIError(409, 'The release changed. Refresh the firmware list.')

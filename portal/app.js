@@ -310,7 +310,7 @@ async function firmwarePage(spec,ticket){
         <label>Package files<input type="file" required multiple accept=".pkg,.fv,.cm" id="fw-input"></label>
         <button class="primary" type="submit">Upload packages</button>
       </form>
-      <p class="muted">Select the extracted files for one release. Keep the same base name for .pkg, .pkg.cm and .pkg.fv. GHSFVT uses .pkg.</p>
+      <p class="muted">The VPS installer adds bundled releases automatically. To add another release, select its extracted files. Keep the same base name for .pkg, .pkg.cm and .pkg.fv. GHSFVT uses .pkg.</p>
       <p id="fw-message" role="status"></p>
     </section>
     <div id="fw-list"></div>`;
@@ -395,7 +395,7 @@ async function firmwarePage(spec,ticket){
       catch{input.select();message.textContent='Copy the selected URL.';}
       return;
     }
-    if(action==='delete'&&!window.confirm(`Delete all files for ${group.name} and revoke its links?`))return;
+    if(action==='delete'&&!window.confirm(`Delete all files for ${group.name} and revoke its links? The next VPS update restores bundled releases without links.`))return;
     if(action==='publish'&&!window.confirm('Allow HTTP downloads for 30 minutes? Anyone on an admitted network with the link can download the package. Use a trusted network.'))return;
     void change(async()=>{
       await api(root,{method:'POST',body:JSON.stringify({name:group.name,revision:group.revision,action})});

@@ -1,6 +1,8 @@
 # GST1610 gateway firmware
 
-These are modified laboratory builds. The files are public. The OpenGoIP installer does not import, publish or install them on a gateway.
+These are modified laboratory builds. The files are public. The native VPS installer adds both releases to **Platform → Firmware**.
+It does not create device download links or install firmware on a gateway.
+Read the [security advisory and resource review](SECURITY_AND_RESOURCES.md) before a hardware test.
 
 | Directory | Firmware shown by the gateway | Purpose |
 |---|---|---|
@@ -26,7 +28,7 @@ The standard and CM headers list the same models. Keep each file name and suffix
 
 1. In the repository root, run `(cd FW/OGIP001 && sha256sum -c SHA256SUMS)`. Check all three results.
 2. Follow [Serve gateway firmware](../docs/NATIVE_DEPLOYMENT_EN.md#serve-gateway-firmware).
-   Select all three package files from the same directory. Check each SHA-256 value in the portal.
+   Open the imported release and compare each SHA-256 value in the portal. Select **Create links**.
 3. Use the generated URL ending in `g.pkg` for **Upgrade Site**. The update script selects the suffix.
    Do not use a GitHub page or ZIP file as the update URL.
 4. After the gateway starts, [verify the hardware profile](../docs/NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip001-update).

@@ -2,6 +2,30 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Native firmware import
+
+INV-03, SEC-03, UI-02 and LANG-01. The [installer](../../deploy/install-native.sh) stages regular files from
+`FW/*/SHA256SUMS` before it stops the services. The [importer](../../goipcontrol/firmware_bundle.py)
+rechecks the files under the service account and uses the portal firmware lock and insert function.
+Schema 111 already stores the files. An import does not require an existing administrator account.
+Each new file has a `firmware.import` audit entry. Existing releases with a conflicting digest stay unchanged.
+A release with a new variant needs new download links.
+
+The installer Python steps used a fresh PostgreSQL schema. The first run imported six packages and the second imported zero.
+The [PostgreSQL tests](../../tests_postgres/test_firmware_bundle.py) cover active links, conflicts, deletion, file checks and rollback.
+`python3 -m unittest test_firmware_bundle test_firmware` passed nine tests.
+`bash -n deploy/install-native.sh` and `python3 tools/build_openapi.py --check` passed.
+The test did not run a live systemd upgrade.
+
+The [advisory review](../../FW/SECURITY_AND_RESOURCES.md) compares all six images with supplier packages and public CVE records.
+An isolated ARM guest ran the GST memory and CPU tools. The [offline parser](../../tools/goip_resources.py)
+read the numeric headers and excluded the first CPU screen and all process rows.
+The restricted console and physical board load still require hardware checks.
+
+`python3 tools/check_dev.py` passed 455 application and 60 protocol tests.
+An isolated `npm ci --offline --ignore-scripts` check installed the locked dependencies.
+`npm run test:ui` passed the DOM checks for 20 sections and 14 dialogs.
+
 ## GST1610 OGIP001
 
 INV-03 and LANG-01. [Package selection](../../FW/README.md) and [ARM guest results](../../FW/OGIP001/TESTS.md)

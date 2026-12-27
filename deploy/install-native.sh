@@ -225,12 +225,15 @@ release=$(mktemp -d "$prefix/releases/release.XXXXXXXX")
         --reinstall-package opengoip-control
 )
 chmod 0755 "$release"
-expected_schema=$("$release/bin/python" -I - "$source_dir" <<'PY'
+firmware_stage=$(mktemp -d "$prefix/firmware.XXXXXXXX")
+trap 'rm -rf "$scratch" "$firmware_stage"' EXIT
+expected_schema=$("$release/bin/python" -I - "$source_dir" "$firmware_stage" <<'PY'
 import sys
 from pathlib import Path
 
 import portal
 from goipcontrol.database import CURRENT_VERSION, MIGRATIONS
+from goipcontrol.firmware_bundle import read_packages
 
 checkout = Path(sys.argv[1])
 source = {path.name for path in (checkout / 'goipcontrol' / 'migrations').glob('*.sql')}
@@ -240,9 +243,16 @@ installed_portal = Path(portal.__file__).resolve().parent
 for asset in ('index.html', 'app.js', 'style.css', 'summary.js', 'summary.css'):
     if (installed_portal / asset).read_bytes() != (checkout / 'portal' / asset).read_bytes():
         sys.exit(f'The installed portal asset {asset} differs from the checkout.')
+# Check all packages before the running services stop. Copy only verified bytes.
+try:
+    read_packages(checkout / 'FW', stage=Path(sys.argv[2]))
+except (OSError, ValueError) as error:
+    sys.exit(f'Firmware validation failed. {error}')
 print(CURRENT_VERSION)
 PY
 )
+chgrp -R opengoip "$firmware_stage"
+chmod -R g+rX "$firmware_stage"
 
 if pptp_unchanged ''; then keep_pptp=true; fi
 install -m 0755 "$native/opengoip-ports" /usr/local/libexec/opengoip-ports
@@ -393,6 +403,24 @@ if [[ $backup ]]; then
     rmdir "$state/incoming"
 fi
 systemctl restart opengoip-migrate.service
+(
+    set -a
+    source "$env_file"
+    set +a
+    runuser -u opengoip -- "$release/bin/python" -I - "$firmware_stage" <<'PY'
+from pathlib import Path
+import sys
+from goipcontrol.database import Connection
+from goipcontrol.firmware_bundle import import_packages
+from goipcontrol.settings import Settings
+
+with Connection(Settings()) as db:
+    added, conflicts = import_packages(db, Path(sys.argv[1]))
+print(f'Firmware packages added to the library: {added}')
+for name in conflicts:
+    print(f'Warning: {name} has different content in the library. Kept the entire existing release.', file=sys.stderr)
+PY
+)
 
 if ! grep -q '^GOIP_INTEGRATION_WRAPPING_KEY=' "$env_file"; then
     has_integration_secrets=$(runuser -u postgres -- psql -X -d opengoip -v ON_ERROR_STOP=1 -Atc 'SELECT EXISTS (SELECT 1 FROM integration_channels WHERE telegram_token IS NOT NULL)

@@ -35,7 +35,7 @@ def package(suffix=''):
     return bytes(data)
 
 
-class FirmwareTests(PostgresCase):
+class FirmwareCase(PostgresCase):
     def setUp(self):
         super().setUp()
         self.settings.gateway_wrapping_key = SecretStr('a1' * 32)
@@ -66,6 +66,8 @@ class FirmwareTests(PostgresCase):
         with TestClient(self.listener, client=(peer, 5030)) as client:
             return client.get(url, headers={'X-Forwarded-For': PEER}, follow_redirects=False)
 
+
+class FirmwareTests(FirmwareCase):
     def test_variant_selection_public_and_pptp_no_fallback(self):
         self.assertEqual(self.releases(), [])
         self.assertEqual(self.upload('.fv').status_code, 200)

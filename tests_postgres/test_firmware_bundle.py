@@ -1,0 +1,99 @@
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from goipcontrol import firmware_bundle
+from goipcontrol.database import Connection
+import test_firmware
+
+
+class BundledFirmwareTests(test_firmware.FirmwareCase):
+    def bundle(self, name=test_firmware.NAME, suffixes=('', '.cm', '.fv')):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        folder = root / 'build'
+        folder.mkdir()
+        entries = []
+        for suffix in suffixes:
+            data = test_firmware.package(suffix)
+            (folder / (name + suffix)).write_bytes(data)
+            entries.append(f'{sha256(data).hexdigest()}  {name}{suffix}\n')
+        (folder / 'SHA256SUMS').write_text(''.join(entries))
+        return root
+
+    def test_native_install_and_repeat_with_live_links(self):
+        checkout = Path(__file__).resolve().parents[1]
+        stage = Path(self.enterContext(TemporaryDirectory()))
+        firmware_bundle.read_packages(checkout / 'FW', stage=stage)
+        with Connection(self.settings) as db:
+            self.assertEqual(firmware_bundle.import_packages(db, stage), (6, []))
+            self.assertEqual(len(self.releases()), 2)
+            for group in self.releases():
+                self.assertIsNone(group['direct_url'])
+                self.assertIsNone(group['pptp_url'])
+                self.assertEqual({f['suffix'] for f in group['files']}, {'', '.cm', '.fv'})
+            self.assertEqual(self.change('publish').status_code, 200)
+            active, other = self.releases()
+            self.assertEqual(firmware_bundle.import_packages(db, stage), (0, []))
+            self.assertEqual(self.releases(), [active, other])
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM audit WHERE action='firmware.import'").fetchone()['n'], 6)
+            for entry in active['files']:
+                download = self.fetch(active['direct_url'] + entry['suffix'])
+                self.assertEqual(sha256(download.content).hexdigest(), entry['sha256'])
+
+    def test_manual_versions_and_conflicting_releases_remain_intact(self):
+        name = test_firmware.NAME
+        self.assertEqual(self.upload(filename='GST1610-manual.pkg').status_code, 200)
+        self.assertEqual(self.upload(data=test_firmware.package('.cm')).status_code, 200)
+        self.assertEqual(self.change('publish', next(g for g in self.releases() if g['name'] == name)).status_code, 200)
+        before = self.releases()
+        with Connection(self.settings) as db:
+            self.assertEqual(firmware_bundle.import_packages(db, self.bundle()), (0, [name]))
+        self.assertEqual(self.releases(), before)
+
+    def test_new_variant_revokes_old_links_and_deleted_bundle_returns_next_install(self):
+        self.assertEqual(self.upload().status_code, 200)
+        self.assertEqual(self.change('publish').status_code, 200)
+        before, = self.releases()
+        with Connection(self.settings) as db:
+            root = self.bundle()
+            self.assertEqual(firmware_bundle.import_packages(db, root), (2, []))
+            self.assertEqual(self.fetch(before['direct_url']).status_code, 404)
+            group, = self.releases()
+            self.assertIsNone(group['direct_url'])
+            self.assertEqual(group['files'][0], before['files'][0])
+            self.assertEqual(self.change('delete').status_code, 200)
+            self.assertEqual(self.releases(), [])
+            self.assertEqual(firmware_bundle.import_packages(db, root), (3, []))
+            self.assertIsNone(self.releases()[0]['direct_url'])
+
+    def test_bad_bundle_never_partially_loads(self):
+        root = self.bundle()
+        folder = root / 'build'
+        sums = folder / 'SHA256SUMS'
+        original = sums.read_text()
+        with Connection(self.settings) as db:
+            for invalid in [original[:-5] + 'missing.pkg', original + original,
+                            original.replace('  GST', '  ../GST'), '0' * 64 + original[64:]]:
+                sums.write_text(invalid)
+                with self.assertRaises(ValueError):
+                    firmware_bundle.import_packages(db, root)
+            sums.unlink()
+            with self.assertRaisesRegex(ValueError, 'Missing checksum list'):
+                firmware_bundle.import_packages(db, root)
+            file = folder / (test_firmware.NAME + '.fv')
+            data = b'invalid'
+            sums.write_text(original.replace(sha256(file.read_bytes()).hexdigest(), sha256(data).hexdigest()))
+            file.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, 'checksum is invalid'):
+                firmware_bundle.import_packages(db, root)
+            sums.write_text(original)
+            file.unlink()
+            file.symlink_to(folder / test_firmware.NAME)
+            with self.assertRaises(ValueError):
+                firmware_bundle.import_packages(db, root)
+            self.assertEqual(self.releases(), [])
+            with patch.object(firmware_bundle, 'audit', side_effect=RuntimeError('test rollback')):
+                with self.assertRaises(RuntimeError):
+                    firmware_bundle.import_packages(db, self.bundle())
+            self.assertEqual(self.releases(), [])

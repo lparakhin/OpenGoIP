@@ -95,8 +95,13 @@
     },
     {
       "path": "FW/README.md",
-      "bytes": 2660,
-      "sha256": "d8748560e72b1b98c27b3f29ec7d17b888cf2283ef48c1153c72a73fc1feaecb"
+      "bytes": 2832,
+      "sha256": "f64fa58459c82f0248d3a8affa98908f2ed4ade80bf1e1772b7ae09d1a09106e"
+    },
+    {
+      "path": "FW/SECURITY_AND_RESOURCES.md",
+      "bytes": 5153,
+      "sha256": "e5343cf1aa52226afd04b7ce08baf18870129be3fa9e427d24ac2f49739fc5fa"
     },
     {
       "path": "README.md",
@@ -175,8 +180,8 @@
     },
     {
       "path": "deploy/install-native.sh",
-      "bytes": 24274,
-      "sha256": "fb393b13c8f9bce867dbfe24e42aefa60f10b050586123d5ee888789f99ec569"
+      "bytes": 25363,
+      "sha256": "f33dfb5732113fc0fe3c850a9cbcb8fe862c7bb81cf5bfe6cb6c40b2013eb1aa"
     },
     {
       "path": "deploy/native/opengoip-admin",
@@ -370,8 +375,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 130739,
-      "sha256": "557a45934358e2b4314ccae26743d608b828a1e1beb4db49182de524e9939c36"
+      "bytes": 131217,
+      "sha256": "5e6b5c71f7360a9226e50d2daedbb8b01bf3628282bd3e3acfaf22304a99abc2"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -475,8 +480,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 118122,
-      "sha256": "59ab79334fb886c16fca1ad6d6b30a0c5c26edd35b54d2622a56207861fe31de"
+      "bytes": 118998,
+      "sha256": "7369b5bb0d658467bebdb173adda4d1d7caae0cb57fd6cc04c4f74ba3e1d4bb2"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -815,8 +820,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 606165,
-      "sha256": "e501eb8c297fcccbacb7c225a214863806230a7275a83a55a001e742c6275207"
+      "bytes": 607873,
+      "sha256": "c462a2c049b584d6e438ef2b291606c7e5d96e3ecf1285a18f651b21735b3a78"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -960,8 +965,13 @@
     },
     {
       "path": "goipcontrol/firmware.py",
-      "bytes": 8883,
-      "sha256": "dd8fefa67bccd2e0ab0c70084304c324757624dcb78c1ea0312baa6cc01d0716"
+      "bytes": 9098,
+      "sha256": "68582bd6d48a42d5fd70011a1d4576183bbbfa6dcab9aa1a9eb13333c4e6e5e0"
+    },
+    {
+      "path": "goipcontrol/firmware_bundle.py",
+      "bytes": 3730,
+      "sha256": "9fdf4ad3bd5338b79e4a6f53212e5b32ee8e6b19d4301fa90d32d9c0fb908204"
     },
     {
       "path": "goipcontrol/free_calls.py",
@@ -2195,8 +2205,8 @@
     },
     {
       "path": "portal/app.js",
-      "bytes": 405811,
-      "sha256": "f5ce0f78907b7dbafd931debb7d93354531ab36ef22390ef90168bd7aa6d1e34"
+      "bytes": 405935,
+      "sha256": "86cfa770aef9ba5b926ec9d4096e2b5f8e4117b0016a78ea05b034327c67d113"
     },
     {
       "path": "portal/auth.py",
@@ -131889,6 +131899,11 @@
       "sha256": "71ec299c12fce6d04d9428c1c0292aa210253fb258527c218947600fca760549"
     },
     {
+      "path": "tests/test_goip_resources.py",
+      "bytes": 1033,
+      "sha256": "cb025a71b2aef07bdb3373c541dbdaf0966013d27f29806c79f8c9630743794c"
+    },
+    {
       "path": "tests/test_ims.py",
       "bytes": 76660,
       "sha256": "5cb39b5365b82e821385352f027d1ca62a31300f5a8e92ec4da8782d003def4e"
@@ -132045,8 +132060,13 @@
     },
     {
       "path": "tests_postgres/test_firmware.py",
-      "bytes": 10043,
-      "sha256": "c884b63599963fa778d25ef7723b43064d7d6c34ab133904cbad453da02d9df5"
+      "bytes": 10078,
+      "sha256": "7c57bcfa38c9b482df1f79afdc569458c1bd761748d9c74acb6e33280a284461"
+    },
+    {
+      "path": "tests_postgres/test_firmware_bundle.py",
+      "bytes": 5243,
+      "sha256": "dea6af830151ab3f7e197a4326263447750119eeb42e5041d3cdf4501d8bad41"
     },
     {
       "path": "tests_postgres/test_foundation.py",
@@ -132252,6 +132272,11 @@
       "path": "tools/fetch_research_assets.py",
       "bytes": 2704,
       "sha256": "619a8f8f3c7c553d059ece783a873b78d75292e9843567585ccfafddf591005b"
+    },
+    {
+      "path": "tools/goip_resources.py",
+      "bytes": 1549,
+      "sha256": "26c1809b32960482cf93eb8f8f149ff791086bccefb67977b8dfd268fb05bd37"
     },
     {
       "path": "tools/postgres_tests.py",

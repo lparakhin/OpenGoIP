@@ -1,5 +1,12 @@
 # Development progress
 
+## Native firmware import and GST resource checks
+
+INV-03, SEC-03, UI-02 and LANG-01. The [native installer](../deploy/install-native.sh) checks bundled files before downtime.
+It imports missing firmware after migration. The [stage report](stage_reports/15_RESULT_EN.md#native-firmware-import)
+records the repeat installation, link behavior and tests. The [GST review](../FW/SECURITY_AND_RESOURCES.md)
+lists public advisories and the procedure for short CPU and memory checks.
+
 ## GST1610 OGIP001
 
 INV-03 and LANG-01. The [firmware directory](../FW/README.md) contains the OGIP001 and earlier 70-15 laboratory packages.
