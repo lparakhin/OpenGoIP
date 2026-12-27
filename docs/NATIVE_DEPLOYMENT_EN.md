@@ -120,12 +120,29 @@ OpenGoIP does not send an update command or change the device configuration.
 | GST CM5001 | `g.pkg.cm` |
 | GST FVDSP | `g.pkg.fv` |
 
-The GST 70-15 and 70-19-clcclog scripts append the DSP suffix to the base URL.
+The GST 70-15, 70-19-clcclog and 70-19-OGIP001 scripts append the DSP suffix to the base URL.
 Do not add it yourself. A missing variant returns HTTP 404. The listener never substitutes another image.
 Adding a new variant revokes the links for that release. A repeated upload with the same digest keeps the links.
 To replace a file with different content, use a new release name or delete the release first.
 **Delete release** removes all its variants. A database restore keeps the files and revokes the links.
 Allow disk space for the files in the database, transaction log and backups.
+
+### Verify the gateway after an OGIP001 update
+
+The [GST1610 laboratory packages](../FW/README.md) require a separate administrator upload.
+An OpenGoIP upgrade does not start a firmware update.
+
+1. On the gateway **Status** page, check the serial number, model and firmware.
+   For OGIP001 the full version is `GST1610-1.01-70-19-OGIP001`.
+2. In **GoIP gateways**, select **Read device details** for that gateway and sign in.
+   If a serial number or model differs, stop and check the equipment.
+3. If the inventory still shows the previous firmware, open **Hardware profile**.
+   Enter the exact new firmware. Keep **Automatic** for a gateway that used the automatic profile.
+   Do not reuse a tested profile for another version. Select **Save profile**.
+4. Read the device details again. Check the physical line count and modem types.
+   Check the Remote SIM path and cellular registration separately.
+5. If SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
+   Save any system log that you need before you delete the old log and start a new collection.
 
 ## Add the optional PPTP device VPN
 
@@ -354,7 +371,7 @@ Check the exact firmware and the physical line count before you start. The follo
 | Firmware | Lines or slots | SIMTEST | GSM console |
 | --- | --- | --- | --- |
 | GHSFVT-1.1-68-2, -9, -10, -11 | 1 | Yes | Yes |
-| GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog | 1, 4, 8, 16, 32 | Yes | Yes |
+| GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001 | 1, 4, 8, 16, 32 | Yes | Yes |
 | GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
 | SMBT32-1.01-4-10 | 1 to 32 slots | Yes | No |
 
@@ -616,7 +633,7 @@ For balance queries, configure a versioned operator profile with the verified on
 3. Select **Restart** to confirm. OpenGoIP keeps the SIM assignments. Select **Restarting…** to reopen a pending request, or follow `device.restart` in **Jobs**.
 4. After reconnection, check **GoIP lines**, **SIM Bank slots** and **SIM bindings**. Reconnection alone does not confirm cellular registration or the state of each SIM.
 
-OpenGoIP sends one C60 on one active Remote SIM connection for the entire gateway. GST1610-1.01-70-15, -19 and -19-clcclog require Remote SIM. GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18 can also use a unique SMS Server endpoint when Remote SIM is unavailable. Check the reported firmware first. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
+OpenGoIP sends one C60 on one active Remote SIM connection for the entire gateway. GST1610-1.01-70-15, -19, -19-clcclog and -19-OGIP001 require Remote SIM. GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18 can also use a unique SMS Server endpoint when Remote SIM is unavailable. Check the reported firmware first. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
 
 OpenGoIP sends one command. With Remote SIM TCP, it waits up to three minutes for the previous connections to close and the selected endpoint to reconnect. With UDP, it requires a new authenticated report after at least 60 seconds of silence. SMS Server also requires the command acknowledgment. A quick return over UDP can leave the result **Unknown**. Check the device before another attempt. The server does not repeat the command. **Create pending restart jobs** only creates legacy jobs and does not send a restart.
 
@@ -630,7 +647,7 @@ For a smaller interruption, [restart one modem](#restart-one-goip-modem) or [res
    * To restart the modem and request SIM initialization, select **Restart modem and reinitialize SIM (C40)**, then **Restart and reinitialize SIM**. This option requires an active assigned Remote SIM route on supported firmware. The line can be unregistered. The job waits up to 90 seconds for a new A50 from the same route. A50 confirms only that the modem requested a reset. Check the card response and GSM registration separately.
 3. Keep the dialog open to see the result, or select **Restarting…** to reopen it. You can also check `line.restart` in **Jobs**. After startup, check **Cellular registration** separately.
 
-The gateway must have an active Remote SIM connection or a unique SMS Server endpoint for this line. Wait for a new registration report after an upgrade. Cellular registration is optional. The built-in restart profile covers GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18. On GST1610-1.01-70-15, -19 and -19-clcclog, use an active Remote SIM connection to the selected line. These additional builds require Remote SIM for C40, C61 and C60. C40 always requires Remote SIM. For other firmware, select a matching hardware profile with **Restart one modem** after an equipment test.
+The gateway must have an active Remote SIM connection or a unique SMS Server endpoint for this line. Wait for a new registration report after an upgrade. Cellular registration is optional. The built-in restart profile covers GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18. On GST1610-1.01-70-15, -19, -19-clcclog and -19-OGIP001, use an active Remote SIM connection to the selected line. These additional builds require Remote SIM for C40, C61 and C60. C40 always requires Remote SIM. For other firmware, select a matching hardware profile with **Restart one modem** after an equipment test.
 
 OpenGoIP sends the request once. If the job shows **Unknown**, the server did not receive sufficient evidence of startup or reconnection. Check the line before you request another restart. An SMS Server acknowledgment alone confirms only that the gateway accepted the command.
 

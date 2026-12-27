@@ -2099,13 +2099,16 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_gst_watchdog_handles_logout_and_data_without_reset(self):
         self.stalled_bank_pair(4, reconnect=False)
 
-    def stalled_bank_pair(self, ports, *, reconnect=True):
+    def test_ogip001_stalled_bank_pair_recovers_after_reconnect(self):
+        self.stalled_bank_pair(4, firmware='GST1610-1.01-70-19-OGIP001')
+
+    def stalled_bank_pair(self, ports, *, reconnect=True, firmware='GST1610-1.01-70-15'):
         with self.client() as client:
             headers = self.login(client)
             ordinal = ports if ports > 4 else (2 if reconnect else 3)
             with Connection(self.settings) as db, db.write_transaction():
-                device = db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15' WHERE id=? RETURNING *",
-                                    (self.gateway,)).fetchone()
+                device = db.execute("UPDATE devices SET firmware=? WHERE id=? RETURNING *",
+                                    (firmware, self.gateway)).fetchone()
                 device_identity.save_ports(db, device, datetime.now(timezone.utc), ports, 'fixture', WRAPPING_KEY)
                 db.execute("UPDATE gateway_credentials SET line=? WHERE device_id=? AND protocol='sms'",
                            (ordinal, self.gateway))

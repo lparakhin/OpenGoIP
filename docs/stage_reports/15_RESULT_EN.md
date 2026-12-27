@@ -2,6 +2,29 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GST1610 OGIP001
+
+INV-03 and LANG-01. [Package selection](../../FW/README.md) and [ARM guest results](../../FW/OGIP001/TESTS.md)
+cover the standard, CM5001 and FVDSP packages. The new APP version distinguishes this build from 70-19-clcclog.
+The [identity checks](../../goipcontrol/device_identity.py) and [restart policy](../../goipcontrol/jobs.py) use the same
+list of exact 70-19 versions. Remote SIM is necessary for the built-in OGIP001 restart profile.
+A conflicting hardware report still blocks monitoring. An administrator can [verify the new profile](../NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip001-update).
+
+The following PostgreSQL tests passed with the test directories on the Python module path.
+
+| Command | Tests | Scope |
+|---|---:|---|
+| `python3 -m unittest test_firmware` | 5 | Direct and PPTP file selection, upload, download hashes, permissions and expiry |
+| `python3 -m unittest test_remote_sim_registration -k gst -k ogip001` | 9 | Gateway reconnect and simulated Remote SIM recovery |
+| `python3 -m unittest test_gateway_uptime test_system_logs` | 37 | Modem discovery, monitoring, exact identity and administrator profile selection |
+| `python3 -m unittest test_line_restart test_simtest -k gst` | 3 | GST restart policy and SIMTEST |
+
+`python3 tools/check_dev.py` passed 453 application and 60 protocol tests.
+An offline `npm ci` check used the lock file without optional packages or install scripts.
+`npm run test:ui` passed the DOM checks for 20 sections and 14 dialogs.
+`python3 tools/build_openapi.py --check` verified the API contract.
+These checks do not establish physical flash compatibility or network registration.
+
 ## Gateway firmware library
 
 INV-03, UI-01, UI-02 and LANG-01. Migration 111 adds private release storage. The existing

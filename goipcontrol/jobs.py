@@ -8,7 +8,7 @@ from portal.permissions import JOB_TARGETS
 from portal.resources import APIError, audit, row
 
 from .database import Connection, require_current_schema
-from .device_identity import GATEWAY_PORTS
+from .device_identity import GATEWAY_PORTS, GST_70_19
 from .settings import Settings
 from .external_auth import dispatch_allowed
 from . import gst_modems, sms_profiles
@@ -38,7 +38,7 @@ DEVICE_RESTART_PROFILES = {'gateway': 'native-gateway-restart', 'simbank': 'nati
 RESTART_FIRMWARE = {'GHSFVT-1.1-68-2', 'GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-10',
                     'GHSFVT-1.1-68-11', 'GS-4.01-102', 'GST1610-1.01-70-18'}
 # These builds share the GST 70-18 Remote SIM dispatcher. Keep SMS admission separate.
-GST_REMOTE_RESTART = {'GST1610-1.01-70-15', 'GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog'}
+GST_REMOTE_RESTART = {'GST1610-1.01-70-15', *GST_70_19}
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
 ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
 SOFTSIM_T0 = 'softsim.t0'

@@ -6,7 +6,7 @@ from uuid import uuid4
 from pydantic import SecretStr
 
 from goipcore.remote import RC4
-from goipcontrol import system_logs
+from goipcontrol import device_identity, jobs, system_logs
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
 from goipcontrol.gateway_listener import RadminConnections
@@ -490,6 +490,30 @@ class SystemLogTests(PostgresCase):
         self.assertIn('GSM1 reboot!', text)
         self.assertIn('GSM32 registered', text)
         self.assertNotIn('private-payload', text)
+
+    def test_ogip001_requires_matching_hardware_profile_after_upgrade(self):
+        self.enroll(capacity=4, firmware='GST1610-1.01-70-19-clcclog')
+        firmware = 'GST1610-1.01-70-19-OGIP001'
+        payload = f'<status><sn>GOIP-LOCAL</sn><version>{firmware}\n</version><model>GoIPx4</model></status>'
+        fields = device_identity.parse('gateway', payload.encode())
+        self.assertEqual(fields['firmware'], firmware)
+        with Connection(self.settings) as db:
+            now = db.execute('SELECT now() AS t').fetchone()['t']
+            device_identity.save(db, self.device, now, fields)
+        self.assertFalse(self.status()['supported'])
+        path = '/api/v1/devices/' + self.device
+        response = self.portal.patch(path, json={'firmware':firmware, 'profile_id':None, 'model':'GoIPx4'},
+                                     headers={**self.csrf, 'Idempotency-Key':uuid4().hex})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(self.status()['pptp_supported'])
+        self.assertTrue(self.portal.get(path).json()['simtest']['supported'])
+        for ports in (4, 8, 16, 32):
+            device = {'capacity': ports, 'firmware': firmware}
+            self.assertTrue(jobs.gateway_restart_supported(device, 'sim_native'))
+            self.assertFalse(jobs.gateway_restart_supported(device, 'sms_native'))
+            device['firmware'] += '-other'
+            self.assertFalse(jobs.gateway_restart_supported(device, 'sim_native'))
+            self.assertNotIn(device['firmware'], device_identity.GST_FIRMWARE)
 
     def test_monitoring_profiles_check_version_and_identity_for_each_channel(self):
         self.enroll(capacity=4, firmware='GST1610-1.01-70-15')

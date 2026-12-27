@@ -36,6 +36,7 @@ For FastAPI development, use the [PostgreSQL development guide](docs/POSTGRESQL_
 
 ## Repository contents
 
+- [FW/](FW/README.md) contains modified GST1610 laboratory firmware, SHA-256 checksums and virtual bench results.
 - `goipcore/`, `portal/`, `server.py`, and `tests/`: the current implementation and tests.
 - `docs/`: English requirements, protocol specifications, implementation status, and acceptance criteria.
 - `prompts/`: 16 development stages, each with dependencies, inputs, and completion criteria.

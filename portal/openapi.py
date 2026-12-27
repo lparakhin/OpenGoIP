@@ -405,7 +405,7 @@ operation('post', device_restart, 'Restart an entire GoIP gateway or SIM Bank',
           {**request({'confirm': {'const': True}}, ('confirm',)), 'additionalProperties': False},
           description='HTTPS administrators only. Interrupts all lines or slots on the selected device. '
                       'Sends one restart via Remote SIM (C60) or a unique gateway SMS Server endpoint. '
-                      'The built-in GST1610-1.01-70-15, -19 and -19-clcclog profiles require Remote SIM. '
+                      'The built-in GST1610-1.01-70-15, -19, -19-clcclog and -19-OGIP001 profiles require Remote SIM. '
                       'Follow the returned job for reconnection. SIM assignments are preserved.')
 paths[device_restart]['post']['responses']['202'] = {
     'description': 'The device restart is queued.',
@@ -416,7 +416,7 @@ operation('post', restart_path, 'Restart one GoIP modem',
           {**request({'confirm': {'const': True}, 'reinitialize_sim': {'type': 'boolean', 'default': False}},
                      ('confirm',)), 'additionalProperties': False},
           description='HTTPS administrators only. Uses the active Remote SIM session or a unique SMS Server '
-                      'endpoint. The built-in profile for GST1610-1.01-70-15, -19 and -19-clcclog requires Remote SIM '
+                      'endpoint. The built-in profile for GST1610-1.01-70-15, -19, -19-clcclog and -19-OGIP001 requires Remote SIM '
                       'and sends C61 to the selected line by default. Set reinitialize_sim to true to send C40 '
                       'on an active assigned Remote SIM route. This option waits for a new A50 on that route. '
                       'Both methods keep the SIM assignment. Check cellular registration separately.')

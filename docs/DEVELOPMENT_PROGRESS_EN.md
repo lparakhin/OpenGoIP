@@ -1,5 +1,11 @@
 # Development progress
 
+## GST1610 OGIP001
+
+INV-03 and LANG-01. The [firmware directory](../FW/README.md) contains the OGIP001 and earlier 70-15 laboratory packages.
+The server recognizes the exact OGIP001 version for monitoring and Remote SIM.
+The [stage report](stage_reports/15_RESULT_EN.md#gst1610-ogip001) lists the upgrade tests and hardware limits.
+
 ## Gateway firmware library
 
 INV-03, UI-01, UI-02 and LANG-01. The [native portal](NATIVE_DEPLOYMENT_EN.md#serve-gateway-firmware)

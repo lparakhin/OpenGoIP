@@ -1,4 +1,4 @@
-from hashlib import md5
+from hashlib import md5, sha256
 from pathlib import Path
 from struct import pack_into
 from urllib.parse import urlsplit
@@ -145,6 +145,34 @@ class FirmwareTests(PostgresCase):
             headers = self.login(viewer, 'viewer')
             self.assertEqual(viewer.get(firmware.ROOT).status_code, 403)
             self.assertEqual(viewer.post(firmware.UPLOAD, headers=headers, content=package()).status_code, 403)
+
+    def test_ogip001_library_serves_each_exact_variant(self):
+        folder = Path(__file__).resolve().parents[1] / 'FW' / 'OGIP001'
+        name = 'GST1610-1.01-70-19-OGIP001.pkg'
+        variants = ('', '.cm', '.fv')
+        sums = {file: digest for digest, file in
+                (line.split() for line in (folder / 'SHA256SUMS').read_text().splitlines())}
+        self.assertEqual(self.releases(), [])
+        self.assertEqual(set(sums), {name + suffix for suffix in variants})
+        for suffix in variants:
+            file = name + suffix
+            data = (folder / file).read_bytes()
+            self.assertEqual(sha256(data).hexdigest(), sums[file])
+            self.assertIn(b'APP-1.01-70-19-OGIP001\x00', data[28:4096])
+            response = self.upload(data=data, filename=file)
+            self.assertEqual(response.status_code, 200, response.text)
+        group, = self.releases()
+        self.assertEqual(group['name'], name)
+        self.assertEqual(self.change('publish', group).status_code, 200)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('gst','GST','gateway',4,now()::text)")
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES('gst',?)", (TUNNEL,))
+        links, = self.releases()
+        for url, peer in ((links['direct_url'], PEER), (links['pptp_url'], TUNNEL)):
+            for suffix in variants:
+                result = self.fetch(url + suffix, peer)
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(sha256(result.content).hexdigest(), sums[name + suffix])
 
     def test_large_vendor_envelopes(self):
         root = Path(__file__).resolve().parents[1] / 'research/hardware/firmware'
