@@ -39,6 +39,8 @@ def context(db, settings, actor, line_id):
             issue = 'The device profile does not permit the SIM Toolkit check.'
         elif card['toolkit'].get('busy') or card['toolkit'].get('pending'):
             issue = 'Waiting for the modem to finish the SIM request.'
+    elif not issue and profile not in sms_profiles.TOOLKIT_M26_IDS:
+        issue = 'This modem supports passive SIM menu observations only.'
     if not issue and db.execute("SELECT id FROM jobs WHERE target_id=? AND kind='radio.control' "
                                 "AND status=ANY(?)", (line_id, list(PENDING))).fetchone():
         issue = 'Waiting for the modem to finish the radio operation.'
@@ -51,7 +53,7 @@ def context(db, settings, actor, line_id):
 
 def read(db, settings, actor, line_id):
     card, profile, issue = context(db, settings, actor, line_id)
-    result = {'available': not issue and profile in sms_profiles.M26_IDS, 'reason': issue}
+    result = {'available': not issue and profile in sms_profiles.TOOLKIT_M26_IDS, 'reason': issue}
     if not card:
         return result
     state = card['toolkit']
@@ -71,6 +73,13 @@ def read(db, settings, actor, line_id):
         session = None
     if session:
         result.update(status=session['status'], reason=issue or session['reason'], enabled=session['enabled'])
+        # A previous SIM can leave a menu in the module. Never expose a cached
+        # item as a card observation or a selectable prompt.
+        if (result['available'] and not menu and not pending and not state.get('busy')
+                and session['actor_id'] == actor['id'] and session['status'] == 'succeeded'
+                and session['kind'] == 'toolkit.session' and session['preview_fresh']
+                and session['cache_preview'] and session['revision'] == state.get('revision')):
+            result['cache_preview'] = session['cache_preview']
         if session['status'] in PENDING:
             result['state'] = session['state']
             if (result['available'] and session['actor_id'] == actor['id'] and session['fresh'] and not session['action']
@@ -131,7 +140,8 @@ def write(db, settings, user, line_id, body, idem):
                 raise APIError(409, str(error)) from error
             db.execute("INSERT INTO line_toolkit_sessions(line_id,job_id,epoch,state) VALUES(?,?,?,'reading') "
                        "ON CONFLICT(line_id) DO UPDATE SET job_id=excluded.job_id,epoch=excluded.epoch,"
-                       "state='reading',prompt=NULL,revision=NULL,menu=NULL,action=NULL,enabled=NULL,until_at=NULL,probe=NULL",
+                       "state='reading',prompt=NULL,revision=NULL,menu=NULL,action=NULL,enabled=NULL,until_at=NULL,"
+                       "probe=NULL,cache_preview=NULL,preview_until=NULL",
                        (line_id, ident, card['epoch']))
         else:
             session = toolkit_store.session(db, line_id, card['epoch'])

@@ -3,7 +3,7 @@
 import unittest
 
 from goipcontrol.card_diagnostics import Trace
-from goipcore import toolkit
+from goipcore import radio_wire, toolkit
 
 
 MENU = 'd0128103012500820281828501418f040758595a'
@@ -42,6 +42,55 @@ class ToolkitTests(unittest.TestCase):
             self.assertIsNone(trace.snapshot().toolkit['pending'])
             trace.reset()
             self.assertIsNone(trace.snapshot().toolkit)
+
+    def test_gst_delayed_menu_after_profile_and_logical_channel_traffic(self):
+        trace = Trace(headers_only=True)
+        trace.atr(bytes.fromhex('3b9e97801fc68031e073fe211b66d0025e951500dc'), decode_t0=True)
+        self.exchange(trace, '801000000409008721', '9000')
+        self.assertIsNone(trace.snapshot().toolkit)
+        self.exchange(trace, '0070000001', '70019000')
+        self.exchange(trace, '01a40000023f00', '6110')
+        self.exchange(trace, '01c0000010', 'c001020304')
+        trace.response(bytes.fromhex('60060708090a0b0c0d0e0f109000'))
+        self.exchange(trace, '0070800100', '9000')
+        self.exchange(trace, '80f2000000', '91')
+        trace.response(bytes.fromhex('14'))
+        self.exchange(trace, '8012000014', '12' + MENU[:18])
+        trace.response(bytes.fromhex(MENU[18:] + '9000'))
+        self.exchange(trace, '801400000c', '14')
+        trace.command(bytes.fromhex(ACCEPT[:8]))
+        trace.command(bytes.fromhex(ACCEPT[8:]))
+        self.assertIsNone(trace.snapshot().toolkit.get('menu'))
+        trace.response(bytes.fromhex('9000'))
+        installed = trace.snapshot().toolkit
+        self.assertEqual(installed['event'], 'installed')
+        self.assertEqual(installed['menu']['items'], [{'id': 7, 'label': 'XYZ'}])
+        # A status-looking pair in file data cannot authorize another FETCH.
+        self.exchange(trace, '00b0000004', 'b000009114')
+        trace.response(bytes.fromhex('9000'))
+        self.exchange(trace, '8012000014', '12' + SELECT + '9000')
+        self.assertEqual(trace.snapshot().toolkit['event'], 'incomplete')
+
+    def test_numbered_modem_menu_indications_do_not_need_a_trailing_newline(self):
+        for line in (b'+STKPCI: 0,"' + MENU.encode() + b'"', b'+STKPCI: 2'):
+            for split in range(1, len(line)):
+                first, tail = radio_wire.command_fragment('AT+QSTKMM?', b'', line[:split])
+                self.assertEqual(first, b'')
+                self.assertEqual(radio_wire.command_fragment('AT+QSTKMM?', tail, line[split:]), (line, b''))
+
+    def test_split_fetch_at_each_byte_including_the_status_word(self):
+        for prefix in ('12', ''):
+            response = bytes.fromhex(prefix + MENU + '9000')
+            for split in range(1, len(response)):
+                with self.subTest(prefix=prefix, split=split):
+                    trace = self.trace()
+                    trace.command(bytes.fromhex('a012000014'))
+                    trace.response(response[:split])
+                    self.assertIsNone(trace.snapshot().toolkit)
+                    trace.response(response[split:])
+                    self.assertEqual(trace.snapshot().toolkit['event'], 'fetch')
+                    self.exchange(trace, 'a01400000c' + ACCEPT, '9000')
+                    self.assertEqual(trace.snapshot().toolkit['event'], 'installed')
 
     def test_split_fetch_and_terminal_response_in_progress(self):
         trace = self.trace()

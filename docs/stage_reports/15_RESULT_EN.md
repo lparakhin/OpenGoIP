@@ -2,6 +2,79 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GST operator scans and M26 SIM Toolkit
+
+FW-05, ATREF-004, ATREF-005, REM-01, SEC-03, UI-02 and LANG-01.
+Two operator searches stopped on another command. One returned a modem error.
+The physical route reported `90 00` after the terminal profile. It had no confirmed menu and no menu job.
+The previous GST profile allowed only radio jobs.
+
+### GST1610 evidence
+
+The [AT handler](../../research/firmware_analysis/results/gst_ata/annotated/00049754_FUN_00049754.c#L797) accepts a token of up to 64 bytes.
+`GETCMD` acknowledges the queue entry. The [first writer](../../research/firmware_analysis/results/gst_ata/annotated/0000a008_FUN_0000a008.c#L15),
+[second writer](../../research/firmware_analysis/results/gst_ata/annotated/0000a154_FUN_0000a154.c#L15) and
+[modem input](../../research/firmware_analysis/results/gst_ata/annotated/0001dbec_FUN_0001dbec.c#L45)
+use the same [numbered output](../../research/firmware_analysis/results/gst_ata/annotated/0004530c_FUN_0004530c.c#L17).
+The [native search](../../research/firmware_analysis/results/gst_ata/annotated/000150ac_FUN_000150ac.c#L612) also sends `AT+COPS=?`.
+
+We compared `bin/ata` in seven vendor images and nine [OpenGoIP packages](../../FW/README.md).
+The table gives ARM virtual addresses. We matched the numbered output routine against 70-18, excluding call and literal offsets.
+Each image had four direct calls to that routine.
+The standard [70-18 package](../FIRMWARE_FINDINGS_EN.md) contains APP-1.01-70-18-1. Its header lists GoIPx8, GoIPx16 and GoIPx32.
+The standard and CM [OGIP002 packages](../../FW/OGIP002/TESTS.md) also list these models. The FV header lists GoIPx4 and GoIPx1.
+The table uses package names. For example, the 70-15 FV lab file has the APP-1.01-70-14-1 header.
+The DSP variant depends on the board. Port count alone cannot identify it.
+
+| Packages | Variant | Numbered output | Conditional `AT+QSTK=0` branch |
+|---|---|---|---|
+| Vendor and OpenGoIP 70-15 | Standard | `0x43b1c` | `0x357d0` |
+| Vendor and OpenGoIP 70-15 | CM | `0x44e34` | `0x36ae8` |
+| Vendor and OpenGoIP 70-15 | FV | `0x433e4` | `0x350b4` |
+| Vendor 70-18 | Standard | `0x4530c` | `0x36e44` |
+| Vendor 70-19-clcclog, OGIP001 and OGIP002 | Standard and CM | `0x45520` | `0x36e68` |
+| Vendor 70-19-clcclog, OGIP001 and OGIP002 | FV | `0x43ae0` | `0x35444` |
+
+The [M26 configuration](../../research/firmware_analysis/results/gst_ata/annotated/0003e540_FUN_0003e540.c#L85) sets a shared family flag.
+The [initialization path](../../research/firmware_analysis/results/gst_ata/annotated/00036d10_FUN_00036d10.c#L11-L38) tests that flag and a second flag when the line module field is empty.
+It can send `AT+QSTK=0`. This check cannot establish the current mode.
+None of the 16 gateway programs contained the literal `AT+QSTKMM?` or `+STKPCI:`.
+The module must support the [menu query](../PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) through the AT bridge.
+We did not compare the 70-18 CM or FV images. No firmware changed.
+
+### Server behavior and checks
+
+The [radio worker](../../goipcontrol/native_radio.py) waits for the echo, a network list and its final result.
+Before the list, background signal and registration reports can include a separate final result.
+A current operator report cannot start a scan list. An interruption after the list starts invalidates the result.
+A modem failure can report a numeric CME code. The worker does not send an operator selection during a search.
+
+[Migration 116](../../goipcontrol/migrations/116_gst_m26_toolkit.sql) adds menu sessions only to the built-in GST M26 profile.
+The [planner](../../goipcontrol/jobs.py) and worker check the current port, its unique SMS endpoint and the physical card.
+The [observer](../../goipcontrol/toolkit_trace.py) follows logical channels and split FETCH and TERMINAL RESPONSE transfers.
+The [menu session](../../goipcontrol/native_toolkit.py) leaves modem settings unchanged.
+The requesting administrator can retrieve a read-only cache preview for two minutes on the same card session.
+A choice requires the current card menu, matching modem data, manual responses and a single-use prompt.
+
+- `python3 -m unittest -q test_gateway_registration` passed 81 PostgreSQL tests.
+  The [port tests](../../tests_postgres/test_gateway_registration.py) use simulated endpoints for 4, 8, 16 and 32 ports and a test card record.
+  They cover overlapping commands, split replies, a reordered final result, stale cache, concurrent requests and a confirmed selection.
+- `python3 -m unittest -q test_foundation test_physical_sim` with six selected [Remote SIM tests](../../tests_postgres/test_remote_sim_registration.py) passed 38 tests.
+  The additional cases cover a SoftSIM to bank transition, four simultaneous lines and stalled pairs at all four capacities.
+- `python3 -m unittest -q test_toolkit test_radio_scan` passed 13 tests, including each split in a FETCH reply.
+- `python3 tools/check_dev.py` passed 465 application and 60 protocol tests.
+- `python3 tools/build_openapi.py --check` checked 173 paths and 224 operations.
+- `npm ci` used a clean temporary directory with the repository lock file. `npm run check:portal` and `npm run test:ui` passed.
+  The DOM check covered 20 sections and 14 dialogs.
+- `npm run test:browser` passed in Chromium on the HTTPS test service. The [browser checks](../../tools/test_noc_browser.mjs) verified the mode label, disabled cache choices and explicit menu actions.
+  The simulated roaming refresh now identifies its line by ID because its initial heartbeat can expire during the suite.
+- A repeat bank test moved the C90 deadline while the preceding A1 discovery was still in progress.
+  The test now waits for that discovery before it changes the deadline. The production relay timing is unchanged.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` covered 26,515 files.
+
+Hardware checks remain open. No original scan transcript was available. On an idle confirmed bank line, finish the radio reads, run one scan and inspect the list without choosing a network.
+Then use **SIM Toolkit** and **Read menu**. Check the mode and the source of the menu. The M26 A01 module can differ from the documented A02 sample.
+
 ## Physical slots, SIMTEST and GST radio reports
 
 INV-03, REM-01, SEC-03, UI-02, LANG-01, FW-05, ATREF-004 and ATREF-005. The [SMB32 manual](../../research/hardware/manuals/SIMbank_user_manual.pdf), page 18, shows four rows of eight slots.

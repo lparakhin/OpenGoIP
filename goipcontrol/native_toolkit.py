@@ -6,7 +6,7 @@ import re
 from time import monotonic
 from uuid import uuid4
 
-from goipcore import toolkit
+from goipcore import radio_wire, toolkit
 
 from . import toolkit_store
 
@@ -47,12 +47,18 @@ class Session:
         return ()
 
     def output(self, worker, db, run, fragment):
+        try:
+            fragment, run.command_tail = radio_wire.command_fragment(run.command, run.command_tail, fragment)
+        except ValueError:
+            return self.close(worker, db, run, 'unknown', 'The SIM Toolkit response exceeded the output limit.')
         done = False
         for line in fragment.decode('ascii', errors='replace').splitlines():
             line = line.strip()
             if line in (run.command, 'write:' + run.command):
                 run.echo = True
                 continue
+            if run.phase == 'command' and run.echo and not done and line.startswith('write:AT'):
+                return self.close(worker, db, run, 'unknown', 'Another gateway command interrupted the SIM Toolkit session.')
             if line.startswith('+STKPCI:'):
                 try:
                     value = toolkit.indication(line)
@@ -72,8 +78,12 @@ class Session:
                 if line == 'OK':
                     done = True
                 elif line in ('ERROR', 'NO CARRIER') or line.startswith(('+CME ERROR:', '+CMS ERROR:')):
-                    return self.close(worker, db, run, 'unknown' if run.change_accepted else 'failed',
-                                      'The modem rejected a SIM Toolkit command.')
+                    if run.command in ('AT+QSTK?', 'AT+QSTKAUTORSP?'):
+                        # The cache query is independent. A missing setting never enables choices.
+                        return worker.step(db, run)
+                    reason = ('The modem rejected AT+QSTKMM? while reading the menu.'
+                              if run.command == 'AT+QSTKMM?' else 'The modem rejected a SIM Toolkit command.')
+                    return self.close(worker, db, run, 'unknown' if run.change_accepted else 'failed', reason)
                 elif line.startswith(('+QSTK:', '+QSTKAUTORSP:')):
                     if run.lines:
                         return self.close(worker, db, run, 'unknown', 'Ambiguous SIM Toolkit settings.')
@@ -83,7 +93,7 @@ class Session:
         if run.command == 'AT+QSTK?':
             match = re.fullmatch(r'\+QSTK:\s*([01])', ''.join(run.lines))
             if not match:
-                return self.close(worker, db, run, 'failed', 'The modem did not confirm its toolkit mode.')
+                return worker.step(db, run)
             self.enabled = match[1] == '1'
             db.execute('UPDATE line_toolkit_sessions SET enabled=? WHERE job_id=?', (self.enabled, run.job_id))
             if self.enabled:
@@ -96,7 +106,18 @@ class Session:
             card = current(db, run.admission.line_id, run.request)
             revision = card['toolkit'].get('revision') if card else None
             if not self.candidate or not self.candidate['items']:
-                return self.close(worker, db, run, 'succeeded', 'The modem has no cached SIM menu.')
+                return self.close(worker, db, run, 'succeeded', 'The modem returned no menu in its cache reply.')
+            # A cache alone cannot authorize an ENVELOPE. Store a short-lived,
+            # read-only preview separately, only when there is no conflicting menu.
+            state = card['toolkit'] if card else {}
+            if (card and not state.get('menu') and not state.get('busy') and not state.get('pending')
+                    and state.get('event') != 'removed'):
+                db.execute(
+                    "UPDATE line_toolkit_sessions SET cache_preview=?::jsonb,revision=?,"
+                    "preview_until=clock_timestamp()+interval '2 minutes' WHERE job_id=? AND epoch=?",
+                    (json.dumps(self.candidate), revision, run.job_id, card['epoch']))
+                return self.close(worker, db, run, 'succeeded',
+                                  'The modem returned a cached menu. The current SIM has not confirmed it.')
             if not revision or not toolkit_store.verified(card, self.candidate, revision):
                 return self.close(worker, db, run, 'unknown', 'The cached menu could not be verified on this SIM.')
             if not self.enabled or self.automatic:

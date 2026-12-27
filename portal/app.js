@@ -5614,9 +5614,10 @@ function toolkitProbeView(data){
 }
 
 function toolkitView(data){
-  const menu=data.menu;
+  const cached=!data.menu&&data.cache_preview;
+  const menu=data.menu||cached;
   const pending=menu?.type===0x24;
-  const live=Boolean(data.prompt&&data.available&&Date.parse(data.expires)>Date.now());
+  const live=Boolean(!cached&&data.prompt&&data.available&&Date.parse(data.expires)>Date.now());
   const canRead=data.available&&!data.state;
   const activity={reading:'Reading modem settings…',queued:'Choice queued…',waiting:'Waiting for the SIM…',
     closing:'Closing session…',menu:live?'Choose a menu item':'Waiting for the session owner or a new menu.'};
@@ -5626,14 +5627,16 @@ function toolkitView(data){
   const actions=live?(pending?'<button type="button" data-stk="back">Back</button><button type="button" data-stk="cancel">Cancel request</button>':
     '<button type="button" data-stk="close">Close session</button>'):'';
   const list=menu?`<div class="stk-menu"><div class="stk-title"><strong>${esc(menu.title||'SIM menu')}</strong>
-    ${badge(pending?'Select item':'Main menu')}</div>
+    ${badge(cached?'Modem cache':pending?'Select item':'Main menu')}</div>
+    ${cached?'<p class="field-hint">Read only. This menu may belong to a previous SIM. Selection requires confirmation from the current card.</p>':''}
     ${menu.items.map(item=>`<button type="button" data-stk="select" data-item="${esc(item.id)}" ${live&&item.label?'':'disabled'}><span>${esc(item.id)}</span> <bdi>${esc(item.label||'Unnamed item')}</bdi></button>`).join('')}</div>`:
-    `<p class="muted">${esc(evidence[data.event]||'No confirmed menu from the current card.')}</p>`;
+    `<p class="muted">${esc(evidence[data.event]||(canRead&&!data.status?'No menu observed yet. Select Read menu to check the modem.':'No confirmed menu from the current card.'))}</p>`;
   return `<div class="stk-actions"><button type="button" data-stk="refresh">Refresh</button>
     ${canRead?'<button type="button" class="primary" data-stk="read">Read menu</button>':''}${actions}</div>
     ${data.epoch?`<p>SIM Bank IMSI <code>${esc(data.imsi||'—')}</code></p>`:''}
     ${data.imsis?.length?`<p>Multi-IMSI · Previously reported <br>${data.imsis.filter(value=>value!==data.imsi).map(value=>`<code>${esc(value)}</code>`).join(' · ')}</p>`:''}
     ${toolkitProbeView(data)}
+    ${!data.probe&&typeof data.enabled==='boolean'?`<p class="field-hint">Last modem reading · External SIM Toolkit control ${data.enabled?'on (+QSTK: 1)':'off (+QSTK: 0)'}</p>`:''}
     ${data.epoch?list:''}
     ${data.at?`<small>Card exchange · ${esc(date(data.at))}</small>`:''}
     <p role="status">${esc(status||'')}</p>

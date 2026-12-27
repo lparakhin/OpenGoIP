@@ -135,6 +135,7 @@ class Run:
     next_count: int = 1
     pending: dict = field(default_factory=dict, repr=False)
     echo: bool = False
+    scan_background: int = 0
     lines: list = field(default_factory=list, repr=False)
     observation: dict = field(default_factory=dict)
     registration_at: datetime | None = None
@@ -199,7 +200,7 @@ class NativeRadio:
         probe = record['kind'] == 'toolkit.probe'
         menu = record['kind'] == 'toolkit.session'
         if (probe and (record['profile_id'] not in sms_profiles.G610_IDS or request.get('action') != 'probe')
-                or menu and (record['profile_id'] not in sms_profiles.M26_IDS or request.get('action') != 'read')):
+                or menu and (record['profile_id'] not in sms_profiles.TOOLKIT_M26_IDS or request.get('action') != 'read')):
             issue = 'The SIM Toolkit request does not match the device profile.'
         elif (menu or probe) and not native_toolkit.current(db, admission.line_id, request):
             issue = 'The physical SIM session changed or the modem is handling a SIM request.'
@@ -365,6 +366,10 @@ class NativeRadio:
             return 'The SIM menu expired.'
         if run.phase == 'waiting':
             return 'No further SIM request was confirmed. Check the current IMSI before selecting again.'
+        if run.command == 'AT+COPS=?':
+            if run.scan_background and not run.lines:
+                return 'The gateway reported other commands but no operator list before the search timed out.'
+            return 'The modem did not complete the operator list in time.'
         if run.command == 'AT+COPS=0':
             return 'The modem did not confirm automatic operator selection in time.'
         if run.command in SETTING_QUERIES or run.command in g610_toolkit.COMMANDS:
@@ -414,6 +419,7 @@ class NativeRadio:
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
         run.echo = False
+        run.scan_background = 0
         run.command_tail = b''
         run.lines.clear()
         if run.command.startswith('AT+COPS=4,'):
@@ -556,10 +562,22 @@ class NativeRadio:
                 elif kind == 'other_command':
                     # The gateway also emits write: records for its own
                     # commands. Their final results cannot confirm ours.
-                    if not run.pdp:
-                        return self.fail(db, run, 'unknown', 'Another gateway command interrupted the operator scan.')
-                    return self.interrupt_pdp(db, run, problem='another gateway command preceded the final result')
+                    if run.pdp:
+                        return self.interrupt_pdp(db, run, problem='another gateway command preceded the final result')
+                    if run.lines:
+                        return self.fail(db, run, 'unknown', 'A gateway command interrupted the end of the operator list.')
+                    run.scan_background += 1
+                elif run.command == 'AT+COPS=?' and not run.lines and (
+                        kind == 'ok' or (kind == 'error' and run.scan_background)):
+                    # GST writes its own queries during a long scan. A bare final
+                    # result cannot complete the scan until a list identifies it.
+                    run.scan_background = max(0, run.scan_background - 1)
+                    continue
                 elif kind == 'data':
+                    if run.command == 'AT+COPS=?' and not run.lines and not radio_wire.scan_record(line):
+                        if line.startswith('+COPS:'):
+                            run.scan_background = max(1, run.scan_background)
+                        continue
                     if len(run.lines) >= MAX_LINES:
                         if run.pdp:
                             return self.interrupt_pdp(db, run, problem='response line count limit exceeded')
@@ -583,6 +601,9 @@ class NativeRadio:
                 elif kind == 'error':
                     if run.command == 'AT+COPS=0':
                         radio_audit.finish(db, run, unknown=False)
+                    if run.command == 'AT+COPS=?':
+                        # read_lines emits only a numeric CME code or an empty string.
+                        return self.read_failure(db, run, f'AT+COPS=? returned {line or "a modem error"}.')
                     query = run.command if run.command in SETTING_QUERIES else 'The radio command'
                     return self.read_failure(db, run, f'{query} returned a modem error.')
                 else:

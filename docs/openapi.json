@@ -14062,6 +14062,58 @@
                       ],
                       "format": "date-time"
                     },
+                    "cache_preview": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": ""
+                        },
+                        "number": {
+                          "type": "integer"
+                        },
+                        "tag": {
+                          "type": "integer"
+                        },
+                        "type": {
+                          "type": "integer",
+                          "enum": [
+                            36,
+                            37
+                          ]
+                        },
+                        "qualifier": {
+                          "type": "integer"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 255
+                              },
+                              "label": {
+                                "type": "string",
+                                "maxLength": 256,
+                                "description": ""
+                              }
+                            },
+                            "required": [
+                              "id"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "items"
+                      ],
+                      "description": "Unverified modem cache for the requesting administrator. Read only. It can refer to an earlier card."
+                    },
                     "menu": {
                       "anyOf": [
                         {
@@ -14284,7 +14336,7 @@
       },
       "post": {
         "summary": "Check STK support or use a SIM Toolkit menu",
-        "description": "HTTPS administrators only. Probe checks a G610 once per physical SIM session. Recheck requests a new read-only check. Neither action enables menu control. Read starts an M26 session. Select uses the item ID supplied by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. A selection may change the IMSI or activate a paid service.",
+        "description": "HTTPS administrators only. Probe checks a G610 once per physical SIM session. Recheck requests a new read-only check. Neither action enables menu control. Read starts an M26 session on GoIP-1 or a verified GST port. Select uses the item ID supplied by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. A selection may change the IMSI or activate a paid service.",
         "responses": {
           "200": {
             "description": "Success",

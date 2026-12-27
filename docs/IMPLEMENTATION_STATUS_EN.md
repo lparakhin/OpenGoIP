@@ -1,5 +1,9 @@
 # Development stage status
 
+[Schema 116](../goipcontrol/migrations/116_gst_m26_toolkit.sql) enables [SIM Toolkit menu reads](PHYSICAL_SIM_TOOLKIT_EN.md) for confirmed M26 ports on GST GoIP-4, 8, 16 and 32 gateways.
+A cached menu alone is read-only. The [operator search](GS_AND_MODEM_AT_REFERENCE_EN.md) distinguishes background reports from scan results.
+The [stage 15 report](stage_reports/15_RESULT_EN.md#gst-operator-scans-and-m26-sim-toolkit) lists firmware evidence and test limits. Physical modem verification remains open.
+
 The current portal shows physical slot numbers in the bank card and [Summary routes](NOC_SUMMARY_EN.md).
 The [map](NETWORK_ROAMING_EN.md#collect-observations) supports complete GSM cell reports on identified GST ports.
 The radio worker assembles fragmented operator scans. These changes use schema 115.

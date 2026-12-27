@@ -34,12 +34,15 @@ ADMITTED = (
 
 
 GST_IDS = ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35')
-QUECCELL = (*M26_IDS, 'gst-radio-m26', 'gst-radio-m35')
+TOOLKIT_M26_IDS = (*M26_IDS, 'gst-radio-m26')
+QUECCELL = (*TOOLKIT_M26_IDS, 'gst-radio-m35')
 # Static GST profiles are never selected by a device-wide assignment.
 LINE_PROFILE = f"COALESCE(d.profile_id,'gst-radio-' || lower({gst_modems.MODEL}))"
 LINE_ADMITTED = (
     f"(({ADMITTED}) OR (d.profile_id IS NULL AND p.id IN {GST_IDS} "
-    "AND p.evidence_kind='static' AND p.capabilities='[\"radio.control\"]'::jsonb))"
+    "AND p.evidence_kind='static' AND p.code=p.id AND p.firmware='GST1610' AND p.device_kind='gateway' "
+    "AND p.id='gst-radio-' || lower(p.model) AND p.revision=1 AND p.capabilities=CASE WHEN p.id='gst-radio-m26' "
+    "THEN '[\"radio.control\",\"toolkit.session\"]'::jsonb ELSE '[\"radio.control\"]'::jsonb END))"
 )
 
 

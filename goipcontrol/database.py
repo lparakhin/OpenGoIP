@@ -134,6 +134,7 @@ MIGRATIONS = (
     Migration(113, '113_legacy_resources.sql'),
     Migration(114, '114_bank_mcc.sql'),
     Migration(115, '115_bank_monitoring.sql'),
+    Migration(116, '116_gst_m26_toolkit.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

@@ -66,12 +66,16 @@ def commands(request, *, queccell=False):
 
 
 def command_fragment(command, tail, payload):
-    """Reassemble consecutive AT output fragments for PDP and operator scans."""
+    """Reassemble numbered output for PDP, operator scans and M26 toolkit sessions."""
     # Some gateways send one line per datagram without a trailing CR/LF.
     # A new record or final result then terminates the previous data line.
     scan = command == 'AT+COPS=?'
-    starts = ((b'+COPS:', b'+CME ERROR:', b'+CMS ERROR:', b'write:', b'GETCMD:') if scan
-              else (b'+', b'write:', b'GETCMD:'))
+    stk = command.startswith(('AT+QSTK', 'AT+STK'))
+    starts = (b'+', b'write:', b'GETCMD:')
+    if scan:
+        starts = (b'+COPS:', b'+CME ERROR:', b'+CMS ERROR:', b'write:', b'GETCMD:')
+    elif stk:
+        starts = (b'+QSTK:', b'+QSTKAUTORSP:', b'+STKPCI:', b'+CME ERROR:', b'+CMS ERROR:', b'write:', b'GETCMD:')
     if tail and tail not in (b'AT', b'write:AT', b'GETCMD:AT') and (payload.startswith(starts) or
                  payload.split(b'\r', 1)[0].split(b'\n', 1)[0].strip() in (b'OK', b'ERROR', b'NO CARRIER')):
         tail += b'\r\n'
@@ -84,6 +88,7 @@ def command_fragment(command, tail, payload):
     write = b'write:' + token
     extended = last.startswith((b'+CME ERROR:', b'+CMS ERROR:'))
     if (not last or last in (b'OK', b'ERROR', b'NO CARRIER', token, write, b'GETCMD:' + token)
+            or (stk and re.fullmatch(rb'\+STKPCI:\s*(?:[23]|[01],\s*"[0-9A-Fa-f]{0,512}")', last))
             or (extended and last.partition(b':')[2].strip())
             or (last.startswith(b'write:AT') and not write.startswith(last))):
         return data, b''
@@ -120,12 +125,19 @@ def read_lines(command, payload, *, pdp=False):
             yield 'other_command', ''
 
 
+def scan_record(line):
+    """Distinguish a network list from a concurrent AT+COPS? mode report."""
+    return re.match(r'\+COPS:\s*(?:[(,]|$)', line) is not None
+
+
 def scans_operators(lines):
     if not lines or not lines[0].startswith('+COPS:'):
         return None
     data = ' '.join(line.removeprefix('+COPS:') for line in lines).strip()
     # A name can be absent, but each operator must have a complete numeric PLMN.
     # Do not publish a partial list if the modem truncated a tuple.
+    if not data.strip(' ,'):
+        return None
     remainder = OPERATOR.sub('', data).strip(' ,')
     if remainder and not re.fullmatch(
             r'\(\s*[0-4](?:\s*[,-]\s*[0-4])*\s*\)\s*,\s*\(\s*[0-2](?:\s*[,-]\s*[0-2])*\s*\)', remainder):

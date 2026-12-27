@@ -315,9 +315,12 @@ class GatewayRegistrationTests(PostgresCase):
                     (4, 'M26', b'AT+QLOCKF?', b'+QLOCKF: 0'),
                     (8, 'G610', b'AT+GTBCCH?', b'+GTBCCH: UNLOCKED'),
                     (16, 'M35', b'AT+QLOCKF?', b'+QLOCKF: 0'),
+                    (8, 'M26', b'AT+QLOCKF?', b'+QLOCKF: 0'),
+                    (16, 'M26', b'AT+QLOCKF?', b'+QLOCKF: 0'),
                     (32, 'M26', b'AT+QLOCKF?', b'+QLOCKF: 0')):
-                name = f'GST{size}L'
-                fw = 'GST1610-1.01-70-15'
+                fixture = size if family == 'M26' else size + 40
+                name = f'GST{fixture}L'
+                fw = 'GST1610-1.01-70-' + {4: '15', 8: '18', 16: '19-clcclog', 32: '19-OGIP002'}[size]
                 device = post('devices', {'name': name, 'kind': 'gateway', 'capacity': size, 'firmware': fw})['id']
                 setup = f'devices/{device}/registration'
                 post(setup, {'protocol': 'radmin', 'line': 0, 'wire_id': name, 'secret': 'fixture-radmin'})
@@ -350,10 +353,10 @@ class GatewayRegistrationTests(PostgresCase):
                     self.assertEqual(view['modem'], None if index == 1 else models[index])
                     self.assertEqual(view['profile_supported'], index >= 2)
                     self.assertFalse(view['pdp_supported'])
-                imsi = f'2500101234567{size:02d}'
+                imsi = f'2500101234567{fixture:02d}'
                 sim = post('sims', {'label': name, 'imsi': imsi})['id']
                 post('bindings', {'sim_id': sim, 'line_id': lines[-1]['id']}, 202)
-                peer = ('127.0.0.1', 17000 + size)
+                peer = ('127.0.0.1', 17000 + fixture)
                 ident = f'{name}{size:02d}'
                 def location():
                     rows = admin.get('/api/v1/dashboards/summary').json()['cell_locations']['items']
@@ -409,15 +412,81 @@ class GatewayRegistrationTests(PostgresCase):
                                           ident.encode() + b';password:fixture-sms-key;receive:' + data, peer)
 
                 self.assertEqual(scan_fragment(1, b'GETCMD:AT+COPS=?\r\nOK\r\nwrite:AT+CO'), ())
-                self.assertEqual(scan_fragment(2, b'PS=?\r\n+COPS: (2, "Current", ,"001'), ())
-                self.assertEqual(scan_fragment(4, b'OK'), ())
-                [stop] = scan_fragment(3, b'01", 0), (3,,,"00102"),,(0-4),(0-2)')
+                self.assertEqual(scan_fragment(2, b'PS=?\r\nwrite:AT+CSQ\r\n+CSQ: 21,0\r\nOK'), ())
+                self.assertEqual(scan_fragment(3, b'write:AT+COPS?\r\n+COPS: 0,0,"Old"\r\nOK'), ())
+                self.assertEqual(scan_fragment(4, b'write:AT+CREG?\r\nERROR'), ())
+                self.assertEqual(scan_fragment(5, b'+COPS: (2, "Current", ,"001'), ())
+                self.assertEqual(scan_fragment(7, b'OK'), ())
+                [stop] = scan_fragment(6, b'01", 0), (3,,,"00102"),,(0-4),(0-2)')
                 self.assertTrue(stop.startswith(b'ATSTOP '))
                 worker.receive(b'STOP ' + session + b' OK', peer)
                 scan = admin.get('/api/v1/' + path).json()['operations'][0]
                 self.assertEqual(scan['status'], 'succeeded')
                 self.assertEqual([(x['plmn'], x['availability']) for x in scan['observation']['operators']],
                                  [('00101', 2), ('00102', 3)])
+                stk_path = 'lines/' + lines[-1]['id'] + '/toolkit'
+                stk_url = '/api/v1/' + stk_path
+                card = dict(epoch='a' * 64, sim_id=sim, slot_imsi=imsi, toolkit={}, matches=True)
+                read = dict(action='read', epoch=card['epoch'])
+                with patch('goipcontrol.toolkit_store.current', return_value=card):
+                    self.assertEqual(admin.get(stk_url).json()['available'], family == 'M26')
+                    if family != 'M26':
+                        post(stk_path, read, 409)
+                    else:
+                        post(stk_path, read, 202)
+                        post(path, {'target': 'operator', 'action': 'scan'}, 409)
+                        [(start, address)] = worker.poll()
+                        self.assertEqual(address, peer)
+                        session = start.split()[1]
+                        [at] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                        self.assertEqual(at.split()[2], b'AT+QSTK?')
+                        [at] = scan_fragment(1, b'write:AT+QSTK?\r\n+QSTK: 1\r\nOK')
+                        self.assertEqual(at.split()[2], b'AT+QSTKAUTORSP?')
+                        [at] = scan_fragment(2, b'write:AT+QSTKAUTORSP?\r\n+QSTKAUTORSP: 0,30\r\nOK')
+                        self.assertEqual(at.split()[2], b'AT+QSTKMM?')
+                        self.assertEqual(scan_fragment(3, b'write:AT+QSTKMM?\r\n+STKPCI: 0,"D01281030125'), ())
+                        self.assertEqual(scan_fragment(5, b'OK'), ())
+                        [stop] = scan_fragment(4, b'00820281828501418F040758595A"')
+                        self.assertTrue(stop.startswith(b'ATSTOP '))
+                        worker.receive(b'STOP ' + session + b' OK', peer)
+                        view = admin.get(stk_url).json()
+                        self.assertEqual(view['cache_preview']['items'], [{'id': 7, 'label': 'XYZ'}])
+                        self.assertIsNone(view['menu'])
+                        self.assertNotIn('prompt', view)
+                        post(stk_path, dict(read, action='select', prompt='fake', item=7), 409)
+                        card['epoch'] = 'b' * 64
+                        self.assertNotIn('cache_preview', admin.get(stk_url).json())
+                        card['epoch'] = read['epoch']
+                        with Connection(self.settings) as db:
+                            db.execute('UPDATE line_toolkit_sessions SET preview_until=now() WHERE line_id=?',
+                                       (lines[-1]['id'],))
+                        self.assertNotIn('cache_preview', admin.get(stk_url).json())
+
+                        # A matching menu from the live route permits one explicit choice.
+                        card['toolkit'] = {'menu': view['cache_preview'], 'revision': 'current'}
+                        post(stk_path, read, 202)
+                        [(start, address)] = worker.poll()
+                        self.assertEqual(address, peer)
+                        session = start.split()[1]
+                        [at] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                        for seq, (query, value) in enumerate((
+                                (b'AT+QSTK?', b'+QSTK: 1'),
+                                (b'AT+QSTKAUTORSP?', b'+QSTKAUTORSP: 0,30'),
+                                (b'AT+QSTKMM?', b'+STKPCI: 0,"D0128103012500820281828501418F040758595A"')), 1):
+                            self.assertEqual(at.split()[2], query)
+                            packets = scan_fragment(seq, b'write:' + query + b'\r\n' + value + b'\r\nOK')
+                            if seq < 3:
+                                [at] = packets
+                        self.assertEqual(packets, ())
+                        prompt = admin.get(stk_url).json()['prompt']
+                        post(stk_path, dict(read, action='select', prompt=prompt, item=7), 202)
+                        [(env, address)] = worker.poll()
+                        self.assertEqual(env.split()[2], b'AT+STKENV="D30782020181900107"')
+                        self.assertEqual(scan_fragment(4, b'write:' + env.split()[2] + b'\r\nOK'), ())
+                        [stop] = scan_fragment(5, b'+STKPCI: 2')
+                        self.assertTrue(stop.startswith(b'ATSTOP '))
+                        worker.receive(b'STOP ' + session + b' OK', peer)
+                        self.assertEqual(admin.get(stk_url).json()['status'], 'succeeded')
                 logout = packet.replace(b'req:71', b'req:72').replace(b'LOGIN', b'LOGOUT')
                 self.assertTrue(gateway_listener.sms_registration(self.settings, key, logout, *peer))
                 worker.receive(logout, peer)
@@ -2418,6 +2487,10 @@ class GatewayRegistrationTests(PostgresCase):
                 [cache] = reply(2, probe, b'AT+QSTKAUTORSP?', b'+QSTKAUTORSP: 0,30\r\n')
                 self.assertEqual(reply(3, cache, b'AT+QSTKMM?', b'+STKPCI: 0,"' + raw + b'"\r\n'), ())
                 prompt = admin.get(url).json()['prompt']
+                self.assertEqual(worker.receive(b'AT:' + session + b';count:4;id:fixture-line;'
+                                                b'password:fixture-sms-key;receive:write:AT+CSQ\r\n+CSQ: 21,0\r\nOK',
+                                                peer), ())
+                self.assertEqual(admin.get(url).json()['prompt'], prompt)
                 select = dict(read, action='select', prompt=prompt, item=7)
                 write(path, dict(select, item=1), expected=422)
                 write(path, dict(select, epoch='stale'), expected=409)
@@ -2425,7 +2498,7 @@ class GatewayRegistrationTests(PostgresCase):
                 write(path, select, expected=202, idem='stk')
                 write(path, select, expected=409)
                 [(envelope, _)] = worker.poll()
-                self.assertEqual(reply(4, envelope, b'AT+STKENV="D30782020181900107"',
+                self.assertEqual(reply(5, envelope, b'AT+STKENV="D30782020181900107"',
                                        b'+STKPCI: 1,"' + submenu + b'"\r\n'), ())
                 self.assertNotIn('prompt', admin.get(url).json())
                 state.update(revision='two', pending=proactive(bytes.fromhex(submenu.decode())))
@@ -2435,7 +2508,7 @@ class GatewayRegistrationTests(PostgresCase):
                 write(path, select, expected=409)
                 write(path, dict(read, action='back', prompt=current['prompt']), expected=202)
                 [(response, _)] = worker.poll()
-                [stop] = reply(5, response, b'AT+STKTR="810302240002028281830111"', b'+STKPCI: 2\r\n')
+                [stop] = reply(6, response, b'AT+STKTR="810302240002028281830111"', b'+STKPCI: 2\r\n')
                 self.assertEqual(stop, b'ATSTOP ' + session + b' fixture-sms-key')
                 worker.receive(b'STOP ' + session + b' OK', peer)
                 self.assertNotIn('prompt', admin.get(url).json())
@@ -2567,6 +2640,24 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(view['operations'][0]['reason'], 'The modem reported 2 operators.')
             self.assertEqual([x['plmn'] for x in view['operations'][0]['observation']['operators']], ['00101', '310260'])
             self.assertNotIn('fixture-sms-key', admin.get(url).text)
+
+            # An unrelated OK cannot confirm partial data. A numeric modem
+            # rejection after a completed background query must remain visible.
+            for payload, outcome, reason in (
+                (b'write:AT+CSQ\r\n+CSQ: 21,0\r\nOK\r\n+CME ERROR: 30', 'failed', '+CME ERROR: 30'),
+                (b'+COPS: (2,,,"00101")\r\nwrite:AT+CSQ\r\nOK', 'unknown', 'interrupted'),
+                (b'ERROR', 'failed', 'AT+COPS=? returned a modem error'),
+            ):
+                write(path, scan, expected=202)
+                session, command = start()
+                self.assertEqual(command.split()[2], b'AT+COPS=?')
+                [stop] = worker.receive(event(session, 1, b'write:AT+COPS=?\r\n' + payload), peer)
+                self.assertTrue(stop.startswith(b'ATSTOP '))
+                worker.receive(b'STOP ' + session + b' OK', peer)
+                result = admin.get(url).json()['operations'][0]
+                self.assertEqual(result['status'], outcome)
+                self.assertIn(reason, result['reason'])
+                self.assertFalse(result.get('observation'))
 
             # A failed COPS read has no registration semantics. CREG may
             # independently report a network denial in that same job.
@@ -3345,6 +3436,7 @@ class M26ProfileUpgradeTests(PostgresCase):
         expected['native-bank-restart'] = ['device.restart']
         for profile in ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35'):
             expected[profile] = ['radio.control']
+        expected['gst-radio-m26'].append('toolkit.session')
         # Migration 113 copies only these two verified GoIP-1 profiles.
         for profile in (GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH):
             expected[profile + '-ogip002'] = expected[profile].copy()

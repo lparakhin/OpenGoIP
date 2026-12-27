@@ -624,8 +624,10 @@ try {
   await page.route('**/api/v1/lines?*',async route=>{
     const response=await route.fetch();
     const body=await response.json();
-    const item=body.items.find(row=>row.serving_operator==='Fixture carrier');
-    Object.assign(item,{roaming_state:'roaming',roaming_badge:'current',roaming_source:'CREG'});
+    // The single startup heartbeat can expire before the next refresh.
+    const item=body.items.find(row=>row.id===carrierLineId);
+    Object.assign(item,{gsm_state:'registered',serving_operator:'Fixture carrier',
+      roaming_state:'roaming',roaming_badge:'current',roaming_source:'CREG'});
     await route.fulfill({response,json:body});
   },{times:1});
   await page.route('**/api/v1/network/summary?*',async route=>{
@@ -850,6 +852,17 @@ try {
   assert.deepEqual(toolkitRequests,[{action:'read',epoch:'fixture'},
     {action:'select',epoch:'fixture',prompt:'main',item:7},{action:'cancel',epoch:'fixture',prompt:'submenu'}]);
   await toolkit.locator('summary').click();
+  stk.enabled=false;
+  stk.cache_preview={type:37,title:'Profiles',items:[{id:7,label:'Switch <profile>'}]};
+  await toolkit.locator('summary').click();
+  await toolkit.getByText('Modem cache',{exact:true}).waitFor();
+  await toolkit.getByText('External SIM Toolkit control off (+QSTK: 0)').waitFor();
+  assert.ok(await choice.isDisabled());
+  assert.equal(await toolkit.getByRole('button',{name:'Read menu'}).count(),1);
+  assert.equal(toolkitRequests.length,3);
+  await toolkit.locator('summary').click();
+  delete stk.cache_preview;
+  delete stk.enabled;
   Object.assign(stk,{available:false,epoch:'g610',reason:'Waiting for the modem.',probe:{ready:false},
     menu:{type:37,title:'Profiles',items:[{id:7,label:'Switch <profile>'}]}});
   await toolkit.locator('summary').click();

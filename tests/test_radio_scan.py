@@ -40,6 +40,14 @@ class OperatorScanTests(unittest.TestCase):
             dict(plmn='00102', name='Other', availability=2, access_technologies=[2]),
         ])
 
+    def test_scan_header_is_distinct_from_current_operator_and_empty_output(self):
+        for line in ['+COPS:', '+COPS: (1,,,"00101")', '+COPS: ,,(0-4),(0-2)']:
+            self.assertTrue(radio_wire.scan_record(line))
+        for line in ['+COPS: 0,0,"Carrier"', '+COPS: 0', ',(1,,,"00101")', '(2,,,"00102")']:
+            self.assertFalse(radio_wire.scan_record(line))
+        self.assertIsNone(radio_wire.observe(SCAN, ['+COPS:']))
+        self.assertEqual(radio_wire.observe(SCAN, ['+COPS:', '(1,,,"00101")'])['operators'][0]['plmn'], '00101')
+
     def test_incomplete_and_unrelated_records_never_supply_choices(self):
         self.assertEqual(receive([b'GETCMD:AT+COPS=?', b'OK']), ([('ok', '')], b''))
         for data in ([], ['(1,,,"00101")'], ['+COPS: 0,0,"Carrier"'],

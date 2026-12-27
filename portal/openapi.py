@@ -228,7 +228,7 @@ operation('get', toolkit_path, 'Inspect the current physical SIM menu',
 operation('post', toolkit_path, 'Check STK support or use a SIM Toolkit menu', 'ToolkitRequest',
           description='HTTPS administrators only. Probe checks a G610 once per physical SIM session. '
                       'Recheck requests a new read-only check. Neither action enables menu control. '
-                      'Read starts an M26 session. Select uses the item ID supplied '
+                      'Read starts an M26 session on GoIP-1 or a verified GST port. Select uses the item ID supplied '
                       'by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. '
                       'A selection may change the IMSI or activate a paid service.')
 toolkit_check = request({
@@ -243,6 +243,8 @@ paths[toolkit_path]['get']['responses']['200']['content']['application/json']['s
     }, ('ready',)),
     'available': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']}, 'epoch': string(),
     'event': {'type': ['string', 'null']}, 'at': {'type': ['string', 'null'], 'format': 'date-time'},
+    'cache_preview': {**toolkit_menu, 'description': 'Unverified modem cache for the requesting administrator. '
+                                                   'Read only. It can refer to an earlier card.'},
     'menu': {'anyOf': [toolkit_menu, {'type': 'null'}]}, 'pending_type': {'type': ['integer', 'null']},
     'imsi': {'type': ['string', 'null']}, 'imsis': {'type': 'array', 'items': string()},
     'status': string(), 'state': string(), 'enabled': {'type': ['boolean', 'null']},

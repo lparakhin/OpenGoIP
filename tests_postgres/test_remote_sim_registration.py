@@ -1457,6 +1457,10 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertFalse(relay.still_unbound(replace(module, connection_id='other'), pending))
             self.assertEqual(await send(3, 201), await receive(32))
             self.assertEqual(await send(1, 202), await receive(32))
+            # The A1 echo is immediate. Finish its asynchronous discovery
+            # before making C90 due for the next A3.
+            if module.discovery_task is not None:
+                await asyncio.wait_for(asyncio.shield(module.discovery_task), 3)
             with self.assertRaises(TimeoutError):
                 await receive(timeout=0.15)
             module.pending_unbound = replace(module.pending_unbound, due=monotonic() - 1)

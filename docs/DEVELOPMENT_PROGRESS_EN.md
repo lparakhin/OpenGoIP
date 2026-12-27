@@ -1,5 +1,25 @@
 # Development progress
 
+## GST operator scans and M26 SIM Toolkit
+
+FW-05, ATREF-004, ATREF-005, REM-01, SEC-03, UI-02 and LANG-01.
+[Stage 15](stage_reports/15_RESULT_EN.md#gst-operator-scans-and-m26-sim-toolkit) compares the numbered AT output and conditional STK initialization in 16 GST images.
+The [scan worker](../goipcontrol/native_radio.py) distinguishes operator lists from background queries.
+[Migration 116](../goipcontrol/migrations/116_gst_m26_toolkit.sql) and the [planner](../goipcontrol/jobs.py) permit M26 menu sessions on confirmed GST ports.
+[Read menu](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) checks the modem mode and separates the read-only cache from a menu confirmed by the current SIM.
+The [card observer](../goipcontrol/toolkit_trace.py) follows split FETCH replies, including a split status word.
+
+`python3 tools/check_dev.py` passed 465 application and 60 protocol tests.
+`python3 tools/build_openapi.py --check` passed for 173 paths and 224 operations.
+`python3 -m unittest -q test_gateway_registration` passed 81 tests.
+The foundation, physical SIM and selected Remote SIM cases passed 38 tests. Six focused cases passed again after the final transfer changes.
+`npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+The [browser test](../tools/test_noc_browser.mjs) checks the modem mode and the read-only preview.
+The [bank test](../tests_postgres/test_remote_sim_registration.py) now waits for A1 discovery before it changes the simulated C90 deadline.
+`python3 tools/repository_checks.py --verify-manifest` verified 26,515 files.
+The tests used synthetic replies. A real operator list and the installed M26 A01 menu still need hardware verification.
+No device settings or firmware changed.
+
 ## Physical slots, SIMTEST and GST radio reports
 
 INV-03, REM-01, SEC-03, UI-02, LANG-01, FW-05, ATREF-004 and ATREF-005.

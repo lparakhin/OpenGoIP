@@ -14,9 +14,11 @@ class ToolkitTrace:
         self.header = b''
         self.body = b''
         self.fetch = b''
+        self.remaining = 0
+        self.sw1 = b''
 
     def start(self, status):
-        self.body = self.fetch = b''
+        self.header = self.body = self.fetch = self.sw1 = b''
         self.state = None
         self.phase = 'ready'
         self.expected = status[1] if status[0] == 0x91 else None
@@ -35,11 +37,14 @@ class ToolkitTrace:
     def command(self, data):
         if self.phase == 'idle':
             return
-        if self.phase == 'body' and len(data) == self.header[4]:
-            self.body = data if self.header[1] == 0x14 else b''
-            self.phase = 'status'
+        if self.phase == 'body' and 0 < len(data) <= self.remaining:
+            if self.header[1] == 0x14:
+                self.body += data
+            self.remaining -= len(data)
+            if not self.remaining:
+                self.phase = 'status'
             return
-        if self.phase != 'ready' or len(data) < 5 or data[0] not in (0x00, 0x80, 0xa0):
+        if self.phase != 'ready' or len(data) < 5 or data[0] not in (0x00, 0x01, 0x02, 0x03, 0x80, 0xa0):
             return self.uncertain()
         cla, ins, p1, p2, n = data[:5]
         self.header = data[:5]
@@ -51,9 +56,14 @@ class ToolkitTrace:
         if self.state and ins in (0x12, 0x14, 0xc2):
             # A local terminal can claim or answer a request between portal polls.
             self.record(busy=True)
-        if len(data) == 5 and ins in (0xb0, 0xb2, 0xc0, 0xf2, 0x12):
+        # A USIM can open a logical channel before announcing its menu.
+        # Count unrelated data only. Do not retain file contents.
+        self.remaining = n or 256
+        if len(data) == 5 and (ins in (0xb0, 0xb2, 0xc0, 0xf2, 0x12)
+                               or (cla <= 3 and (ins, p1, p2, n) == (0x70, 0, 0, 1))):
             self.phase = 'read'
-        elif len(data) == 5 and ins in (0x20, 0x2c) and not n:
+        elif len(data) == 5 and not n and (ins in (0x20, 0x2c)
+                                          or (cla <= 3 and ins == 0x70 and p1 == 0x80)):
             self.phase = 'status'
         elif ins in (0xa4, 0x88, 0xd6, 0xdc, 0xc2, 0x14, 0x20, 0x2c) and n and len(data) in (5, 5 + n):
             self.phase = 'ack' if len(data) == 5 else 'status'
@@ -63,33 +73,52 @@ class ToolkitTrace:
             self.uncertain()
 
     def response(self, data):
-        if self.phase == 'idle' or data == b'\x60':
+        if self.phase == 'idle' or not data:
+            return
+        if data == b'\x60' and self.phase not in ('read_data', 'sw2'):
             return
         if self.phase in ('ready', 'body'):
             return self.uncertain()
         ins, width = self.header[1], self.header[4] or 256
-        if self.phase in ('ack', 'read') and data == bytes([ins]):
-            self.phase = 'body' if self.phase == 'ack' else 'read_data'
+        if self.phase == 'ack' and data == bytes([ins]):
+            self.phase = 'body'
             return
-        if ins == 0x12 and self.phase in ('read', 'read_data'):
-            if self.phase == 'read' and data[:1] == b'\x12':
+        if self.phase == 'read':
+            # A FETCH payload starts with D0. Its optional 12 procedure
+            # byte can share a packet with the payload and only SW1.
+            if data[0] == ins and (ins == 0x12 or len(data) != width + 2):
+                self.phase = 'read_data'
                 data = data[1:]
-            if self.fetch or data[:1] == b'\xd0':
-                data = self.fetch + data
-                if len(data) <= width:
-                    self.fetch = data
-                    self.phase = 'read_data'
-                    return
-                self.fetch = b''
-        if len(data) < 2 or data[-2] == 0x60 or data[-2] >> 4 not in (6, 9):
+            elif len(data) == width + 2 or (ins == 0x12 and data[0] == 0xd0):
+                self.phase = 'read_data'
+        if self.phase == 'read_data':
+            count = min(self.remaining, len(data))
+            if ins == 0x12:
+                self.fetch += data[:count]
+            self.remaining -= count
+            data = data[count:]
+            if not self.remaining:
+                self.phase = 'read_status'
+            if not data:
+                return
+        if self.phase == 'sw2':
+            data = self.sw1 + data
+            self.sw1 = b''
+        elif self.phase == 'status' and data[0] == ins:
+            data = data[1:]
+            self.phase = 'write_status'
+            if not data:
+                return
+        if not data or data[0] == 0x60 or data[0] >> 4 not in (6, 9):
             return self.uncertain()
-        payload, sw = data[:-2], data[-2:]
-        if self.phase == 'read' and len(payload) == width + 1 and payload[0] == ins:
-            payload = payload[1:]
-        elif self.phase == 'status' and payload == bytes([ins]):
-            payload = b''
-        elif payload and not (self.phase in ('read', 'read_data') and len(payload) == width):
+        if len(data) == 1:
+            self.sw1 = data
+            self.phase = 'sw2'
+            return
+        if len(data) != 2:
             return self.uncertain()
+        payload, sw = self.fetch, data
+        self.fetch = b''
         success = sw == b'\x90\x00' or sw[0] == 0x91
         self.phase = 'ready'
         self.expected = sw[1] if sw[0] == 0x91 else None
