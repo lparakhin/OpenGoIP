@@ -1102,6 +1102,9 @@ firmware_file = {
     'requested_at': {'type':['string','null'],'format':'date-time'},
 }
 firmware_release = {
+    'original': {'type': 'boolean', 'description': 'All variants match known original names and SHA-256 values.'},
+    'direct_source': {'type': ['string', 'null'], 'format': 'ipv4'},
+    'vpn_warning': {'type': ['string', 'null'], 'description': 'A warning disables the tunnel download.'},
     'changelog': {'type': ['string', 'null'], 'maxLength': 16384,
                   'description': 'Bundled release notes when all file digests match the release.'},
     'name': string(limit=100), 'revision': string(limit=64),
@@ -1114,6 +1117,7 @@ paths[firmware]['get']['responses']['200']['content']['application/json']['schem
         'items': {'type':'array','items':{'type':'object','properties':firmware_release,'required':list(firmware_release)}}}}
 operation('post', firmware, 'Publish, revoke or delete a firmware release',
           {**request({'name':string(limit=100),'revision':string(limit=64),
+                      'direct_source':{'type':'string','format':'ipv4','description':'Publish only. Allow this one IPv4 address for this release, including outside device networks. Disable VPN downloads.'},
                       'action':{'enum':['publish','revoke','delete']}}, ['name','revision','action']),
            'additionalProperties':False},
           description='HTTPS administrators only. Publishing creates fresh links for 30 minutes. '
@@ -1634,7 +1638,7 @@ uptime_report = request({
     'boot_at': {'type': ['string','null'], 'format': 'date-time'},
     'observed_at': {'type': ['string','null'], 'format': 'date-time'},
     'checked_at': {'type': ['string','null'], 'format': 'date-time'},
-    'result': {'enum': [None, 'ok', 'unavailable', 'denied', 'invalid', 'credential_error', 'identity_changed']},
+    'result': {'enum': [None, 'ok', 'unavailable', 'denied', 'invalid', 'credential_error', 'identity_changed', 'firmware_changed']},
     'history': {'type': 'array', 'maxItems': 32, 'items': uptime_event},
     'activity': {'type': 'array', 'maxItems': 8, 'items': request({
         'at': string(format='date-time'), 'ordinal': {'type': 'integer'}, 'count': {'type': 'integer'},

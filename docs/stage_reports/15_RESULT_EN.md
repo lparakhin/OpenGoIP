@@ -2,6 +2,59 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GoIP-1 firmware recovery
+
+FW-01, FW-08, SEC-03, UI-02 and LANG-01. A reported GoIP-1 upgrade from 68-2 to 68-11-OGIP002
+left the web interface online without a VPN. The next direct download stayed at 1%.
+The four [original packages](../../FW/Original-GoIP1/SHA256SUMS) match the previously recorded hashes.
+The original 68-10 and 68-11 packages already lacked the PPTP client. See the [package comparison](../../FW/OGIP003-GoIP1/TESTS.md).
+
+### Download controls
+
+The [listener](../../goipcontrol/provision_listener.py) returned 404 for an address outside the configured networks.
+This reproduces one possible cause. No production trace established the cause of the reported stall.
+An HTTPS administrator can publish a [recovery link](../NATIVE_DEPLOYMENT_EN.md#recover-a-gateway-behind-nat)
+for one IPv4 address and one release for 30 minutes. The exception excludes configuration files and other services.
+The server uses the socket peer and ignores forwarded headers. It checks tunnel admission and firmware eligibility
+even when a user copies the direct token into a VPN URL. The portal shows a warning before the user creates links.
+A new link clears the previous request time. The listener logs acceptance or rejection without a token.
+
+### Inventory and permissions
+
+[Migration 118](../../goipcontrol/migrations/118_firmware_recovery.sql) permits a new status read on eligible
+gateways that stopped after the old combined identity check. A stored serial conflict or a rejected login stays blocked.
+The [status reader](../../goipcontrol/gateway_uptime.py) distinguishes a serial mismatch from a firmware change.
+[Inventory](../../goipcontrol/device_identity.py) requires a fresh authenticated report with the saved serial and a known
+version in the same family. GST also requires the matching number of lines in that report.
+A version change clears the old command profile, modem sample and resource grant, and disables automatic SIMTEST.
+Only an applicable profile trigger can select a new built-in command profile. An audit entry records both versions.
+
+### Evidence and limits
+
+- `python3 tools/verify_goip1_pptp.py` checked 1,238 entries in each new BASE. Independent extraction confirmed the differences.
+- A local Uvicorn listener on TCP 3977 and a temporary PostgreSQL 17 database served ten GoIP-1 packages over HTTP/1.0.
+  Each complete response had 2,949,120 bytes and matched its SHA-256. A different source and a revoked link returned 404.
+- `python3 tools/check_dev.py` ran 469 baseline tests and 60 protocol reference tests.
+  `npm ci`, `npm run check:portal`, `npm run test:ui` on both backends and `npm run test:browser` passed.
+  Chromium uploaded the original and lab packages, filtered originals, issued a restricted link and revoked it.
+- [Firmware tests](../../tests_postgres/test_firmware.py) cover the source limit, refused tunnel links and original downloads.
+  [Uptime tests](../../tests_postgres/test_gateway_uptime.py) cover an upgrade from schema 117, version changes,
+  stale reports, rollback, conflicting serials and incomplete GST status. The GST regression requires a complete line count.
+
+All 263 tests across the eleven PostgreSQL modules passed, including the HTTP/1.0 socket test for 68-2.
+To repeat the PostgreSQL checks, use a separate test database and set `GOIP_TEST_DATABASE_URL`.
+Run the following command at the repository root.
+
+```bash
+PYTHONPATH=tests_postgres python3 -m unittest -v \
+  test_firmware test_firmware_bundle test_gateway_uptime test_native_remote_web \
+  test_device_setup test_simtest test_system_logs test_gateway_registration \
+  test_network_observations test_foundation test_remote_sim_registration
+```
+
+These checks used a local server, simulated status reports and package readers. They did not update a production server
+or a physical gateway. Verify boot, VPN reconnection, all required services and recovery on spare equipment.
+
 ## Operator reports and PDP activation
 
 FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.

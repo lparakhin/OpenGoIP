@@ -18,6 +18,29 @@ from test_remote_lab import response
 
 
 class GatewayPortUpgradeTests(PostgresCase):
+    def test_upgrade_118_reopens_one_read_only_for_a_matching_inventory(self):
+        migrate(self.settings, target=117)
+        with Connection(self.settings) as db:
+            for device, serial, result in [('same', 'TEST', 'identity_changed'),
+                                           ('foreign', 'OTHER', 'identity_changed'), ('login', 'TEST', 'denied')]:
+                db.execute("INSERT INTO devices(id,name,kind,capacity,created_at,serial,firmware) "
+                           "VALUES(?,?,'gateway',1,now()::text,'TEST','GHSFVT-1.1-68-2')", (device, device))
+                db.execute("INSERT INTO device_identity_reports(device_id,serial,firmware,model,observed_at) "
+                           "VALUES(?,?,'GHSFVT-1.1-68-11-OGIP002','GoIP',now())", (device, serial))
+                db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,source_ip,generation,"
+                           "nonce,ciphertext,radmin_connection_id) VALUES(?,'radmin',0,?,'192.0.2.1',?,?,?,'active')",
+                           (device, device, device, b'a'*12, b'b'*48))
+                db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result) "
+                           "VALUES(?,?,?,now(),?)", (device, b'a'*12, b'b'*48, result))
+        migrate(self.settings)
+        self.assertIsNone(uptime.claim(self.settings, ('foreign','foreign')))
+        self.assertIsNone(uptime.claim(self.settings, ('login','login')))
+        check = uptime.claim(self.settings, ('same','same'))
+        self.assertEqual(check['firmware'], 'GHSFVT-1.1-68-2')
+        self.assertIsNone(uptime.claim(self.settings, ('same','same')))
+        uptime.finish(self.settings, check, 'identity_changed')
+        self.assertIsNone(uptime.claim(self.settings, ('same','same')))
+
     def test_upgrade_107_preserves_placement_and_grants_no_device_radio_profile(self):
         migrate(self.settings, target=107)
         with Connection(self.settings) as db:
@@ -101,6 +124,58 @@ class UptimeTests(PostgresCase):
         self.assertNotIn(self.login_data['password'], result.text)
         self.assertNotIn('ciphertext', result.text)
         return result.json()['uptime']
+
+    def test_firmware_transition_and_rollback_keep_the_same_gateway(self):
+        original = 'GHSFVT-1.1-68-2'
+        updated = 'GHSFVT-1.1-68-11-OGIP002'
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='GoIP-1 with G610',firmware=?,profile_id=NULL WHERE id=?",
+                       (original, self.device))
+            db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture'")
+            db.execute("INSERT INTO device_identity_reports(device_id,serial,firmware,model,observed_at) "
+                       "VALUES(?,'GOIP-TEST',?,'GoIP',now()-interval '2 hours')", (self.device, original))
+        self.write(self.config, self.login_data)
+        for value in (updated, 'GHSFVT-1.1-68-11-OGIP003', original):
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")
+            claim = uptime.claim(self.settings, self.identity)
+            page = (f'var uptime_s="80";<table><tr><td id="sn">GOIP-TEST</td>'
+                    f'<td id="version">{value}</td><td id="l1_gsm_sim"></td></tr></table>').encode()
+            result = uptime.measurement(claim, 200, page)
+            self.assertEqual(result[:2], ('ok', 80))
+            uptime.finish(self.settings, claim, *result)
+            with Connection(self.settings) as db:
+                row = db.execute("SELECT d.serial,d.firmware,i.firmware AS reported,d.profile_id,d.model "
+                                 "FROM devices d JOIN device_identity_reports i ON d.id=i.device_id "
+                                 "WHERE d.id=?", (self.device,)).fetchone()
+                self.assertEqual(row, dict(serial='GOIP-TEST', firmware=value, reported=value,
+                                           model='GoIP-1 with G610',
+                                           profile_id='ghsfvt-68-2-dial-bench' if value == original else None))
+                self.assertEqual(self.report()['result'], 'ok')
+                device_identity.save(db, self.device, claim['checked_at'] - timedelta(seconds=1),
+                                     dict(serial='GOIP-TEST', firmware=claim['firmware']))
+                self.assertEqual(db.execute('SELECT firmware FROM devices WHERE id=?',
+                                            (self.device,)).fetchone()['firmware'], value)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM audit WHERE action='gateway.firmware.observed' "
+                                        "AND entity_id=?", (self.device,)).fetchone()['n'], 3)
+
+    def test_firmware_change_requires_fresh_matching_serial_and_layout(self):
+        check = dict(serial='GOIP-TEST', firmware='GHSFVT-1.1-68-2', capacity=1, base_xml=True)
+        for sn, fw, rows, expected in (
+                ('OTHER', 'GHSFVT-1.1-68-11', 1, 'identity_changed'),
+                ('', 'GHSFVT-1.1-68-11', 1, 'firmware_changed'),
+                ('GOIP-TEST', 'GHSFVT-1.1-68-11', 4, 'firmware_changed'),
+                ('GOIP-TEST', 'GST1610-1.01-70-18', 1, 'firmware_changed'),
+                ('GOIP-TEST', 'GHSFVT-1.1-68-11', 1, 'ok')):
+            ports = ''.join(f'<l{k}_gsm_sim/>' for k in range(1, rows + 1))
+            page = f'<status><sn>{sn}</sn><version>{fw}</version>{ports}</status>'.encode()
+            self.assertEqual(uptime.measurement(check, 200, page)[0], expected)
+        check.update(capacity=4, firmware='GST1610-1.01-70-15')
+        status = '<status><sn>GOIP-TEST</sn><version>GST1610-1.01-70-19-OGIP001</version>'
+        for count, expected in ((0, 'firmware_changed'), (1, 'firmware_changed'), (4, 'ok')):
+            rows = ''.join(f'<l{k}_gsm_sim/>' for k in range(1, count + 1))
+            self.assertEqual(uptime.measurement(check, 200, (status + rows + '</status>').encode())[0], expected)
 
     def test_baseline_jitter_reconnect_reboot_and_gap(self):
         at = datetime.now(UTC) - timedelta(hours=4)

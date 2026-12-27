@@ -115,7 +115,7 @@ If you delete an included release, the next native upgrade imports it again with
 3. Compare the displayed SHA-256 values with your trusted copies. Check **Models in header** and the suffix.
    The DBL length, checksum and section checks detect damage. They cannot establish the origin or hardware compatibility.
    Keep the supplier's suffixes. Some standard and CM images have identical model lists.
-4. Select **Create links**. The two URLs use one private download token for 30 minutes.
+4. Select **Create links**. The available URLs use one private download token for 30 minutes.
    Copy **Direct** for an admitted source that can reach the VPS IPv4 address on TCP 3977.
    Copy **PPTP** for an enabled device with an assigned tunnel address and an active Device VPN.
    The server checks the tunnel device type. Only a SIM Bank tunnel can request an SMBT32 image through the VPN.
@@ -125,7 +125,7 @@ If you delete an included release, the next native upgrade imports it again with
    Use only a trusted network. The device uses HTTP. A person with the link on an admitted network
    can read all variants of that release. HTTP does not protect the transfer against changes.
    A device update can interrupt all lines or bank slots before it downloads the package.
-6. After the transfer, select **Refresh** to see **Last request** in UTC. This time records a file request.
+6. After the transfer, select **Refresh requests** to see **Last request** in UTC. This time records a file request.
    Check the installed version and operation on the gateway separately. Some updaters skip an equal version.
    Select **Revoke links** to stop new downloads. Revocation cannot stop a transfer already in progress.
 
@@ -142,6 +142,32 @@ To replace a file with different content, use a new release name or delete the r
 **Delete release** removes all its variants. A database restore keeps the files and revokes the links.
 Allow disk space for the files in the database, transaction log and backups.
 
+### Recover a gateway behind NAT
+
+A progress indicator at 1% does not show whether the request reached the server.
+A standard link returns HTTP 404 if the router address is outside the configured device networks.
+The same status also covers an expired link, a missing variant and a disallowed VPN download.
+
+1. Keep local access. Verify the device, board, exact starting version and recovery procedure.
+   Back up the configuration. Leave management ports closed on the router.
+2. In **Platform → Firmware**, select **Original packages** to see known originals.
+   The original GoIP-1 builds 68-2 and 68-9 include the PPTP client. Builds 68-10 and 68-11 lack it.
+   The Original label requires a file name and SHA-256 match. It does not certify downgrade compatibility.
+3. For an address outside the device networks, revoke any old links. Open **Recover through a NAT router**.
+   Enter the current public IPv4 address that the server sees from the router. Select **Create direct link**.
+   This link admits only that IPv4 for 30 minutes, even if other networks normally have access.
+   It does not enable configuration downloads, RADMIN or other device services.
+4. Use **Direct** only on a trusted path. These gateways use plain HTTP.
+   Only use the complete URL for the selected package. Keep it private.
+5. Check **Refresh requests**. The server resets the time for a new link.
+   Check the listener log with `journalctl -u opengoip@provision-listen.service --since "15 minutes ago" --no-pager`.
+   An accepted request shows the response size. It does not confirm a complete transfer, flash write or reboot.
+   If no request appears, check the URL, listener, external route and TCP 3977 firewall rules before you retry.
+6. Revoke the link. Verify the device through local access before you rely on any remote path.
+
+The server refuses tunnel downloads for GoIP-1 images without a known client and for untested OGIP003 images.
+Changing the host in the URL does not remove this check. Do not open all device networks to work around a failed transfer.
+
 ### Verify the gateway after an OGIP update
 
 The native installer imports the [GoIP and SIM Bank laboratory packages](../FW/README.md) into the firmware library.
@@ -153,7 +179,12 @@ An OpenGoIP upgrade does not start a firmware update.
    reports `SMBT32-1.01-4-10-OGIP003`. A GST gateway with monitoring reports `GST1610-1.01-70-19-OGIP002`.
 2. In **GoIP gateways** or **SIM Bank**, select **Read device details** for that device and sign in.
    If a serial number or model differs, stop and check the equipment.
-3. If the inventory still shows the previous firmware, open **Hardware profile**.
+3. For supported GoIP builds, the authenticated status report updates the version when the serial matches
+   and both versions belong to the same supported family. A GST report must include the matching line count.
+   This also applies after a rollback.
+   A download alone cannot update the inventory. A different serial stops the check.
+   OpenGoIP clears the old command profile and resource grant. A matching built-in profile can apply to the new version.
+   If the inventory still shows the previous firmware, open **Hardware profile**.
    Enter the exact new firmware. Keep **Automatic** for a gateway that used the automatic profile.
    Do not reuse a tested profile for another version. Select **Save profile**.
 4. Read the device details again. Check the physical line count and modem types or the bank slots.
@@ -424,7 +455,7 @@ Check the exact firmware and the physical line count before you start. The follo
 
 | Firmware | Lines or slots | SIMTEST | GSM console |
 | --- | --- | --- | --- |
-| GHSFVT-1.1-68-2, -9, -10, -11 and their OGIP002 builds | 1 | Yes | Yes |
+| GHSFVT-1.1-68-2, -9, -10, -11 and their OGIP002 builds, plus 68-10 and 68-11 OGIP003 | 1 | Yes | Yes |
 | GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001, -19-OGIP002 | 1, 4, 8, 16, 32 | Yes | Yes |
 | GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
 | SMBT32-1.01-4-10, -OGIP002 and -OGIP003 | 1 to 32 slots | Yes | No |

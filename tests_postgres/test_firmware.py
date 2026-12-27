@@ -1,11 +1,16 @@
 from hashlib import md5, sha256
+from http.client import HTTPResponse
 from pathlib import Path
+import socket
 from struct import pack_into
+import threading
+import time
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+import uvicorn
 
 from goipcontrol import firmware, provision_listener
 from goipcontrol.database import Connection, migrate
@@ -220,3 +225,113 @@ class FirmwareTests(FirmwareCase):
             response = self.upload(data=data, filename=name)
             self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(len(self.releases()), 2)
+
+
+class RecoveryTests(FirmwareCase):
+    def test_original_goip1_over_http_10(self):
+        # A legacy client needs the full binary response with a known length.
+        name = 'GHSFVT-1.1-68-2.pkg'
+        data = (Path(__file__).resolve().parents[1] / 'FW/Original-GoIP1' / name).read_bytes()
+        self.assertEqual(self.upload(data=data, filename=name).status_code, 200)
+        self.assertEqual(self.change('publish').status_code, 200)
+        path = urlsplit(self.releases()[0]['direct_url']).path
+        listener = provision_listener.create_app(self.settings, '127.0.0.1/32')
+        server = uvicorn.Server(uvicorn.Config(listener, access_log=False, proxy_headers=False, log_config=None))
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            sock.listen()
+            thread = threading.Thread(target=server.run, kwargs={'sockets': [sock]}, daemon=True)
+            thread.start()
+            try:
+                deadline = time.monotonic() + 5
+                while thread.is_alive() and not server.started and time.monotonic() < deadline:
+                    time.sleep(.02)
+                self.assertTrue(server.started)
+                with socket.create_connection(sock.getsockname(), timeout=10) as client:
+                    client.sendall(f'GET {path} HTTP/1.0\r\nConnection: close\r\n\r\n'.encode('ascii'))
+                    with HTTPResponse(client) as response:
+                        response.begin()
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(response.length, len(data))
+                        self.assertFalse(response.chunked)
+                        self.assertEqual(response.read(), data)
+            finally:
+                server.should_exit = True
+                thread.join(5)
+                self.assertFalse(thread.is_alive())
+
+    def recovery(self, group, address, **extra):
+        return self.portal.post(firmware.ROOT, headers={**self.headers, 'Idempotency-Key': uuid4().hex},
+                                json={'name': group['name'], 'revision': group['revision'], 'action': 'publish',
+                                      'direct_source': address, **extra})
+
+    def test_direct_link_is_scoped_to_one_nat_address(self):
+        nat = '198.51.100.89'
+        name = 'GHSFVT-1.1-68-2.pkg'
+        data = (Path(__file__).resolve().parents[1] / 'FW/Original-GoIP1' / name).read_bytes()
+        self.assertEqual(self.upload(data=data, filename=name).status_code, 200)
+        self.settings.server_ipv4 = None
+        self.assertEqual(self.recovery(self.releases()[0], nat).status_code, 409)
+        self.settings.server_ipv4 = PUBLIC
+        self.assertEqual(self.change('publish').status_code, 200)
+        group, = self.releases()
+        self.assertTrue(group['original'])
+        self.assertIsNone(group['vpn_warning'])
+        self.assertEqual(self.fetch(group['direct_url'], nat).status_code, 404)
+        for bad in [None, 42, TUNNEL, '::1', '0.0.0.0/0', '127.0.0.1', '224.1.1.1', '198.51.100.89/32']:
+            self.assertEqual(self.recovery(group, bad).status_code, 422, bad)
+        self.assertEqual(self.recovery(group, nat, action='revoke').status_code, 422)
+        self.assertEqual(self.recovery(group, nat).status_code, 200)
+        active, = self.releases()
+        self.assertIsNone(active['pptp_url'])
+        self.assertEqual(active['direct_source'], nat)
+        url = active['direct_url']
+        self.assertNotEqual(url, group['direct_url'])
+        self.assertEqual(self.fetch(group['direct_url']).status_code, 404)
+        for peer in [PEER, '198.51.100.88', TUNNEL]:
+            self.assertEqual(self.fetch(url, peer).status_code, 404)
+        self.assertIsNone(self.releases()[0]['files'][0]['requested_at'])
+        with TestClient(self.listener, client=(PEER, 32411)) as client:
+            self.assertEqual(client.get(url, headers={'X-Forwarded-For': nat}).status_code, 404)
+        result = self.fetch(url, nat)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.content, data)
+        self.assertEqual(int(result.headers['Content-Length']), len(data))
+        self.assertIsNotNone(self.releases()[0]['files'][0]['requested_at'])
+        self.assertEqual(self.change('revoke').status_code, 200)
+        self.assertEqual(self.fetch(url, nat).status_code, 404)
+        self.assertEqual(self.change('publish').status_code, 200)
+        active, = self.releases()
+        self.assertIsNone(active['direct_source'])
+        self.assertIsNone(active['files'][0]['requested_at'])
+        self.assertEqual(self.fetch(active['direct_url'], nat).status_code, 404)
+        self.assertEqual(self.recovery(active, nat).status_code, 200)
+        url = self.releases()[0]['direct_url']
+        with Connection(self.settings) as db:
+            pause_restored_access(db, 118)
+            self.assertIsNone(db.execute('SELECT direct_source FROM gateway_firmware').fetchone()['direct_source'])
+        self.assertEqual(self.fetch(url, nat).status_code, 404)
+
+    def test_vpn_guard_checks_bytes_even_if_the_ticket_is_copied(self):
+        root = Path(__file__).resolve().parents[1] / 'FW'
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('g','G','gateway',1,now()::text)")
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES('g',?)", (TUNNEL,))
+        for folder, suffix in [('Original-GoIP1', ''), ('OGIP002-5VT1310', '-OGIP002'), ('OGIP003-GoIP1', '-OGIP003')]:
+            for n in (10, 11):
+                name = f'GHSFVT-1.1-68-{n}{suffix}.pkg'
+                data = (root / folder / name).read_bytes()
+                self.assertEqual(self.upload(data=data, filename=name).status_code, 200)
+                group = next(r for r in self.releases() if r['name'] == name)
+                self.assertEqual(group['original'], not suffix)
+                self.assertTrue(group['vpn_warning'])
+                self.assertEqual(self.change('publish', group).status_code, 200)
+                active = next(r for r in self.releases() if r['name'] == name)
+                self.assertIsNone(active['pptp_url'])
+                self.assertEqual(self.fetch(active['direct_url'], TUNNEL).status_code, 404)
+                self.assertEqual(self.fetch(active['direct_url']).content, data)
+        renamed = 'GHSFVT-1.1-68-2.pkg'
+        self.assertEqual(self.upload(data=data, filename=renamed).status_code, 200)
+        alias = next(r for r in self.releases() if r['name'] == renamed)
+        self.assertFalse(alias['original'])
+        self.assertTrue(alias['vpn_warning'])

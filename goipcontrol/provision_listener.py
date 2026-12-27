@@ -40,16 +40,17 @@ def create_app(settings, network):
             source = IPv4Address(request.client.host)
         except ValueError:
             return missing
-        if source not in allowed:
-            return missing
         try:
             with Connection(settings) as db:
-                data = firmware.download(db, ticket, match[2] or '', str(source))
+                data = firmware.download(db, ticket, match[2] or '', str(source), admitted=source in allowed)
         except psycopg.Error:
             LOG.error('The firmware database is unavailable')
             return Response(status_code=503, headers=HEADERS)
         if data is None:
+            LOG.info('Firmware request rejected. Source in device networks=%s, variant=%s',
+                     source in allowed, match[2] or 'standard')
             return missing
+        LOG.info('Firmware request accepted. Bytes=%d, variant=%s', len(data), match[2] or 'standard')
         return Response(data, media_type='application/octet-stream', headers=HEADERS)
 
     @app.get('/cfg/{ticket}')

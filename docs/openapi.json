@@ -1154,7 +1154,8 @@
                                       "denied",
                                       "invalid",
                                       "credential_error",
-                                      "identity_changed"
+                                      "identity_changed",
+                                      "firmware_changed"
                                     ]
                                   },
                                   "history": {
@@ -2064,7 +2065,8 @@
                             "denied",
                             "invalid",
                             "credential_error",
-                            "identity_changed"
+                            "identity_changed",
+                            "firmware_changed"
                           ]
                         },
                         "history": {
@@ -32922,6 +32924,24 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "original": {
+                            "type": "boolean",
+                            "description": "All variants match known original names and SHA-256 values."
+                          },
+                          "direct_source": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "ipv4"
+                          },
+                          "vpn_warning": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "A warning disables the tunnel download."
+                          },
                           "changelog": {
                             "type": [
                               "string",
@@ -33009,6 +33029,9 @@
                           }
                         },
                         "required": [
+                          "original",
+                          "direct_source",
+                          "vpn_warning",
                           "changelog",
                           "name",
                           "revision",
@@ -33278,6 +33301,11 @@
                     "maxLength": 64,
                     "description": "",
                     "minLength": 1
+                  },
+                  "direct_source": {
+                    "type": "string",
+                    "format": "ipv4",
+                    "description": "Publish only. Allow this one IPv4 address for this release, including outside device networks. Disable VPN downloads."
                   },
                   "action": {
                     "enum": [

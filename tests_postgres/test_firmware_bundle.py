@@ -33,6 +33,9 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
         self.assertIn('SMBT32-1.01-4-10-OGIP003.pkg', releases)
         for version in (2, 9, 10, 11):
             self.assertIn(f'GHSFVT-1.1-68-{version}-OGIP002.pkg', releases)
+            self.assertIn(f'GHSFVT-1.1-68-{version}.pkg', releases)
+        for version in (10, 11):
+            self.assertIn(f'GHSFVT-1.1-68-{version}-OGIP003.pkg', releases)
         files = sum(map(len, releases.values()))
         with Connection(self.settings) as db:
             self.assertEqual(firmware_bundle.import_packages(db, stage), (files, []))

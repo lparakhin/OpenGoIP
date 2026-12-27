@@ -28,13 +28,25 @@ UPTIME = re.compile(rb'\bvar\s+uptime_s\s*=\s*(["\'])([0-9]{1,10})(?:\.[0-9]{1,6
 GSM_PROFILE = f"d.capacity=1 AND d.firmware IN {device_identity.GHS_FIRMWARE} "
 # A read of the gateway status requires no modem profile. Retain the identity
 # and profile checks and keep the GoIP-1 GSM supplement separate.
-SUPPORTED = (
+PROFILE = (
     "d.kind='gateway' "
     "AND (d.profile_id IS NULL OR EXISTS (SELECT 1 FROM device_profiles p WHERE p.id=d.profile_id "
     "AND p.evidence_kind<>'synthetic' AND p.model=d.model AND p.firmware=d.firmware)) "
-    "AND NOT EXISTS (SELECT 1 FROM device_identity_reports i WHERE i.device_id=d.id AND "
+)
+SUPPORTED = (
+    f"{PROFILE} AND NOT EXISTS (SELECT 1 FROM device_identity_reports i WHERE i.device_id=d.id AND "
     "((i.firmware<>'' AND i.firmware<>d.firmware) OR (d.serial<>'' AND i.serial<>'' AND i.serial<>d.serial)))"
 )
+
+
+# A previous device-details read can already contain the new firmware.
+# Permit only the status read while the two records disagree.
+STATUS_SUPPORTED = f"""({SUPPORTED} OR ({PROFILE} AND d.serial<>'' AND EXISTS (
+    SELECT 1 FROM device_identity_reports i WHERE i.device_id=d.id AND i.serial=d.serial
+    AND i.firmware<>d.firmware AND (i.reported_capacity IS NULL OR i.reported_capacity=d.capacity)
+    AND ((d.capacity=1 AND i.firmware IN {device_identity.GHS_FIRMWARE} AND d.firmware IN {device_identity.GHS_FIRMWARE})
+      OR (d.capacity IN {device_identity.GATEWAY_PORTS} AND i.firmware IN {device_identity.GST_FIRMWARE}
+          AND d.firmware IN {device_identity.GST_FIRMWARE})))))"""
 
 
 def parse(payload):
@@ -227,9 +239,9 @@ def claim(settings, identity):
             "UPDATE gateway_uptime u SET checked_at=clock_timestamp() "
             "FROM gateway_credentials c JOIN devices d ON d.id=c.device_id "
             "WHERE d.id=? AND c.generation=? AND c.protocol='radmin' AND c.generation=u.generation "
-            f"AND c.radmin_connection_id IS NOT NULL AND d.enabled=1 AND {SUPPORTED} AND {DUE} "
+            f"AND c.radmin_connection_id IS NOT NULL AND d.enabled=1 AND {STATUS_SUPPORTED} AND {DUE} "
             f"AND {IDLE} "
-            "RETURNING u.generation,u.nonce,u.ciphertext,u.checked_at,d.firmware,d.serial,d.id AS device_id,"
+            "RETURNING u.generation,u.nonce,u.ciphertext,u.checked_at,d.firmware,d.serial,d.capacity,d.id AS device_id,"
             f"(u.result IS NULL AND NOT ({GSM_PROFILE}) AND NOT EXISTS (SELECT 1 FROM device_identity_reports i "
             "WHERE i.device_id=d.id AND i.reported_capacity IS NOT NULL)) AS base_xml",
             (*identity, POLL_SECONDS),
@@ -272,8 +284,11 @@ def measurement(check, status, payload):
         if base and payload.lstrip().startswith((b'<?xml', b'<status>')):
             return 'unavailable', None
         return 'invalid', None
-    if any(check.get(k) and v != check[k] for k, v in fields.items() if k in ('serial', 'firmware')):
+    if check.get('serial') and fields.get('serial', check['serial']) != check['serial']:
         return 'identity_changed', None
+    if check.get('firmware') and fields.get('firmware', check['firmware']) != check['firmware']:
+        if not device_identity.same_gateway_update(check, fields):
+            return 'firmware_changed', None
     if base and not fields:
         return 'unavailable', None
     if not base and seconds is None and not fields.get('reported_capacity'):

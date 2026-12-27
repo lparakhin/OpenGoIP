@@ -1,6 +1,7 @@
 """Private firmware library and short-lived HTTP downloads for legacy GoIP clients."""
 
 from hashlib import md5, sha256
+from ipaddress import IPv4Address, IPv4Network
 import json
 import re
 import secrets
@@ -24,6 +25,53 @@ KNOWN_BASE = {
     '984f769f07c6f705b21e377b140d07ddb6bc66638866d3066092224970d7c894': '',
     '018e5bdc21044d0b042daaf153746a41098b1a60c129f90c8faebe22c745c740': '.cm',
 }
+
+
+# File names alone do not identify a vendor image or a working VPN client.
+ORIGINALS = {
+    'GHSFVT-1.1-68-2.pkg': '869cc98fe79c0d672e311d842bbe3d94110ba2de015f7be906e2140fc7b147fd',
+    'GHSFVT-1.1-68-9.pkg': 'd17b949477a9570bc4b1bcb291e6aa58e60a2b73caa09ac8b01dbcdbababfa16',
+    'GHSFVT-1.1-68-10.pkg': '33a6436a4a585bdf2dc7c2890410294583d327c52aa2a1fda24be25f37d808bb',
+    'GHSFVT-1.1-68-11.pkg': 'e655637e72c4bf45bf64a2bf93638d70fc9911e74d6716810888f98edff9b3de',
+    'GST1610-1.01-70-18.pkg': '950253068b36807b17802c50ba0e91854a3d6c88acfb28b60684aa6010128330',
+    'SMBT32-1.01-4-10.pkg': '92037db6f9b54e2455384941a89b6007ebafa60506555d54f0bb47d55819d638',
+}
+GOIP1_PPTP = {
+    ORIGINALS['GHSFVT-1.1-68-2.pkg'], ORIGINALS['GHSFVT-1.1-68-9.pkg'],
+    'c8347008c7949c76458181e1e8ec980ed9ce99f483e9bce36cde21884eb43fda',
+    '36231dbc518dd969ed93adc922c5a9b42fe145a970d205b9863dfefae9207174',
+}
+MISSING_PPTP = {
+    ORIGINALS['GHSFVT-1.1-68-10.pkg'], ORIGINALS['GHSFVT-1.1-68-11.pkg'],
+    '638491de1bef889e78c3f5181033d03d0e77c3d5ee02a69f883af74c498f28a3',
+    '8c8684d1bf36eff4cfa61639e95a8143519e6b3f2c3235daa4cb23057e8d6984',
+}
+GOIP1_LAB = {
+    'cc9e00b610c957378c2b182842759d106772bb73539754dfb079c869cd77d133',
+    '1947b3ebbec711fd545544e58a54abdb42e14bc2bb0d9440fec29facf4bf27cf',
+}
+TUNNEL = IPv4Network('10.243.84.0/24')
+
+
+def recovery_source(value):
+    try:
+        address = IPv4Address(value) if isinstance(value, str) else None
+    except ValueError:
+        address = None
+    if (not address or address in TUNNEL or address.is_loopback or address.is_link_local
+            or address.is_multicast or address.is_reserved or address.packed[0] == 0):
+        raise APIError(422, 'Enter one IPv4 address for the gateway or its NAT router. Do not enter a network.')
+    return str(address)
+
+
+def vpn_warning(name, digest):
+    if digest in MISSING_PPTP:
+        return 'This build has no PPTP client. After restart the gateway cannot reconnect by VPN.'
+    if digest in GOIP1_LAB:
+        return 'Lab build with PPTP. Boot and VPN reconnection still need hardware tests. Use a spare gateway with local recovery.'
+    if name.startswith('GHSFVT-') and digest not in GOIP1_PPTP:
+        return 'PPTP support is unverified for this GoIP-1 package. Use local recovery.'
+    return None
 
 
 def inspect(filename, data):
@@ -78,7 +126,7 @@ def inspect(filename, data):
 def inventory(db, settings):
     rows = db.execute(
         'SELECT name,suffix,models,digest,changelog,octet_length(package) AS size,uploaded_at,requested_at,'
-        'CASE WHEN expires_at > now() THEN ticket END AS active,expires_at '
+        'CASE WHEN expires_at > now() THEN ticket END AS active,expires_at,host(direct_source) AS direct_source '
         'FROM gateway_firmware ORDER BY name DESC,suffix'
     ).fetchall()
     groups = {}
@@ -87,12 +135,18 @@ def inventory(db, settings):
         if name not in groups:
             ticket = row['active']
             path = f":{PORT}/fw/{ticket}/g.pkg"
+            locked = row['direct_source'] if ticket else None
+            warning = vpn_warning(name, row['digest'])
             groups[name] = {
+                'direct_source': locked, 'vpn_warning': warning,
+                'original': True,
                 'name': name, 'files': [], 'changelog': row['changelog'],
                 'expires_at': row['expires_at'].isoformat() if ticket else None,
                 'direct_url': f'http://{settings.server_ipv4}{path}' if ticket and settings.server_ipv4 else None,
-                'pptp_url': f'http://10.243.84.1{path}' if ticket else None,
+                'pptp_url': f'http://10.243.84.1{path}' if ticket and not locked and not warning else None,
             }
+        if ORIGINALS.get(name + row['suffix']) != row['digest']:
+            groups[name]['original'] = False
         if groups[name]['changelog'] != row['changelog']:
             # A manual variant can be part of a bundled release.
             groups[name]['changelog'] = None
@@ -113,7 +167,7 @@ def revision(files):
 
 def add_variant(db, name, suffix, models, digest, data):
     """Call under the firmware lock. Old links must not grant access to new files."""
-    db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL WHERE name=? AND ticket IS NOT NULL',
+    db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL,direct_source=NULL WHERE name=? AND ticket IS NOT NULL',
                (name,))
     db.execute('INSERT INTO gateway_firmware(name,suffix,models,digest,package) VALUES(?,?,?,?,?)',
                (name, suffix, models, digest, data))
@@ -122,17 +176,23 @@ def add_variant(db, name, suffix, models, digest, data):
 def write(db, user, path, body, idem, filename=''):
     if not idem or len(idem) > 200:
         raise APIError(400, 'Provide an Idempotency-Key.')
+    source = None
     if path == UPLOAD:
         name, suffix, models = inspect(filename, body)
         digest = sha256(body).hexdigest()
         action = 'upload'
         fingerprint = sha256((filename + ':' + digest).encode()).hexdigest()
     else:
-        if (body.keys() != {'action','name','revision'} or body['action'] not in ('publish','revoke','delete')
+        allowed = {'action', 'name', 'revision'}
+        if body.get('action') == 'publish' and 'direct_source' in body:
+            allowed.add('direct_source')
+        if (body.keys() != allowed or body['action'] not in ('publish','revoke','delete')
                 or not isinstance(body['name'], str) or not NAME.fullmatch(body['name'])
                 or not body['name'].endswith('.pkg') or not isinstance(body['revision'], str)):
             raise APIError(422, 'Select a firmware release and action.')
         action, name = body['action'], body['name']
+        if 'direct_source' in body:
+            source = recovery_source(body['direct_source'])
         fingerprint = sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     scope = 'POST' + path
     with db.raw.transaction():
@@ -161,29 +221,39 @@ def write(db, user, path, body, idem, filename=''):
             if not files or body['revision'] != revision(files):
                 raise APIError(409, 'The release changed. Refresh the firmware list.')
             if action == 'publish':
-                db.execute("UPDATE gateway_firmware SET ticket=?,expires_at=now()+interval '30 min' WHERE name=?",
-                           (secrets.token_urlsafe(16), name))
+                db.execute("UPDATE gateway_firmware SET ticket=?,expires_at=now()+interval '30 min',"
+                           "direct_source=?::inet,requested_at=NULL WHERE name=?",
+                           (secrets.token_urlsafe(16), source, name))
             elif action == 'revoke':
-                db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL WHERE name=?', (name,))
+                db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL,direct_source=NULL WHERE name=?', (name,))
             else:
                 db.execute('DELETE FROM gateway_firmware WHERE name=?', (name,))
         audit(db, live, 'firmware.' + action, filename if action == 'upload' else name,
-              digest if action == 'upload' else body['revision'])
+              digest if action == 'upload' else body['revision'] + (f' direct {source}' if source else ''))
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (live['id'], scope, idem, fingerprint, '{"ok":true}'))
     return {'ok': True}
 
 
-def download(db, ticket, suffix, source):
-    # The native firewall admits assigned tunnel peers. Also reject unknown
-    # private addresses if the listener runs without that firewall.
-    row = db.execute(
-        'UPDATE gateway_firmware SET requested_at=clock_timestamp() '
-        "WHERE ticket=? AND suffix=? AND expires_at>clock_timestamp() AND ("
-        "NOT (?::inet <<= inet '10.243.84.0/24') OR EXISTS (SELECT 1 FROM pptp_tunnel_sources t "
-        "JOIN devices d ON d.id=t.device_id WHERE t.address=?::inet AND d.enabled=1 "
-        "AND d.kind=CASE WHEN starts_with(gateway_firmware.name,'SMBT32-') THEN 'simbank' ELSE 'gateway' END)) "
-        'RETURNING package,digest', (ticket, suffix, source, source)
-    ).fetchone()
-    if row and sha256(row['package']).hexdigest() == row['digest']:
+def download(db, ticket, suffix, source, *, admitted):
+    # Check the source, the package and expiry together. A recovery ticket only
+    # accepts its designated IPv4, even if other networks are normally admitted.
+    tunnel = IPv4Address(source) in TUNNEL
+    if tunnel and not admitted:
+        return None
+    with db.raw.transaction():
+        row = db.execute(
+            'SELECT name,package,digest FROM gateway_firmware '
+            'WHERE ticket=? AND suffix=? AND expires_at>clock_timestamp() AND '
+            '((direct_source IS NULL AND ?) OR direct_source=?::inet) AND '
+            "(NOT ? OR EXISTS (SELECT 1 FROM pptp_tunnel_sources t "
+            "JOIN devices d ON d.id=t.device_id WHERE t.address=?::inet AND d.enabled=1 "
+            "AND d.kind=CASE WHEN starts_with(gateway_firmware.name,'SMBT32-') THEN 'simbank' ELSE 'gateway' END)) "
+            'FOR UPDATE', (ticket, suffix, admitted, source, tunnel, source)
+        ).fetchone()
+        if not row or (tunnel and vpn_warning(row['name'], row['digest'])):
+            return None
+        if sha256(row['package']).hexdigest() != row['digest']:
+            return None
+        db.execute('UPDATE gateway_firmware SET requested_at=clock_timestamp() WHERE ticket=? AND suffix=?',
+                   (ticket, suffix))
         return row['package']
-    return None

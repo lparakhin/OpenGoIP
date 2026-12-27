@@ -24,7 +24,8 @@ FIELDS = ('serial', 'firmware', 'model')
 PORT_FIELD = re.compile(r'l([0-9]+)_(status_line|gsm_status|gsm_sim|module_status(?:_voip|_gsm)?)')
 GATEWAY_PORTS = (1, 4, 8, 16, 32)
 GHS_STOCK = tuple(f'GHSFVT-1.1-68-{n}' for n in (2, 9, 10, 11))
-GHS_RESOURCES = tuple(f'{version}-OGIP002' for version in GHS_STOCK)
+GHS_RESOURCES = (tuple(f'{version}-OGIP002' for version in GHS_STOCK)
+                 + ('GHSFVT-1.1-68-10-OGIP003', 'GHSFVT-1.1-68-11-OGIP003'))
 GHS_FIRMWARE = GHS_STOCK + GHS_RESOURCES
 BANK_RESOURCES = 'SMBT32-1.01-4-10-OGIP002'
 BANK_MCC = 'SMBT32-1.01-4-10-OGIP003'
@@ -157,6 +158,45 @@ def parse(kind, payload, *, html=False):
     return result
 
 
+def same_gateway_update(device, fields):
+    """Use one authenticated report. Never fill gaps from an earlier report."""
+    previous, current = device.get('firmware'), fields.get('firmware')
+    capacity = device.get('capacity')
+    if (not device.get('serial') or fields.get('serial') != device['serial']
+            or not current or previous == current or fields.get('reported_capacity', capacity) != capacity):
+        return False
+    # GHSFVT is single-port. A GST build supports several layouts. A partial
+    # XML report alone must not grant commands for a new GST hardware profile.
+    return ((capacity == 1 and previous in GHS_FIRMWARE and current in GHS_FIRMWARE)
+            or (capacity in GATEWAY_PORTS and fields.get('reported_capacity') == capacity
+                and previous in GST_FIRMWARE and current in GST_FIRMWARE))
+
+
+def update_firmware(db, device_id, values, observed_at):
+    if not values.get('serial') or not values.get('firmware'):
+        return
+    device = db.execute(
+        "SELECT serial,firmware,capacity FROM devices WHERE id=? AND kind='gateway' AND enabled=1 FOR UPDATE",
+        (device_id,),
+    ).fetchone()
+    if not device or not same_gateway_update(device, values):
+        return
+    # The profile triggers can select an exact match for the original model.
+    # An unprofiled release gets no operations from the previous firmware.
+    db.execute('UPDATE devices SET firmware=?,profile_id=NULL WHERE id=?', (values['firmware'], device_id))
+    row = db.execute("SELECT generation FROM gateway_credentials WHERE device_id=? AND protocol='radmin'",
+                     (device_id,)).fetchone()
+    if row:
+        generation = row['generation']
+        db.execute('DELETE FROM gateway_resources WHERE generation=?', (generation,))
+        db.execute('UPDATE device_simtest SET automatic=false WHERE generation=?', (generation,))
+        db.execute("UPDATE gateway_uptime SET modems=NULL,modems_at=NULL,modems_checked_at=NULL, "
+                   "result=CASE WHEN result IN ('identity_changed','firmware_changed') THEN NULL ELSE result END "
+                   "WHERE generation=? AND (checked_at IS NULL OR checked_at<=?)", (generation, observed_at))
+    audit(db, {'username': 'radmin'}, 'gateway.firmware.observed', device_id,
+          device['firmware'] + ' -> ' + values['firmware'])
+
+
 def save(db, device_id, observed_at, values, *, key=None):
     report = db.execute(
         'INSERT INTO device_identity_reports (device_id,serial,firmware,model,observed_at) VALUES(?,?,?,?,?) '
@@ -167,6 +207,7 @@ def save(db, device_id, observed_at, values, *, key=None):
         (device_id, *(values.get(field, '') for field in FIELDS), observed_at),
     ).fetchone()
     if report:
+        update_firmware(db, device_id, values, observed_at)
         device = db.execute(
             "UPDATE devices SET serial=COALESCE(NULLIF(serial,''),?), "
             "firmware=CASE WHEN profile_id IS NULL AND firmware='' THEN ? ELSE firmware END, "

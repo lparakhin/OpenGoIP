@@ -140,6 +140,7 @@ def main():
             logging.basicConfig(format='%(message)s', level=logging.INFO)
             asyncio.run(listen(settings, args.host, args.allow_network))
         elif args.command == 'provision-listen':
+            logging.basicConfig(format='%(message)s', level=logging.INFO)
             from uvicorn import run
             from .provision_listener import create_app
 

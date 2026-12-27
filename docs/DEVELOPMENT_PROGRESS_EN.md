@@ -1,5 +1,12 @@
 # Development progress
 
+## GoIP-1 firmware recovery
+
+FW-01, FW-08, SEC-03, UI-02 and LANG-01. [Stage 15](stage_reports/15_RESULT_EN.md#goip-1-firmware-recovery)
+covers the download tests, status reconciliation, migration 118 and the [OGIP003 comparison](../FW/OGIP003-GoIP1/TESTS.md).
+The [native instructions](NATIVE_DEPLOYMENT_EN.md#recover-a-gateway-behind-nat) describe when to use a direct link.
+Hardware boot, VPN reconnection and rollback tests remain open.
+
 ## Operator reports and PDP activation
 
 FW-05, SIM-04, SIM-06, SSIM-11, ATREF-004, ATREF-006, ATREF-007, ROAM-01 to ROAM-05, SEC-03, UI-02 and LANG-01.

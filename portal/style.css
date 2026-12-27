@@ -572,6 +572,11 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 .firmware-panel input[type=file]::file-selector-button {color:inherit;background:transparent;border:0;border-right:1px solid var(--line);margin-right:12px;padding:2px 12px 2px 0;cursor:pointer}
 .firmware-panel p {margin:12px 0 0;line-height:1.55}
 .firmware-panel #fw-message:empty {display:none}
+.fw-tools {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:16px}
+.fw-tools label {max-width:320px}
+.fw-original {display:block;margin-bottom:8px;color:var(--teal)}
+.fw-recovery {margin-bottom:14px}
+.fw-recovery summary {cursor:pointer;font-weight:600}
 .fw-table {overflow:auto}
 .fw-table table {min-width:720px;width:100%}
 .fw-table td {white-space:normal}

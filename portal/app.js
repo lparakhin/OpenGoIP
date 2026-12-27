@@ -314,7 +314,12 @@ async function firmwarePage(spec,ticket){
         <label>Package files<input type="file" required multiple accept=".pkg,.fv,.cm" id="fw-input"></label>
         <button class="primary" type="submit">Upload packages</button>
       </form>
-      <p class="muted">The VPS installer adds bundled releases automatically. To add another release, select its extracted files. Keep the same base name for .pkg, .pkg.cm and .pkg.fv. GHSFVT and SMBT32 use .pkg.</p>
+      <p class="muted">Upload original or OpenGoIP packages. Extract ZIP files first. For a vendor release, keep the original file name. Only a known SHA-256 match gets the Original label. Back up the settings and verify the board and local recovery method before a downgrade.</p>
+      <div class="fw-tools">
+        <label>Show releases<select id="fw-filter"><option value="all">All packages</option><option value="original">Original packages</option><option value="other">Other packages</option></select></label>
+        <button type="button" id="fw-refresh">Refresh requests</button>
+      </div>
+      <p class="muted">If a direct download stays at 1%, check the last request. For a VPN-only server, revoke any old links and create a recovery link for the public IPv4 address of the gateway’s router.</p>
       <p id="fw-message" role="status"></p>
     </section>
     <div id="fw-list"></div>`;
@@ -322,7 +327,9 @@ async function firmwarePage(spec,ticket){
   const label={'.fv':'FVDSP','.cm':'CM5001','':'Standard'};
   let busy=false;
   function paint(items){
+    const filter=$('#fw-filter').value;
     list.innerHTML=items.map((group,i)=>{
+      if(filter!=='all' && (filter==='original')!==!!group.original)return '';
       const active=group.expires_at&&Date.parse(group.expires_at)>Date.now();
       const missing=(group.name.startsWith('GST1610-')?['','.fv','.cm']:[''])
         .filter(suffix=>!group.files.some(file=>file.suffix===suffix));
@@ -331,10 +338,20 @@ async function firmwarePage(spec,ticket){
         <button type="button" data-fw="copy" aria-label="Copy ${title} URL">Copy</button></div>`
         :'<p class="muted">Set the server IPv4 address to get a direct URL.</p>';
       return `<section class="panel firmware-panel" data-release="${i}">
+        ${group.original?'<strong class="fw-original">Original · SHA-256 verified</strong>':''}
         <div class="panel-title"><h2>${esc(group.name)}</h2><div class="head-actions">
           ${active?'<button data-fw="revoke">Revoke links</button>':'<button class="primary" data-fw="publish">Create links</button>'}
           <button data-fw="delete">Delete release</button>
         </div></div>
+        ${group.vpn_warning?`<p class="notice">${esc(group.vpn_warning)} PPTP downloads are disabled.</p>`:''}
+        ${!active?`<details class="fw-recovery">
+          <summary>Recover through a NAT router</summary>
+          <div class="fw-tools">
+            <label>Router public IPv4<input class="fw-source" type="text" inputmode="decimal" maxlength="15" autocomplete="off" placeholder="Public IPv4 address"></label>
+            <button type="button" data-fw="recover">Create direct link</button>
+          </div>
+          <p>Only this address can download this release for 30 minutes. This also works outside the device networks. Other services keep their access rules.</p>
+        </details>`:''}
         ${group.changelog?`<details class="fw-changes"><summary>Changelog</summary><p>${esc(group.changelog)}</p></details>`:''}
         <div class="fw-table"><table><thead><tr><th>Variant</th><th>Models in header</th><th>Size</th><th>Last request · UTC</th><th>SHA-256</th></tr></thead>
         <tbody>${group.files.map(f=>`<tr>
@@ -345,13 +362,15 @@ async function firmwarePage(spec,ticket){
         </tr>`).join('')}</tbody></table></div>
         ${missing.length?`<p class="muted">Unavailable for this release · ${missing.map(s=>'.pkg'+s).join(', ')}</p>`:''}
         ${active?`<p>Copy one URL into <strong>Upgrade Site</strong>. Leave the .pkg ending in place. ${group.name.startsWith('GST1610-')?'The gateway selects its DSP variant.':'Check the device model before you start.'}</p>
-          <div class="fw-links">${link('Direct',group.direct_url)}${link('PPTP',group.pptp_url)}</div>
-          <p class="muted">Links expire on ${date(group.expires_at,true)} UTC. Use PPTP with an active Device VPN. Direct access requires an admitted source IP.</p>`
-        :'<p class="muted">Create links to allow downloads from admitted device networks for 30 minutes.</p>'}
+          <div class="fw-links">${link('Direct',group.direct_url)}${group.pptp_url?link('PPTP',group.pptp_url):''}</div>
+          <p class="muted">Links expire on ${date(group.expires_at,true)} UTC. ${group.direct_source?'Only '+esc(group.direct_source)+' can use this link.':'Direct access requires an admitted source IP.'} A request does not confirm installation.</p>`
+        :'<p class="muted">Standard links allow downloads from admitted device networks for 30 minutes.</p>'}
       </section>`;
     }).join('')||'<section class="panel firmware-panel"><h2>No firmware yet</h2><p>Upload a GST1610, GHSFVT or SMBT32 package to create a release. Each file can contain up to 8 MiB.</p></section>';
   }
   paint(state.items);
+  $('#fw-filter').onchange=()=>paint(state.items);
+  $('#fw-refresh').onclick=()=>change(async()=>'');
   async function change(operation){
     if(busy)return;
     busy=true;
@@ -401,10 +420,22 @@ async function firmwarePage(spec,ticket){
       return;
     }
     if(action==='delete'&&!window.confirm(`Delete all files for ${group.name} and revoke its links? The next VPS update restores bundled releases without links.`))return;
-    if(action==='publish'&&!window.confirm('Allow HTTP downloads for 30 minutes? Anyone on an admitted network with the link can download the package. Use a trusted network.'))return;
+    const request={name:group.name,revision:group.revision,action};
+    if(action==='recover'){
+      const input=button.closest('[data-release]').querySelector('.fw-source');
+      const ip=input.value.trim();
+      if(!/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ip)||ip.split('.').some(o=>Number(o)>255)){
+        message.textContent='Enter the public IPv4 address of the NAT router.';input.focus();return;
+      }
+      request.action='publish';request.direct_source=ip;
+    }
+    if(request.action==='publish'){
+      const scope=request.direct_source?'only from '+request.direct_source+' even if it is outside the device networks':'from admitted device networks';
+      if(!window.confirm([group.vpn_warning,`Allow HTTP downloads of ${group.name} ${scope} for 30 minutes?`,'Verify the board and local recovery method first.'].filter(Boolean).join('\n')))return;
+    }
     void change(async()=>{
-      await api(root,{method:'POST',body:JSON.stringify({name:group.name,revision:group.revision,action})});
-      return {delete:'Release deleted.',revoke:'Links revoked.',publish:'Links ready. Start the update in the gateway interface.'}[action];
+      await api(root,{method:'POST',body:JSON.stringify(request)});
+      return {delete:'Release deleted.',revoke:'Links revoked.',publish:'Links ready. Verify the selected package before use.'}[request.action];
     });
   };
 }
@@ -4968,7 +4999,8 @@ function uptimeDuration(seconds){
 const uptimeIssues={
   denied:'The gateway refused the web login. Update the credentials to resume checks.',
   invalid:'The status page did not return a valid uptime. Check the firmware and web login.',
-  identity_changed:'The status page identifies a different gateway or firmware. Check the inventory before you resume.',
+  identity_changed:'The reported serial number differs from the gateway record. Verify the device before you resume.',
+  firmware_changed:'The firmware changed. Check the serial number, product family and line count before you resume.',
   credential_error:'The server could not open the saved login. Check the credential store.',
   unavailable:'No response from the status page. The next check is automatic.',
 };

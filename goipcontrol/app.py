@@ -195,6 +195,8 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                 payload = data
             else:
                 payload = parse_body(request, data)
+                if 'direct_source' in payload and not settings.server_ipv4:
+                    raise APIError(409, 'Set the server IPv4 address before creating a direct recovery link.')
             return response(firmware.write(db, user, path, payload, request.headers.get('idempotency-key'), filename))
         if path == '/api/v1/logout':
             auth.sign_out(db, user)

@@ -1,5 +1,12 @@
 # Development stage status
 
+[Schema 118](../goipcontrol/migrations/118_firmware_recovery.sql) supports a temporary
+[firmware recovery link](NATIVE_DEPLOYMENT_EN.md#recover-a-gateway-behind-nat) for one router address.
+The installer imports four original GoIP-1 packages and two [OGIP003 lab builds](../FW/OGIP003-GoIP1/TESTS.md).
+A fresh authenticated report can update the version on the same gateway. The server blocks downloads over
+PPTP for GoIP-1 images that lack a known client or still need VPN tests.
+[Stage 15](stage_reports/15_RESULT_EN.md#goip-1-firmware-recovery) lists the evidence and hardware limits.
+
 Chromium and the virtual GoIP-4 with an M26 modem passed the [operator and PDP checks](stage_reports/15_RESULT_EN.md#operator-reports-and-pdp-activation). Tests on physical gateways are still pending.
 Opening a GoIP line shows the stored operator and BCCH settings. Select **Read radio settings** for a new check.
 [Stage 15](stage_reports/15_RESULT_EN.md#operator-reports-and-pdp-activation) describes how the server matches a name to its numeric network code.

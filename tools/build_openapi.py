@@ -108,6 +108,9 @@ if __name__ == '__main__':
     if (set(paths[library]) != {'get', 'post'} or 'application/octet-stream' not in upload['requestBody']['content']
             or not any(p['name'] == 'X-Firmware-Name' and p['required'] for p in upload['parameters'])):
         parser.exit(1, 'Document authenticated firmware uploads and the package name.\n')
+    controls = paths[library]['post']['requestBody']['content']['application/json']['schema']['properties']
+    if controls.get('direct_source', {}).get('format') != 'ipv4':
+        parser.exit(1, 'Document the firmware recovery address.\n')
     target = ROOT / 'docs/openapi.json'
     output = json.dumps(document, ensure_ascii=False, indent=2)
     if args.check:

@@ -1,11 +1,20 @@
 # GoIP and SIM Bank firmware
 
-These are modified laboratory builds. The files are public. The native VPS installer adds these releases to **Platform → Firmware**.
+This library contains original GoIP-1 packages and modified laboratory builds. The native VPS installer adds these releases to **Platform → Firmware**.
 It does not create device download links or install firmware on a gateway.
 Open **Changelog** on an imported release to read the changes. The installer checks for a nonempty
 CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected models, changes and limitations
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
+
+## GoIP-1 originals and PPTP recovery
+
+[Original 68-2, 68-9, 68-10 and 68-11](Original-GoIP1/) · [Original hashes](Original-GoIP1/SHA256SUMS) · [Direct recovery](../docs/NATIVE_DEPLOYMENT_EN.md#recover-a-gateway-behind-nat)
+
+The original 68-2 and 68-9 builds include the PPTP client. Original 68-10 and 68-11 and their OGIP002 builds lack it.
+The new [68-10 and 68-11 OGIP003 packages](OGIP003-GoIP1/) include both files.
+Read the [test limits](OGIP003-GoIP1/TESTS.md) first. Use a matching spare unit with local recovery.
+OpenGoIP blocks tunnel downloads of these two laboratory images pending hardware tests.
 
 ## SMBT32 4-10 OGIP003
 

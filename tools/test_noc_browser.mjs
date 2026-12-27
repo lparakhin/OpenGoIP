@@ -13,7 +13,8 @@ import { checkBankCard } from './test_bank_card.mjs';
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const scratch=await mkdtemp(join(tmpdir(),'goip-noc-browser-'));
 const server=spawn(process.env.GOIP_TEST_PYTHON||'python3',
-  ['tools/english_ui_fixture.py','--state',scratch,'--backend','postgres','--https'],{cwd:root,stdio:'inherit'});
+  ['tools/english_ui_fixture.py','--state',scratch,'--backend','postgres','--https'],
+  {cwd:root,stdio:'inherit',env:{...process.env,GOIP_SERVER_IPV4:'127.0.0.1'}});
 const file=join(scratch,'fixture.json');
 let browser;
 try {
@@ -180,6 +181,34 @@ try {
   await page.getByText('SIM operations',{exact:false}).first().waitFor();
   await page.getByRole('button',{name:'Exit wallboard'}).click();
   await page.getByRole('button',{name:'Wallboard',exact:true}).waitFor();
+
+  // Upload an original package through the HTTPS admin page. Never start an update.
+  await page.goto(new URL('#firmware',fixture.url).href);
+  await page.locator('#fw-input').setInputFiles([
+    join(root,'FW','Original-GoIP1','GHSFVT-1.1-68-11.pkg'),
+    join(root,'FW','OGIP003-GoIP1','GHSFVT-1.1-68-11-OGIP003.pkg')
+  ]);
+  await page.getByRole('button',{name:'Upload packages'}).click();
+  await page.locator('.fw-original').waitFor();
+  await page.locator('#fw-filter').selectOption('original');
+  assert.equal(await page.locator('[data-release]').count(),1);
+  assert.match(await page.locator('#fw-list').textContent(),/has no PPTP client/);
+  await page.locator('.fw-recovery summary').click();
+  await page.locator('.fw-source').fill('198.51.100.89');
+  await checkViewport(390,680);
+  page.once('dialog',async dialog=>{
+    assert.match(dialog.message(),/198\.51\.100\.89/);
+    await dialog.accept();
+  });
+  await page.locator('[data-fw="recover"]').click();
+  await page.locator('[data-fw="revoke"]').waitFor();
+  assert.equal(await page.locator('.fw-link input').count(),1);
+  assert.ok((await page.locator('.fw-link input').inputValue()).endsWith('/g.pkg'));
+  assert.match(await page.locator('#fw-list').textContent(),/Only 198\.51\.100\.89/);
+  await page.locator('[data-fw="revoke"]').click();
+  await page.locator('[data-fw="recover"]').waitFor({state:'attached'});
+  await page.locator('#fw-filter').selectOption('other');
+  assert.match(await page.locator('#fw-list').textContent(),/Lab build with PPTP/);
 
   await checkViewport(390,680);
   await page.goto(new URL('#gateways',fixture.url).href);

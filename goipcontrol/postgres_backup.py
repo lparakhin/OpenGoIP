@@ -130,7 +130,9 @@ def empty_database(db):
 def pause_restored_access(db, version):
     if version >= 112:
         db.execute('DELETE FROM gateway_resources')
-    if version >= 111:
+    if version >= 118:
+        db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL,direct_source=NULL WHERE ticket IS NOT NULL')
+    elif version >= 111:
         db.execute('UPDATE gateway_firmware SET ticket=NULL,expires_at=NULL WHERE ticket IS NOT NULL')
     if version >= 108:
         db.execute('UPDATE gateway_uptime SET modems=NULL,modems_checked_at=NULL,modems_at=NULL')
