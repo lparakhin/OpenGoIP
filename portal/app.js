@@ -5048,9 +5048,69 @@ function simtestSwitch(r){
   return `<label class="simtest-switch"><input type="checkbox" name="automatic" role="switch" ${r.simtest.automatic?'checked':''}>Auto-enable SIMTEST</label>
     <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'all lines on this gateway'}. Turning this off leaves the current test running.</p>`;
 }
+function resourcePanel(){
+  return `<section class="gateway-uptime" data-resources>
+    <div class="uptime-heading"><strong>Gateway resources</strong><span data-resource-badge></span></div>
+    <div class="uptime-values">
+      <div><small>CPU load · 2 s</small><strong data-cpu>—</strong></div>
+      <div><small>Free memory / total</small><strong data-memory>—</strong></div>
+      <div><small>Last reading · UTC</small><strong data-sample-time>—</strong></div>
+    </div>
+    <p class="field-hint" data-resource-note aria-live="polite">Checking monitoring status…</p>
+    <p class="error" role="alert"></p>
+    <div class="modal-actions"><button type="button" data-resource-action hidden></button></div>
+  </section>`;
+}
+function renderResources(card,status){
+  const r=status?.resources,s=r?.sample;
+  const button=card.querySelector('[data-resource-action]');
+  const ready=r?.supported&&status.pinned&&status.web_login_available;
+  const messages={
+    waiting:'Waiting for an authorized Telnet connection.',login:'Reading the gateway counters…',
+    scheduled:'OpenGoIP checks every 5 minutes. Free memory excludes buffers and cache.',
+    paused:'Monitoring will resume when the log collector or PPTP check releases the console.',
+    identity_changed:'Check the device identity and firmware before you restart monitoring.',
+    source:'Check the fixed RADMIN address or the assigned PPTP tunnel.',
+    web_login:'Check the saved web admin login.',
+    denied:'The gateway rejected the login. Check the web admin password.',
+    console:'The console did not return a complete reading. Check the firmware.',
+    invalid:'The gateway returned invalid counters. Monitoring paused.',
+    unconfirmed:'Sign-in unconfirmed. Check service access before you restart monitoring.',
+    credential_error:'Cannot read the saved login. Check the server key.'
+  };
+  const problem=!r?'Monitoring status unavailable.':!r.supported?'Monitoring requires GST1610 OGIP002 and a verified gateway profile.':
+    !status.pinned?messages.source:!status.web_login_available?'Save the admin login under Device setup → Web login first.':'';
+  const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
+  const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
+  const label=!r||(!r.supported&&!r.enabled)?'Unavailable':!r.enabled?'Off':r.state==='paused'?'Paused':s&&!s.fresh?'Stale':
+    current?'Active':r.state==='login'?'Reading':r.state==='waiting'?'Waiting':'Check settings';
+  card.querySelector('[data-resource-badge]').innerHTML=badge(current?'active':r?.enabled?'starting':'',label);
+  card.querySelector('[data-cpu]').textContent=s?s.cpu_percent.toFixed(1)+'%':'—';
+  const mib=kib=>(kib/1024).toFixed(1);
+  card.querySelector('[data-memory]').textContent=s?mib(s.free_kib)+' / '+mib(s.total_kib)+' MiB':'—';
+  card.querySelector('[data-sample-time]').textContent=s?date(s.at,true):'—';
+  card.querySelector('[data-resource-note]').textContent=[s&&!s.fresh?'Last reading is more than 6 minutes old.':'',problem||notice].filter(Boolean).join(' ');
+  button.hidden=!ready&&!r?.enabled;
+  button.textContent=r?.enabled?'Stop resource monitoring':'Monitor CPU and memory';
+  button.value=r?.enabled?'stop-resources':'start-resources';
+}
+async function resourceAction(button,panel){
+  const error=button.closest('[data-resources]').querySelector('[role=alert]');
+  error.textContent='';
+  const action=button.value;
+  if(action==='start-resources'&&!window.confirm('Read CPU and memory every 5 minutes as ctlcmd with the saved web admin password? Monitoring pauses during log collection and PPTP checks.'))return;
+  button.disabled=true;
+  try{
+    await api(logPath(panel),{method:'POST',body:JSON.stringify({action})});
+    await refreshSystemLog(panel);
+  }catch(e){error.textContent=e.message;}
+  finally{button.disabled=false;}
+}
+
 function systemLogPanel(r){
   if(me.role!=='admin'||location.protocol!=='https:')return '';
-  return `<details class="system-log" data-system-log="${esc(r.id)}">
+  const resources=r.kind==='gateway'&&[4,8,16,32].includes(Number(r.capacity))?resourcePanel():'';
+  return resources+`<details class="system-log" data-system-log="${esc(r.id)}">
     <summary>System log · RADMIN Telnet</summary>
     <p data-log-status aria-live="polite">Checking collection status…</p>
     <p class="operation-note" data-log-source hidden></p>
@@ -5111,13 +5171,17 @@ function logSignInProblem(status){
     'No password was sent. Check the device Telnet service.':'Sign-in unconfirmed. Automatic attempts paused.');
 }
 async function refreshSystemLog(panel){
-  if(!panel?.open||!panel.isConnected)return;
+  if(!panel?.isConnected)return;
+  const card=panel.parentElement.querySelector('[data-resources]');
+  if(!panel.open&&!card)return;
   const target=panel.querySelector('[data-log-status]');
   const requestId=(panel.logRequest||0)+1;
   panel.logRequest=requestId;
   try{
     const status=await api(logPath(panel),{cache:'no-store'});
     if(!panel.isConnected||panel.logRequest!==requestId)return;
+    if(card)renderResources(card,status);
+    if(!panel.open)return;
     const ready=status.supported&&status.pinned;
     const pptp=status.mode==='pptp';
     const checking=pptp&&status.enabled;
@@ -5176,7 +5240,12 @@ async function refreshSystemLog(panel){
     panel.querySelector('[value="stop"]').hidden=!status.enabled;
     panel.querySelector('[value="stop"]').textContent=checking?'Cancel check':'Stop collection';
     panel.querySelector('[value="delete"]').hidden=status.state==='off';
-  }catch(error){if(panel.logRequest===requestId)target.textContent=error.message;}
+  }catch(error){
+    if(panel.logRequest===requestId){
+      target.textContent=error.message;
+      if(card)renderResources(card,null);
+    }
+  }
 }
 async function systemLogAction(form,action){
   const panel=form.closest('[data-system-log]'),path=logPath(panel),error=form.querySelector('[role=alert]');
@@ -5693,6 +5762,11 @@ function detail(id){
   if(historyPanel)bindSlotHistory(historyPanel);
   const logs=$('#modal-content [data-system-log]');
   if(logs){
+    const monitor=$('#modal-content [data-resource-action]');
+    if(monitor){
+      monitor.addEventListener('click',()=>void resourceAction(monitor,logs));
+      void refreshSystemLog(logs);
+    }
     logs.addEventListener('toggle',()=>void refreshSystemLog(logs));
     logs.addEventListener('keydown',e=>{
       if(e.key==='Enter'&&e.target.matches('input')){

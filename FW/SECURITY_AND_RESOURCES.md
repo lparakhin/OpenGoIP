@@ -2,7 +2,7 @@
 
 ## Scope
 
-This review compares published CVE records with the six laboratory packages in [FW](README.md).
+This review compares published CVE records with six earlier laboratory packages in [FW](README.md).
 It covers 70-15 and 70-19-OGIP001 for standard, CM5001 and FVDSP hardware.
 It does not establish whether the supplier applied fixes without changing a version string.
 No test contacted a gateway or attempted to reproduce a vulnerability.
@@ -31,7 +31,7 @@ The gateway retrieves update files over HTTP. Use a trusted management path and 
 
 ## CPU and memory
 
-The six APP images contain identical scripts for `/usr/sbin/meminfo`, `/usr/sbin/top` and `/usr/bin/getuptime`.
+The APP images contain identical scripts for `/usr/sbin/meminfo`, `/usr/sbin/top` and `/usr/bin/getuptime`.
 The first reads `/proc/meminfo`. The second starts BusyBox `top`. The last reads uptime only.
 The standard status pages inspected here do not supply CPU and free memory counters.
 
@@ -50,9 +50,10 @@ The standard status pages inspected here do not supply CPU and free memory count
 
 An isolated ARM guest ran the GST scripts with the original shell and BusyBox.
 The memory output and three CPU screens confirmed the formats. The guest used a different kernel and virtual hardware.
-These readings cannot predict the physical gateway load. Access through the restricted device console remains unverified.
-If the console refuses a command, stop. The VPS cannot read gateway CPU and memory from its own `/proc` files.
+These readings cannot predict the physical gateway load. On 70-15 and OGIP001 FVDSP, the restricted
+console returned to Login after both commands. Do not retry them automatically.
 
-Each modified APP keeps the original size of the loadable `ata` segments for its variant.
-The FVDSP script keeps the 600-second timer and checks the PPTP state before it restarts Ethernet.
-The portal installer adds no monitoring process, polling loop or automatic connection to the gateway.
+[OGIP002](OGIP002/TESTS.md) adds a dedicated command to read aggregate CPU counters and two memory fields.
+See [Monitor gateway resources](../docs/NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources).
+The native installer leaves monitoring off. A gateway runs the short check only when the administrator enables it.
+The FVDSP Ethernet timer and the radio application are unchanged from OGIP001.

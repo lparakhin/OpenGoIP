@@ -2,6 +2,35 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## OGIP002 resource monitoring
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [ARM bench report](../../FW/OGIP002/TESTS.md)
+records the two older console tests and the update and console results for four virtual models.
+The [new command](../../FW/OGIP002/infogsmres) reads only aggregate CPU and memory fields.
+The [protocol notes](../RADMIN_WIRE_PROTOCOL_SPEC_EN.md#gst-cpu-and-memory-readings-schema-112)
+describe the login and sample limits. The [gateway card](../../portal/app.js) shows actual free RAM and
+the most recent sample time. It displays a dash when the gateway has supplied no reading.
+
+[Migration 112](../../goipcontrol/migrations/112_gateway_resources.sql) authorizes no devices.
+The [upgrade test](../../tests_postgres/test_system_logs.py) retained a schema 111 web login and
+verified that RADMIN generation replacement cleared a new grant. The installer Python steps imported
+nine files on the first run and zero on the second. A local Git fixture retained the full checkout and
+added FW on two successive runs with a sparse checkout. Neither test ran systemd on a VPS.
+
+Checks on this revision used the following commands.
+
+- `python3 tools/check_dev.py` passed 458 tests and 60 reference checks.
+- `python3 -m unittest test_gateway_resources test_telnet_log test_system_logs test_gateway_uptime test_firmware_bundle test_firmware`
+  covered 69 tests across separate runs. The tests include cancellation, source checks, stale readings, log priority,
+  an unexpected console prompt, firmware import and both download paths.
+- The GST subsets of `test_remote_sim_registration`, `test_line_restart` and `test_simtest` passed 12 tests in total.
+- `npm ci` and `npm run test:ui` passed with both the SQLite and PostgreSQL fixtures.
+  A separate headless Chromium check showed the card at widths of 375 and 1024 pixels without horizontal overflow.
+- `python3 tools/build_openapi.py --check` and `bash -n deploy/install-native.sh` passed.
+
+The readings require OGIP002 and explicit authorization. A physical gateway test remains necessary.
+Check the first reading and the next scheduled reading under normal traffic. Verify log priority and stop behavior.
+
 ## Native firmware import
 
 INV-03, SEC-03, UI-02 and LANG-01. The [installer](../../deploy/install-native.sh) stages regular files from
@@ -32,7 +61,7 @@ INV-03 and LANG-01. [Package selection](../../FW/README.md) and [ARM guest resul
 cover the standard, CM5001 and FVDSP packages. The new APP version distinguishes this build from 70-19-clcclog.
 The [identity checks](../../goipcontrol/device_identity.py) and [restart policy](../../goipcontrol/jobs.py) use the same
 list of exact 70-19 versions. Remote SIM is necessary for the built-in OGIP001 restart profile.
-A conflicting hardware report still blocks monitoring. An administrator can [verify the new profile](../NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip001-update).
+A conflicting hardware report still blocks monitoring. An administrator can [verify the new profile](../NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip-update).
 
 The following PostgreSQL tests passed with the test directories on the Python module path.
 

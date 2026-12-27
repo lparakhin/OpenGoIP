@@ -23,7 +23,8 @@ GATEWAY_CELL_IDS = {'sn': 'serial', 'version': 'firmware', 'model': 'model'}
 FIELDS = ('serial', 'firmware', 'model')
 PORT_FIELD = re.compile(r'l([0-9]+)_(status_line|gsm_status|gsm_sim|module_status(?:_voip|_gsm)?)')
 GATEWAY_PORTS = (1, 4, 8, 16, 32)
-GST_70_19 = ('GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog', 'GST1610-1.01-70-19-OGIP001')
+GST_RESOURCES = 'GST1610-1.01-70-19-OGIP002'
+GST_70_19 = ('GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog', 'GST1610-1.01-70-19-OGIP001', GST_RESOURCES)
 GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1', *GST_70_19)
 
 

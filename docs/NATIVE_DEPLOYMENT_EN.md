@@ -16,7 +16,7 @@ Run these steps as root on the VPS. Use an unused directory at `/srv/opengoip`.
    git clone --branch main --single-branch --filter=blob:none --sparse \
      https://github.com/lparakhin/OpenGoIP.git /srv/opengoip &&
    cd /srv/opengoip &&
-   git sparse-checkout set deploy goipcontrol goipcore portal
+   git sparse-checkout set deploy goipcontrol goipcore portal FW
    ```
 
 2. Allow the required ports in the VPS provider firewall if it is enabled. Use the [port table](#ports-and-certificates).
@@ -93,6 +93,7 @@ Use **Platform → Firmware** with an HTTPS administrator session on the native 
 The portal stores each file in PostgreSQL. The gateway downloads it from the device HTTP listener.
 OpenGoIP does not send an update command or change the device configuration.
 
+For an existing sparse Git checkout, the installer adds `FW` to the checkout.
 On each native installation or upgrade, the installer adds missing packages from [FW](../FW/README.md).
 It checks the SHA-256 lists, DBL headers and DSP suffixes before it stops the services.
 After database migration, it imports the verified files in one transaction.
@@ -131,20 +132,20 @@ If you delete an included release, the next native upgrade imports it again with
 | GST CM5001 | `g.pkg.cm` |
 | GST FVDSP | `g.pkg.fv` |
 
-The GST 70-15, 70-19-clcclog and 70-19-OGIP001 scripts append the DSP suffix to the base URL.
+The GST 70-15, 70-19-clcclog, OGIP001 and OGIP002 scripts append the DSP suffix to the base URL.
 Do not add it yourself. A missing variant returns HTTP 404. The listener never substitutes another image.
 Adding a new variant revokes the links for that release. A repeated upload with the same digest keeps the links.
 To replace a file with different content, use a new release name or delete the release first.
 **Delete release** removes all its variants. A database restore keeps the files and revokes the links.
 Allow disk space for the files in the database, transaction log and backups.
 
-### Verify the gateway after an OGIP001 update
+### Verify the gateway after an OGIP update
 
 The native installer imports the [GST1610 laboratory packages](../FW/README.md) into the firmware library.
 An OpenGoIP upgrade does not start a firmware update.
 
 1. On the gateway **Status** page, check the serial number, model and firmware.
-   For OGIP001 the full version is `GST1610-1.01-70-19-OGIP001`.
+   For OGIP002 the full version is `GST1610-1.01-70-19-OGIP002`.
 2. In **GoIP gateways**, select **Read device details** for that gateway and sign in.
    If a serial number or model differs, stop and check the equipment.
 3. If the inventory still shows the previous firmware, open **Hardware profile**.
@@ -154,6 +155,25 @@ An OpenGoIP upgrade does not start a firmware update.
    Check the Remote SIM path and cellular registration separately.
 5. If SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
    Save any system log that you need before you delete the old log and start a new collection.
+
+### Monitor gateway resources
+
+This check requires an OGIP002 GST1610 with 4, 8, 16 or 32 ports. See the [laboratory results](../FW/OGIP002/TESTS.md).
+Updating the VPS alone does not add the command to an older gateway.
+
+1. Verify the gateway hardware profile. Use the fixed RADMIN source address or the assigned PPTP tunnel.
+   Under **Device setup → Web login**, save the gateway login for `admin`. Do not expose a Telnet port to the Internet.
+2. As an HTTPS administrator, open **GoIP gateways** and select the gateway. Under **Gateway resources**,
+   select **Monitor CPU and memory** and confirm. A status read alone does not start a check.
+3. Check **Last reading · UTC**. The first reading needs a free RADMIN Telnet channel. Further checks start
+   five minutes after the last complete reading. Log collection and **Check PPTP** have priority.
+   A reading older than six minutes is stale. A dash means no reading.
+4. **CPU load** is the percentage of CPU time in use over two seconds. It excludes idle time and I/O wait.
+   **Free memory / total** shows MemFree and MemTotal in MiB. MemFree excludes reclaimable cache.
+   A single low reading does not establish a memory leak.
+5. If the gateway rejects the login or the check fails, check the device profile and login before you restart monitoring.
+   **Stop resource monitoring** removes the authorization and the last reading. It keeps logs and the saved web login.
+   A new web login also stops resource monitoring.
 
 ## Add the optional PPTP device VPN
 
@@ -382,7 +402,7 @@ Check the exact firmware and the physical line count before you start. The follo
 | Firmware | Lines or slots | SIMTEST | GSM console |
 | --- | --- | --- | --- |
 | GHSFVT-1.1-68-2, -9, -10, -11 | 1 | Yes | Yes |
-| GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001 | 1, 4, 8, 16, 32 | Yes | Yes |
+| GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001, -19-OGIP002 | 1, 4, 8, 16, 32 | Yes | Yes |
 | GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
 | SMBT32-1.01-4-10 | 1 to 32 slots | Yes | No |
 
@@ -644,7 +664,7 @@ For balance queries, configure a versioned operator profile with the verified on
 3. Select **Restart** to confirm. OpenGoIP keeps the SIM assignments. Select **Restarting…** to reopen a pending request, or follow `device.restart` in **Jobs**.
 4. After reconnection, check **GoIP lines**, **SIM Bank slots** and **SIM bindings**. Reconnection alone does not confirm cellular registration or the state of each SIM.
 
-OpenGoIP sends one C60 on one active Remote SIM connection for the entire gateway. GST1610-1.01-70-15, -19, -19-clcclog and -19-OGIP001 require Remote SIM. GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18 can also use a unique SMS Server endpoint when Remote SIM is unavailable. Check the reported firmware first. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
+OpenGoIP sends one C60 on one active Remote SIM connection for the entire gateway. GST1610-1.01-70-15, -19, -19-clcclog, -19-OGIP001 and -19-OGIP002 require Remote SIM. GHSFVT-1.1-68-2, -9, -10 and -11, GS-4.01-102 and GST1610-1.01-70-18 can also use a unique SMS Server endpoint when Remote SIM is unavailable. Check the reported firmware first. An identified SMBT32 bank requires Remote SIM. RADMIN alone cannot send this request.
 
 OpenGoIP sends one command. With Remote SIM TCP, it waits up to three minutes for the previous connections to close and the selected endpoint to reconnect. With UDP, it requires a new authenticated report after at least 60 seconds of silence. SMS Server also requires the command acknowledgment. A quick return over UDP can leave the result **Unknown**. Check the device before another attempt. The server does not repeat the command. **Create pending restart jobs** only creates legacy jobs and does not send a restart.
 

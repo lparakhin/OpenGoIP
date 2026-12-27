@@ -30,9 +30,19 @@ PPP_TRACE = re.compile(
 DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 PPTP_PROFILE = f"d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_FIRMWARE}"
+RESOURCE_PROFILE = (f"d.kind='gateway' AND d.capacity IN (4,8,16,32) "
+                    f"AND d.firmware='{device_identity.GST_RESOURCES}'")
+RESOURCE_ELIGIBLE = f"""
+    FROM gateway_resources r JOIN ({DEVICES}) d USING(generation)
+    JOIN gateway_credentials c USING(generation)
+    JOIN gateway_uptime u USING(generation)
+    WHERE d.generation=? AND d.available AND d.supported AND {RESOURCE_PROFILE}
+      AND r.serial=d.serial AND r.firmware=d.firmware AND r.nonce=u.nonce AND {WEB_READY}
+      AND log_source_allowed(d.id,c.source_ip,?)
+"""
 DEVICE = f"""
     SELECT d.*,c.telnet_registered_at,c.source_ip IS NOT NULL OR p.address IS NOT NULL AS pinned,
-           {PPTP_PROFILE} AS pptp_supported,
+           {PPTP_PROFILE} AS pptp_supported, {RESOURCE_PROFILE} AS resources_supported,
            host(c.telnet_peer_ip) AS terminal_ip,host(p.address) AS tunnel_ip,
            CASE WHEN c.telnet_peer_ip IS NOT NULL THEN
                log_source_allowed(d.id,c.source_ip,host(c.telnet_peer_ip)) END AS terminal_allowed,
@@ -66,6 +76,18 @@ def gsm_password(key, generation, nonce, ciphertext):
     return password
 
 
+def console_nonce(db, key, generation):
+    web = db.execute("SELECT nonce,ciphertext FROM gateway_uptime u WHERE generation=? "
+                     f"AND {WEB_READY} FOR SHARE", (generation,)).fetchone()
+    if not web:
+        raise APIError(409, 'Save the gateway admin login under Device setup → Web login first.')
+    try:
+        gsm_password(key, generation, web['nonce'], web['ciphertext'])
+    except (InvalidTag, LogError):
+        raise APIError(409, 'Update the admin login under Device setup → Web login first.') from None
+    return web['nonce']
+
+
 def configure(db, settings, user, ident, body, idem):
     registration.device(db, user, ident)
     if not idem or len(idem) > 200:
@@ -91,7 +113,19 @@ def configure(db, settings, user, ident, body, idem):
         action = body.get('action')
         gsm = action == 'start-gsm' and body.keys() == {'action'}
         pptp = action == 'check-pptp' and body.keys() == {'action'}
-        if pptp or gsm or (action == 'start' and body.keys() == {'action','username','password'}):
+        if action == 'start-resources' and body.keys() == {'action'}:
+            if not (device['available'] and device['supported'] and device['resources_supported']
+                    and settings.secure_cookie and device['pinned']):
+                raise APIError(409, 'Check the OGIP002 profile and the RADMIN source address or PPTP assignment.')
+            nonce = console_nonce(db, key, gen)
+            if not db.execute("""
+                INSERT INTO gateway_resources(generation,serial,firmware,nonce)
+                VALUES(?,?,?,?) ON CONFLICT DO NOTHING
+            """, (gen, device['serial'], device['firmware'], nonce)).rowcount:
+                raise APIError(409, 'Stop resource monitoring before you start it again.')
+        elif action == 'stop-resources' and body.keys() == {'action'}:
+            db.execute("DELETE FROM gateway_resources WHERE generation=?", (gen,))
+        elif pptp or gsm or (action == 'start' and body.keys() == {'action','username','password'}):
             if pptp and not device['pptp_supported']:
                 raise APIError(409, 'PPTP diagnostics require a supported multiport GST gateway.')
             if gsm and device['kind'] != 'gateway':
@@ -99,15 +133,7 @@ def configure(db, settings, user, ident, body, idem):
             if not (device['available'] and device['supported'] and settings.secure_cookie and device['pinned']):
                 raise APIError(409, 'Check the hardware profile and the RADMIN source address or PPTP assignment.')
             if gsm or pptp:
-                web = db.execute("SELECT nonce,ciphertext FROM gateway_uptime u WHERE generation=? "
-                                 f"AND {WEB_READY} FOR SHARE", (gen,)).fetchone()
-                if not web:
-                    raise APIError(409, 'Save the gateway admin login under Device setup → Web login first.')
-                try:
-                    gsm_password(key, gen, web['nonce'], web['ciphertext'])
-                except (InvalidTag, LogError):
-                    raise APIError(409, 'Update the admin login under Device setup → Web login first.') from None
-                nonce, ciphertext = web['nonce'], None
+                nonce, ciphertext = console_nonce(db, key, gen), None
             else:
                 name, password = body['username'], body['password']
                 if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,48}', name)
@@ -154,6 +180,35 @@ def unpack(key, row):
     return json.loads(index), text.decode()
 
 
+def resource_status(db, device, log):
+    supported = bool(device and device['available'] and device['supported'] and device['resources_supported'])
+    row = db.execute("""
+        SELECT *, due_at < now() AS overdue, sampled_at >= now()-interval '6 minutes' AS fresh
+        FROM gateway_resources WHERE generation=?
+    """, (device['generation'],)).fetchone() if device else None
+    result = {'supported': supported, 'enabled': bool(row), 'state': 'off', 'sample': None}
+    if not row:
+        return result
+    if not supported or (row['serial'], row['firmware']) != (device['serial'], device['firmware']):
+        return dict(result, state='identity_changed')
+    state = row['state']
+    if state == 'login' and row['overdue']:
+        state = 'unconfirmed'
+    if state == 'waiting':
+        if not device['web_login_available']:
+            state = 'web_login'
+        elif log and log['nonce']:
+            state = 'paused'
+        elif device['terminal_allowed'] is False:
+            state = 'source'
+        elif row['sampled_at'] and not row['overdue']:
+            state = 'scheduled'
+    if row['sampled_at']:
+        result['sample'] = {'cpu_percent': row['busy_tenths'] / 10, 'total_kib': row['total_kib'],
+                            'free_kib': row['free_kib'], 'at': row['sampled_at'].isoformat(), 'fresh': row['fresh']}
+    return dict(result, state=state)
+
+
 def report(db, settings, user, ident, download=False):
     registration.device(db, user, ident)
     device = db.execute(DEVICE, (ident,)).fetchone()
@@ -177,6 +232,7 @@ def report(db, settings, user, ident, download=False):
     return {'supported': supported, 'pinned': bool(device and device['pinned']),
             'pptp_supported': bool(supported and device['pptp_supported']),
             'pptp_step': row['pptp_step'] if row else None,
+            'resources': resource_status(db, device, row),
             **{k: device[k] if device else None for k in ('terminal_ip','tunnel_ip','terminal_allowed')},
             'web_login_available': bool(supported and device['web_login_available']),
             'mode': row['mode'] if row else None,
@@ -254,20 +310,42 @@ def claim(settings, generation, source):
     with Connection(settings) as db, db.raw.transaction():
         row = db.execute("SELECT s.*,d.kind,u.ciphertext AS web_ciphertext " + ELIGIBLE + """
             AND state IN ('waiting','disconnected','collecting','empty')
-            AND due_at<=clock_timestamp() FOR UPDATE OF s SKIP LOCKED
+            AND due_at<=clock_timestamp()
+            AND NOT EXISTS (SELECT FROM gateway_resources r WHERE r.generation=s.generation
+                            AND r.state='login' AND r.due_at>clock_timestamp())
+            FOR UPDATE OF s SKIP LOCKED
         """, (generation, source)).fetchone()
-        if not row and not db.execute('''
-            SELECT 1 FROM gateway_credentials c JOIN devices d ON c.device_id=d.id
-            WHERE c.generation=? AND d.enabled=1 AND device_source_allowed(d.id,c.source_ip,?)
-        ''', (generation, source)).fetchone():
-            raise Revoked
-        if row:
-            row.update(session_id=uuid4(), source=source)
-            db.execute("""
-                UPDATE device_system_logs SET state='login',checked_at=clock_timestamp(),login_stage=NULL,login_timeout=NULL,
-                    session_id=?,due_at=clock_timestamp()+interval '60 seconds'
-                WHERE generation=?
-            """, (row['session_id'], generation))
+        if not row:
+            # Avoid the full resource profile join on each idle channel tick.
+            channel = db.execute("""
+                SELECT EXISTS(SELECT FROM gateway_resources r WHERE r.generation=c.generation
+                              AND r.state='waiting' AND r.due_at<=clock_timestamp()) AS due
+                FROM gateway_credentials c JOIN devices d ON c.device_id=d.id
+                WHERE c.generation=? AND d.enabled=1 AND device_source_allowed(d.id,c.source_ip,?)
+            """, (generation, source)).fetchone()
+            if not channel:
+                raise Revoked
+            if not channel['due']:
+                return None
+            # An active log or a PPTP check owns the console, even between commands.
+            row = db.execute("SELECT r.*,u.ciphertext AS web_ciphertext " + RESOURCE_ELIGIBLE + """
+                AND r.state='waiting' AND r.due_at<=clock_timestamp()
+                AND NOT EXISTS (SELECT FROM device_system_logs s WHERE s.generation=r.generation AND s.nonce IS NOT NULL)
+                FOR UPDATE OF r SKIP LOCKED
+            """, (generation, source)).fetchone()
+            if row:
+                row.update(mode='resources', session_id=uuid4(), source=source)
+                db.execute("""
+                    UPDATE gateway_resources SET state='login',session_id=?,due_at=clock_timestamp()+interval '60 seconds'
+                    WHERE generation=?
+                """, (row['session_id'], generation))
+            return row
+        row.update(session_id=uuid4(), source=source)
+        db.execute("""
+            UPDATE device_system_logs SET state='login',checked_at=clock_timestamp(),login_stage=NULL,login_timeout=NULL,
+                session_id=?,due_at=clock_timestamp()+interval '60 seconds'
+            WHERE generation=?
+        """, (row['session_id'], generation))
         return row
 
 
@@ -276,7 +354,9 @@ class Revoked(Exception):
 
 
 def check(db, row):
-    valid = db.execute("SELECT 1 " + ELIGIBLE + " AND s.session_id=? AND s.nonce=?",
+    scope = (RESOURCE_ELIGIBLE + " AND r.session_id=? AND r.nonce=? AND r.due_at>clock_timestamp()"
+             if row['mode'] == 'resources' else ELIGIBLE + " AND s.session_id=? AND s.nonce=?")
+    valid = db.execute("SELECT 1 " + scope,
                        (row['generation'], row['source'], row['session_id'], row['nonce'])).fetchone()
     if not valid:
         raise Revoked
@@ -325,8 +405,29 @@ def save(settings, key, row, files, secrets):
     row['state'] = next_state
 
 
+def save_resources(settings, row, sample):
+    with Connection(settings) as db, db.raw.transaction():
+        check(db, row)
+        db.execute("""
+            UPDATE gateway_resources SET state='waiting', session_id=NULL,
+                due_at=clock_timestamp()+interval '5 minutes', sampled_at=clock_timestamp(),
+                busy_tenths=?, total_kib=?, free_kib=?
+            WHERE generation=? AND session_id=? AND nonce=?
+        """, (sample.busy_tenths, sample.total_kib, sample.free_kib,
+              row['generation'], row['session_id'], row['nonce']))
+
+
 def finish(settings, row, state, login_stage=None, login_timeout=None):
     with Connection(settings) as db:
+        if row['mode'] == 'resources':
+            # Only a complete reading schedules another sign-in. A lost idle
+            # connection before dispatch did not send credentials.
+            db.execute("""
+                UPDATE gateway_resources SET state=?,session_id=NULL
+                WHERE generation=? AND session_id=? AND nonce=?
+            """, ('waiting' if state == 'disconnected' else state,
+                  row['generation'], row['session_id'], row['nonce']))
+            return
         db.execute("""
             UPDATE device_system_logs SET state=?,session_id=NULL,login_stage=?,login_timeout=?,
                 due_at=clock_timestamp()+interval '60 seconds'
@@ -342,7 +443,7 @@ async def collect(settings, key, row, stream, transport_key):
     login_stage = login_timeout = None
     client = Telnet(stream)
     try:
-        console = row['mode'] in ('gsm', 'pptp')
+        console = row['mode'] in ('gsm', 'pptp', 'resources')
         if console:
             username = GSM_USER
             password = gsm_password(key, row['generation'], row['nonce'], row['web_ciphertext'])
@@ -353,6 +454,11 @@ async def collect(settings, key, row, stream, transport_key):
             await authorize()
             await client.login(username, password, authorize, gsm=console)
         state = 'console'
+        if row['mode'] == 'resources':
+            await authorize()
+            sample = await client.resource_snapshot()
+            await asyncio.to_thread(save_resources, settings, row, sample)
+            return
         if row['mode'] == 'pptp':
             await authorize()
             step = row['pptp_step']

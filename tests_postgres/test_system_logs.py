@@ -17,6 +17,24 @@ import test_native_remote_web
 
 
 class GsmLoginUpgradeTests(PostgresCase):
+    def test_resource_upgrade_keeps_the_web_login_and_does_not_authorize_polling(self):
+        migrate(self.settings, target=111)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,serial,firmware,created_at) "
+                       "VALUES('gst','GST','gateway',4,'unit',?,now()::text)", (device_identity.GST_RESOURCES,))
+            db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext) "
+                       "VALUES('gst','radmin',0,'gw','gen',repeat('1',12)::bytea,'placeholder')")
+            db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext) "
+                       "VALUES('gen',repeat('2',12)::bytea,'fixture')")
+            login = db.execute("SELECT * FROM gateway_uptime").fetchone()
+            migrate(self.settings)
+            self.assertEqual(login, db.execute("SELECT * FROM gateway_uptime").fetchone())
+            self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
+            db.execute("INSERT INTO gateway_resources(generation,serial,firmware,nonce) "
+                       "VALUES('gen','unit',?,?)", (device_identity.GST_RESOURCES, login['nonce']))
+            db.execute("UPDATE gateway_credentials SET generation='other' WHERE generation='gen'")
+            self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
+
     def test_pptp_upgrade_preserves_running_gst_streams(self):
         migrate(self.settings, target=109)
         with Connection(self.settings) as db:
@@ -262,6 +280,86 @@ class SystemLogTests(PostgresCase):
         with Connection(self.settings) as db, db.write_transaction():
             pause_restored_access(db,107)
             self.assertIsNone(db.execute('SELECT telnet_peer_ip FROM gateway_credentials').fetchone()['telnet_peer_ip'])
+
+    def test_resource_monitor_uses_two_counters_without_creating_a_log(self):
+        self.enroll(capacity=4, firmware=device_identity.GST_RESOURCES)
+        action = {'action':'start-resources'}
+        self.write(self.path, action, status=409)
+        self.web_login()
+        self.write(self.path, dict(action, command='top'), status=422)
+        self.assertTrue(self.status()['resources']['supported'])
+        headers = {**self.csrf, 'Idempotency-Key':uuid4().hex}
+        self.assertEqual(self.portal.post(self.route, json=action, headers=headers).status_code, 200)
+        self.assertEqual(self.status()['resources']['state'], 'waiting')
+        self.assertIsNone(self.status()['resources']['sample'])
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.claim(self.settings, self.gen, '192.0.2.7')
+
+        async def sample():
+            channels = system_logs.Channels(self.settings, self.wrapping)
+            stream = Mock(tail=b'', write=AsyncMock(), read=AsyncMock(side_effect=[
+                b'Login: ', b'Password: ', b'Enter command: ', b'infogsmres\r\nprivate-argv\r\ncpu  6 0 320 0 0 0 0 0 0 0\r',
+                b'\nexec external command: /bin/sleep\r\ncpu  8 0 390 134 0 0 0 0 0 0\r\nMemTotal: 173656 kB\r\nMemF',
+                b'ree:   164024 kB\r\n']))
+            await channels.park({'generation':self.gen, 'wire_id':'log-device'}, '127.0.0.1', stream, self.key)
+            self.assertEqual([a.args[0] for a in stream.write.await_args_list],
+                             [b'\xff\xfd\x03', b'ctlcmd\r\n', b'synthetic-log-credential\r\n', b'infogsmres\r\n'])
+
+        asyncio.run(asyncio.wait_for(sample(), 8))
+        self.assertEqual(self.portal.post(self.route, json=action, headers=headers).status_code, 200)
+        state = self.status()
+        self.assertFalse(state['enabled'])
+        self.assertEqual(state['size_bytes'], 0)
+        self.assertNotIn('private-argv', str(state))
+        r = state['resources']
+        self.assertEqual(r['state'], 'scheduled')
+        self.assertEqual(r['sample'], {'at':r['sample']['at'], 'fresh':True, 'cpu_percent':35.0,
+                                      'total_kib':173656, 'free_kib':164024})
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_resources SET sampled_at=now()-interval '7 minutes',due_at=now()")
+        self.assertFalse(self.status()['resources']['sample']['fresh'])
+        self.write(self.path, {'action':'start-gsm'})
+        self.assertEqual(self.status()['resources']['state'], 'paused')
+        self.assertEqual(system_logs.claim(self.settings, self.gen, '127.0.0.1')['mode'], 'gsm')
+        self.write(self.path, {'action':'stop'})
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.assertEqual(row['mode'], 'resources')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.write(self.path, {'action':'stop-resources'})
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.authorized(self.settings, row)
+        self.assertIsNone(self.status()['resources']['sample'])
+
+    def test_resource_profile_revocation_and_no_login_retry(self):
+        self.enroll(capacity=8, firmware='GST1610-1.01-70-19-OGIP001')
+        self.web_login()
+        action = {'action':'start-resources'}
+        self.write(self.path, action, status=409)
+        with Connection(self.settings) as db:
+            for ports in (4,8,16,32):
+                db.execute("UPDATE devices SET capacity=?,firmware=? WHERE id=?",
+                           (ports, device_identity.GST_RESOURCES, self.device))
+                self.assertTrue(self.status()['resources']['supported'])
+            self.write(self.path, action)
+            row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+            stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=[
+                b'Login: ', b'Password: ', b'Enter command: ', b'infogsmres\r\nLogin: ']))
+            asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+            self.assertEqual(self.status()['resources']['state'], 'console')
+            db.execute("UPDATE gateway_resources SET due_at=now()-interval '1 hour'")
+            self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+            self.web_login(password='second:password:example')
+            self.assertFalse(self.status()['resources']['enabled'])
+            self.write(self.path, action)
+            row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+            db.execute("UPDATE devices SET firmware='GST1610-1.01-70-15' WHERE id=?", (self.device,))
+            self.assertEqual(self.status()['resources']['state'], 'identity_changed')
+            with self.assertRaises(system_logs.Revoked):
+                system_logs.authorized(self.settings, row)
+            with db.write_transaction():
+                pause_restored_access(db,112)
+            self.assertIsNone(db.execute('SELECT 1 FROM gateway_resources').fetchone())
 
     def test_gst_pptp_check_consumes_two_channels_and_keeps_only_indicators(self):
         self.enroll(pinned=False, capacity=4, firmware='GST1610-1.01-70-15')

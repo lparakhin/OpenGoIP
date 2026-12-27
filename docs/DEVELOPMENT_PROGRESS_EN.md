@@ -1,5 +1,12 @@
 # Development progress
 
+## Gateway CPU and memory
+
+INV-03, REM-01, SEC-03, UI-02 and LANG-01. The [OGIP002 laboratory release](../FW/OGIP002/TESTS.md)
+adds a short diagnostic for multiport GST gateways. The [gateway card](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources)
+shows CPU use, free and total memory and sample time. Monitoring is off by default.
+See [stage 15](stage_reports/15_RESULT_EN.md#ogip002-resource-monitoring) for tests and hardware limits.
+
 ## Native firmware import and GST resource checks
 
 INV-03, SEC-03, UI-02 and LANG-01. The [native installer](../deploy/install-native.sh) checks bundled files before downtime.

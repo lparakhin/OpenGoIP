@@ -30,6 +30,21 @@ The GST1610-1.01-70-15 Telnet server reads ordinary options in groups of three b
 
 For GSM diagnostics, the administrator sends only `{"action":"start-gsm"}`. The server verifies that the monitoring login belongs to the web user `admin`. The [collector](../goipcontrol/system_logs.py) checks the RADMIN generation, hardware identity, authorized source, session and current monitoring login nonce before sending credentials. It supplies the fixed console username `ctlcmd`. After the command prompt, it sends `infogsmall` once on a single connection for the gateway. The [GST script](../research/firmware_analysis/extracted/gst_app/sbin/infogsmall) sets SIP_DEBUG to 0 and GSM_DEBUG to 33. The reader ignores the command echo and processes bursts in batches of up to 256 lines. A new login prompt or an explicit command refusal pauses collection. The service shell and the SIM Bank do not use this link.
 
+### GST CPU and memory readings (schema 112)
+
+An HTTPS administrator selects `start-resources` or `stop-resources` on the system log endpoint.
+The [collector](../goipcontrol/system_logs.py) accepts the exact OGIP002 profile for 4, 8, 16 or 32 ports.
+It checks the source, hardware identity, RADMIN generation and saved administrator login before dispatch.
+Log collection or an active PPTP check defers the reading. Each authorized session sends only `infogsmres`.
+The [command](../FW/OGIP002/infogsmres) reads two aggregate CPU lines two seconds apart and two memory counters.
+The [parser](../goipcore/gateway_resources.py) excludes guest time already included in user and nice time.
+The 4096-byte, 12-second reader discards console output. It does not fall back to a shell.
+
+A complete reading schedules another check in five minutes. Only the latest numeric readings and their UTC timestamp remain.
+A failed or uncertain sign-in, missing command or invalid reading suspends automatic attempts.
+A login change, RADMIN replacement, stop request or database restore revokes the grant and clears the sample.
+The [tests](../tests_postgres/test_system_logs.py) cover authorization, a fragmented response and stale data.
+
 ### One-time GST PPTP check (schema 110)
 
 An HTTPS administrator can request `{"action":"check-pptp"}` on an idle multiport GST gateway. The [collector](../goipcontrol/system_logs.py) uses the same restricted source and web administrator checks as GSM diagnostics. It waits for the `ctlcmd` prompt on each connection. The first session runs [ps](../research/firmware_analysis/extracted/gst_app/sbin/ps). The second runs [route](../research/firmware_analysis/extracted/gst_app/sbin/route). Neither request accepts arguments. A command does not start a debug stream.

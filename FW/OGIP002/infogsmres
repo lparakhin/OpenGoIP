@@ -1,0 +1,6 @@
+#!/bin/sh
+/bin/grep '^cpu ' /proc/stat
+/bin/sleep 2
+/bin/grep '^cpu ' /proc/stat
+/bin/grep '^MemTotal:' /proc/meminfo
+/bin/grep '^MemFree:' /proc/meminfo

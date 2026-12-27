@@ -4,6 +4,8 @@ from ipaddress import IPv4Address, IPv4Network
 import re
 import secrets
 
+from .gateway_resources import parse_sample
+
 
 IAC, WILL, WONT, DO, DONT, SB, SE = 255, 251, 252, 253, 254, 250, 240
 GSM_COMMAND = b'infogsmall'
@@ -227,6 +229,31 @@ class Telnet:
         await self.stream.write(b"echo 'OG'" + tag + b"\r\n")
         await self.until(re.compile(rb'(?m)^OG' + tag + rb'\n'), reject=True)
         self.login_stage = None
+
+    async def resource_snapshot(self):
+        """One short, read-only OGIP002 command. Do not retain terminal output."""
+        await self.stream.write(b'infogsmres\r\n')
+        end = re.compile(rb'(?m)^MemFree:[ \t]+[0-9]{1,10}[ \t]+kB[ \t]*\n')
+        async with asyncio.timeout(12):
+            data, self.pending = self.pending, b''
+            size = len(data)
+            while size <= 4096:
+                if LOGIN.search(data) or COMMAND.search(data):
+                    raise LogError('console')
+                if end.search(data):
+                    sample = parse_sample(data.splitlines())
+                    if sample is None:
+                        raise LogError('invalid')
+                    return sample
+                packet = await self.stream.read()
+                if not packet:
+                    raise LogError('console')
+                size += len(packet)
+                decoded, reply = self.decode(packet)
+                if reply:
+                    await self.stream.write(reply)
+                data += decoded
+        raise LogError('invalid')
 
     async def pptp_snapshot(self, step, server_ipv4):
         """One fixed command per authenticated channel. Return only derived labels."""

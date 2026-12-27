@@ -1492,6 +1492,7 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
                 'password': string(limit=128, writeOnly=True)}, ('action','username','password')),
      'additionalProperties': False},
     {**request({'action': {'const': 'start-gsm'}}, ('action',)), 'additionalProperties': False},
+    {**request({'action': {'enum':['start-resources','stop-resources']}}, ('action',)), 'additionalProperties': False},
     {**request({'action': {'const': 'check-pptp'}}, ('action',)), 'additionalProperties': False},
     {**request({'action': {'enum': ['stop','delete']}}, ('action',)), 'additionalProperties': False}
 ]}, description='HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. '
@@ -1502,7 +1503,9 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
                 'uses the saved web login with ctlcmd to run ps and route once each in separate sessions. '
                 'Stop active collection first. The check expires after two minutes. Only fixed process and route '
                 'indicators enter the log. Stop removes any service login. Delete also removes the log. '
-                'Both actions keep the gateway monitoring login.')
+                'Both actions keep the gateway monitoring login. On OGIP002 gateways with 4, 8, 16 or 32 ports, '
+                'start-resources schedules infogsmres with the saved admin login every five minutes. '
+                'An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.')
 operation('get', log_path, 'Read device log collection status')
 operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')
 paths[log_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
@@ -1515,6 +1518,18 @@ paths[log_path]['get']['responses']['200']['content']['application/json']['schem
     'login_timeout': {'type':['boolean','null'],'description':'True for a sign-in timeout. False for a transport failure.'},
     'web_login_available': {'type': 'boolean', 'description': 'The gateway has a saved monitoring login. GSM startup verifies that the web user is admin.'},
     'pptp_supported': {'type':'boolean', 'description':'The gateway profile permits a one-time PPTP check.'},
+    'resources': request({
+        'supported': {'type': 'boolean'}, 'enabled': {'type': 'boolean'},
+        'state': {'enum':['off','waiting','login','scheduled','paused','identity_changed','source','web_login',
+                         'denied','unconfirmed','console','invalid','credential_error']},
+        'sample': {'oneOf':[{'type':'null'},request({
+            'cpu_percent': {'type':'number','minimum':0,'maximum':100,
+                            'description':'CPU use over two seconds, excluding idle time and I/O wait.'},
+            'free_kib': {'type':'integer','minimum':0,'description':'MemFree in KiB.'},
+            'total_kib': {'type':'integer','minimum':1}, 'at': {'type':'string','format':'date-time'},
+            'fresh': {'type':'boolean','description':'The sample is at most six minutes old.'}
+        }, ('cpu_percent','free_kib','total_kib','at','fresh'))]}
+    }, ('supported','enabled','state','sample')),
     'pptp_step': {'enum':['ps','route','done',None]},
     'mode': {'enum':['shell','gsm','pptp',None]}, 'state': string(limit=32), 'size_bytes': {'type':'integer','minimum':0,'maximum':262144},
     **{field:{'type':['string','null'],'format':'date-time'} for field in ('registered_at','checked_at','received_at','saved_at')}

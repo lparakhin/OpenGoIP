@@ -157,6 +157,26 @@ try {
   comparison.innerHTML=compareBank;
   assert.deepEqual([...comparison.querySelectorAll('tbody tr')].map(row=>
     [row.cells[3].textContent,row.cells[4].textContent]),[['Match','—'],['Different','Match'],['—','—']]);
+  const resourceCard = document.createElement('div');
+  resourceCard.innerHTML = window.resourcePanel();
+  const metrics = {supported:true, enabled:true, state:'scheduled', sample:{
+    cpu_percent:0, free_kib:0, total_kib:65536, at:'2026-12-27T00:01:00Z', fresh:true}};
+  const showMetrics = resources => window.renderResources(resourceCard,
+    {pinned:true, web_login_available:true, resources});
+  showMetrics(metrics);
+  assert.match(resourceCard.textContent, /0\.0%/);
+  assert.match(resourceCard.textContent, /0\.0 \/ 64\.0 MiB/);
+  assert.equal(resourceCard.querySelector('button').value, 'stop-resources');
+  showMetrics({...metrics, sample:{...metrics.sample, fresh:false}});
+  assert.match(resourceCard.textContent, /Stale/);
+  showMetrics({...metrics, state:'paused'});
+  assert.match(resourceCard.textContent, /Paused/);
+  showMetrics({supported:true,enabled:false,state:'off',sample:null});
+  assert.equal(resourceCard.querySelector('[data-cpu]').textContent,'—');
+  assert.equal(resourceCard.querySelector('button').value, 'start-resources');
+  showMetrics({supported:false,enabled:false,state:'off',sample:null});
+  assert(resourceCard.querySelector('button').hidden);
+  assert.match(resourceCard.textContent,/OGIP002/);
   const classify = window.classifyGatewayLog;
   assert.equal(classify('ata: It is time to reboot!').cause, 'scheduled');
   assert.equal(classify('svcd: no packet receive, rebooting...').cause, 'network');

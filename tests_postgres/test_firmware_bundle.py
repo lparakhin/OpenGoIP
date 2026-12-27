@@ -24,19 +24,22 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
     def test_native_install_and_repeat_with_live_links(self):
         checkout = Path(__file__).resolve().parents[1]
         stage = Path(self.enterContext(TemporaryDirectory()))
-        firmware_bundle.read_packages(checkout / 'FW', stage=stage)
+        releases = firmware_bundle.read_packages(checkout / 'FW', stage=stage)
+        self.assertIn('GST1610-1.01-70-19-OGIP002.pkg', releases)
+        files = len(releases) * 3
         with Connection(self.settings) as db:
-            self.assertEqual(firmware_bundle.import_packages(db, stage), (6, []))
-            self.assertEqual(len(self.releases()), 2)
+            self.assertEqual(firmware_bundle.import_packages(db, stage), (files, []))
+            self.assertEqual({group['name'] for group in self.releases()}, set(releases))
             for group in self.releases():
                 self.assertIsNone(group['direct_url'])
                 self.assertIsNone(group['pptp_url'])
                 self.assertEqual({f['suffix'] for f in group['files']}, {'', '.cm', '.fv'})
             self.assertEqual(self.change('publish').status_code, 200)
-            active, other = self.releases()
+            before = self.releases()
+            active, = [group for group in before if group['direct_url']]
             self.assertEqual(firmware_bundle.import_packages(db, stage), (0, []))
-            self.assertEqual(self.releases(), [active, other])
-            self.assertEqual(db.execute("SELECT count(*) AS n FROM audit WHERE action='firmware.import'").fetchone()['n'], 6)
+            self.assertEqual(self.releases(), before)
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM audit WHERE action='firmware.import'").fetchone()['n'], files)
             for entry in active['files']:
                 download = self.fetch(active['direct_url'] + entry['suffix'])
                 self.assertEqual(sha256(download.content).hexdigest(), entry['sha256'])

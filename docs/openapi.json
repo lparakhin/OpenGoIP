@@ -37041,7 +37041,7 @@
     "/api/v1/devices/{id}/system-log": {
       "post": {
         "summary": "Start or stop collection, or delete the device log",
-        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login.",
+        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login. On OGIP002 gateways with 4, 8, 16 or 32 ports, start-resources schedules infogsmres with the saved admin login every five minutes. An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.",
         "responses": {
           "200": {
             "description": "Success",
@@ -37227,6 +37227,21 @@
                     "type": "object",
                     "properties": {
                       "action": {
+                        "enum": [
+                          "start-resources",
+                          "stop-resources"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "action"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
                         "const": "check-pptp"
                       }
                     },
@@ -37324,6 +37339,83 @@
                     "pptp_supported": {
                       "type": "boolean",
                       "description": "The gateway profile permits a one-time PPTP check."
+                    },
+                    "resources": {
+                      "type": "object",
+                      "properties": {
+                        "supported": {
+                          "type": "boolean"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "enum": [
+                            "off",
+                            "waiting",
+                            "login",
+                            "scheduled",
+                            "paused",
+                            "identity_changed",
+                            "source",
+                            "web_login",
+                            "denied",
+                            "unconfirmed",
+                            "console",
+                            "invalid",
+                            "credential_error"
+                          ]
+                        },
+                        "sample": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "cpu_percent": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 100,
+                                  "description": "CPU use over two seconds, excluding idle time and I/O wait."
+                                },
+                                "free_kib": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "description": "MemFree in KiB."
+                                },
+                                "total_kib": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "minLength": 1
+                                },
+                                "fresh": {
+                                  "type": "boolean",
+                                  "description": "The sample is at most six minutes old."
+                                }
+                              },
+                              "required": [
+                                "cpu_percent",
+                                "free_kib",
+                                "total_kib",
+                                "at",
+                                "fresh"
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "supported",
+                        "enabled",
+                        "state",
+                        "sample"
+                      ]
                     },
                     "pptp_step": {
                       "enum": [

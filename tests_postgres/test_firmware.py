@@ -149,8 +149,14 @@ class FirmwareTests(FirmwareCase):
             self.assertEqual(viewer.post(firmware.UPLOAD, headers=headers, content=package()).status_code, 403)
 
     def test_ogip001_library_serves_each_exact_variant(self):
-        folder = Path(__file__).resolve().parents[1] / 'FW' / 'OGIP001'
-        name = 'GST1610-1.01-70-19-OGIP001.pkg'
+        self.check_release('OGIP001')
+
+    def test_ogip002_library_serves_each_exact_variant(self):
+        self.check_release('OGIP002')
+
+    def check_release(self, version):
+        folder = Path(__file__).resolve().parents[1] / 'FW' / version
+        name = f'GST1610-1.01-70-19-{version}.pkg'
         variants = ('', '.cm', '.fv')
         sums = {file: digest for digest, file in
                 (line.split() for line in (folder / 'SHA256SUMS').read_text().splitlines())}
@@ -160,7 +166,7 @@ class FirmwareTests(FirmwareCase):
             file = name + suffix
             data = (folder / file).read_bytes()
             self.assertEqual(sha256(data).hexdigest(), sums[file])
-            self.assertIn(b'APP-1.01-70-19-OGIP001\x00', data[28:4096])
+            self.assertIn(f'APP-1.01-70-19-{version}\x00'.encode(), data[28:4096])
             response = self.upload(data=data, filename=file)
             self.assertEqual(response.status_code, 200, response.text)
         group, = self.releases()

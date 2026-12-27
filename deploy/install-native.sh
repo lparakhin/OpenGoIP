@@ -119,6 +119,12 @@ flock -n 9 || fail 'An OpenGoIP installation is already running.'
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
+# Earlier native installs used a sparse checkout that excluded the firmware library.
+if [[ -e "$source_dir/.git" && $(git -C "$source_dir" config --bool core.sparseCheckout) == true ]]; then
+    git -C "$source_dir" sparse-checkout add FW
+fi
+[[ -d "$source_dir/FW" ]] || fail 'The firmware library is missing. Include FW in the source checkout.'
+
 # Validate the intended policy before package changes, migrations or service stops.
 if [[ -f /etc/systemd/system/opengoip-pptp-control.socket ]]; then with_pptp=true; fi
 if [[ ! $device_network && -f $env_file ]]; then
