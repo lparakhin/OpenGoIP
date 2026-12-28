@@ -75,6 +75,16 @@ MPPE128_LAB = {
     'GHSFVT-1.1-68-9-OGIP007.pkg': '9bb697d4a0482fb1b30ec8dcd729fe61945d3729ec027a0ea23c84173245d55f',
     'SMBT32-1.01-4-10-OGIP007.pkg': '03ad361fd2175a15ac6fe981763519c756f795ae4ea39e24c08e54e176f739ad',
 }
+LIVE_LAB = {
+    'GHSFVT-1.1-68-10-OGIP008.pkg': 'f76c7078ee96e9d8105f8f98debb1b21e6705197dcdfb57d745b1da13f2570ee',
+    'GHSFVT-1.1-68-11-OGIP008.pkg': '82656637fb47f263b00198eec7c26ac9e7c2a616cb53ff9bca4435a59630903a',
+    'GHSFVT-1.1-68-2-OGIP008.pkg': 'a948393cf286987ebebf75431639efc162e1ba77d7aeaf43d39f1560c30bcc56',
+    'GHSFVT-1.1-68-9-OGIP008.pkg': 'd252036eee9d62273b127ef32651eb48fe8eec34148b42d1cfb6bc99d4d4862e',
+    'GST1610-1.01-70-19-OGIP008.pkg': '025bc4493f458e09eb3e2780df10752c31844438b91d84f09479da93aaad7483',
+    'GST1610-1.01-70-19-OGIP008.pkg.cm': 'd5c148bfde4da0b59888dbd885bfe18944d504399d223a5c98dd876c5bd80166',
+    'GST1610-1.01-70-19-OGIP008.pkg.fv': 'a6b048d5e3b1e430129a95269da947063f2cb4994114a9caf0c7b7075cc59ff8',
+    'SMBT32-1.01-4-10-OGIP008.pkg': 'b052c4d1ad4428dc4ce6dcd3cc6f58ad85025a83a341f2050f58adde4bd749db',
+}
 BANK_FACTORY_BASE = '0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0'
 REGIONAL_LAB = {
     '702dc72ecbbf1893a50b2284bac5161085520d9395d63c0fc620b492c4684019',
@@ -100,6 +110,9 @@ def recovery_source(value):
 
 
 def vpn_warning(name, digest):
+    if digest in LIVE_LAB.values() or name.endswith('-OGIP008.pkg'):
+        return ('OGIP008 lab build. VPN requires MPPE-128. This update writes BASE. Verify the hardware '
+                'and DSP. Test monitoring and VPN reconnection on a spare device with local recovery.')
     if digest in MPPE128_LAB.values() or name.endswith('-OGIP007.pkg'):
         return ('OGIP007 lab build. VPN requires MPPE-128. GST1610 updates both APP and BASE from OGIP006. '
                 'Check the DSP and test on a spare device with local recovery.')
@@ -152,6 +165,9 @@ def inspect(filename, data):
     cpu = b'5VT1610' if gst else b'5VT1310'
     fv = b'DSP\x00FVDSP\x00'
     digest = sha256(data).hexdigest()
+    if ((name.endswith('-OGIP008.pkg') or digest in LIVE_LAB.values())
+            and LIVE_LAB.get(name + suffix) != digest):
+        raise APIError(422, 'The OGIP008 package must match its model and DSP variant.')
     if ((name.endswith('-OGIP007.pkg') or digest in MPPE128_LAB.values())
             and MPPE128_LAB.get(name + suffix) != digest):
         raise APIError(422, 'The OGIP007 package must match its model and DSP variant.')
@@ -161,7 +177,8 @@ def inspect(filename, data):
         # Refuse renamed gateway files or a different bank board or BASE.
         bank_header = b'MODEL\x00SMBT-32\x00'
         # The new BASE is admissible only as part of this exact, named package.
-        expected = BANK_LAB_HASH if name == BANK_LAB_NAME else MONITOR_LAB.get(name) or MPPE128_LAB.get(name)
+        expected = (BANK_LAB_HASH if name == BANK_LAB_NAME else
+                    MONITOR_LAB.get(name) or MPPE128_LAB.get(name) or LIVE_LAB.get(name))
         valid_image = (digest == expected if expected
                        else sha256(memoryview(data)[offset:]).hexdigest() == BANK_FACTORY_BASE)
         if (suffix or models != [b'SMBT-32'] or bank_header not in base

@@ -810,7 +810,12 @@ class SimtestTests(PostgresCase):
         self.assertEqual(self.report(unit)['result'], 'busy')
 
     def test_bank_resources_resume_after_new_login_check_only_if_enabled(self):
-        before, after = worker.device_identity.BANK_MPPE, worker.device_identity.BANK_MPPE128
+        self.check_monitor_upgrade(worker.device_identity.BANK_MPPE, worker.device_identity.BANK_MPPE128)
+
+    def test_bank_resources_resume_on_008_after_device_verification(self):
+        self.check_monitor_upgrade(worker.device_identity.BANK_MPPE128, worker.device_identity.BANK_LIVE)
+
+    def check_monitor_upgrade(self, before, after):
         ident, generation = self.bank
         path = f'devices/{ident}/system-log'
         def resources():

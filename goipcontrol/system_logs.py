@@ -212,6 +212,7 @@ def resource_status(db, device, log, known=None):
     """, (device['generation'],)).fetchone() if device else None
     result = {'supported': supported, 'enabled': bool(row), 'state': 'off', 'sample': None, 'history': []}
     if device:
+        result['firmware'] = device['firmware']
         result['login_state'] = device['uptime_result'] if device['kind'] == 'gateway' else device['bank_result']
     if supported:
         # Skip retransmission on the frequent log refresh. The endpoints also detect pruning.

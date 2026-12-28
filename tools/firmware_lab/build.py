@@ -108,9 +108,12 @@ def repack(fs):
     return rewrite(fs, {client: new, patch: b'PATCH=1-68-11-OGIP004\n'}, regroup=True)
 
 
-def rewrite(fs, changes, *, regroup=False):
-    """Replace fixed-size bodies. Only OGIP004 changes fragment placement."""
-    require(all(before and len(before) == len(after) for before, after in changes.items()), 'File lengths')
+def rewrite(fs, changes, *, regroup=False, grow_monitor=False):
+    """Replace fixed-size bodies, or grow the single OGIP008 monitor in its fragment."""
+    growth = [(old, new) for old, new in changes.items() if len(old) != len(new)]
+    require(not growth or (grow_monitor and not regroup and len(growth) == 1
+                           and growth[0][0].startswith(b'#!/bin/sh\ng=/bin/grep')
+                           and growth[0][1].startswith(b'\x7fELF')), 'File lengths')
     istart, dstart = struct.unpack_from('<II', fs, 20)
     lookup = number(fs, 59)
     fstart = number(fs, lookup)
@@ -153,7 +156,20 @@ def rewrite(fs, changes, *, regroup=False):
             struct.pack_into('<I', it, pos+24+4*i, len(packed))
             result.extend(packed)
 
-    for key, part in contents.items():
+    if growth:
+        old, new = growth[0]
+        (frag, off), = [k for k, part in contents.items() if part == old]
+        raw = fragments[frag]
+        delta = len(new) - len(old)
+        require(0 < delta <= BLOCK-len(raw), 'Monitor fragment overflow')
+        for pos, (index, offset) in entries.items():
+            if index == frag:
+                if offset == off:
+                    struct.pack_into('<I', it, pos+20, len(new))
+                elif offset > off:
+                    struct.pack_into('<I', it, pos+16, offset+delta)
+    # Descending order keeps each original offset valid through a size change.
+    for key, part in sorted(contents.items(), reverse=True):
         if part in changes:
             index, offset = key
             raw = fragments[index]

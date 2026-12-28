@@ -1,9 +1,16 @@
 # GoIP and SIM Bank firmware architecture
 
 Use this guide to identify a package, locate a service and assess a reported fault.
-The [inventory](FIRMWARE_INVENTORY.csv) covers 48 distinct package images in the repository, including [eight OGIP007 packages](OGIP007_MPPE_EN.md), [eight OGIP006 packages](OGIP006_MONITORING_EN.md), [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) and [one OGIP005 bank build](../FW/OGIP005-SMBT32/TESTS.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
+The [inventory](FIRMWARE_INVENTORY.csv) covers 56 distinct package images in the repository, including [eight OGIP008 packages](OGIP008_LIVE_STATUS_EN.md), [eight OGIP007 packages](OGIP007_MPPE_EN.md), [eight OGIP006 packages](OGIP006_MONITORING_EN.md), [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) and [one OGIP005 bank build](../FW/OGIP005-SMBT32/TESTS.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
 It combines copies with identical SHA-256 values. The location with the `lab/` prefix identifies the local build output.
 The installer reads only the [release library](../FW/README.md).
+
+## OGIP008 status paths
+
+The [OGIP008 report](OGIP008_LIVE_STATUS_EN.md) describes the live CCP width and Linux counters.
+The 5VT1310 builds contain a native resource reader because their BusyBox programs lack two applets.
+The 5VT1610 builds use the available BusyBox commands. The server accepts both counter formats.
+Each device still needs its own BASE. The shared CPU does not make the bank and gateway interchangeable.
 
 ## Identify the hardware first
 

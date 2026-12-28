@@ -179,6 +179,15 @@ try {
   assert.match(resourceCard.textContent,/OGIP002/);
   assert.match(resourceCard.textContent,/OGIP006/);
   assert.match(resourceCard.textContent,/OGIP007/);
+  assert.match(resourceCard.textContent,/OGIP008/);
+  showMetrics({supported:false,enabled:false,firmware:'GST1610-1.01-70-15'});
+  assert.match(resourceCard.textContent,/70-15 firmware has no resource command/);
+  for(const firmware of ['GHSFVT-1.1-68-11-OGIP007','SMBT32-1.01-4-10-OGIP007']){
+    showMetrics({...metrics,state:'console',firmware});
+    assert.match(resourceCard.textContent,/BusyBox.*OGIP008/);
+    showMetrics({...metrics,state:'console',firmware:firmware.replace('007','008')});
+    assert.doesNotMatch(resourceCard.textContent,/BusyBox/);
+  }
   const flash={...metrics.sample,disk_total_kib:2048,disk_free_kib:0,disk_readonly:false};
   showMetrics({...metrics,sample:flash,history:[flash],history_version:'first'});
   assert.equal(resourceCard.querySelector('[data-disk]').textContent,'0 KiB / 2.00 MiB');

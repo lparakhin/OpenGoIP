@@ -7,6 +7,14 @@ CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected 
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
 
+## OGIP008 laboratory releases
+
+[OGIP008](../docs/OGIP008_LIVE_STATUS_EN.md) reports MPPE length at CCP negotiation and repairs
+the resource command on GoIP-1 and SMBT-32. The server alone cannot change an OGIP007 status page.
+All eight files update BASE. Use a spare device with local recovery. Check the exact firmware family
+and DSP before you select a [GoIP-1](OGIP008-GoIP1/SHA256SUMS), [GST1610](OGIP008/SHA256SUMS)
+or [SMBT-32](OGIP008-SMBT32/SHA256SUMS) package. Equipment tests are pending.
+
 ## OGIP007 laboratory releases
 
 The [MPPE-128 test report](../docs/OGIP007_MPPE_EN.md) covers the eight packages and their limits.

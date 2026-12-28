@@ -1,0 +1,38 @@
+GHSFVT-1.1-68-10-OGIP008.pkg
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GHSFVT-1.1-68-11-OGIP008.pkg
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GHSFVT-1.1-68-2-OGIP008.pkg
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GHSFVT-1.1-68-9-OGIP008.pkg
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GST1610-1.01-70-19-OGIP008.pkg
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GST1610-1.01-70-19-OGIP008.pkg.cm
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GST1610-1.01-70-19-OGIP008.pkg.fv
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+SMBT32-1.01-4-10-OGIP008.pkg
+PPTP service lookup selected /bin/start_pptp with PPTP_ENABLE=1
+CCP up, down, absent, mixed and 40-bit display controls passed
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+.
+----------------------------------------------------------------------
+Ran 1 test in 143.942s
+
+OK

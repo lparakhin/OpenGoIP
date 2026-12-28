@@ -1,5 +1,29 @@
 # Development progress
 
+## OGIP008 monitoring and VPN status
+
+FW-01, SEC-03, UI-02 and LANG-01.
+
+The [release report](OGIP008_LIVE_STATUS_EN.md) lists the eight packages and their hardware
+limits. The GoIP-1 and SMBT-32 readers no longer depend on missing BusyBox commands. The
+[console reader](../goipcore/telnet_log.py) accepts a complete sample before a new login
+prompt. The local VPN row uses the current session's matching transmit and receive lengths.
+The [ARM results](OGIP008_ARM_TESTS.txt) cover two sessions per package. The 40-bit display
+case used simulated fields. All eight clients still require MPPE-128.
+
+* `python tools/check_dev.py` passed 487 and 60 tests.
+* `python -m unittest -v test_live_status test_mppe128 test_monitor test_smbt32 test_image`
+  passed 11 tests. The [image tests](../tools/firmware_lab/test_live_status.py) reproduced all eight packages.
+* `python tools/firmware_lab/live_status_bench.py` matched 35,160 frames in each direction in total.
+* `python -m unittest -v test_system_logs test_firmware test_firmware_bundle test_gateway_uptime test_simtest`
+  passed 109 PostgreSQL tests. A final run of seven selected tests also passed.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed with
+  Chromium for the browser checks. `python tools/build_openapi.py --check` and
+  `python tools/repository_checks.py --verify-manifest` passed.
+
+Physical boot, recovery, local status display during disconnect and reconnect, and two
+consecutive readings five minutes apart still need tests on each device type.
+
 ## Status after registration
 
 GS-001, GS-002, ATREF-004, ATREF-006, SIM-04, SIM-06, DIST-10, FW-01, SEC-03, UI-02 and LANG-01.

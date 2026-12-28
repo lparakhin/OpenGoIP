@@ -37606,6 +37606,13 @@
                             "credential_error"
                           ]
                         },
+                        "firmware": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Current device firmware used for the resource profile."
+                        },
                         "login_state": {
                           "type": [
                             "string",

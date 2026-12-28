@@ -238,15 +238,22 @@ class Telnet:
             data, self.pending = self.pending, b''
             size = len(data)
             while size <= 4096:
-                # The last counter and the next prompt can arrive in one TCP segment.
-                if DENIED.search(data) or PASSWORD.search(data):
+                # A new Login prompt can share the last packet with valid counters.
+                # Explicit authentication failures still require operator review.
+                login = LOGIN.search(data)
+                boundary = login.start() if login else len(data)
+                if DENIED.search(data, 0, boundary) or PASSWORD.search(data):
                     raise LogError('unconfirmed')
-                prompt = COMMAND.search(data)
-                if end.search(data, 0, prompt.start() if prompt else len(data)):
-                    sample = parse_sample(data.splitlines())
+                prompt = COMMAND.search(data, 0, boundary)
+                if prompt:
+                    boundary = prompt.start()
+                if end.search(data, 0, boundary):
+                    sample = parse_sample(data[:boundary].splitlines())
                     if sample is None:
                         raise LogError('invalid')
                     return sample
+                if login:
+                    raise LogError('unconfirmed')
                 if prompt:
                     raise LogError('console')
                 packet = await self.stream.read()

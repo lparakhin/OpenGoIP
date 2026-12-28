@@ -1,5 +1,8 @@
 # OGIP006 status and resource readings
 
+**Later finding.** On 5VT1310, BusyBox lacks the grep and df applets used by the resource script.
+[OGIP008](OGIP008_LIVE_STATUS_EN.md) supplies a native reader and replaces the fixed MPPE label.
+
 These eight lab packages start from their respective OGIP005 files. Use the exact hardware and DSP variant.
 The portal can recover the card and plot CPU and RAM on OGIP005 after the server update. A new device
 image is necessary for the new local VPN text and the flash counter.

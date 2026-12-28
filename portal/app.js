@@ -5368,6 +5368,7 @@ function renderResources(card,status){
   const r=status?.resources,s=r?.sample;
   const button=card.querySelector('[data-resource-action]');
   const ready=r?.supported&&status.pinned&&status.web_login_available;
+  const missingTools=/^(GHSFVT-|SMBT32-)/.test(r?.firmware||'')&&/-OGIP00[2-7]$/.test(r.firmware);
   const messages={
     waiting:'Waiting for an authorized Telnet connection.',login:'Reading the device counters…',
     scheduled:'OpenGoIP checks every 5 minutes. Free memory excludes buffers and cache.',
@@ -5377,7 +5378,8 @@ function renderResources(card,status){
     verifying:'Monitoring will resume after OpenGoIP verifies the saved SIM Bank login on the new firmware.',
     web_login:'Check the saved web admin login.',
     denied:'The device rejected the login. Check the web admin password.',
-    console:'The console reading was incomplete. OpenGoIP will check again in 5 minutes.',
+    console:missingTools?'The device signed in but returned incomplete counters. This firmware can lack the required BusyBox tools. Use the matching OGIP008 build. OpenGoIP will check again in 5 minutes.':
+      'The console reading was incomplete. OpenGoIP will check again in 5 minutes.',
     invalid:'The console response was invalid. Check service access before you restart monitoring.',
     unconfirmed:'Sign-in unconfirmed. Check service access before you restart monitoring.',
     credential_error:'Cannot read the saved login. Check the server key.'
@@ -5392,7 +5394,9 @@ function renderResources(card,status){
     r?.login_state==='firmware_changed'?'Waiting for verification of the new firmware. Check Gateway uptime.':
     uptimeIssues[r?.login_state]||loginHint);
   const problem=!r?'Monitoring status unavailable.':retryPage||(!r.supported?(card.dataset.bank==='true'?
-    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005, OGIP006 or OGIP007. '+bankHint:'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006 or OGIP007 build.'):
+    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005, OGIP006, OGIP007 or OGIP008. '+bankHint:
+    r.firmware==='GST1610-1.01-70-15'?'The reported 70-15 firmware has no resource command. Verify the local version and DSP before choosing a compatible 70-19 lab build.':
+    'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006, OGIP007 or OGIP008 build.'):
     !status.pinned?messages.source:r.state==='verifying'?messages.verifying:!status.web_login_available?loginIssue:'');
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
@@ -5406,7 +5410,7 @@ function renderResources(card,status){
   card.querySelector('[data-disk]').textContent=diskReading(s);
   resourceHistory(card,r);
   card.querySelector('[data-resource-note]').textContent=[s&&!s.fresh?'Last reading is more than 6 minutes old.':'',problem||notice,
-    s&&s.disk_total_kib==null?'Flash readings require OGIP006 or OGIP007 and a mounted flash filesystem.':''].filter(Boolean).join(' ');
+    s&&s.fresh&&s.disk_total_kib==null?'Flash counters were unavailable. Check the mounted flash filesystem and firmware version.':''].filter(Boolean).join(' ');
   button.hidden=!ready&&!r?.enabled;
   button.textContent=r?.enabled?'Stop resource monitoring':'Monitor CPU and memory';
   button.value=r?.enabled?'stop-resources':'start-resources';

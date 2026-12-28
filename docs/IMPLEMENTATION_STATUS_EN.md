@@ -1,5 +1,9 @@
 # Development stage status
 
+[OGIP008](OGIP008_LIVE_STATUS_EN.md) repairs the GoIP-1 and SMBT-32 resource command and supplies
+the current CCP length to all eight local web interfaces. The portal distinguishes incomplete
+counter output from missing firmware support. Hardware verification remains open.
+
 Schema 123 adds [PDP and EF_FPLMN reads after registration](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
 The home IPv4 default applies to each admitted modem. Explicit preferences take priority.
 A short gap in the [operator label](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines)

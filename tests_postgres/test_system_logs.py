@@ -415,6 +415,9 @@ class SystemLogTests(PostgresCase):
     def test_bank_ogip007_requires_matching_simtest_firmware_and_login(self):
         self.check_bank_monitor(device_identity.BANK_MPPE128)
 
+    def test_bank_ogip008_requires_matching_simtest_firmware_and_login(self):
+        self.check_bank_monitor(device_identity.BANK_LIVE)
+
     def check_bank_monitor(self, firmware):
         self.enroll(bank=True, firmware=firmware)
         self.write('devices/'+self.device+'/simtest',
@@ -607,6 +610,28 @@ class SystemLogTests(PostgresCase):
             db.execute("UPDATE gateway_resources SET due_at=now()-interval '1 minute'")
         collect(b'cpu 1 0 2 3\r\ncpu 2 0 3 5\r\nMemTotal: 14100 kB\r\nMemFree: 1420 kB\r\nEnter command: ')
         self.assertEqual(self.status()['resources']['sample']['cpu_percent'], 50)
+
+    def test_ogip008_resumes_after_incomplete_007_and_retains_native_sample(self):
+        self.enroll(capacity=1, firmware='GHSFVT-1.1-68-11-OGIP007')
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        system_logs.finish(self.settings, row, 'console')
+        self.assertEqual(self.status()['resources']['state'], 'console')
+        version = 'GHSFVT-1.1-68-11-OGIP008'
+        self.observe_gateway(version, capacity=1)
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=[
+            b'Login: ', b'Password: ', b'Enter command: ', b'cpu 1 0 2 3\r\ncpu 2 0 3 5\r\n',
+            b'OGFSb672000000100000000100006000000051000000\r\nMemTotal: 14100 kB\r\nMemFree: 1420 kB\r\nLogin: ']))
+        asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+        status = self.status()['resources']
+        self.assertEqual(status['firmware'], version)
+        self.assertEqual(status['state'], 'scheduled')
+        self.assertEqual(status['sample']['cpu_percent'], 50)
+        self.assertEqual(status['sample']['disk_free_kib'], 324)
+        self.assertTrue(status['history'][0]['disk_readonly'])
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
 
     def test_resource_profile_revocation_and_no_login_retry(self):
         self.enroll(capacity=8, firmware='GST1610-1.01-70-19-OGIP001')

@@ -78,7 +78,7 @@ if __name__ == '__main__':
             and option['additionalProperties'] is False for option in choices):
         parser.exit(1, 'Document resource monitoring without a user-supplied command or login.')
     resources = status['properties']['resources']['properties']
-    if ('login_state' not in resources or 'verifying' not in resources['state']['enum']
+    if (not {'login_state','firmware'} <= resources.keys() or 'verifying' not in resources['state']['enum']
             or 'console' not in resources['state']['enum']):
         parser.exit(1, 'Document web verification and the resource console state.\n')
     for collection in ('lines', 'bindings', 'sims', 'network/summary'):

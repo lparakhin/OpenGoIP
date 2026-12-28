@@ -228,7 +228,9 @@ An OpenGoIP upgrade does not start a firmware update.
 
 Supported images include OGIP002, [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md), [SMBT32 OGIP005](../FW/OGIP005-SMBT32/TESTS.md), GoIP-1 68-10 and 68-11 OGIP003,
 GoIP-1 68-11 OGIP004, the [OGIP005 gateway releases](REGIONAL_FIRMWARE_LAB_EN.md),
-[OGIP006](OGIP006_MONITORING_EN.md) and [OGIP007](OGIP007_MPPE_EN.md).
+[OGIP006](OGIP006_MONITORING_EN.md), [OGIP007](OGIP007_MPPE_EN.md) and [OGIP008](OGIP008_LIVE_STATUS_EN.md).
+The profile identifies a command, but some BusyBox builds lack tools that the command calls.
+Use OGIP008 to test the corrected GoIP-1 and bank readers. Check the exact hardware first.
 For OGIP002, see the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
 for GoIP-1 68-2, 68-9, 68-10, 68-11 and SMBT32 4-10, or the [GST results](../FW/OGIP002/TESTS.md)
 for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to older devices.
@@ -258,7 +260,7 @@ A change to firmware without the resource command ends monitoring.
    A single low reading does not establish a memory leak.
 5. The chart shows all complete readings in the last seven days. Move the slider to read exact values.
    Select **Spread points** to separate dense readings. Each gap marks an interruption in the readings.
-   **Free flash / total** uses the actual device mount on OGIP006 and OGIP007. A read-only filesystem cannot accept writes.
+   **Free flash / total** uses the device mount when OGIP006 or later supplies valid counters. A read-only filesystem cannot accept writes.
    Earlier releases show **Not reported**. A zero reading differs from a missing counter.
 6. If the status page was incomplete, allow at least three minutes for another identity check.
    Keep the existing web login. The gateway check uses the General page on GoIP-1.
@@ -268,7 +270,7 @@ A change to firmware without the resource command ends monitoring.
    login requires operator review. Check the device identity and login before you restart monitoring.
    **RADMIN connected** reports the management channel. To check a VPN, open **PPTP account**.
    The local SMBT32 OGIP007 page can show a tunnel address and a fixed MPPE label together with
-   **Disconnect**. Check the live session on the server.
+   **Disconnect**. OGIP008 reads the current CCP result. Compare it with the live session on the server.
    **Stop resource monitoring** removes authorization and clears the current reading. It keeps the seven-day
    history, saved logs and web login. A replacement RADMIN registration clears the history.
    A new web login also stops resource monitoring.

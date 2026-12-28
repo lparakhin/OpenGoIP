@@ -1588,6 +1588,7 @@ paths[log_path]['get']['responses']['200']['content']['application/json']['schem
         'supported': {'type': 'boolean'}, 'enabled': {'type': 'boolean'},
         'state': {'enum':['off','waiting','login','scheduled','verifying','paused','identity_changed','source','web_login',
                          'denied','unconfirmed','console','invalid','credential_error']},
+        'firmware': {'type':['string','null'], 'description':'Current device firmware used for the resource profile.'},
         'login_state': {'type':['string','null'], 'description':'Latest web check for the gateway or SIM bank.'},
         'history_version': string(limit=64),
         'history': {'type':'array','description':'Every complete reading in the last seven days in time order.',

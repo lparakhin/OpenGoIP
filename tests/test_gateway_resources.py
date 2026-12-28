@@ -1,3 +1,4 @@
+import struct
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock
 
@@ -19,6 +20,22 @@ class ResourceTests(TestCase):
                      [mount, df.replace(b'/8', b'/3')], [mount, df.replace(b'/flash', b'/var')],
                      [b'tmpfs /flash tmpfs rw 0 0', b'tmpfs 512 112 400 21% /flash']):
             self.assertEqual(parse_sample([*cpu, *data, *mem]), Sample(714, 512, 243))
+
+    def test_native_flash_counters_validate_media_and_bounds(self):
+        def read(*rows):
+            lines = [b'cpu 1 0 2 3', b'cpu 2 0 3 5', *rows, b'MemTotal: 512 kB', b'MemFree: 243 kB']
+            return parse_sample(lines)
+
+        def frame(*fields):
+            return b'OGFS' + struct.pack('<5I', *fields).hex().encode()
+
+        flash = frame(0x72b6, 4096, 256, 96, 81)
+        self.assertEqual(read(flash), Sample(500, 512, 243, 1024, 324, True))
+        self.assertEqual(read(frame(0x73717368, 1024, 312, 0, 0)), Sample(500, 512, 243, 312, 0, True))
+        for bad in (frame(0x01021994, 4096, 1, 0, 0), flash[:-1], flash+b'0', frame(0x72b6, 768, 2, 1, 0),
+                    frame(0x72b6, 1024, 0, 0, 0), frame(0x72b6, 4096, 1, 0, 1), frame(0x72b6, 4096, 1, 2, 1)):
+            self.assertEqual(read(bad), Sample(500, 512, 243))
+        self.assertEqual(read(flash, flash), Sample(500, 512, 243))
 
     def test_guest_time_not_counted_twice_and_io_wait_not_busy(self):
         self.assertEqual(parse_sample([
@@ -49,6 +66,23 @@ class ConsoleTests(IsolatedAsyncioTestCase):
             stream.read.side_effect = parts
             self.assertEqual(await Telnet(stream).resource_snapshot(), Sample(500, 512, 243, 1024, 324, False))
 
+
+    async def test_native_reading_survives_next_login_in_same_packet(self):
+        data = (b'cpu 1 0 2 3\r\ncpu 2 0 3 5\r\nOGFSb672000000100000000100006000000051000000\r\n'
+                b'MemTotal: 512 kB\r\nMemFree: 243 kB\r\nLogin: ')
+        for parts in ([data], [data[:37], data[37:]], [bytes([x]) for x in data]):
+            stream = AsyncMock()
+            stream.read.side_effect = parts
+            self.assertEqual(await Telnet(stream).resource_snapshot(), Sample(500, 512, 243, 1024, 324, True))
+            stream.write.assert_awaited_once_with(b'infogsmres\r\n')
+
+    async def test_complete_frame_does_not_override_explicit_access_failure(self):
+        for suffix in (b'Access denied\nLogin: ', b'Password: ', b'authentication failed\n'):
+            stream = AsyncMock()
+            stream.read.side_effect = [b'cpu 1 0 2 3\ncpu 2 0 3 5\nMemTotal: 512 kB\nMemFree: 243 kB\n'+suffix]
+            with self.assertRaisesRegex(LogError, 'unconfirmed'):
+                await Telnet(stream).resource_snapshot()
+            stream.write.assert_awaited_once_with(b'infogsmres\r\n')
 
     async def test_unavailable_or_oversized_reply_does_not_trigger_a_fallback(self):
         for response in (b'meminfo\r\nLogin: ', b'Enter command: ', b'', b'X'*4097,

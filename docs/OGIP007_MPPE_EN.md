@@ -1,5 +1,8 @@
 # OGIP007 MPPE-128 test report
 
+**Later finding.** On 5VT1310, BusyBox lacks the grep and df applets used by the resource script.
+[OGIP008](OGIP008_LIVE_STATUS_EN.md) supplies a native reader and replaces the fixed MPPE label.
+
 **All eight OGIP007 packages require MPPE-128 in both directions.** These are lab builds.
 The ARM tests cover the client inside each final package. Physical installation and recovery tests
 are pending. Do not update a device that you can reach only through its VPN.

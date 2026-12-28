@@ -1,6 +1,7 @@
 """Parse aggregate counters from two Linux CPU readings and one memory reading."""
 from dataclasses import dataclass
 import re
+import struct
 
 
 CPU = re.compile(rb'cpu[ \t]+([0-9]{1,20}(?:[ \t]+[0-9]{1,20}){3,9})')
@@ -21,6 +22,17 @@ class Sample:
 
 def flash(lines):
     """Match BusyBox df -k to one actual MTD mount. Exclude ramfs and tmpfs."""
+    # OGIP008 on 5VT1310 reports the five little-endian statfs words.
+    # These images mount /flash (JFFS2) and /usr (SquashFS) read-only.
+    native = [line.strip() for line in lines if line.strip().startswith(b'OGFS')]
+    if native:
+        if len(native) != 1 or not re.fullmatch(rb'OGFS[0-9a-f]{40}', native[0]):
+            return ()
+        kind, size, total, free, avail = struct.unpack('<5I', bytes.fromhex(native[0][4:].decode('ascii')))
+        if (kind not in (0x72b6, 0x73717368) or not 512 <= size <= 1048576 or size & (size-1)
+                or not 0 <= avail <= free <= total or not 1024 <= total*size < 2**41):
+            return ()
+        return total*size//1024, avail*size//1024, True
     mounts = [m for line in lines if (m := MOUNT.fullmatch(line.strip()))]
     if len(mounts) != 1:
         return ()

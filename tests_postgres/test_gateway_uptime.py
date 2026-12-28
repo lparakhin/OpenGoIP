@@ -202,7 +202,7 @@ class UptimeTests(PostgresCase):
         self.write(self.config, self.login_data)
         restored = 'GHSFVT-1.1-68-11-OGIP003'
         versions = (updated, restored, 'GHSFVT-1.1-68-11-OGIP004', *device_identity.GHS_REGIONAL,
-                    *device_identity.GHS_MONITOR, *device_identity.GHS_MPPE128, restored, original)
+                    *device_identity.GHS_MONITOR, *device_identity.GHS_MPPE128, *device_identity.GHS_LIVE, restored, original)
         for value in versions:
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")
