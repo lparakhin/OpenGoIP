@@ -694,7 +694,8 @@ try {
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
   const radioRequests=[];
   let pdpApn='', packetDenied=false, packetDetached=false, missingPdpTypes=false, claimOnRead=false;
-  let rejectPdp=false;
+  let rejectPdp=false, badRadioResponse=false;
+  let fplmnSlots=['00102','310260',null,null];
   const rejectedActions=[];
   let pendingRadio, nextOperatorRead={mode:'auto',operator_name:'Current carrier',registration:2};
   function observeRadio(result){
@@ -709,6 +710,10 @@ try {
     observeRadio(completed);
   }
   await page.route(radioPath,route=>{
+    if(route.request().method()==='GET'&&badRadioResponse){
+      badRadioResponse=false;
+      return route.fulfill({status:502,contentType:'text/html',body:'<html>internal proxy details</html>'});
+    }
     if(route.request().method()==='GET')return route.fulfill({json:radioState});
     const request=route.request().postDataJSON();
     if(rejectPdp&&request.target==='pdp'){
@@ -731,7 +736,10 @@ try {
     const id='radio-'+radioRequests.length, at=new Date(1768644000000+1000*radioRequests.length).toISOString();
     const operator=request.target==='operator';
     if(request.target==='pdp'&&request.mode==='configure')pdpApn=request.apn;
-    const observation=request.target==='pdp'?{
+    if(request.target==='fplmn'&&request.action==='clear'){
+      fplmnSlots=fplmnSlots.map(code=>!request.value||request.value===code?null:code);
+    }
+    const observation=request.target==='fplmn'?{fplmn:fplmnSlots}:request.target==='pdp'?{
       packet_registration:5,attached:true,contexts_complete:true,warnings:[],supported:{1:['IP'],2:['IP','IPV6']},
       ...(packetDenied?{packet_registration:3,attached:false,cause_type:0,reject_cause:14}:{}),
       ...(request.mode==='activate'?{transport_note:'PDP change · AT+CGACT · missing packets (expected 8, received 9). Requested a new session to check the settings.'}:{}),
@@ -800,7 +808,11 @@ try {
   finishRadio();
   const operatorChoice=operatorRadio.getByRole('button',{name:'Fixture operator · 00101',exact:true});
   await operatorChoice.waitFor();
-  assert.ok(await operatorRadio.getByRole('button',{name:'Forbidden operator · 00102 Forbidden',exact:true}).isDisabled());
+  const forbiddenChoice=operatorRadio.getByRole('button',{name:'Forbidden operator · 00102 Forbidden',exact:true});
+  assert.ok(await forbiddenChoice.isEnabled());
+  page.once('dialog',dialog=>dialog.dismiss());
+  await forbiddenChoice.click();
+  assert.equal(radioRequests.at(-1).action,'scan');
   await operatorChoice.click();
   await operatorRadio.getByText('Registering on network 00101…',{exact:true}).waitFor();
   finishRadio();
@@ -1107,7 +1119,7 @@ try {
   assert.deepEqual(radioRequests.slice(beforeRelease),[{target:'operator',action:'read'},{target:'bcch',action:'read'}]);
   // An M26 can search and select a network during LOGOUT. Never probe GTBCCH.
   const beforeM26=radioRequests.length;
-  Object.assign(radioState,{binding_id:'m26-assignment',modem:'M26',pdp_supported:true,bcch_supported:true,observed:[],operations:[],
+  Object.assign(radioState,{binding_id:'m26-assignment',fplmn_supported:true,modem:'M26',pdp_supported:true,bcch_supported:true,observed:[],operations:[],
     gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
   await readSettings.waitFor();
   const packetToggle=lineDetails.locator('[data-pdp] summary');
@@ -1126,19 +1138,52 @@ try {
   finishRadio();
   await operatorChoice.waitFor();
   await capture('m26-before-registration');
-  await operatorChoice.click();
-  await operatorRadio.getByText('Registering on network 00101…').waitFor();
+  page.once('dialog',async dialog=>{
+    assert.match(dialog.message(),/MCC 001 · MNC 02.*After confirmed registration.*only this network/);
+    await dialog.accept();
+  });
+  await forbiddenChoice.click();
+  await operatorRadio.getByText('Registering on network 00102…').waitFor();
   finishRadio();
-  await operatorRadio.getByText(/^Manual · MCC 001 · MNC 01/).waitFor();
+  await operatorRadio.getByText(/^Manual · MCC 001 · MNC 02/).waitFor();
   await automaticOperator.click();
   await operatorRadio.getByText('Restoring Automatic…').waitFor();
   finishRadio();
   await operatorRadio.getByText(/^Automatic · /).waitFor();
   assert.deepEqual(radioRequests.slice(beforeM26),[
     {target:'operator',action:'read'},{target:'bcch',action:'read'},{target:'operator',action:'scan'},
-    {target:'operator',action:'apply',mode:'manual',value:'00101'},
+    {target:'operator',action:'apply',mode:'manual',value:'00102',remove_on_registration:true,
+      binding_id:'m26-assignment',binding_generation:1},
     {target:'operator',action:'apply',mode:'auto'},
   ]);
+  const forbiddenFile=lineDetails.locator('[data-fplmn]');
+  await forbiddenFile.locator('summary').click();
+  await forbiddenFile.getByRole('button',{name:'Read FPLMN'}).click();
+  const singleNetwork=forbiddenFile.getByRole('button',{name:/MCC 001 · MNC 02/});
+  await singleNetwork.waitFor();
+  await forbiddenFile.scrollIntoViewIfNeeded();
+  await capture('line-fplmn');
+  const fileSnapshot=await forbiddenFile.getAttribute('data-snapshot');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await forbiddenFile.getByRole('button',{name:'Clear all'}).click();
+  assert.deepEqual(radioRequests.at(-1),{target:'fplmn',action:'read'});
+  page.once('dialog',dialog=>dialog.accept());
+  await singleNetwork.click();
+  await forbiddenFile.getByText(/Verified on the SIM/).waitFor();
+  assert.deepEqual(radioRequests.at(-1),{target:'fplmn',action:'clear',confirm:true,snapshot:fileSnapshot,value:'00102'});
+  assert.ok(await singleNetwork.isHidden());
+  const secondSnapshot=await forbiddenFile.getAttribute('data-snapshot');
+  page.once('dialog',dialog=>dialog.accept());
+  await forbiddenFile.getByRole('button',{name:'Clear all'}).click();
+  await forbiddenFile.getByText(/FPLMN is empty/).waitFor();
+  assert.deepEqual(radioRequests.at(-1),{target:'fplmn',action:'clear',confirm:true,snapshot:secondSnapshot});
+  await forbiddenFile.locator('summary').click();
+  badRadioResponse=true;
+  const beforeBadResponse=radioRequests.length;
+  const invalid=lineDetails.getByText(/invalid response .HTTP 502/);
+  await invalid.waitFor();
+  await invalid.waitFor({state:'hidden'});
+  assert.equal(radioRequests.length,beforeBadResponse);
   const pdp=lineDetails.locator('[data-pdp]');
   radioState.gateway_report={observed_at:'2026-01-17T10:02:00Z',registration:'registered',creg_stat:5};
   await lineDetails.locator('[data-radio-paused]').waitFor({state:'hidden'});

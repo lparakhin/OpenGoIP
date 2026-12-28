@@ -7,9 +7,9 @@ import hmac
 import json
 from time import monotonic
 
-from goipcore import g610_toolkit, packet_data, radio_wire
+from goipcore import fplmn, g610_toolkit, packet_data, radio_wire
 
-from . import g610_probe, native_toolkit, pdp_defaults, pdp_status, radio_audit, registration_poll, sms_profiles
+from . import fplmn_store, g610_probe, native_toolkit, pdp_defaults, pdp_status, radio_audit, registration_poll, sms_profiles
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -83,8 +83,11 @@ def radio_issue(db, line_id, request):
         return issue
     report = binding_reports(db, [line_id]).get(line_id, {})
     issue = sim_issue(report)
-    if issue or request['action'] in ('read', 'probe'):
+    if issue or request.get('target') == 'fplmn' or request['action'] in ('read', 'probe'):
         return issue
+    if 'remove_on_registration' in request and (not fplmn.conditional(request) or
+            (request['binding_id'], request['binding_generation']) != (report['binding_id'], report['generation'])):
+        return 'The SIM assignment changed. Open the line again.'
     # A timeout or an unconfirmed change still requires a new read.
     setting = db.execute(
         "SELECT j.id,j.status,j.payload::jsonb AS request,r.observation FROM jobs j "
@@ -156,6 +159,10 @@ class Run:
     outcome: tuple | None = None
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
     pdp: packet_data.Exchange | None = None
+    sim_file: fplmn.Exchange | None = field(default=None, repr=False)
+    card_epoch: str | None = field(default=None, repr=False)
+    operator_interrupted: bool = False
+    operator_recovered: bool = False
     command_tail: bytes = field(default=b'', repr=False)
     gap_deadline: float | None = None
     pdp_interruption: str | None = None
@@ -219,6 +226,19 @@ class NativeRadio:
             issue = 'The physical SIM session changed or the modem is handling a SIM request.'
         else:
             issue = radio_issue(db, admission.line_id, request)
+        sim_file = card_epoch = None
+        if not issue and request.get('remove_on_registration'):
+            report = binding_reports(db, [admission.line_id])[admission.line_id]
+            card_epoch = fplmn_store.card_epoch(db, admission.line_id, report)
+        if not issue and request.get('target') == 'fplmn':
+            line_id = admission.line_id
+            report = binding_reports(db, [line_id])[line_id]
+            issue = fplmn.validate(request) or sim_issue(report)
+            if not issue:
+                issue, slots = fplmn_store.prepare(db, line_id, report, record['profile_id'], request)
+                if not issue:
+                    card_epoch = fplmn_store.card_epoch(db, line_id, report)
+                    sim_file = fplmn.Exchange(request, slots)
         if issue:
             close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
             change_status(db, lease.job_id, 'failed', issue)
@@ -233,6 +253,8 @@ class NativeRadio:
             commands = g610_toolkit.COMMANDS
         elif menu:
             commands = ('AT+QSTK?', 'AT+QSTKMM?')
+        elif sim_file:
+            commands = sim_file.commands
         elif request.get('target') == 'pdp':
             previous = None
             if request['action'] == 'apply':
@@ -243,8 +265,8 @@ class NativeRadio:
         else:
             commands = radio_wire.commands(request, queccell=record['profile_id'] in sms_profiles.QUECCELL)
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
-                  request, commands if pdp else deque(commands), now + SESSION_SECONDS,
-                  now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
+                  request, commands if pdp or sim_file else deque(commands), now + SESSION_SECONDS,
+                  now + 12, now + KEEPALIVE_SECONDS, pdp=pdp, sim_file=sim_file, card_epoch=card_epoch)
         if probe:
             run.toolkit = g610_probe.Probe()
         elif menu:
@@ -266,6 +288,13 @@ class NativeRadio:
         ).fetchone()
         if not current:
             return False
+        if run.sim_file:
+            line_id = run.admission.line_id
+            report = binding_reports(db, [line_id]).get(line_id, {})
+            if (sim_issue(report) or not run.card_epoch
+                    or run.card_epoch != fplmn_store.card_epoch(db, line_id, report)):
+                run.admission_error = 'The SIM session changed. Read FPLMN again.'
+                return False
         if run.pdp and sim_issue(binding_reports(db, [run.admission.line_id]).get(run.admission.line_id, {})):
             return False
         if run.toolkit and (not native_toolkit.current(db, run.admission.line_id, run.request)
@@ -367,6 +396,27 @@ class NativeRadio:
         self.runs[session_id] = fresh
         return (fresh.packet(b'ATSTART'),)
 
+    def recover_operator(self, db, run):
+        # Only after STOP. A background write can own the trailing OK.
+        # Keep the lease, original deadline and credential epoch. Never resend selection.
+        now = monotonic()
+        if now + 45 >= run.end or sim_issue(binding_reports(db, [run.admission.line_id]).get(run.admission.line_id, {})):
+            return self.finalize(db, run, *run.outcome)
+        commands = deque(['AT+COPS?', 'AT+CREG?'])
+        if run.format_changed:
+            commands.insert(1, f'AT+COPS=3,{run.restore_format}')
+        elif run.request.get('mode') == 'manual':
+            # The interruption came after the original format was restored.
+            commands = deque(('AT+COPS=3,2', 'AT+COPS?', 'AT+COPS=3,0', 'AT+CREG?'))
+        fresh = Run(run.job_id, run.attempt_id, run.admission, run.session_key, run.peer, run.epoch,
+                    new_id(db), run.request, commands, run.end, now + 12, now + KEEPALIVE_SECONDS,
+                    operator_recovered=True, card_epoch=run.card_epoch, change_accepted=run.change_accepted,
+                    operator_checks=run.operator_checks,
+                    format_changed=run.format_changed, restore_format=run.restore_format, pending_write=run.pending_write)
+        self.runs.pop(run.session_id)
+        self.runs[fresh.session_id] = fresh
+        return (fresh.packet(b'ATSTART'),)
+
     def fail(self, db, run, outcome, reason):
         if isinstance(run.toolkit, native_toolkit.Session):
             return run.toolkit.close(self, db, run, outcome, reason, interrupted=True)
@@ -397,6 +447,33 @@ class NativeRadio:
             return f'The modem did not complete {run.command} in time.'
         return 'The modem did not return a complete response in time.'
 
+    def check_registered_network(self, db, run):
+        # The exact manual mode and numeric PLMN already matched in step().
+        # Never use the scan, a previous registration or a bare OK to authorize a SIM write.
+        stat = run.observation.get('registration')
+        now = monotonic()
+        if stat in (0, 2, 4) and run.operator_checks < len(OPERATOR_DELAYS):
+            delay = OPERATOR_DELAYS[run.operator_checks]
+            if now + delay + 45 < run.end:
+                run.operator_checks += 1
+                run.phase = 'selecting'
+                run.deadline = now + delay
+                run.remaining.extend(('AT+COPS=3,2', 'AT+COPS?', 'AT+COPS=3,0', 'AT+CREG?'))
+                run.observation = {}
+                run.registration_at = None
+                return ()
+        if stat not in (1, 5):
+            reason = 'Registration denied.' if stat == 3 else 'Registration unconfirmed.'
+            return self.close(run, 'succeeded', f'Manual mode confirmed. {reason} No FPLMN update sent.')
+        line = run.admission.line_id
+        report = binding_reports(db, [line])[line]
+        if (not run.card_epoch or sim_issue(report) or now + 30 >= run.end
+                or fplmn_store.card_epoch(db, line, report) != run.card_epoch):
+            return self.close(run, 'succeeded', 'Registered. Read FPLMN separately to check this SIM.')
+        run.sim_file = fplmn.Exchange(run.request)
+        run.remaining = run.sim_file.commands
+        return self.step(db, run)
+
     def step(self, db, run):
         if not run.remaining:
             if run.outcome:
@@ -412,15 +489,17 @@ class NativeRadio:
                     return self.close(run, 'succeeded', f'The modem reported {count} {noun}{"s" if count != 1 else ""}.')
                 return self.close(run, 'succeeded', f'The modem reported no {noun}s.')
             if request['action'] == 'apply':
-                modes = (request['mode'],)
                 if request['target'] == 'operator' and request['mode'] == 'manual':
-                    modes = ('manual', 'fallback')
+                    if result.get('mode') == 'fallback':
+                        return self.close(run, 'failed', 'The modem reported automatic fallback instead of Manual.')
                     if result.get('mode') == 'auto':
                         return self.close(run, 'failed', 'The modem returned to automatic operator selection.')
-                if result.get('mode') not in modes or (
+                if result.get('mode') != request['mode'] or (
                     request['mode'] == 'manual' and result.get('value') != request['value']
                 ):
                     return self.close(run, 'unknown', 'The modem did not confirm the requested setting.')
+                if request.get('remove_on_registration'):
+                    return self.check_registered_network(db, run)
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
         # Recheck the SIM and the operation prerequisites immediately before a change.
@@ -443,13 +522,13 @@ class NativeRadio:
         run.scan_background = 0
         run.command_tail = b''
         run.lines.clear()
-        if run.command.startswith('AT+COPS=4,') or (run.reading_code and run.command == 'AT+COPS=3,2'):
+        if run.command.startswith('AT+COPS=1,') or run.command == 'AT+COPS=3,2':
             # Commit the cleanup marker before the worker sends the packet.
             db.execute('UPDATE gateway_credentials SET operator_format_generation=generation,'
                        'operator_restore_format=? WHERE generation=?',
                        (run.restore_format, run.admission.native_generation))
             run.format_changed = True
-        timeout = (180 if run.command == 'AT+COPS=?' else 100 if run.command.startswith(('AT+COPS=4,', 'AT+COPS=0'))
+        timeout = (180 if run.command == 'AT+COPS=?' else 100 if run.command.startswith(('AT+COPS=1,', 'AT+COPS=0'))
                    else 30)
         if isinstance(run.toolkit, g610_probe.Probe) or run.command.startswith('AT+QSTK'):
             timeout = 8
@@ -461,6 +540,29 @@ class NativeRadio:
             timeout = 90
         reserve = 40 if isinstance(run.toolkit, native_toolkit.Session) and not run.toolkit.restoring else 0
         run.deadline = min(run.end - reserve, monotonic() + timeout)
+        if run.sim_file and run.command.startswith(fplmn.UPDATE):
+            # A request must still refer to the displayed snapshot before each bounded write.
+            line_id = run.admission.line_id
+            report = binding_reports(db, [line_id])[line_id]
+            if (sim_issue(report) or run.card_epoch != fplmn_store.card_epoch(db, line_id, report)
+                    or monotonic() + 10 >= run.end):
+                return self.close(run, *run.sim_file.stop(fplmn_store.REFRESH))
+            if run.sim_file.after_registration:
+                fresh = db.execute("SELECT clock_timestamp() - ?::timestamptz < interval '60 seconds' AS ok",
+                                   (run.registration_at,)).fetchone()['ok']
+                newer = (report['line_observed_at']
+                         and datetime.fromisoformat(report['line_observed_at']) > run.registration_at)
+                operator = report['serving_operator'] or ''
+                if not fresh or (newer and (report['registration_state'] != 'registered'
+                                            or (radio_wire.PLMN.fullmatch(operator)
+                                                and operator != run.request['value']))):
+                    return self.close(run, *run.sim_file.stop('The registration check is no longer current.'))
+            else:
+                plan = db.execute('SELECT profile_id FROM job_plans WHERE job_id=?', (run.job_id,)).fetchone()
+                issue, _ = fplmn_store.prepare(db, line_id, report, plan['profile_id'], run.request)
+                if issue:
+                    return self.close(run, *run.sim_file.stop(issue))
+            run.sim_file.writing = True
         packet = run.packet(b'ATCMD', run.command)
         if run.job_id is None and run.pdp and run.command == run.pdp.write:
             pdp_defaults.reserve_change(db, run, SESSION_SECONDS)
@@ -505,6 +607,8 @@ class NativeRadio:
             return self.output(db, run, int(event[2]), event[5])
         verb, _, status = reply.groups()
         if verb == b'STOP' and status == b'OK' and run.phase == 'closing':
+            if run.operator_interrupted:
+                return self.recover_operator(db, run)
             if run.pdp_interruption:
                 return self.recover_pdp(db, run)
             return self.finalize(db, run, *run.outcome, stopped=True)
@@ -589,7 +693,7 @@ class NativeRadio:
                 continue
             if run.phase != 'command':
                 continue
-            if run.pdp or run.command.startswith('AT+COPS') or run.command in SETTING_QUERIES:
+            if run.sim_file or run.pdp or run.command.startswith('AT+COPS') or run.command in SETTING_QUERIES:
                 try:
                     fragment, run.command_tail = radio_wire.command_fragment(run.command, run.command_tail, fragment)
                 except ValueError:
@@ -606,6 +710,13 @@ class NativeRadio:
                     # commands. Their final results cannot confirm ours.
                     if run.pdp:
                         return self.interrupt_pdp(db, run, problem='another gateway command preceded the final result')
+                    if run.sim_file:
+                        return self.close(run, *run.sim_file.stop('Another command interrupted FPLMN access.'))
+                    if (run.job_id and run.request.get('target') == 'operator' and not run.operator_recovered
+                            and not run.reading_code and run.command != 'AT+COPS=?'
+                            and not run.command.startswith('AT+COPS=3,') and not run.outcome):
+                        run.operator_interrupted = True
+                        return self.close(run, 'unknown', 'A gateway command interrupted the settings check.')
                     if run.command != 'AT+COPS=?':
                         return self.fail(db, run, 'unknown', 'A gateway command interrupted the settings check.')
                     if run.lines:
@@ -627,6 +738,16 @@ class NativeRadio:
                             return self.interrupt_pdp(db, run, problem='response line count limit exceeded')
                         return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                     run.lines.append(line)
+                elif run.sim_file:
+                    outcome = run.sim_file.reply(run.command, run.lines, line if kind == 'error' else None)
+                    if outcome:
+                        if run.sim_file.after_registration:
+                            # Preserve the modem observation, even if the SIM rejects access.
+                            return self.close(run, *outcome)
+                        if run.sim_file.report:
+                            run.observation = {**run.sim_file.report, '_sms_epoch': run.epoch, '_card_epoch': run.card_epoch}
+                        return self.close(run, *outcome)
+                    return self.step(db, run)
                 elif run.pdp:
                     outcome = run.pdp.reply(run.command, run.lines, line if kind == 'error' else None)
                     radio_audit.pdp_reply(db, run)
@@ -648,7 +769,7 @@ class NativeRadio:
                     if run.command == 'AT+COPS=?':
                         # read_lines emits only a numeric CME code or an empty string.
                         return self.read_failure(db, run, f'AT+COPS=? returned {line or "a modem error"}.')
-                    if run.command.startswith(('AT+COPS=4,', 'AT+COPS=0')):
+                    if run.command.startswith(('AT+COPS=1,', 'AT+COPS=0')):
                         label = 'Automatic selection' if run.command == 'AT+COPS=0' else 'Manual selection'
                         return self.read_failure(db, run, f'{label} returned {line or "a modem error"}.')
                     query = run.command if run.command in SETTING_QUERIES else 'The radio command'
@@ -670,7 +791,7 @@ class NativeRadio:
             return self.step(db, run)
         if run.command in ('AT+QLOCKF?', 'AT+QLOCKF=?') and run.remaining and not run.change_accepted:
             return self.queccell_probe(db, run)
-        if run.command.startswith(('AT+COPS=0', 'AT+COPS=4,', 'AT+GTBCCH=0', 'AT+QLOCKF=0', 'AT+QLOCKF=1,')):
+        if run.command.startswith(('AT+COPS=0', 'AT+COPS=1,', 'AT+GTBCCH=0', 'AT+QLOCKF=0', 'AT+QLOCKF=1,')):
             run.change_accepted = True
         result = radio_wire.observe(run.command, run.lines)
         if result is None:
@@ -683,8 +804,8 @@ class NativeRadio:
             if run.command == 'AT+CREG?':
                 return self.read_failure(db, run, 'The modem returned no recognized registration status.')
             return self.fail(db, run, 'unknown', 'The modem returned no recognized radio result.')
-        if (run.command == 'AT+COPS?' and run.change_accepted and run.format_changed
-                and run.request.get('mode') == 'manual' and result['mode'] in ('manual', 'fallback')
+        if (run.command == 'AT+COPS?' and (run.change_accepted or run.operator_recovered) and run.format_changed
+                and run.request.get('mode') == 'manual' and result['mode'] == 'manual'
                 and result.get('value') != run.request['value'] and run.operator_checks < len(OPERATOR_DELAYS)):
             # An OK with no PLMN (or the previous one) can precede registration.
             # Do not infer the selected PLMN from a name or from the scan.

@@ -3,12 +3,12 @@
 import json
 import re
 
-from goipcore import packet_data, radio_wire
+from goipcore import fplmn, packet_data, radio_wire
 from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
 
-from . import gst_modems, pdp_defaults, registration_poll, sms_profiles
+from . import fplmn_store, gst_modems, pdp_defaults, registration_poll, sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
@@ -21,6 +21,14 @@ PENDING = ('queued', 'claimed', 'dispatching')
 
 def validate(body):
     target, action = body.get('target'), body.get('action')
+    if 'remove_on_registration' in body:
+        if not fplmn.conditional(body):
+            raise APIError(422, 'Confirm the selected network and current SIM assignment.')
+        return body
+    if target == 'fplmn':
+        if issue := fplmn.validate(body):
+            raise APIError(422, issue)
+        return body
     if target == 'pdp':
         if action == 'defaults':
             if (set(body) != {'target', 'action', 'enabled', 'roaming', 'binding_id', 'binding_generation'}
@@ -114,7 +122,7 @@ def read(db, settings, user, line_id):
         "SELECT id,status,reason,request,created_at,observed_at,observation FROM ("
         "SELECT DISTINCT ON (j.payload::jsonb->>'target',j.payload::jsonb->>'action') "
         "j.id,j.status,j.reason,j.payload::jsonb AS request,j.created_at,j._row_order,"
-        "r.observed_at, r.observation-'_sms_epoch' AS observation FROM jobs j JOIN job_plans p ON p.job_id=j.id "
+        "r.observed_at, r.observation-'_sms_epoch'-'_card_epoch' AS observation FROM jobs j JOIN job_plans p ON p.job_id=j.id "
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=? AND j.kind='radio.control' AND p.binding_id=? AND p.binding_generation=? AND p.profile_id=? "
         "ORDER BY j.payload::jsonb->>'target',j.payload::jsonb->>'action',j._row_order DESC"
@@ -126,6 +134,12 @@ def read(db, settings, user, line_id):
     if latest:
         history = [item for item in history if item['request']['target'] != 'pdp' or item is latest]
         if latest['observation'] and not current_session(db, latest['id']):
+            history.remove(latest)
+    # A stale snapshot and a failed write must never expose an actionable old list.
+    latest = next((item for item in history if item['request']['target'] == 'fplmn'), None)
+    if latest:
+        history = [item for item in history if item['request']['target'] != 'fplmn' or item is latest]
+        if latest['status'] == 'succeeded' and latest['id'] != fplmn_store.snapshot(db, line_id, report, profile_id)[0]:
             history.remove(latest)
     # A failed read supersedes the last successful setting. Keep its reason in the history.
     settings_by_target = {}
@@ -148,6 +162,7 @@ def read(db, settings, user, line_id):
                     and current_session(db, latest['id'])):
                 item['source'] = 'operation'
     observed.extend(cached.values())
+    info['fplmn_supported'] = sms_profiles.radio_profile_issue(profile_id, 'fplmn') is None
     info['bridge_busy'] = registration_poll.bridge_busy(db, line_id)
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
@@ -177,7 +192,7 @@ def write(db, settings, user, line_id, body, idem):
             if saved['fingerprint'] != mark:
                 raise APIError(409, 'Idempotency-Key was used with different content')
             return json.loads(saved['response'])
-        _, reason = radio_endpoint(db, settings, line_id, validated['target'])
+        profile_id, reason = radio_endpoint(db, settings, line_id, validated['target'])
         if reason:
             raise APIError(409, reason)
         report = binding_reports(db, [line_id]).get(line_id, {})
@@ -196,8 +211,16 @@ def write(db, settings, user, line_id, body, idem):
                   f"enabled={validated['enabled']} roaming={validated['roaming']}")
             response = {'pdp_defaults': pdp_defaults.settings(db, line_id, report)}
         else:
-            if reason := radio_issue(db, line_id, validated):
+            if validated['target'] == 'fplmn':
+                reason, _ = fplmn_store.prepare(db, line_id, report, profile_id, validated)
+                if reason:
+                    raise APIError(409, reason)
+                audit(db, actor, 'radio.fplmn_' + validated['action'], line_id,
+                      f"binding_generation={report['generation']}")
+            elif reason := radio_issue(db, line_id, validated):
                 raise APIError(409, reason)
+            if validated.get('remove_on_registration'):
+                audit(db, actor, 'radio.fplmn_on_registration', line_id, f"binding_generation={report['generation']}")
             ident = job(db, actor, 'radio.control', line_id, validated)
             try:
                 queue_in_transaction(db, ident, 'sms_native')

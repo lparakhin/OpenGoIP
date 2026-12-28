@@ -49,6 +49,8 @@ LINE_ADMITTED = (
 
 
 def radio_profile_issue(profile_id, target):
+    if target == 'fplmn' and profile_id in (*GHSFVT_IDS, *GST_IDS):
+        return None
     if target == 'pdp' and profile_id in PDP_IDS:
         return None
     if profile_id in GST_IDS:

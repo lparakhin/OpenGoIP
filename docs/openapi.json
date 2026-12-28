@@ -17175,6 +17175,10 @@
                       ],
                       "description": "Modem family reported for this physical GST port."
                     },
+                    "fplmn_supported": {
+                      "type": "boolean",
+                      "description": "The profile permits restricted EF_FPLMN commands. SIM access can still fail."
+                    },
                     "pdp_supported": {
                       "type": "boolean",
                       "description": "The modem profile permits packet data controls."
@@ -17547,7 +17551,7 @@
       },
       "post": {
         "summary": "Queue a GoIP radio operation or save IPv4 preferences",
-        "description": "Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26, or a recent GST modem report for the requested port on GoIP-4, 8, 16 or 32. GST supports operator and BCCH controls. A confirmed M26 port also supports GPRS and PDP. The gateway must confirm the assigned SIM in a current SMS Server report. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. Context 1 defaults to automatic IPv4 activation at home. This can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
+        "description": "Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26, or a recent GST modem report for the requested port on GoIP-4, 8, 16 or 32. GST supports operator and BCCH controls. A confirmed M26 port also supports GPRS and PDP. The gateway must confirm the assigned SIM in a current SMS Server report. Manual selection uses mode 1 and can request a network marked forbidden. The mode and registration are independent. Read EF_FPLMN separately. Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. Context 1 defaults to automatic IPv4 activation at home. This can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
         "responses": {
           "200": {
             "description": "Saved automatic IPv4 preferences for this assignment.",
@@ -40606,6 +40610,98 @@
             "type": "object",
             "properties": {
               "target": {
+                "const": "operator"
+              },
+              "action": {
+                "const": "apply"
+              },
+              "mode": {
+                "const": "manual"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^[0-9]{5,6}$",
+                "minLength": 1
+              },
+              "remove_on_registration": {
+                "const": true,
+                "description": "After matching manual selection and fresh home or roaming registration, check EF_FPLMN. Remove only the selected PLMN if it remains on the same SIM."
+              },
+              "binding_id": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "",
+                "minLength": 1
+              },
+              "binding_generation": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "mode",
+              "value",
+              "remove_on_registration",
+              "binding_id",
+              "binding_generation"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "const": "fplmn"
+              },
+              "action": {
+                "const": "read"
+              }
+            },
+            "required": [
+              "target",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "const": "fplmn"
+              },
+              "action": {
+                "const": "clear"
+              },
+              "snapshot": {
+                "type": "string",
+                "maxLength": 128,
+                "description": "Latest verified FPLMN job for this card session, at most five minutes old.",
+                "minLength": 1
+              },
+              "confirm": {
+                "const": true
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^[0-9]{5,6}$",
+                "minLength": 1,
+                "description": "Remove only this PLMN. Omit the value to erase all forbidden PLMNs on the SIM."
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "snapshot",
+              "confirm"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "target": {
                 "const": "pdp"
               },
               "action": {
@@ -40885,6 +40981,24 @@
       "RadioObservation": {
         "type": "object",
         "properties": {
+          "fplmn": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 85,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9]{5,6}$",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Verified SIM file slots in order. Null means empty."
+          },
           "packet_registration": {
             "type": "integer",
             "minimum": 0,

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import json
 
-from goipcore import packet_data
+from goipcore import fplmn, packet_data
 from portal.db import uid
 from portal.permissions import JOB_TARGETS
 from portal.resources import APIError, audit, row
@@ -204,8 +204,12 @@ def plan_snapshot(db, job, *, mode='simulation'):
                     raise QueueError('The SIM Toolkit check requires a G610 profile')
                 if job['kind'] == 'radio.control':
                     request = json.loads(job['payload'])
-                    if not isinstance(request, dict) or request.get('target') not in ('operator', 'bcch', 'pdp'):
+                    if not isinstance(request, dict) or request.get('target') not in ('operator', 'bcch', 'pdp', 'fplmn'):
                         raise QueueError('Invalid radio target')
+                    if 'remove_on_registration' in request and not fplmn.conditional(request):
+                        raise QueueError('Invalid conditional FPLMN removal.')
+                    if request['target'] == 'fplmn' and (issue := fplmn.validate(request)):
+                        raise QueueError(issue)
                     if request['target'] == 'pdp' and (issue := packet_data.validate(request)):
                         raise QueueError(issue)
                     if issue := sms_profiles.radio_profile_issue(profile_id, request['target']):

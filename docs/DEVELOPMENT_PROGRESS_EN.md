@@ -1,5 +1,19 @@
 # Development progress
 
+## Manual network selection and EF_FPLMN
+
+SIM-04, SIM-06, ATREF-004, ATREF-006, ATREF-007, SEC-03, UI-02 and LANG-01.
+The [line controls](../portal/app.js) allow a confirmed request for a forbidden PLMN.
+The [worker](../goipcontrol/native_radio.py) uses strict Manual, checks the numeric PLMN and registration
+and can recover an interrupted check without replaying selection. The [file exchange](../goipcore/fplmn.py)
+supports a verified single removal and a separate confirmed list clear. The [card check](../goipcontrol/fplmn_store.py)
+ties each change to one assignment and card session. [Instructions](GS_AND_MODEM_AT_REFERENCE_EN.md#forbidden-networks-on-sim-fplmn).
+
+`python tools/check_dev.py` passed 477 tests and 60 reference checks. All 15 selected PostgreSQL tests passed.
+`python tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+The [stage report](stage_reports/15_RESULT_EN.md#manual-network-selection-and-ef_fplmn) records the results
+and remaining hardware and network checks. No schema or gateway firmware update is required.
+
 ## Resume hardware monitoring after a firmware change
 
 FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The [identity check](../goipcontrol/device_identity.py)

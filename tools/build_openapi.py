@@ -14,6 +14,13 @@ if __name__ == '__main__':
     args = parser.parse_args()
     document = contract(postgres=True)
     paths = document['paths']
+    radio = document['components']['schemas']['RadioRequest']['oneOf']
+    changes = [option for option in radio if option['properties']['target'].get('const') == 'fplmn'
+               and option['properties']['action'].get('const') == 'clear']
+    if (len(changes) != 1 or changes[0]['properties']['confirm'].get('const') is not True
+            or set(changes[0]['required']) != {'target', 'action', 'snapshot', 'confirm'}
+            or changes[0]['additionalProperties'] is not False):
+        parser.exit(1, 'Require a current snapshot and explicit confirmation for EF_FPLMN changes.\n')
     if set(paths['/api/v1/call-history']) != {'get'} or not {'direction', 'number', 'duration_seconds', 'cause', 'vowifi_id', 'vowifi_number'} <= \
             document['components']['schemas']['GatewayCall']['properties'].keys():
         parser.exit(1, 'Document the shared read-only call history.\n')

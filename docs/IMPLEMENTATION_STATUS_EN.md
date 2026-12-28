@@ -1,5 +1,10 @@
 # Development stage status
 
+[Manual operator selection](GS_AND_MODEM_AT_REFERENCE_EN.md#forbidden-networks-on-sim-fplmn)
+uses strict manual mode. Administrators can request a forbidden network and inspect or clear EF_FPLMN.
+The radio worker checks the selected network and registration separately. Offline tests cover simulated
+gateway traffic and virtual cards. Physical modem access and carrier acceptance remain open. Schema 121 is unchanged.
+
 [Resource monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources) resumes after a verified
 gateway or SIM Bank firmware change if it was active and the new version supports the readings.
 The same registration and login must still apply. The bank waits for a new successful check.

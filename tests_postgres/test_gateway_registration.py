@@ -883,6 +883,194 @@ class GatewayRegistrationTests(PostgresCase):
 
         return line, peer, worker, write, exchange
 
+    def test_manual_forbidden_requires_matching_registration_before_single_plmn_cleanup(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
+            worker.check_at = float('inf')
+            path = f'lines/{line}/radio'
+            view = exchange({'action': 'read'}, [(b'AT+COPS?', b'+COPS: 0\r\nOK'), (b'AT+CREG?', b'+CREG: 0,0\r\nOK')])
+            request = dict(target='operator', action='apply', mode='manual', value='27077', remove_on_registration=True,
+                           binding_id=view['binding_id'], binding_generation=view['binding_generation'])
+            write(path, dict(request, mode='auto'), expected=422)
+            write(path, dict(request, remove_on_registration=1), expected=422)
+            write(path, dict(request, binding_generation=request['binding_generation'] + 1), expected=409)
+            selection = [(b'AT+COPS=1,2,"27077"', b'OK'), (b'AT+COPS?', b'+COPS: 1,2,"27077"\r\nOK'),
+                         (b'AT+COPS=3,0', b'OK')]
+            denied = exchange(request, selection + [(b'AT+CREG?', b'+CREG: 0,3\r\nOK')])['operations'][0]
+            self.assertEqual(denied['observation']['registration'], 3)
+            self.assertIn('No FPLMN update sent', denied['reason'])
+            registered = selection + [(b'AT+CREG?', b'+CREG: 0,5\r\nOK')]
+            info = (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"620C8202412183026F7B8002000C"\r\nOK')
+            read = b'AT+CRSM=176,28539,0,0,12'
+            old = (read, b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')
+            new = (read, b'+CRSM: 144,0,"FFFFFF130062FFFFFFFFFFFF"\r\nOK')
+            clear = (b'AT+CRSM=214,28539,0,0,3,"FFFFFF"', b'+CRSM: 144,0\r\nOK')
+            for reads in ([new], [old, new]):
+                job = exchange(request, registered + [info, *reads])['operations'][0]
+                self.assertIn('absent from FPLMN', job['reason'])
+            job = exchange(request, registered + [info, old, old, clear, new])['operations'][0]
+            self.assertEqual(job['observation']['value'], '27077')
+            self.assertEqual(job['observation']['registration'], 5)
+            self.assertIn('verified', job['reason'])
+            self.assertNotIn('fplmn', job['observation'])
+            self.assertEqual(worker.poll(), [])
+
+    def test_manual_forbidden_delayed_registration_rechecks_the_numeric_plmn(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
+            worker.check_at = float('inf')
+            path = f'lines/{line}/radio'
+            view = exchange({'action': 'read'}, [(b'AT+COPS?', b'+COPS: 0\r\nOK'), (b'AT+CREG?', b'+CREG: 0,0\r\nOK')])
+            request = dict(target='operator', action='apply', mode='manual', value='27077', remove_on_registration=True,
+                           binding_id=view['binding_id'], binding_generation=view['binding_generation'])
+            write(path, request, expected=202)
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            steps = [(b'AT+COPS=1,2,"27077"', b'OK'), (b'AT+COPS?', b'+COPS: 1,2,"27077"\r\nOK'),
+                     (b'AT+COPS=3,0', b'OK'), (b'AT+CREG?', b'+CREG: 0,2\r\nOK'),
+                     (b'AT+COPS=3,2', b'OK'), (b'AT+COPS?', b'+COPS: 0,2,"27001"\r\nOK'),
+                     (b'AT+COPS=3,0', b'OK'), (b'AT+CREG?', b'+CREG: 0,5\r\nOK')]
+            for seq, (query, output) in enumerate(steps, 1):
+                self.assertEqual(command.split()[2], query)
+                packets = worker.receive(b'AT:' + session + b';count:' + str(seq).encode() +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + query + b'\r\n' + output, peer)
+                if seq == 4:
+                    self.assertEqual(packets, ())
+                    run = worker.radio.runs[int(session)]
+                    self.assertEqual(run.phase, 'selecting')
+                    run.deadline = 0
+                    [(command, _)] = worker.poll()
+                else:
+                    [command] = packets
+            self.assertTrue(command.startswith(b'ATSTOP '))
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            op = admin.get('/api/v1/' + path).json()['operations'][0]
+            self.assertEqual(op['status'], 'failed')
+            self.assertIn('automatic', op['reason'])
+
+    def test_fplmn_session_change_between_check_and_write_stops_job(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'fplmn')
+            worker.check_at = float('inf')
+            path = f'lines/{line}/radio'
+            info = (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK')
+            read = (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')
+            view = exchange({'action': 'read'}, [info, read])
+            request = dict(target='fplmn', action='clear', snapshot=view['operations'][0]['id'], confirm=True)
+            idem = uuid4().hex
+            job = write(path, request, idem=idem, expected=202)
+            self.assertEqual(write(path, request, idem=idem, expected=202)['job_id'], job['job_id'])
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for seq, (query, output) in enumerate([info, read], 1):
+                self.assertEqual(command.split()[2], query)
+                if seq == 2:
+                    with Connection(self.settings) as db:
+                        db.execute("UPDATE sms_lab_sessions SET retired_at=clock_timestamp() WHERE line_id=?", (line,))
+                packets = worker.receive(b'AT:' + session + b';count:' + str(seq).encode() +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + query + b'\r\n' + output, peer)
+                if seq == 1:
+                    [command] = packets
+                else:
+                    self.assertEqual(packets, ())
+            self.assertEqual(admin.get('/api/v1/jobs/' + job['job_id']).json()['status'], 'unknown')
+            self.assertEqual(worker.poll(), [])
+
+    def test_fplmn_confirmed_snapshot_readback_and_uncertain_write(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'fplmn')
+            worker.check_at = float('inf')
+            path = f'lines/{line}/radio'
+            logout = b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGOUT;'
+            worker.receive(logout, peer)
+            info = (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK')
+            read = b'AT+CRSM=176,28539,0,0,12'
+            old = (read, b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')
+            new = (read, b'+CRSM: 144,0,"FFFFFF130062FFFFFFFFFFFF"\r\nOK')
+            empty = (read, b'+CRSM: 144,0,"FFFFFFFFFFFFFFFFFFFFFFFF"\r\nOK')
+            clear = b'AT+CRSM=214,28539,0,0,3,"FFFFFF"'
+            clear_second = b'AT+CRSM=214,28539,0,3,3,"FFFFFF"'
+            ack = b'+CRSM: 144,0\r\nOK'
+            view = exchange({'action': 'read'}, [info, old])
+            self.assertTrue(view['fplmn_supported'])
+            item = view['operations'][0]
+            self.assertEqual(item['observation'], {'fplmn': ['27077', '310260', None, None]})
+            change = dict(target='fplmn', action='clear', snapshot=item['id'], confirm=True)
+            for bad in [dict(change, confirm=1), dict(change, file=1), dict(change, value='27077"'),
+                        dict(change, confirm=False), dict(target='fplmn', action='apply')]:
+                write(path, bad, expected=422)
+            write(path, dict(change, value='27001'), expected=409)
+            write(path, dict(change, snapshot='other'), expected=409)
+            # If the modem already removed the network, do not overwrite its update.
+            result = exchange(change, [info, new], 'failed')['operations'][0]
+            self.assertIn('No SIM update', result['reason'])
+            write(path, change, expected=409)
+            change['snapshot'] = exchange({'action': 'read'}, [info, old])['operations'][0]['id']
+            result = exchange(dict(change, value='27077'), [info, old, (clear, ack), new])['operations'][0]
+            self.assertEqual(result['observation']['fplmn'], [None, '310260', None, None])
+            write(path, change, expected=409)
+            change['snapshot'] = result['id']
+            result = exchange(change, [info, new, (clear_second, ack), new], 'unknown')['operations'][0]
+            self.assertIn('verification failed', result['reason'])
+            self.assertIsNone(result['observation'])
+            write(path, change, expected=409)
+            self.assertEqual(worker.poll(), [])
+            change['snapshot'] = exchange({'action': 'read'}, [info, new])['operations'][0]['id']
+            result = exchange(change, [info, new, (clear_second, ack), empty])['operations'][0]
+            self.assertEqual(result['observation']['fplmn'], [None] * 4)
+            write(path, dict(change, snapshot=result['id']), expected=409)
+            change['snapshot'] = exchange({'action': 'read'}, [info, old])['operations'][0]['id']
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_radio_results SET observed_at=clock_timestamp()-interval '6 minutes' WHERE job_id=?",
+                           (change['snapshot'],))
+            write(path, change, expected=409)
+            self.assertEqual(admin.get('/api/v1/' + path).json()['operations'], [])
+
+    def test_operator_interruption_new_session_only_checks_state(self):
+        with self.client() as admin:
+            line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
+            worker.check_at = float('inf')
+            path = f'lines/{line}/radio'
+            exchange({'action': 'read'}, [(b'AT+COPS?', b'+COPS: 0\r\nOK'), (b'AT+CREG?', b'+CREG: 0,0\r\nOK')])
+            for mode in ('manual', 'auto'):
+                def receive(session, count, query, result):
+                    return worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                        b';id:fixture-line;password:fixture-sms-key;receive:write:' + query + b'\r\n' + result, peer)
+
+                manual = mode == 'manual'
+                request = dict(target='operator', action='apply', mode=mode)
+                if manual:
+                    request['value'] = '27077'
+                write(path, request, expected=202)
+                [(start, _)] = worker.poll()
+                first = start.split()[1]
+                [command] = worker.receive(b'ATSTART ' + first + b' OK', peer)
+                select = b'AT+COPS=1,2,"27077"' if manual else b'AT+COPS=0'
+                self.assertEqual(command.split()[2], select)
+                [stop] = receive(first, 1, select, b'write:AT+CSQ\r\nOK')
+                self.assertTrue(stop.startswith(b'ATSTOP '))
+                self.assertEqual(worker.poll(), [])
+                [start] = worker.receive(b'STOP ' + first + b' OK', peer)
+                second = start.split()[1]
+                self.assertNotEqual(first, second)
+                [command] = worker.receive(b'ATSTART ' + second + b' OK', peer)
+                self.assertEqual(receive(first, 2, select, b'OK'), ())
+                commands = [(b'AT+COPS?', b'+COPS: 1,2,"27077"\r\nOK' if manual else b'+COPS: 0\r\nOK')]
+                if manual:
+                    commands.append((b'AT+COPS=3,0', b'OK'))
+                commands.append((b'AT+CREG?', b'+CREG: 0,5\r\nOK'))
+                for seq, (query, output) in enumerate(commands, 1):
+                    self.assertEqual(command.split()[2], query)
+                    [command] = receive(second, seq, query, output)
+                self.assertTrue(command.startswith(b'ATSTOP '))
+                self.assertEqual(worker.receive(b'STOP ' + second + b' OK', peer), ())
+                view = admin.get('/api/v1/' + path).json()
+                self.assertEqual(view['operations'][0]['status'], 'succeeded')
+                self.assertEqual(view['observed'][0]['observation']['mode'], mode)
+                self.assertEqual(view['observed'][0]['observation']['registration'], 5)
+
     def test_pdp_m26_read_edit_switch_and_verify(self):
         registration = [(b'AT+CGREG?', b'+CGREG: 2,5,"0001","00AE"\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK')]
         capabilities = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),("IP","IPV6","IPV4V6"),,,(0),(0)\r\nOK')]
@@ -2262,7 +2450,7 @@ class GatewayRegistrationTests(PostgresCase):
             view = exchange(scan, [(b'AT+COPS=?', b'+COPS: (1,"Available","A","00101"),,(0-4),(0-2)\r\nOK')])
             self.assertEqual(view['operations'][0]['observation']['operators'][0]['plmn'], '00101')
             view = exchange({'action': 'apply', 'mode': 'manual', 'value': '00101'}, [
-                (b'AT+COPS=4,2,"00101"', b'OK'),
+                (b'AT+COPS=1,2,"00101"', b'OK'),
                 (b'AT+COPS?', b'+COPS: 1,2,"00101"\r\nOK'), (b'AT+COPS=3,0', b'OK'),
                 (b'AT+CREG?', b'+CREG: 0,2\r\nOK'),
             ])
@@ -2292,7 +2480,7 @@ class GatewayRegistrationTests(PostgresCase):
                 session = start.split()[1]
                 [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
                 run = worker.radio.runs[int(session)]
-                steps = [(b'AT+COPS=4,2,"27077"', b'OK'), (b'AT+COPS?', b'+COPS: 1\r\nOK'),
+                steps = [(b'AT+COPS=1,2,"27077"', b'OK'), (b'AT+COPS?', b'+COPS: 1\r\nOK'),
                          (b'AT+COPS=3,2', b'ERROR' if result == 'format_error' else b'OK')]
                 if result != 'format_error':
                     steps += [(b'AT+COPS?', b'+COPS: 1\r\nOK')] * (1 if result == 'confirmed' else 5)
@@ -2349,13 +2537,16 @@ class GatewayRegistrationTests(PostgresCase):
             line, peer, worker, write, exchange = self.m26_radio(admin, 'operator', firmware)
             read = {'action': 'read'}
             apply = {'action': 'apply', 'mode': 'manual', 'value': '00101'}
-            select = b'AT+COPS=4,2,"00101"'
+            select = b'AT+COPS=1,2,"00101"'
             auto = [(b'AT+COPS?', b'+COPS: 0,2,"00102"\r\nOK'), (b'AT+CREG?', b'+CREG: 0,1\r\nOK')]
             exchange(read, auto)
-            for code, mode in ((1, 'manual'), (4, 'fallback')):
-                selected = (b'AT+COPS?', f'+COPS: {code},2,"00101"\r\nOK'.encode())
-                view = exchange(apply, [(select, b'OK'), selected, (b'AT+COPS=3,0', b'OK'), auto[1]])
-                self.assertEqual(view['observed'][0]['observation']['mode'], mode)
+            selected = (b'AT+COPS?', b'+COPS: 1,2,"00101"\r\nOK')
+            view = exchange(apply, [(select, b'OK'), selected, (b'AT+COPS=3,0', b'OK'), auto[1]])
+            self.assertEqual(view['observed'][0]['observation']['mode'], 'manual')
+            fallback = (b'AT+COPS?', b'+COPS: 4,2,"00101"\r\nOK')
+            view = exchange(apply, [(select, b'OK'), fallback, (b'AT+COPS=3,0', b'OK'), auto[1]], 'failed')
+            self.assertIn('fallback', view['operations'][0]['reason'])
+            exchange(read, auto)
             view = exchange(apply, [(select, b'OK'), auto[0], (b'AT+COPS=3,0', b'OK'), auto[1]], 'failed')
             self.assertIn('automatic', view['operations'][0]['reason'])
             exchange(read, auto)
@@ -2910,8 +3101,8 @@ class GatewayRegistrationTests(PostgresCase):
 
             manual = {'target': 'operator', 'action': 'apply', 'mode': 'manual', 'value': '00101'}
             result = exercise(manual, [
-                (b'AT+COPS=4,2,"00101"', b''),
-                (b'AT+COPS?', b'+COPS: 4,2,"00101",0\r\n'), (b'AT+COPS=3,0', b''),
+                (b'AT+COPS=1,2,"00101"', b''),
+                (b'AT+COPS?', b'+COPS: 1,2,"00101",0\r\n'), (b'AT+COPS=3,0', b''),
                 (b'AT+CREG?', b'+CREG: 2,2\r\n'),
             ])
             self.assertEqual(result['status'], 'succeeded')

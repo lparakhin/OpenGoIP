@@ -56,9 +56,9 @@ def commands(request, *, queccell=False):
     manual = request['mode'] == 'manual'
     if target == 'operator':
         if manual:
-            # TS 27.007 §7.3. Mode 4 lets the modem return to automatic selection.
+            # TS 27.007 §7.3. Manual stays on the selected PLMN until an explicit change.
             # The selection already specifies numeric format. Verify the PLMN before restoring names.
-            return (f'AT+COPS=4,2,"{request["value"]}"', 'AT+COPS?', 'AT+COPS=3,0', 'AT+CREG?')
+            return (f'AT+COPS=1,2,"{request["value"]}"', 'AT+COPS?', 'AT+COPS=3,0', 'AT+CREG?')
         return ('AT+COPS=0', 'AT+COPS?', 'AT+CREG?')
     if manual:
         return ('AT+GTBCCH=0', f'AT+GTBCCH=1,{request["value"]}', 'AT+GTBCCH?')
@@ -103,7 +103,7 @@ def read_lines(command, payload, *, pdp=False):
                 'AT+QLOCKF?': ('+QLOCKF:',), 'AT+QLOCKF=?': ('+QLOCKF:',), 'AT+QENG?': ('+QENG:',),
                 'AT+GTBCCH=?': ('+BCCH:', '+BCCH1:', '+GTBCCH:', '+BCCH '),
                 'AT+GTBCCH?': ('+BCCH:', '+BCCH1:', '+BCCH3:', '+GTBCCH:', '+BCCH ')}
-    expected = (('+CGPADDR:',) if command.startswith(packet_data.ADDRESS_QUERY)
+    expected = (('+CRSM:',) if command.startswith('AT+CRSM=') else ('+CGPADDR:',) if command.startswith(packet_data.ADDRESS_QUERY)
                 else prefixes.get(command, packet_data.PREFIXES.get(command, ())))
     for data in payload.decode('utf-8', errors='replace').splitlines():
         line = data.strip()
@@ -121,7 +121,7 @@ def read_lines(command, payload, *, pdp=False):
                 yield 'error', line if re.fullmatch(r'\+CME ERROR:\s*[0-9]{1,5}', line) else ''
         elif line in (command, 'write:' + command):
             yield 'echo', ''
-        elif line.startswith('write:AT') and (pdp or command.startswith('AT+COPS')
+        elif line.startswith('write:AT') and (pdp or command.startswith(('AT+COPS', 'AT+CRSM='))
                                              or command in ('AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?')):
             yield 'other_command', ''
 

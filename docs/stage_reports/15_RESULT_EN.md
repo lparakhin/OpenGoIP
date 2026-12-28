@@ -2,6 +2,40 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Manual network selection and EF_FPLMN
+
+SIM-04, SIM-06, ATREF-004, ATREF-006, ATREF-007, SEC-03, UI-02 and LANG-01.
+
+The [line panel](../../portal/app.js) used to disable scanned networks with status 3. It now requests
+confirmation. An Auto to Manual switch only searches. The [operator command](../../goipcore/radio_wire.py)
+uses mode 1 for the chosen PLMN. Mode 4 had allowed fallback. The [worker](../../goipcontrol/native_radio.py)
+checks mode, numeric network and registration separately. If a gateway command interrupts the check,
+a confirmed stop permits one more session to read the result. The worker never repeats the selection.
+
+A confirmed conditional removal requires the same manual network and fresh home or roaming registration.
+The [SIM exchange](../../goipcore/fplmn.py) checks EF 6F7B, leaves other networks intact and skips the write
+if the modem has already removed that PLMN. A separate single removal or full clear requires a current
+[SIM snapshot](../../goipcontrol/fplmn_store.py) and confirmation. Each update requires full readback.
+A partial update or an uncertain result requires a new read. See the
+[operator procedure](../GS_AND_MODEM_AT_REFERENCE_EN.md#forbidden-networks-on-sim-fplmn).
+
+* `python tools/check_dev.py` passed 477 tests and 60 reference checks. The [file tests](../../tests/test_fplmn.py)
+  cover GSM and UICC file descriptions, two- and three-digit MNCs, changed data and incomplete responses.
+  `python tools/build_openapi.py --check` passed with 173 paths and 224 operations.
+* `PYTHONPATH=tests_postgres:tools:. python -m unittest -v` passed 15 selected tests on disposable PostgreSQL.
+  The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover refusal, delayed registration,
+  a different network, duplicate requests, a card session change and interruption. The
+  [Remote SIM test](../../tests_postgres/test_remote_sim_registration.py) covers the GST SoftSIM route.
+* `npm ci --offline`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+  The [Chromium checks](../../tools/test_noc_browser.mjs) cover confirmation, cancellation and recovery
+  after a simulated HTML response to a status request. The browser sends no second change.
+* `bash -n deploy/install-native.sh` and `uv build --wheel --offline` passed. The nine changed runtime
+  files in the wheel matched the checkout.
+
+The screenshots do not identify the cause of the carrier response or the origin of the HTML error.
+The checks used simulated modems and cards. Physical modem support, SIM write permissions, cache refresh,
+operator admission and roaming remain hardware and network checks. No live SIM, gateway or VPS was changed.
+
 ## Resume resource monitoring
 
 FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The server used to release the monitor when the

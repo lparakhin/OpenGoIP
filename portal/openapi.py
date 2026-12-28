@@ -156,6 +156,19 @@ pdp_defaults = request({**pdp_policy, 'busy': {'type': 'boolean'}, 'reason': {'t
                             'Waiting for two positive GPRS reports at least one minute apart after CME 148.'},
                         'started_at': {'type': ['string', 'null']}}, ('enabled', 'roaming', 'busy'))
 radio_request = [
+    request({'target': {'const': 'operator'}, **radio_apply, 'mode': {'const': 'manual'}, 'value': plmn_field,
+             'remove_on_registration': {'const': True, 'description':
+                 'After matching manual selection and fresh home or roaming registration, check EF_FPLMN. '
+                 'Remove only the selected PLMN if it remains on the same SIM.'},
+             'binding_id': string(), 'binding_generation': {'type': 'integer', 'minimum': 1}},
+            ('target', 'action', 'mode', 'value', 'remove_on_registration', 'binding_id', 'binding_generation')),
+    request({'target': {'const': 'fplmn'}, 'action': {'const': 'read'}}, ('target', 'action')),
+    request({'target': {'const': 'fplmn'}, 'action': {'const': 'clear'},
+             'snapshot': string('Latest verified FPLMN job for this card session, at most five minutes old.',
+                                minLength=1, limit=128),
+             'confirm': {'const': True}, 'value': {**plmn_field, 'description':
+                 'Remove only this PLMN. Omit the value to erase all forbidden PLMNs on the SIM.'}},
+            ('target', 'action', 'snapshot', 'confirm')),
     request({**pdp_target, 'action': {'const': 'defaults'}, **pdp_policy,
              'binding_id': string(), 'binding_generation': {'type': 'integer', 'minimum': 1}},
             ('target', 'action', 'enabled', 'roaming', 'binding_id', 'binding_generation')),
@@ -182,6 +195,9 @@ schemas['RegistrationReject'] = request({
     'source': {'const': 'CREG'}, 'stat': {'const': 3}, 'observed_at': string(format='date-time'), **radio_cause,
 }, ('source', 'stat', 'observed_at'))
 schemas['RadioObservation'] = request({
+    'fplmn': {'type': 'array', 'minItems': 4, 'maxItems': 85,
+              'items': {'anyOf': [plmn_field, {'type': 'null'}]},
+              'description': 'Verified SIM file slots in order. Null means empty.'},
     'packet_registration': {'type': 'integer', 'minimum': 0, 'maximum': 11,
                             'description': 'CGREG status. 1 indicates home and 5 indicates roaming.'},
     'attached': {'type': 'boolean'},
@@ -450,6 +466,9 @@ operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 prefere
                       'or a recent GST modem report for the requested port on GoIP-4, 8, 16 or 32. '
                       'GST supports operator and BCCH controls. A confirmed M26 port also supports GPRS and PDP. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
+                      'Manual selection uses mode 1 and can request a network marked forbidden. '
+                      'The mode and registration are independent. Read EF_FPLMN separately. '
+                      'Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. '
                       'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26 and M35. '
                       'PDP changes require a current snapshot. Configure only inactive or unused contexts. '
                       'The defaults action stores the policy for the current SIM assignment. Context 1 defaults to '
@@ -463,6 +482,8 @@ operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 prefere
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'modem': {'type': ['string', 'null'], 'description': 'Modem family reported for this physical GST port.'},
+    'fplmn_supported': {'type': 'boolean', 'description':
+                        'The profile permits restricted EF_FPLMN commands. SIM access can still fail.'},
     'pdp_supported': {'type': 'boolean', 'description': 'The modem profile permits packet data controls.'},
     'profile_supported': {'type': 'boolean', 'description': 'The current line profile permits radio commands.'},
     'available': {'type': 'boolean', 'description': 'The line can read the modem settings.'},

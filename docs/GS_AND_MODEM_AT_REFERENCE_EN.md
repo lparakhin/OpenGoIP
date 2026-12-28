@@ -133,13 +133,48 @@ If the gateway reports **Not registered**, you can still select **Read radio set
 
 **Network operator**
 
-- Turn off **Automatic** to search for visible operators (`AT+COPS=?`). The search can take up to three minutes. In manual mode, select **Search operators** to repeat the search without changing the selection. **Current at scan** identifies the network at the time of the search. The switch works before registration, during a network search, after a denial and while registered. Select an available operator to request registration. The portal disables entries that the modem marks as forbidden.
+- Turn off **Automatic** to search for visible operators (`AT+COPS=?`). The search can take up to three minutes. In manual mode, select **Search operators** to repeat the search without changing the selection. **Current at scan** identifies the network at the time of the search. The switch works before registration, during a network search, after a denial and while registered. Select a network to request registration. A network marked **Forbidden** needs confirmation. A scan reports modem status. It does not read the forbidden list from the SIM.
 - The gateway can query signal strength, registration and the current operator during a search. The server waits for the scan echo and a `+COPS:` list. A background query or a queue receipt cannot supply the list. If another command interrupts the end of the list, the server discards the result. A search error can include the numeric `+CME ERROR` code from the modem.
-- OpenGoIP assembles the operator list in packet order after the command echo. If a name is missing, the list shows the available name or the numeric network code. The modem must supply a five-digit or six-digit code for each entry. A failed search does not change the network. A forbidden network stays unavailable.
+- OpenGoIP assembles the operator list in packet order after the command echo. If a name is missing, the list shows the available name or the numeric network code. The modem must supply a five-digit or six-digit code for each entry. A failed search does not change the network.
 - If the mode is **Unknown** but the modem answered `AT+CREG?` in this session, the first switch action starts the same search. The portal clears the list when the SIM assignment changes.
-- Manual selection uses `AT+COPS=4,2,"PLMN"` (3GPP TS 27.007 §7.3). OpenGoIP accepts readback mode 1 or 4 with the requested numeric operator code. If the code is missing or different, the worker can repeat `AT+COPS?` up to five times in the same session. It waits 5, 10, 15, 15 and 20 seconds between checks. The worker sends the selection command once. A missing match leaves the result unconfirmed. If the modem reports mode 0, OpenGoIP marks the manual selection as failed. Registration has a separate status. These checks use simulated G610 and M26 replies. Hardware verification is pending.
+- Manual selection uses `AT+COPS=1,2,"PLMN"` (3GPP TS 27.007 §7.3). The worker sends this command once. It checks for mode 1 and the exact five- or six-digit operator code. Mode 4 permits automatic fallback and fails a strict manual request. The modem can stay out of service until you select **Automatic**.
+- A mode readback and GSM registration are separate results. If the code is missing or different, the worker can repeat the query. It waits 5, 10, 15, 15 and 20 seconds between checks. A conditional FPLMN check shares this budget if registration is pending. A fresh query must still identify the requested network.
+- If a gateway command interrupts selection or a primary operator check, OpenGoIP discards the ambiguous result. After a confirmed STOP, it can open one new AT session within the same lease and deadline. It checks the mode, operator and registration without repeating selection. If the result stays unknown, use **Read radio settings**. A non-JSON HTTP error shows the HTTP status. The portal polls the job again without resending the change.
 - After manual selection, OpenGoIP restores the long name format with `AT+COPS=3,0`. If the session ends first, the next successful operator query with the same gateway credentials completes the pending format change. It does not repeat the network selection.
 - Turn **Automatic** back on to close the list. If the modem is already in automatic mode, closing the list sends no command. Otherwise, this requests automatic selection with `AT+COPS=0`.
+
+### Forbidden networks on SIM (FPLMN)
+
+The SIM stores forbidden PLMNs in EF_FPLMN (`6F7B`). The modem can skip those networks during automatic selection.
+Manual selection can request a network that the scan marks as forbidden. Only the operator can grant service.
+A refusal can put a network back on the list. A scan result alone does not establish why registration failed.
+
+When a scan marks the selected PLMN as **Forbidden**, or a recent SIM read lists it, the portal asks for confirmation.
+The confirmation covers the registration attempt and removal of that PLMN if registration succeeds.
+The server first verifies manual mode, the exact numeric PLMN and home or roaming registration (`+CREG` 1 or 5).
+It then reads the file on the same SIM. If the modem has already removed the entry, the server sends no update.
+Otherwise two complete reads must agree before it can erase that PLMN. The server checks the result on the SIM.
+No automatic file update follows a scan, a switch to Automatic, a denial, a different network or an unconfirmed registration.
+A late registration outside the verification window requires a separate file check.
+
+To inspect or change the list independently, use an HTTPS administrator session.
+
+1. In **GoIP lines**, open the assigned line. In **Radio selection**, expand **Forbidden networks on SIM (FPLMN)**.
+2. Select **Read FPLMN**. Check the assignment and the MCC and MNC. A confirmed SIM can be read before GSM registration.
+3. Select **Remove** on one PLMN, or **Clear all** for the complete file. Confirm the change. This writes to the assigned SIM.
+4. Check for **Verified on the SIM**. A reading expires after five minutes. A different card session, an operator change or a new operation can invalidate it earlier. If an update stops, read the SIM again. Earlier parts of a long update can already be on the card.
+5. The modem can cache the old list. If the card is correct but the modem still uses an old list, schedule a line restart and SIM reinitialization when the line is idle. No reset occurs automatically. Select **Automatic** to return to automatic service selection.
+
+The worker uses restricted SIM access (`+CRSM`) for this file only. It checks the transparent EF identifier and size from
+GSM file information or UICC FCP. It accepts 12 to 255 bytes in three-byte slots. It writes only empty slots
+(`FF FF FF`), at most five consecutive slots per command, and compares the entire file after each write.
+It leaves PLMN preferences and location files intact. Unsupported file metadata, SIM access conditions or an unsupported
+modem command can prevent the operation. OpenGoIP does not retry an uncertain update.
+
+The [M35 manual](../research/modems/documents/Quectel_M35_AT_V1_0.pdf) §5.5 and
+[G600 manual](../research/modems/documents/Fibocom_G600_AT_manual.pdf) §4.1.13 describe restricted SIM access.
+The selection and file references are 3GPP TS 23.122, 27.007, 51.011 and 31.102. Support on each installed
+M26, M35 or G610 revision still requires a bench check with an authorized SIM.
 
 **BCCH channel**
 

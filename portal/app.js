@@ -73,7 +73,16 @@ const fields={
 };
 function icon(type='grid'){const paths={grid:'M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h6v6h-6z',device:'M4 4h16v16H4zM8 8h8M8 12h8M8 16h3',sim:'M7 3h7l4 4v14H6V3zM9 11h6v6H9z',lines:'M4 6h16M4 12h16M4 18h16M7 3v18',message:'M3 4h18v13H8l-5 4V4z',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',terminal:'M4 5h16v14H4zM7 9l3 3-3 3M13 15h4',file:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2',user:'M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0M4 21v-3a8 8 0 0 1 16 0v3',server:'M3 3h18v7H3zM3 14h18v7H3zM7 6h1M7 17h1'};return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[type]||paths.grid}"/></svg>`;}
 function requestKey(){return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');}
-async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});const body=await res.json();if(!res.ok){if(res.status===401&&path!=='login')showLogin();throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
+async function api(path,options={}){const res=await fetch('/api/v1/'+path,{...options,headers:{'Content-Type':'application/json',...(csrf?{'X-CSRF-Token':csrf}:{}),...(['POST','PATCH','DELETE'].includes(options.method)?{'Idempotency-Key':requestKey()}:{}),...(options.headers||{})}});
+  if(res.status===401&&path!=='login')showLogin();
+  let body;
+  try{body=await res.json();}
+  catch{
+    const message='The server returned an invalid response (HTTP '+res.status+'). '+
+      (options.method&&options.method!=='GET'?'Check the current state before trying again.':'Refresh the status.');
+    throw Object.assign(Error(message),{status:res.status});
+  }
+  if(!res.ok){throw Object.assign(Error(body.error||'Server error'),{status:res.status});}return body;}
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6500);}
 function date(value,seconds=false){if(!value)return '—';try{return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:seconds===true?'2-digit':undefined,timeZone:'UTC'}).format(new Date(value));}catch{return value;}}
 function badge(value,label){let cls=['online','sent','delivered','running','active','present','registered','registered_home','registered_roaming','bound','recent_registration'].includes(value)?'good':['starting','stopping','waiting_adapter','queued','claimed','dispatching','release_requested','observation_stale','registration_expired','awaiting_confirmation','awaiting_sim_report'].includes(value)?'warn':['failed','offline','not_registered','denied','different_sim','card_unavailable'].includes(value)?'bad':'';return `<span class="badge ${cls}">${esc(label||statusNames[value]||value||'—')}</span>`;}
@@ -4380,6 +4389,18 @@ function lineRadioPanel(id){
           <ul class="line-radio-results" data-radio-choices aria-label="${target==='operator'?'Visible operators':'Visible BCCH channels'}" hidden></ul>
         </div>
       </fieldset>`).join('')}</div>
+    <details class="line-toolkit" data-fplmn hidden>
+      <summary>Forbidden networks on SIM (FPLMN)</summary>
+      <div class="pdp-content">
+        <p class="muted">The scan and SIM lists can differ. The network can refuse registration after you clear the list.</p>
+        <div class="stk-title">
+          <button type="button" data-fplmn-read>Read FPLMN</button>
+          <button type="button" data-fplmn-clear hidden>Clear all</button>
+        </div>
+        <p class="muted" role="status" data-fplmn-status></p>
+        <ul class="line-radio-results" data-fplmn-list hidden></ul>
+      </div>
+    </details>
     <details class="line-toolkit" data-pdp>
       <summary>Packet data / GPRS</summary>
       <div class="pdp-content">
@@ -4640,8 +4661,8 @@ function showRadioScan(card,scan,pending,current){
   status.classList.toggle('line-radio-searching',scanning);
   setRadioText(status,message);
   list.hidden=!choices.length;
-  list.innerHTML=choices.map(item=>`<li><button type="button" data-radio-choice="${esc(item.value)}"${item.forbidden?' disabled':''}>
-      <span>${esc(item.label)}</span>${item.forbidden?'<small>Forbidden</small>':item.marker?`<small>${item.marker}</small>`:''}
+  list.innerHTML=choices.map(item=>`<li><button type="button" data-radio-choice="${esc(item.value)}"${item.forbidden?' data-forbidden':''}>
+      <span>${esc(item.label)}</span>${item.marker?`<small>${item.marker}</small>`:item.forbidden?'<small>Forbidden</small>':''}
     </button></li>`).join('');
 }
 
@@ -4668,6 +4689,48 @@ function showRadioNetwork(card,gateway,observed,reject){
   setRadioText(output,text);
   output.hidden=!text;
 }
+
+function showFplmn(section,state,busy){
+  const area=section.querySelector('[data-fplmn]');
+  const {data,loadError,fplmn}=state;
+  area.hidden=!data?.available||!data.fplmn_supported;
+  const last=data?.operations.find(item=>item.request.target==='fplmn');
+  const pending=busy?.target==='fplmn';
+  const blocked=Boolean(busy||loadError||state.reads.size||area.hidden);
+  const slots=last?.status==='succeeded'&&!pending&&!fplmn.error?last.observation?.fplmn:null;
+  const codes=[...new Set((slots||[]).filter(Boolean))];
+  const status=pending?(busy.action==='read'?'Reading FPLMN…':'Updating and verifying FPLMN…'):
+    fplmn.error||(slots?[codes.length?codes.length+(codes.length===1?' forbidden network':' forbidden networks'):'FPLMN is empty',date(last.observed_at),
+      last.request.action==='clear'?'Verified on the SIM':''].filter(Boolean).join(' · '):
+      last?.reason||'Read the SIM before you change the list. A reading is valid for 5 minutes.');
+  setRadioText(area.querySelector('[data-fplmn-status]'),status);
+  area.querySelector('[data-fplmn-read]').disabled=blocked;
+  const clear=area.querySelector('[data-fplmn-clear]');
+  clear.hidden=!codes.length;
+  clear.disabled=blocked;
+  const list=area.querySelector('[data-fplmn-list]');
+  list.hidden=!codes.length;
+  const key=JSON.stringify([last?.id,codes,blocked]);
+  if(key!==list.dataset.key){
+    list.dataset.key=key;
+    list.innerHTML=codes.map(code=>`<li><button type="button" data-fplmn-remove="${esc(code)}"${blocked?' disabled':''}>
+      <span>${networkCode(code)}</span><span>Remove</span></button></li>`).join('');
+  }
+  area.dataset.snapshot=slots?last.id:'';
+}
+
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-fplmn-read],[data-fplmn-clear],[data-fplmn-remove]');
+  if(!button||button.disabled)return;
+  const area=button.closest('[data-fplmn]');
+  if(button.hasAttribute('data-fplmn-read'))return void submitLineRadio(area,{action:'read'});
+  const value=button.dataset.fplmnRemove;
+  const snapshot=area.dataset.snapshot;
+  const what=value?networkCode(value):'all forbidden networks';
+  if(snapshot&&window.confirm(`Remove ${what} from FPLMN on the assigned SIM? This writes to the SIM. The modem may need to reload the SIM.`)){
+    void submitLineRadio(area,{action:'clear',confirm:true,snapshot,...(value?{value}:{})});
+  }
+});
 
 function showRadioState(section,state){
   const {data,sending,loadError}=state;
@@ -4735,14 +4798,14 @@ function showRadioState(section,state){
       else if(panel.unconfirmed){
         const change=panel.unconfirmed;
         const matches=current?.mode===change.request.mode&&(current.mode==='auto'||current.value===change.request.value);
-        result=matches?'The modem now confirms the requested setting.':change.reason;
+        result=matches&&!change.request.remove_on_registration?'The modem now confirms the requested setting.':change.reason;
       }
     }else if(!result && operation?.action==='apply'){
       if(pending){
         result=operation.mode==='auto'?'Restoring Automatic…':target==='operator'?
           `Registering on network ${operation.value}…`:`Selecting channel ${operation.value}…`;
       }else if(latest.status==='succeeded'){
-        result=target==='operator'?'':operation.mode==='auto'?'BCCH lock released.':`Channel ${operation.value} selected.`;
+        result=target==='operator'?(operation.remove_on_registration?latest.reason:''):operation.mode==='auto'?'BCCH lock released.':`Channel ${operation.value} selected.`;
       }else{
         result=latest.reason;
       }
@@ -4756,6 +4819,7 @@ function showRadioState(section,state){
     output.classList.toggle('line-radio-searching',Boolean(pending&&result));
     setRadioText(output,result);
   }
+  showFplmn(section,state,busy);
   const packet=section.querySelector('[data-pdp]');
   packet.hidden=data?.pdp_supported===false;
   if(packet.hidden)packet.open=false;
@@ -4806,7 +4870,7 @@ document.addEventListener('click',event=>{
 });
 
 async function loadLineRadio(section){
-  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},pdp:{},ticket:0,reads:new Set()});
+  if(!radioPanels.has(section))radioPanels.set(section,{operator:{},bcch:{},pdp:{},fplmn:{},ticket:0,reads:new Set()});
   const state=radioPanels.get(section);
   clearTimeout(state.timer);
   const ticket=++state.ticket;
@@ -4821,6 +4885,7 @@ async function loadLineRadio(section){
       for(const target of Object.keys(radioTargets))state[target]={};
       state.explicitRead=false;
       state.reads.clear();
+      state.fplmn={};
       state.pdp={onOpen:section.querySelector('[data-pdp]').open};
       if(data.available&&!paused&&data.pdp_supported!==false&&state.pdp.onOpen)state.reads.add('pdp');
     }else if(paused&&!state.explicitRead){
@@ -4858,13 +4923,13 @@ async function loadLineRadio(section){
 async function submitLineRadio(card,request){
   const section=card.closest('[data-line-radio]');
   const state=radioPanels.get(section);
-  const target=card.hasAttribute('data-pdp')?'pdp':card.dataset.radioTarget;
+  const target=card.hasAttribute('data-pdp')?'pdp':card.hasAttribute('data-fplmn')?'fplmn':card.dataset.radioTarget;
   const panel=state[target];
   if(state.sending||pendingRadio(state.data)||!state.data?.available||state.loadError)return;
   if(target==='bcch'&&state.data.bcch_supported===false)return;
   if(target==='pdp')panel.onOpen=false;
   if(request.action==='read')state.reads.delete(target);
-  else if(target!=='pdp'&&(card.disabled||card.querySelector('[data-radio-auto]').disabled))return;
+  else if(target!=='pdp'&&target!=='fplmn'&&(card.disabled||card.querySelector('[data-radio-auto]').disabled))return;
   else delete panel.unconfirmed;
   if(request.mode==='auto'&&panel.manual){
     // Leaving an uncommitted search must not force a new network registration.
@@ -4900,12 +4965,12 @@ async function submitLineRadio(card,request){
     // rejected read is safe to queue once. Never resubmit a change.
     const occupied=error.status===409&&['Automatic IPv4 activation is in progress.',
       'A radio operation is already pending on this line.'].includes(error.message);
-    if(request.action==='read'&&occupied&&!retry){
+    if(request.action==='read'&&target!=='fplmn'&&occupied&&!retry){
       panel.deferredRead=true;
       state.reads.add(target);
     }else{
       panel.error=occupied?'The gateway was busy. The server declined the request.':error.message;
-      if(request.action!=='read'&&target!=='pdp')state.reads.add(target);
+      if(request.action!=='read'&&target!=='pdp'&&target!=='fplmn')state.reads.add(target);
     }
   }finally{
     delete state.sending;
@@ -4929,7 +4994,19 @@ document.addEventListener('click',event=>{
     void submitLineRadio(card,{action:'scan'});
   }else if(button.hasAttribute('data-radio-choice')){
     const value=button.dataset.radioChoice;
-    void submitLineRadio(card,{action:'apply',mode:'manual',value:card.dataset.radioTarget==='operator'?value:Number(value)});
+    const request={action:'apply',mode:'manual',value:card.dataset.radioTarget==='operator'?value:Number(value)};
+    if(card.dataset.radioTarget==='operator'){
+      const {data}=radioPanels.get(card.closest('[data-line-radio]'));
+      const stored=data.operations.find(item=>item.request.target==='fplmn')?.observation?.fplmn;
+      if(button.hasAttribute('data-forbidden')||stored?.includes(value)){
+        const note=data.fplmn_supported?
+          ' After confirmed registration, check FPLMN and remove only this network if still listed on the SIM.':'';
+        if(!window.confirm(`Try manual registration on ${networkCode(value)} despite the Forbidden status?${note} If registration fails, switch back to Automatic.`))return;
+        if(data.fplmn_supported)Object.assign(request,{remove_on_registration:true,
+          binding_id:data.binding_id,binding_generation:data.binding_generation});
+      }
+    }
+    void submitLineRadio(card,request);
   }
 });
 

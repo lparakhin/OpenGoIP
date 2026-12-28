@@ -669,12 +669,25 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(edit['status'], 'succeeded')
             self.assertEqual(edit['observation']['contexts'][0]['apn'], 'internet')
         exchange([(b'AT+COPS=?', b'+COPS: (2,"One",,"27001"),(1,"Two",,"27077")')], dict(action='scan'))
-        exchange([(b'AT+COPS=4,2,"27077"', b''), (b'AT+COPS?', b'+COPS: 1,2,"27077"'),
+        exchange([(b'AT+COPS=1,2,"27077"', b''), (b'AT+COPS?', b'+COPS: 1,2,"27077"'),
                   (b'AT+COPS=3,0', b''), (b'AT+CREG?', b'+CREG: 0,5')],
                  dict(action='apply', mode='manual', value='27077'))
         view = admin.get('/api/v1/' + path).json()
         self.assertEqual(view['operations'][0]['status'], 'succeeded')
         self.assertEqual(view['gateway_report']['serving_plmn'], '27077')
+        if network == 'home':
+            self.assertTrue(view['fplmn_supported'])
+            info = (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"620C8202412183026F7B8002000C"')
+            read = (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077FFFFFFFFFFFFFFFFFF"')
+            exchange([info, read], dict(target='fplmn', action='read'))
+            snapshot = admin.get('/api/v1/' + path).json()['operations'][0]
+            self.assertEqual(snapshot['observation'], {'fplmn': ['27077', None, None, None]})
+            exchange([info, read, (b'AT+CRSM=214,28539,0,0,3,"FFFFFF"', b'+CRSM: 144,0'),
+                      (read[0], b'+CRSM: 144,0,"FFFFFFFFFFFFFFFFFFFFFFFF"')],
+                     dict(target='fplmn', action='clear', confirm=True, snapshot=snapshot['id']))
+            view = admin.get('/api/v1/' + path).json()
+            self.assertEqual(view['operations'][0]['observation'], {'fplmn': [None] * 4})
+            self.assertEqual(view['gateway_report']['serving_plmn'], '27077')
 
     def exercise_native_softsim(self, mode, revision, *, bench=False, startup_recovery=False, automatic=False,
                                 explicit_profile=False, gst=False, radio=False):
