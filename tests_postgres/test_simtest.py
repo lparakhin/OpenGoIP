@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from goipcore.gateway_resources import Sample
 from goipcontrol import gateway_uptime, simtest, simtest_worker as worker, system_logs
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
@@ -802,6 +803,56 @@ class SimtestTests(PostgresCase):
             self.advance(unit)
             self.assertFalse(worker.finish(self.settings, worker.claim(self.settings, unit), 'ok', False))
         self.assertEqual(self.report(unit)['result'], 'busy')
+
+    def test_bank_resources_resume_after_new_login_check_only_if_enabled(self):
+        before, after = worker.device_identity.BANK_MPPE, worker.device_identity.BANK_MPPE128
+        ident, generation = self.bank
+        path = f'devices/{ident}/system-log'
+        def resources():
+            return self.portal.get('/api/v1/' + path).json()['resources']
+
+        def observe(version):
+            self.advance(self.bank)
+            check = worker.claim(self.settings, self.bank)
+            page = BANK.replace(b'SMBT32-1.01-4-10', version.encode()) + (
+                b'<tr><td>Hardware Model</td><td>SMBT-32</td></tr>')
+            self.assertFalse(worker.bank_identity(self.settings, self.wrapping, check, page))
+            return worker.claim(self.settings, self.bank)
+
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='SMBT-32',firmware=? WHERE id=?", (before, ident))
+            db.execute("UPDATE gateway_credentials SET source_ip='127.0.0.1' WHERE generation=?", (generation,))
+        self.config(self.bank, dict(self.login_data, automatic=True))
+        worker.finish(self.settings, worker.claim(self.settings, self.bank), 'ok', True)
+        self.write(path, {'action':'start-resources'})
+        previous = system_logs.claim(self.settings, generation, '127.0.0.1')
+        system_logs.save_resources(self.settings, previous, Sample(77, 4096, 333))
+        check = observe(after)
+        self.assertEqual(check['firmware'], after)
+        self.assertFalse(self.report(self.bank)['automatic'])
+        pending = resources()
+        self.assertTrue(pending['enabled'])
+        self.assertEqual(pending['state'], 'verifying')
+        self.assertIsNone(pending['sample'])
+        self.assertEqual(pending['history'][0]['free_kib'], 333)
+        self.assertIsNone(system_logs.claim(self.settings, generation, '127.0.0.1'))
+        worker.finish(self.settings, check, 'ok', False)
+        fresh = system_logs.claim(self.settings, generation, '127.0.0.1')
+        self.assertEqual(fresh['firmware'], after)
+        self.assertEqual(fresh['nonce'], previous['nonce'])
+        self.assertNotEqual(fresh['bank_seal_nonce'], previous['bank_seal_nonce'])
+        self.assertEqual(system_logs.gsm_password(self.wrapping, generation, fresh['bank_seal_nonce'],
+                                                  fresh['web_ciphertext'], bank=fresh), b'fixture-web-login')
+        system_logs.save_resources(self.settings, fresh, Sample(98, 4096, 222, 312, 0, True))
+        self.assertEqual([x['free_kib'] for x in resources()['history']], [333,222])
+        check = observe(before)
+        self.assertTrue(resources()['enabled'])
+        self.write(path, {'action':'stop-resources'})
+        worker.finish(self.settings, check, 'ok', False)
+        self.assertFalse(resources()['enabled'])
+        self.assertIsNone(system_logs.claim(self.settings, generation, '127.0.0.1'))
+        worker.finish(self.settings, observe(after), 'ok', False)
+        self.assertFalse(resources()['enabled'])
 
     def test_bank_reconciles_verified_firmware_and_keeps_login_scope(self):
         self.config(self.bank, dict(self.login_data, automatic=True))

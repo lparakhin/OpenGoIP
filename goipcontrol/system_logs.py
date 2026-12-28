@@ -30,11 +30,7 @@ PPP_TRACE = re.compile(
 DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 PPTP_PROFILE = f"d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_FIRMWARE}"
-RESOURCE_PROFILE = f"""(
-    (d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_RESOURCE_FIRMWARE})
-    OR (d.kind='gateway' AND d.capacity=1 AND d.firmware IN {device_identity.GHS_RESOURCES})
-    OR (d.kind='simbank' AND d.firmware IN {device_identity.BANK_RESOURCE_FIRMWARE} AND d.capacity BETWEEN 1 AND 32)
-)"""
+RESOURCE_PROFILE = device_identity.RESOURCE_PROFILE
 # Accept a bank login only after a successful status check for this exact device.
 BANK_READY = "b.ciphertext IS NOT NULL AND b.result IN ('ok','busy') AND b.serial=d.serial AND b.firmware=d.firmware"
 RESOURCE_LOGIN = f"""(
@@ -55,7 +51,7 @@ DEVICE = f"""
            host(c.telnet_peer_ip) AS terminal_ip,host(p.address) AS tunnel_ip,
            CASE WHEN c.telnet_peer_ip IS NOT NULL THEN
                log_source_allowed(d.id,c.source_ip,host(c.telnet_peer_ip)) END AS terminal_allowed,
-           u.result AS uptime_result, {RESOURCE_LOGIN} AS web_login_available
+           u.result AS uptime_result, b.result AS bank_result, {RESOURCE_LOGIN} AS web_login_available
     FROM ({DEVICES}) d JOIN gateway_credentials c USING(generation)
     LEFT JOIN gateway_uptime u USING(generation)
     LEFT JOIN device_simtest b USING(generation)
@@ -247,7 +243,7 @@ def resource_status(db, device, log, known=None):
         state = 'unconfirmed'
     if state == 'waiting':
         if not device['web_login_available']:
-            state = 'web_login'
+            state = 'verifying' if device['kind'] == 'simbank' and device['bank_result'] is None else 'web_login'
         elif log and log['nonce']:
             state = 'paused'
         elif device['terminal_allowed'] is False:

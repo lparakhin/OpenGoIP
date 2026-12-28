@@ -2,6 +2,34 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Resume resource monitoring
+
+FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The server used to release the monitor when the
+[gateway](../../goipcontrol/device_identity.py) changed version. A separate PostgreSQL trigger released
+it for a [SIM Bank](../../goipcontrol/simtest.py). The verified update now retires the old session and
+restores the monitoring preference in one transaction. This requires the same registration, serial,
+previous version and login, plus a supported new version. The [worker](../../goipcontrol/system_logs.py)
+still checks the login and permitted source before dispatch. A manual stop cancels the next read.
+A bank waits for a successful SIMTEST check. Old measurements remain in the history. They cannot
+start a new monitor. See the [operator instructions](../NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources).
+
+* `PYTHONPATH=tests_postgres:tools:. python -m unittest -v test_system_logs test_gateway_uptime test_simtest`
+  passed 86 tests on a disposable PostgreSQL cluster. The [console tests](../../tests_postgres/test_system_logs.py)
+  cover upgrade, rollback, late samples, unsupported firmware, identity conflicts and login failures.
+  The [gateway test](../../tests_postgres/test_gateway_uptime.py) checks a pending status read after migration.
+  The [bank test](../../tests_postgres/test_simtest.py) covers verification and a stop during that interval.
+* `python tools/check_dev.py` passed 472 application tests and 60 reference checks.
+  `python tools/build_openapi.py --check` passed with 173 paths and 224 operations.
+* `npm ci --offline`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+  The [bank card test](../../tools/test_bank_card.mjs) checked the transition from **Verifying** to
+  **Active** in Chromium. The stop control remained available during verification.
+* `bash -n deploy/install-native.sh` and `uv build --wheel --offline` passed. The three changed
+  Python modules, portal/app.js and all 121 migrations in the wheel matched the checkout.
+
+No server deployment, device flash or live console test took place. An older server that already
+deleted the monitor requires a new manual start. The next physical trial must confirm a fresh
+sample after a verified change on each device type.
+
 ## OGIP007 PPP interoperability
 
 FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The [builder](../../tools/firmware_lab/mppe128.py)
@@ -234,7 +262,8 @@ gateways that stopped after the old combined identity check. A stored serial con
 The [status reader](../../goipcontrol/gateway_uptime.py) distinguishes a serial mismatch from a firmware change.
 [Inventory](../../goipcontrol/device_identity.py) requires a fresh authenticated report with the saved serial and a known
 version in the same family. GST also requires the matching number of lines in that report.
-A version change clears the old command profile, modem sample and resource grant, and disables automatic SIMTEST.
+At this stage a version change cleared the old command profile, modem sample and resource grant.
+The current server [retains active monitoring](#resume-resource-monitoring). Automatic SIMTEST activation stays off.
 Only an applicable profile trigger can select a new built-in command profile. An audit entry records both versions.
 
 ### Evidence and limits

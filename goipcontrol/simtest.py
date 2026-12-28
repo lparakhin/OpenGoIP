@@ -79,6 +79,7 @@ def follow_bank_firmware(db, ident, device, firmware, key):
         SELECT s.* FROM device_simtest s JOIN gateway_credentials c USING(generation)
         WHERE c.device_id=? AND c.protocol='radmin' FOR UPDATE OF s
     """, (ident,)).fetchone()
+    previous = None
     if login:
         if (not key or not login['ciphertext'] or login['serial'] != device['serial']
                 or login['firmware'] != device['firmware']):
@@ -90,7 +91,9 @@ def follow_bank_firmware(db, ident, device, firmware, key):
             return
         seal = os.urandom(12)
         encrypted = cipher.encrypt(seal, credentials, aad(dict(login, firmware=firmware)))
-        # A change of firmware revokes CPU monitoring via revoke_bank_resources.
+        # The database revokes the old grant on a firmware change. Keep only the
+        # verified login's monitoring preference within this transaction.
+        previous = device_identity.take_resource_monitor(db, login['generation'])
         # Keep the original login token for slot history. Fence late polls and pending forms.
         db.execute("""
             UPDATE device_simtest SET firmware=?,bank_seal_nonce=?,ciphertext=?,automatic=false,
@@ -114,6 +117,7 @@ def follow_bank_firmware(db, ident, device, firmware, key):
           AND nonce IS NOT NULL
     """, (ident,))
     db.execute('UPDATE devices SET firmware=?,profile_id=NULL WHERE id=?', (firmware, ident))
+    device_identity.resume_resource_monitor(db, previous, device, firmware)
     audit(db, {'username': 'radmin'}, 'simbank.firmware.observed', ident, device['firmware'] + ' -> ' + firmware)
 
 

@@ -55,7 +55,9 @@ class GatewayPortUpgradeTests(PostgresCase):
                              "JOIN gateway_credentials c ON d.id=c.device_id JOIN gateway_uptime u USING(generation) "
                              "JOIN device_simtest s USING(generation) WHERE d.id='same'").fetchone()
             self.assertEqual(row, dict(firmware=new, reported=new, simtest=new, automatic=False, result=None, uptime='ok'))
-            self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
+            resumed = db.execute("SELECT generation,firmware,state,session_id,sampled_at FROM gateway_resources").fetchall()
+            self.assertEqual(resumed, [dict(generation='same', firmware=new, state='waiting',
+                                            session_id=None, sampled_at=None)])
             self.assertEqual(db.execute("SELECT free_kib FROM resource_history").fetchall(), [{'free_kib':1440}])
             db.execute("UPDATE gateway_credentials SET generation='other-unit' WHERE generation='same'")
             self.assertIsNone(db.execute("SELECT * FROM resource_history").fetchone())

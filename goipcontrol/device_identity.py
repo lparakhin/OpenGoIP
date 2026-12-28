@@ -50,6 +50,13 @@ GST_70_19 = ('GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog', 'GST1610-1.01-7
 GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1',
                 *GST_70_19, GST_REGIONAL, GST_MONITOR, GST_MPPE128)
 
+# Use the same hardware limits when starting, carrying over and dispatching a resource read.
+RESOURCE_PROFILE = f"""(
+    (d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {GST_RESOURCE_FIRMWARE})
+    OR (d.kind='gateway' AND d.capacity=1 AND d.firmware IN {GHS_RESOURCES})
+    OR (d.kind='simbank' AND d.firmware IN {BANK_RESOURCE_FIRMWARE} AND d.capacity BETWEEN 1 AND 32)
+)"""
+
 
 def monitoring_devices(*, telnet=False):
     """Use the same identity and profile checks at configuration and dispatch."""
@@ -198,6 +205,37 @@ def same_bank_update(device, fields):
             and fields['firmware'] != device['firmware'])
 
 
+def take_resource_monitor(db, generation):
+    """Retire the old session before a verified transition can revoke its login link."""
+    return db.execute("""
+        DELETE FROM gateway_resources WHERE generation=?
+        RETURNING generation,serial,firmware,nonce,
+            CASE WHEN state='login' AND due_at<=clock_timestamp() THEN 'unconfirmed'
+                 WHEN state='login' THEN 'waiting' ELSE state END AS state
+    """, (generation,)).fetchone()
+
+
+def resume_resource_monitor(db, previous, device, firmware):
+    """Carry the operator's choice only across the same RADMIN registration and login."""
+    if not previous or (previous['serial'], previous['firmware']) != (device['serial'], device['firmware']):
+        return
+    # The current sample and session belong to the old version. History stays separate.
+    # A bank must pass its new SIMTEST read before the console worker can claim this row.
+    db.execute(f"""
+        INSERT INTO gateway_resources(generation,serial,firmware,nonce,state)
+        SELECT d.generation,d.serial,d.firmware,?,?
+        FROM ({monitoring_devices(telnet=True)}) d
+        WHERE d.generation=? AND d.serial=? AND d.firmware=? AND d.available AND d.supported
+          AND {RESOURCE_PROFILE}
+          AND ((d.kind='gateway' AND EXISTS (
+                   SELECT 1 FROM gateway_uptime u WHERE u.generation=d.generation AND u.nonce=?))
+            OR (d.kind='simbank' AND EXISTS (
+                   SELECT 1 FROM device_simtest b WHERE b.generation=d.generation AND b.nonce=?
+                     AND b.serial=d.serial AND b.firmware=d.firmware AND b.ciphertext IS NOT NULL)))
+    """, (previous['nonce'], previous['state'], previous['generation'], previous['serial'],
+          firmware, previous['nonce'], previous['nonce']))
+
+
 def update_firmware(db, device_id, values, observed_at, *, key=None):
     if not values.get('serial') or not values.get('firmware'):
         return
@@ -233,7 +271,7 @@ def update_firmware(db, device_id, values, observed_at, *, key=None):
                      (device_id,)).fetchone()
     if row:
         generation = row['generation']
-        db.execute('DELETE FROM gateway_resources WHERE generation=?', (generation,))
+        previous = take_resource_monitor(db, generation)
         from . import simtest
         simtest.follow_gateway_firmware(db, generation, device, values, key)
         db.execute("UPDATE device_system_logs SET nonce=NULL,ciphertext=NULL,state='stopped',session_id=NULL "
@@ -241,6 +279,7 @@ def update_firmware(db, device_id, values, observed_at, *, key=None):
         db.execute("UPDATE gateway_uptime SET modems=NULL,modems_at=NULL,modems_checked_at=NULL, "
                    "result=CASE WHEN result IN ('identity_changed','firmware_changed') THEN NULL ELSE result END "
                    "WHERE generation=? AND (checked_at IS NULL OR checked_at<=?)", (generation, observed_at))
+        resume_resource_monitor(db, previous, device, values['firmware'])
     audit(db, {'username': 'radmin'}, 'gateway.firmware.observed', device_id,
           device['firmware'] + ' -> ' + values['firmware'])
 

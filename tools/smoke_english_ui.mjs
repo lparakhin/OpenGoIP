@@ -196,6 +196,13 @@ try {
   assert.match(bankCard.textContent,/SIM Bank resources/);
   assert.match(bankCard.textContent,/Device setup → Web login/);
   assert(bankCard.querySelector('button').hidden);
+  window.renderResources(bankCard, {resources:{supported:true,enabled:true,state:'verifying',sample:null},
+    pinned:true,web_login_available:false});
+  assert.match(bankCard.textContent,/Verifying/);
+  assert.match(bankCard.textContent,/Monitoring will resume/);
+  assert.doesNotMatch(bankCard.textContent,/Save the admin login/);
+  assert.equal(bankCard.querySelector('button').value,'stop-resources');
+  assert.equal(bankCard.querySelector('button').hidden,false);
   window.renderResources(bankCard, {resources:metrics,pinned:true,web_login_available:true});
   assert.match(bankCard.textContent,/64.0 MiB/);
   assert.equal(bankCard.querySelector('button').value,'stop-resources');

@@ -111,6 +111,7 @@ a hardware watchdog or sustained traffic on a loaded device.
 3. After boot, check the local version, serial and tunnel address. The local VPN label shows the
    client profile. In the server's PPTP account, check the **new** connection time, MPPE 128-bit
    and fresh tunnel traffic. Verify that the tunnel returns after a normal reconnect.
-4. Check the gateway or bank card, slot assignments, Remote SIM and registration. Enable resource
-   monitoring again after the server confirms the new firmware. Check readings under normal load.
+4. Check the gateway or bank card, slot assignments, Remote SIM and registration. Check that
+   [resource monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources) resumes if it was active.
+   Check the new readings under normal load.
    If a check fails, stop the rollout and keep local access.

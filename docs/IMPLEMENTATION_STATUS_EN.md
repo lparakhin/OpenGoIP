@@ -1,5 +1,10 @@
 # Development stage status
 
+[Resource monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources) resumes after a verified
+gateway or SIM Bank firmware change if it was active and the new version supports the readings.
+The same registration and login must still apply. The bank waits for a new successful check.
+A manual stop remains in effect. The change uses the existing schema 121.
+
 [OGIP007](OGIP007_MPPE_EN.md) adds MPPE-128 to GoIP-1 68-2, 68-9, 68-10 and all three supported GST1610
 70-19 variants. GoIP-1 68-11 and SMBT32 retain their OGIP006 clients. The server recognizes all eight
 files and retains the existing negotiation policy. The GST upgrade changes both APP and BASE.

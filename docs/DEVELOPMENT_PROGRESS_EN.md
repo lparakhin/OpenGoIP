@@ -1,5 +1,24 @@
 # Development progress
 
+## Resume hardware monitoring after a firmware change
+
+FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The [identity check](../goipcontrol/device_identity.py)
+now preserves active resource monitoring across a verified upgrade or rollback to supported firmware.
+The [SIM Bank check](../goipcontrol/simtest.py) retains the login and waits for a successful read on
+the new version. The [console worker](../goipcontrol/system_logs.py) checks the source again. A new
+sample replaces the previous live reading. The chart keeps its seven-day history.
+
+* `PYTHONPATH=tests_postgres:tools:. python -m unittest -v test_system_logs test_gateway_uptime test_simtest`
+  passed 86 tests in a disposable PostgreSQL cluster. The tests cover manual stop, a late reply, a
+  change of identity, a rejected login and recovery on the same device.
+* `python tools/check_dev.py` passed 472 application tests and 60 reference checks.
+  `python tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and
+  `npm run test:browser` passed. The [stage report](stage_reports/15_RESULT_EN.md#resume-resource-monitoring)
+  records the test boundaries.
+
+This server change uses schema 121 and the existing firmware. It cannot recover an earlier opt-in
+that an old server already deleted. A physical update and reconnect still require a field check.
+
 ## MPPE-128 on the eight OGIP007 lab packages
 
 FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. Six OGIP006 clients requested 40 bits during
@@ -28,7 +47,7 @@ The inventory and device report still showed OGIP003. The uptime check had stopp
 firmware change. [Migration 121](../goipcontrol/migrations/121_resource_history.sql) permits one new
 status check for affected devices. [Identity checks](../goipcontrol/device_identity.py) require a
 matching serial, family and line count before the server updates the card. A rejected login stays paused.
-The administrator must start resource monitoring again after a confirmed change.
+At this stage the administrator had to restart monitoring. The newer server preserves active monitoring.
 
 The [device card](../portal/app.js) plots all retained readings of CPU load, free RAM and free flash
 over seven days. The migration keeps the last available sample in this period. Older releases can

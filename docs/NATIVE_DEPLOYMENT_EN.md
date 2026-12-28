@@ -197,7 +197,8 @@ An OpenGoIP upgrade does not start a firmware update.
    and both versions belong to the same supported family. A GST report must include the matching line count.
    This also applies after a rollback.
    A download alone cannot update the inventory. A different serial stops the check.
-   OpenGoIP clears the old command profile and resource grant. A matching built-in profile can apply to the new version.
+   OpenGoIP clears the old command profile. A matching built-in profile can apply to the new version.
+   Active [resource monitoring](#monitor-gateway-resources) resumes on a supported build.
    On schema 121, an earlier firmware warning can trigger a new General page check over RADMIN.
    Wait for this read before you edit inventory. A different serial or line count requires investigation.
    If a verified unit still shows the previous firmware, open **Hardware profile**.
@@ -206,7 +207,7 @@ An OpenGoIP upgrade does not start a firmware update.
 4. Read the device details again. Check the physical line count and modem types or the bank slots.
    Check the Remote SIM path and cellular registration separately.
 5. On a gateway, check the SIMTEST state. A matching login can follow a verified firmware change.
-   Automatic activation stays off. Start resource monitoring again if required.
+   Automatic SIMTEST activation stays off. Check the time of the first new resource reading.
    Save any system log that you need before you delete the old log and start a new collection.
 
 ### Refresh an SMBT32 after an update
@@ -216,12 +217,12 @@ An OpenGoIP upgrade does not start a firmware update.
 2. Select **Check now** under **SIMTEST** or wait for the next status read. The monitor checks the firmware over
    RADMIN on its first poll and then every five minutes when the bank is available. You can leave SIMTEST inactive.
 3. Check the reported model, serial and firmware. A matching report can update the saved version between the
-   stock SMBT32 4-10 release and OGIP002, OGIP003, OGIP005 or OGIP006. A PPTP connection alone cannot identify the release.
-   A version change preserves the web login and slot history. It stops log collection, revokes the previous
-   resource grant and turns off automatic SIMTEST activation. Review that setting before you enable it again.
-4. Wait for a successful check on the new version and reopen the card. Under **SIM Bank resources** select
-   **Monitor CPU and memory**. Use an admitted RADMIN address or the assigned PPTP tunnel. The four OGIP
-   builds support these readings. The stock release has no resource command. Check the sample time in UTC.
+   stock SMBT32 4-10 release and OGIP002, OGIP003, OGIP005, OGIP006 or OGIP007. A PPTP connection alone cannot identify the release.
+   A version change preserves the web login and slot history. It stops log collection and turns off automatic
+   SIMTEST activation. Review that setting before you enable it again.
+4. If resource monitoring was on, **SIM Bank resources** shows **Verifying** until a successful check on
+   the new version. OpenGoIP then resumes the readings. You can select **Stop resource monitoring** during
+   verification. The stock release has no resource command. Check the sample time in UTC.
 
 ### Monitor gateway resources
 
@@ -231,6 +232,16 @@ GoIP-1 68-11 OGIP004, the [OGIP005 gateway releases](REGIONAL_FIRMWARE_LAB_EN.md
 For OGIP002, see the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
 for GoIP-1 68-2, 68-9, 68-10, 68-11 and SMBT32 4-10, or the [GST results](../FW/OGIP002/TESTS.md)
 for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to older devices.
+
+**After a firmware change** OpenGoIP resumes active monitoring when it verifies the same device on a
+supported release. This applies to upgrades and rollbacks. The RADMIN registration and saved login must
+match. The device card clears the previous live reading and retains the seven-day history. The first
+new reading can start as soon as the console is available. The SIM Bank requires a fresh successful
+SIMTEST read. This read does not activate SIMTEST.
+
+A stopped monitor stays off. A rejected or unconfirmed login stays paused. If an older server already
+cleared the setting, enable monitoring once. Historical measurements alone do not authorize a new read.
+A change to firmware without the resource command ends monitoring.
 
 1. Verify the device identity. Use the fixed RADMIN source address or the assigned PPTP tunnel.
    On a gateway, save the web login for `admin` under **Device setup → Web login**.

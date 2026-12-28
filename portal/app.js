@@ -5287,6 +5287,7 @@ function renderResources(card,status){
     paused:'Monitoring will resume when the log collector or PPTP check releases the console.',
     identity_changed:'Check the device identity and firmware before you restart monitoring.',
     source:'Check the fixed RADMIN address or the assigned PPTP tunnel.',
+    verifying:'Monitoring will resume after OpenGoIP verifies the saved SIM Bank login on the new firmware.',
     web_login:'Check the saved web admin login.',
     denied:'The device rejected the login. Check the web admin password.',
     console:'The console did not return a complete reading. Check the firmware.',
@@ -5303,11 +5304,11 @@ function renderResources(card,status){
     uptimeIssues[r?.login_state]||loginHint;
   const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
     'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005, OGIP006 or OGIP007. '+bankHint:'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006 or OGIP007 build.'):
-    !status.pinned?messages.source:!status.web_login_available?loginIssue:'';
+    !status.pinned?messages.source:r.state==='verifying'?messages.verifying:!status.web_login_available?loginIssue:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
   const label=!r||(!r.supported&&!r.enabled)?'Unavailable':!r.enabled?'Off':r.state==='paused'?'Paused':s&&!s.fresh?'Stale':
-    current?'Active':r.state==='login'?'Reading':r.state==='waiting'?'Waiting':'Check settings';
+    current?'Active':r.state==='login'?'Reading':r.state==='verifying'?'Verifying':r.state==='waiting'?'Waiting':'Check settings';
   card.querySelector('[data-resource-badge]').innerHTML=badge(current?'active':r?.enabled?'starting':'',label);
   card.querySelector('[data-cpu]').textContent=s?s.cpu_percent.toFixed(1)+'%':'—';
   const mib=kib=>(kib/1024).toFixed(1);
@@ -5325,7 +5326,7 @@ async function resourceAction(button,panel){
   const error=button.closest('[data-resources]').querySelector('[role=alert]');
   error.textContent='';
   const action=button.value;
-  if(action==='start-resources'&&!window.confirm('Read CPU and memory every 5 minutes as ctlcmd with the saved web admin password? Monitoring pauses during log collection and PPTP checks.'))return;
+  if(action==='start-resources'&&!window.confirm('Read CPU and memory every 5 minutes as ctlcmd with the saved web admin password? Monitoring pauses during log collection and PPTP checks. It resumes after a verified update to supported firmware on this device.'))return;
   button.disabled=true;
   try{
     await api(logPath(panel),{method:'POST',body:JSON.stringify({action})});

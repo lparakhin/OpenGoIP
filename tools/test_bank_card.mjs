@@ -161,6 +161,15 @@ export async function checkBankCard(context,portal){
   Object.assign(log,{mode:'shell',state:'stopped',size_bytes:100});
   await readings.getByRole('button',{name:'Monitor CPU and memory'}).waitFor({timeout:14500});
   await card.locator('[data-bank-summary]').getByText(bank.firmware,{exact:true}).waitFor();
+  bank.firmware='SMBT32-1.01-4-10-OGIP007';
+  Object.assign(resources,{enabled:true,state:'verifying'});
+  log.web_login_available=false;
+  await readings.getByText('Verifying',{exact:true}).waitFor({timeout:14500});
+  await readings.getByRole('button',{name:'Stop resource monitoring'}).waitFor();
+  await readings.getByText(/Monitoring will resume/).waitFor();
+  Object.assign(resources,{state:'scheduled',sample:{...history.at(-1),fresh:true},history,history_version:'bank-2'});
+  log.web_login_available=true;
+  await readings.getByText('Active',{exact:true}).waitFor({timeout:14500});
   await card.locator('[data-system-log] summary').click();
   await card.getByText('Download log',{exact:true}).waitFor();
   assert.equal(await card.locator('[data-service-login]').count(),0);

@@ -60,8 +60,9 @@ the device report. It also permits a matching SIMTEST login from an earlier rele
 read-only checks. An independent SIMTEST login gets a fresh encryption nonce for its new firmware context.
 An old console collection stops. Download any saved archive before you delete it.
 
-The operator must enable resource monitoring again after a firmware change. Automatic SIMTEST activation
-remains off. No old command profile is copied to the new firmware. The history remains available for
+The current server [resumes active resource monitoring](NATIVE_DEPLOYMENT_EN.md#monitor-gateway-resources)
+after a verified change to supported firmware. Automatic SIMTEST activation remains off.
+No old command profile is copied to the new firmware. The history remains available for
 the original registration and serial. A replacement RADMIN registration removes it.
 
 ## Offline evidence

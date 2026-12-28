@@ -439,6 +439,81 @@ class SystemLogTests(PostgresCase):
         self.assertFalse(self.status()['resources']['supported'])
         self.write(self.path, {'action':'start-resources'}, status=409)
 
+    def observe_gateway(self, version, capacity=4, serial='GOIP-LOCAL'):
+        with Connection(self.settings) as db, db.write_transaction():
+            at = db.execute('SELECT clock_timestamp() AS t').fetchone()['t']
+            device_identity.save(db, self.device, at, dict(serial=serial, firmware=version,
+                                 reported_capacity=capacity, capacity_source='html'), key=self.wrapping)
+
+    def test_resource_monitor_follows_verified_gateway_and_fences_the_old_session(self):
+        self.enroll(capacity=4, firmware=device_identity.GST_MONITOR)
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+        first = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        system_logs.save_resources(self.settings, first, Sample(10, 2048, 512, 1024, 256, False))
+        self.observe_gateway(device_identity.GST_MPPE128)
+        status = self.status()['resources']
+        self.assertTrue(status['enabled'])
+        self.assertEqual(status['state'], 'waiting')
+        self.assertIsNone(status['sample'])
+        self.assertEqual(status['history'][0]['disk_free_kib'], 256)
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.claim(self.settings, self.gen, '192.0.2.3')
+        current = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.assertEqual(current['firmware'], device_identity.GST_MPPE128)
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.observe_gateway(device_identity.GST_MONITOR)
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.save_resources(self.settings, current, Sample(12, 2048, 333))
+        system_logs.finish(self.settings, current, 'denied')
+        fresh = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.assertEqual(fresh['firmware'], device_identity.GST_MONITOR)
+        self.assertNotEqual(fresh['session_id'], current['session_id'])
+        system_logs.save_resources(self.settings, fresh, Sample(14, 2048, 444))
+        self.assertEqual([x['free_kib'] for x in self.status()['resources']['history']], [512,444])
+        self.write(self.path, {'action':'stop-resources'})
+        self.observe_gateway(device_identity.GST_MPPE128)
+        self.assertFalse(self.status()['resources']['enabled'])
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+
+    def test_resources_do_not_follow_wrong_identity_login_or_unsupported_release(self):
+        self.enroll(capacity=4, firmware=device_identity.GST_MONITOR)
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+        self.observe_gateway(device_identity.GST_MPPE128, serial='OTHER')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.observe_gateway(device_identity.GST_MPPE128, capacity=8)
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT firmware FROM gateway_resources').fetchone()['firmware'],
+                             device_identity.GST_MONITOR)
+            db.execute("UPDATE gateway_resources SET nonce=repeat('f',12)::bytea")
+        self.observe_gateway(device_identity.GST_MPPE128)
+        self.assertFalse(self.status()['resources']['enabled'])
+        self.write(self.path, {'action':'start-resources'})
+        self.observe_gateway('GST1610-1.01-70-19')
+        self.assertFalse(self.status()['resources']['enabled'])
+        self.observe_gateway(device_identity.GST_MPPE128)
+        self.assertFalse(self.status()['resources']['enabled'])
+
+    def test_firmware_change_does_not_retry_rejected_or_expired_resource_login(self):
+        self.enroll(firmware=device_identity.GHS_MONITOR[-1])
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+        current = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        system_logs.finish(self.settings, current, 'denied')
+        self.observe_gateway(device_identity.GHS_MPPE128[-1], 1)
+        self.assertEqual(self.status()['resources']['state'], 'denied')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        self.write(self.path, {'action':'stop-resources'})
+        self.write(self.path, {'action':'start-resources'})
+        self.assertIsNotNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_resources SET due_at=now()-interval '1 minute'")
+        self.observe_gateway(device_identity.GHS_MONITOR[-1], 1)
+        self.assertEqual(self.status()['resources']['state'], 'unconfirmed')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+
     def test_history_keeps_every_sample_and_fences_old_sources(self):
         self.enroll(capacity=4, firmware=device_identity.GST_MONITOR)
         self.web_login()
