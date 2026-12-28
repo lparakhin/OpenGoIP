@@ -3,7 +3,7 @@
 import json
 import re
 
-from goipcore import fplmn, packet_data, radio_wire
+from goipcore import fplmn, modems, packet_data, radio_wire
 from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
@@ -71,13 +71,26 @@ def radio_endpoint(db, settings, line_id, target):
         "AND jsonb_exists(p.capabilities,'radio.control')", (line_id,),
     ).fetchone()
     profile_id = endpoint['profile_id'] if endpoint else None
+    if not profile_id:
+        source = db.execute(
+            "SELECT t.models->>l.ordinal::text AS model,t.models IS NOT NULL AS current_report "
+            "FROM lines l JOIN devices d ON d.id=l.device_id "
+            f"LEFT JOIN LATERAL (SELECT u.modems->'lines' AS models {gst_modems.SOURCE}) t ON true "
+            f'WHERE l.id=? AND d.enabled=1 AND {gst_modems.DISCOVERY}', (line_id,),
+        ).fetchone()
+        if source and not source['current_report']:
+            return None, 'Waiting for a current modem report. Check Web login and the RADMIN connection.'
+        if source and source['model'] in modems.OBSERVE_ONLY:
+            return None, f"Modem {source['model']} has no verified GSM command profile. Only observations are available."
+        if source and not source['model']:
+            return None, 'The current GSM report does not identify a supported modem on this port.'
     if issue := sms_profiles.radio_profile_issue(profile_id, target):
         return None, issue
     if settings.gateway_wrapping_key is None:
         return profile_id, 'Configure the native SMS Server.'
     if not endpoint['online']:
         return profile_id, 'Waiting for the line to register with the SMS Server.'
-    if profile_id in sms_profiles.GST_IDS and not endpoint['unique_peer']:
+    if profile_id in sms_profiles.DETECTED_IDS and not endpoint['unique_peer']:
         return profile_id, 'Check the SMS Server source address and port for this line. Each line needs a unique endpoint.'
     return profile_id, None
 
@@ -85,15 +98,8 @@ def radio_endpoint(db, settings, line_id, target):
 def read(db, settings, user, line_id):
     require_admin(user)
     row(db, 'lines', line_id, user)
-    modem = db.execute(
-        "SELECT t.models->>l.ordinal::text AS model,t.models IS NOT NULL AS current_report "
-        "FROM lines l JOIN devices d ON d.id=l.device_id "
-        f"LEFT JOIN LATERAL (SELECT u.modems->'lines' AS models {gst_modems.SOURCE}) t ON true "
-        f'WHERE l.id=? AND {gst_modems.GATEWAY}', (line_id,),
-    ).fetchone()
     profile_id, reason = radio_endpoint(db, settings, line_id, 'operator')
-    packet = profile_id in sms_profiles.PDP_IDS
-    info = {'modem': modem['model'], 'pdp_supported': packet} if modem else {}
+    info = {'modem': sms_profiles.MODELS.get(profile_id), 'pdp_supported': profile_id in sms_profiles.RADIOS}
     # A gateway reports GSM status independently of support for active modem commands.
     report = binding_reports(db, [line_id]).get(line_id, {})
     gateway = None
@@ -106,10 +112,6 @@ def read(db, settings, user, line_id):
             gateway['creg_stat'] = report['line_creg']['stat']
             if plmn := report['line_creg']['operator_plmn']:
                 gateway['serving_plmn'] = plmn
-    if modem and profile_id is None and not modem['model']:
-        reason = ('The current GSM report does not identify a supported modem on this port.'
-                  if modem['current_report'] else
-                  'Waiting for a current modem report. Check Web login and the RADMIN connection.')
     reason = reason or sim_issue(report)
     if reason:
         return {**info, 'available': False, 'profile_supported': profile_id is not None, 'reason': reason,
@@ -166,7 +168,8 @@ def read(db, settings, user, line_id):
     info['bridge_busy'] = registration_poll.bridge_busy(db, line_id)
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
-            **({'pdp_defaults': pdp_defaults.settings(db, line_id, report)} if packet else {}),
+            'pdp_defaults': pdp_defaults.settings(db, line_id, report,
+                                                  default_on=profile_id in sms_profiles.PDP_DEFAULT_ON),
             'binding_id': report['binding_id'], 'binding_generation': report['generation'],
             'gateway_report': gateway, 'registration_reject': report['registration_reject'],
             'operator_recovery': operator_recovery(db, report, settings_by_target.get('operator')),

@@ -240,7 +240,7 @@ class NativeSms:
                                      (lease.attempt_id,)).fetchone()
                 if attempt:
                     close_attempt(db, lease.attempt_id, 'abandoned')
-                    if plan['profile_id'] in sms_profiles.GST_IDS:
+                    if plan['profile_id'] in sms_profiles.DETECTED_IDS:
                         change_status(db, lease.job_id, 'failed',
                                       'The modem profile or SMS Server session expired. Read the line again.')
                     else:

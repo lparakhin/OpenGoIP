@@ -102,15 +102,58 @@ The guidelines are provided by direct reference. Their text has not been reprint
 
 **GS-002. portal/API.** Show the installed model/revision modem, sources of values, state bridge and completeness of telemetry. API returns timestamp and reason for unavailable data. SIM bound, modem ready and network registered are separate states. The ability of the engineering team is determined by backend profile and rights, not the presence of a button.
 
+## Per-line modem profiles
+
+The server selects a [modem profile](../goipcore/modems.py) for each physical port.
+The [gateway list](../goipcontrol/device_identity.py) specifies the permitted firmware versions.
+These profiles do not grant permission to dial, send SMS or USSD, or reset a line.
+
+| Model reported by the port | Automatic and manual operator selection | GSM BCCH | Packet registration and PDP | SIM Toolkit on a physical bank card |
+|---|---|---|---|---|
+| G610, G610-Q20 | COPS | GTBCCH | CGREG | Read-only check and observed menu |
+| M25, M26, M35 | COPS | QLOCKF and QENG | CGREG | Quectel menu session if verified |
+| H330, H330S | COPS | Unavailable | CGREG | Observed menu only |
+| EC20 including EC20F, EC25 | COPS | Unavailable | CEREG first, then CGREG if applicable | Quectel menu session if verified |
+| MC8618, MTK, ME200, GTM900, SIMCOM or unknown | Observation only | Unavailable | No active check | Card observations only |
+
+This table describes server behavior. A model name does not prove that the installed revision accepts each command.
+MC8618 uses CDMA. A manufacturer name alone cannot identify a radio.
+The server does not interpret LTE cell data as GSM neighbours.
+See the [H3 family manual](../research/modems/documents/Fibocom_H3_Family_AT.pdf),
+[EC25 manual](../research/modems/documents/Quectel_EC25_EC21_AT_V1_3.pdf) and
+[M35 manual](../research/modems/documents/Quectel_M35_AT_V1_0.pdf) for standard operator and packet commands.
+The [SIM Toolkit procedure](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) has additional checks.
+
+1. Save the gateway Web login under **Device setup**. Connect RADMIN and the SMS Server.
+2. The server verifies the serial number, firmware and port count. It then reads `status.xml?type=gsm` through RADMIN.
+   The [reader](../goipcontrol/gst_modems.py) requires exactly one `lN_gsm_module` field per port.
+   It can use `lN_gsm_module_ver` alone if the model field is empty. Conflicting families disable commands on that port.
+3. Give each line a separate authenticated SMS Server endpoint. `ATSTART` has no port selector.
+   The gateway must confirm the assigned SIM in a report less than 60 seconds old.
+4. Open **GoIP lines** and select **Read radio settings** to check the modem. Check the report time.
+   The server checks the profile again before dispatch. A change to another modem can invalidate a pending operation.
+
+The usual interval between modem checks is at least three minutes. A failed check can run again after 45 seconds.
+A transport failure does not extend the ten-minute lifetime of the last valid table.
+An invalid table, login rejection, new login or reboot invalidates the previous dynamic result.
+
 ## GST radio settings
 
-On supported GST1610 gateways with 4, 8, 16 or 32 ports, OpenGoIP reads `status.xml?type=gsm` through the authenticated RADMIN web channel. The check uses `lN_gsm_module` and `lN_gsm_module_ver` for each port N. It requires a complete table for the reported capacity. The server checks at intervals of at least three minutes during normal operation. If the connection fails, the server can check again after 45 seconds. The failure does not change the time of the last valid report. A login rejection or an invalid table stops access to the modem commands. A reboot or a change of login invalidates the previous result. A report expires after ten minutes.
-
-The line card shows the detected modem. G610 uses GTBCCH. M26 and M35 use QLOCKF. An unknown or conflicting model cannot enable radio commands. Each line needs a separate SMS Server endpoint because ATSTART has no port selector. After SIM confirmation, the operator recovery procedure can run before network registration. Manual BCCH selection requires registration. The GST radio profiles exclude calls, SMS and USSD. Only ports with a confirmed M26 also support [packet data](#packet-data-and-gprs) and [SIM Toolkit sessions on physical cards](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines).
+GST1610 supports the listed firmware versions with 1, 4, 8, 16 or 32 ports.
+GS-4.01-102 uses a separate gateway profile for 1, 4 or 8 ports.
+On a mixed gateway each line uses its own commands. The server runs one AT session per gateway at a time.
+The [GS dispatcher](../research/firmware_analysis/results/gs_ata/annotated/0004092c_FUN_0004092c.c#L798)
+contains the AT session commands. Each model and firmware combination still needs a hardware test.
 
 ## GoIP-1 radio settings
 
-Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-1 with a G610 on GHSFVT-1.1-68-2 or an M26 on GHSFVT-1.1-68-9. Both profiles support operator selection and GSM BCCH control. The gateway must confirm the assigned SIM in a current SMS Server report. The report must be less than 60 seconds old.
+GHSFVT-1.1-68-2, 68-9, 68-10 and 68-11 and their listed OGIP builds use the same discovery procedure.
+A base page without a capacity field is acceptable only if the GSM table contains exactly one port.
+Earlier fixed profiles remain available on matching installations. A different reported modem takes precedence.
+If the report then expires, the server waits for a new check. It cannot use the conflicting default.
+After an upgrade, wait for a fresh identity report and modem table. A new firmware version can clear the old fixed profile.
+
+Sign in as an administrator over HTTPS. The BCCH column below applies only to models with GSM channel control.
 
 | Line condition | Network operator | BCCH channel |
 |---|---|---|
@@ -123,7 +166,7 @@ Sign in as an administrator over HTTPS. In **GoIP lines**, open a one-line GoIP-
 
 On GoIP-1, 4, 8, 16 and 32, **Radio selection** uses the [registration check](NETWORK_ROAMING_EN.md). A current result shows **Automatic** or **Manual**, the operator, MCC, MNC and the lock state. When you open a line, the portal shows the stored results. It sends no AT commands. If a setting is missing, select **Read radio settings** for a new check. The portal waits until the current AT session ends.
 
-The worker sends `AT+CREG?`, the lock query and `AT+COPS?` in sequence. G610 uses `AT+GTBCCH?`. M26 and M35 use `AT+QLOCKF?`. If the registered modem reports a name, `AT+COPS=3,2` sets the output format for a second `AT+COPS?`. The worker accepts a five- or six-digit code only for the same selection mode. It restores the previous long or short name format. These checks do not select a network, scan for cells or change the BCCH lock.
+The worker sends `AT+CREG?`, the lock query when available and `AT+COPS?` in sequence. G610 uses `AT+GTBCCH?`. M25, M26 and M35 use `AT+QLOCKF?`. If the registered modem reports a name, `AT+COPS=3,2` sets the output format for a second `AT+COPS?`. The worker accepts a five- or six-digit code only for the same selection mode. It restores the previous long or short name format. These checks do not select a network, scan for cells or change the BCCH lock.
 
 If the gateway reports **Not registered**, you can still select **Read radio settings** to request the operator and supported BCCH settings. In **Packet data / GPRS**, select **Refresh** to request a packet report.
 
@@ -178,9 +221,9 @@ M26, M35 or G610 revision still requires a bench check with an authorized SIM.
 
 **BCCH channel**
 
-- After the gateway reports GSM registration, turn off **Automatic** to read visible GSM channels. G610 uses `AT+GTBCCH=?`. M26 uses `AT+QLOCKF?` and `AT+QENG?`. A search preserves an existing lock.
-- Select a channel to lock it. On M26, the worker checks the supported bands and frequencies before it sends a lock command. Confirmation requires both an active lock and the requested serving channel. The lock flag alone gives no channel number.
-- Turn on **Automatic** to release an existing lock, even if registration has stopped. G610 uses `AT+GTBCCH=0`. M26 uses `AT+QLOCKF=0`.
+- After the gateway reports GSM registration, turn off **Automatic** to read visible GSM channels. G610 uses `AT+GTBCCH=?`. M25, M26 and M35 use `AT+QLOCKF?` and `AT+QENG?`. A search preserves an existing lock.
+- Select a channel to lock it. On M25, M26 and M35, the worker checks the supported bands and frequencies before it sends a lock command. Confirmation requires both an active lock and the requested serving channel. The lock flag alone gives no channel number.
+- Turn on **Automatic** to release an existing lock, even if registration has stopped. G610 uses `AT+GTBCCH=0`. M25, M26 and M35 use `AT+QLOCKF=0`.
 
 The switch shows the confirmed mode after a change. The modem can stay on the same operator in automatic mode. Check GSM registration separately. A newer **Gateway** report updates the registration status while the line is open. If a change fails or its outcome is unknown, the open line requests one more reading. It does not repeat the selection command.
 
@@ -188,13 +231,13 @@ These controls change the running modem state. The GoIP firmware can apply its s
 
 ### BCCH implementation by firmware
 
-The repository contains three gateway packages and one SIM bank package. The table separates the firmware command paths from the profiles that OpenGoIP can use. Identification strings alone do not establish radio control support.
+The table gives one example from each firmware family. The table separates the firmware command paths from the profiles that OpenGoIP can use. Identification strings alone do not establish radio control support.
 
 | Package | Module selection and command path | OpenGoIP support |
 |---|---|---|
-| GHSFVT-1.1-68-9 | The [GoIP-1 module selector](../research/firmware_analysis/results/g1_ata/annotated/0002c1c8_FUN_0002c1c8.c#L43) sets the M35 flag for M26 and M25 too. It selects [QENG or GTBCCH for queries](../research/firmware_analysis/results/g1_ata/annotated/0000da08_FUN_0000da08.c#L12) and [QLOCKF or GTBCCH for changes](../research/firmware_analysis/results/g1_ata/annotated/0000dae0_FUN_0000dae0.c#L14). G610, G610-Q20 and H330 have separate identification flags. | One-line M26 profile on 68-9. The existing G610 profiles use GTBCCH on 68-2. The 68-2 package is absent from this set. |
-| GST1610-1.01-70-18 | The [module selector](../research/firmware_analysis/results/gst_ata/annotated/0003e540_FUN_0003e540.c#L67) groups M35, M26, M25 and EC25 for the [query](../research/firmware_analysis/results/gst_ata/annotated/0000d800_FUN_0000d800.c#L12) and [lock](../research/firmware_analysis/results/gst_ata/annotated/0000d5fc_FUN_0000d5fc.c#L19) branches. H330, G610 and MC8618 have other flags. The [modem parser](../research/firmware_analysis/results/gst_ata/annotated/0001dbec_FUN_0001dbec.c#L164) also recognizes H330S and EC20 variants. | No admitted radio profile. EC25 can use LTE QENG syntax and the [status column can show VoLTE](FIRMWARE_FINDINGS_EN.md). A shared flag does not establish GSM lock support. |
-| GS-4.01-102 | [Channel creation](../research/firmware_analysis/results/gs_ata/annotated/00037c78_create_channels.c#L45) recognizes H330, G610-Q20, G610, M35 and MC8618. The [M35 parser](../research/firmware_analysis/results/gs_ata/annotated/00014430_basest_parse_m35.c#L39) reads GSM neighbours. The [lock handler](../research/firmware_analysis/results/gs_ata/annotated/00014f80_bst_setting.c#L15) branches between QLOCKF and GTBCCH. | No admitted radio profile. No explicit M26 mapping in this selector. |
+| GHSFVT-1.1-68-9 | The [GoIP-1 module selector](../research/firmware_analysis/results/g1_ata/annotated/0002c1c8_FUN_0002c1c8.c#L43) sets the M35 flag for M26 and M25 too. It selects [QENG or GTBCCH for queries](../research/firmware_analysis/results/g1_ata/annotated/0000da08_FUN_0000da08.c#L12) and [QLOCKF or GTBCCH for changes](../research/firmware_analysis/results/g1_ata/annotated/0000dae0_FUN_0000dae0.c#L14). G610, G610-Q20 and H330 have separate identification flags. | Select the dialect from the port report. A G610 uses GTBCCH even on a later 68-11 build. |
+| GST1610-1.01-70-18 | The [module selector](../research/firmware_analysis/results/gst_ata/annotated/0003e540_FUN_0003e540.c#L67) groups M35, M26, M25 and EC25 for the [query](../research/firmware_analysis/results/gst_ata/annotated/0000d800_FUN_0000d800.c#L12) and [lock](../research/firmware_analysis/results/gst_ata/annotated/0000d5fc_FUN_0000d5fc.c#L19) branches. H330, G610 and MC8618 have other flags. The [modem parser](../research/firmware_analysis/results/gst_ata/annotated/0001dbec_FUN_0001dbec.c#L164) also recognizes H330S and EC20 variants. | Use the dialect for each port. Do not send GSM lock commands to EC20 or EC25. |
+| GS-4.01-102 | [Channel creation](../research/firmware_analysis/results/gs_ata/annotated/00037c78_create_channels.c#L45) recognizes H330, G610-Q20, G610, M35 and MC8618. The [M35 parser](../research/firmware_analysis/results/gs_ata/annotated/00014430_basest_parse_m35.c#L39) reads GSM neighbours. The [lock handler](../research/firmware_analysis/results/gs_ata/annotated/00014f80_bst_setting.c#L15) branches between QLOCKF and GTBCCH. | Use the same per-port checks. The selector does not explicitly identify M26. |
 | SMBT32-1.01-4-10 | The SIM bank serves cards to gateways. | The gateway modem controls BCCH. |
 
 The [GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/000176e8_FUN_000176e8.c#L137), GST and [GS](../research/firmware_analysis/results/gs_ata/annotated/0001fc88_parse_tty_info.c#L140) identity parsers also handle legacy responses such as MTK and Model 237 (ME200). The GoIP-1 parser recognizes GTM900 and SIMCOM strings. The generic GTBCCH branch alone cannot verify the syntax for these devices, H330 variants or MC8618. Before adding a profile, verify the command bridge, line addressing and modem responses for the exact build.
@@ -205,7 +248,9 @@ The native list functions on [GoIP-1](../research/firmware_analysis/results/g1_a
 
 ### Packet data and GPRS
 
-GoIP-1 supports the G610 and M26 profiles. GoIP-4, 8, 16 and 32 support this function on ports with a confirmed M26. The same rules apply to SoftSIM and SIM Bank assignments. Each gateway uses one AT session at a time.
+All active [modem profiles](#per-line-modem-profiles) support packet checks. The same rules apply to SoftSIM and SIM Bank assignments. Each gateway uses one AT session at a time.
+
+On EC20 and EC25 the worker reads `AT+CEREG?` for EPS registration. If this query is unsupported or reports status 0 or 4, the worker checks `AT+CGREG?`. An explicit EPS denial or roaming result takes precedence. An ambiguous reply stops automatic activation. Voice registration comes from `AT+CREG?` independently.
 
 In **GoIP lines**, **Cellular registration** shows voice registration, GPRS attachment and PDP state separately. **GPRS attached** confirms access to packet service. **PDP active** requires a complete list with at least one active context. **PDP inactive** requires a complete list with no active contexts. **PDP unknown** means the server has no current confirmation.
 
@@ -219,7 +264,7 @@ The portal requests one report when you expand the section unless the gateway re
 
 Queued SMS jobs take priority. If an SMS enters the queue during the initial checks, the worker can stop before the first write. It releases the line when the gateway confirms `ATSTOP`. A later idle period permits the deferred check. After a write the worker first checks the result. It never repeats a write to make room for an SMS.
 
-The initial lease lasts 210 seconds. A slow session can need more time before the next write. If less than 190 seconds remain, the worker can renew the lease at dispatch, for up to 210 seconds from that point. The session limit remains 270 seconds with a 10-second lease margin. Completion releases the lease immediately. The automatic profiles support one line per gateway.
+The initial lease lasts 210 seconds. A slow session can need more time before the next write. If less than 190 seconds remain, the worker can renew the lease at dispatch, for up to 210 seconds from that point. The session limit remains 270 seconds with a 10-second lease margin. Completion releases the lease immediately. Only one line per gateway can use the AT bridge at a time.
 
 The audit log records `pdp.auto_attach`, `pdp.auto_define` and `pdp.auto_activate` under `system` when the worker dispatches each change. An operator selection job keeps the original actor. The worker records `radio.auto_select` when it dispatches `AT+COPS=0`. The detail contains the line number and assignment generation. Read operations add no system entry.
 
@@ -231,9 +276,9 @@ If the registered Remote SIM endpoint reports A30, the worker stops the current 
 
 If the modem reports `CGATT 0` with `CGREG 2` or `4` before any change, the worker waits for a new positive attachment report after the gateway acknowledges the end of the session. It can then check packet service once more during the same registration. This check cannot request attachment. Activation still requires a positive modem reply and the current roaming permissions. The separate recovery rule for a confirmed CME 148 still applies.
 
-**Auto-activate IPv4 on context 1** is on by default for the current SIM assignment. **Allow automatic activation while roaming** is off by default. Enabling it can incur roaming charges. A new SIM assignment starts with the default preferences. Turning off automatic activation leaves an active connection in place. Switching off context 1 also disables automatic activation. To restore it, select the checkbox again.
+**Auto-activate IPv4 on context 1** defaults to off on newly supported profiles. The earlier fixed GoIP-1 profiles and GST M26 retain their default of on. The upgrade keeps saved preferences. **Allow automatic activation while roaming** is off by default. Enabling it can incur roaming charges. A new SIM assignment starts with the default preferences. Turning off automatic activation leaves an active connection in place. Switching off context 1 also disables automatic activation. To restore it, select the checkbox again.
 
-The SMS Server waits for an idle G610 or M26 line, a confirmed SIM assignment and a current voice registration result. It starts an initial automatic check for each eligible registration. A [confirmed SoftSIM reconnect](REMOTE_SIM_REGISTRATION_EN.md#softsim-reconnect-without-a-reset) can make a pending check eligible. The browser can stay closed. If the gateway reports **Detached**, the server checks `AT+CGATT?` and `AT+CGREG?` before it reads the PDP contexts.
+The SMS Server waits for an idle eligible line, a confirmed SIM assignment and a current voice registration result. It starts an initial automatic check for each eligible registration. A [confirmed SoftSIM reconnect](REMOTE_SIM_REGISTRATION_EN.md#softsim-reconnect-without-a-reset) can make a pending check eligible. The browser can stay closed. If the gateway reports **Detached**, the server checks `AT+CGATT?` and packet registration before it reads the PDP contexts.
 
 If the modem confirms that it is detached, the server can send `AT+CGATT=1` once. It requires a confirmed home voice registration or permission to roam. A packet status of 0 means no registration and no search in progress. This status permits an attach request. A search, a denial or an unknown status blocks the request. Packet roaming also requires permission. The server never sends `AT+CGATT=0`.
 

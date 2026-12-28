@@ -15,6 +15,11 @@ if __name__ == '__main__':
     document = contract(postgres=True)
     paths = document['paths']
     radio = document['components']['schemas']['RadioRequest']['oneOf']
+    fields = paths['/api/v1/lines/{id}/radio']['get']['responses']['200']['content']['application/json']['schema']['properties']
+    observation = document['components']['schemas']['RadioObservation']['properties']
+    if (not {'modem', 'profile_supported', 'bcch_supported', 'pdp_supported'} <= fields.keys()
+            or observation['packet_domain'].get('const') != 'EPS'):
+        parser.exit(1, 'Document per-line radio controls and EPS registration.\n')
     changes = [option for option in radio if option['properties']['target'].get('const') == 'fplmn'
                and option['properties']['action'].get('const') == 'clear']
     if (len(changes) != 1 or changes[0]['properties']['confirm'].get('const') is not True

@@ -3904,10 +3904,9 @@ function deviceSetupRequest(form,data){
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
   const builtInProfiles=[...goip1Profiles,'enrolled-remote-sim-tcp',
-    'gst-radio-g610','gst-radio-m26','gst-radio-m35',
     'ghsfvt-68-2-softsim-bench','native-line-restart','native-slot-restart','native-gateway-restart','native-bank-restart'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
-    !builtInProfiles.includes(item.id)).map(item=>
+    !/^(gs|gst|ghsfvt)-radio-/.test(item.id)&&!builtInProfiles.includes(item.id)).map(item=>
     `<option value="${esc(item.id)}" ${item.id===device.profile_id?'selected':''}>${esc(item.model)} · ${esc(item.firmware)} · ${esc(item.evidence_kind)}</option>`
   ).join('');
   modal('Hardware profile',`<form id="entity-form" data-hardware-profile="${esc(id)}">
@@ -4449,18 +4448,19 @@ function pdpOptions(types,current){
 
 function pdpResults(report,editable,activationFailed){
   const {packet_registration:stat,attached,contexts,supported,warnings}=report;
+  const eps=report.packet_domain==='EPS';
   const registration=({0:'Not registered',1:'Registered · Home',2:'Searching',3:'Registration denied',
     5:'Registered · Roaming (R)',8:'Emergency only'})[stat]||'Unknown';
   const cause=stat===3&&report.reject_cause!=null?
-    [report.cause_type===0?'GMM cause '+report.reject_cause:'Manufacturer cause '+report.reject_cause,
-      report.cause_type===0?gmmCauses[report.reject_cause]:null].filter(Boolean).join(' · '):'';
+    [report.cause_type===0?(eps?'EMM cause ':'GMM cause ')+report.reject_cause:'Manufacturer cause '+report.reject_cause,
+      report.cause_type===0&&!eps?gmmCauses[report.reject_cause]:null].filter(Boolean).join(' · '):'';
   const free=Object.keys(supported).filter(id=>!contexts.some(item=>item.cid===Number(id)));
   return `<div class="pdp-summary">
-    <div><small>GPRS login</small><strong>${registration}</strong>${cause?`<div>${esc(cause)}</div>`:''}</div>
-    <div><small>GPRS attach</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
+    <div><small>${eps?'EPS registration':'GPRS login'}</small><strong>${registration}</strong>${cause?`<div>${esc(cause)}</div>`:''}</div>
+    <div><small>${eps?'Packet attach':'GPRS attach'}</small><strong>${attached==null?'Unknown':attached?'Attached':'Detached'}</strong></div>
     </div>
     ${activationFailed?'<p role="status">Select Refresh to check the context. If it is inactive, select Edit APN and PDP type to change its APN.</p>':
-      attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
+      !eps&&attached===false&&stat===0?'<p role="status">No packet registration. Check that GPRS Registration is enabled in the GoIP SIM settings.</p>':''}
     ${report.transport_note?`<p class="muted" role="status">${esc(report.transport_note)}</p>`:''}
     ${warnings.length?`<p role="alert">Unavailable modem data · ${esc(warnings.join(', '))}</p>`:''}
     ${!report.contexts_complete?`<p role="status">${attached===true?'GPRS is attached. The modem did not confirm the PDP state.':'Incomplete PDP report.'} Select Refresh before you change a context.</p>`:
@@ -4898,6 +4898,7 @@ async function loadLineRadio(section){
       data.operations?.find(x=>x.request.target==='pdp')?.observed_at!==state.data.operations?.find(x=>x.request.target==='pdp')?.observed_at||
       data.gateway_report?.packet_attached!==state.data.gateway_report?.packet_attached||
       data.gateway_report?.creg_stat!==state.data.gateway_report?.creg_stat||
+      data.gateway_report?.serving_plmn!==state.data.gateway_report?.serving_plmn||
       data.observed?.find(x=>x.target==='operator')?.observed_at!==state.data.observed?.find(x=>x.target==='operator')?.observed_at||
       data.registration_reject?.observed_at!==state.data.registration_reject?.observed_at||
       data.gateway_report?.observed_at!==state.data.gateway_report?.observed_at||data.available!==state.data.available);

@@ -119,12 +119,12 @@ def plan_snapshot(db, job, *, mode='simulation'):
             device_id = row(db, 'lines', line_id, actor)['device_id']
         device = row(db, 'devices', device_id, actor)
         profile_id = device['profile_id']
-        if job['kind'] in ('radio.control', 'toolkit.session'):
+        if job['kind'] in sms_profiles.AT_JOBS:
             radio = db.execute(
                 'SELECT p.id FROM lines l JOIN devices d ON d.id=l.device_id '
                 f'JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
                 f'WHERE l.id=? AND d.id=? AND {sms_profiles.LINE_ADMITTED} '
-                f'AND (p.id NOT IN {sms_profiles.GST_IDS} OR EXISTS (SELECT 1 FROM gateway_credentials c '
+                f'AND (p.id NOT IN {sms_profiles.DETECTED_IDS} OR EXISTS (SELECT 1 FROM gateway_credentials c '
                 "WHERE c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' AND c.peer_port IS NOT NULL "
                 f"AND {gst_modems.UNIQUE_PEER}))", (line_id, device_id),
             ).fetchone()
@@ -198,9 +198,9 @@ def plan_snapshot(db, job, *, mode='simulation'):
             if mode == 'sms_native':
                 if job['kind'] == 'call.dial' and profile_id not in sms_profiles.GHSFVT_IDS:
                     raise QueueError('The dial test requires a built-in GHSFVT GoIP-1 profile')
-                if job['kind'] == 'toolkit.session' and profile_id not in sms_profiles.TOOLKIT_M26_IDS:
-                    raise QueueError('SIM Toolkit control requires the M26 profile')
-                if job['kind'] == 'toolkit.probe' and profile_id not in sms_profiles.G610_IDS:
+                if job['kind'] == 'toolkit.session' and profile_id not in sms_profiles.TOOLKIT_SESSION_IDS:
+                    raise QueueError('This modem profile does not permit a SIM Toolkit session')
+                if job['kind'] == 'toolkit.probe' and profile_id not in sms_profiles.TOOLKIT_G610_IDS:
                     raise QueueError('The SIM Toolkit check requires a G610 profile')
                 if job['kind'] == 'radio.control':
                     request = json.loads(job['payload'])
@@ -214,7 +214,7 @@ def plan_snapshot(db, job, *, mode='simulation'):
                         raise QueueError(issue)
                     if issue := sms_profiles.radio_profile_issue(profile_id, request['target']):
                         raise QueueError(issue)
-                elif job['kind'] != 'toolkit.session' and not db.execute(
+                elif job['kind'] not in sms_profiles.AT_JOBS and not db.execute(
                     'SELECT 1 FROM devices d JOIN device_profiles p ON p.id=d.profile_id '
                     f'WHERE d.id=? AND {sms_profiles.ADMITTED}', (device_id,),
                 ).fetchone():

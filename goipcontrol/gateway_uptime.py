@@ -230,7 +230,9 @@ def claim(settings, identity):
         bank = device_status.claim(db, identity, IDLE_DEVICE.format(generation='d.generation'))
         if bank:
             return bank
-        gst = gst_modems.claim(db, identity, f'{SUPPORTED} AND {IDLE}')
+        # Refresh the serial, boot and firmware before the module table if both are due.
+        gst = gst_modems.claim(db, identity, f"{SUPPORTED} AND {IDLE} AND "
+                              f"u.checked_at>=clock_timestamp()-interval '{POLL_SECONDS} seconds'")
         if gst:
             return gst
         gsm = gateway_gsm.claim(db, identity, f'{SUPPORTED} AND {GSM_PROFILE} AND {IDLE}')

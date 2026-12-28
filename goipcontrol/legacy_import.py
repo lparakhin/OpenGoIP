@@ -8,7 +8,7 @@ from psycopg import sql
 
 from .database import Connection, require_current_schema, WRITE_LOCK
 from .jobs import DEVICE_RESTART_PROFILES, ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE, RESTART_PROFILE, SLOT_RESTART_PROFILE
-from .sms_profiles import GHSFVT_IDS, GST_IDS
+from .sms_profiles import GHSFVT_IDS, DETECTED_IDS
 from .settings import Settings
 
 
@@ -87,7 +87,7 @@ def import_sqlite(path: Path, settings: Settings) -> dict[str, int]:
                 if table == 'device_profiles':
                     profiles = [ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE, *GHSFVT_IDS,
                                 RESTART_PROFILE, SLOT_RESTART_PROFILE, *DEVICE_RESTART_PROFILES.values(),
-                                *GST_IDS]
+                                *DETECTED_IDS]
                     if target.execute('SELECT 1 FROM device_profiles WHERE NOT (id = ANY(?)) LIMIT 1',
                                       (profiles,)).fetchone():
                         raise LegacyImportError('Import requires a new database')

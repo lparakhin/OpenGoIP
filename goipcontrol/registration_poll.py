@@ -15,7 +15,7 @@ def due(db, admissions):
     """Check under the same write lock as job claims. Give queued work priority."""
     idle = (
         admissions +
-        f"AND ({sms_profiles.GHSFVT_ID_SQL} OR p.id IN {sms_profiles.GST_IDS}) "
+        f"AND ({sms_profiles.GHSFVT_ID_SQL} OR p.id IN {sms_profiles.DETECTED_IDS}) "
         f"AND ({gst_modems.UNIQUE_PEER}) AND jsonb_exists(p.capabilities,'radio.control') "
         "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=d.id AND a.phase IN ('claimed','dispatching')) "
         "AND NOT EXISTS (SELECT 1 FROM job_plans jp JOIN jobs j ON j.id=jp.job_id "
@@ -39,7 +39,7 @@ def due(db, admissions):
         # Only the PDP workflow needs the additional bank heartbeat.
         "(n.bank_session IS NULL OR g.observed_at>=greatest(g.registration_since,n.card_at,m.module_logout_at)"
         "+interval '30 seconds') AS packet_ready,"
-        '(b.id IS NOT NULL AND COALESCE(v.enabled,TRUE) AND '
+        f'(b.id IS NOT NULL AND COALESCE(v.enabled,a.profile_id IN {sms_profiles.PDP_DEFAULT_ON}) AND '
         '(v.started_at IS NULL OR v.epoch<>s.epoch OR v.started_at<g.registration_since OR n.card_at>v.started_at)) '
         'AS pdp_due,COALESCE(v.roaming,FALSE) AS allow_roaming, r.started_at AS checked_at,'
         '(v.enabled AND v.wait_for_attach_since IS NOT NULL AND v.epoch=s.epoch AND v.profile_id=a.profile_id '
@@ -56,7 +56,7 @@ def due(db, admissions):
         "WHERE g.registration='registered' AND g.observed_at>clock_timestamp()-interval '60 seconds' "
         'AND (m.module_logout_at IS NULL OR g.observed_at>m.module_logout_at) '
         'AND s.network_valid_until>clock_timestamp() '
-        f') candidates WHERE creg_due OR (packet_ready AND profile_id IN {sms_profiles.PDP_IDS} '
+        ') candidates WHERE creg_due OR (packet_ready '
         'AND (pdp_due OR resume_attached OR recovery_apn IS NOT NULL)) '
         'ORDER BY checked_at NULLS FIRST,line_id'
     ).fetchall()
@@ -74,7 +74,7 @@ def due(db, admissions):
             if not entry['creg_due'] or not registered(report):
                 continue
             yield entry, report, False
-        elif (entry['packet_ready'] and entry['profile_id'] in sms_profiles.PDP_IDS
+        elif (entry['packet_ready']
               and (entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None)
               and pdp_defaults.admitted(report, entry['allow_roaming'])):
             yield entry, report, True

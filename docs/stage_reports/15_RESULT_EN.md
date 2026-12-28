@@ -2,6 +2,57 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Per-line modem profiles
+
+GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, DIST-10, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01.
+
+A field report showed an assigned SIM and a registered GoIP-1. Roaming and the numeric network were unknown.
+Both the radio and SIM Toolkit panels reported an unavailable profile. A firmware change can invalidate the old
+[device profile](../../goipcontrol/device_identity.py). The previous modem reader ran only on multiport GST gateways.
+A GoIP-1 with a different supported build could therefore lose its registration checks and AT controls.
+
+The [firmware review](../GS_AND_MODEM_AT_REFERENCE_EN.md#bcch-implementation-by-firmware) links the three module
+selectors and command handlers. The four GHSFVT OGIP007 builds have the module and revision fields in
+`/usr/share/httpd/default/en_US/status.xml`. The [reader](../../goipcontrol/gst_modems.py) checks the serial number,
+firmware, capacity, login, boot and freshness of the report. The [profile list](../../goipcontrol/sms_profiles.py)
+uses the port model, including a confirmed difference from a legacy GoIP-1 default.
+[Migration 122](../../goipcontrol/migrations/122_line_modems.sql) adds 21 profiles and updates two GST capabilities.
+The change grants no new call, SMS, USSD or reset permissions. A shared SMS endpoint cannot select a dynamic port.
+
+The [registration worker](../../goipcontrol/registration_poll.py) schedules checks on idle gateways.
+The [radio worker](../../goipcontrol/native_radio.py) uses the [dialect table](../../goipcore/modems.py).
+The [map](../../goipcontrol/cell_locations.py) also checks the profile before it interprets a GSM cell report.
+The [packet worker](../../goipcore/packet_data.py) separates EPS and voice registration.
+An ambiguous EPS response cannot authorize an automatic activation. Newly supported profiles require explicit
+activation preferences. The [SIM Toolkit worker](../../goipcontrol/native_toolkit.py) verifies the physical menu
+before a temporary mode change on new Quectel profiles and checks it again afterwards.
+A cached menu alone cannot authorize a choice. The worker checks the model before a pending restoration.
+
+### Verification of modem profiles
+
+* `python tools/check_dev.py` passed 482 offline tests, 60 protocol reference checks and the portal syntax check.
+  The [dialect tests](../../tests/test_modems.py) include model conflicts, mixed revisions, operator commands,
+  an EPS denial, unsupported queries and conflicting replies.
+* An isolated PostgreSQL instance used a local socket. With `PYTHONPATH=tests_postgres:tools/firmware_lab:tools`,
+  `python -m unittest -v test_gateway_uptime test_gateway_registration test_remote_sim_registration.RemoteSimRegistrationTests.test_gst_softsim_operator_selection_and_home_packet_data`
+  passed 111 tests during development. The [upgrade test](../../tests_postgres/test_gateway_registration.py)
+  compares the complete profile capability list after migration. The [uptime tests](../../tests_postgres/test_gateway_uptime.py)
+  check login changes and incomplete port tables.
+* A separate run of 15 tests checked legacy import, G610 on 68-11-OGIP007, M25 menu restoration, M26 lock and menu
+  operations, GS H330S operator selection, EC25 Auto to Manual and back, and SoftSIM packet service.
+  A further six checks covered the map, a conflicting GoIP-1 default, mixed GST ports, EC25 and G610.
+  The sets overlap. The simulated GoIP-1 returned roaming and a five-digit PLMN after the update.
+* `python tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser`
+  passed. The [Chromium checks](../../tools/test_noc_browser.mjs) include the line controls and the EC25 case without BCCH.
+  `uv build --wheel --offline` produced a wheel with the migration, modem module and portal assets.
+
+No live gateway, SIM or carrier participated. Test registration, both operator modes, packet addresses and
+[model-specific controls](../GS_AND_MODEM_AT_REFERENCE_EN.md#per-line-modem-profiles) on an idle authorized line.
+Check the returned serving channel after a lock and after release. For STK, verify the current physical menu and
+the restored modem settings. G610 offers diagnostics and passive observations. H330 and H330S offer passive
+observations only. GSM channel control on H330, H330S, EC20 and EC25 still requires model-specific evidence.
+MC8618 and unidentified legacy hardware have no active GSM profile.
+
 ## Manual network selection and EF_FPLMN
 
 SIM-04, SIM-06, ATREF-004, ATREF-006, ATREF-007, SEC-03, UI-02 and LANG-01.

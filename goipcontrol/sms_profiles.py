@@ -2,7 +2,7 @@
 
 import re
 
-from goipcore import sms_wire
+from goipcore import modems, sms_wire
 from portal.resources import APIError
 
 from . import gst_modems
@@ -33,31 +33,48 @@ ADMITTED = (
 )
 
 
-GST_IDS = ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35')
-LINE_M26_IDS = (*M26_IDS, 'gst-radio-m26')
-TOOLKIT_M26_IDS = LINE_M26_IDS
-PDP_IDS = (*GHSFVT_IDS, 'gst-radio-m26')
-QUECCELL = (*TOOLKIT_M26_IDS, 'gst-radio-m35')
-# Static GST profiles are never selected by a device-wide assignment.
-LINE_PROFILE = f"COALESCE(d.profile_id,'gst-radio-' || lower({gst_modems.MODEL}))"
+# Keep the firmware in the profile ID so a job cannot move across gateway families.
+FAMILIES = {'gs': 'GS', 'gst': 'GST1610', 'ghsfvt': 'GHSFVT'}
+DETECTED = {f'{prefix}-radio-{model.lower()}': model for prefix in FAMILIES for model in modems.DIALECTS}
+DETECTED_IDS = tuple(DETECTED)
+MODELS = {**DETECTED, **dict.fromkeys(G610_IDS, 'G610'), **dict.fromkeys(M26_IDS, 'M26')}
+RADIOS = {profile: modems.DIALECTS[model] for profile, model in MODELS.items()}
+TOOLKIT_G610_IDS = tuple(p for p, d in RADIOS.items() if d.toolkit == 'probe')
+TOOLKIT_SESSION_IDS = tuple(p for p, d in RADIOS.items() if d.toolkit == 'session')
+# Only previously enabled profiles default to automatic packet activation.
+PDP_DEFAULT_ON = (*GHSFVT_IDS, 'gst-radio-m26')
+# Some old GoIP-1 builds select a default profile from the firmware at
+# enrollment. Keep that profile for matching hardware and legacy installations
+# without a Web login. A contradictory report must never select its commands.
+USE_LINE_MODEL = (
+    f"(d.profile_id IS NULL OR (d.profile_id IN {GHSFVT_IDS} AND EXISTS ("
+    "SELECT 1 FROM gateway_credentials a JOIN gateway_uptime u USING(generation) "
+    "WHERE a.device_id=d.id AND a.protocol='radmin' AND u.modems_at IS NOT NULL AND "
+    "(u.modems IS NULL OR (u.modems->>'serial'=d.serial AND u.modems->>'firmware'=d.firmware "
+    "AND u.modems->'lines'->>'1' IS DISTINCT FROM "
+    f"CASE WHEN d.profile_id IN {G610_IDS} THEN 'G610' ELSE 'M26' END)))))"
+)
+LINE_PROFILE = (f"(CASE WHEN {USE_LINE_MODEL} THEN (CASE WHEN d.firmware='GS-4.01-102' THEN 'gs-radio-' "
+                "WHEN starts_with(d.firmware,'GHSFVT-') THEN 'ghsfvt-radio-' ELSE 'gst-radio-' END) "
+                f"|| lower({gst_modems.MODEL}) ELSE d.profile_id END)")
+FAMILY_MATCH = " OR ".join(f"(p.firmware='{name}' AND p.id='{prefix}-radio-' || lower(p.model))"
+                           for prefix, name in FAMILIES.items())
 LINE_ADMITTED = (
-    f"(({ADMITTED}) OR (d.profile_id IS NULL AND p.id IN {GST_IDS} "
-    "AND p.evidence_kind='static' AND p.code=p.id AND p.firmware='GST1610' AND p.device_kind='gateway' "
-    "AND p.id='gst-radio-' || lower(p.model) AND p.revision=1 AND p.capabilities=CASE WHEN p.id='gst-radio-m26' "
-    "THEN '[\"radio.control\",\"toolkit.session\"]'::jsonb ELSE '[\"radio.control\"]'::jsonb END))"
+    f"(({ADMITTED}) OR ((d.profile_id IS NULL OR d.profile_id IN {GHSFVT_IDS}) AND p.evidence_kind='static' AND p.code=p.id "
+    f"AND p.device_kind='gateway' AND p.revision=1 AND ({FAMILY_MATCH}) AND p.model IN {tuple(modems.DIALECTS)} "
+    f"AND p.capabilities=CASE WHEN p.id IN {TOOLKIT_SESSION_IDS} "
+    "THEN '[\"radio.control\",\"toolkit.session\"]'::jsonb WHEN p.model='G610' "
+    "THEN '[\"radio.control\",\"toolkit.probe\"]'::jsonb ELSE '[\"radio.control\"]'::jsonb END))"
 )
 
 
 def radio_profile_issue(profile_id, target):
-    if target == 'fplmn' and profile_id in (*GHSFVT_IDS, *GST_IDS):
-        return None
-    if target == 'pdp' and profile_id in PDP_IDS:
-        return None
-    if profile_id in GST_IDS:
-        return None if target in ('operator', 'bcch') else 'This modem profile only supports operator and BCCH control.'
-    if profile_id not in GHSFVT_IDS:
+    dialect = RADIOS.get(profile_id)
+    if not dialect:
         return 'Radio control is unavailable for this hardware profile.'
-    if target not in ('operator', 'bcch', 'pdp'):
+    if target == 'bcch' and not dialect.lock:
+        return 'This modem has no verified GSM channel control.'
+    if target not in ('operator', 'bcch', 'pdp', 'fplmn'):
         return 'Unsupported radio target.'
     return None
 

@@ -6,7 +6,7 @@ from .native_sim_relay import INTERRUPTED_EXCHANGE, observe_gateway
 from .native_simbank import slot_connection_status, slot_report_source
 from .device_identity import save_imei
 from .settings import REGISTRATION_GAP_SECONDS
-from . import gst_modems, jobs, line_restart, pdp_defaults, physical_sim, sms_profiles
+from . import jobs, line_restart, pdp_defaults, physical_sim, sms_profiles
 
 
 LIVE_REPORT = (
@@ -149,11 +149,10 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
 def binding_reports(db, line_ids, *, include_local_card=False, location=False):
     if not line_ids:
         return {}
-    # Use the detected module on this port only. Do not assign a gateway-wide
-    # command profile to interpret a passive GST location report.
-    modem = gst_modems.MODEL if location else 'NULL::text'
+    # Use the same port identity for passive cell reports and radio controls.
+    profile = sms_profiles.LINE_PROFILE if location else 'NULL::text'
     records = db.execute(
-        f"SELECT CASE WHEN d.profile_id IS NULL AND g.cell_info IS NOT NULL THEN {modem} END AS gst_modem,"
+        f"SELECT CASE WHEN g.cell_info IS NOT NULL THEN {profile} END AS radio_profile,"
         'l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,g.location_since,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
@@ -341,7 +340,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
                 'observed_at': report['observed_at'].isoformat(),
             }
         if location and show_line_radio:
-            values[report['line_id']]['line_gst_modem'] = report['gst_modem']
+            values[report['line_id']]['line_radio_profile'] = report['radio_profile']
         if location and show_line_radio and report['location_since']:
             values[report['line_id']]['line_location_since'] = report['location_since'].isoformat()
     return values

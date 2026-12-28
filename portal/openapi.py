@@ -148,7 +148,7 @@ pdp_types = {'enum': ['IP', 'IPV6', 'IPV4V6']}
 pdp_change = {**pdp_target, **radio_apply, 'cid': pdp_cid,
               'snapshot': string('ID of the latest successful PDP operation in this SIM session.',
                                  limit=32, pattern='^[0-9a-f]{32}$')}
-pdp_policy = {'enabled': {'type': 'boolean', 'default': True}, 'roaming': {'type': 'boolean', 'default': False}}
+pdp_policy = {'enabled': {'type': 'boolean'}, 'roaming': {'type': 'boolean', 'default': False}}
 pdp_defaults = request({**pdp_policy, 'busy': {'type': 'boolean'}, 'reason': {'type': ['string', 'null']},
                         'wait_for_attach': {'type': 'boolean', 'description':
                             'A read-only check found CGREG 2 or 4. A later GPRS attachment can resume the check once.'},
@@ -199,7 +199,8 @@ schemas['RadioObservation'] = request({
               'items': {'anyOf': [plmn_field, {'type': 'null'}]},
               'description': 'Verified SIM file slots in order. Null means empty.'},
     'packet_registration': {'type': 'integer', 'minimum': 0, 'maximum': 11,
-                            'description': 'CGREG status. 1 indicates home and 5 indicates roaming.'},
+                            'description': 'Packet registration. 1 indicates home and 5 indicates roaming.'},
+    'packet_domain': {'const': 'EPS', 'description': 'CEREG supplied the packet status. If absent, use CGREG.'},
     'attached': {'type': 'boolean'},
     'contexts_complete': {'type': 'boolean'},
     'transport_note': string('PDP command stage and missing output sequence numbers, without command arguments.'),
@@ -244,7 +245,8 @@ operation('get', toolkit_path, 'Inspect the current physical SIM menu',
 operation('post', toolkit_path, 'Check STK support or use a SIM Toolkit menu', 'ToolkitRequest',
           description='HTTPS administrators only. Probe checks a G610 once per physical SIM session. '
                       'Recheck requests a new read-only check. Neither action enables menu control. '
-                      'Read starts an M26 session on GoIP-1 or a verified GST port. The worker temporarily enables '
+                      'Read checks the Quectel menu interface. On M25, M35, EC20 and EC25 the modem must also '
+                      'return the current physical SIM menu before a mode change. The worker temporarily enables '
                       'external control when necessary. It restores the previous mode and timer at close. '
                       'If the connection fails, the next authorized read checks restoration first. Select uses the item ID supplied '
                       'by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. '
@@ -462,16 +464,16 @@ operation('get', radio_path, 'Inspect line registration and radio controls',
                       'the hardware profile does not permit radio commands. Radio jobs and settings require a '
                       'confirmed SIM assignment. This request sends no commands to the modem.')
 operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 preferences', 'RadioRequest',
-          description='Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26, '
-                      'or a recent GST modem report for the requested port on GoIP-4, 8, 16 or 32. '
-                      'GST supports operator and BCCH controls. A confirmed M26 port also supports GPRS and PDP. '
+          description='Requires an HTTPS administrator session and a matching GoIP-1 profile or a recent authenticated '
+                      'GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
                       'Manual selection uses mode 1 and can request a network marked forbidden. '
                       'The mode and registration are independent. Read EF_FPLMN separately. '
                       'Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. '
-                      'Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26 and M35. '
+                      'Operator selection works with or without registration. BCCH uses GTBCCH on G610 '
+                      'and QuecCell on M25, M26 and M35. '
                       'PDP changes require a current snapshot. Configure only inactive or unused contexts. '
-                      'The defaults action stores the policy for the current SIM assignment. Context 1 defaults to '
+                      'The defaults action stores the policy for the current SIM assignment. New profiles require opt-in for '
                       'automatic IPv4 activation at home. This can request GPRS attachment once per registration '
                       'when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 '
                       'also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS '
@@ -481,7 +483,7 @@ operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 prefere
                       'BCCH scans and manual locks also require GSM registration. If registration stops, '
                       'you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.')
 paths[radio_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
-    'modem': {'type': ['string', 'null'], 'description': 'Modem family reported for this physical GST port.'},
+    'modem': {'type': ['string', 'null'], 'description': 'Modem family reported for this physical gateway port.'},
     'fplmn_supported': {'type': 'boolean', 'description':
                         'The profile permits restricted EF_FPLMN commands. SIM access can still fail.'},
     'pdp_supported': {'type': 'boolean', 'description': 'The modem profile permits packet data controls.'},

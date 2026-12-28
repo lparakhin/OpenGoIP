@@ -1,5 +1,10 @@
 # Development stage status
 
+Schema 122 adds [per-line modem profiles](GS_AND_MODEM_AT_REFERENCE_EN.md#per-line-modem-profiles)
+for GHSFVT, GST1610 and GS gateways. A new gateway firmware version can clear the fixed profile.
+A current modem report restores the eligible operator, packet data, BCCH and SIM Toolkit functions.
+[Stage 15](stage_reports/15_RESULT_EN.md#per-line-modem-profiles) lists the simulated checks and the hardware limits.
+
 [Manual operator selection](GS_AND_MODEM_AT_REFERENCE_EN.md#forbidden-networks-on-sim-fplmn)
 uses strict manual mode. Administrators can request a forbidden network and inspect or clear EF_FPLMN.
 The radio worker checks the selected network and registration separately. Offline tests cover simulated
@@ -258,7 +263,7 @@ Stage 04 added native SMS and USSD codecs and a durable PostgreSQL ledger. Stage
 
 The portal checks each G610 and M26 USSD reply for menu options and input prompts. The user chooses each reply. A gateway response has no modem session indicator, so detection depends on the text. [USSD menu detection](stage_reports/15_RESULT_EN.md#automatic-ussd-menu-detection)
 
-Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on G610 and M26 GoIP-1 lines and confirmed M26 ports on GST gateways. The portal reads packet registration and attach status, edits APNs and switches individual PDP contexts. A field report shows an assigned IPv4 address on M26. Schema 63 adds automatic activation of context 1 at home, optional roaming and a persistent manual switch-off for the current assignment. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-ipv4-on-g610-and-m26) for simulated tests and pending hardware checks.
+Administrators can use [Packet data / GPRS](GS_AND_MODEM_AT_REFERENCE_EN.md#packet-data-and-gprs) on the [supported modem profiles](GS_AND_MODEM_AT_REFERENCE_EN.md#per-line-modem-profiles). The portal reads packet registration and attach status, edits APNs and switches individual PDP contexts. A field report shows an assigned IPv4 address on M26. Schema 63 adds automatic activation of context 1 at home, optional roaming and a persistent manual switch-off for the current assignment. See the [stage report](stage_reports/15_RESULT_EN.md#automatic-ipv4-on-g610-and-m26) for simulated tests and pending hardware checks.
 
 The [PDP worker](stage_reports/15_RESULT_EN.md#pdp-recovery-after-a-goip-output-gap) can request one fresh report after an incomplete AT response. It never repeats a change after a lost reply. The line panel shows which command lost data. This change uses schema 63.
 

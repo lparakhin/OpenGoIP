@@ -351,8 +351,8 @@ class GatewayRegistrationTests(PostgresCase):
                     path = 'lines/' + row['id'] + '/radio'
                     view = admin.get('/api/v1/' + path).json()
                     self.assertEqual(view['modem'], None if index == 1 else models[index])
-                    self.assertEqual(view['profile_supported'], index >= 2)
-                    self.assertEqual(view['pdp_supported'], models[index] == 'M26')
+                    self.assertEqual(view['profile_supported'], index != 1)
+                    self.assertEqual(view['pdp_supported'], index != 1)
                     if index == 1:
                         self.assertIn('current GSM report', view['reason'])
                 imsi = f'2500101234567{fixture:02d}'
@@ -385,7 +385,7 @@ class GatewayRegistrationTests(PostgresCase):
                 with Connection(self.settings) as db:
                     db.execute("UPDATE gateway_uptime SET modems_at=now() WHERE generation=?", (generation,))
                 if family != 'M26':
-                    post(path, {'target': 'pdp', 'action': 'read'}, 409)
+                    self.assertFalse(admin.get('/api/v1/' + path).json()['pdp_defaults']['enabled'])
                 if size == 4:
                     with Connection(self.settings) as db:
                         db.execute("UPDATE gateway_credentials SET peer_ip=?,peer_port=?,last_seen=now() "
@@ -500,8 +500,8 @@ class GatewayRegistrationTests(PostgresCase):
                 card = dict(epoch='a' * 64, sim_id=sim, slot_imsi=imsi, toolkit={}, matches=True)
                 read = dict(action='read', epoch=card['epoch'])
                 with patch('goipcontrol.toolkit_store.current', return_value=card):
-                    self.assertEqual(admin.get(stk_url).json()['available'], family == 'M26')
-                    if family != 'M26':
+                    self.assertEqual(admin.get(stk_url).json()['available'], family != 'G610')
+                    if family == 'G610':
                         post(stk_path, read, 409)
                     else:
                         post(stk_path, read, 202)
@@ -692,6 +692,162 @@ class GatewayRegistrationTests(PostgresCase):
         self.assertIsNotNone(gateway_listener.sms_registration(self.settings, key, keepalive, *peer))
         worker.receive(keepalive, peer)
         return line, peer, worker, write
+
+    def detected_line(self, admin, model, firmware='GHSFVT-1.1-68-11-OGIP007'):
+        from datetime import UTC, datetime
+        from goipcontrol import gateway_uptime, gst_modems
+
+        upgrade = firmware.startswith('GHSFVT')
+        bench = (self.native_bench(admin, GHSFVT_SMS_BENCH) if upgrade
+                 else self.native_bench(admin, None, firmware=firmware))
+        line, peer, worker, write = bench
+        write(f'devices/{self.device}/registration', dict(protocol='radmin', line=0, wire_id='fixture-gateway',
+              source_ip='127.0.0.1', secret='fixture-radmin'), expected=200)
+        with Connection(self.settings) as db, db.write_transaction():
+            db.execute("UPDATE devices SET serial='TEST' WHERE id=?", (self.device,))
+            device_identity.save(db, self.device, datetime.now(UTC), dict(
+                serial='TEST', firmware=firmware, reported_capacity=1, capacity_source='html'))
+            generation = db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture' "
+                                    "WHERE device_id=? AND protocol='radmin' RETURNING generation",
+                                    (self.device,)).fetchone()['generation']
+            db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result,"
+                       "observed_at,boot_at,uptime_seconds) VALUES(?,?,?,now(),'ok',now(),"
+                       "now()-interval '5 minutes',300)", (generation, bytes(12), b'fixture'))
+        radio = f'/api/v1/lines/{line}/radio'
+        if firmware == 'GHSFVT-1.1-68-2':
+            self.assertEqual(admin.get(radio).json()['modem'], 'G610')
+        else:
+            self.assertIn('Waiting for a current modem report', admin.get(radio).json()['reason'])
+        check = gateway_uptime.claim(self.settings, (self.device, generation))
+        self.assertTrue(check['gst'])
+        revision = 'G610_V0C.58.0D_T1B' if model == 'G610' else model
+        xml = (f'<status><l1_gsm_module>{model}</l1_gsm_module>'
+               f'<l1_gsm_module_ver>{revision}</l1_gsm_module_ver></status>').encode()
+        gateway_uptime.finish(self.settings, check, *gst_modems.measurement(check, 200, xml))
+        packet = (b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+                  b'pro:MegaFon RUS;signal:31;')
+        self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+        worker.receive(packet, peer)
+        view = admin.get(radio).json()
+        self.assertTrue(view['available'], view)
+        self.assertEqual(view['modem'], model)
+        self.assertTrue(view['pdp_supported'])
+        self.assertFalse(view['pdp_defaults']['enabled'])
+        return bench
+
+    def test_goip1_after_upgrade_identifies_g610_and_reports_roaming(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'G610')
+            url = f'/api/v1/lines/{line}'
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+GTBCCH?', b'+GTBCCH: UNLOCKED\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,0,"MegaFon RUS"\r\nOK'), (b'AT+COPS=3,2', b'OK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"25002"\r\nOK'), (b'AT+COPS=3,0', b'OK')])
+            self.assertEqual(admin.get(url).json()['roaming_badge'], 'current')
+            data = admin.get(url + '/radio').json()
+            self.assertEqual(data['gateway_report']['serving_plmn'], '25002')
+            self.assertEqual({e['target'] for e in data['observed']}, {'operator', 'bcch'})
+            path = f'lines/{line}/radio'
+            write(path, {'target': 'pdp', 'action': 'read'}, expected=202)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGREG?', b'+CGREG: 0,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK'),
+                (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')])
+            self.assertEqual(admin.get(url + '/radio').json()['operations'][0]['status'], 'succeeded')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_uptime SET boot_at=now()")
+            self.assertFalse(admin.get(url + '/radio').json()['available'])
+            write(path, {'target': 'operator', 'action': 'read'}, expected=409)
+
+    def test_stock_goip1_uses_actual_module_instead_of_firmware_default(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'M25', 'GHSFVT-1.1-68-2')
+            self.automatic_exchange(worker, peer, [(b'AT+CREG?', b'+CREG: 0,1\r\nOK'),
+                (b'AT+QLOCKF?', b'ERROR'), (b'AT+COPS?', b'+COPS: 0,2,"001010"\r\nOK')])
+            url = f'/api/v1/lines/{line}/radio'
+            self.assertEqual(admin.get(url).json()['gateway_report']['serving_plmn'], '001010')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_uptime SET modems_at=now()-interval '11 minutes'")
+            self.assertFalse(admin.get(url).json()['available'])
+            write(f'lines/{line}/radio', dict(target='bcch', action='read'), expected=409)
+
+    def test_stock_goip1_does_not_decode_an_lte_cell_as_gsm(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'EC20', 'GHSFVT-1.1-68-2')
+            packet = (b'req:73;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+                      b'pro:MegaFon RUS;CELLINFO:LAC:001A,CELL ID:00AB;')
+            self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+            worker.receive(packet, peer)
+            cells = admin.get('/api/v1/dashboards/summary').json()['cell_locations']['items']
+            self.assertEqual(next(row for row in cells if row['line_id'] == line)['status'], 'unsupported')
+
+    def test_gs_operator_without_gsm_lock_commands(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'H330S', 'GS-4.01-102')
+            self.automatic_exchange(worker, peer, [(b'AT+CREG?', b'+CREG: 0,5\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"001010",2\r\nOK')])
+            path = f'lines/{line}/radio'
+            data = admin.get('/api/v1/' + path).json()
+            self.assertEqual(data['gateway_report']['serving_plmn'], '001010')
+            self.assertFalse(data['bcch_supported'])
+            write(path, {'target': 'bcch', 'action': 'read'}, expected=409)
+
+    def test_ec25_operator_auto_manual_and_packet_domain(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'EC25', 'GST1610-1.01-70-19-OGIP007')
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            self.automatic_exchange(worker, peer, [(b'AT+CREG?', b'+CREG: 2,1,"0021","0011",7\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"00101",7\r\nOK')])
+            write(path, dict(target='operator', action='apply', mode='manual', value='001010'), expected=202)
+            self.automatic_exchange(worker, peer, [(b'AT+COPS=1,2,"001010"', b'OK'),
+                (b'AT+COPS?', b'+COPS: 1,2,"001010",7\r\nOK'), (b'AT+COPS=3,0', b'OK'),
+                (b'AT+CREG?', b'+CREG: 2,5,"0021","0011",7\r\nOK')])
+            self.assertEqual(admin.get(url).json()['operations'][0]['status'], 'succeeded')
+            write(path, dict(target='operator', action='apply', mode='auto'), expected=202)
+            self.automatic_exchange(worker, peer, [(b'AT+COPS=0', b'OK'), (b'AT+COPS?', b'+COPS: 0,2,"00101",7\r\nOK'),
+                (b'AT+CREG?', b'+CREG: 2,1,"0021","0011",7\r\nOK')])
+            self.assertEqual(admin.get(url).json()['operations'][0]['status'], 'succeeded')
+            write(path, dict(target='bcch', action='scan'), expected=409)
+            write(path, dict(target='pdp', action='read'), expected=202)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CEREG?', b'+CEREG: 2,5,"0021","0011",7\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK'),
+                (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')])
+            view = admin.get(url).json()
+            self.assertEqual(view['operations'][0]['observation']['packet_domain'], 'EPS')
+            self.assertEqual(view['operations'][0]['observation']['packet_registration'], 5)
+            self.assertEqual(view['gateway_report']['creg_stat'], 1)
+
+    def test_m25_requires_current_card_menu_before_any_mode_change(self):
+        from goipcore.toolkit import proactive
+
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'M25')
+            path = f'lines/{line}/toolkit'
+            url = '/api/v1/' + path
+            raw = b'D0128103012500820281828501418F040758595A'
+            card = dict(epoch='a' * 64, sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'],
+                        slot_imsi='250010123456789', toolkit={}, matches=True)
+            query = [(b'AT+QSTK?', b'+QSTK: 0\r\nOK'), (b'AT+QSTKAUTORSP?', b'+QSTKAUTORSP: 1,30\r\nOK'),
+                     (b'AT+QSTKMM?', b'+STKPCI: 0,"' + raw + b'"\r\nOK')]
+            with patch('goipcontrol.toolkit_store.current', return_value=card):
+                write(path, dict(action='read', epoch=card['epoch']), expected=202)
+                self.automatic_exchange(worker, peer, query)
+                self.assertNotIn('prompt', admin.get(url).json())
+                card['toolkit'].update(revision='one', menu=proactive(bytes.fromhex(raw.decode())))
+                write(path, dict(action='read', epoch=card['epoch']), expected=202)
+                # A menu that disappears during the recheck must restore both settings.
+                self.automatic_exchange(worker, peer, query + [
+                    (b'AT+QSTKAUTORSP=0,30', b'OK'), (b'AT+QSTK=1', b'OK'),
+                    (b'AT+QSTK?', b'+QSTK: 1\r\nOK'), (b'AT+QSTKAUTORSP?', b'+QSTKAUTORSP: 0,30\r\nOK'),
+                    (b'AT+QSTKMM?', b'OK'), (b'AT+QSTK=0', b'OK'), (b'AT+QSTKAUTORSP=1,30', b'OK'),
+                    *query[:2]])
+                self.assertNotIn('prompt', admin.get(url).json())
+                with Connection(self.settings) as db:
+                    self.assertIsNone(db.execute('SELECT 1 FROM gateway_credentials WHERE toolkit_restore IS NOT NULL').fetchone())
 
     def test_cell_lookup_waits_for_registration_then_requests_each_cell_once(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -2679,78 +2835,85 @@ class GatewayRegistrationTests(PostgresCase):
     def test_g610_toolkit_checks_once_per_card_and_never_opens_a_prompt(self):
         with self.client() as admin, self.client() as viewer:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_SMS_BENCH)
-            # Only Toolkit jobs should emit ATSTART here, even on a slow database.
-            worker.check_at = float('inf')
-            path = f'lines/{line}/toolkit'
-            url = '/api/v1/' + path
-            request = {'action': 'probe', 'epoch': 'a' * 64}
-            self.login(viewer, 'viewer')
-            self.assertEqual(viewer.get(url).status_code, 403)
-            write(path, request, expected=409)
-            card = dict(epoch=request['epoch'], sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'],
-                        slot_imsi='250010123456789', toolkit={}, matches=True)
-            with patch('goipcontrol.toolkit_store.current', return_value=card):
-                self.assertEqual(admin.get(url).json()['probe'], {'ready': True})
-                self.assertEqual(worker.poll(), [])
-                write(path, dict(request, command='AT+CFUN=6'), expected=422)
-                write(path, dict(request, action='read'), expected=409)
-                write(path, dict(request, action='select', prompt='fake', item=7), expected=409)
-                write(path, dict(request, epoch='old'), expected=409)
-                card['toolkit']['busy'] = True
-                self.assertFalse(admin.get(url).json()['probe']['ready'])
-                write(path, request, expected=409)
-                card['toolkit'].clear()
-                job_id = write(path, request, expected=202, idem='probe')['job_id']
-                self.assertEqual(write(path, request, expected=202, idem='probe')['job_id'], job_id)
-                self.assertFalse(admin.get(url).json()['probe']['ready'])
-                write(path, dict(request, action='recheck'), expected=409)
-                write(f'lines/{line}/radio', {'target': 'operator', 'action': 'read'}, expected=409)
-                [(packet, address)] = worker.poll()
-                verb, session, password = packet.split()
-                self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
-                [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
-                checks = [
-                    (b'AT+CGMR', b'+CGMR: "G610_V0C.58.0D_T1B"'),
-                    (b'AT+CFUN?', b'+CFUN: 1,0'),
-                    (b'AT+CFUN=?', b'+CFUN: (0,1,4,6,7,8,15)'),
-                    (b'AT+STKPRO=?', b'+STKPRO=01,05,33,36,37,40'),
-                    (b'AT+STKTR=?', b'+STKTR: 01,05,36,37,38'),
-                    (b'AT+STKENV=?', b''),
-                    (b'AT+STKPROF?', b'+STKPROF=2,"1F7F"'),
-                ]
-                def event(counter, content):
-                    return b'AT:' + session + b';count:' + str(counter).encode() + (
-                        b';id:fixture-line;password:fixture-sms-key;receive:' + content)
+            self.check_g610_toolkit(admin, viewer, line, peer, worker, write)
 
-                for index, (at, result) in enumerate(checks):
-                    self.assertEqual(command.split()[2], at)
-                    echo = event(index * 2 + 1, b'OK\r\nwrite:' + at)
-                    data = event(index * 2 + 2, b'+CMTI: "private",7\r\n' + result + b'\r\nOK')
-                    self.assertEqual(worker.receive(data, peer), ())
-                    [command] = worker.receive(echo, peer)
-                    self.assertEqual(worker.receive(echo, peer), ())
-                self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
-                worker.receive(b'STOP ' + session + b' OK', peer)
-                result = admin.get(url).json()
-                self.assertFalse(result['available'])
-                self.assertNotIn('prompt', result)
-                self.assertEqual(result['status'], 'succeeded')
-                probe = result['probe']
-                self.assertEqual(probe['verdict'], 'advertised')
-                self.assertTrue(probe['checked_at'])
-                self.assertEqual([x['value'] for x in probe['checks']],
-                                 ['G610_V0C.58.0D_T1B', '1,0', '0,1,4,6,7,8,15', '1,5,33,36,37,40',
-                                  '1,5,36,37,38', '', '2'])
-                self.assertNotIn('private', str(result))
-                self.assertNotIn('1F7F', str(result))
-                write(path, request, expected=409)
-                self.assertEqual(worker.poll(), [])
-                write(path, dict(request, action='recheck'), expected=202)
-                [(packet, _)] = worker.poll()
-                session = packet.split()[1]
-                card['epoch'] = 'b' * 64
-                self.assertEqual(worker.receive(b'ATSTART ' + session + b' OK', peer), ())
-                self.assertEqual(admin.get(url).json()['probe'], {'ready': True})
+    def test_goip1_after_upgrade_runs_g610_toolkit_check(self):
+        with self.client() as admin, self.client() as viewer:
+            self.check_g610_toolkit(admin, viewer, *self.detected_line(admin, 'G610'))
+
+    def check_g610_toolkit(self, admin, viewer, line, peer, worker, write):
+        # Only Toolkit jobs should emit ATSTART here, even on a slow database.
+        worker.check_at = float('inf')
+        path = f'lines/{line}/toolkit'
+        url = '/api/v1/' + path
+        request = {'action': 'probe', 'epoch': 'a' * 64}
+        self.login(viewer, 'viewer')
+        self.assertEqual(viewer.get(url).status_code, 403)
+        write(path, request, expected=409)
+        card = dict(epoch=request['epoch'], sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'],
+                    slot_imsi='250010123456789', toolkit={}, matches=True)
+        with patch('goipcontrol.toolkit_store.current', return_value=card):
+            self.assertEqual(admin.get(url).json()['probe'], {'ready': True})
+            self.assertEqual(worker.poll(), [])
+            write(path, dict(request, command='AT+CFUN=6'), expected=422)
+            write(path, dict(request, action='read'), expected=409)
+            write(path, dict(request, action='select', prompt='fake', item=7), expected=409)
+            write(path, dict(request, epoch='old'), expected=409)
+            card['toolkit']['busy'] = True
+            self.assertFalse(admin.get(url).json()['probe']['ready'])
+            write(path, request, expected=409)
+            card['toolkit'].clear()
+            job_id = write(path, request, expected=202, idem='probe')['job_id']
+            self.assertEqual(write(path, request, expected=202, idem='probe')['job_id'], job_id)
+            self.assertFalse(admin.get(url).json()['probe']['ready'])
+            write(path, dict(request, action='recheck'), expected=409)
+            write(f'lines/{line}/radio', {'target': 'operator', 'action': 'read'}, expected=409)
+            [(packet, address)] = worker.poll()
+            verb, session, password = packet.split()
+            self.assertEqual((verb, password, address), (b'ATSTART', b'fixture-sms-key', peer))
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            checks = [
+                (b'AT+CGMR', b'+CGMR: "G610_V0C.58.0D_T1B"'),
+                (b'AT+CFUN?', b'+CFUN: 1,0'),
+                (b'AT+CFUN=?', b'+CFUN: (0,1,4,6,7,8,15)'),
+                (b'AT+STKPRO=?', b'+STKPRO=01,05,33,36,37,40'),
+                (b'AT+STKTR=?', b'+STKTR: 01,05,36,37,38'),
+                (b'AT+STKENV=?', b''),
+                (b'AT+STKPROF?', b'+STKPROF=2,"1F7F"'),
+            ]
+            def event(counter, content):
+                return b'AT:' + session + b';count:' + str(counter).encode() + (
+                    b';id:fixture-line;password:fixture-sms-key;receive:' + content)
+
+            for index, (at, result) in enumerate(checks):
+                self.assertEqual(command.split()[2], at)
+                echo = event(index * 2 + 1, b'OK\r\nwrite:' + at)
+                data = event(index * 2 + 2, b'+CMTI: "private",7\r\n' + result + b'\r\nOK')
+                self.assertEqual(worker.receive(data, peer), ())
+                [command] = worker.receive(echo, peer)
+                self.assertEqual(worker.receive(echo, peer), ())
+            self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            result = admin.get(url).json()
+            self.assertFalse(result['available'])
+            self.assertNotIn('prompt', result)
+            self.assertEqual(result['status'], 'succeeded')
+            probe = result['probe']
+            self.assertEqual(probe['verdict'], 'advertised')
+            self.assertTrue(probe['checked_at'])
+            self.assertEqual([x['value'] for x in probe['checks']],
+                             ['G610_V0C.58.0D_T1B', '1,0', '0,1,4,6,7,8,15', '1,5,33,36,37,40',
+                              '1,5,36,37,38', '', '2'])
+            self.assertNotIn('private', str(result))
+            self.assertNotIn('1F7F', str(result))
+            write(path, request, expected=409)
+            self.assertEqual(worker.poll(), [])
+            write(path, dict(request, action='recheck'), expected=202)
+            [(packet, _)] = worker.poll()
+            session = packet.split()[1]
+            card['epoch'] = 'b' * 64
+            self.assertEqual(worker.receive(b'ATSTART ' + session + b' OK', peer), ())
+            self.assertEqual(admin.get(url).json()['probe'], {'ready': True})
 
     def test_g610_toolkit_errors_and_timeout_do_not_enable_control_or_retry(self):
         with self.client() as admin:
@@ -3841,9 +4004,12 @@ class M26ProfileUpgradeTests(PostgresCase):
         expected['native-slot-restart'] = ['slot.restart']
         expected['native-gateway-restart'] = ['device.restart']
         expected['native-bank-restart'] = ['device.restart']
-        for profile in ('gst-radio-g610', 'gst-radio-m26', 'gst-radio-m35'):
-            expected[profile] = ['radio.control']
-        expected['gst-radio-m26'].append('toolkit.session')
+        for prefix in ('gst', 'gs', 'ghsfvt'):
+            for model in ('g610', 'm25', 'm26', 'm35', 'ec20', 'ec25', 'h330', 'h330s'):
+                capabilities_for_line = ['radio.control']
+                if not model.startswith('h'):
+                    capabilities_for_line.append('toolkit.probe' if model == 'g610' else 'toolkit.session')
+                expected[f'{prefix}-radio-{model}'] = capabilities_for_line
         # Migration 113 copies only these two verified GoIP-1 profiles.
         for profile in (GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH):
             expected[profile + '-ogip002'] = expected[profile].copy()

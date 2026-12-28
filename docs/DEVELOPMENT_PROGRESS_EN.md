@@ -1,5 +1,21 @@
 # Development progress
 
+## Per-line modem profiles
+
+GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, DIST-10, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01.
+
+The [port reader](../goipcontrol/gst_modems.py) checks the modem after a firmware change.
+The [dialect table](../goipcore/modems.py) selects the supported controls. [Migration 122](../goipcontrol/migrations/122_line_modems.sql)
+adds the missing gateway and modem combinations. The [worker](../goipcontrol/native_radio.py)
+checks the current profile before it sends commands. An unavailable GSM lock does not disable operator selection.
+See the [compatibility table](GS_AND_MODEM_AT_REFERENCE_EN.md#per-line-modem-profiles).
+
+`python tools/check_dev.py` passed 482 tests and 60 reference checks. The isolated PostgreSQL run passed
+111 tests. Additional runs of 15 and 6 tests covered the final changes. Some tests occur in more than one run.
+`python tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+The [stage report](stage_reports/15_RESULT_EN.md#per-line-modem-profiles) lists the test commands and evidence.
+Hardware, carrier acceptance and interactive SIM menus on each modem revision still need verification.
+
 ## Manual network selection and EF_FPLMN
 
 SIM-04, SIM-06, ATREF-004, ATREF-006, ATREF-007, SEC-03, UI-02 and LANG-01.

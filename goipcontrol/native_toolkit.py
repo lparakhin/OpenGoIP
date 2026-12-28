@@ -1,4 +1,4 @@
-"""Physical SIM checks and M26 menu interaction within one exclusive, authenticated SMS Server AT session."""
+"""Physical SIM checks and Quectel menu interaction within one exclusive, authenticated SMS Server AT session."""
 
 from dataclasses import dataclass
 import json
@@ -22,6 +22,7 @@ def current(db, line_id, request):
 
 @dataclass
 class Session:
+    model: str
     enabled: bool | None = None
     automatic: int | None = None
     timer: int | None = None
@@ -37,7 +38,9 @@ class Session:
         saved = db.execute('SELECT toolkit_restore FROM gateway_credentials WHERE generation=?',
                            (run.admission.native_generation,)).fetchone()['toolkit_restore']
         if saved is not None:
-            # Only an authorized menu read on this admitted M26 can resume cleanup.
+            # Pre-migration entries could only have come from an M26.
+            if saved.pop('model', 'M26') != self.model:
+                return worker.close(run, 'unknown', 'SIM Toolkit settings belong to a different modem.')
             if not (type(saved.get('enable')) is bool and type(saved.get('auto')) is bool
                     and type(saved.get('timer')) is int and 0 <= saved['timer'] <= 3600):
                 return worker.close(run, 'unknown', 'Invalid saved SIM Toolkit settings.')
@@ -91,10 +94,14 @@ class Session:
             return self.close(worker, db, run, 'failed', 'The modem did not confirm external SIM Toolkit control.')
         if self.enabled is None or self.automatic is None:
             return worker.step(db, run)
+        # On other revisions require proof that this modem can read the current
+        # physical SIM menu before changing any setting. Query it again afterwards.
+        if self.model != 'M26' and run.command != 'AT+QSTKMM?':
+            return worker.step(db, run)
         self.original = actual
         self.verifying = True
         db.execute('UPDATE gateway_credentials SET toolkit_restore=?::jsonb WHERE generation=?',
-                   (json.dumps(actual), run.admission.native_generation))
+                   (json.dumps(dict(actual, model=self.model)), run.admission.native_generation))
         commands = []
         if self.automatic:
             commands.append(f'AT+QSTKAUTORSP=0,{self.timer}')
@@ -208,6 +215,11 @@ class Session:
                                   'The modem returned a cached menu. The current SIM has not confirmed it.')
             if not revision or not toolkit_store.verified(card, self.candidate, revision):
                 return self.close(worker, db, run, 'unknown', 'The cached menu could not be verified on this SIM.')
+            if (self.model != 'M26' and self.enabled is not None and self.automatic is not None
+                    and (not self.enabled or self.automatic) and not self.original and not self.verifying):
+                self.candidate = None
+                run.remaining.append('AT+QSTKMM?')
+                return self.settings(worker, db, run)
             if not self.enabled or self.automatic != 0:
                 reason = ('The modem handles toolkit events locally.' if not self.enabled
                           else 'The modem did not confirm that automatic responses are off.')

@@ -7,7 +7,7 @@ CHANGE_BUDGET = 190  # 160 s for activation and 30 s for readback
 LEASE_SECONDS = CHANGE_BUDGET + 20
 
 
-def settings(db, line, report):
+def settings(db, line, report, *, default_on=True):
     row = db.execute(
         'SELECT enabled,roaming,started_at,COALESCE(lease_until>clock_timestamp(),FALSE) AS busy,'
         'recovery_apn IS NOT NULL AS recovery_pending,wait_for_attach_since IS NOT NULL AS wait_for_attach,'
@@ -18,7 +18,7 @@ def settings(db, line, report):
     ).fetchone()
     if row and row['started_at']:
         row['started_at'] = row['started_at'].isoformat()
-    return row or dict(enabled=True, roaming=False, busy=False, recovery_pending=False, wait_for_attach=False,
+    return row or dict(enabled=default_on, roaming=False, busy=False, recovery_pending=False, wait_for_attach=False,
                        started_at=None, reason=None)
 
 

@@ -1,19 +1,30 @@
-"""Read only the module family for each port from authenticated GST status."""
+"""Read only the module family for each port from authenticated gateway status."""
 import json
 import re
 from xml.etree import ElementTree
+
+from goipcore import modems
 
 from . import device_identity, device_status
 from .database import Connection
 
 
 GATEWAY = f"d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_FIRMWARE}"
+# Keep GATEWAY restricted to GST. The Remote SIM recovery procedure uses it too.
+GOIP1 = f"d.capacity=1 AND d.firmware IN {device_identity.GHS_FIRMWARE}"
+DISCOVERY = (
+    f"(d.kind='gateway' AND (({GOIP1}) OR (d.profile_id IS NULL AND ("
+    f"(d.capacity IN {device_identity.GATEWAY_PORTS} AND d.firmware IN {device_identity.GST_FIRMWARE}) OR "
+    "(d.capacity IN (1,4,8) AND d.firmware='GS-4.01-102')))))"
+)
 IDENTITY = (
     "i.device_id=d.id AND i.serial=d.serial AND d.serial<>'' AND i.firmware=d.firmware "
-    "AND i.reported_capacity=d.capacity"
+    # GHSFVT can omit the port markers from its base page. The GSM
+    # table itself must still describe exactly one port in measurement().
+    "AND (i.reported_capacity=d.capacity OR (d.capacity=1 AND starts_with(d.firmware,'GHSFVT-') AND i.reported_capacity IS NULL))"
 )
 DUE = (
-    f"{GATEWAY} AND u.ciphertext IS NOT NULL AND u.result='ok' "
+    f"{DISCOVERY} AND u.ciphertext IS NOT NULL AND u.result='ok' "
     "AND u.observed_at>clock_timestamp()-interval '5 minutes' "
     "AND (u.modems_checked_at IS NULL OR u.modems_checked_at<clock_timestamp()-interval '3 minutes' "
     "OR u.modems_checked_at<u.boot_at "
@@ -25,7 +36,7 @@ DUE = (
 # login, boot, reported hardware and age at admission and again at dispatch.
 SOURCE = (
     "FROM gateway_credentials a JOIN gateway_uptime u USING(generation) "
-    f"JOIN device_identity_reports i ON i.device_id=a.device_id WHERE {IDENTITY} AND {GATEWAY} "
+    f"JOIN device_identity_reports i ON i.device_id=a.device_id WHERE {IDENTITY} AND {DISCOVERY} "
     "AND a.protocol='radmin' AND u.nonce IS NOT NULL "
     "AND (u.result='ok' OR (u.result='unavailable' AND u.observed_at>clock_timestamp()-interval '5 minutes')) "
     "AND u.modems_at>=u.boot_at AND u.modems_at>clock_timestamp()-interval '10 minutes' "
@@ -55,21 +66,6 @@ def claim(db, identity, eligible):
     ).fetchone()
 
 
-def family(module, version):
-    # Some releases only identify the model in the revision prefix. Never
-    # infer it from the gateway serial, port count or another modem.
-    def parse(value):
-        match = re.fullmatch(r'(?:(?:QUECTEL|FIBOCOM)[ -]+)?(G610|M26|M35|EC25|EC20|H330S?|MC8618)'
-                             r'(?:(?:[_.-]|[A-Z]{0,2}R[0-9]|A[0-9])[A-Z0-9._-]{0,60})?',
-                             value, re.ASCII | re.I)
-        return match[1].upper() if match else None
-
-    model, revision = parse(module), parse(version)
-    if not module or module in ('-', '--'):
-        return revision
-    return model if model and revision in (None, model) else None
-
-
 def measurement(check, status, payload):
     if status in (401, 403):
         return 'denied', None
@@ -77,12 +73,16 @@ def measurement(check, status, payload):
         return 'unavailable', None
     try:
         root = device_status.parse_xml(payload)
+        for tag, key in (('sn', 'serial'), ('version', 'firmware')):
+            reported = device_status.field(root, tag)
+            if reported and reported != check[key]:
+                raise ValueError('The status belongs to another gateway or firmware.')
         ports = range(1, check['capacity'] + 1)
         fields = [node.tag for node in root if re.fullmatch(r'l[0-9]+_gsm_module', node.tag)]
         if sorted(fields) != sorted(f'l{n}_gsm_module' for n in ports):
             raise ValueError('Unexpected modem table')
-        lines = {str(n): family(device_status.field(root, f'l{n}_gsm_module'),
-                                device_status.field(root, f'l{n}_gsm_module_ver')) for n in ports}
+        lines = {str(n): modems.family(device_status.field(root, f'l{n}_gsm_module'),
+                                       device_status.field(root, f'l{n}_gsm_module_ver')) for n in ports}
     except (ValueError, ElementTree.ParseError):
         return 'invalid', None
     return 'ok', dict(lines=lines, **{k: check[k] for k in ('serial', 'firmware', 'capacity')})

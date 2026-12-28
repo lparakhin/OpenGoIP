@@ -9,6 +9,7 @@ TYPES = ('IP', 'IPV6', 'IPV4V6')
 LABEL = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
 APN = re.compile(rf'{LABEL}(?:\.{LABEL})*')
 REGISTRATION = 'AT+CGREG?'
+EPS = 'AT+CEREG?'
 ATTACH = 'AT+CGATT?'
 ATTACH_GPRS = 'AT+CGATT=1'
 CAPABILITIES = 'AT+CGDCONT=?'
@@ -16,7 +17,7 @@ DEFINITIONS = 'AT+CGDCONT?'
 STATES = 'AT+CGACT?'
 ADDRESS_QUERY = 'AT+CGPADDR='
 PREFIXES = {cmd: (cmd[2:].rstrip('=?') + ':',)
-            for cmd in (REGISTRATION, ATTACH, CAPABILITIES, DEFINITIONS, STATES)}
+            for cmd in (REGISTRATION, EPS, ATTACH, CAPABILITIES, DEFINITIONS, STATES)}
 # TS 27.007 section 9.2. These are command errors, independent of CGREG status.
 PDP_ERRORS = {
     30: 'No network service', 31: 'Network timeout', 100: 'Unknown modem error',
@@ -164,7 +165,7 @@ def rows(command, values):
     return result
 
 
-def registration(values):
+def registration(values, *, eps=False):
     # A one-field unsolicited indication is not a reply to the query.
     replies = [v for v in values if re.match(r'[0-9]{1,3}\s*,\s*[0-9]{1,3}\s*(?:,|$)', v)]
     if len(replies) != 1:
@@ -173,8 +174,13 @@ def registration(values):
     mode, stat = number(fields[0], 0, 5), number(fields[1], 0, 11)
     result = {'packet_registration': stat}
     # The routing area code precedes the GMM cause fields in +CGREG.
-    if mode in (3, 5) and stat == 3 and len(fields) >= 8 and fields[6] and fields[7]:
-        result.update(cause_type=number(fields[6], 0, 1), reject_cause=number(fields[7]))
+    cause = 5 if eps else 6
+    if mode in (3, 5) and stat == 3 and len(fields) > cause + 1 and fields[cause] and fields[cause + 1]:
+        try:
+            result.update(cause_type=number(fields[cause], 0, 1), reject_cause=number(fields[cause + 1]))
+        except ValueError:
+            # An invalid optional cause cannot cancel an explicit denial.
+            pass
     return result
 
 
@@ -182,7 +188,7 @@ class Exchange:
     """Verify packet service and context changes without repeating a write."""
 
     def __init__(self, request, previous=None, *, automatic=False, roaming=False, detached=False, m26=False,
-                 recovery_apn=None, resume_attached=False):
+                 recovery_apn=None, resume_attached=False, eps=False):
         if issue := validate(request):
             raise ValueError(issue)
         self.request = request
@@ -190,6 +196,7 @@ class Exchange:
         self.automatic = automatic
         self.roaming = roaming
         self.m26 = m26
+        self.registration_query = EPS if eps else REGISTRATION
         self.recovery_apn = recovery_apn
         self.resume_attached = resume_attached
         self.wait_for_attach = False
@@ -199,13 +206,13 @@ class Exchange:
         self.created = False
         self.activating = False
         self.preflight = request['action'] == 'apply'
-        self.commands = deque(() if self.preflight or automatic else (REGISTRATION, ATTACH))
+        self.commands = deque(() if self.preflight or automatic else (self.registration_query, ATTACH))
         # A detached modem can reject the context queries. Check the current
         # state directly before any attempt to attach it.
-        self.check_attach_first = automatic and (detached or m26 or resume_attached)
+        self.check_attach_first = automatic and (detached or m26 or eps or resume_attached)
         self.attach_rechecked = False
         if self.check_attach_first:
-            self.commands.extend((ATTACH, REGISTRATION))
+            self.commands.extend((ATTACH, self.registration_query))
         else:
             self.read_contexts()
         self.report = {'supported': {}, 'warnings': []}
@@ -243,7 +250,8 @@ class Exchange:
     def recovery(self, reason):
         """Start with an empty report. Once a write was issued, only read back."""
         if self.write:
-            fresh = Exchange({'target': 'pdp', 'action': 'read'}, roaming=self.roaming, m26=self.m26)
+            fresh = Exchange({'target': 'pdp', 'action': 'read'}, roaming=self.roaming, m26=self.m26,
+                             eps=self.registration_query == EPS)
             fresh.verify = self
             fresh.rejection = self.rejection
             fresh.rejected_apn = self.rejected_apn
@@ -252,7 +260,7 @@ class Exchange:
             # original snapshot and the modem again, including roaming policy.
             fresh = Exchange(self.request, self.previous, automatic=self.automatic, roaming=self.roaming,
                              detached=self.check_attach_first, m26=self.m26, recovery_apn=self.recovery_apn,
-                             resume_attached=self.resume_attached)
+                             resume_attached=self.resume_attached, eps=self.registration_query == EPS)
         fresh.recovered = True
         fresh.report['transport_note'] = ' '.join(filter(None, (
             self.report.get('transport_note'), reason, 'Requested a new session to check the settings.')))
@@ -274,8 +282,10 @@ class Exchange:
 
     def parse(self, command, lines):
         values = [line.partition(':')[2].strip() for line in lines]
-        if command == REGISTRATION:
-            self.report.update(registration(values))
+        if command in (REGISTRATION, EPS):
+            self.report.update(registration(values, eps=command == EPS))
+            if command == EPS:
+                self.report['packet_domain'] = 'EPS'
         elif command == ATTACH:
             value, = values
             self.report['attached'] = bool(number(value, 0, 1))
@@ -327,15 +337,16 @@ class Exchange:
         return True
 
     def check_service(self, *, readback=False):
-        for field in ('attached', 'packet_registration', 'cause_type', 'reject_cause'):
+        for field in ('attached', 'packet_registration', 'packet_domain', 'cause_type', 'reject_cause'):
             self.report.pop(field, None)
-        self.commands.extend((REGISTRATION, ATTACH) if readback else (ATTACH, REGISTRATION))
+        self.commands.extend((self.registration_query, ATTACH) if readback else (ATTACH, self.registration_query))
 
     def service_detail(self):
         stat = self.report.get('packet_registration', 'unknown')
         attached = self.report.get('attached')
         attach = 'unknown' if attached is None else int(attached)
-        return f'CGREG {stat}, CGATT {attach}'
+        domain = 'CEREG' if self.report.get('packet_domain') == 'EPS' else 'CGREG'
+        return f'{domain} {stat}, CGATT {attach}'
 
     def service_result(self):
         # Automatic sessions have a fresh voice registration and permission
@@ -392,7 +403,7 @@ class Exchange:
     def default_ipv4(self, command):
         if self.rejection:
             return self.finish()
-        if command == REGISTRATION:
+        if command in (REGISTRATION, EPS):
             return self.service_result()
         if not self.report['contexts_complete']:
             details = ', '.join(self.report['warnings'])
@@ -586,6 +597,14 @@ class Exchange:
                 self.parse(command, lines)
             except ValueError:
                 self.report['warnings'].append(f'{command} (invalid reply)')
+        # An LTE module can camp on GSM/UMTS. Query packet registration
+        # there only for a missing EPS service. Never override an EPS denial.
+        if command == EPS and (self.report.get('packet_registration') in (0, 4) or
+                               (not lines and re.fullmatch(r'ERROR|\+CME ERROR:\s*0*4', error or ''))):
+            self.report.pop('packet_domain', None)
+            self.report.pop('packet_registration', None)
+            self.commands.appendleft(REGISTRATION)
+            return None
         if self.optional_probe(command):
             return self.finish()
         if self.commands or self.confirm_list():
@@ -594,7 +613,7 @@ class Exchange:
         if self.automatic:
             return self.default_ipv4(command)
         if self.preflight:
-            if command == REGISTRATION:
+            if command in (REGISTRATION, EPS):
                 return self.service_result()
             return self.prepare()
         if (self.m26 and self.report['contexts_complete'] and not self.report['supported']

@@ -34,12 +34,12 @@ def context(db, settings, actor, line_id):
         return None, None, 'Waiting for an active physical SIM Bank connection.'
     row(db, 'sims', card['sim_id'], actor)
     profile, issue = radio_endpoint(db, settings, line_id, 'operator')
-    if profile in sms_profiles.G610_IDS:
+    if profile in sms_profiles.TOOLKIT_G610_IDS:
         if 'toolkit.probe' not in row(db, 'device_profiles', profile)['capabilities']:
             issue = 'The device profile does not permit the SIM Toolkit check.'
         elif card['toolkit'].get('busy') or card['toolkit'].get('pending'):
             issue = 'Waiting for the modem to finish the SIM request.'
-    elif not issue and profile not in sms_profiles.TOOLKIT_M26_IDS:
+    elif not issue and profile not in sms_profiles.TOOLKIT_SESSION_IDS:
         issue = 'This modem supports passive SIM menu observations only.'
     if not issue and db.execute("SELECT id FROM jobs WHERE target_id=? AND kind='radio.control' "
                                 "AND status=ANY(?)", (line_id, list(PENDING))).fetchone():
@@ -53,7 +53,7 @@ def context(db, settings, actor, line_id):
 
 def read(db, settings, actor, line_id):
     card, profile, issue = context(db, settings, actor, line_id)
-    result = {'available': not issue and profile in sms_profiles.TOOLKIT_M26_IDS, 'reason': issue}
+    result = {'available': not issue and profile in sms_profiles.TOOLKIT_SESSION_IDS, 'reason': issue}
     if not card:
         return result
     state = card['toolkit']
@@ -63,7 +63,7 @@ def read(db, settings, actor, line_id):
                   pending_type=pending['type'] if pending else None,
                   imsi=card['slot_imsi'], imsis=physical_sim.detected(db, [card['sim_id']]).get(card['sim_id'], []))
     session = toolkit_store.session(db, line_id, card['epoch'])
-    if profile in sms_profiles.G610_IDS:
+    if profile in sms_profiles.TOOLKIT_G610_IDS:
         if session and session['kind'] != 'toolkit.probe':
             session = None
         result['probe'] = {'ready': not issue and not (session and session['status'] in PENDING)}
@@ -122,7 +122,7 @@ def write(db, settings, user, line_id, body, idem):
             return json.loads(saved['response'])
         if issue or card['epoch'] != body['epoch']:
             raise APIError(409, issue or 'The SIM session changed. Refresh the line.')
-        if probe != (profile in sms_profiles.G610_IDS):
+        if probe != (profile in sms_profiles.TOOLKIT_G610_IDS):
             raise APIError(409, 'This SIM Toolkit operation is unavailable on the current modem.')
         if probe or action == 'read':
             if action == 'probe':

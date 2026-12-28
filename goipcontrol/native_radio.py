@@ -193,7 +193,7 @@ class NativeRadio:
             request = {'target': 'pdp', 'action': 'read'}
             pdp = packet_data.Exchange(request, automatic=True, roaming=roaming, recovery_apn=recovery_apn,
                                        resume_attached=resume_attached,
-                                       m26=profile in sms_profiles.LINE_M26_IDS,
+                                       m26=sms_profiles.RADIOS[profile].m26_pdp, eps=sms_profiles.RADIOS[profile].eps,
                                        detached=report['line_packet_attached'] is False)
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
                       request, pdp.commands, now + SESSION_SECONDS, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp)
@@ -201,7 +201,7 @@ class NativeRadio:
         else:
             run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
                       {'action': 'read'}, deque(['AT+CREG?']), now + 50, now + 12, now + KEEPALIVE_SECONDS,
-                      lock_query='AT+QLOCKF?' if profile in sms_profiles.QUECCELL else 'AT+GTBCCH?')
+                      lock_query=sms_profiles.RADIOS[profile].lock_query)
             registration_poll.reserve(db, run, profile, report)
         self.runs[run.session_id] = run
         return run.packet(b'ATSTART')
@@ -219,13 +219,14 @@ class NativeRadio:
         request = json.loads(record['payload'])
         probe = record['kind'] == 'toolkit.probe'
         menu = record['kind'] == 'toolkit.session'
-        if (probe and (record['profile_id'] not in sms_profiles.G610_IDS or request.get('action') != 'probe')
-                or menu and (record['profile_id'] not in sms_profiles.TOOLKIT_M26_IDS or request.get('action') != 'read')):
+        if (probe and (record['profile_id'] not in sms_profiles.TOOLKIT_G610_IDS or request.get('action') != 'probe')
+                or menu and (record['profile_id'] not in sms_profiles.TOOLKIT_SESSION_IDS or request.get('action') != 'read')):
             issue = 'The SIM Toolkit request does not match the device profile.'
         elif (menu or probe) and not native_toolkit.current(db, admission.line_id, request):
             issue = 'The physical SIM session changed or the modem is handling a SIM request.'
         else:
-            issue = radio_issue(db, admission.line_id, request)
+            issue = None if probe or menu else sms_profiles.radio_profile_issue(record['profile_id'], request.get('target'))
+            issue = issue or radio_issue(db, admission.line_id, request)
         sim_file = card_epoch = None
         if not issue and request.get('remove_on_registration'):
             report = binding_reports(db, [admission.line_id])[admission.line_id]
@@ -260,17 +261,18 @@ class NativeRadio:
             if request['action'] == 'apply':
                 previous = db.execute('SELECT observation FROM line_radio_results WHERE job_id=?',
                                       (request['snapshot'],)).fetchone()['observation']
-            pdp = packet_data.Exchange(request, previous, m26=record['profile_id'] in sms_profiles.LINE_M26_IDS)
+            dialect = sms_profiles.RADIOS[record['profile_id']]
+            pdp = packet_data.Exchange(request, previous, m26=dialect.m26_pdp, eps=dialect.eps)
             commands = pdp.commands
         else:
-            commands = radio_wire.commands(request, queccell=record['profile_id'] in sms_profiles.QUECCELL)
+            commands = radio_wire.commands(request, queccell=sms_profiles.RADIOS[record['profile_id']].lock == 'QLOCKF')
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
                   request, commands if pdp or sim_file else deque(commands), now + SESSION_SECONDS,
                   now + 12, now + KEEPALIVE_SECONDS, pdp=pdp, sim_file=sim_file, card_epoch=card_epoch)
         if probe:
             run.toolkit = g610_probe.Probe()
         elif menu:
-            run.toolkit = native_toolkit.Session()
+            run.toolkit = native_toolkit.Session(model=sms_profiles.MODELS[record['profile_id']])
         self.runs[run.session_id] = run
         return (run.packet(b'ATSTART'),)
 
@@ -532,7 +534,7 @@ class NativeRadio:
                    else 30)
         if isinstance(run.toolkit, g610_probe.Probe) or run.command.startswith('AT+QSTK'):
             timeout = 8
-        if run.lock_query or run.reading_code or run.command.startswith('AT+COPS=3,'):
+        if (run.job_id is None and not run.pdp) or run.reading_code or run.command.startswith('AT+COPS=3,'):
             timeout = 6
         if run.command.startswith('AT+CGACT='):
             timeout = 160
@@ -628,7 +630,7 @@ class NativeRadio:
             return self.fail(db, run, 'succeeded', 'Operator mode read. MCC/MNC unavailable.')
         if run.lock_query and run.command == run.lock_query:
             return self.step(db, run)
-        if run.lock_query and run.command == 'AT+COPS?':
+        if run.job_id is None and not run.pdp and run.command == 'AT+COPS?':
             return self.close(run, 'succeeded', 'Registration read. Operator mode unavailable.')
         # An operator read has two independent queries. Preserve a failed
         # setting read while letting the scheduled registration query finish.
@@ -851,8 +853,10 @@ class NativeRadio:
             radio_audit.finish(db, run, unknown=False)
         run.observation.update(result)
         if run.observation.get('registration') in (1, 5):
-            if run.lock_query and run.command == 'AT+CREG?':
-                run.remaining.extend((run.lock_query, 'AT+COPS?'))
+            if run.job_id is None and not run.pdp and run.command == 'AT+CREG?':
+                if run.lock_query:
+                    run.remaining.append(run.lock_query)
+                run.remaining.append('AT+COPS?')
             if (run.original_format is not None and not run.reading_code and not run.remaining
                     and run.request['action'] == 'read' and monotonic() + 18 < run.end):
                 run.restore_format = run.original_format

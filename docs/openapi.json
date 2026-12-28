@@ -14338,7 +14338,7 @@
       },
       "post": {
         "summary": "Check STK support or use a SIM Toolkit menu",
-        "description": "HTTPS administrators only. Probe checks a G610 once per physical SIM session. Recheck requests a new read-only check. Neither action enables menu control. Read starts an M26 session on GoIP-1 or a verified GST port. The worker temporarily enables external control when necessary. It restores the previous mode and timer at close. If the connection fails, the next authorized read checks restoration first. Select uses the item ID supplied by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. A selection may change the IMSI or activate a paid service.",
+        "description": "HTTPS administrators only. Probe checks a G610 once per physical SIM session. Recheck requests a new read-only check. Neither action enables menu control. Read checks the Quectel menu interface. On M25, M35, EC20 and EC25 the modem must also return the current physical SIM menu before a mode change. The worker temporarily enables external control when necessary. It restores the previous mode and timer at close. If the connection fails, the next authorized read checks restoration first. Select uses the item ID supplied by the card. Back and cancel answer SELECT ITEM. Close releases the main menu. A selection may change the IMSI or activate a paid service.",
         "responses": {
           "200": {
             "description": "Success",
@@ -17173,7 +17173,7 @@
                         "string",
                         "null"
                       ],
-                      "description": "Modem family reported for this physical GST port."
+                      "description": "Modem family reported for this physical gateway port."
                     },
                     "fplmn_supported": {
                       "type": "boolean",
@@ -17210,8 +17210,7 @@
                       "type": "object",
                       "properties": {
                         "enabled": {
-                          "type": "boolean",
-                          "default": true
+                          "type": "boolean"
                         },
                         "roaming": {
                           "type": "boolean",
@@ -17551,7 +17550,7 @@
       },
       "post": {
         "summary": "Queue a GoIP radio operation or save IPv4 preferences",
-        "description": "Requires an HTTPS administrator session and a matching GHSFVT GoIP-1 profile for G610 or M26, or a recent GST modem report for the requested port on GoIP-4, 8, 16 or 32. GST supports operator and BCCH controls. A confirmed M26 port also supports GPRS and PDP. The gateway must confirm the assigned SIM in a current SMS Server report. Manual selection uses mode 1 and can request a network marked forbidden. The mode and registration are independent. Read EF_FPLMN separately. Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. Context 1 defaults to automatic IPv4 activation at home. This can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
+        "description": "Requires an HTTPS administrator session and a matching GoIP-1 profile or a recent authenticated GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. The gateway must confirm the assigned SIM in a current SMS Server report. Manual selection uses mode 1 and can request a network marked forbidden. The mode and registration are independent. Read EF_FPLMN separately. Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M25, M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. New profiles require opt-in for automatic IPv4 activation at home. This can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
         "responses": {
           "200": {
             "description": "Saved automatic IPv4 preferences for this assignment.",
@@ -17564,8 +17563,7 @@
                       "type": "object",
                       "properties": {
                         "enabled": {
-                          "type": "boolean",
-                          "default": true
+                          "type": "boolean"
                         },
                         "roaming": {
                           "type": "boolean",
@@ -40708,8 +40706,7 @@
                 "const": "defaults"
               },
               "enabled": {
-                "type": "boolean",
-                "default": true
+                "type": "boolean"
               },
               "roaming": {
                 "type": "boolean",
@@ -41003,7 +41000,11 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 11,
-            "description": "CGREG status. 1 indicates home and 5 indicates roaming."
+            "description": "Packet registration. 1 indicates home and 5 indicates roaming."
+          },
+          "packet_domain": {
+            "const": "EPS",
+            "description": "CEREG supplied the packet status. If absent, use CGREG."
           },
           "attached": {
             "type": "boolean"

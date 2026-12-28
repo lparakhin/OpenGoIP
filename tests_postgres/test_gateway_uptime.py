@@ -97,9 +97,11 @@ class GatewayPortUpgradeTests(PostgresCase):
                                         "WHERE l.id='line4'").fetchone(), {'wire_id': '1004', 'profile_id': None})
             profiles = db.execute("SELECT id,capabilities FROM device_profiles WHERE id LIKE 'gst-radio-%'").fetchall()
             self.assertEqual({row['id']: row['capabilities'] for row in profiles}, {
-                'gst-radio-g610': ['radio.control'],
-                'gst-radio-m26': ['radio.control', 'toolkit.session'],
-                'gst-radio-m35': ['radio.control'],
+                'gst-radio-g610': ['radio.control', 'toolkit.probe'],
+                'gst-radio-h330': ['radio.control'],
+                'gst-radio-h330s': ['radio.control'],
+                **{f'gst-radio-{name}': ['radio.control', 'toolkit.session']
+                   for name in ('m25', 'm26', 'm35', 'ec20', 'ec25')},
             })
             self.assertFalse(db.execute('SELECT gst_recovery_at FROM native_sim_routes').fetchall())
 
@@ -499,7 +501,9 @@ class UptimeTests(PostgresCase):
             self.assertIsNone(db.execute(query, (self.device,)).fetchone()['model'])
             db.execute("UPDATE gateway_uptime SET boot_at=now()-interval '1 hour',modems_at=now()-interval '11 minutes'")
             self.assertIsNone(db.execute(query, (self.device,)).fetchone()['model'])
-        for bad in (xml.replace(b'<l4_gsm_module/>', b''), xml.replace(b'<status>', b'<status><l2_gsm_module/>')):
+        for bad in (xml.replace(b'<l4_gsm_module/>', b''), xml.replace(b'<status>', b'<status><l2_gsm_module/>'),
+                    xml.replace(b'<status>', b'<status><sn>OTHER</sn>'),
+                    xml.replace(b'<status>', b'<status><version>OTHER</version>')):
             self.assertEqual(gst_modems.measurement(claim, 200, bad), ('invalid', None))
         self.write(self.config, {'enabled': False})
         uptime.finish(self.settings, claim, *gst_modems.measurement(claim, 200, xml))

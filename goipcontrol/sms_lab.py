@@ -60,13 +60,14 @@ def identity_stamp(db, admission):
     profile_match = sms_profiles.LINE_ADMITTED if admission.native_generation else "p.evidence_kind='synthetic'"
     current = db.execute(
         'SELECT l.wire_id, p.id AS profile_id, d.site_id, b.id AS binding_id, b.generation, b.desired_state, '
+        f'CASE WHEN p.id IN {sms_profiles.DETECTED_IDS} THEN d.firmware END AS detected_firmware, '
         'b.observed_state, b.sim_id, s.source_id, s.slot_id '
         'FROM lines l JOIN devices d ON d.id=l.device_id '
         f'JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
         "LEFT JOIN bindings b ON b.line_id=l.id AND b.desired_state<>'released' "
         'LEFT JOIN sims s ON s.id=b.sim_id LEFT JOIN sim_sources src ON src.id=s.source_id '
         f"WHERE l.id=? AND d.enabled=1 AND d.kind='gateway' AND {profile_match} "
-        f"AND (jsonb_exists_any(p.capabilities,ARRAY['sms.send','ussd.start']) OR p.id IN {sms_profiles.GST_IDS}) "
+        f"AND (jsonb_exists_any(p.capabilities,ARRAY['sms.send','ussd.start']) OR p.id IN {sms_profiles.DETECTED_IDS}) "
         'AND (s.id IS NULL OR s.enabled=1) AND (src.id IS NULL OR src.enabled=1)',
         (admission.line_id,),
     ).fetchone()
@@ -81,6 +82,8 @@ def identity_stamp(db, admission):
             return None
     elif current['wire_id'] != admission.wire_id:
         return None
+    if current['detected_firmware'] is None:
+        del current['detected_firmware']  # Preserve existing session stamps for other profiles.
     # Fingerprint the configured evidence and inventory, without credentials or caller content.
     settings = asdict(admission.profile)
     for field in ('gateway_multipart', 'sms_result_seconds', 'ussd_result_seconds'):
