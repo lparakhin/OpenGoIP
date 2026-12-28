@@ -384,8 +384,7 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertIn('Waiting for a current modem report', expired['reason'])
                 with Connection(self.settings) as db:
                     db.execute("UPDATE gateway_uptime SET modems_at=now() WHERE generation=?", (generation,))
-                if family != 'M26':
-                    self.assertFalse(admin.get('/api/v1/' + path).json()['pdp_defaults']['enabled'])
+                self.assertTrue(admin.get('/api/v1/' + path).json()['pdp_defaults']['enabled'])
                 if size == 4:
                     with Connection(self.settings) as db:
                         db.execute("UPDATE gateway_credentials SET peer_ip=?,peer_port=?,last_seen=now() "
@@ -750,7 +749,7 @@ class GatewayRegistrationTests(PostgresCase):
         self.assertTrue(view['available'], view)
         self.assertEqual(view['modem'], model)
         self.assertTrue(view['pdp_supported'])
-        self.assertFalse(view['pdp_defaults']['enabled'])
+        self.assertTrue(view['pdp_defaults']['enabled'])
         return bench
 
     def test_goip1_after_upgrade_identifies_g610_and_reports_roaming(self):
@@ -1472,6 +1471,109 @@ class GatewayRegistrationTests(PostgresCase):
                 b';id:fixture-line;password:fixture-sms-key;receive:write:' + expected + b'\r\n' + output, peer)
         self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
         worker.receive(b'STOP ' + session + b' OK', peer)
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_registration_reads_without_portal_and_keeps_roaming_on_incomplete_login(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'M26')
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,0,"MegaFon RUS"\r\nOK'), (b'AT+COPS=3,2', b'OK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"25002"\r\nOK'), (b'AT+COPS=3,0', b'OK')])
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGREG?', b'+CGREG: 0,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK'),
+                (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK'), (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')])
+            worker = NativeSms(self.settings, worker.key)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK'),
+                (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')])
+            url = f'/api/v1/lines/{line}'
+            path = f'lines/{line}/radio'
+            view = admin.get(url + '/radio').json()
+            results = {r['request']['target']: r for r in view['operations']}
+            self.assertEqual(set(results), {'pdp', 'fplmn'})
+            self.assertFalse(results['pdp']['observation']['contexts'][0]['active'])
+            snapshot = results['fplmn']
+            self.assertEqual(snapshot['observation'], {'fplmn': ['27077', '310260', None, None]})
+            self.assertNotIn('card', snapshot)
+            self.assertNotIn('_sms_epoch', results['pdp']['observation'])
+            self.assert_system_writes(line)
+            for seq, operator in enumerate(('', 'pro:250-02;', 'pro:-;', 'pro:MegaFon RUS;'), 73):
+                packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                          f'gsm_status:LOGIN;{operator}signal:22;').encode()
+                self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+                worker.receive(packet, peer)
+                worker.check_at = 0
+                self.assertEqual(worker.poll(), [])
+                item = admin.get(url).json()
+                self.assertEqual((item['serving_operator'], item['serving_plmn'], item['roaming_badge']),
+                                 ('MegaFon RUS', '25002', 'current'))
+                self.assertFalse(item['pdp_active'])
+                self.assertEqual(admin.get(url + '/radio').json()['operations'], view['operations'])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_registration_checks SET reads=jsonb_set(reads,'{fplmn,observed_at}',"
+                           "to_jsonb(clock_timestamp()-interval '6 minutes'))")
+            old = admin.get(url + '/radio').json()['operations']
+            self.assertTrue(next(x for x in old if x['id'] == snapshot['id'])['refresh_required'])
+            write(path, dict(target='fplmn', action='clear', snapshot=snapshot['id'], confirm=True), expected=409)
+            write(path, dict(target='pdp', action='apply', cid=1, mode='activate',
+                             snapshot=results['pdp']['id']), expected=202)
+            packet = b'req:77;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;pro:Other;'
+            self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+            worker.receive(packet, peer)
+            self.assertIsNone(admin.get(url).json()['roaming_badge'])
+            self.assertFalse(any(x.get('source') for x in admin.get(url + '/radio').json()['operations']))
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_eps_registration_reads_respect_manual_off_and_expired_file_lease(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'EC25', 'GST1610-1.01-70-19-OGIP007')
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            view = admin.get(url).json()
+            write(path, dict(target='pdp', action='defaults', enabled=False, roaming=False,
+                             binding_id=view['binding_id'], binding_generation=view['binding_generation']), expected=200)
+            self.automatic_exchange(worker, peer, [(b'AT+CREG?', b'+CREG: 0,1\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"25002",7\r\nOK')])
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CEREG?', b'+CEREG: 0,1\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK'),
+                (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')])
+            worker.check_at = 0
+            [(packet, _)] = worker.poll()
+            [command] = worker.receive(b'ATSTART ' + packet.split()[1] + b' OK', peer)
+            self.assertEqual(command.split()[2], b'AT+CRSM=192,28539')
+            self.assertEqual(admin.get(url).json()['gateway_report']['creg_stat'], 1)
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_registration_checks SET lease_until=clock_timestamp()-interval '1 second'")
+            worker = NativeSms(self.settings, worker.key)
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            data = admin.get(url).json()
+            ops = {x['request']['target']: x for x in data['operations']}
+            self.assertEqual(ops['fplmn']['status'], 'unknown')
+            self.assertEqual(ops['pdp']['observation']['packet_domain'], 'EPS')
+            self.assertFalse(data['pdp_defaults']['enabled'])
+            self.assert_system_writes(line)
+
+    def test_detected_goip_home_activates_without_portal(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'G610')
+            worker.check_at = 0
+            [(probe, _)] = worker.poll()
+            self.finish_check(worker, peer, probe, b'+CREG: 0,1\r\nOK')
+            definition = (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK')
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK'), definition,
+                (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGREG?', b'+CGREG: 0,1\r\nOK'), (b'AT+CGACT=1,1', b'OK'), definition,
+                (b'AT+CGACT?', b'+CGACT: 1,1\r\nOK'), (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.1.2.3\r\nOK')])
+            self.assert_system_writes(line, 'pdp.auto_activate')
+            self.assertTrue(admin.get('/api/v1/lines/' + line).json()['pdp_active'])
+            view = admin.get(f'/api/v1/lines/{line}/radio').json()
+            self.assertEqual(view['operations'][0]['observation']['contexts'][0]['addresses'], ['10.1.2.3'])
 
     def test_pdp_g610_cme_148_and_packet_loss_before_manual_activation(self):
         contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
@@ -3924,6 +4026,29 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_upgrade_122_keeps_operator_and_starts_without_file_or_pdp_reads(self):
+        migrate(self.settings, target=122)
+        actor = self.seed_user()
+        with Connection(self.settings) as db:
+            dispatch(db, {'id': actor, 'role': 'admin', 'username': 'admin'}, 'POST', '/api/v1/devices',
+                     {'name': 'Legacy gateway', 'kind': 'gateway', 'capacity': 1}, idem='pre-upgrade')
+            db.execute("INSERT INTO gateway_sim_observations(line_id,generation,sequence,registration,serving_operator) "
+                       "SELECT id,'old',1,'registered','Example' FROM lines")
+            db.execute("INSERT INTO line_registration_checks(line_id,epoch,profile_id,session_id) "
+                       "SELECT id,1,'profile',2 FROM lines")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT last_operator,operator_seen_at=observed_at AS same_time '
+                                        'FROM gateway_sim_observations').fetchone(),
+                             dict(last_operator='Example', same_time=True))
+            self.assertEqual(db.execute('SELECT reads FROM line_registration_checks').fetchone()['reads'], {})
+            from goipcontrol import sms_profiles
+            models = db.execute("SELECT id FROM device_profiles WHERE id=ANY(?) AND jsonb_exists(capabilities,'radio.control')",
+                                (list(sms_profiles.DETECTED_IDS),)).fetchall()
+            self.assertEqual({row['id'] for row in models}, set(sms_profiles.DETECTED_IDS))
+            self.assertTrue(set(sms_profiles.MODELS).issubset(sms_profiles.PDP_DEFAULT_ON))
+
+
     def test_upgrade_116_preserves_operator_cleanup_without_inventing_toolkit_state(self):
         migrate(self.settings, target=116)
         with Connection(self.settings) as db:

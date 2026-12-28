@@ -1,5 +1,24 @@
 # Development progress
 
+## Status after registration
+
+GS-001, GS-002, ATREF-004, ATREF-006, SIM-04, SIM-06, DIST-10, FW-01, SEC-03, UI-02 and LANG-01.
+
+[Schema 123](../goipcontrol/migrations/123_registration_reads.sql) stores the packet status and
+EF_FPLMN results for the current registration. The [SMS Server](../goipcontrol/registration_poll.py)
+starts these checks when the line is idle. Opening a line uses the saved results. The default
+IPv4 policy applies at home to each admitted modem. Saved preferences still apply.
+The [gateway report](../goipcontrol/gateway_sim.py) can omit the operator briefly without loss
+of the current voice roaming result.
+
+`python tools/check_dev.py` passed 484 tests and 60 reference checks. The PostgreSQL suites for
+registration, network reporting and PPTP passed 101, 54 and 28 tests respectively. The firmware and
+native PPTP tests passed 49 checks, including repeat cases. `python tools/build_openapi.py --check`,
+`npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+The [stage report](stage_reports/15_RESULT_EN.md#status-after-registration) lists the evidence.
+The [local OGIP007 label](OGIP007_MPPE_EN.md#check-the-active-session) is fixed. The portal uses
+session data. Physical card access and carrier acceptance still need field tests.
+
 ## Monitoring recovery and serving networks
 
 FW-01, SIM-04, SIM-06, DIST-10, ATREF-004, SEC-03, UI-02 and LANG-01.
@@ -7,7 +26,7 @@ FW-01, SIM-04, SIM-06, DIST-10, ATREF-004, SEC-03, UI-02 and LANG-01.
 The [monitor](../goipcontrol/system_logs.py) can recover from an incomplete console reading.
 The [gateway](../goipcontrol/gateway_uptime.py) and [bank](../goipcontrol/simtest_worker.py)
 readers can verify identity again after an incomplete page. The [serving network view](NETWORK_ROAMING_EN.md#serving-network-on-a-device-card)
-uses the same evidence for inventory, summaries and notifications. The current schema is 122.
+uses the same evidence for inventory, summaries and notifications. That change used schema 122.
 
 `python tools/check_dev.py` passed 483 tests and 60 reference checks. The PostgreSQL groups
 passed 96, 118, 19 and 15 tests. A further 16 checks include repeat cases.

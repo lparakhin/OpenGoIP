@@ -10,6 +10,7 @@ from time import monotonic
 from goipcore import fplmn, g610_toolkit, packet_data, radio_wire
 
 from . import fplmn_store, g610_probe, native_toolkit, pdp_defaults, pdp_status, radio_audit, registration_poll, sms_profiles
+from . import registration_reads
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -102,6 +103,11 @@ def radio_issue(db, line_id, request):
     # A scan can report a lock even if the previous BCCH read reported automatic mode.
     observation = (setting or {}).get('observation') or {}
     if request['target'] == 'pdp':
+        cached = registration_reads.saved(db, line_id, report).get('pdp')
+        if cached:
+            if cached['status'] != 'succeeded' or request['snapshot'] != cached['id']:
+                return 'Refresh packet data for the current SIM and modem session.'
+            return packet_data.change_issue(request, cached['observation'])
         if (not setting or setting['id'] != request['snapshot'] or setting['status'] != 'succeeded'
                 or not current_session(db, setting['id'])):
             return 'Refresh packet data for the current SIM and modem session.'
@@ -159,6 +165,7 @@ class Run:
     outcome: tuple | None = None
     toolkit: native_toolkit.Session | g610_probe.Probe | None = None
     pdp: packet_data.Exchange | None = None
+    read_target: str | None = None
     sim_file: fplmn.Exchange | None = field(default=None, repr=False)
     card_epoch: str | None = field(default=None, repr=False)
     operator_interrupted: bool = False
@@ -184,12 +191,32 @@ class NativeRadio:
         self.runs = {}
 
     def check_registration(self, db, admission, session_key, peer, profile, report, *, automatic, roaming,
-                           recovery_apn=None, resume_attached=False):
+                           recovery_apn=None, resume_attached=False, read_target=None, new_check=False):
         session = admitted_session(db, admission, session_key)
         if not session or len(admission.key) > 64:
             return None
         now = monotonic()
-        if automatic:
+        if read_target:
+            if read_target not in ('pdp', 'fplmn') or sim_issue(report) or not registration_poll.registered(report):
+                return None
+            request = {'target': read_target, 'action': 'read'}
+            dialect = sms_profiles.RADIOS[profile]
+            card_epoch = pdp = sim_file = None
+            if read_target == 'pdp':
+                pdp = packet_data.Exchange(request, m26=dialect.m26_pdp, eps=dialect.eps)
+            else:
+                card_epoch = fplmn_store.card_epoch(db, admission.line_id, report)
+                if not card_epoch:
+                    return None
+                sim_file = fplmn.Exchange(request)
+            run = Run(None, None, admission, session_key, peer, session['epoch'], new_id(db),
+                      request, (pdp or sim_file).commands, now + SESSION_SECONDS, now + 12, now + KEEPALIVE_SECONDS,
+                      pdp=pdp, sim_file=sim_file, card_epoch=card_epoch, read_target=read_target)
+            if new_check:
+                # A manual query can supply CREG before the worker gets the line.
+                registration_poll.reserve(db, run, profile, report)
+            registration_reads.reserve(db, run, SESSION_SECONDS + 10)
+        elif automatic:
             request = {'target': 'pdp', 'action': 'read'}
             pdp = packet_data.Exchange(request, automatic=True, roaming=roaming, recovery_apn=recovery_apn,
                                        resume_attached=resume_attached,
@@ -259,8 +286,10 @@ class NativeRadio:
         elif request.get('target') == 'pdp':
             previous = None
             if request['action'] == 'apply':
-                previous = db.execute('SELECT observation FROM line_radio_results WHERE job_id=?',
-                                      (request['snapshot'],)).fetchone()['observation']
+                line = admission.line_id
+                cached = registration_reads.saved(db, line, binding_reports(db, [line])[line]).get('pdp')
+                previous = (cached or db.execute('SELECT observation FROM line_radio_results WHERE job_id=?',
+                                                 (request['snapshot'],)).fetchone())['observation']
             dialect = sms_profiles.RADIOS[record['profile_id']]
             pdp = packet_data.Exchange(request, previous, m26=dialect.m26_pdp, eps=dialect.eps)
             commands = pdp.commands
@@ -319,7 +348,11 @@ class NativeRadio:
             if note and (run.job_id is None or not run.observation):
                 reason = f'{note} {reason}'
         if run.job_id is None:
-            if run.pdp:
+            if run.read_target:
+                registration_reads.finish(db, run, outcome, reason)
+            elif run.pdp:
+                if outcome == 'succeeded' and stopped:
+                    registration_reads.activated(db, run)
                 pdp_defaults.finish(db, run, reason, stopped=stopped)
             else:
                 # A later optional query can fail without invalidating the
@@ -383,9 +416,10 @@ class NativeRadio:
             return self.finalize(db, run, *run.outcome)
         session_id = new_id(db)
         if run.job_id is None:
+            table = 'line_registration_checks' if run.read_target else 'line_pdp_defaults'
             moved = db.execute(
-                'UPDATE line_pdp_defaults SET session_id=? WHERE line_id=? AND session_id=? '
-                'AND lease_until>clock_timestamp() AND enabled',
+                f'UPDATE {table} SET session_id=? WHERE line_id=? AND session_id=? '
+                'AND lease_until>clock_timestamp()' + ('' if run.read_target else ' AND enabled'),
                 (session_id, run.admission.line_id, run.session_id),
             )
             if not moved.rowcount:
@@ -393,7 +427,7 @@ class NativeRadio:
         pdp = run.pdp.recovery(run.pdp_interruption)
         fresh = Run(run.job_id, run.attempt_id, run.admission, run.session_key, run.peer, run.epoch,
                     session_id, run.request, pdp.commands, run.end, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp,
-                    pending_write=run.pending_write, write_sent=run.write_sent)
+                    pending_write=run.pending_write, write_sent=run.write_sent, read_target=run.read_target)
         self.runs.pop(run.session_id)
         self.runs[session_id] = fresh
         return (fresh.packet(b'ATSTART'),)
@@ -509,7 +543,7 @@ class NativeRadio:
                 run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0'))):
             if issue := radio_issue(db, run.admission.line_id, run.request):
                 return self.close(run, 'unknown' if run.change_accepted else 'failed', issue)
-        if run.job_id is None and run.pdp and pdp_defaults.defer_for_sms(db, run):
+        if run.job_id is None and run.pdp and run.pdp.automatic and pdp_defaults.defer_for_sms(db, run):
             run.deferred_for_sms = True
             return self.close(run, 'failed', 'Automatic PDP check deferred for a queued SMS.')
         if run.phase == 'starting' and run.pdp:
@@ -534,7 +568,7 @@ class NativeRadio:
                    else 30)
         if isinstance(run.toolkit, g610_probe.Probe) or run.command.startswith('AT+QSTK'):
             timeout = 8
-        if (run.job_id is None and not run.pdp) or run.reading_code or run.command.startswith('AT+COPS=3,'):
+        if (run.job_id is None and not run.pdp and not run.sim_file) or run.reading_code or run.command.startswith('AT+COPS=3,'):
             timeout = 6
         if run.command.startswith('AT+CGACT='):
             timeout = 160

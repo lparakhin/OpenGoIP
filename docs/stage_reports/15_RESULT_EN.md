@@ -2,6 +2,47 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Status after registration
+
+GS-001, GS-002, ATREF-004, ATREF-006, SIM-04, SIM-06, DIST-10, FW-01, SEC-03, UI-02 and LANG-01.
+
+The [scheduler](../../goipcontrol/registration_poll.py) checks for an idle gateway and a current
+SIM assignment. A full packet report from automatic activation can supply the PDP result.
+Otherwise the worker requests a separate status report. It reads EF_FPLMN in a separate session.
+[Schema 123](../../goipcontrol/migrations/123_registration_reads.sql) adds storage for both results.
+The [worker](../../goipcontrol/registration_reads.py) records the attempt before transmission.
+A timeout or restart cannot repeat the SIM read for that registration. A result older than five
+minutes requires a new read before a change to the list. The [portal](../../portal/app.js)
+uses saved results on opening. Manual refresh is still available.
+
+The default for IPv4 context 1 is on at home for all admitted profiles. An explicit selection
+of off still applies. Roaming requires separate permission. A missing operator in a gateway
+report can use the [last name](../../goipcontrol/gateway_sim.py) for up to 90 seconds in the same
+registration. A blank field cannot extend the interval. Voice roaming requires a current CREG
+result. A different SIM, a logout or a change to another network invalidates the previous evidence.
+
+Verification used simulated peers, isolated PostgreSQL databases and local Chromium.
+
+* `python tools/check_dev.py` passed 484 tests and 60 reference checks. The
+  [modem tests](../../tests/test_modems.py) cover status and activation at home and in roaming
+  for G610, M25, M26, M35, H330, H330S, EC20 and EC25.
+* `python -m unittest -v test_gateway_registration` passed all 101 cases in three separate groups.
+  The [registration suite](../../tests_postgres/test_gateway_registration.py) covers the upgrade
+  from schema 122, missing operator reports, M26 roaming, G610 at home, EC25 with activation off,
+  an expired read, a worker restart and a lost reply.
+* `python -m unittest -v test_telegram_monitor test_network_observations test_dashboard test_foundation.PostgresTests.test_runtime_openapi_and_english_portal`
+  passed 54 cases. `python tools/build_openapi.py --check`, `npm ci`, `npm run check:portal`,
+  `npm run test:ui` and `npm run test:browser` passed. The [browser checks](../../tools/test_noc_browser.mjs)
+  cover the line card and manual refresh.
+* `python -m unittest -v test_pptp` passed 28 cases. `PYTHONPATH=tools/firmware_lab:tools:. python -m unittest -v test_mppe128 tests.test_native_pptp`
+  passed 49 cases including repeat tests. The eight OGIP007 packages matched the manifest.
+  Their 16 local status pages use fixed labels. The portal showed 40, 128 and different TX and RX
+  lengths with simulated session data. See the [PPTP report](../OGIP007_MPPE_EN.md#check-the-active-session).
+
+Physical modem, SIM file and carrier tests remain open. The M26 field report showed CGREG 5,
+CGATT 1 and a rejected CGACT request with CME 100. This does not identify a cause or confirm an APN.
+There was no VPS update, device connection or firmware change during the tests.
+
 ## Monitoring recovery and serving networks
 
 FW-01, SIM-04, SIM-06, DIST-10, ATREF-004, SEC-03, UI-02 and LANG-01.

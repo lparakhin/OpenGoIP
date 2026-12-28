@@ -150,6 +150,7 @@ class NativeSms:
             ledger, key, peer = endpoint
             packet = self.radio.check_registration(db, ledger.admission, key, peer, entry['profile_id'], report,
                                                    automatic=automatic, roaming=entry['allow_roaming'],
+                                                   read_target=entry.get('read_target'), new_check=entry['creg_due'],
                                                    resume_attached=bool(entry['resume_attached'] and not entry['pdp_due']),
                                                    recovery_apn=None if entry['pdp_due'] else entry['recovery_apn'])
             if packet:

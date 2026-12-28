@@ -866,6 +866,12 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 123 adds [automatic status checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
+Review the packet data policy before the upgrade. For a confirmed SIM assignment without a saved
+preference, the server can activate IPv4 context 1 on the home network on all admitted profiles.
+This also applies to an existing registration. Data charges can apply. The upgrade keeps explicit
+settings. Roaming activation requires separate permission. The server update needs no firmware change.
+
 Schema 105 keeps existing gateway lines and web logins. A gateway with a saved web login can supply its physical line count on the next complete status read. For a gateway without a saved login, follow [Detect physical gateway lines](#detect-physical-gateway-lines).
 
 Schema 97 preserves the next part of each queued Telegram message and adds tracking for [modem writes](GS_AND_MODEM_AT_REFERENCE_EN.md#automatic-ipv4-activation). The [registration gap](NETWORK_ROAMING_EN.md) defaults to 180 seconds. To override it, set `GOIP_REGISTRATION_GAP_SECONDS` in `/etc/opengoip/platform.env` before starting the gateway service. The report freshness limit remains 60 seconds.

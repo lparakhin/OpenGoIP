@@ -17,6 +17,8 @@ if __name__ == '__main__':
     radio = document['components']['schemas']['RadioRequest']['oneOf']
     fields = paths['/api/v1/lines/{id}/radio']['get']['responses']['200']['content']['application/json']['schema']['properties']
     observation = document['components']['schemas']['RadioObservation']['properties']
+    if not {'source', 'refresh_required'} <= fields['operations']['items']['properties'].keys():
+        parser.exit(1, 'Document automatic registration reads and the SIM change limit.\n')
     if (not {'modem', 'profile_supported', 'bcch_supported', 'pdp_supported'} <= fields.keys()
             or observation['packet_domain'].get('const') != 'EPS'):
         parser.exit(1, 'Document per-line radio controls and EPS registration.\n')

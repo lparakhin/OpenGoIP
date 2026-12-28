@@ -462,7 +462,9 @@ radio_path = '/api/v1/lines/{id}/radio'
 operation('get', radio_path, 'Inspect line registration and radio controls',
           description='Requires an HTTPS administrator session. A current GSM report can be available even when '
                       'the hardware profile does not permit radio commands. Radio jobs and settings require a '
-                      'confirmed SIM assignment. This request sends no commands to the modem.')
+                      'confirmed SIM assignment. This request sends no commands to the modem. '
+                      'The worker reads PDP status and EF_FPLMN after registration. The operations list includes '
+                      'these snapshots until the session changes or a later operation replaces them.')
 operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 preferences', 'RadioRequest',
           description='Requires an HTTPS administrator session and a matching GoIP-1 profile or a recent authenticated '
                       'GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. '
@@ -473,8 +475,8 @@ operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 prefere
                       'Operator selection works with or without registration. BCCH uses GTBCCH on G610 '
                       'and QuecCell on M25, M26 and M35. '
                       'PDP changes require a current snapshot. Configure only inactive or unused contexts. '
-                      'The defaults action stores the policy for the current SIM assignment. New profiles require opt-in for '
-                      'automatic IPv4 activation at home. This can request GPRS attachment once per registration '
+                      'The defaults action stores the policy for the current SIM assignment. On all admitted profiles, '
+                      'automatic IPv4 activation at home is on by default. It can request GPRS attachment once per registration '
                       'when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 '
                       'also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS '
                       'reports at least one minute apart permit one recovery check of the unchanged IPv4 context. '
@@ -508,7 +510,9 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'bcch_supported': {'type': 'boolean', 'description': 'The current line profile permits BCCH commands.'},
     'bcch_manual_available': {'type': 'boolean', 'description': 'The line can scan or select BCCH channels.'},
     'operations': {'type': 'array', 'items': request({
-        'id': string(), 'status': string(), 'reason': string(),
+        'id': string(), 'status': string(), 'reason': {'type': ['string', 'null']},
+        'source': string('The worker started this read after registration.', enum=['registration']),
+        'refresh_required': {'type': 'boolean', 'description': 'Read EF_FPLMN again before a change.'},
         'request': {'$ref': '#/components/schemas/RadioRequest'}, 'created_at': string(format='date-time'),
         'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
         'observation': {'anyOf': [radio_observation, {'type': 'null'}]},

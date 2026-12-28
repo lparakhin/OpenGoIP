@@ -203,7 +203,7 @@ A late registration outside the verification window requires a separate file che
 To inspect or change the list independently, use an HTTPS administrator session.
 
 1. In **GoIP lines**, open the assigned line. In **Radio selection**, expand **Forbidden networks on SIM (FPLMN)**.
-2. Select **Read FPLMN**. Check the assignment and the MCC and MNC. A confirmed SIM can be read before GSM registration.
+2. Check the assignment, time, MCC and MNC. The worker reads the file after registration. Select **Read FPLMN** for a fresh result or to check a confirmed SIM before GSM registration.
 3. Select **Remove** on one PLMN, or **Clear all** for the complete file. Confirm the change. This writes to the assigned SIM.
 4. Check for **Verified on the SIM**. A reading expires after five minutes. A different card session, an operator change or a new operation can invalidate it earlier. If an update stops, read the SIM again. Earlier parts of a long update can already be on the card.
 5. The modem can cache the old list. If the card is correct but the modem still uses an old list, schedule a line restart and SIM reinitialization when the line is idle. No reset occurs automatically. Select **Automatic** to return to automatic service selection.
@@ -258,7 +258,21 @@ In **GoIP lines**, **Cellular registration** shows voice registration, GPRS atta
 
 Open **GoIP lines**, select the line, and expand **Packet data / GPRS**. The same administrator, gateway profile and SIM checks apply. The gateway must confirm the assigned SIM. You can read packet settings before voice registration.
 
-The portal requests one report when you expand the section unless the gateway reports **Not registered**. **Refresh** requests another report. The time next to **Modem** identifies the last report. Checks of job progress on the server do not start periodic PDP queries. **PDP unavailable** means the gateway reported GPRS detachment.
+The SMS Server reads the packet status after registration even if automatic activation is off. Opening a line or expanding this section displays the saved result. **Refresh** requests a new modem report. The time next to **Modem** identifies the last report. Checks of job progress on the server do not start periodic PDP queries. **PDP unavailable** means the gateway reported GPRS detachment.
+
+#### Background status checks
+
+The server waits for a current voice registration, a confirmed assignment and an idle AT interface.
+It checks packet data and EF_FPLMN in separate sessions. A full automatic IPv4 readback can supply
+the packet result. Otherwise the worker requests packet status without a change. It waits at least
+12 seconds from the start of the registration check for the additional reads. A physical bank card
+also needs a gateway report at least 30 seconds after registration or the latest card exchange.
+Queued work has priority. The worker waits for the current card path and a free SIM Toolkit session
+before it reads EF_FPLMN. Opening a section does not request another exchange.
+
+The worker records each attempt before transmission. An expired SIM read requires a manual check.
+An automatic FPLMN result older than five minutes remains visible for the same session. Read the file
+again before you change the list. An automatic check never clears an entry.
 
 #### Automatic IPv4 activation
 
@@ -276,7 +290,7 @@ If the registered Remote SIM endpoint reports A30, the worker stops the current 
 
 If the modem reports `CGATT 0` with `CGREG 2` or `4` before any change, the worker waits for a new positive attachment report after the gateway acknowledges the end of the session. It can then check packet service once more during the same registration. This check cannot request attachment. Activation still requires a positive modem reply and the current roaming permissions. The separate recovery rule for a confirmed CME 148 still applies.
 
-**Auto-activate IPv4 on context 1** defaults to off on newly supported profiles. The earlier fixed GoIP-1 profiles and GST M26 retain their default of on. The upgrade keeps saved preferences. **Allow automatic activation while roaming** is off by default. Enabling it can incur roaming charges. A new SIM assignment starts with the default preferences. Turning off automatic activation leaves an active connection in place. Switching off context 1 also disables automatic activation. To restore it, select the checkbox again.
+**Auto-activate IPv4 on context 1** is on by default for all admitted modem profiles in the home network. The upgrade keeps saved preferences, including an explicit selection of off. **Allow automatic activation while roaming** is off by default. Enabling it can incur roaming charges. A new SIM assignment starts with the default preferences. Turning off automatic activation leaves an active connection in place. Switching off context 1 also disables automatic activation. To restore it, select the checkbox again.
 
 The SMS Server waits for an idle eligible line, a confirmed SIM assignment and a current voice registration result. It starts an initial automatic check for each eligible registration. A [confirmed SoftSIM reconnect](REMOTE_SIM_REGISTRATION_EN.md#softsim-reconnect-without-a-reset) can make a pending check eligible. The browser can stay closed. If the gateway reports **Detached**, the server checks `AT+CGATT?` and packet registration before it reads the PDP contexts.
 

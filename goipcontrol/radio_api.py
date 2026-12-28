@@ -8,7 +8,7 @@ from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
 
-from . import fplmn_store, gst_modems, pdp_defaults, registration_poll, sms_profiles
+from . import fplmn_store, gst_modems, pdp_defaults, registration_poll, registration_reads, sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
@@ -168,6 +168,11 @@ def read(db, settings, user, line_id):
                     and current_session(db, latest['id'])):
                 item['source'] = 'operation'
     observed.extend(cached.values())
+    for target, result in registration_reads.saved(db, line_id, report).items():
+        if any(item['status'] in PENDING and item['request']['target'] == target for item in history):
+            continue
+        history = [item for item in history if item['request']['target'] != target]
+        history.append(result)
     info['fplmn_supported'] = sms_profiles.radio_profile_issue(profile_id, 'fplmn') is None
     info['bridge_busy'] = registration_poll.bridge_busy(db, line_id)
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,

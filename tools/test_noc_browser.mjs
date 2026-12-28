@@ -1131,7 +1131,7 @@ try {
   const beforeM26=radioRequests.length;
   Object.assign(radioState,{binding_id:'m26-assignment',fplmn_supported:true,modem:'M26',pdp_supported:true,bcch_supported:true,observed:[],operations:[],
     gateway_report:{observed_at:'2026-01-17T10:01:00Z',registration:'not_registered'}});
-  await readSettings.waitFor();
+  await lineDetails.getByText('Modem M26',{exact:true}).waitFor();
   const packetToggle=lineDetails.locator('[data-pdp] summary');
   await packetToggle.click();
   await packetToggle.click();
@@ -1199,8 +1199,11 @@ try {
   await lineDetails.locator('[data-radio-paused]').waitFor({state:'hidden'});
   assert.ok(await readSettings.isEnabled());
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
-  claimOnRead=true;
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
+  await pdp.getByText('Refresh to read the current settings.').waitFor();
+  assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
+  claimOnRead=true;
+  await pdp.locator('[data-pdp-refresh]').click();
   await pdp.getByText('Checking automatic IPv4 activation…').waitFor();
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
   Object.assign(radioState.pdp_defaults,{busy:false,started_at:'2026-01-17T10:00:00Z',

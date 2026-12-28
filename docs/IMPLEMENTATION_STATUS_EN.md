@@ -1,10 +1,16 @@
 # Development stage status
 
+Schema 123 adds [PDP and EF_FPLMN reads after registration](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
+The home IPv4 default applies to each admitted modem. Explicit preferences take priority.
+A short gap in the [operator label](NETWORK_ROAMING_EN.md#check-roaming-in-goip-lines)
+preserves the voice registration. See [stage 15](stage_reports/15_RESULT_EN.md#status-after-registration)
+for verification and outstanding hardware checks.
+
 The [resource monitor](NATIVE_DEPLOYMENT_EN.md) can recover from incomplete status pages and
 interrupted readings on supported gateways and SIM banks. The [serving network view](NETWORK_ROAMING_EN.md#serving-network-on-a-device-card)
 uses the same operator and PLMN evidence across the portal and notifications.
 See [stage 15](stage_reports/15_RESULT_EN.md#monitoring-recovery-and-serving-networks) for the limits of the tests.
-This change keeps schema 122 and the existing firmware.
+The monitoring change used schema 122 and the existing firmware.
 
 Schema 122 adds [per-line modem profiles](GS_AND_MODEM_AT_REFERENCE_EN.md#per-line-modem-profiles)
 for GHSFVT, GST1610 and GS gateways. A new gateway firmware version can clear the fixed profile.

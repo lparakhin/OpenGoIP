@@ -1,5 +1,6 @@
 """Restrict a SIM file change to a recent read on the same line and card session."""
 
+from . import registration_reads
 from .network_store import fingerprint
 
 
@@ -26,6 +27,11 @@ def card_epoch(db, line_id, report):
 
 
 def snapshot(db, line_id, report, profile):
+    cached = registration_reads.saved(db, line_id, report).get('fplmn')
+    if cached:
+        if cached['status'] == 'succeeded' and not cached.get('refresh_required'):
+            return cached['id'], cached['observation']['fplmn']
+        return None, None
     row = db.execute(
         'SELECT j.id, j.status, r.observation, r.observed_at>clock_timestamp()-interval \'5 minutes\' AS fresh '
         'FROM jobs j JOIN job_plans p ON p.job_id=j.id LEFT JOIN line_radio_results r ON r.job_id=j.id '

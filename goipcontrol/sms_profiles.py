@@ -41,8 +41,8 @@ MODELS = {**DETECTED, **dict.fromkeys(G610_IDS, 'G610'), **dict.fromkeys(M26_IDS
 RADIOS = {profile: modems.DIALECTS[model] for profile, model in MODELS.items()}
 TOOLKIT_G610_IDS = tuple(p for p, d in RADIOS.items() if d.toolkit == 'probe')
 TOOLKIT_SESSION_IDS = tuple(p for p, d in RADIOS.items() if d.toolkit == 'session')
-# Only previously enabled profiles default to automatic packet activation.
-PDP_DEFAULT_ON = (*GHSFVT_IDS, 'gst-radio-m26')
+# A saved choice for the assignment overrides the home-only default.
+PDP_DEFAULT_ON = tuple(RADIOS)
 # Some old GoIP-1 builds select a default profile from the firmware at
 # enrollment. Keep that profile for matching hardware and legacy installations
 # without a Web login. A contradictory report must never select its commands.

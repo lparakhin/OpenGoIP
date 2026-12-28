@@ -17,6 +17,20 @@ There is no new cipher implementation. The other two clients already use MPPE-12
 OGIP006. Keep those versions if you only need MPPE-128. A server that only permits MPPE-40 cannot
 connect an OGIP007 client. PPTP with MS-CHAPv2 remains a legacy protocol.
 
+## Check the active session
+
+Use **PPTP account** in OpenGoIP. Check **Online**, the connection time and **Session encryption**.
+The [server](../goipcontrol/pptp_ppp.py) records the negotiated length for each direction.
+The [portal](../portal/app.js) shows one length if both directions agree. Otherwise it shows TX and RX
+separately. **Last session encryption** applies to a closed session.
+
+The English and Chinese local pages in all eight OGIP007 files have a fixed `MPPE 128-bit` label.
+The [page builder](../tools/firmware_lab/monitor.py) and [release builder](../tools/firmware_lab/mppe128.py)
+set the text when they build the package. A gateway shows it next to the tunnel address.
+On SMBT-32, **Device Info → VPN Status** reads `VPN_STATUS` and `pptp0_ip` independently.
+A nonempty address can therefore appear with `Disconnect`. This display alone cannot confirm
+the state or the negotiated length of a live tunnel.
+
 ## Select the package
 
 Match the existing firmware family, branch, board and DSP. The number of lines alone cannot identify

@@ -1,6 +1,8 @@
 """SIM identity and GSM registration from authenticated GoIP keepalives."""
 import re
 
+from goipcore.network import reported_plmn
+
 from .simbank_observations import matches_card
 from .native_sim_relay import INTERRUPTED_EXCHANGE, observe_gateway
 from .native_simbank import slot_connection_status, slot_report_source
@@ -52,11 +54,11 @@ def confirmed_operator_alias(db, generation, operator):
     # A gateway LOGIN can switch between the two COPS output formats. Only
     # the current modem session can establish that they identify one network.
     previous = db.execute(
-        'SELECT g.line_id,g.serving_operator,m.module_logout_at FROM gateway_sim_observations g '
+        'SELECT g.line_id,g.last_operator AS serving_operator,m.module_logout_at FROM gateway_sim_observations g '
         'JOIN lines l ON l.id=g.line_id LEFT JOIN remote_sim_credentials m ON m.device_id=l.device_id '
         'AND m.ordinal=l.ordinal AND m.role=2 '
-        "WHERE g.generation=? AND g.registration='registered' AND g.serving_operator<>? "
-        "AND (g.serving_operator ~ '^[0-9]{5,6}$')<>? AND g.observed_at>clock_timestamp()-interval '60 seconds'",
+        "WHERE g.generation=? AND g.registration='registered' AND g.last_operator IS DISTINCT FROM ? "
+        "AND (g.last_operator ~ '^[0-9]{5,6}$') IS DISTINCT FROM ? AND g.observed_at>clock_timestamp()-interval '60 seconds'",
         (generation, operator, bool(re.fullmatch('[0-9]{5,6}', operator))),
     ).fetchone()
     if not previous:
@@ -67,16 +69,19 @@ def confirmed_operator_alias(db, generation, operator):
     if (report['line_gsm_state'] != 'registered' or not creg or not creg['fresh']
             or (previous['module_logout_at'] and previous['module_logout_at'] >= creg['observed_at'])):
         return None
-    if {operator, previous['serving_operator']} == {creg['operator_name'], creg['operator_plmn']}:
-        return previous['serving_operator']
+    known = {value.casefold() for value in (creg['operator_name'], creg['operator_plmn']) if value}
+    old = previous['serving_operator']
+    if operator.casefold() in known and (not old or old.casefold() in known):
+        return old or ''
     return None
 
 
 def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION_GAP_SECONDS):
     fields = event.metadata
     iccid, imsi, number = (fields.get(key) for key in ('iccid', 'imsi', 'num'))
-    operator = fields.get('pro', '').strip()
-    if not operator.isprintable() or operator in ('', '-', '0', 'null', '(null)'):
+    operator = ' '.join(fields.get('pro', '').split())
+    operator = reported_plmn(operator) or operator
+    if not operator.isprintable() or operator.lower() in ('', '-', '0', 'null', '(null)'):
         operator = None
     # GoIP firmware sets LINE*_GSM_STATUS to LOGIN after GSM registration.
     state = {'LOGIN': 'registered', 'LOGOUT': 'not_registered'}.get(fields.get('gsm_status'), 'unknown')
@@ -94,16 +99,23 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
     # Only a recent report can authorize an operation, even during a short gap.
     saved = db.execute(
         'INSERT INTO gateway_sim_observations (line_id,generation,peer_ip,peer_port,sequence,'
-        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,call_reports_disabled,registration_since,location_since) '
-        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,?,?,statement_timestamp(),statement_timestamp() FROM lines l WHERE l.device_id=? AND l.ordinal=? '
+        'iccid,imsi,msisdn,serving_operator,registration,rssi,cell_info,packet_attached,call_reports_disabled,'
+        'registration_since,location_since,last_operator,operator_seen_at) '
+        'SELECT l.id,?,?,?,?,?,?,?,?,?,?,?,?,?,statement_timestamp(),statement_timestamp(),?,'
+        'CASE WHEN ? THEN statement_timestamp() END FROM lines l WHERE l.device_id=? AND l.ordinal=? '
         'ON CONFLICT (line_id) DO UPDATE SET generation=EXCLUDED.generation,peer_ip=EXCLUDED.peer_ip,'
         'peer_port=EXCLUDED.peer_port,sequence=EXCLUDED.sequence,iccid=EXCLUDED.iccid,imsi=EXCLUDED.imsi,'
         'msisdn=EXCLUDED.msisdn,serving_operator=EXCLUDED.serving_operator,registration=EXCLUDED.registration,'
         'rssi=EXCLUDED.rssi,cell_info=EXCLUDED.cell_info,packet_attached=EXCLUDED.packet_attached,'
         'call_reports_disabled=EXCLUDED.call_reports_disabled,'
+        f'last_operator=CASE WHEN {NEW_ATTACHMENT} THEN EXCLUDED.last_operator '
+        'ELSE COALESCE(EXCLUDED.last_operator,gateway_sim_observations.last_operator) END,'
+        f'operator_seen_at=CASE WHEN {NEW_ATTACHMENT} THEN EXCLUDED.operator_seen_at '
+        'ELSE COALESCE(EXCLUDED.operator_seen_at,gateway_sim_observations.operator_seen_at) END,'
         f'registration_since=CASE WHEN {NEW_ATTACHMENT} OR '
-        '(gateway_sim_observations.serving_operator IS DISTINCT FROM EXCLUDED.serving_operator '
-        'AND NOT COALESCE(gateway_sim_observations.serving_operator=?,FALSE)) '
+        '(EXCLUDED.last_operator IS NOT NULL AND '
+        'lower(gateway_sim_observations.last_operator) IS DISTINCT FROM lower(EXCLUDED.last_operator) '
+        "AND COALESCE(gateway_sim_observations.last_operator,'') IS DISTINCT FROM ?::text) "
         'THEN EXCLUDED.registration_since ELSE gateway_sim_observations.registration_since END,'
         f'location_since=CASE WHEN {NEW_ATTACHMENT} THEN EXCLUDED.registration_since '
         'ELSE COALESCE(gateway_sim_observations.location_since,gateway_sim_observations.registration_since) END,'
@@ -115,7 +127,8 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
         'OR mod(EXCLUDED.sequence-gateway_sim_observations.sequence+4294967296,4294967296) BETWEEN 1 AND 2147483647 '
         'RETURNING line_id,observed_at,registration_since',
         (credential['generation'], *peer, event.sequence, iccid, imsi, number, operator, state, rssi, cell_info, packet_attached, disabled,
-         credential['device_id'], credential['line'], registration_gap_seconds, alias, registration_gap_seconds),
+         operator, bool(operator), credential['device_id'], credential['line'], registration_gap_seconds,
+         registration_gap_seconds, registration_gap_seconds, alias, registration_gap_seconds),
     ).fetchone()
     if not saved:
         return
@@ -162,7 +175,11 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         "radio.observed_at>clock_timestamp()-interval '60 seconds' AS creg_fresh,"
         'route.closed_at AS relay_closed,route.reset_at,route.atr_at,route.card_at,route.binding_id AS relay_binding,'
         f"COALESCE(attempt.phase='succeeded' OR ({INTERRUPTED_EXCHANGE}),FALSE) AS relay_can_resume,"
-        'g.serving_operator,g.rssi,g.cell_info,g.packet_attached,g.msisdn,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
+        "COALESCE(g.serving_operator,CASE WHEN g.operator_seen_at>clock_timestamp()-interval '90 seconds' "
+        'AND (module_sim.module_logout_at IS NULL OR g.operator_seen_at>module_sim.module_logout_at) '
+        'AND (route.card_at IS NULL OR g.operator_seen_at>=route.card_at) '
+        'AND (b.id IS NULL OR g.operator_seen_at>=b.created_at::timestamptz) THEN g.last_operator END) AS serving_operator,'
+        'g.rssi,g.cell_info,g.packet_attached,g.msisdn,g.iccid AS gateway_iccid,g.imsi AS gateway_imsi,'
         '(c.generation IS NOT NULL) AS has_report,s.label AS sim_alias,'
         's.enabled AS sim_enabled,src.enabled AS source_enabled,src.kind AS source_kind,s.slot_id,physical.ordinal AS slot_ordinal,s.iccid,s.imsi,'
         '(s.group_id IS NOT DISTINCT FROM d.group_id) AS same_group,'

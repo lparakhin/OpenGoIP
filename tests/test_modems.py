@@ -35,6 +35,31 @@ class ModemDialectTests(unittest.TestCase):
                 self.assertEqual(dialect.lock_query, lock)
                 self.assertEqual(radio_wire.commands(dict(target='bcch', action='read'), queccell=quectel), (lock,))
 
+    def test_each_modem_reads_packet_status_and_only_activates_at_home_by_default(self):
+        for model, dialect in modems.DIALECTS.items():
+            for automatic, stat in ((False, 1), (False, 5), (True, 1), (True, 5)):
+                with self.subTest(model=model, automatic=automatic, stat=stat):
+                    session = packet_data.Exchange(dict(target='pdp', action='read'), automatic=automatic,
+                                                   m26=dialect.m26_pdp, eps=dialect.eps)
+                    reg = 'CEREG' if model in ('EC20', 'EC25') else 'CGREG'
+                    replies = {
+                        f'AT+{reg}?': [f'+{reg}: 0,{stat}'], 'AT+CGATT?': ['+CGATT: 1'],
+                        'AT+CGDCONT=?': ['+CGDCONT: (1-3),"IP"'],
+                        'AT+CGDCONT?': ['+CGDCONT: 1,"IP","example.net"'], 'AT+CGACT?': ['+CGACT: 1,0'],
+                    }
+                    seen = []
+                    while session.commands and not session.write:
+                        command = session.commands.popleft()
+                        self.assertLess(len(seen), 8)
+                        seen.append(command)
+                        outcome = session.reply(command, replies[command])
+                    self.assertIn(f'AT+{reg}?', seen)
+                    self.assertEqual(session.write, 'AT+CGACT=1,1' if automatic and stat == 1 else None)
+                    if not automatic:
+                        self.assertEqual(outcome[0], 'succeeded')
+                        self.assertTrue(session.report['contexts_complete'])
+                        self.assertEqual(session.report['packet_registration'], stat)
+
     def test_eps_packet_status_does_not_replace_voice_or_override_denial(self):
         request = dict(target='pdp', action='read')
         for model in ('EC20', 'EC25'):

@@ -2,13 +2,14 @@
 
 import json
 
-from . import gst_modems, pdp_defaults, sms_profiles
+from . import fplmn_store, gst_modems, pdp_defaults, sms_profiles
 from .gateway_sim import binding_reports
 from .sms_lab import admitted_session
 
 
 SCAN_SECONDS = 4  # Local queue scan only. A timer never makes a modem check due.
 BATCH_SIZE = 8
+READ_DELAY = 12  # Let the initial modem check and urgent work finish first.
 
 
 def due(db, admissions):
@@ -36,7 +37,9 @@ def due(db, admissions):
         'OR r.started_at<=m.module_logout_at '
         'OR (r.binding_id,r.binding_generation) IS DISTINCT FROM (b.id,b.generation)) AS creg_due,'
         'r.settings_requested,r.profile_id AS previous_profile,'
-        # Only the PDP workflow needs the additional bank heartbeat.
+        "r.reads, (b.id IS NOT NULL AND greatest(r.started_at,g.registration_since,n.card_at,m.module_logout_at,"
+        "b.created_at::timestamptz)<=clock_timestamp()-? * interval '1 second') AS read_ready,"
+        # Wait for the bank heartbeat before the packet and SIM checks.
         "(n.bank_session IS NULL OR g.observed_at>=greatest(g.registration_since,n.card_at,m.module_logout_at)"
         "+interval '30 seconds') AS packet_ready,"
         f'(b.id IS NOT NULL AND COALESCE(v.enabled,a.profile_id IN {sms_profiles.PDP_DEFAULT_ON}) AND '
@@ -57,8 +60,9 @@ def due(db, admissions):
         'AND (m.module_logout_at IS NULL OR g.observed_at>m.module_logout_at) '
         'AND s.network_valid_until>clock_timestamp() '
         ') candidates WHERE creg_due OR (packet_ready '
-        'AND (pdp_due OR resume_attached OR recovery_apn IS NOT NULL)) '
-        'ORDER BY checked_at NULLS FIRST,line_id'
+        'AND (pdp_due OR resume_attached OR recovery_apn IS NOT NULL OR (read_ready AND '
+        "(NOT jsonb_exists(reads,'pdp') OR NOT jsonb_exists(reads,'fplmn'))))) "
+        'ORDER BY checked_at NULLS FIRST,line_id', (READ_DELAY,),
     ).fetchall()
     if not entries:
         return
@@ -78,6 +82,17 @@ def due(db, admissions):
               and (entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None)
               and pdp_defaults.admitted(report, entry['allow_roaming'])):
             yield entry, report, True
+        elif (entry['packet_ready'] and entry['read_ready'] and creg['fresh'] and registered(report)
+              and report['observed_state'] == 'bound' and report['gateway_report_fresh']):
+            # Roaming and an explicit activation opt-out still allow status reads.
+            reads = {} if entry['creg_due'] else entry['reads']
+            if 'pdp' not in reads:
+                entry['read_target'] = 'pdp'
+            elif 'fplmn' not in reads and fplmn_store.card_epoch(db, entry['line_id'], report):
+                entry['read_target'] = 'fplmn'
+            else:
+                continue
+            yield entry, report, False
 
 
 def registered(report):
@@ -94,7 +109,7 @@ def reserve(db, run, profile, report):
         'ON CONFLICT(line_id) DO UPDATE SET epoch=EXCLUDED.epoch,profile_id=EXCLUDED.profile_id,'
         'binding_id=EXCLUDED.binding_id,binding_generation=EXCLUDED.binding_generation,'
         'session_id=EXCLUDED.session_id,started_at=EXCLUDED.started_at,lease_until=EXCLUDED.lease_until,'
-        'observed_at=NULL,observation=NULL,settings_requested=true',
+        "observed_at=NULL,observation=NULL,settings_requested=true,reads='{}'",
         (run.admission.line_id, run.epoch, profile, report['binding_id'], report['generation'], run.session_id),
     )
 
@@ -103,7 +118,7 @@ def current(db, run):
     session = admitted_session(db, run.admission, run.session_key)
     if not session or session['epoch'] != run.epoch:
         return False
-    table = 'line_pdp_defaults' if run.pdp else 'line_registration_checks'
+    table = 'line_pdp_defaults' if run.pdp and not run.read_target else 'line_registration_checks'
     valid = db.execute(
         'SELECT r.binding_id,r.binding_generation,m.module_logout_at>=r.started_at AS logged_out '
         f'FROM {table} r JOIN lines l ON l.id=r.line_id '
@@ -132,6 +147,9 @@ def current(db, run):
     # Never carry a registration check or a PDP write across that change.
     if (valid['binding_id'], valid['binding_generation']) != (report['binding_id'], report['generation']):
         return False
+    if run.read_target:
+        return (registered(report) and report['observed_state'] == 'bound' and report['gateway_report_fresh']
+                and (not run.sim_file or run.card_epoch == fplmn_store.card_epoch(db, line, report)))
     if run.pdp:
         return pdp_defaults.admitted(report, run.pdp.roaming)
     return registered(report)
@@ -175,7 +193,7 @@ def settings(db, line_id, report):
         'LEFT JOIN remote_sim_credentials m ON m.device_id=l.device_id AND m.ordinal=l.ordinal AND m.role=2 '
         'LEFT JOIN native_sim_routes n ON n.binding_id=r.binding_id AND n.generation=r.binding_generation '
         f'WHERE r.line_id=? AND r.profile_id={sms_profiles.LINE_PROFILE} AND r.binding_id=? AND r.binding_generation=? '
-        'AND r.settings_requested AND r.started_at>=?::timestamptz AND r.lease_until IS NULL '
+        'AND r.settings_requested AND r.started_at>=?::timestamptz '
         'AND (m.module_logout_at IS NULL OR r.started_at>m.module_logout_at) '
         'AND (n.card_at IS NULL OR r.started_at>=n.card_at) AND s.network_valid_until>clock_timestamp()',
         (line_id, report['binding_id'], report['generation'], report['line_registration_since']),

@@ -4598,10 +4598,8 @@ document.addEventListener('toggle',event=>{
     card.querySelector('[data-pdp-results]').replaceChildren();
     return;
   }
-  if(state.data?.gateway_report?.registration==='not_registered')return;
-  state.pdp.onOpen=true;
-  state.reads.add('pdp');
-  if(!state.sending)void loadLineRadio(section);
+  // Opening the panel only renders the registration snapshot.
+  if(state.data)showRadioState(section,state);
 },true);
 
 function pdpControl(event){
@@ -4712,26 +4710,27 @@ function showFplmn(section,state,busy){
   const last=data?.operations.find(item=>item.request.target==='fplmn');
   const pending=busy?.target==='fplmn';
   const blocked=Boolean(busy||loadError||state.reads.size||area.hidden);
+  const readOnly=blocked||Boolean(last?.refresh_required);
   const slots=last?.status==='succeeded'&&!pending&&!fplmn.error?last.observation?.fplmn:null;
   const codes=[...new Set((slots||[]).filter(Boolean))];
   const status=pending?(busy.action==='read'?'Reading FPLMN…':'Updating and verifying FPLMN…'):
     fplmn.error||(slots?[codes.length?codes.length+(codes.length===1?' forbidden network':' forbidden networks'):'FPLMN is empty',date(last.observed_at),
-      last.request.action==='clear'?'Verified on the SIM':''].filter(Boolean).join(' · '):
+      last.refresh_required?'Read FPLMN again before a change.':last.request.action==='clear'?'Verified on the SIM':''].filter(Boolean).join(' · '):
       last?.reason||'Read the SIM before you change the list. A reading is valid for 5 minutes.');
   setRadioText(area.querySelector('[data-fplmn-status]'),status);
   area.querySelector('[data-fplmn-read]').disabled=blocked;
   const clear=area.querySelector('[data-fplmn-clear]');
   clear.hidden=!codes.length;
-  clear.disabled=blocked;
+  clear.disabled=readOnly;
   const list=area.querySelector('[data-fplmn-list]');
   list.hidden=!codes.length;
-  const key=JSON.stringify([last?.id,codes,blocked]);
+  const key=JSON.stringify([last?.id,codes,readOnly]);
   if(key!==list.dataset.key){
     list.dataset.key=key;
-    list.innerHTML=codes.map(code=>`<li><button type="button" data-fplmn-remove="${esc(code)}"${blocked?' disabled':''}>
+    list.innerHTML=codes.map(code=>`<li><button type="button" data-fplmn-remove="${esc(code)}"${readOnly?' disabled':''}>
       <span>${networkCode(code)}</span><span>Remove</span></button></li>`).join('');
   }
-  area.dataset.snapshot=slots?last.id:'';
+  area.dataset.snapshot=slots&&!readOnly?last.id:'';
 }
 
 document.addEventListener('click',event=>{
@@ -4901,13 +4900,9 @@ async function loadLineRadio(section){
       state.explicitRead=false;
       state.reads.clear();
       state.fplmn={};
-      state.pdp={onOpen:section.querySelector('[data-pdp]').open};
-      if(data.available&&!paused&&data.pdp_supported!==false&&state.pdp.onOpen)state.reads.add('pdp');
+      state.pdp={};
     }else if(paused&&!state.explicitRead){
       state.reads.clear();
-    }else if(!paused&&section.querySelector('[data-pdp]').open&&data.pdp_defaults?.started_at&&
-        data.pdp_defaults.started_at!==state.data.pdp_defaults?.started_at){
-      state.reads.add('pdp');
     }
     const refresh=state.data&&(data.binding_id!==state.data.binding_id||data.binding_generation!==state.data.binding_generation||
       data.operations?.find(x=>x.request.target==='pdp')?.observed_at!==state.data.operations?.find(x=>x.request.target==='pdp')?.observed_at||
@@ -4919,7 +4914,6 @@ async function loadLineRadio(section){
       data.gateway_report?.observed_at!==state.data.gateway_report?.observed_at||data.available!==state.data.available);
     state.data=data;
     state.loadError='';
-    if(pendingRadio(data)?.request.target==='pdp')state.pdp.onOpen=false;
     if(refresh)void refreshLineStatus();
     const target=nextRadioRead(state);
     if(!state.reads.size)state.explicitRead=false;
@@ -4943,7 +4937,6 @@ async function submitLineRadio(card,request){
   const panel=state[target];
   if(state.sending||pendingRadio(state.data)||!state.data?.available||state.loadError)return;
   if(target==='bcch'&&state.data.bcch_supported===false)return;
-  if(target==='pdp')panel.onOpen=false;
   if(request.action==='read')state.reads.delete(target);
   else if(target!=='pdp'&&target!=='fplmn'&&(card.disabled||card.querySelector('[data-radio-auto]').disabled))return;
   else delete panel.unconfirmed;
