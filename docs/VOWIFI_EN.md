@@ -201,7 +201,11 @@ Leave the SIM assigned and the line registered during an upgrade or a VPS restar
 4. If the network fails before authentication or a recovered session drops again, the next delays are 1 minute and 5 minutes. PostgreSQL keeps the attempt count and the scheduled time across restarts. After 15 minutes of stable registration, the worker resets the count.
 5. Check for **Registered**. To stop recovery, select **Cancel start** while the line waits or **Disconnect** while it runs. The line stays assigned. If all three attempts fail, check **IMS Log**, correct the problem and select **Restart**.
 
-When an SMBT32 slot reconnects, allow 30 seconds for the bank to report the card identifiers. If both are missing when recovery is due, the listener can reset the card once and read the missing identifiers. Look for `No card identifiers after reconnect` in **IMS Log**. The worker waits for the read to finish and checks the original assignment before it starts registration. If the read stops, check **SIM Bank slots → Card identification** before you restart the line.
+When an SMBT32 disconnects, a discovered SIM can temporarily lose its slot in the inventory. A previously registered line waits for the same assignment. The worker checks the slot, credential generation and saved card identifiers again. If the slot vanishes during reservation before RESET, the worker waits 15 seconds and checks again without spending a registration attempt.
+
+Allow 30 seconds for the bank to report identifiers after reconnecting. If neither arrives, or only a different IMSI arrives for a SIM with a saved ICCID, the listener can reset the card once to read the missing identifiers. Check **IMS Log** for the reason. Registration waits for the identity check. A different ICCID cannot take over the line. If the read stops, check **SIM Bank slots → Card identification** before you restart the line.
+
+The worker can resume a confirmed recovery after another server restart before the first card operation or during initial IKE setup. The first card checkpoint and the start of authentication clear the permission to retry. Lines that had already stopped without evidence of a confirmed session need a manual **Restart** after you check **IMS Log**.
 
 The worker does not repeat interrupted messages, USSD requests, calls or SIM commands. An uncertain authentication or REGISTER result, a certificate error or an operator rejection stops automatic recovery. A confirmed tunnel deletion has a [separate procedure](#recovery-after-a-tunnel-closes).
 

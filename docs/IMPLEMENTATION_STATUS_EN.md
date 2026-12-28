@@ -1,8 +1,15 @@
 # Development stage status
 
 [SMBT32 OGIP005](../FW/OGIP005-SMBT32/TESTS.md) adds MPPE-128 negotiation to the OGIP003 SIM Bank build.
-Migration 119 ties optional bank resource monitoring to the bank login. The library accepts the new BASE only
-in the exact named package. Physical boot, reconnection, all-slot operation and rollback still require tests.
+The operator reported an online bank with MPPE-128 and an NTP request after the update. The portal still
+showed the stock firmware. A current bank status page must confirm the release. All-slot operation,
+repeated reconnection and rollback still need hardware tests.
+
+[Migration 120](../goipcontrol/migrations/120_bank_identity.sql) lets the bank monitor retain its login and
+slot history across a verified SMBT32 firmware change. [Bank resources](NATIVE_DEPLOYMENT_EN.md#refresh-an-smbt32-after-an-update)
+remain opt-in. **Assign SIM** shows the line position and gateway capacity, for example **line 1 of 4**.
+[VoWiFi recovery](VOWIFI_EN.md#automatic-recovery-after-a-restart) waits for a temporarily detached SIM and
+checks the original assignment before a new registration.
 
 [OGIP005](REGIONAL_FIRMWARE_LAB_EN.md) skips regional profile selection for radio operation in four GoIP-1 and three GST lab builds.
 The service still checks the saved Remote SIM switch and LAN. The server recognizes these builds for identity and optional monitoring.

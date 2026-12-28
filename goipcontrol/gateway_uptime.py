@@ -314,7 +314,7 @@ async def poll(settings, key, broker, identity):
         bank = check.get('kind') == 'simbank'
         try:
             context = simtest.aad(check) if bank else aad(generation)
-            login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], context)
+            login = AESGCM(key).decrypt(check.get('bank_seal_nonce') or check['nonce'], check['ciphertext'], context)
         except InvalidTag:
             await asyncio.to_thread(finish, settings, check, 'credential_error')
             return

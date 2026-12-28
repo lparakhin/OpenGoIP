@@ -325,6 +325,21 @@ try {
   });
   await page.getByRole('button',{name:/Assign SIM/}).first().click();
   const wifiAssignment=page.locator('#entity-form');
+  // The number of available choices can be smaller than the physical line count.
+  const positions=await page.evaluate(()=>{
+    const oldDevices=cache.devices,oldLines=cache.lines;
+    try{
+      cache.lines={free:{id:'free',device_id:'unit',ordinal:1,assignment_available:true},
+        busy:{id:'busy',device_id:'unit',ordinal:2,assignment_available:false}};
+      return [1,4,8,16,32].map(capacity=>{
+        cache.devices={unit:{name:'GoIP',kind:'gateway',capacity}};
+        const select=document.createElement('select');
+        select.innerHTML=selectOptions('lines');
+        return Array.from(select.options,o=>o.text);
+      });
+    }finally{cache.devices=oldDevices;cache.lines=oldLines;}
+  });
+  assert.deepEqual(positions,[1,4,8,16,32].map(n=>['Select...','GoIP · line 1'+(n===1?'':' of '+n)]));
   await wifiAssignment.locator('[name="line_id"]').selectOption({label:'VoWiFi line'});
   const bankCard='SIM Bank · Fixture bank · Slot 2';
   const wifiCard=wifiAssignment.locator('option').filter({hasText:bankCard});

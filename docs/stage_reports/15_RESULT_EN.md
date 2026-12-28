@@ -2,6 +2,42 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SIM Bank hardware and VoWiFi recovery
+
+FW-01, SIM-04, SIM-06, SIM-07, SEC-03, UI-02 and LANG-01. The operator reported MPPE-128 and a new NTP
+request after updating a bank. The supplied card showed a connected RADMIN session, a working web login
+and the stock SMBT32 version. It had no current hardware report.
+
+* [The monitor](../../goipcontrol/simtest_worker.py) reads the authenticated bank status before the first
+  SIMTEST check, on request and at five-minute intervals. A version change requires the saved serial,
+  a matching model and two known releases. [Schema 120](../../goipcontrol/migrations/120_bank_identity.sql)
+  separates the encryption nonce from the login identifier used for the slot history. The old poll cannot
+  submit an activation. The administrator must enable resource readings again.
+* [The portal](../../portal/app.js) uses the gateway capacity even when only one line remains free.
+  **Assign SIM** shows **line 1 of 4** on a four-port unit. A single-port unit keeps **line 1**.
+* [Recovery](../../goipcontrol/vowifi_worker.py) checks the original slot, credential and card before a new
+  registration. An unavailable slot before RESET returns to the queue. An uncertain card operation, AKA or
+  REGISTER cannot initiate another attempt. The [slot reader](../../goipcontrol/slot_identity.py) can check
+  a missing ICCID once when the bank first reports a different IMSI.
+
+Local checks used generated credentials, a disposable PostgreSQL database and test peers.
+
+* `python3 tools/check_dev.py` passed 471 application tests, 60 reference checks and the portal syntax
+  check. `python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+* `PYTHONPATH=tests_postgres:tools/firmware_lab:tools python3 -m unittest -v` ran the
+  `test_simtest`, `test_system_logs`, `test_gateway_uptime` and `test_vowifi_bank` suites and selected
+  cases in `test_slot_restart` and `test_vowifi`. All 114 distinct cases passed across runs.
+  Two console tests and one lost-probe test failed during concurrent runs and passed on repeat.
+  The tests cover the schema upgrade, a stale slot response, bank login reuse, the resource grant,
+  a different IMSI before ICCID, loss of a slot before RESET, worker expiry, cancellation and uncertain outcomes.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser` passed.
+  Chromium checked [line choices](../../tools/test_noc_browser.mjs) and the [bank card](../../tools/test_bank_card.mjs)
+  before and after the firmware report.
+
+Hardware checks remain open. Confirm a fresh version and resource sample on the installed bank.
+Test a registered VoWiFi line after a server restart and a bank reconnect on a test system. Check the
+assignment and IMS log. No production service or device was changed during these tests.
+
 ## SMBT32 OGIP005 MPPE-128
 
 FW-01, FW-08, SEC-03 and LANG-01. The [bank report](../../FW/OGIP005-SMBT32/TESTS.md) lists the build

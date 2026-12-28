@@ -18,6 +18,10 @@ RESPONSE_SECONDS = 12
 FILE_COMMANDS = (0xA4, 0xB0, 0xB2, 0xC0)  # SELECT, READ BINARY, READ RECORD, GET RESPONSE
 
 
+class SlotNotReady(Unavailable):
+    """Reservation failed before any RESET or APDU could be sent."""
+
+
 class BankTimeout(TimeoutError):
     """Fixed diagnostic only. Never include a command payload."""
 
@@ -157,7 +161,7 @@ class Slot:
             if (not s or s.connection_id != self.card['connection_id'] or s.generation != self.card['slot_generation']
                     or s.connection_id in self.relay.routes or s.vowifi or s.bank_update
                     or s.bank_requires_registration or s.writer.is_closing()):
-                raise Unavailable('The SIM Bank slot is offline or busy.')
+                raise SlotNotReady('The SIM Bank slot is offline or busy.')
             self.session = s
             s.vowifi = self
 

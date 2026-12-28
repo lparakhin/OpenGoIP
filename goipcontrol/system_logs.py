@@ -90,14 +90,14 @@ def gsm_password(key, generation, nonce, ciphertext, *, bank=None):
 def console_nonce(db, key, generation, *, bank=None):
     if bank:
         entry = db.execute("""
-            SELECT nonce,ciphertext FROM device_simtest
+            SELECT nonce,bank_seal_nonce,ciphertext FROM device_simtest
             WHERE generation=? AND serial=? AND firmware=? AND result IN ('ok','busy')
               AND ciphertext IS NOT NULL FOR SHARE
         """, (generation, bank['serial'], bank['firmware'])).fetchone()
         if not entry:
             raise APIError(409, 'Wait for a successful SIM Bank status check with the web admin login.')
         try:
-            gsm_password(key, generation, entry['nonce'], entry['ciphertext'], bank=bank)
+            gsm_password(key, generation, entry['bank_seal_nonce'] or entry['nonce'], entry['ciphertext'], bank=bank)
         except (InvalidTag, LogError):
             raise APIError(409, 'Update the bank admin login under Device setup → Web login.') from None
         return entry['nonce']
@@ -258,7 +258,8 @@ def report(db, settings, user, ident, download=False):
             'pptp_step': row['pptp_step'] if row else None,
             'resources': resource_status(db, device, row),
             **{k: device[k] if device else None for k in ('terminal_ip','tunnel_ip','terminal_allowed')},
-            'web_login_available': bool(supported and device['web_login_available']),
+            'web_login_available': bool(device and device['available'] and device['supported']
+                                        and (supported or device['kind'] == 'simbank') and device['web_login_available']),
             'mode': row['mode'] if row else None,
             'login_stage': row['login_stage'] if row else None,
             'login_timeout': row['login_timeout'] if row else None,
@@ -352,7 +353,7 @@ def claim(settings, generation, source):
             if not channel['due']:
                 return None
             # An active log or a PPTP check owns the console, even between commands.
-            row = db.execute("SELECT r.*,coalesce(u.ciphertext,b.ciphertext) AS web_ciphertext " + RESOURCE_ELIGIBLE + """
+            row = db.execute("SELECT r.*,b.bank_seal_nonce,coalesce(u.ciphertext,b.ciphertext) AS web_ciphertext " + RESOURCE_ELIGIBLE + """
                 AND r.state='waiting' AND r.due_at<=clock_timestamp()
                 AND NOT EXISTS (SELECT FROM device_system_logs s WHERE s.generation=r.generation AND s.nonce IS NOT NULL)
                 FOR UPDATE OF r SKIP LOCKED
@@ -470,7 +471,7 @@ async def collect(settings, key, row, stream, transport_key):
         console = row['mode'] in ('gsm', 'pptp', 'resources')
         if console:
             username = GSM_USER
-            password = gsm_password(key, row['generation'], row['nonce'], row['web_ciphertext'],
+            password = gsm_password(key, row['generation'], row.get('bank_seal_nonce') or row['nonce'], row['web_ciphertext'],
                                     bank=row if row.get('bank_generation') else None)
         else:
             login = AESGCM(key).decrypt(row['nonce'], row['ciphertext'], aad(row, 'login'))

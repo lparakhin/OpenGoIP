@@ -109,7 +109,8 @@ If you delete an included release, the next native upgrade imports it again with
 
 The [OGIP005 library](../FW/README.md#ogip005-laboratory-releases) has eight files.
 An installation that has all seven OGIP005 gateway files gains one SMBT32 bank package.
-The bank release requires the updated package validator and schema 119 for resource monitoring.
+The bank release requires the updated package validator. Schema 119 added resource monitoring for this
+build. Schema 120 adds the authenticated firmware check for a bank with a saved web login.
 For GoIP-1 68-11, check the exact name `GHSFVT-1.1-68-11-OGIP005.pkg` and its [SHA-256](../FW/OGIP005-GoIP1/SHA256SUMS).
 If the gateway already reports that version, go to [device verification](#verify-the-gateway-after-an-ogip-update).
 The server update alone does not require another firmware installation.
@@ -198,16 +199,22 @@ An OpenGoIP upgrade does not start a firmware update.
    Do not reuse a tested profile for another version. Select **Save profile**.
 4. Read the device details again. Check the physical line count and modem types or the bank slots.
    Check the Remote SIM path and cellular registration separately.
-5. If SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
+5. On a GoIP gateway, if SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
    Save any system log that you need before you delete the old log and start a new collection.
 
-On an SMBT32, verify the saved version in **Hardware profile** after a fresh read. A login bound to the previous
-version cannot authorize a new reading. If you must remove that login, first save any slot diagnostics you need.
-Removal deletes the stored diagnostics. Save the login under **Device setup → Web login** and wait for a successful
-bank check. Automatic SIMTEST activation is optional. For OGIP005, check **Session encryption** on the bank account.
+### Refresh an SMBT32 after an update
 
-On a bank, the resource panel appears when the server recognizes the supported firmware and device profile.
-Select **Monitor CPU and memory** to authorize readings. A firmware change alone does not start monitoring.
+1. Open **SIM Bank** and select the bank. If the bank has no web login, save it under **Device setup → Web login**.
+   Keep an existing working login. Removing it also deletes stored slot diagnostics.
+2. Select **Check now** under **SIMTEST** or wait for the next status read. The monitor checks the firmware over
+   RADMIN on its first poll and then every five minutes when the bank is available. You can leave SIMTEST inactive.
+3. Check the reported model, serial and firmware. A matching report can update the saved version between the
+   stock SMBT32 4-10 release and OGIP002, OGIP003 or OGIP005. A PPTP connection alone cannot identify the release.
+   A version change preserves the web login and slot history. It stops log collection, revokes the previous
+   resource grant and turns off automatic SIMTEST activation. Review that setting before you enable it again.
+4. Wait for a successful check on the new version and reopen the card. Under **SIM Bank resources** select
+   **Monitor CPU and memory**. Use an admitted RADMIN address or the assigned PPTP tunnel. The three OGIP
+   builds support these readings. The stock release has no resource command. Check the sample time in UTC.
 
 ### Monitor gateway resources
 

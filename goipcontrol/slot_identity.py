@@ -30,7 +30,9 @@ DUE = """
       AND NOT EXISTS (SELECT 1 FROM bindings WHERE sim_id=s.id AND desired_state<>'released')
       AND (v.id IS NULL OR (v.state='waiting' AND v.recovery_key IS NOT NULL AND v.recovery_at<=clock_timestamp()
            AND NOT v.backoff_deactivated AND (v.backoff_until IS NULL OR v.backoff_until<=clock_timestamp())
-           AND n.iccid IS NULL AND n.imsi IS NULL AND o.iccid IS NULL AND o.imsi IS NULL
+           AND n.iccid IS NULL AND o.iccid IS NULL
+           AND ((n.imsi IS NULL AND o.imsi IS NULL)
+                OR (s.iccid<>'' AND n.imsi=o.imsi AND n.imsi<>s.imsi))
            AND NOT n.identity_recovery_used))
       AND NOT EXISTS (SELECT 1 FROM native_sim_routes WHERE slot_id=n.slot_id AND closed_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM jobs WHERE target_id=n.slot_id AND kind='slot.restart'
@@ -110,7 +112,7 @@ def begin(relay, card, job_id):
             "RETURNING identity_read_at", (bool(job_id or card['ims_line']), card['slot_id'], card['connection_id']),
         ).fetchone()
         if not job_id and card['ims_line']:
-            recovery_event(db, card, 'recovery_read')
+            recovery_event(db, card, 'recovery_iccid' if card['imsi'] else 'recovery_read')
         return row['identity_read_at']
 
 

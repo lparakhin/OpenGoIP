@@ -180,14 +180,32 @@ def same_gateway_update(device, fields):
                 and previous in GST_FIRMWARE and current in GST_FIRMWARE))
 
 
-def update_firmware(db, device_id, values, observed_at):
+def same_bank_update(device, fields):
+    """Require a complete status page from the same supported bank."""
+    models = {'SMBT32', 'SMBT-32', 'SMB32TVS'}
+    return (device.get('serial') and fields.get('serial') == device['serial']
+            and fields.get('model', '').upper() in models
+            and (not device.get('model') or device['model'].upper() == fields['model'].upper())
+            and 1 <= device['capacity'] <= 32
+            and device['firmware'] in BANK_FIRMWARE and fields.get('firmware') in BANK_FIRMWARE
+            and fields['firmware'] != device['firmware'])
+
+
+def update_firmware(db, device_id, values, observed_at, *, key=None):
     if not values.get('serial') or not values.get('firmware'):
         return
     device = db.execute(
-        "SELECT serial,firmware,capacity FROM devices WHERE id=? AND kind='gateway' AND enabled=1 FOR UPDATE",
+        "SELECT kind,model,serial,firmware,capacity FROM devices WHERE id=? AND enabled=1 FOR UPDATE",
         (device_id,),
     ).fetchone()
-    if not device or not same_gateway_update(device, values):
+    if not device:
+        return
+    if device['kind'] == 'simbank':
+        if same_bank_update(device, values):
+            from . import simtest
+            simtest.follow_bank_firmware(db, device_id, device, values['firmware'], key)
+        return
+    if device['kind'] != 'gateway' or not same_gateway_update(device, values):
         return
     # The profile triggers can select an exact match for the original model.
     # An unprofiled release gets no operations from the previous firmware.
@@ -215,7 +233,7 @@ def save(db, device_id, observed_at, values, *, key=None):
         (device_id, *(values.get(field, '') for field in FIELDS), observed_at),
     ).fetchone()
     if report:
-        update_firmware(db, device_id, values, observed_at)
+        update_firmware(db, device_id, values, observed_at, key=key)
         device = db.execute(
             "UPDATE devices SET serial=COALESCE(NULLIF(serial,''),?), "
             "firmware=CASE WHEN profile_id IS NULL AND firmware='' THEN ? ELSE firmware END, "

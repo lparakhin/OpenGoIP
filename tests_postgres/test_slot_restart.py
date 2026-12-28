@@ -222,6 +222,12 @@ class SlotRestarts(PostgresCase):
     def test_waiting_ims_recovery_identifies_a_silent_slot_once(self):
         self.exercise('tcp', self.recover_ims)
 
+    def test_waiting_ims_recovery_checks_iccid_after_changed_imsi_only(self):
+        self.exercise('tcp', self.ims_partial)
+
+    async def ims_partial(self):
+        await self.recover_ims(report=None, partial=True)
+
     def test_waiting_ims_recovery_reads_both_files_after_a_previous_success(self):
         self.exercise('tcp_rc4', self.reconnect_ims)
 
@@ -236,9 +242,11 @@ class SlotRestarts(PostgresCase):
         self.assertNotIn(self.slot, slot_identity.pending(self.relay))
         await self.recover_ims(report=None)
 
-    async def recover_ims(self, report='before_atr'):
+    async def recover_ims(self, report='before_atr', partial=False):
         with Connection(self.settings) as db:
             db.execute("UPDATE sims SET imsi='250011234567890',iccid='8901234567890123456' WHERE id='sample'")
+            if partial:
+                db.execute("UPDATE simbank_native_slots SET imsi='250011234567899' WHERE slot_id=?", (self.slot,))
             key = vowifi.recovery_key(vowifi.registration_card(db, 'sample'))
             db.execute("INSERT INTO vowifi_lines(id,name,sim_id,state,card_snapshot) "
                        "VALUES('ims','VoWiFi 2','sample','waiting',?)", (key,))
@@ -272,7 +280,7 @@ class SlotRestarts(PostgresCase):
             events = db.execute("SELECT detail FROM vowifi_ims_events WHERE line_id='ims' "
                                 "AND stage='SIM Bank' ORDER BY seq").fetchall()
             started, identified = events
-            self.assertIn('No card identifiers', started['detail'])
+            self.assertIn('Only a different IMSI' if partial else 'No card identifiers', started['detail'])
             self.assertIn('Received both card identifiers', identified['detail'])
             self.assertNotIn('250011234567890', str(events))
             self.assertNotIn('8901234567890123456', str(events))

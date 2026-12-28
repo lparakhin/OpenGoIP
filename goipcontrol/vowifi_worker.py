@@ -28,7 +28,7 @@ from .settings import Settings
 from .vowifi import (append_events, bank_waiting_for_report, confirmed_mnc_length, expire, matches_request, recovery_key,
                      load_equipment, log_time, registration_card)
 from .vowifi_cards import Interrupted, Unavailable, channel, current
-from .vowifi_bank import BankTimeout
+from .vowifi_bank import BankTimeout, SlotNotReady
 from .vowifi_services import Store
 
 LEASE = "clock_timestamp()+interval '20 seconds'"
@@ -83,6 +83,12 @@ def claim(db, kinds, *, readers=None):
             card = registration_card(db, row['sim_id'])
             # The agent invalidates its reader inventory on reconnect. Wait for fresh identification.
             recovering = bool(row['recovery_key'])
+            # A11, power loss or a bank restart can detach an auto-discovered SIM.
+            # No slot means no claim. The original slot, credential and identifiers
+            # must all match again after inventory reconciliation.
+            if (recovering and row['recovery_key'].startswith('slot:') and card and card['enabled']
+                    and not card['slot_id'] and card['kind'] in (None, 'dbl_sim_bank')):
+                continue
             # A76/A77 can arrive during the reserved slot read. Let the reader
             # finish before checking availability or taking the IMS lease.
             if recovering and card and card['kind'] == 'dbl_sim_bank' and db.execute(
@@ -112,7 +118,7 @@ def claim(db, kinds, *, readers=None):
                 row['recovery_tries'] += 1
                 trace.recovery(row['recovery_tries'], len(RECOVERY_DELAYS))
             db.execute(f"UPDATE vowifi_lines SET owner=?,lease_until={LEASE},state='card',"
-                       "card_snapshot=?,recovery_key=NULL,recovery_at=NULL,recovery_tries=?,"
+                       "card_snapshot=?,recovery_at=NULL,recovery_tries=?,"
                        "updated_at=clock_timestamp(),reason=NULL WHERE id=?",
                        (owner, row['card_snapshot'], row['recovery_tries'], row['id']))
             return dict(row, card=card, owner=owner, trace=trace)
@@ -123,7 +129,13 @@ def checkpoint(settings, line, state, reason=None):
     changed = session != line.get('published_session')
     # Disarm before any in-flight reauthentication. Only a confirmed registration arms recovery.
     confirmed = state == 'registered' and not line.get('refresh_pending')
-    key = recovery_key(line['card']) if confirmed else None
+    # The first card checkpoint clears the token before RESET. IKE initialization
+    # can resume after worker loss, but the AKA checkpoint disarms it before EAP.
+    key = None
+    if confirmed:
+        key = recovery_key(line['card'])
+    elif state == 'ike':
+        key = line.get('recovery_key') or line.get('confirmed_key')
     if state == 'registered':
         now = monotonic()
         if now - line.setdefault('stable_since', now) >= STABLE_SECONDS:
@@ -150,6 +162,11 @@ def checkpoint(settings, line, state, reason=None):
     line['published_session'] = session
     if confirmed:
         line['recovery_key'] = None
+        line['confirmed_key'] = key
+    elif state not in ('ike', 'card'):
+        # A refresh or authentication must succeed before it can arm another recovery.
+        line['recovery_key'] = None
+        line.pop('confirmed_key', None)
     line['trace'].events.clear()
 
 
@@ -539,9 +556,27 @@ def run(settings, line, broker, bank):
         trace.capture = None
 
 
+def defer_bank_reservation(settings, line):
+    """Return a confirmed recovery to the queue only if no card operation started."""
+    with Connection(settings) as db, db.write_transaction():
+        queued = db.execute("""
+            UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,state='waiting',
+                reason='Waiting for the assigned SIM Bank slot to reconnect.',
+                recovery_at=clock_timestamp()+interval '15 seconds',recovery_key=?,
+                recovery_tries=greatest(0,recovery_tries-1),generation=generation+1,updated_at=clock_timestamp()
+            WHERE id=? AND owner=? AND generation=? AND sim_id=? AND state='card' AND lease_until>clock_timestamp()
+        """, (line['recovery_key'], line['id'], line['owner'], line['generation'], line['sim_id']))
+        if queued.rowcount:
+            line['trace'].event('bank_reservation_wait')
+            append_events(db, line)
+            return True
+    return False
+
+
 def run_registration(settings, line, broker, bank):
     started = monotonic_ns()
     session = None
+    card = None
     outcome = 'failed'
     network_unavailable = False
     atr_timeout = None
@@ -570,6 +605,8 @@ def run_registration(settings, line, broker, bank):
         if session and session.state in ('aka', 'registering', 'registered'):
             outcome = 'unknown'
     except (ProtocolError, Unavailable) as error:
+        if isinstance(error, SlotNotReady) and line.get('recovery_key') and defer_bank_reservation(settings, line):
+            return
         reason = str(error)
         network_unavailable = isinstance(error, NetworkUnavailable)
         if session and session.state in ('registering', 'registered') and not reason.startswith('IMS REGISTER returned SIP '):
@@ -582,6 +619,12 @@ def run_registration(settings, line, broker, bank):
         if stage in ('aka', 'registering', 'registered'):
             outcome = 'unknown'
         if isinstance(error, Interrupted):
+            if (line.get('recovery_key') and line['card']['kind'] == 'dbl_sim_bank'
+                    and (card is None or not card.started) and defer_bank_reservation(settings, line)):
+                return
+            if stage == 'ike' and (line.get('recovery_key') or line.get('confirmed_key')):
+                line['recovery_key'] = line.get('recovery_key') or line.get('confirmed_key')
+                network_unavailable = True
             reason = 'The session stopped. Check the SIM source, reservation and worker lease.'
     finish(settings, line, outcome, reason, stage=session.state if session else 'card',
            elapsed=monotonic_ns() - started, network_unavailable=network_unavailable, atr_timeout=atr_timeout,

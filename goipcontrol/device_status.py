@@ -27,7 +27,7 @@ BANK_SOURCE = f"""
 def claim(db, identity, idle):
     with db.raw.transaction():
         check = db.execute(f"""
-            SELECT d.id,d.generation,d.serial,d.firmware,d.kind,hw.capacity,s.nonce,s.ciphertext
+            SELECT d.id,d.generation,d.serial,d.firmware,d.kind,hw.capacity,s.nonce,s.ciphertext,s.bank_seal_nonce
             {BANK_SOURCE} AND d.id=? AND d.generation=? AND {idle} FOR UPDATE OF s
         """, identity).fetchone()
         if not check:

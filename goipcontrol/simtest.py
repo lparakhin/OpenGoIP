@@ -38,10 +38,54 @@ def aad(device):
     return json.dumps(['simtest', device['generation'], device['serial'], device['firmware']]).encode()
 
 
+def follow_bank_firmware(db, ident, device, firmware, key):
+    """Retain the same login for read-only checks. Never transfer a write grant."""
+    login = db.execute("""
+        SELECT s.* FROM device_simtest s JOIN gateway_credentials c USING(generation)
+        WHERE c.device_id=? AND c.protocol='radmin' FOR UPDATE OF s
+    """, (ident,)).fetchone()
+    if login:
+        if (not key or not login['ciphertext'] or login['serial'] != device['serial']
+                or login['firmware'] != device['firmware']):
+            return
+        cipher = AESGCM(key)
+        try:
+            credentials = cipher.decrypt(login['bank_seal_nonce'] or login['nonce'], login['ciphertext'], aad(login))
+        except InvalidTag:
+            return
+        seal = os.urandom(12)
+        encrypted = cipher.encrypt(seal, credentials, aad(dict(login, firmware=firmware)))
+        # A change of firmware revokes CPU monitoring via revoke_bank_resources.
+        # Keep the original login token for slot history. Fence late polls and pending forms.
+        db.execute("""
+            UPDATE device_simtest SET firmware=?,bank_seal_nonce=?,ciphertext=?,automatic=false,
+                activate_until=NULL,off_at=NULL,checked_at=NULL,observed_at=NULL,active=NULL,since_at=NULL,
+                blocked_reason=NULL,blocked_slot=NULL,due_at=clock_timestamp(),
+                result=CASE WHEN result IN ('denied','credential_error') THEN result END,
+                outcome=CASE WHEN outcome='pending' THEN 'unconfirmed' ELSE outcome END,
+                bank_status_due_at=clock_timestamp()+interval '5 minutes'
+            WHERE generation=?
+        """, (firmware, seal, encrypted, login['generation']))
+        # A slot response from the previous firmware still has the same login ID.
+        # End its pending read and retain any previous sample as stale history.
+        db.execute("""
+            UPDATE bank_status_reads SET result='unavailable',changed_at=clock_timestamp()
+            WHERE generation=? AND result NOT IN ('denied','credential_error')
+        """, (login['generation'],))
+    # Release the console without deleting a downloadable archive for the old version.
+    db.execute("""
+        UPDATE device_system_logs SET nonce=NULL,ciphertext=NULL,state='stopped',session_id=NULL
+        WHERE generation IN (SELECT generation FROM gateway_credentials WHERE device_id=? AND protocol='radmin')
+          AND nonce IS NOT NULL
+    """, (ident,))
+    db.execute('UPDATE devices SET firmware=?,profile_id=NULL WHERE id=?', (firmware, ident))
+    audit(db, {'username': 'radmin'}, 'simbank.firmware.observed', ident, device['firmware'] + ' -> ' + firmware)
+
+
 def bank_login(db, settings, ident):
     """Only for admin setup and audited reveal. Never include a password in the setup response."""
     entry = db.execute("""
-        SELECT s.generation,s.serial,s.firmware,s.nonce,s.ciphertext,
+        SELECT s.generation,s.serial,s.firmware,COALESCE(s.bank_seal_nonce,s.nonce) AS nonce,s.ciphertext,
                s.serial=d.serial AND s.firmware=d.firmware AS current_device
         FROM gateway_credentials c JOIN devices d ON d.id=c.device_id
         JOIN device_simtest s USING(generation)
@@ -135,7 +179,7 @@ def _save(db, device, body, settings, key, *, use_uptime=False):
             raise APIError(409, 'Set up monitoring first.')
         if current['result'] in ('denied', 'credential_error'):
             raise APIError(409, 'Update the device web login first.')
-        db.execute("UPDATE device_simtest SET due_at=clock_timestamp(),"
+        db.execute("UPDATE device_simtest SET due_at=clock_timestamp(),bank_status_due_at=NULL,"
                    "result=CASE WHEN result IN ('invalid','identity_changed') THEN NULL ELSE result END "
                    "WHERE generation=?", (generation,))
         if bank:
@@ -168,6 +212,7 @@ def _save(db, device, body, settings, key, *, use_uptime=False):
         db.execute("""
             INSERT INTO device_simtest(generation,serial,firmware,nonce,ciphertext,automatic)
             VALUES(?,?,?,?,?,?) ON CONFLICT(generation) DO UPDATE SET nonce=excluded.nonce,
+            bank_seal_nonce=NULL,bank_status_due_at=NULL,
             ciphertext=excluded.ciphertext,automatic=excluded.automatic,off_at=NULL,
             activate_until=NULL,blocked_reason=NULL,blocked_slot=NULL,
             result=NULL,checked_at=NULL,due_at=clock_timestamp()

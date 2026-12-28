@@ -193,9 +193,10 @@ def details(db, user, ident):
         SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,l.force_udp,{EQUIPMENT_TYPE},
                l.expired,l.restart_pending,l.recovery_at,l.ims_session,clock_timestamp() AS checked_at,s.label,s.phone,
                s.iccid AS inventory_iccid,s.imsi AS inventory_imsi,s.slot_id,d.name AS bank_name,sl.ordinal,c.wire_id,
-               COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
-               src.name AS source_name,card.available AND (card.kind<>'dbl_sim_bank' OR card.connection_id IS NOT NULL)
-                   AS available, EXISTS (SELECT 1 FROM vowifi_workers w WHERE w.kind=card.kind
+               COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL OR starts_with(l.recovery_key,'slot:') THEN 'dbl_sim_bank' END) AS kind,
+               src.name AS source_name,COALESCE(card.available AND (card.kind<>'dbl_sim_bank' OR card.connection_id IS NOT NULL),false)
+                   AS available, EXISTS (SELECT 1 FROM vowifi_workers w WHERE w.kind=COALESCE(card.kind,
+                       CASE WHEN starts_with(l.recovery_key,'slot:') THEN 'dbl_sim_bank' END)
                                           AND w.available_until>clock_timestamp()) AS worker
         FROM (SELECT *,{EXPIRED} AS expired FROM vowifi_lines WHERE id=?) l
         JOIN ({CARD}) card ON card.id=l.sim_id
@@ -367,7 +368,8 @@ def read(db, user):
     lines = []
     # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
     for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,force_udp,restart_pending,'
-                           'recovery_at,binding_number IS NOT NULL AS automatic,ims_session,clock_timestamp() AS checked_at,'
+                           "recovery_at,starts_with(recovery_key,'slot:') AS bank_recovery,"
+                           'binding_number IS NOT NULL AS automatic,ims_session,clock_timestamp() AS checked_at,'
                            f'{EQUIPMENT_TYPE},{EXPIRED} AS expired FROM vowifi_lines '
                            "ORDER BY sim_id IS NULL,state='idle',binding_number,name,id"):
         card = cards.get(line['sim_id'], {})
@@ -376,7 +378,8 @@ def read(db, user):
         session, now = line.pop('ims_session'), line.pop('checked_at')
         number = (associated_number(session, card.get('iccid'), card.get('imsi'), now)
                   if line['state'] == 'registered' else None)
-        kind = card.get('kind')
+        bank_recovery = line.pop('bank_recovery')
+        kind = card.get('kind') or ('dbl_sim_bank' if bank_recovery else None)
         ready = card.get('available') and (kind != 'dbl_sim_bank' or card['connection_id'])
         lines.append(dict(line, updated_at=line['updated_at'].isoformat(), label=card.get('label'),
                           ims_msisdn=number, phone=number or card.get('phone'),
@@ -404,7 +407,7 @@ def expire(db):
     db.execute("UPDATE vowifi_lines SET state=CASE WHEN restart_pending THEN 'waiting' "
                "WHEN state='stopping' THEN 'idle' ELSE 'unknown' END,"
                "reason=CASE WHEN state='stopping' THEN NULL WHEN state='queued' THEN ? ELSE ? END,"
-               "recovery_key=CASE WHEN state='registered' THEN recovery_key END,"
+               "recovery_key=CASE WHEN state IN ('registered','card','ike') THEN recovery_key END,"
                "restart_pending=FALSE,"
                "owner=NULL,lease_until=NULL,updated_at=clock_timestamp(),generation=generation+1 "
                f"WHERE {EXPIRED}", (QUEUE_TIMEOUT, LEASE_TIMEOUT))

@@ -246,6 +246,37 @@ def verify_identity(check, page):
         raise CheckError('identity_changed')
 
 
+def bank_identity(settings, key, check, page):
+    """Use a single authenticated status read. Invalidate this poll after a version change."""
+    fields = device_identity.parse('simbank', page)
+    if fields.get('serial') != check['serial'] or not fields.get('firmware'):
+        raise CheckError('identity_changed')
+    with Connection(settings) as db, db.write_transaction():
+        device = db.execute("""
+            SELECT d.id,d.serial,d.model,d.capacity,d.firmware FROM devices d
+            JOIN gateway_credentials c ON c.device_id=d.id AND c.protocol='radmin'
+            JOIN device_simtest s ON s.generation=c.generation
+            WHERE d.id=? AND d.enabled=1 AND d.kind='simbank' AND s.generation=? AND s.nonce=?
+              AND s.checked_at=? AND s.serial=d.serial AND s.firmware=d.firmware
+            FOR UPDATE OF d,s
+        """, (check['id'], check['generation'], check['nonce'], check['checked_at'])).fetchone()
+        if not device:
+            return False
+        changed = fields['firmware'] != check['firmware']
+        if ((changed and not device_identity.same_bank_update(device, fields))
+                or (fields.get('model') and device['model'] and fields['model'].upper() != device['model'].upper())):
+            raise CheckError('identity_changed')
+        device_identity.save(db, device['id'], check['checked_at'], fields, key=key)
+        if changed:
+            if not db.execute("SELECT 1 FROM devices WHERE id=? AND firmware=?",
+                              (device['id'], fields['firmware'])).fetchone():
+                raise CheckError('identity_changed')
+            return False
+        db.execute("UPDATE device_simtest SET bank_status_due_at=clock_timestamp()+interval '5 minutes' "
+                   "WHERE generation=?", (check['generation'],))
+        return True
+
+
 async def poll(settings, key, broker, identity):
     ident, generation = identity
     lock = broker.device_locks.setdefault(ident, asyncio.Lock())
@@ -262,7 +293,12 @@ async def poll(settings, key, broker, identity):
             if check['ciphertext'] is None:
                 login = AESGCM(key).decrypt(check['nonce'], check['uptime_ciphertext'], gateway_uptime.aad(generation))
             else:
-                login = AESGCM(key).decrypt(check['nonce'], check['ciphertext'], simtest.aad(check))
+                login = AESGCM(key).decrypt(check['bank_seal_nonce'] or check['nonce'], check['ciphertext'], simtest.aad(check))
+            if (check['kind'] == 'simbank' and
+                    (not check['bank_status_due_at'] or check['bank_status_due_at'] <= check['checked_at'])):
+                status = await request(settings, broker, check, login, device_identity.STATUS_HTML)
+                if not await asyncio.to_thread(bank_identity, settings, key, check, status):
+                    return
             page = await request(settings, broker, check, login, simtest.PAGE)
             active = simtest.parse(page)
             uptime_seconds = None
@@ -273,7 +309,8 @@ async def poll(settings, key, broker, identity):
             if submit:
                 if check['kind'] == 'simbank':
                     status = await request(settings, broker, check, login, device_identity.STATUS_HTML)
-                    verify_identity(check, status)
+                    if not await asyncio.to_thread(bank_identity, settings, key, check, status):
+                        return
                 await request(settings, broker, check, login, simtest.PAGE, write=True)
                 # The form response precedes the service reload. Only the next GET can confirm success.
             return

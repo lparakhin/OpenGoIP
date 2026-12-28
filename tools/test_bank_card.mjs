@@ -132,13 +132,15 @@ export async function checkBankCard(context,portal){
   await page.getByText(bank.name,{exact:true}).first().click();
   const readings=card.locator('[data-resources]');
   await card.locator('[data-simtest]').getByText('Enabled',{exact:true}).waitFor();
-  assert.equal(await readings.isVisible(),false);
+  await readings.getByText(/Select Check now under SIMTEST/).waitFor();
+  assert.equal(await readings.locator('[data-resource-action]').isVisible(),false);
   assert.equal(await card.locator('[data-system-log]').isVisible(),false);
   assert.equal(await card.locator('input[name=password]').count(),0);
-  bank.firmware+='-OGIP003';
+  bank.firmware+='-OGIP005';
   Object.assign(resources,{supported:true,enabled:false});
   Object.assign(log,{mode:'shell',state:'stopped',size_bytes:100});
   await readings.getByRole('button',{name:'Monitor CPU and memory'}).waitFor({timeout:14500});
+  await card.locator('[data-bank-summary]').getByText(bank.firmware,{exact:true}).waitFor();
   await card.locator('[data-system-log] summary').click();
   await card.getByText('Download log',{exact:true}).waitFor();
   assert.equal(await card.locator('[data-service-login]').count(),0);

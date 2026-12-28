@@ -8,7 +8,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from goipcontrol import gateway_uptime, simtest, simtest_worker as worker
+from goipcontrol import gateway_uptime, simtest, simtest_worker as worker, system_logs
 from goipcontrol.app import create_app
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
@@ -43,7 +43,8 @@ class MonitorLoginUpgradeTests(PostgresCase):
             before = db.execute('SELECT * FROM device_simtest').fetchone()
             migrate(self.settings)
             self.assertEqual(db.execute('SELECT * FROM device_simtest').fetchone(),
-                             dict(before, activate_until=None, blocked_reason=None, blocked_slot=None))
+                             dict(before, activate_until=None, blocked_reason=None, blocked_slot=None,
+                                  bank_seal_nonce=None, bank_status_due_at=None))
             self.assertFalse(simtest.reports(db, ['gw'])['gw']['uses_uptime'])
 
 
@@ -783,6 +784,56 @@ class SimtestTests(PostgresCase):
             self.assertFalse(worker.finish(self.settings, worker.claim(self.settings, unit), 'ok', False))
         self.assertEqual(self.report(unit)['result'], 'busy')
 
+    def test_bank_reconciles_verified_firmware_and_keeps_login_scope(self):
+        self.config(self.bank, dict(self.login_data, automatic=True))
+        target = worker.device_identity.BANK_MPPE
+        path = '/api/v1/devices/' + self.bank[0]
+        page = BANK.replace(b'SMBT32-1.01-4-10', target.encode()) + (
+            b'<tr><td>Hardware Model</td><td>SMBT-32</td></tr>')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='SMBT-32' WHERE id=?", (self.bank[0],))
+            db.execute("UPDATE gateway_credentials SET source_ip='127.0.0.1' WHERE generation=?", (self.bank[1],))
+            self.write(f'devices/{self.bank[0]}/system-log',
+                       {'action': 'start', 'username': 'fixture', 'password': 'fixture-logs'})
+            db.execute("UPDATE device_simtest SET result='ok' WHERE generation=?", (self.bank[1],))
+            old_slots = gateway_uptime.claim(self.settings, self.bank)
+            check = worker.claim(self.settings, self.bank)
+            for bad in (page.replace(b'SMB-TEST', b'other'), page.replace(b'SMBT-32', b'GoIP'),
+                        page.replace(b'005', b'999'), page.split(b'<tr><td>Hardware')[0]):
+                with self.assertRaises(worker.CheckError):
+                    worker.bank_identity(self.settings, self.wrapping, check, bad)
+            self.assertEqual(self.portal.get(path).json()['firmware'], check['firmware'])
+            self.assertFalse(worker.bank_identity(self.settings, self.wrapping, check, page))
+            self.assertFalse(worker.reserve(self.settings, check, True))
+            self.assertFalse(worker.finish(self.settings, check, 'ok', True))
+            gateway_uptime.finish(self.settings, old_slots, 'ok', {'slots': []})
+            detail = self.portal.get(path).json()
+            self.assertEqual(detail['bank_read']['result'], 'unavailable')
+            self.assertFalse(detail['bank_read']['fresh'])
+            self.assertEqual((detail['firmware'], detail['reported_firmware']), (target, target))
+            self.assertFalse(detail['simtest']['automatic'])
+            self.assertIsNone(detail['simtest']['active'])
+            self.assertEqual(simtest.bank_login(db, self.settings, self.bank[0]), ('admin', b'fixture-web-login'))
+            new = worker.claim(self.settings, self.bank)
+            self.assertEqual(new['nonce'], check['nonce'])
+            self.assertNotEqual(new['bank_seal_nonce'], check['nonce'])
+            self.assertFalse(worker.finish(self.settings, new, 'ok', False))
+            status = self.portal.get(path+'/system-log').json()
+            self.assertTrue(status['resources']['supported'] and status['web_login_available'])
+            self.assertFalse(status['resources']['enabled'])
+            self.assertEqual(status['state'], 'stopped')
+            self.write(f'devices/{self.bank[0]}/system-log', {'action': 'start-resources'})
+            row = system_logs.claim(self.settings, self.bank[1], '127.0.0.1')
+            self.assertEqual(row['mode'], 'resources')
+            self.assertEqual(system_logs.gsm_password(self.wrapping, self.bank[1], row['bank_seal_nonce'],
+                                                      row['web_ciphertext'], bank=row), b'fixture-web-login')
+            self.config(self.bank, {'check':True})
+            retry = worker.claim(self.settings, self.bank)
+            self.assertIsNone(retry['bank_status_due_at'])
+            self.config(self.bank, dict(self.login_data, password='updated'))
+            self.assertFalse(worker.bank_identity(self.settings, self.wrapping, retry, BANK))
+            self.assertEqual(simtest.bank_login(db, self.settings, self.bank[0]), ('admin', b'updated'))
+
     def test_native_gateway_and_bank(self):
         gst = self.add('gateway', 32, 'Unit32', 'GST1610-1.01-70-19-clcclog', 'gst-fixture')
         self.write(f'devices/{gst[0]}/uptime', {'enabled':True, 'username':'admin', 'password':'fixture-web-login'})
@@ -818,9 +869,9 @@ class SimtestTests(PostgresCase):
                     await worker.poll(self.settings, self.wrapping, broker, identity)
                     return await peer
                 get = (b'GET /default/en_US/simtest.html', b'')
-                self.assertEqual(await cycle(response(off)), [get])
                 preflight = [response(BANK)] if bank else []
                 extra = [(b'GET /default/en_US/status.html', b'')] if bank else []
+                self.assertEqual(await cycle(*preflight, response(off)), [*extra, get])
                 # A dropped submit response must lead to a separate read, never another POST.
                 requests = await cycle(response(off), *preflight, b'' if bank else response(on))
                 self.assertEqual(requests,[get, *extra, (b'POST /default/en_US/simtest.html', b'test_cnsim=on')])

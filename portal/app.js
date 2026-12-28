@@ -119,12 +119,18 @@ function imsRequest(line,fields){
   return api('vowifi-lines/'+encodeURIComponent(line.id)+'/services',
     {method:'POST',body:JSON.stringify({...fields,generation:line.generation})});
 }
+function linePosition(line,devices=cache.devices){
+  const gateway=devices?.[line.device_id];
+  const total=Number(gateway?.capacity);
+  return String(line.ordinal)+(gateway?.kind==='gateway'&&[4,8,16,32].includes(total)&&
+    line.ordinal>0&&line.ordinal<=total?' of '+total:'');
+}
 function entityName(kind,id){
   if(kind==='lines'&&String(id).startsWith('wifi:'))return cache.ims?.[id]?.name||'VoWiFi · released';
   if(!id)return '—';
   const x=cache[kind]?.[id];
   if(!x)return String(id).slice(0,10);
-  if(kind==='lines'||kind==='slots')return entityName('devices',x.device_id)+' · '+(kind==='lines'?'line ':'slot ')+x.ordinal;
+  if(kind==='lines'||kind==='slots')return entityName('devices',x.device_id)+' · '+(kind==='lines'?'line '+linePosition(x):'slot '+x.ordinal);
   if(kind==='sims')return [x.home_operator||x.label,x.iccid&&'ICCID '+x.iccid,x.imsi&&'IMSI '+x.imsi,x.phone].filter(Boolean).join(' · ');
   return x.name||x.label||x.id.slice(0,10);
 }
@@ -221,6 +227,7 @@ function gatewayCapacity({capacity,reported_capacity:reported}){
   return capacity+(reported===capacity?' · Detected':' · Gateway reports '+reported);
 }
 function cell(key,value,record=null){
+  if(key==='ordinal'&&record&&cache.devices?.[record.device_id]?.kind==='gateway')return esc(linePosition(record));
   if(key==='capacity_source')return value==='xml'?'RADMIN · XML':'RADMIN · HTML';
   if(key==='capacity'&&record?.kind==='gateway'&&summaryEnabled)return esc(gatewayCapacity(record));
   if(key==='line_id'&&record?.vowifi_id)return esc(entityName('lines','wifi:'+record.vowifi_id));
@@ -1860,6 +1867,7 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
         record.uptime?.enabled?(uptimeIssues[record.uptime.result]?'Check settings':'Waiting'):'—'):
       col.name==='gateway_boot'?date(record.uptime?.boot_at,true):
       col.name==='line_id'&&record.vowifi_id?'wifi:'+record.vowifi_id:
+      s.table==='lines'&&col.name==='ordinal'?linePosition(record):
       col.name==='gsm_state'?lineRegistration(record):
       col.name==='signal'&&pendingModem(record)?record.modem_report.rssi:
       col.name==='last_seen'&&pendingModem(record)?record.modem_report.observed_at:
@@ -2420,7 +2428,7 @@ function setupImsEquipment(form,settings=false){
       if(typeof imei!=='string'||!/^[0-9]{15}$/.test(imei)||/^0+$/.test(imei)||seen.has(imei))continue;
       seen.add(imei);
       const name=devices[line.device_id]?.name||'Gateway';
-      select.add(new Option(`${imei} · ${name} · line ${line.ordinal}`,imei));
+      select.add(new Option(`${imei} · ${name} · line ${linePosition(line,devices)}`,imei));
     }
     if(!seen.size)select.options[0].text='No IMEI reported · Enter manually';
   };
@@ -4173,7 +4181,7 @@ function webLoginPane(data,id){
           <label>Web username<input name="username" autocomplete="off" maxlength="64" required value="${esc(data.web_username||'')}"></label>
           ${credentialInput('password','Web password',128,{required:true,saved:saved&&data.web_username?{protocol:'web',line:0}:null})}
         </div>`:monitoringLogin(true)}
-        <p class="field-hint">${bank?'OpenGoIP reads the SIMTEST state and slot status over RADMIN. The first login starts read-only checks. Replacing it keeps the automatic activation setting.':'OpenGoIP reads gateway status over RADMIN to detect physical lines and monitor uptime. Saving the login keeps the current SIMTEST settings.'}</p>
+        <p class="field-hint">${bank?'OpenGoIP reads the firmware version, SIMTEST state and slot status over RADMIN. The first login starts read-only checks. A firmware change turns off automatic SIMTEST activation.':'OpenGoIP reads gateway status over RADMIN to detect physical lines and monitor uptime. Saving the login keeps the current SIMTEST settings.'}</p>
         ${saved?`<p class="field-hint">Removing the login stops ${bank?'SIMTEST checks, slot readings and resource monitoring. It deletes stored slot diagnostics.':'uptime checks, linked SIMTEST monitoring and GSM diagnostics.'}</p>`:''}`:
         '<p class="field-hint">Save the RADMIN credentials for this '+product+' first.</p>'}
     </div>
@@ -4940,7 +4948,7 @@ function restartDialog(item,resource){
   }else{
     const slot=resource==='slots';
     title=slot?'Restart SIM Bank slot':'Restart modem';
-    name=entityName('devices',item.device_id)+(slot?' · Slot ':' · Line ')+item.ordinal;
+    name=entityName('devices',item.device_id)+(slot?' · Slot '+item.ordinal:' · Line '+linePosition(item));
     hint=slot?
       'This will reset the SIM in this slot only. The bank and the other slots will stay online. OpenGoIP will read the ATR, ICCID and IMSI.':
       'This line will lose cellular service temporarily. Its SIM assignment and the other lines on this gateway will stay unchanged.';
@@ -5158,7 +5166,7 @@ function simtestSwitch(r){
     <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'all lines on this gateway'}. Turning this off leaves the current test running.</p>`;
 }
 function resourcePanel(bank){
-  return `<section class="gateway-uptime" data-resources data-bank="${bank}" ${bank?'hidden':''}>
+  return `<section class="gateway-uptime" data-resources data-bank="${bank}">
     <div class="uptime-heading"><strong>${bank?'SIM Bank':'Gateway'} resources</strong><span data-resource-badge></span></div>
     <div class="uptime-values">
       <div><small>CPU load · 2 s</small><strong data-cpu>—</strong></div>
@@ -5189,9 +5197,11 @@ function renderResources(card,status){
   };
   const loginHint=card.dataset.bank==='true'?'Save the admin login under Device setup → Web login and wait for a successful SIMTEST check.':
     'Save the admin login under Device setup → Web login first.';
-  if(card.dataset.bank==='true')card.hidden=!(r?.supported||r?.enabled);
+  const simtest=card.closest('[data-bank-card]')?.querySelector('#simtest-form');
+  const bankHint=simtest?.querySelector('[value=check]:not([hidden])')?
+    'Select Check now under SIMTEST to read the bank firmware. Check Hardware profile if the version differs.':loginHint;
   const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
-    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003 or OGIP005.':'Monitoring requires OGIP002 and a verified device profile.'):
+    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003 or OGIP005. '+bankHint:'Monitoring requires OGIP002 and a verified device profile.'):
     !status.pinned?messages.source:!status.web_login_available?loginHint:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
@@ -6015,7 +6025,7 @@ function detail(id){
   const s=specs[route()],r=currentRows.find(x=>x.id===id);
   if(!r)return;
   const line=s.table==='lines'&&summaryEnabled;
-  const title=line?entityName('devices',r.device_id)+' · Line '+r.ordinal:r.name||r.label||s.title;
+  const title=line?entityName('devices',r.device_id)+' · Line '+linePosition(r):r.name||r.label||s.title;
   const radio=line&&me.role==='admin'&&location.protocol==='https:';
   let diagnostics='';
   if(s.table==='slots'&&summaryEnabled&&me.role!=='viewer'){
@@ -6192,7 +6202,7 @@ if(form.id==='simtest-form'||form.id==='uptime-form'||form.id==='web-login-form'
     await api('devices/'+encodeURIComponent(form.dataset.id)+(uptime?'/uptime':'/simtest'),{method:'POST',body:JSON.stringify(body)});
     if(bank&&!bankLogin){
       if(action==='save'){form.dirty=false;}
-      toast(({save:'SIMTEST settings saved.',check:'SIMTEST and slot checks requested.',
+      toast(({save:'SIMTEST settings saved.',check:'Firmware, SIMTEST and slot checks requested.',
         activate:'One activation requested. Waiting for confirmation.',cancel:'Activation request canceled.'})[action]);
       const root=form.closest('[data-bank-card]');
       if(root&&root.isConnected&&$('#modal').open){

@@ -926,6 +926,74 @@ class Lines(SimFixture):
             worker.checkpoint(self.settings, job, 'registered')
             self.assertEqual(db.execute('SELECT recovery_tries FROM vowifi_lines').fetchone()['recovery_tries'], 0)
 
+    def test_bank_recovery_survives_temporary_detach_and_worker_restarts(self):
+        old = self.live_bank_job(report_iccid=True)
+        worker.checkpoint(self.settings, old, 'registered')
+        slot = old['card']['slot_id']
+        with Connection(self.settings) as db:
+            def expired():
+                db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second' WHERE id=?", (self.ident,))
+                self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+                db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (self.ident,))
+            db.execute("UPDATE simbank_native_slots SET connection_id=NULL WHERE slot_id=?", (slot,))
+            simbank_observations.detach_card(db, slot)
+            expired()
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            detail = self.http.get(f'/api/v1/vowifi-lines/{self.ident}/details').json()
+            self.assertEqual((detail['kind'],detail['state'],detail['available']), ('dbl_sim_bank','waiting',False))
+            self.assertNotIn('recovery_key', detail)
+            db.execute("UPDATE simbank_native_slots SET connection_id='fresh' WHERE slot_id=?", (slot,))
+            simbank_observations.reconcile_card(db, slot)
+            first = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual((first['id'], first['recovery_tries']), (self.ident, 1))
+            # Restart before the worker touches the card, then during the pre-auth network stage.
+            expired()
+            second = worker.claim(db, ['dbl_sim_bank'])
+            worker.checkpoint(self.settings, second, 'card')
+            worker.checkpoint(self.settings, second, 'ike')
+            expired()
+            third = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual((third['id'],third['card']['connection_id']), (self.ident,'fresh'))
+            worker.checkpoint(self.settings, third, 'aka')
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second' WHERE id=?", (self.ident,))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            self.assertEqual(self.log()['state'], 'unknown')
+
+    def test_bank_recovery_waits_if_slot_vanishes_before_reset_only(self):
+        old = self.live_bank_job()
+        worker.checkpoint(self.settings, old, 'registered')
+        worker.finish(self.settings, old, 'unknown', 'Bank offline.', stage='registered')
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (self.ident,))
+            job = worker.claim(db, ['dbl_sim_bank'])
+            chip = Mock()
+            chip.reset.side_effect = worker.SlotNotReady('Slot busy.')
+            worker.run(self.settings, job, None, lambda card: chip)
+            self.assertEqual(self.log()['state'], 'waiting')
+            self.assertIn('before RESET', self.download())
+            db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (self.ident,))
+            job = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual(job['recovery_tries'], 1)
+            chip.reset.side_effect = worker.BankTimeout('Lost ATR.', reset=True)
+            worker.run(self.settings, job, None, lambda card: chip)
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            self.assertEqual(self.log()['state'], 'failed')
+            self.assertEqual(chip.reset.call_count, 2)
+
+    def test_worker_loss_while_waiting_for_a_new_tunnel_keeps_the_confirmed_assignment(self):
+        old = self.live_bank_job()
+        worker.checkpoint(self.settings, old, 'registered')
+        worker.checkpoint(self.settings, old, 'ike', 'Reconnecting to the ePDG.')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE vowifi_lines SET lease_until=now()-interval '1 second' WHERE id=?", (self.ident,))
+            self.assertIsNone(worker.claim(db, ['dbl_sim_bank']))
+            self.assertEqual(self.log()['state'], 'waiting')
+            db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (self.ident,))
+            job = worker.claim(db, ['dbl_sim_bank'])
+            self.assertEqual((job['id'], job['recovery_tries']), (self.ident, 1))
+
     def test_recovery_waits_for_same_bank_slot_on_a_new_connection(self):
         slot, line = self.waiting_bank()
         with Connection(self.settings) as db:

@@ -1,5 +1,20 @@
 # Development progress
 
+## SIM Bank hardware and VoWiFi recovery
+
+FW-01, SIM-04, SIM-06, SIM-07, SEC-03, UI-02 and LANG-01. The operator reported MPPE-128 after
+the SMBT32 update. The bank card still listed the stock release. [Schema 120](../goipcontrol/migrations/120_bank_identity.sql)
+and the [monitor](../goipcontrol/simtest_worker.py) let a verified bank status report refresh the stored version.
+The [resource panel](NATIVE_DEPLOYMENT_EN.md#refresh-an-smbt32-after-an-update) explains how to start a reading.
+The portal labels physical lines on multiport gateways with the position and total capacity.
+
+The [VoWiFi worker](../goipcontrol/vowifi_worker.py) waits for the original assignment when the bank loses its
+connection. It can recover a confirmed session if the server restarts during the wait or initial network setup.
+See [Stage 15](stage_reports/15_RESULT_EN.md#sim-bank-hardware-and-vowifi-recovery) for test commands, results
+and remaining checks on the bank and operator network. `python3 tools/check_dev.py` passed 471 application
+tests and 60 reference checks. All 114 selected database and worker cases passed across runs, including
+three reruns. `npm run test:browser` verified the bank card and the line choices in Chromium.
+
 ## SMBT32 OGIP005 MPPE-128
 
 FW-01, FW-08, SEC-03 and LANG-01. The [SIM Bank build](../FW/OGIP005-SMBT32/CHANGELOG.md) uses
