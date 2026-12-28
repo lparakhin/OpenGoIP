@@ -317,6 +317,21 @@ class SystemLogTests(PostgresCase):
             pause_restored_access(db,107)
             self.assertIsNone(db.execute('SELECT telnet_peer_ip FROM gateway_credentials').fetchone()['telnet_peer_ip'])
 
+    def test_goip1_mppe_lab_monitor_needs_opt_in_and_does_not_grant_line_restart(self):
+        version = 'GHSFVT-1.1-68-11-OGIP004'
+        self.enroll(firmware=version)
+        self.web_login()
+        resources = self.status()['resources']
+        self.assertTrue(resources['supported'])
+        self.assertFalse(resources['enabled'])
+        self.assertFalse(jobs.gateway_restart_supported(dict(firmware=version, capacity=1), 'sim_native'))
+        self.write(self.path, {'action':'start-resources'})
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.assertEqual(row['mode'], 'resources')
+        self.write(self.path, {'action':'stop-resources'})
+        with self.assertRaises(system_logs.Revoked):
+            system_logs.authorized(self.settings, row)
+
     def test_goip1_monitor_keeps_model_specific_profile(self):
         self.enroll(firmware='GHSFVT-1.1-68-9-OGIP002')
         with Connection(self.settings) as db:

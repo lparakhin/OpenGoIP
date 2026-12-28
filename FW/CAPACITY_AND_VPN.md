@@ -47,11 +47,16 @@ PPP state machine and a simulated tunnel interface. The strict test stopped afte
 | SMBT32 4-10 | 40 bits in both directions, IPCP completed | No agreement |
 
 The GST 70-18 and inspected 70-19 standard, CM and FV client binaries match the 70-15 binary by SHA-256.
-The inspected GoIP-1 68-10 and 68-11 packages contain service references to PPTP.
+The original GoIP-1 68-10 and 68-11 packages contain service references to PPTP.
 Neither their extracted APP nor BASE supplied start_pptp or pptpcd. Do not assume PPTP support on those builds.
 These results do not establish which options a different vendor build supports.
 The server policy is unchanged. Forcing 128 bits on the server would leave the tested peers without a tunnel.
 Even a successful upgrade to 128-bit MPPE would retain legacy PPTP authentication.
+
+The [GoIP-1 OGIP003 recovery builds](OGIP003-GoIP1/TESTS.md) restore the launcher and executable.
+One field report confirms a working 68-11 OGIP003 session with MPPE-40.
+The [68-11 OGIP004 test](../docs/GOIP1_MPPE_LAB_EN.md) verifies 128-bit traffic in both directions in ARM emulation.
+Its 37,451 bytes of BASE padding belong to that specific package. See the [inventory](../docs/FIRMWARE_INVENTORY.csv).
 
 ## IPsec
 

@@ -36,7 +36,8 @@ For FastAPI development, use the [PostgreSQL development guide](docs/POSTGRESQL_
 
 ## Repository contents
 
-- [FW/](FW/README.md) contains modified GST1610 laboratory firmware, SHA-256 checksums and virtual bench results.
+- [Firmware architecture](docs/FIRMWARE_ARCHITECTURE_EN.md) covers GoIP-1, GST1610, GS and SMBT32. See the [package inventory](docs/FIRMWARE_INVENTORY.csv) and [ARM MPPE test](docs/GOIP1_MPPE_LAB_EN.md).
+- [FW/](FW/README.md) contains the original GoIP-1 packages, laboratory firmware, SHA-256 checksums and virtual bench results.
 - `goipcore/`, `portal/`, `server.py`, and `tests/`: the current implementation and tests.
 - `docs/`: English requirements, protocol specifications, implementation status, and acceptance criteria.
 - `prompts/`: 16 development stages, each with dependencies, inputs, and completion criteria.

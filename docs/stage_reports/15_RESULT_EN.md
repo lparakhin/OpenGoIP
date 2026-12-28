@@ -2,6 +2,28 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## GoIP-1 MPPE interoperability
+
+FW-01, FW-08, SEC-03 and LANG-01. The [firmware guide](../FIRMWARE_ARCHITECTURE_EN.md)
+and [inventory](../FIRMWARE_INVENTORY.csv) cover 24 distinct repository packages and the local 68-11 OGIP004 build.
+The [ARM test report](../GOIP1_MPPE_LAB_EN.md) gives the build hash, commands, measurements and hardware checklist.
+The operator confirmed the 68-11 OGIP003 boot, a 40-bit tunnel and NTP on one gateway.
+The failure of a previous direct HTTP transfer remains unresolved.
+
+- `python3 tools/verify_goip1_pptp.py` verified both OGIP003 inputs. The 68-11 builder produced identical files twice.
+  `python3 tools/firmware_lab/test_image.py` passed three tests. All 1,238 entries matched the expected contents.
+  Repacking recovered 29,587 bytes inside BASE. No package entered the server import directory.
+- `python3 tools/firmware_lab/bench.py` with the final package negotiated 128 bits in both directions.
+  The long session delivered 4,099 matching packets per direction after six intentional omissions.
+  A second session delivered 296 matching packets per direction. The unmodified control negotiated 40 bits.
+- `python3 tools/check_dev.py` passed 469 application tests, 60 protocol tests and the portal syntax check.
+  `python3 tools/build_openapi.py --check` passed. No endpoint, migration or VPN server policy changed.
+- PostgreSQL 17 tests in [gateway uptime](../../tests_postgres/test_gateway_uptime.py) checked transitions from
+  OGIP003 to OGIP004 and back. They rejected a serial conflict, the wrong line count and an unknown 68-10 build.
+  The [resource test](../../tests_postgres/test_system_logs.py) checked explicit activation, revocation and the restart restriction.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` check the delivery files.
+  A spare board must still pass local recovery, boot, automatic reconnect, service checks and resource measurements.
+
 ## GoIP-1 firmware recovery
 
 FW-01, FW-08, SEC-03, UI-02 and LANG-01. A reported GoIP-1 upgrade from 68-2 to 68-11-OGIP002

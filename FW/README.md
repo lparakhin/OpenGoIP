@@ -7,6 +7,12 @@ CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected 
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
 
+## Identify a build
+
+Read the [architecture and regional controls](../docs/FIRMWARE_ARCHITECTURE_EN.md) and [package inventory](../docs/FIRMWARE_INVENTORY.csv).
+The [68-11 OGIP004 client test](../docs/GOIP1_MPPE_LAB_EN.md) verified MPPE-128 in ARM emulation.
+The build script writes a local file outside this library. A real gateway has not completed this test.
+
 ## GoIP-1 originals and PPTP recovery
 
 [Original 68-2, 68-9, 68-10 and 68-11](Original-GoIP1/) · [Original hashes](Original-GoIP1/SHA256SUMS) · [Direct recovery](../docs/NATIVE_DEPLOYMENT_EN.md#recover-a-gateway-behind-nat)

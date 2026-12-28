@@ -1,5 +1,13 @@
 # Development progress
 
+## GoIP-1 MPPE interoperability and firmware architecture
+
+FW-01, FW-08, SEC-03 and LANG-01. The [architecture guide](FIRMWARE_ARCHITECTURE_EN.md) records package layouts,
+PPTP dependencies, home MCC and operator checks. The [bench report](GOIP1_MPPE_LAB_EN.md) covers
+the 68-11 OGIP004 build, 37,451 bytes of BASE padding and MPPE-128 in two client sessions.
+The server recognizes the exact version for monitoring. No board, VPS or database schema changed.
+See [Stage 15](stage_reports/15_RESULT_EN.md#goip-1-mppe-interoperability) for verification and remaining tests.
+
 ## GoIP-1 firmware recovery
 
 FW-01, FW-08, SEC-03, UI-02 and LANG-01. [Stage 15](stage_reports/15_RESULT_EN.md#goip-1-firmware-recovery)

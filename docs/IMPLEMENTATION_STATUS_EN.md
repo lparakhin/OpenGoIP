@@ -1,5 +1,10 @@
 # Development stage status
 
+The [firmware guide](FIRMWARE_ARCHITECTURE_EN.md) covers all four hardware families and the known regional controls.
+The [68-11 OGIP004 component test](GOIP1_MPPE_LAB_EN.md) verified MPPE-128 against OpenGoIP in ARM emulation.
+The server recognizes this exact version for same-device updates and optional resource readings.
+The line restart list and the deployed firmware library remain unchanged. Board tests remain open.
+
 [Schema 118](../goipcontrol/migrations/118_firmware_recovery.sql) supports a temporary
 [firmware recovery link](NATIVE_DEPLOYMENT_EN.md#recover-a-gateway-behind-nat) for one router address.
 The installer imports four original GoIP-1 packages and two [OGIP003 lab builds](../FW/OGIP003-GoIP1/TESTS.md).

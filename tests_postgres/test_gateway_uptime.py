@@ -135,7 +135,9 @@ class UptimeTests(PostgresCase):
             db.execute("INSERT INTO device_identity_reports(device_id,serial,firmware,model,observed_at) "
                        "VALUES(?,'GOIP-TEST',?,'GoIP',now()-interval '2 hours')", (self.device, original))
         self.write(self.config, self.login_data)
-        for value in (updated, 'GHSFVT-1.1-68-11-OGIP003', original):
+        restored = 'GHSFVT-1.1-68-11-OGIP003'
+        versions = (updated, restored, 'GHSFVT-1.1-68-11-OGIP004', restored, original)
+        for value in versions:
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")
             claim = uptime.claim(self.settings, self.identity)
@@ -158,7 +160,7 @@ class UptimeTests(PostgresCase):
                                             (self.device,)).fetchone()['firmware'], value)
         with Connection(self.settings) as db:
             self.assertEqual(db.execute("SELECT count(*) AS n FROM audit WHERE action='gateway.firmware.observed' "
-                                        "AND entity_id=?", (self.device,)).fetchone()['n'], 3)
+                                        "AND entity_id=?", (self.device,)).fetchone()['n'], len(versions))
 
     def test_firmware_change_requires_fresh_matching_serial_and_layout(self):
         check = dict(serial='GOIP-TEST', firmware='GHSFVT-1.1-68-2', capacity=1, base_xml=True)
@@ -167,6 +169,10 @@ class UptimeTests(PostgresCase):
                 ('', 'GHSFVT-1.1-68-11', 1, 'firmware_changed'),
                 ('GOIP-TEST', 'GHSFVT-1.1-68-11', 4, 'firmware_changed'),
                 ('GOIP-TEST', 'GST1610-1.01-70-18', 1, 'firmware_changed'),
+                ('OTHER', 'GHSFVT-1.1-68-11-OGIP004', 1, 'identity_changed'),
+                ('GOIP-TEST', 'GHSFVT-1.1-68-11-OGIP004', 4, 'firmware_changed'),
+                ('GOIP-TEST', 'GHSFVT-1.1-68-10-OGIP004', 1, 'firmware_changed'),
+                ('GOIP-TEST', 'GHSFVT-1.1-68-11-OGIP004', 1, 'ok'),
                 ('GOIP-TEST', 'GHSFVT-1.1-68-11', 1, 'ok')):
             ports = ''.join(f'<l{k}_gsm_sim/>' for k in range(1, rows + 1))
             page = f'<status><sn>{sn}</sn><version>{fw}</version>{ports}</status>'.encode()
