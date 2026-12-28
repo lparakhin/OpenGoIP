@@ -1,5 +1,9 @@
 # GoIP and SIM Bank firmware
 
+The [OGIP005 report](../docs/REGIONAL_FIRMWARE_LAB_EN.md) covers four GoIP-1 branches and three GST 70-19 variants.
+These local test images stay outside the release library. See [CHN, OVS and OVS2](../docs/FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway)
+for the original restrictions, Remote SIM settings and changes in OGIP005.
+
 This library contains original GoIP-1 packages and modified laboratory builds. The native VPS installer adds these releases to **Platform → Firmware**.
 It does not create device download links or install firmware on a gateway.
 Open **Changelog** on an imported release to read the changes. The installer checks for a nonempty

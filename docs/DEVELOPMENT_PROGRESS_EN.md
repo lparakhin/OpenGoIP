@@ -1,5 +1,12 @@
 # Development progress
 
+## OGIP005 regional profiles
+
+FW-01, FW-08, SEC-03 and LANG-01. The [profile reference](FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway)
+distinguishes home identities, serving reports and the Remote SIM switch. The [OGIP005 report](REGIONAL_FIRMWARE_LAB_EN.md)
+records the seven build inputs, test commands, file comparisons and hardware limits.
+[Stage 15](stage_reports/15_RESULT_EN.md#ogip005-regional-profiles) records the ARM and server checks. No device or VPS changed.
+
 ## GoIP-1 MPPE interoperability and firmware architecture
 
 FW-01, FW-08, SEC-03 and LANG-01. The [architecture guide](FIRMWARE_ARCHITECTURE_EN.md) records package layouts,

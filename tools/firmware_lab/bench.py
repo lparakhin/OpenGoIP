@@ -130,15 +130,24 @@ class Interop(PppTests):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('package', type=Path)
-    path = parser.parse_args().package
+    parser.add_argument('--lab4', type=Path, help='For 68-11 OGIP005, directory containing the OGIP004 input')
+    args = parser.parse_args()
+    path = args.package
     case = Interop()
     case.original = tree(base(source()))[CLIENT][1]
     package = path.read_bytes()
-    require(inspect(CURRENT + '.pkg', package) == (CURRENT + '.pkg', '', 'GoIP'), 'Portal parser')
-    case.candidate = verify(package)
+    if args.lab4:
+        import regional
+        name = regional.version(11)
+        _, after, _ = regional.check(11, regional.source(11, args.lab4), package)
+        case.candidate = after[CLIENT][1]
+    else:
+        name = CURRENT
+        case.candidate = verify(package)
+    require(inspect(name + '.pkg', package) == (name + '.pkg', '', 'GoIP'), 'Portal parser')
     outcome = unittest.TextTestRunner().run(unittest.TestSuite([case]))
     if not outcome.wasSuccessful():
         sys.exit(1)
     print('(TX, RX) ARM instruction hook counts for IP sizes', SIZES)
     print('OGIP003:', case.work(case.original))
-    print('OGIP004:', case.work(case.candidate))
+    print(name, case.work(case.candidate))

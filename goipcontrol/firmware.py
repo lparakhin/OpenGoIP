@@ -50,6 +50,15 @@ GOIP1_LAB = {
     'cc9e00b610c957378c2b182842759d106772bb73539754dfb079c869cd77d133',
     '1947b3ebbec711fd545544e58a54abdb42e14bc2bb0d9440fec29facf4bf27cf',
 }
+REGIONAL_LAB = {
+    '702dc72ecbbf1893a50b2284bac5161085520d9395d63c0fc620b492c4684019',
+    'a2f0d022ea70f954676ee289106fef08801583524c65768b642ba901edda509a',
+    '44eb234a149d8ad0588c07bc05e2b4eb465cb223c0702b9c01ec14677a50954c',
+    'b62a549b8b4bffd3deebc66252ea7caade2f977feedf0b066c15e7a7b4eec786',
+    '9177c8eb93f3fc496dd040a995ea7ed4ddf9475326294f3a0962421d797b8076',
+    '8530e3bcf3daebdf2dd7f8ce23bf0adc36f51fe1132d4e5ec1d2a658e5503a61',
+    'b867e430f83c84f08ca68e0561ea2d00e3de8ec4ee52801430ca9e96309335ce',
+}
 TUNNEL = IPv4Network('10.243.84.0/24')
 
 
@@ -67,6 +76,8 @@ def recovery_source(value):
 def vpn_warning(name, digest):
     if digest in MISSING_PPTP:
         return 'This build has no PPTP client. After restart the gateway cannot reconnect by VPN.'
+    if digest in REGIONAL_LAB or (name.endswith('-OGIP005.pkg') and name.startswith(('GST1610-', 'GHSFVT-'))):
+        return 'Regional lab build. Test boot, Remote SIM and VPN on a spare gateway with local recovery.'
     if digest in GOIP1_LAB:
         return 'Lab build with PPTP. Boot and VPN reconnection still need hardware tests. Use a spare gateway with local recovery.'
     if name.startswith('GHSFVT-') and digest not in GOIP1_PPTP:

@@ -31,7 +31,7 @@ DEVICES = device_identity.monitoring_devices(telnet=True)
 WEB_READY = "u.nonce IS NOT NULL AND COALESCE(u.result,'ok') IN ('ok','unavailable')"
 PPTP_PROFILE = f"d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_FIRMWARE}"
 RESOURCE_PROFILE = f"""(
-    (d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware='{device_identity.GST_RESOURCES}')
+    (d.kind='gateway' AND d.capacity IN (4,8,16,32) AND d.firmware IN {device_identity.GST_RESOURCE_FIRMWARE})
     OR (d.kind='gateway' AND d.capacity=1 AND d.firmware IN {device_identity.GHS_RESOURCES})
     OR (d.kind='simbank' AND d.firmware IN {device_identity.BANK_RESOURCE_FIRMWARE} AND d.capacity BETWEEN 1 AND 32)
 )"""

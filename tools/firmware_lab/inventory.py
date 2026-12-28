@@ -50,13 +50,12 @@ def describe(path, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--candidate', type=Path)
+    parser.add_argument('--candidate', type=Path, action='append', default=[])
     args = parser.parse_args()
     paths = sorted((ROOT/'FW').rglob('*.pkg*'))
     for folder in ('research/firmware_analysis/inputs', 'research/hardware/firmware'):
         paths += sorted((ROOT/folder).glob('*.pkg'))
-    if args.candidate:
-        paths.append(args.candidate)
+    paths.extend(args.candidate)
     rows = {}
     locations = {}
     for path in paths:

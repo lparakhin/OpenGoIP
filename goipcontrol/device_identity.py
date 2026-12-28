@@ -26,17 +26,21 @@ GATEWAY_PORTS = (1, 4, 8, 16, 32)
 GHS_STOCK = tuple(f'GHSFVT-1.1-68-{n}' for n in (2, 9, 10, 11))
 GHS_RESOURCE_RELEASES = (tuple(f'{version}-OGIP002' for version in GHS_STOCK)
                          + ('GHSFVT-1.1-68-10-OGIP003', 'GHSFVT-1.1-68-11-OGIP003'))
-# The MPPE lab image keeps the status templates and infogsmres. Its test did not cover line restart.
+# The MPPE and regional lab images retain the status templates and resource command. Exclude line restart.
 GHS_RESTART = GHS_STOCK + GHS_RESOURCE_RELEASES
-GHS_RESOURCES = GHS_RESOURCE_RELEASES + ('GHSFVT-1.1-68-11-OGIP004',)
+GHS_REGIONAL = tuple(f'{version}-OGIP005' for version in GHS_STOCK)
+GHS_RESOURCES = GHS_RESOURCE_RELEASES + ('GHSFVT-1.1-68-11-OGIP004', *GHS_REGIONAL)
 GHS_FIRMWARE = GHS_STOCK + GHS_RESOURCES
 BANK_RESOURCES = 'SMBT32-1.01-4-10-OGIP002'
 BANK_MCC = 'SMBT32-1.01-4-10-OGIP003'
 BANK_RESOURCE_FIRMWARE = (BANK_RESOURCES, BANK_MCC)
 BANK_FIRMWARE = ('SMBT32-1.01-4-10', *BANK_RESOURCE_FIRMWARE)
 GST_RESOURCES = 'GST1610-1.01-70-19-OGIP002'
+GST_REGIONAL = 'GST1610-1.01-70-19-OGIP005'
+GST_RESOURCE_FIRMWARE = (GST_RESOURCES, GST_REGIONAL)
+# Keep the new image outside the existing remote line restart list.
 GST_70_19 = ('GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog', 'GST1610-1.01-70-19-OGIP001', GST_RESOURCES)
-GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1', *GST_70_19)
+GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1', *GST_70_19, GST_REGIONAL)
 
 
 def monitoring_devices(*, telnet=False):

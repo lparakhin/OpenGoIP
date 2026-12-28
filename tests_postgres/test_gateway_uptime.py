@@ -136,7 +136,7 @@ class UptimeTests(PostgresCase):
                        "VALUES(?,'GOIP-TEST',?,'GoIP',now()-interval '2 hours')", (self.device, original))
         self.write(self.config, self.login_data)
         restored = 'GHSFVT-1.1-68-11-OGIP003'
-        versions = (updated, restored, 'GHSFVT-1.1-68-11-OGIP004', restored, original)
+        versions = (updated, restored, 'GHSFVT-1.1-68-11-OGIP004', *device_identity.GHS_REGIONAL, restored, original)
         for value in versions:
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")
@@ -173,6 +173,9 @@ class UptimeTests(PostgresCase):
                 ('GOIP-TEST', 'GHSFVT-1.1-68-11-OGIP004', 4, 'firmware_changed'),
                 ('GOIP-TEST', 'GHSFVT-1.1-68-10-OGIP004', 1, 'firmware_changed'),
                 ('GOIP-TEST', 'GHSFVT-1.1-68-11-OGIP004', 1, 'ok'),
+                ('OTHER', 'GHSFVT-1.1-68-11-OGIP005', 1, 'identity_changed'),
+                ('GOIP-TEST', 'GHSFVT-1.1-68-11-OGIP005', 4, 'firmware_changed'),
+                ('GOIP-TEST', 'GHSFVT-1.1-68-8-OGIP005', 1, 'firmware_changed'),
                 ('GOIP-TEST', 'GHSFVT-1.1-68-11', 1, 'ok')):
             ports = ''.join(f'<l{k}_gsm_sim/>' for k in range(1, rows + 1))
             page = f'<status><sn>{sn}</sn><version>{fw}</version>{ports}</status>'.encode()

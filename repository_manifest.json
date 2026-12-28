@@ -265,8 +265,8 @@
     },
     {
       "path": "FW/README.md",
-      "bytes": 6243,
-      "sha256": "2c74946f9afe5fc7eba31ce729e5b5d60d55f4c1fb11009f5b902efb044a921a"
+      "bytes": 6593,
+      "sha256": "68169166cd89f068d2f31290dad903e2ef79a54e9aac3725c4ea18498cbce975"
     },
     {
       "path": "FW/SECURITY_AND_RESOURCES.md",
@@ -545,8 +545,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 141164,
-      "sha256": "4d3686dc0c9672ad3152d84adfb336baa595ac3cf9044b79cd203cd6f82b45a4"
+      "bytes": 141659,
+      "sha256": "0cf57ca5b2fa551c614204617c64e762bbc82465de539259bdbc317fecd30502"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -575,8 +575,8 @@
     },
     {
       "path": "docs/FIRMWARE_ARCHITECTURE_EN.md",
-      "bytes": 14830,
-      "sha256": "768e368718d8e84ec03357a763842a87913b64ba72d12cb3f32e79011cdf9336"
+      "bytes": 21184,
+      "sha256": "78c4cfc4a0ad6c2ab35bdbc71700315aaed0236370c10f81927eb2324c15a532"
     },
     {
       "path": "docs/FIRMWARE_FINDINGS_EN.md",
@@ -585,8 +585,8 @@
     },
     {
       "path": "docs/FIRMWARE_INVENTORY.csv",
-      "bytes": 8962,
-      "sha256": "df3833deb3d263bc45504ff372ef37743bc65f54390f304b3c9c0b193d5c527e"
+      "bytes": 11253,
+      "sha256": "083a4803d1e116afad5682d388f8437cfcf176ac88df0b115e7dac29fe1e562c"
     },
     {
       "path": "docs/FIVE_ITEM_COMPLETION_AUDIT_EN.md",
@@ -615,8 +615,8 @@
     },
     {
       "path": "docs/GOIP1_MPPE_LAB_EN.md",
-      "bytes": 9197,
-      "sha256": "40cbdf997ca1e662e3e64109eb7541df6e8db41bcae6d70d3bbdfc6b5193f593"
+      "bytes": 9219,
+      "sha256": "ade15b741b60d566f51f036df02068d2c3805bf4e12d55c180a8d23d3e6f0620"
     },
     {
       "path": "docs/GS_AND_MODEM_AT_REFERENCE_EN.md",
@@ -640,8 +640,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 73940,
-      "sha256": "4b288b20a3403c2a9a80f96f9a706d1d1d38f05eb0aa0ebd449dd440e668e7b6"
+      "bytes": 74302,
+      "sha256": "7b27e1a364b3270c81b26063590ab3199fb31b81ecc80e107e5822d11750c324"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -742,6 +742,11 @@
       "path": "docs/RADMIN_WIRE_PROTOCOL_SPEC_EN.md",
       "bytes": 18249,
       "sha256": "eb612d1027f98f4fde1906fbe85a789ac007449559363eb229ed983120a6bfbc"
+    },
+    {
+      "path": "docs/REGIONAL_FIRMWARE_LAB_EN.md",
+      "bytes": 9837,
+      "sha256": "25c412210fe50a1a86898b4d3e75c55afa282472cfaa7645a115d76fe8c253b6"
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
@@ -1005,8 +1010,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 644073,
-      "sha256": "c5c370b835d70ef404bbe8ad0346e30946409a5f96eae6d9cbdc3c96d795b1eb"
+      "bytes": 646179,
+      "sha256": "f25c273ec999f3aa958535db64dce309d805bceea299911d56e1c3ce33713655"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -1115,8 +1120,8 @@
     },
     {
       "path": "goipcontrol/device_identity.py",
-      "bytes": 13249,
-      "sha256": "b477a73fb88281d08fdba5c303f303c66398b0d58f4f1d2753f23c274dfc497e"
+      "bytes": 13517,
+      "sha256": "4468018b109b4eb9ceaf46ce8e4ea581d17f0c024d7644bbaf2f126689a90272"
     },
     {
       "path": "goipcontrol/device_networks.py",
@@ -1150,8 +1155,8 @@
     },
     {
       "path": "goipcontrol/firmware.py",
-      "bytes": 13641,
-      "sha256": "115bb4bdbf378c3badb5409565479591bf502f84fc3430eaa3f1cec1017f5bf7"
+      "bytes": 14382,
+      "sha256": "6f307b4a017d8937bea550154d9a5fba0c2b7a40b4df9dc0b97574d3b74caa23"
     },
     {
       "path": "goipcontrol/firmware_bundle.py",
@@ -2075,8 +2080,8 @@
     },
     {
       "path": "goipcontrol/system_logs.py",
-      "bytes": 30906,
-      "sha256": "20d60854a0488f840fbbafa760e7cae6c0aa82b459781bcdaf029f13ea400385"
+      "bytes": 30915,
+      "sha256": "f549653f4259bb5af717c75468983d8a74175b3311198d14e693b41b4cb2eb64"
     },
     {
       "path": "goipcontrol/tcp_admission.py",
@@ -132229,6 +132234,11 @@
       "sha256": "c9dbdfc6833e4cf817ee2bcb5af9e715d9dd5a99fac5aeddf9821644e9ce3a74"
     },
     {
+      "path": "tests/test_regional_lab.py",
+      "bytes": 1123,
+      "sha256": "1d1aa52c19fedfa08c5c60b07a99501bce92fa7d15608f40800a8a8b8fc73cd9"
+    },
+    {
       "path": "tests/test_sim_transport.py",
       "bytes": 8605,
       "sha256": "e05b62e5fb9089fac1c6a3664fb9f464690f2f7fc07ee4d85a8736aae924e0d0"
@@ -132320,8 +132330,8 @@
     },
     {
       "path": "tests_postgres/test_gateway_uptime.py",
-      "bytes": 36138,
-      "sha256": "d2990da212334f42811bc64cf4422c6f78f84a53cdc9e5da5150420e6233333a"
+      "bytes": 36410,
+      "sha256": "340bb493bb4bf4ba218de4439b7d83c861acc2493bcdd6a7675dd4e2cc49782c"
     },
     {
       "path": "tests_postgres/test_inventory_jobs.py",
@@ -132415,8 +132425,8 @@
     },
     {
       "path": "tests_postgres/test_system_logs.py",
-      "bytes": 57946,
-      "sha256": "03473d16be4d6b938f6557f6692f6d319a7352a3cac91e014a207835f86835bd"
+      "bytes": 58658,
+      "sha256": "993a03e6c0b7df27b6ab003364d7412bc54b8b77dae576164904cc33d53d0528"
     },
     {
       "path": "tests_postgres/test_telegram_monitor.py",
@@ -132515,13 +132525,18 @@
     },
     {
       "path": "tools/firmware_lab/bench.py",
-      "bytes": 6121,
-      "sha256": "99be6f5a4dd8a6e61df2e87b7a5f042d267d637a9b21697ed282f8d76b1ad562"
+      "bytes": 6475,
+      "sha256": "e3212739742174d2e12d2867f349c97c8f61bc97d279c196ba61d8965b0611ea"
     },
     {
       "path": "tools/firmware_lab/build.py",
-      "bytes": 8090,
-      "sha256": "97e6a4b7a4ccad85e43f2add4e843a4028b60349da4919cc1a23d4f556c151c5"
+      "bytes": 8990,
+      "sha256": "f384494e044e571ecdaf6e1c5123b71eb9a8453496905943b35dc503a82bf34c"
+    },
+    {
+      "path": "tools/firmware_lab/gst_regional.py",
+      "bytes": 7871,
+      "sha256": "4cc611ce987942385dd532a0a8449bff5a72ffd528357b8a358a89550dffddf1"
     },
     {
       "path": "tools/firmware_lab/image.py",
@@ -132530,13 +132545,23 @@
     },
     {
       "path": "tools/firmware_lab/inventory.py",
-      "bytes": 3255,
-      "sha256": "89b73d4941ccfa9d962eec64c548e895cec59aecc97eba6e57b9eba28b5f99c9"
+      "bytes": 3257,
+      "sha256": "f712ee7e1fafcdb145e8d7816686bcf098fb4f27bae11ec3fb7b6de78a399a7c"
     },
     {
       "path": "tools/firmware_lab/layout.json",
       "bytes": 4246,
       "sha256": "77373aa6e1bb25e55b2b7c6ea0522f8ccb5e5dc51a004c1a28b66bafe79809ea"
+    },
+    {
+      "path": "tools/firmware_lab/region_bench.py",
+      "bytes": 17570,
+      "sha256": "be1710658c590f69d55b680eadbcf32aeabbe7afa05611bb9f80c38abaa3aaf2"
+    },
+    {
+      "path": "tools/firmware_lab/regional.py",
+      "bytes": 6710,
+      "sha256": "94db41940df9518130cdd409adaa6e8fe8e9de52984431d96f0771bb73f3b804"
     },
     {
       "path": "tools/firmware_lab/requirements.txt",

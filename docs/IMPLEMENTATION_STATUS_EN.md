@@ -1,5 +1,9 @@
 # Development stage status
 
+[OGIP005](REGIONAL_FIRMWARE_LAB_EN.md) skips regional profile selection for radio operation in four GoIP-1 and three GST lab builds.
+The service still checks the saved Remote SIM switch and LAN. The server recognizes these builds for identity and optional monitoring.
+Tests covered isolated ARM decisions and operator reports. Hardware acceptance remains open.
+
 The [firmware guide](FIRMWARE_ARCHITECTURE_EN.md) covers all four hardware families and the known regional controls.
 The [68-11 OGIP004 component test](GOIP1_MPPE_LAB_EN.md) verified MPPE-128 against OpenGoIP in ARM emulation.
 The server recognizes this exact version for same-device updates and optional resource readings.

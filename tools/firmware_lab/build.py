@@ -1,4 +1,4 @@
-"""Repack only the pinned GoIP-1 68-11 OGIP003 BASE. No device or network operations."""
+"""Repack pinned GoIP-1 BASE images. No device or network operations."""
 import argparse
 from hashlib import md5, sha256
 import json
@@ -105,6 +105,12 @@ def repack(fs):
     client, patch = old[CLIENT][1], old[PATCH][1]
     require(patch == b'PATCH=1-68-11-OGIP003\n', 'Version mismatch')
     new = upgrade(client)
+    return rewrite(fs, {client: new, patch: b'PATCH=1-68-11-OGIP004\n'}, regroup=True)
+
+
+def rewrite(fs, changes, *, regroup=False):
+    """Replace fixed-size bodies. Only OGIP004 changes fragment placement."""
+    require(all(before and len(before) == len(after) for before, after in changes.items()), 'File lengths')
     istart, dstart = struct.unpack_from('<II', fs, 20)
     lookup = number(fs, 59)
     fstart = number(fs, lookup)
@@ -116,7 +122,7 @@ def repack(fs):
     inode_refs, dir_refs = refs(it, dt, ii, di)
     original = [fs[p:p+w] for p, w in struct.iter_unpack('<II', ft)]
     fragments = [unpack(z) for z in original]
-    require(len(fragments) == 76, 'Fragment count')
+    require(len(fragments) == number(fs, 55), 'Fragment count')
     result = bytearray(fs[:63])
     entries, contents = {}, {}
     for pos, kind, length in records(it):
@@ -139,8 +145,7 @@ def repack(fs):
             chunks.append(fs[start:start+w])
             start += w
         body = b''.join(map(unpack, chunks))
-        if body == client:
-            body = new
+        body = changes.get(body, body)
         require(len(body) == size, 'File length')
         for i, block in enumerate(chunks):
             raw = body[i*BLOCK:(i+1)*BLOCK]
@@ -148,29 +153,18 @@ def repack(fs):
             struct.pack_into('<I', it, pos+24+4*i, len(packed))
             result.extend(packed)
 
-    # The layout lists each unique (old fragment, offset) for the small executables and web resources.
-    plan = json.loads(Path(__file__).with_name('layout.json').read_text('ascii'))
-    require(sorted(tuple(key) for group in plan for key in group) == sorted(k for k in contents if k[0] < 58),
-            'Incomplete fragment plan')
-    placement, groups = {}, []
-    for group in plan:
-        data = bytearray()
-        for key in map(tuple, group):
-            placement[key] = (len(groups), len(data))
-            data.extend(contents[key])
-        groups.append(compress(data))
-    for index in range(58, len(fragments)):
-        raw = fragments[index]
-        for key in contents:
-            if key[0] == index:
-                placement[key] = (len(groups), key[1])
-        if patch in raw:
-            raw = raw.replace(patch, b'PATCH=1-68-11-OGIP004\n')
-            groups.append(compress(raw))
-        else:
-            groups.append(original[index])
-    for pos, key in entries.items():
-        struct.pack_into('<II', it, pos+12, *placement[key])
+    for key, part in contents.items():
+        if part in changes:
+            index, offset = key
+            raw = fragments[index]
+            fragments[index] = raw[:offset] + changes[part] + raw[offset+len(part):]
+            contents[key] = changes[part]
+    if regroup:
+        require(len(fragments) == 76, 'Wrong OGIP004 layout')
+        groups = regroup_004(it, contents, entries, fragments, original)
+    else:
+        groups = [block if unpack(block) == raw else compress(raw)
+                  for raw, block in zip(fragments, original, strict=True)]
     records_out = bytearray()
     for data in groups:
         records_out.extend(struct.pack('<II', len(result), len(data)))
@@ -188,8 +182,34 @@ def repack(fs):
     struct.pack_into('<I', result, 12, len(result))
     result.extend(fs[number(fs, 12):number(fs, 8)])
     struct.pack_into('<I', result, 8, len(result))
-    require(len(result) <= CAPACITY, 'BASE overflow')
-    return bytes(result).ljust(CAPACITY, b'\0')
+    require(len(result) <= len(fs), 'BASE overflow')
+    return bytes(result).ljust(len(fs), b'\0')
+
+
+def regroup_004(it, contents, entries, fragments, original):
+    # The layout lists each unique (old fragment, offset) for the small executables and web resources.
+    plan = json.loads(Path(__file__).with_name('layout.json').read_text('ascii'))
+    require(sorted(tuple(key) for group in plan for key in group) == sorted(k for k in contents if k[0] < 58),
+            'Incomplete fragment plan')
+    placement, groups = {}, []
+    for group in plan:
+        data = bytearray()
+        for key in map(tuple, group):
+            placement[key] = (len(groups), len(data))
+            data.extend(contents[key])
+        groups.append(compress(data))
+    for index in range(58, len(fragments)):
+        raw = fragments[index]
+        for key in contents:
+            if key[0] == index:
+                placement[key] = (len(groups), key[1])
+        if raw != unpack(original[index]):
+            groups.append(compress(raw))
+        else:
+            groups.append(original[index])
+    for pos, key in entries.items():
+        struct.pack_into('<II', it, pos+12, *placement[key])
+    return groups
 
 
 def build():

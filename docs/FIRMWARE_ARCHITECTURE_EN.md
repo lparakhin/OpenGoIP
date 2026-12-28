@@ -1,7 +1,7 @@
 # GoIP and SIM Bank firmware architecture
 
 Use this guide to identify a package, locate a service and assess a reported fault.
-The [inventory](FIRMWARE_INVENTORY.csv) covers 24 distinct package images in the repository and one [GoIP-1 test build](GOIP1_MPPE_LAB_EN.md).
+The [inventory](FIRMWARE_INVENTORY.csv) covers 24 distinct package images in the repository plus [OGIP004](GOIP1_MPPE_LAB_EN.md) and [seven OGIP005 builds](REGIONAL_FIRMWARE_LAB_EN.md).
 It combines copies with identical SHA-256 values. The location with the `lab/` prefix identifies the local build output.
 The installer reads only the [release library](../FW/README.md).
 
@@ -109,7 +109,7 @@ Standard and CM share model names. Confirm the installed DSP. The updater can ap
   The running BASE can therefore differ from the BASE in the selected file.
 - The lab releases change local network checks. Only FVDSP changes the periodic Ethernet restart when PPTP is active or configured.
   A restart can interrupt several lines. It differs from the missing client in GHSFVT.
-- All ten GST packages contain the PPTP client and launcher. The [client tests](../FW/CAPACITY_AND_VPN.md#pptp-negotiation)
+- The ten GST inputs and the three OGIP005 builds contain the PPTP client and launcher. The [client tests](../FW/CAPACITY_AND_VPN.md#pptp-negotiation)
   cover MPPE-40. No GST image received the GoIP-1 MPPE change.
 - GST can send extended SMS receive fields. The GoIP-1 sender can omit these fields.
   Keep separate modem profiles for registration, BCCH and cell identity. See the [radio reference](GS_AND_MODEM_AT_REFERENCE_EN.md).
@@ -139,6 +139,78 @@ A bank has no serving cellular network of its own. OGIP002 adds monitoring.
 Its release number is independent of OGIP003 for the gateway.
 
 ## MCC, MNC and regional controls
+
+### How the AREA profile affects a gateway
+
+`AREA` is a device setting. A firmware version or a SIM does not identify the value on an individual board.
+The gateway reads several independent values.
+
+| Value | Meaning | Where it acts |
+|---|---|---|
+| `AREA` | Regional profile supplied to the application | Startup, operator classification, some scripts and page conditions |
+| `AREA_CODE` | Result of an earlier network classification | On some GST units, a startup script can use this result to initialize an empty `AREA` |
+| `LINE_LOCK` | Home SIM restriction | The single-line handler or the result of a GST line aggregation |
+| `AREA_LOCK` | Serving network restriction | The operator handler sets a status field and returns a decision to its caller |
+| `REMOTE_SIM` | Separate platform value in the CHN condition | Can prevent the display, save and startup of Remote SIM |
+| `RMSIM_ENABLE` | User selection in **Configurations → Preferences → Remote Server** | The service requires `1` and an active LAN. The GSM status page reports this setting. |
+
+#### Original profiles
+
+The following table describes the reference GoIP-1 code. GST 70-18 uses similar decisions and maintains per-line state.
+The application distinguishes the home MCC from the operator that the modem reports. These checks do not determine whether a carrier accepts registration.
+
+| Profile | Regional behavior | What an operator can observe |
+|---|---|---|
+| `CHN` | Mainland China edition. The application can set the area lock if it classifies the serving network as outside mainland China. Some operator names have explicit exceptions. | The web page can report that services are forbidden. With `REMOTE_SIM=0`, the preferences page hides the Remote SIM controls and the launcher waits. |
+| `OVS` | International edition. The application can set the area lock when the serving network matches its mainland China classifier. | The web page warns about a limit of five calls or SMS. The warning alone does not establish how the firmware counts or resets these events. |
+| `OVS2` | International edition with an additional home SIM check. The application compares the first three IMSI digits with 454, 455, 460 and 466. The serving check also applies. | The home SIM can set the line lock even in another country. A foreign SIM can trigger the area lock on a visited network. |
+| Empty | No profile was supplied. The operator routine can write `AREA_CODE`. | In inspected GST 70-19 builds, `etc/init.d/rc` calls `area_set` for modules other than G610, H330 and MC8618. When `AREA` is empty, the script can store CHN for code 1 or OVS for code 0 in hardware data. This script was absent from the inspected GoIP-1 68-11 file tree. |
+| Other nonempty text | The GoIP-1 startup routine does not assign a recognized profile. The original serving classifier can still use its international default. | An unknown value does not reliably disable the restrictions. |
+
+#### Registration and roaming
+
+In the original GoIP-1 operator path, the modem can supply a [current operator](../research/firmware_analysis/results/g1_ata/annotated/000153e0_FUN_000153e0.c)
+or a [scan list](../research/firmware_analysis/results/g1_ata/annotated/00015034_FUN_00015034.c).
+For a current report, the program checks the quoted field. A numeric field can begin with `460`.
+A name can contain `CMCC`, `UNICOM` or another recognized label.
+For a scan, the program checks the operator name of the current entry (status 2). It stores the numeric PLMN separately.
+A visible neighbor with status 1 does not by itself select the area lock. A manually selected operator is a separate setting.
+
+For example, the original 68-11 application in OVS2 accepts the home MCC 250 in the SIM check.
+A current operator of `46001` or `CMCC` can still set the area lock.
+In the reverse case, a home MCC of 460 with serving PLMN `25001` can set the line lock.
+The calls and SMS paths can read the operator decision. A lock does not prove that the modem received a network registration rejection.
+Use the [roaming interpretation](NETWORK_ROAMING_EN.md) to check registration independently.
+
+#### Remote SIM switch
+
+On the original firmware, the two expressions `AREA=CHN` and `REMOTE_SIM=0` must both be true to activate the regional gate.
+The [launcher](../research/firmware_analysis/extracted/goip1_root/usr/bin/start_smb) repeats a 3,600-second wait.
+The matching [preference form](../research/firmware_analysis/extracted/goip1_root/usr/share/httpd/default/en_US/include/preference.html)
+also excludes the display and save sections. A saved Enable selection can coexist with a client that has not started.
+The MCC handlers examined here do not write `RMSIM_ENABLE`. The shipped default of zero is not evidence of the current value on a configured board.
+
+#### OGIP005 laboratory behavior
+
+The [seven OGIP005 builds](REGIONAL_FIRMWARE_LAB_EN.md) skip the radio profile assignment.
+They leave `AREA` in place and do not assign a substitute profile. The modified radio paths also skip home and serving region decisions.
+This applies to all operators, including those outside the four original MCCs. No change to a SIM, IMSI or reported PLMN is necessary.
+GST startup skips the automatic `area_set` call. No test writes hardware information.
+The original equipment identity controls, firmware compatibility decisions, user network selection and operator policies stay in effect.
+
+The two preference templates retain the on/off controls and the original save expression.
+The launcher starts after the normal two-second delay if the service manager starts it. The original service dependencies remain in effect.
+
+| Saved switch | LAN | Result under the OGIP005 service rules |
+|---|---|---|
+| Disable | Up or down | The Remote SIM service dependency is unsatisfied. |
+| Enable | Down | The service waits for LAN. |
+| Enable | Up | The service can start without the regional wait. A working server route and card assignment are still required. |
+
+The tests use synthetic values and isolated routines. The installed `AREA` and `REMOTE_SIM` values on a particular board remain unknown.
+There is no need to change them for this test. Never infer the profile from a gateway serial number, an IMSI or an IP address.
+
+### Original regional conditions by component
 
 The first three digits of the IMSI identify the home MCC. The following two or three digits identify the MNC.
 Keep leading zeros. Registration and operator reports identify the serving network.

@@ -332,6 +332,19 @@ class SystemLogTests(PostgresCase):
         with self.assertRaises(system_logs.Revoked):
             system_logs.authorized(self.settings, row)
 
+    def test_regional_builds_keep_read_only_monitoring_and_no_line_restart(self):
+        self.enroll(capacity=4, firmware=device_identity.GST_REGIONAL)
+        self.web_login()
+        state = self.status()['resources']
+        self.assertTrue(state['supported'])
+        self.assertFalse(state['enabled'])
+        for version in (*device_identity.GHS_REGIONAL, device_identity.GST_REGIONAL):
+            ports = (1,) if version.startswith('GHS') else (4, 8, 16, 32)
+            for capacity in ports:
+                device = dict(firmware=version, capacity=capacity)
+                for mode in ('sms_native', 'sim_native'):
+                    self.assertFalse(jobs.gateway_restart_supported(device, mode))
+
     def test_goip1_monitor_keeps_model_specific_profile(self):
         self.enroll(firmware='GHSFVT-1.1-68-9-OGIP002')
         with Connection(self.settings) as db:

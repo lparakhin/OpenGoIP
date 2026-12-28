@@ -2,6 +2,30 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## OGIP005 regional profiles
+
+FW-01, FW-08, SEC-03 and LANG-01. See the [original profiles](../FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway)
+and the [build and test procedure](../REGIONAL_FIRMWARE_LAB_EN.md). The [inventory](../FIRMWARE_INVENTORY.csv)
+identifies the seven local images by SHA-256. No image entered the native import library.
+
+- The regional builders reproduced all seven files. A separate extraction confirmed the expected file changes.
+  The ARM tests in `tools/firmware_lab/region_bench.py` passed 2,640 GoIP-1 decisions, 576 operator reports,
+  672 GST decisions and the profile checks. The final 68-11 image passed the two MPPE-128 sessions in `tools/firmware_lab/bench.py`.
+- `python3 tools/check_dev.py` passed 471 application tests, 60 protocol tests and the portal syntax check.
+  `python3 tools/build_openapi.py --check` passed. No endpoint, schema or server encryption policy changed.
+- `PYTHONPATH=tests python3 -m unittest -v test_native_pptp.PppTests` passed all 15 cases.
+  The PPP server matches revision `5bda6c5`. It requests MPPE-128 first and accepts a peer request for MPPE-40 per session.
+- `npm ci` used the lock file in a temporary directory. `npm run check:portal` passed.
+  Two local login checks timed out. A repeat of the unchanged `npm run test:ui` passed 20 sections and 14 dialogs on SQLite.
+  This DOM check did not test a browser layout.
+- Five targeted PostgreSQL tests passed with `python -m unittest -v` on a disposable local database.
+  [Uptime](../../tests_postgres/test_gateway_uptime.py) covered firmware transitions, rollback, serial and layout.
+  [Monitoring](../../tests_postgres/test_system_logs.py) covered resource access and restart restrictions.
+  [Recovery](../../tests_postgres/test_firmware.py) covered the existing ticket guard.
+- `python3 tools/repository_manifest.py` and `python3 tools/repository_checks.py --verify-manifest` check the delivery.
+  No test used a board, production service, real SIM or external network. Full startup, switch persistence,
+  hardware reconnect and actual registration remain open.
+
 ## GoIP-1 MPPE interoperability
 
 FW-01, FW-08, SEC-03 and LANG-01. The [firmware guide](../FIRMWARE_ARCHITECTURE_EN.md)
