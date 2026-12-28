@@ -54,21 +54,27 @@ class GsmLoginUpgradeTests(PostgresCase):
             self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
 
     def test_schema_114_keeps_previous_bank_sample_and_login_scope(self):
-        migrate(self.settings, target=113)
+        self.check_bank_migration(113, device_identity.BANK_RESOURCES, device_identity.BANK_MCC)
+
+    def test_schema_119_keeps_ogip003_bank_sample_until_firmware_change(self):
+        self.check_bank_migration(118, device_identity.BANK_MCC, device_identity.BANK_MPPE)
+
+    def check_bank_migration(self, start, original, replacement):
+        migrate(self.settings, target=start)
         with Connection(self.settings) as db:
             db.execute("INSERT INTO devices(id,name,kind,capacity,serial,firmware,created_at) "
-                       "VALUES('bank','Bank','simbank',32,'unit',?,now()::text)", (device_identity.BANK_RESOURCES,))
+                       "VALUES('bank','Bank','simbank',32,'unit',?,now()::text)", (original,))
             db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,generation,nonce,ciphertext) "
                        "VALUES('bank','radmin',0,'bank','gen',repeat('1',12)::bytea,'placeholder')")
             db.execute("INSERT INTO device_simtest(generation,serial,firmware,nonce,ciphertext,result) "
-                       "VALUES('gen','unit',?,repeat('2',12)::bytea,'fixture','ok')", (device_identity.BANK_RESOURCES,))
+                       "VALUES('gen','unit',?,repeat('2',12)::bytea,'fixture','ok')", (original,))
             db.execute("INSERT INTO gateway_resources(generation,serial,firmware,nonce,sampled_at,busy_tenths,total_kib,free_kib) "
-                       "VALUES('gen','unit',?,repeat('2',12)::bytea,now(),15,27340,23860)", (device_identity.BANK_RESOURCES,))
+                       "VALUES('gen','unit',?,repeat('2',12)::bytea,now(),15,27340,23860)", (original,))
             previous = db.execute("SELECT * FROM gateway_resources").fetchone()
         migrate(self.settings)
         with Connection(self.settings) as db:
             self.assertEqual(db.execute("SELECT * FROM gateway_resources").fetchone(), previous)
-            db.execute("UPDATE device_simtest SET firmware=?", (device_identity.BANK_MCC,))
+            db.execute("UPDATE device_simtest SET firmware=?", (replacement,))
             self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
 
     def test_pptp_upgrade_preserves_running_gst_streams(self):
@@ -397,14 +403,20 @@ class SystemLogTests(PostgresCase):
             self.assertFalse(self.status()['resources']['enabled'])
 
     def test_bank_ogip003_requires_matching_simtest_firmware_and_login(self):
-        self.enroll(bank=True, firmware=device_identity.BANK_MCC)
+        self.check_bank_monitor(device_identity.BANK_MCC)
+
+    def test_bank_ogip005_requires_matching_simtest_firmware_and_login(self):
+        self.check_bank_monitor(device_identity.BANK_MPPE)
+
+    def check_bank_monitor(self, firmware):
+        self.enroll(bank=True, firmware=firmware)
         self.write('devices/'+self.device+'/simtest',
                    {'username':'admin', 'password':'synthetic-log-credential', 'automatic':False})
         action = {'action':'start-resources'}
         with Connection(self.settings) as db:
             db.execute("UPDATE device_simtest SET result='busy',firmware=?", (device_identity.BANK_RESOURCES,))
             self.write(self.path, action, status=409)
-            db.execute("UPDATE device_simtest SET firmware=?", (device_identity.BANK_MCC,))
+            db.execute("UPDATE device_simtest SET firmware=?", (firmware,))
             self.assertTrue(self.status()['resources']['supported'])
             self.write(self.path, action)
             row = system_logs.claim(self.settings, self.gen, '127.0.0.1')

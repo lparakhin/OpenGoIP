@@ -58,6 +58,10 @@ One field report confirms a working 68-11 OGIP003 session with MPPE-40.
 The [68-11 OGIP004 test](../docs/GOIP1_MPPE_LAB_EN.md) verifies 128-bit traffic in both directions in ARM emulation.
 Its 37,451 bytes of BASE padding belong to that specific package. See the [inventory](../docs/FIRMWARE_INVENTORY.csv).
 
+The [SMBT32 OGIP005 laboratory build](OGIP005-SMBT32/TESTS.md) selects the existing MPPE-128 code in the bank client.
+The factory build and OpenGoIP OGIP003 share the 40-bit configuration. The new image requires a server that accepts
+128 bits. The two MPPE contexts have the same size in both tests. Measure actual load on the board.
+
 ## IPsec
 
 The examined file systems showed no complete IKE daemon and ESP implementation.

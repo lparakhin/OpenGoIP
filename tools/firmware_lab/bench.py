@@ -8,6 +8,7 @@ import unittest
 
 from unicorn import UC_HOOK_CODE
 
+import smbt32
 from arm import Arm
 from image import CLIENT, CURRENT, base, require, source, tree, verify
 
@@ -134,17 +135,24 @@ if __name__ == '__main__':
     args = parser.parse_args()
     path = args.package
     case = Interop()
-    case.original = tree(base(source()))[CLIENT][1]
     package = path.read_bytes()
+    model = 'GoIP'
+    if path.name == smbt32.OUTPUT.name:
+        require(not args.lab4, 'GoIP-1 input not applicable to SIM Bank')
+        model, name = 'SMBT-32', smbt32.CURRENT
+        case.original = tree(smbt32.source()[smbt32.BASE])[smbt32.CLIENT][1]
+        case.candidate = smbt32.verify(package)
+    else:
+        case.original = tree(base(source()))[CLIENT][1]
     if args.lab4:
         import regional
         name = regional.version(11)
         _, after, _ = regional.check(11, regional.source(11, args.lab4), package)
         case.candidate = after[CLIENT][1]
-    else:
+    elif model == 'GoIP':
         name = CURRENT
         case.candidate = verify(package)
-    require(inspect(name + '.pkg', package) == (name + '.pkg', '', 'GoIP'), 'Portal parser')
+    require(inspect(name + '.pkg', package) == (name + '.pkg', '', model), 'Portal parser')
     outcome = unittest.TextTestRunner().run(unittest.TestSuite([case]))
     if not outcome.wasSuccessful():
         sys.exit(1)

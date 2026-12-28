@@ -1,7 +1,7 @@
 # GoIP and SIM Bank firmware architecture
 
 Use this guide to identify a package, locate a service and assess a reported fault.
-The [inventory](FIRMWARE_INVENTORY.csv) covers 31 distinct package images in the repository, including [seven OGIP005 builds](REGIONAL_FIRMWARE_LAB_EN.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
+The [inventory](FIRMWARE_INVENTORY.csv) covers 32 distinct package images in the repository, including [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) and [one OGIP005 bank build](../FW/OGIP005-SMBT32/TESTS.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
 It combines copies with identical SHA-256 values. The location with the `lab/` prefix identifies the local build output.
 The installer reads only the [release library](../FW/README.md).
 
@@ -133,7 +133,7 @@ PPTP negotiation, radio restrictions and live traffic remain unverified for GS.
 
 The 4-10 package contains a 319,488-byte APP at 4,096 and a 1,462,272-byte BASE at 323,584.
 Both are SquashFS 2.1. APP padding is 1,122 bytes in the original, 974 in OGIP002 and 1,112 in OGIP003.
-BASE padding stays at 3,545 bytes. The bank shares a CPU family with GoIP-1. Its reader and scheduler perform different tasks.
+These versions have 3,545 bytes of BASE padding. The bank shares a CPU family with GoIP-1. Its reader and scheduler perform different tasks.
 
 The `smb_sim` program reads the physical slots. The selected mode determines whether the embedded `smb_scheduler`
 or an external controller manages the route. A gateway uses `smb_module` on the other end.
@@ -141,6 +141,14 @@ An update can interrupt all slots. Check each card identity and current route af
 A bank has no serving cellular network of its own. OGIP002 adds monitoring.
 [OGIP003 for the bank](../FW/OGIP003-SMBT32/TESTS.md) changes the home MCC check and retains BASE.
 Its release number is independent of OGIP003 for the gateway.
+
+[SMBT32 OGIP005](../FW/OGIP005-SMBT32/TESTS.md) uses the bank OGIP003 image as its source.
+It changes both revision labels and selects MPPE-128 in the bank client. APP has 1,110 bytes of padding.
+BASE has 3,617 bytes of padding. Neither number indicates free RAM.
+The service manager reads the BASE configuration before the APP configuration. A test of the start lookup
+selected the first PPTP entry, which uses `/bin/start_pptp`. The launcher starts `/bin/pppmon` and `/bin/pptpcd`.
+The bank and GoIP-1 share a processor family and several libraries. Their layouts and application programs differ.
+Never install a GoIP-1 package on a SIM Bank.
 
 ## MCC, MNC and regional controls
 
@@ -196,7 +204,7 @@ The MCC handlers examined here do not write `RMSIM_ENABLE`. The shipped default 
 
 #### OGIP005 laboratory behavior
 
-The [seven OGIP005 builds](REGIONAL_FIRMWARE_LAB_EN.md) skip the radio profile assignment.
+The [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) skip the radio profile assignment.
 They leave `AREA` in place and do not assign a substitute profile. The modified radio paths also skip home and serving region decisions.
 This applies to all operators, including those outside the four original MCCs. No change to a SIM, IMSI or reported PLMN is necessary.
 GST startup skips the automatic `area_set` call. No test writes hardware information.

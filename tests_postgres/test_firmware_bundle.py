@@ -9,7 +9,7 @@ import test_firmware
 
 
 class BundledFirmwareTests(test_firmware.FirmwareCase):
-    def test_ogip005_upgrade_imports_seven_files_and_serves_exact_variants(self):
+    def test_ogip005_upgrade_imports_eight_files_and_serves_exact_variants(self):
         root = Path(__file__).resolve().parents[1] / 'FW'
         stage = Path(self.enterContext(TemporaryDirectory()))
         prior = Path(self.enterContext(TemporaryDirectory()))
@@ -21,9 +21,14 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
         with Connection(self.settings) as db:
             previous = sum(map(len, firmware_bundle.read_packages(prior).values()))
             self.assertEqual(firmware_bundle.import_packages(db, prior), (previous, []))
+            bank = stage / 'OGIP005-SMBT32'
+            for folder in sorted(stage.iterdir()):
+                if folder != bank:
+                    folder.rename(prior / folder.name)
+            self.assertEqual(firmware_bundle.import_packages(db, prior), (7, []))
             for folder in sorted(prior.iterdir()):
                 folder.rename(stage / folder.name)
-            self.assertEqual(firmware_bundle.import_packages(db, stage), (7, []))
+            self.assertEqual(firmware_bundle.import_packages(db, stage), (1, []))
             self.assertEqual(firmware_bundle.import_packages(db, stage), (0, []))
             db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('g','G','gateway',1,now()::text)")
             db.execute("INSERT INTO pptp_tunnel_sources VALUES('g',?)", (test_firmware.TUNNEL,))
@@ -35,6 +40,7 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
         active = next(r for r in self.releases() if r['name'] == original)
         self.assertEqual(self.fetch(active['pptp_url'], test_firmware.TUNNEL).status_code, 200)
         wanted = {f'GHSFVT-1.1-68-{n}-OGIP005.pkg': {''} for n in (2, 9, 10, 11)}
+        wanted[firmware.BANK_LAB_NAME] = {''}
         wanted['GST1610-1.01-70-19-OGIP005.pkg'] = {'', '.cm', '.fv'}
         groups = {r['name']: r for r in self.releases() if 'OGIP005' in r['name']}
         self.assertEqual(set(groups), set(wanted))
@@ -58,7 +64,7 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
                 self.assertEqual(sha256(response.content).hexdigest(), entry['sha256'])
                 hashes.add(entry['sha256'])
                 self.assertEqual(self.fetch(url, test_firmware.TUNNEL).status_code, 404)
-        self.assertEqual(hashes, firmware.REGIONAL_LAB)
+        self.assertEqual(hashes, firmware.REGIONAL_LAB | {firmware.BANK_LAB_HASH})
 
     def bundle(self, name=test_firmware.NAME, suffixes=('', '.cm', '.fv')):
         root = Path(self.enterContext(TemporaryDirectory()))

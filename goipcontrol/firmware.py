@@ -50,6 +50,9 @@ GOIP1_LAB = {
     'cc9e00b610c957378c2b182842759d106772bb73539754dfb079c869cd77d133',
     '1947b3ebbec711fd545544e58a54abdb42e14bc2bb0d9440fec29facf4bf27cf',
 }
+BANK_LAB_NAME = 'SMBT32-1.01-4-10-OGIP005.pkg'
+BANK_LAB_HASH = 'd4581159346d9b75e4b60e7babc2c80d50e7abfa65a722513eb89dcb353f7734'
+BANK_FACTORY_BASE = '0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0'
 REGIONAL_LAB = {
     '702dc72ecbbf1893a50b2284bac5161085520d9395d63c0fc620b492c4684019',
     'a2f0d022ea70f954676ee289106fef08801583524c65768b642ba901edda509a',
@@ -74,6 +77,9 @@ def recovery_source(value):
 
 
 def vpn_warning(name, digest):
+    if name == BANK_LAB_NAME or digest == BANK_LAB_HASH:
+        return ('SIM Bank lab build. VPN requires MPPE-128. The update writes APP and BASE and interrupts '
+                'all slots. Use a spare bank with local recovery.')
     if digest in MISSING_PPTP:
         return 'This build has no PPTP client. After restart the gateway cannot reconnect by VPN.'
     if digest in REGIONAL_LAB or (name.endswith('-OGIP005.pkg') and name.startswith(('GST1610-', 'GHSFVT-'))):
@@ -120,10 +126,12 @@ def inspect(filename, data):
     if name.startswith('SMBT32-'):
         # Refuse renamed gateway files or a different bank board or BASE.
         bank_header = b'MODEL\x00SMBT-32\x00'
+        # The new BASE is admissible only as part of this exact, named package.
+        valid_image = (sha256(data).hexdigest() == BANK_LAB_HASH if name == BANK_LAB_NAME
+                       else sha256(memoryview(data)[offset:]).hexdigest() == BANK_FACTORY_BASE)
         if (suffix or models != [b'SMBT-32'] or bank_header not in base
                 or b'CPU\x005VT1310\x00' not in app or b'CPU\x005VT1310\x00' not in base
-                or sha256(memoryview(data)[offset:]).hexdigest() !=
-                '0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0'):
+                or not valid_image):
             raise APIError(422, 'The SIM Bank file must match the SMBT-32 board and BASE.')
         return name, suffix, 'SMBT-32'
     if (not models or any(not model.startswith(b'GoIP') for model in models)

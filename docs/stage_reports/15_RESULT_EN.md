@@ -2,6 +2,35 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SMBT32 OGIP005 MPPE-128
+
+FW-01, FW-08, SEC-03 and LANG-01. The [bank report](../../FW/OGIP005-SMBT32/TESTS.md) lists the build
+commands, input and output checksums, section sizes and test conditions. The source is the OpenGoIP
+OGIP003 laboratory package. The factory 4-10 package has the same BASE as OGIP003.
+
+- `python3 tools/firmware_lab/test_smbt32.py` passed three checks. Only the PPTP client and three revision
+  files changed in the two file systems. The ARM version test selected APP and BASE for both directions
+  of the transition. It skipped both sections for a repeat of the same version.
+- The ARM PPP test extracted the final bank client and verified 4,099 and 296 IPv4 packets in each direction
+  in two MPPE-128 sessions. The OGIP003 control used MPPE-40. The GoIP-1 68-11 OGIP005 regression passed.
+  The server negotiation policy did not change.
+- On a disposable PostgreSQL database, `PYTHONPATH=tests_postgres python3 -m unittest -v test_firmware_bundle`
+  and the targeted [file checks](../../tests_postgres/test_firmware.py) and
+  [monitoring checks](../../tests_postgres/test_system_logs.py) passed. The [import test](../../tests_postgres/test_firmware_bundle.py)
+  loaded 21 older files, seven gateway files, one bank file and zero duplicates. The library then contained
+  29 files in 21 releases. Direct downloads matched all eight OGIP005 hashes. The tunnel requests returned HTTP 404.
+  The new BASE requires an exact match for the bank package name and SHA-256.
+- The upgrade test from schema 118 verified that [migration 119](../../goipcontrol/migrations/119_bank_mppe.sql)
+  preserves the previous bank sample. The monitoring checks required a matching SIMTEST version and bank login.
+  A local OGIP005 fixture ran four [SIMTEST checks](../../tests_postgres/test_simtest.py), including the projection
+  of 1,088 fields across 32 simulated slots.
+- In the project environment, `python3 tools/check_dev.py` passed 471 application tests, 60 static checks
+  and the JavaScript syntax check. After `npm ci`, `npm run test:ui` passed the DOM checks for 20 sections and
+  14 dialogs. This run did not check visual layout.
+
+No VPS or device changed. The ARM tests did not execute a complete installation. Flash writes, rollback,
+saved settings, boot, GRE through NAT, automatic reconnection and live traffic on all slots still need a spare bank.
+
 ## OGIP005 firmware library
 
 FW-01, FW-08, SEC-03 and LANG-01. The [GoIP-1 list](../../FW/OGIP005-GoIP1/SHA256SUMS)

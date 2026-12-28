@@ -107,8 +107,9 @@ the installer reports the conflict and skips that entire release. Check the SHA-
 Unchanged releases keep their links. A new DSP variant revokes the links for its release.
 If you delete an included release, the next native upgrade imports it again without links.
 
-An upgrade from the previous complete library adds [seven OGIP005 files](../FW/README.md#ogip005-laboratory-releases).
-Look for four GoIP-1 releases and one GST 70-19 release with three DSP variants.
+The [OGIP005 library](../FW/README.md#ogip005-laboratory-releases) has eight files.
+An installation that has all seven OGIP005 gateway files gains one SMBT32 bank package.
+The bank release requires the updated package validator and schema 119 for resource monitoring.
 For GoIP-1 68-11, check the exact name `GHSFVT-1.1-68-11-OGIP005.pkg` and its [SHA-256](../FW/OGIP005-GoIP1/SHA256SUMS).
 If the gateway already reports that version, go to [device verification](#verify-the-gateway-after-an-ogip-update).
 The server update alone does not require another firmware installation.
@@ -171,7 +172,7 @@ The same status also covers an expired link, a missing variant and a disallowed 
    If no request appears, check the URL, listener, external route and TCP 3977 firewall rules before you retry.
 6. Revoke the link. Verify the device through local access before you rely on any remote path.
 
-The server refuses tunnel downloads for GoIP-1 images without a known client, GoIP-1 OGIP003 and all seven OGIP005 files.
+The server refuses tunnel downloads for GoIP-1 images without a known client, GoIP-1 OGIP003 and all eight OGIP005 files.
 The Direct link is available for an admitted source. For the first board test, use local recovery and a trusted LAN.
 These download limits have no effect on a running PPTP connection.
 Changing the host in the URL does not remove this check. Do not open all device networks to work around a failed transfer.
@@ -184,7 +185,7 @@ An OpenGoIP upgrade does not start a firmware update.
 1. On the device **Status** page, check the serial number, model and firmware.
    Check the full version, including the OGIP suffix. A GoIP-1 or bank must match its original
    [5VT1310 build](../FW/OGIP002-5VT1310/TESTS.md). A bank with the [home MCC change](../FW/OGIP003-SMBT32/CHANGELOG.md)
-   reports `SMBT32-1.01-4-10-OGIP003`. A GST gateway with monitoring reports `GST1610-1.01-70-19-OGIP002` or `GST1610-1.01-70-19-OGIP005`.
+   reports `SMBT32-1.01-4-10-OGIP003` or [SMBT32-1.01-4-10-OGIP005](../FW/OGIP005-SMBT32/TESTS.md). A GST gateway with monitoring reports `GST1610-1.01-70-19-OGIP002` or `GST1610-1.01-70-19-OGIP005`.
 2. In **GoIP gateways** or **SIM Bank**, select **Read device details** for that device and sign in.
    If a serial number or model differs, stop and check the equipment.
 3. For supported GoIP builds, the authenticated status report updates the version when the serial matches
@@ -200,12 +201,17 @@ An OpenGoIP upgrade does not start a firmware update.
 5. If SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
    Save any system log that you need before you delete the old log and start a new collection.
 
+On an SMBT32, verify the saved version in **Hardware profile** after a fresh read. A login bound to the previous
+version cannot authorize a new reading. If you must remove that login, first save any slot diagnostics you need.
+Removal deletes the stored diagnostics. Save the login under **Device setup → Web login** and wait for a successful
+bank check. Automatic SIMTEST activation is optional. For OGIP005, check **Session encryption** on the bank account.
+
 On a bank, the resource panel appears when the server recognizes the supported firmware and device profile.
 Select **Monitor CPU and memory** to authorize readings. A firmware change alone does not start monitoring.
 
 ### Monitor gateway resources
 
-Supported images include OGIP002, [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md), GoIP-1 68-10 and 68-11 OGIP003,
+Supported images include OGIP002, [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md), [SMBT32 OGIP005](../FW/OGIP005-SMBT32/TESTS.md), GoIP-1 68-10 and 68-11 OGIP003,
 GoIP-1 68-11 OGIP004 and the [OGIP005 gateway releases](REGIONAL_FIRMWARE_LAB_EN.md).
 For OGIP002, see the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
 for GoIP-1 68-2, 68-9, 68-10, 68-11 and SMBT32 4-10, or the [GST results](../FW/OGIP002/TESTS.md)
@@ -411,7 +417,7 @@ Open a gateway or bank in the HTTPS portal. The comparison shows the last automa
 | Panel | Requirements | Trigger and interpretation |
 |---|---|---|
 | **GSM XML vs SMS Server API** | Supported GoIP-1 with uptime monitoring, a recent successful check and a fresh authenticated SMS Server LOGIN | One `status.xml?type=gsm` read per registration, including complete LOGIN reports. Compare registration, operator, signal, packet attachment, LAC and Cell ID. LAC and Cell ID appear in decimal. Signal can change between reports. |
-| **Slot comparison · XML and Remote SIM** | SMBT32-1.01-4-10, including OGIP002 and OGIP003, with the web login saved under **Device setup → Web login**. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
+| **Slot comparison · XML and Remote SIM** | SMBT32-1.01-4-10, including OGIP002, OGIP003 and OGIP005, with the web login saved under **Device setup → Web login**. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
 
 The bank waits three seconds after a change to combine a group of events. Reads are at least 30 seconds apart for a given login. The server also schedules a read after 60 seconds, even if the slots did not change. A deferred SIMTEST activation does not block this read. After a temporary failure, the portal shows the last successful snapshot with its original time. If the device rejects the credentials, update the web login. A heartbeat or RADMIN reconnect alone never starts a new read. A closed TCP session or missing report cannot prove that a SIM is absent. Monitoring uses idle RADMIN connections and yields to existing remote web sessions. The portal refreshes the stored snapshot without requesting another device read.
 
@@ -467,7 +473,7 @@ Check the exact firmware and the physical line count before you start. The follo
 | GHSFVT-1.1-68-2, -9, -10, -11 and their OGIP002 and OGIP005 builds, plus 68-10 and 68-11 OGIP003 and 68-11 OGIP004 | 1 | Yes | Yes |
 | GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001, -19-OGIP002, -19-OGIP005 | 1, 4, 8, 16, 32 | Yes | Yes |
 | GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
-| SMBT32-1.01-4-10, -OGIP002 and -OGIP003 | 1 to 32 slots | Yes | No |
+| SMBT32-1.01-4-10, -OGIP002, -OGIP003 and -OGIP005 | 1 to 32 slots | Yes | No |
 
 Collection starts **off** on all devices. The listener accepts a separate `TELNET` registration on the existing RADMIN port. The portal has no interactive terminal. Do not open TCP 13000 to the Internet. Use a protected management network. Legacy RADMIN transport alone cannot protect a service password against an active network attacker.
 

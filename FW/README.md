@@ -9,11 +9,13 @@ Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and
 
 ## OGIP005 laboratory releases
 
-The installer adds seven files in five releases. Four releases have one GoIP-1 file each.
+The installer adds eight OGIP005 files in six releases. Four releases have one GoIP-1 file each.
+One release is for the SMBT-32 SIM Bank.
 The GST release groups three DSP variants. Check the full name and SHA-256 before a test.
 
 | Target | Package | Release notes and checksums |
 |---|---|---|
+| SMBT-32 4-10 | [SMBT32-1.01-4-10-OGIP005.pkg](OGIP005-SMBT32/SMBT32-1.01-4-10-OGIP005.pkg) | [Bank tests](OGIP005-SMBT32/TESTS.md) · [SHA-256](OGIP005-SMBT32/SHA256SUMS) |
 | GoIP-1 68-11 | [GHSFVT-1.1-68-11-OGIP005.pkg](OGIP005-GoIP1/GHSFVT-1.1-68-11-OGIP005.pkg) | [GoIP-1 changes](OGIP005-GoIP1/CHANGELOG.md) · [SHA-256](OGIP005-GoIP1/SHA256SUMS) |
 | GoIP-1 68-10 | [GHSFVT-1.1-68-10-OGIP005.pkg](OGIP005-GoIP1/GHSFVT-1.1-68-10-OGIP005.pkg) | [GoIP-1 changes](OGIP005-GoIP1/CHANGELOG.md) · [SHA-256](OGIP005-GoIP1/SHA256SUMS) |
 | GoIP-1 68-9 | [GHSFVT-1.1-68-9-OGIP005.pkg](OGIP005-GoIP1/GHSFVT-1.1-68-9-OGIP005.pkg) | [GoIP-1 changes](OGIP005-GoIP1/CHANGELOG.md) · [SHA-256](OGIP005-GoIP1/SHA256SUMS) |

@@ -217,6 +217,31 @@ class FirmwareTests(FirmwareCase):
             self.assertEqual(self.fetch(group['pptp_url'], denied).status_code, 404)
             self.assertEqual(self.fetch(group['pptp_url'] + '.fv', peer).status_code, 404)
 
+    def test_bank_mppe_lab_pins_complete_package_and_disallows_tunnel_downloads(self):
+        fw = Path(__file__).resolve().parents[1] / 'FW'
+        name = firmware.BANK_LAB_NAME
+        data = (fw / 'OGIP005-SMBT32' / name).read_bytes()
+        previous = 'SMBT32-1.01-4-10-OGIP003.pkg'
+        old = (fw / 'OGIP003-SMBT32' / previous).read_bytes()
+        self.assertEqual(self.upload(data=old, filename=name).status_code, 422)
+        for wrong in (previous, 'SMBT32-other.pkg', name + '.cm', name + '.fv', 'GHSFVT-lab.pkg'):
+            self.assertEqual(self.upload(data=data, filename=wrong).status_code, 422)
+        for offset in (5000, 330000):
+            changed = bytearray(data)
+            changed[offset] ^= 1
+            changed[12:28] = md5(changed[28:], usedforsecurity=False).digest()
+            self.assertEqual(self.upload(data=bytes(changed), filename=name).status_code, 422)
+        self.assertEqual(self.upload(data=data, filename=name).status_code, 200)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('bank','Bank','simbank',32,now()::text)")
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES('bank',?)", (TUNNEL,))
+        self.assertEqual(self.change('publish', self.releases()[0]).status_code, 200)
+        group, = self.releases()
+        self.assertIn('MPPE-128', group['vpn_warning'])
+        self.assertIsNone(group['pptp_url'])
+        self.assertEqual(self.fetch(group['direct_url']).content, data)
+        self.assertEqual(self.fetch(group['direct_url'], TUNNEL).status_code, 404)
+
     def test_large_vendor_envelopes(self):
         root = Path(__file__).resolve().parents[1] / 'research/hardware/firmware'
         for name in ('GHSFVT-1.1-68-9.pkg', 'GST1610-1.01-70-18.pkg'):

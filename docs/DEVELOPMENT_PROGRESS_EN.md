@@ -1,5 +1,15 @@
 # Development progress
 
+## SMBT32 OGIP005 MPPE-128
+
+FW-01, FW-08, SEC-03 and LANG-01. The [SIM Bank build](../FW/OGIP005-SMBT32/CHANGELOG.md) uses
+OpenGoIP OGIP003 as its source. Its bank client already had the MPPE-128 data path. The new build requires
+128 bits in both directions. The SIM reader, scheduler, home MCC changes and monitoring command are unchanged.
+The [ARM checks](../FW/OGIP005-SMBT32/TESTS.md) verified 4,395 IPv4 packets in each direction across two sessions.
+The [Stage 15 checks](stage_reports/15_RESULT_EN.md#smbt32-ogip005-mppe-128) cover the package, migration 119,
+the library import and the bank login. The [deployment guide](NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip-update)
+describes the inventory checks. A physical update, recovery, VPN reconnection and active slot tests remain pending.
+
 ## OGIP005 firmware library
 
 FW-01, FW-08, SEC-03 and LANG-01. The [native installer](NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip-update)

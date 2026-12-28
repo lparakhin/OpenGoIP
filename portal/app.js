@@ -5191,7 +5191,7 @@ function renderResources(card,status){
     'Save the admin login under Device setup → Web login first.';
   if(card.dataset.bank==='true')card.hidden=!(r?.supported||r?.enabled);
   const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
-    'CPU and memory readings require SMBT32 4-10 OGIP002 or OGIP003.':'Monitoring requires OGIP002 and a verified device profile.'):
+    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003 or OGIP005.':'Monitoring requires OGIP002 and a verified device profile.'):
     !status.pinned?messages.source:!status.web_login_available?loginHint:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
