@@ -234,6 +234,61 @@
       "sha256": "34e9224036bf7d1428340cf5aa3622f4476b796102727952b110d8ae76863373"
     },
     {
+      "path": "FW/OGIP005/CHANGELOG.md",
+      "bytes": 1081,
+      "sha256": "9eef5b34fcd10949dd2ed533893206354deccd3a5460f2c26c0ace72f9d78aa5"
+    },
+    {
+      "path": "FW/OGIP005/GST1610-1.01-70-19-OGIP005.pkg",
+      "bytes": 3301376,
+      "sha256": "9177c8eb93f3fc496dd040a995ea7ed4ddf9475326294f3a0962421d797b8076"
+    },
+    {
+      "path": "FW/OGIP005/GST1610-1.01-70-19-OGIP005.pkg.cm",
+      "bytes": 3317760,
+      "sha256": "8530e3bcf3daebdf2dd7f8ce23bf0adc36f51fe1132d4e5ec1d2a658e5503a61"
+    },
+    {
+      "path": "FW/OGIP005/GST1610-1.01-70-19-OGIP005.pkg.fv",
+      "bytes": 3354624,
+      "sha256": "b867e430f83c84f08ca68e0561ea2d00e3de8ec4ee52801430ca9e96309335ce"
+    },
+    {
+      "path": "FW/OGIP005/SHA256SUMS",
+      "bytes": 297,
+      "sha256": "4e61c8364132a420ccb73d50624b3de2f8c145136a563c3000dfcd124868ba75"
+    },
+    {
+      "path": "FW/OGIP005-GoIP1/CHANGELOG.md",
+      "bytes": 1366,
+      "sha256": "79f1e6e5b685eed2a0f3648464a90ea78ca435b721c8eb929595235c5cbfb0ce"
+    },
+    {
+      "path": "FW/OGIP005-GoIP1/GHSFVT-1.1-68-10-OGIP005.pkg",
+      "bytes": 2949120,
+      "sha256": "702dc72ecbbf1893a50b2284bac5161085520d9395d63c0fc620b492c4684019"
+    },
+    {
+      "path": "FW/OGIP005-GoIP1/GHSFVT-1.1-68-11-OGIP005.pkg",
+      "bytes": 2949120,
+      "sha256": "a2f0d022ea70f954676ee289106fef08801583524c65768b642ba901edda509a"
+    },
+    {
+      "path": "FW/OGIP005-GoIP1/GHSFVT-1.1-68-2-OGIP005.pkg",
+      "bytes": 2949120,
+      "sha256": "44eb234a149d8ad0588c07bc05e2b4eb465cb223c0702b9c01ec14677a50954c"
+    },
+    {
+      "path": "FW/OGIP005-GoIP1/GHSFVT-1.1-68-9-OGIP005.pkg",
+      "bytes": 2949120,
+      "sha256": "b62a549b8b4bffd3deebc66252ea7caade2f977feedf0b066c15e7a7b4eec786"
+    },
+    {
+      "path": "FW/OGIP005-GoIP1/SHA256SUMS",
+      "bytes": 378,
+      "sha256": "6ec8754e60e0112f4368197003020f9ef866c8fdd9a520cc4b37ca971b42114d"
+    },
+    {
       "path": "FW/Original-GoIP1/CHANGELOG.md",
       "bytes": 406,
       "sha256": "de595e43ee1ad1ce71c89d6be8c36a7196d021d8c46ab077c6995ca779107eed"
@@ -265,8 +320,8 @@
     },
     {
       "path": "FW/README.md",
-      "bytes": 6593,
-      "sha256": "68169166cd89f068d2f31290dad903e2ef79a54e9aac3725c4ea18498cbce975"
+      "bytes": 8203,
+      "sha256": "e4d4b099d388c9fbc7ed1b2f97597aacf1d71ee4f478e613603e02fe3c6994f7"
     },
     {
       "path": "FW/SECURITY_AND_RESOURCES.md",
@@ -545,8 +600,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 141659,
-      "sha256": "0cf57ca5b2fa551c614204617c64e762bbc82465de539259bdbc317fecd30502"
+      "bytes": 142235,
+      "sha256": "74291adc1102759cf0994d66cfd0839628d5dc4114b31070ae046b1047df51ba"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -575,8 +630,8 @@
     },
     {
       "path": "docs/FIRMWARE_ARCHITECTURE_EN.md",
-      "bytes": 21184,
-      "sha256": "78c4cfc4a0ad6c2ab35bdbc71700315aaed0236370c10f81927eb2324c15a532"
+      "bytes": 21597,
+      "sha256": "ac37f11756a67b074d4f3932617eb05aa9152440e0b15d675b82aee8aff3617f"
     },
     {
       "path": "docs/FIRMWARE_FINDINGS_EN.md",
@@ -585,8 +640,8 @@
     },
     {
       "path": "docs/FIRMWARE_INVENTORY.csv",
-      "bytes": 11253,
-      "sha256": "083a4803d1e116afad5682d388f8437cfcf176ac88df0b115e7dac29fe1e562c"
+      "bytes": 11326,
+      "sha256": "019e25b6f819ab386b71cfc2510fcb3244169bbbab292ea4e46a87cb9fea05db"
     },
     {
       "path": "docs/FIVE_ITEM_COMPLETION_AUDIT_EN.md",
@@ -615,8 +670,8 @@
     },
     {
       "path": "docs/GOIP1_MPPE_LAB_EN.md",
-      "bytes": 9219,
-      "sha256": "ade15b741b60d566f51f036df02068d2c3805bf4e12d55c180a8d23d3e6f0620"
+      "bytes": 9197,
+      "sha256": "40cbdf997ca1e662e3e64109eb7541df6e8db41bcae6d70d3bbdfc6b5193f593"
     },
     {
       "path": "docs/GS_AND_MODEM_AT_REFERENCE_EN.md",
@@ -640,8 +695,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 74302,
-      "sha256": "7b27e1a364b3270c81b26063590ab3199fb31b81ecc80e107e5822d11750c324"
+      "bytes": 74528,
+      "sha256": "559654da977799fa194fc1a42c7abb9e6f229eed1a47a69244d7fbe82a71ff2a"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -665,8 +720,8 @@
     },
     {
       "path": "docs/NATIVE_DEPLOYMENT_EN.md",
-      "bytes": 126889,
-      "sha256": "757220f5c0b418da026a1d51e2bfa2230e19030cb2ca2f74271304e320aeb481"
+      "bytes": 127782,
+      "sha256": "5b3311322f7339e1407c23425926b009a264f3627e49915a68077a0aa83e292c"
     },
     {
       "path": "docs/NATIVE_SIM_PROTOCOL_SPEC_EN.md",
@@ -745,8 +800,8 @@
     },
     {
       "path": "docs/REGIONAL_FIRMWARE_LAB_EN.md",
-      "bytes": 9837,
-      "sha256": "25c412210fe50a1a86898b4d3e75c55afa282472cfaa7645a115d76fe8c253b6"
+      "bytes": 11026,
+      "sha256": "aa6715fd2e16ede0fa3d1be9b251ce8b6ba4545961d3eaef7abb96cf12782490"
     },
     {
       "path": "docs/REMOTE_SIM_REGISTRATION_EN.md",
@@ -1010,8 +1065,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 646179,
-      "sha256": "f25c273ec999f3aa958535db64dce309d805bceea299911d56e1c3ce33713655"
+      "bytes": 648750,
+      "sha256": "f442637503c6fd86d621ee493542220cea3f83e65583ec34c6ea7749dacd90e7"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -132235,8 +132290,8 @@
     },
     {
       "path": "tests/test_regional_lab.py",
-      "bytes": 1123,
-      "sha256": "1d1aa52c19fedfa08c5c60b07a99501bce92fa7d15608f40800a8a8b8fc73cd9"
+      "bytes": 1117,
+      "sha256": "25261f4a80805660d13f63f0f410148c6b9ba4a3ef8defdb5d372e017d7e191d"
     },
     {
       "path": "tests/test_sim_transport.py",
@@ -132310,8 +132365,8 @@
     },
     {
       "path": "tests_postgres/test_firmware_bundle.py",
-      "bytes": 7541,
-      "sha256": "fd4282e093c01756f027f9fc3ad87ce68e444554d173756de0b3aea03d74ff2b"
+      "bytes": 10821,
+      "sha256": "1939c19d6b82c5f2a6935cf5898efa5d0f15a521ba124cbebdc98036a0dbeabf"
     },
     {
       "path": "tests_postgres/test_foundation.py",

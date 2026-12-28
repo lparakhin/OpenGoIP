@@ -2,11 +2,39 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## OGIP005 firmware library
+
+FW-01, FW-08, SEC-03 and LANG-01. The [GoIP-1 list](../../FW/OGIP005-GoIP1/SHA256SUMS)
+and [GST list](../../FW/OGIP005/SHA256SUMS) identify the seven files that entered the native library.
+The [inventory](../FIRMWARE_INVENTORY.csv) records their repository paths. The original component hashes are unchanged.
+The intermediate 68-11 OGIP004 image remains outside the library.
+
+- `python3 tools/firmware_lab/inventory.py --candidate "$work/GHSFVT-1.1-68-11-OGIP004.pkg"` checks the DBL sections.
+  Run `sha256sum -c SHA256SUMS` in each release directory to check the packaged files.
+- The [PostgreSQL upgrade test](../../tests_postgres/test_firmware_bundle.py) uses the same staging and import functions as
+  `deploy/install-native.sh`. With a disposable database, run `PYTHONPATH=tests_postgres python3 -m unittest -v test_firmware_bundle`.
+  The earlier 21 files gained seven files on the first update and zero on the second. The full library has 28 files in 20 releases.
+  The API showed four single-file GHSFVT releases and one GST release with standard, CM5001 and FVDSP variants.
+  No new link was active after import. A test administrator published Direct links on the test server.
+  The seven HTTP responses matched the seven pinned SHA-256 values and lengths.
+  A repeat test used a registered gateway tunnel. The original 68-2 file returned HTTP 200 on that tunnel.
+  All seven OGIP005 files returned HTTP 404 on the same tunnel.
+  This local listener test cannot establish download reliability across a public network.
+- The database run passed 19 tests. It included `test_firmware_bundle`, `test_firmware`, both firmware transition checks
+  in `test_gateway_uptime.UptimeTests` and the regional monitoring check in `test_system_logs.SystemLogTests`.
+  Two local echo timer checks failed during a concurrent run of `python3 tools/check_dev.py`.
+  Both passed in isolation with the original 40 ms timers. The complete repeat run passed all 471 application tests,
+  60 protocol tests and the portal syntax check. The PPTP server and PPTP test code are unchanged.
+  `python3 tools/build_openapi.py --check` passed. No API or schema change is necessary.
+- The [operator observation](../REGIONAL_FIRMWARE_LAB_EN.md#goip-1-68-11-field-observation) confirms a running 68-11 OGIP005,
+  an online MS-CHAPv2 session with MPPE-128 and a subsequent NTP request. Network registration, Remote SIM and
+  reconnection after an outage need separate evidence. No production deployment or device update was part of this publication.
+
 ## OGIP005 regional profiles
 
 FW-01, FW-08, SEC-03 and LANG-01. See the [original profiles](../FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway)
 and the [build and test procedure](../REGIONAL_FIRMWARE_LAB_EN.md). The [inventory](../FIRMWARE_INVENTORY.csv)
-identifies the seven local images by SHA-256. No image entered the native import library.
+identifies the seven images by SHA-256. The initial bench work preceded the library import described above.
 
 - The regional builders reproduced all seven files. A separate extraction confirmed the expected file changes.
   The ARM tests in `tools/firmware_lab/region_bench.py` passed 2,640 GoIP-1 decisions, 576 operator reports,

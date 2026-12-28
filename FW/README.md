@@ -1,15 +1,31 @@
 # GoIP and SIM Bank firmware
 
-The [OGIP005 report](../docs/REGIONAL_FIRMWARE_LAB_EN.md) covers four GoIP-1 branches and three GST 70-19 variants.
-These local test images stay outside the release library. See [CHN, OVS and OVS2](../docs/FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway)
-for the original restrictions, Remote SIM settings and changes in OGIP005.
-
 This library contains original GoIP-1 packages and modified laboratory builds. The native VPS installer adds these releases to **Platform → Firmware**.
 It does not create device download links or install firmware on a gateway.
 Open **Changelog** on an imported release to read the changes. The installer checks for a nonempty
 CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected models, changes and limitations
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
+
+## OGIP005 laboratory releases
+
+The installer adds seven files in five releases. Four releases have one GoIP-1 file each.
+The GST release groups three DSP variants. Check the full name and SHA-256 before a test.
+
+| Target | Package | Release notes and checksums |
+|---|---|---|
+| GoIP-1 68-11 | [GHSFVT-1.1-68-11-OGIP005.pkg](OGIP005-GoIP1/GHSFVT-1.1-68-11-OGIP005.pkg) | [GoIP-1 changes](OGIP005-GoIP1/CHANGELOG.md) · [SHA-256](OGIP005-GoIP1/SHA256SUMS) |
+| GoIP-1 68-10 | [GHSFVT-1.1-68-10-OGIP005.pkg](OGIP005-GoIP1/GHSFVT-1.1-68-10-OGIP005.pkg) | [GoIP-1 changes](OGIP005-GoIP1/CHANGELOG.md) · [SHA-256](OGIP005-GoIP1/SHA256SUMS) |
+| GoIP-1 68-9 | [GHSFVT-1.1-68-9-OGIP005.pkg](OGIP005-GoIP1/GHSFVT-1.1-68-9-OGIP005.pkg) | [GoIP-1 changes](OGIP005-GoIP1/CHANGELOG.md) · [SHA-256](OGIP005-GoIP1/SHA256SUMS) |
+| GoIP-1 68-2 | [GHSFVT-1.1-68-2-OGIP005.pkg](OGIP005-GoIP1/GHSFVT-1.1-68-2-OGIP005.pkg) | [GoIP-1 changes](OGIP005-GoIP1/CHANGELOG.md) · [SHA-256](OGIP005-GoIP1/SHA256SUMS) |
+| GST 70-19 standard | [GST1610-1.01-70-19-OGIP005.pkg](OGIP005/GST1610-1.01-70-19-OGIP005.pkg) | [GST changes](OGIP005/CHANGELOG.md) · [SHA-256](OGIP005/SHA256SUMS) |
+| GST 70-19 CM5001 | [GST1610-1.01-70-19-OGIP005.pkg.cm](OGIP005/GST1610-1.01-70-19-OGIP005.pkg.cm) | [GST changes](OGIP005/CHANGELOG.md) · [SHA-256](OGIP005/SHA256SUMS) |
+| GST 70-19 FVDSP | [GST1610-1.01-70-19-OGIP005.pkg.fv](OGIP005/GST1610-1.01-70-19-OGIP005.pkg.fv) | [GST changes](OGIP005/CHANGELOG.md) · [SHA-256](OGIP005/SHA256SUMS) |
+
+Use the matching board and DSP. Prepare local recovery before a test. OGIP005 has Direct links only.
+This download restriction is independent of PPTP operation after boot. GoIP-1 68-11 requires MPPE-128 for PPTP.
+OpenGoIP requests 128 bits first and still accepts 40 bits for older clients.
+Read the [test report](../docs/REGIONAL_FIRMWARE_LAB_EN.md) and [profile reference](../docs/FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway).
 
 ## Identify a build
 

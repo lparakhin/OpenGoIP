@@ -1,7 +1,7 @@
 # GoIP and SIM Bank firmware architecture
 
 Use this guide to identify a package, locate a service and assess a reported fault.
-The [inventory](FIRMWARE_INVENTORY.csv) covers 24 distinct package images in the repository plus [OGIP004](GOIP1_MPPE_LAB_EN.md) and [seven OGIP005 builds](REGIONAL_FIRMWARE_LAB_EN.md).
+The [inventory](FIRMWARE_INVENTORY.csv) covers 31 distinct package images in the repository, including [seven OGIP005 builds](REGIONAL_FIRMWARE_LAB_EN.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
 It combines copies with identical SHA-256 values. The location with the `lab/` prefix identifies the local build output.
 The installer reads only the [release library](../FW/README.md).
 
@@ -39,12 +39,12 @@ The second starts at 262,144. The read-only BASE contains the root file system, 
 service definitions, radio programs, web templates and the host version files. It uses SquashFS 2.1 with 64 KiB blocks and LZMA.
 The [file system comparison](GOIP1_COMPARISON_EN.md) gives the component paths.
 
-| Branch | BASE bytes | Zero tail after BASE | Original BASE padding | OGIP002 | OGIP003 | OGIP004 |
-|---|---:|---:|---:|---:|---:|---:|
-| 68-2 | 2,682,880 | 4,096 | 1,951 | 1,806 | — | — |
-| 68-9 | 2,682,880 | 4,096 | 575 | 441 | — | — |
-| 68-10 | 2,662,400 | 24,576 | 3,475 | 3,329 | 7,861 | — |
-| 68-11 | 2,662,400 | 24,576 | 3,463 | 3,332 | 7,864 | 37,451 |
+| Branch | BASE bytes | Zero tail after BASE | Original BASE padding | OGIP002 | OGIP003 | OGIP004 | OGIP005 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 68-2 | 2,682,880 | 4,096 | 1,951 | 1,806 | — | — | 1,994 |
+| 68-9 | 2,682,880 | 4,096 | 575 | 441 | — | — | 603 |
+| 68-10 | 2,662,400 | 24,576 | 3,475 | 3,329 | 7,861 | — | 7,813 |
+| 68-11 | 2,662,400 | 24,576 | 3,463 | 3,332 | 7,864 | 37,451 | 37,412 |
 
 All numbers are bytes. Each file has 2,949,120 bytes. The earlier branches require 20,480 more BASE bytes.
 The [virtual update tests](../FW/OGIP002-5VT1310/TESTS.md) wrote both sections.
@@ -67,7 +67,8 @@ The launcher and executable are absent. OGIP002 retains that omission.
 The [OGIP003 comparison](../FW/OGIP003-GoIP1/TESTS.md) verifies that both files match 68-2 and 68-9.
 One operator observed a successful LAN installation of 68-11-OGIP003, a running OGIP003 version after reboot,
 an online MPPE-40 session and an NTP request. This observation covers one GoIP-1.
-It does not qualify 68-10, a second board or MPPE-128.
+A [subsequent report on 68-11 OGIP005](REGIONAL_FIRMWARE_LAB_EN.md#goip-1-68-11-field-observation)
+confirmed an online MPPE-128 session and an NTP request. Neither observation covers 68-10 or another board.
 
 **Direct HTTP transfer.** A reported direct request reached the server. TCP acknowledged about 23 KiB, then stopped making progress.
 The sender showed retransmissions and queued data. A local HTTP server subsequently delivered the working image.
@@ -99,6 +100,9 @@ BASE follows APP. The following numbers give section length and padding, in byte
 | 70-19 OGIP002 | standard | 1,339,392 / 1,269 | 1,957,888 / 1,353 |
 | 70-19 OGIP002 | .cm | 1,323,008 / 3,752 | 1,990,656 / 3,897 |
 | 70-19 OGIP002 | .fv | 1,515,520 / 228 | 1,835,008 / 140 |
+| 70-19 OGIP005 | standard | 1,339,392 / 1,269 | 1,957,888 / 1,353 |
+| 70-19 OGIP005 | .cm | 1,323,008 / 3,752 | 1,990,656 / 3,897 |
+| 70-19 OGIP005 | .fv | 1,515,520 / 228 | 1,835,008 / 140 |
 
 The [virtual bench](../FW/OGIP002/TESTS.md) used FVDSP for GoIPx4, standard for GoIPx8 and GoIPx32, and CM5001 for GoIPx16.
 Standard and CM share model names. Confirm the installed DSP. The updater can append `.fv` or `.cm` to a URL ending in `.pkg`.

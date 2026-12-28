@@ -3,12 +3,63 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from goipcontrol import firmware_bundle
+from goipcontrol import firmware, firmware_bundle
 from goipcontrol.database import Connection
 import test_firmware
 
 
 class BundledFirmwareTests(test_firmware.FirmwareCase):
+    def test_ogip005_upgrade_imports_seven_files_and_serves_exact_variants(self):
+        root = Path(__file__).resolve().parents[1] / 'FW'
+        stage = Path(self.enterContext(TemporaryDirectory()))
+        prior = Path(self.enterContext(TemporaryDirectory()))
+        firmware_bundle.read_packages(root, stage=stage)
+        # Simulate the library on the preceding native release, then restore the full stage.
+        for folder in sorted(stage.iterdir()):
+            if not folder.name.startswith('OGIP005'):
+                folder.rename(prior / folder.name)
+        with Connection(self.settings) as db:
+            previous = sum(map(len, firmware_bundle.read_packages(prior).values()))
+            self.assertEqual(firmware_bundle.import_packages(db, prior), (previous, []))
+            for folder in sorted(prior.iterdir()):
+                folder.rename(stage / folder.name)
+            self.assertEqual(firmware_bundle.import_packages(db, stage), (7, []))
+            self.assertEqual(firmware_bundle.import_packages(db, stage), (0, []))
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('g','G','gateway',1,now()::text)")
+            db.execute("INSERT INTO pptp_tunnel_sources VALUES('g',?)", (test_firmware.TUNNEL,))
+
+        # A permitted original must transfer from this same tunnel before we test the lab restriction.
+        original = 'GHSFVT-1.1-68-2.pkg'
+        control = next(r for r in self.releases() if r['name'] == original)
+        self.assertEqual(self.change('publish', control).status_code, 200)
+        active = next(r for r in self.releases() if r['name'] == original)
+        self.assertEqual(self.fetch(active['pptp_url'], test_firmware.TUNNEL).status_code, 200)
+        wanted = {f'GHSFVT-1.1-68-{n}-OGIP005.pkg': {''} for n in (2, 9, 10, 11)}
+        wanted['GST1610-1.01-70-19-OGIP005.pkg'] = {'', '.cm', '.fv'}
+        groups = {r['name']: r for r in self.releases() if 'OGIP005' in r['name']}
+        self.assertEqual(set(groups), set(wanted))
+        hashes = set()
+        for name, group in groups.items():
+            self.assertIsNone(group['direct_url'])
+            self.assertIsNone(group['pptp_url'])
+            self.assertFalse(group['original'])
+            self.assertIn('OGIP005', group['changelog'])
+            self.assertTrue(group['vpn_warning'])
+            self.assertEqual({f['suffix'] for f in group['files']}, wanted[name])
+            self.assertEqual(self.change('publish', group).status_code, 200)
+            active = next(r for r in self.releases() if r['name'] == name)
+            self.assertIsNone(active['pptp_url'])
+            for entry in active['files']:
+                url = active['direct_url'] + entry['suffix']
+                response = self.fetch(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(int(response.headers['content-length']), entry['size'])
+                self.assertEqual(len(response.content), entry['size'])
+                self.assertEqual(sha256(response.content).hexdigest(), entry['sha256'])
+                hashes.add(entry['sha256'])
+                self.assertEqual(self.fetch(url, test_firmware.TUNNEL).status_code, 404)
+        self.assertEqual(hashes, firmware.REGIONAL_LAB)
+
     def bundle(self, name=test_firmware.NAME, suffixes=('', '.cm', '.fv')):
         root = Path(self.enterContext(TemporaryDirectory()))
         folder = root / 'build'

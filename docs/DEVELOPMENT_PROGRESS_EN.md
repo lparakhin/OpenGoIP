@@ -1,5 +1,13 @@
 # Development progress
 
+## OGIP005 firmware library
+
+FW-01, FW-08, SEC-03 and LANG-01. The [native installer](NATIVE_DEPLOYMENT_EN.md#verify-the-gateway-after-an-ogip-update)
+imports [seven OGIP005 files](../FW/README.md#ogip005-laboratory-releases) in five releases.
+The [Stage 15 checks](stage_reports/15_RESULT_EN.md#ogip005-firmware-library) cover an existing library,
+repeat installation, Direct downloads and the tunnel restriction. An operator confirmed a working MPPE-128 session
+and an NTP request on a GoIP-1 running 68-11 OGIP005. No change to the server encryption policy was necessary.
+
 ## OGIP005 regional profiles
 
 FW-01, FW-08, SEC-03 and LANG-01. The [profile reference](FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway)

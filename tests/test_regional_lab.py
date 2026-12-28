@@ -1,4 +1,4 @@
-"""Portal controls for lab files outside the release library."""
+"""Portal controls for the OGIP005 laboratory releases."""
 import unittest
 
 from goipcontrol import device_identity as ids, firmware

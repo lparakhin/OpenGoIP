@@ -1,7 +1,8 @@
 # OGIP005 regional profile tests
 
 **Laboratory builds only.** Use a matching spare board with stable power, local access, a configuration backup and a verified recovery path.
-The tests use isolated ARM routines and synthetic network reports. No board, mobile network or production server participated.
+The offline tests use isolated ARM routines and synthetic network reports.
+The [field observation](#goip-1-68-11-field-observation) covers one installed gateway.
 Read the [profile table](FIRMWARE_ARCHITECTURE_EN.md#how-the-area-profile-affects-a-gateway) before interpreting a lock or a failed registration.
 
 ## Scope and history
@@ -29,6 +30,14 @@ The [inventory](FIRMWARE_INVENTORY.csv) contains the file names, full SHA-256 va
 The starter image in this table identifies the build input. This table does not authorize an upgrade from any specific installed firmware.
 Check the DSP separately. Standard and CM5001 list overlapping models. The FVDSP suffix does not identify a GHSFVT board.
 The padding describes the compressed section. It is not writable storage or RAM.
+
+### Native installation
+
+The native installer checks the [GoIP-1](../FW/OGIP005-GoIP1/SHA256SUMS) and [GST](../FW/OGIP005/SHA256SUMS) packages.
+In **Platform → Firmware**, look for four GHSFVT releases and one GST release with three files.
+The installer does not initiate a device update. A new release has no active links.
+The server permits Direct links for these builds and blocks tunnel downloads.
+This restriction applies only to package delivery. The gateway can use PPTP for its normal traffic.
 
 ### Automatic MPPE negotiation
 
@@ -86,6 +95,16 @@ Only the radio application, launcher, two preference templates and revision file
 GST also changes the APP version file, startup script and APP descriptor. Its BASE stays byte-identical.
 The comparison did not create device nodes. It checked the listing for these entries.
 
+## GoIP-1 68-11 field observation
+
+The operator confirmed `GHSFVT-1.1-68-11-OGIP005` on a running GoIP-1.
+The OpenGoIP PPTP account showed **Online**, **MS-CHAPv2** and **MPPE 128-bit**.
+The server recorded an NTP request one second after connection. The session was 4 minutes and 49 seconds old at capture.
+This confirms boot and one working tunnel on that unit. An NTP request alone does not confirm clock synchronization.
+
+The observation does not establish a successful download from the VPS, a reconnect after a link failure,
+configuration retention, Remote SIM assignment or cellular registration. It does not cover the other six packages.
+
 ## Reproduce the tests
 
 Use the repository Python environment and the same optional Unicorn version as the [68-11 test](GOIP1_MPPE_LAB_EN.md).
@@ -101,10 +120,10 @@ python3 tools/firmware_lab/regional.py "$work" "$work/images"
 python3 tools/firmware_lab/gst_regional.py "$work/images"
 python3 tools/firmware_lab/region_bench.py "$work" "$work/images"
 python3 tools/firmware_lab/bench.py --lab4 "$work" "$work/images/GHSFVT-1.1-68-11-OGIP005.pkg"
-args=()
-export LC_ALL=C
-for path in "$work"/*.pkg "$work/images"/*.pkg*; do args+=(--candidate "$path"); done
-python3 tools/firmware_lab/inventory.py "${args[@]}" > "$work/inventory.csv"
+for list in FW/OGIP005{,-GoIP1}/SHA256SUMS; do
+    (cd "$work/images" && sha256sum -c -) < "$list"
+done
+python3 tools/firmware_lab/inventory.py --candidate "$work/GHSFVT-1.1-68-11-OGIP004.pkg" > "$work/inventory.csv"
 cmp docs/FIRMWARE_INVENTORY.csv "$work/inventory.csv"
 ```
 
@@ -112,11 +131,11 @@ cmp docs/FIRMWARE_INVENTORY.csv "$work/inventory.csv"
 
 1. Use the matching server revision for identity reconciliation. The server requires the same serial and a matching layout.
    Resource monitoring requires explicit activation. No new line restart permission was added.
-2. Keep the packages outside automatic import. Use a spare gateway and local recovery. Do not rely on a remote tunnel for the first test.
+2. Verify the SHA-256 of the selected package. Use a spare gateway and local recovery. Do not rely on a remote tunnel for the first test.
 3. Record the saved switch, network mode, DSP, firmware, operator and card mapping. Do not include private identifiers in a report.
 4. Verify the device boots, retains the settings and reports the expected version. Check that the existing selection stays visible in Preferences.
    On a spare, verify both switch positions across a normal reboot. Confirm the effective service state independently.
 5. Check the VPN, reconnect, NTP, RADMIN and Remote SIM transport separately. Verify a fresh card assignment, SIM readiness,
    registration and operator display with permitted test cards. Check all active lines on a GST board.
 6. Stop if a setting changes unexpectedly, the VPN does not reconnect, a disabled service starts or an unrelated line changes state.
-   Boot from physical flash, saved configuration migration, service restart, network acceptance and sustained operation remain open.
+   Record the results by board and build. A single successful boot cannot establish sustained operation.

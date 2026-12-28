@@ -2,12 +2,14 @@
 
 [OGIP005](REGIONAL_FIRMWARE_LAB_EN.md) skips regional profile selection for radio operation in four GoIP-1 and three GST lab builds.
 The service still checks the saved Remote SIM switch and LAN. The server recognizes these builds for identity and optional monitoring.
-Tests covered isolated ARM decisions and operator reports. Hardware acceptance remains open.
+The native installer imports [seven packages in five releases](../FW/README.md#ogip005-laboratory-releases).
+The [field report](REGIONAL_FIRMWARE_LAB_EN.md#goip-1-68-11-field-observation) confirms one GoIP-1 68-11 boot,
+an online MPPE-128 session and an NTP request. Registration, recovery and the other boards still require tests.
 
 The [firmware guide](FIRMWARE_ARCHITECTURE_EN.md) covers all four hardware families and the known regional controls.
 The [68-11 OGIP004 component test](GOIP1_MPPE_LAB_EN.md) verified MPPE-128 against OpenGoIP in ARM emulation.
 The server recognizes this exact version for same-device updates and optional resource readings.
-The line restart list and the deployed firmware library remain unchanged. Board tests remain open.
+OGIP004 stays outside the library. Neither release adds permission to restart a line.
 
 [Schema 118](../goipcontrol/migrations/118_firmware_recovery.sql) supports a temporary
 [firmware recovery link](NATIVE_DEPLOYMENT_EN.md#recover-a-gateway-behind-nat) for one router address.

@@ -107,6 +107,12 @@ the installer reports the conflict and skips that entire release. Check the SHA-
 Unchanged releases keep their links. A new DSP variant revokes the links for its release.
 If you delete an included release, the next native upgrade imports it again without links.
 
+An upgrade from the previous complete library adds [seven OGIP005 files](../FW/README.md#ogip005-laboratory-releases).
+Look for four GoIP-1 releases and one GST 70-19 release with three DSP variants.
+For GoIP-1 68-11, check the exact name `GHSFVT-1.1-68-11-OGIP005.pkg` and its [SHA-256](../FW/OGIP005-GoIP1/SHA256SUMS).
+If the gateway already reports that version, go to [device verification](#verify-the-gateway-after-an-ogip-update).
+The server update alone does not require another firmware installation.
+
 1. For a manual upload, extract the vendor ZIP on a trusted computer. Check the source, hardware revision, DSP and recovery procedure.
    Back up the device configuration before you start an update. Use stable power and a reliable connection.
 2. Select **Choose Files** and select the package files. Use the same base name for all variants of a release.
@@ -135,7 +141,7 @@ If you delete an included release, the next native upgrade imports it again with
 | GST CM5001 | `g.pkg.cm` |
 | GST FVDSP | `g.pkg.fv` |
 
-The GST 70-15, 70-19-clcclog, OGIP001 and OGIP002 scripts append the DSP suffix to the base URL.
+The GST 70-15, 70-19-clcclog, OGIP001, OGIP002 and OGIP005 scripts append the DSP suffix to the base URL.
 Do not add it yourself. A missing variant returns HTTP 404. The listener never substitutes another image.
 Adding a new variant revokes the links for that release. A repeated upload with the same digest keeps the links.
 To replace a file with different content, use a new release name or delete the release first.
@@ -165,7 +171,9 @@ The same status also covers an expired link, a missing variant and a disallowed 
    If no request appears, check the URL, listener, external route and TCP 3977 firewall rules before you retry.
 6. Revoke the link. Verify the device through local access before you rely on any remote path.
 
-The server refuses tunnel downloads for GoIP-1 images without a known client and for untested OGIP003 images.
+The server refuses tunnel downloads for GoIP-1 images without a known client, GoIP-1 OGIP003 and all seven OGIP005 files.
+The Direct link is available for an admitted source. For the first board test, use local recovery and a trusted LAN.
+These download limits have no effect on a running PPTP connection.
 Changing the host in the URL does not remove this check. Do not open all device networks to work around a failed transfer.
 
 ### Verify the gateway after an OGIP update
@@ -176,7 +184,7 @@ An OpenGoIP upgrade does not start a firmware update.
 1. On the device **Status** page, check the serial number, model and firmware.
    Check the full version, including the OGIP suffix. A GoIP-1 or bank must match its original
    [5VT1310 build](../FW/OGIP002-5VT1310/TESTS.md). A bank with the [home MCC change](../FW/OGIP003-SMBT32/CHANGELOG.md)
-   reports `SMBT32-1.01-4-10-OGIP003`. A GST gateway with monitoring reports `GST1610-1.01-70-19-OGIP002`.
+   reports `SMBT32-1.01-4-10-OGIP003`. A GST gateway with monitoring reports `GST1610-1.01-70-19-OGIP002` or `GST1610-1.01-70-19-OGIP005`.
 2. In **GoIP gateways** or **SIM Bank**, select **Read device details** for that device and sign in.
    If a serial number or model differs, stop and check the equipment.
 3. For supported GoIP builds, the authenticated status report updates the version when the serial matches
@@ -197,7 +205,8 @@ Select **Monitor CPU and memory** to authorize readings. A firmware change alone
 
 ### Monitor gateway resources
 
-This check requires a supported OGIP002 image or [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md).
+Supported images include OGIP002, [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md), GoIP-1 68-10 and 68-11 OGIP003,
+GoIP-1 68-11 OGIP004 and the [OGIP005 gateway releases](REGIONAL_FIRMWARE_LAB_EN.md).
 For OGIP002, see the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
 for GoIP-1 68-2, 68-9, 68-10, 68-11 and SMBT32 4-10, or the [GST results](../FW/OGIP002/TESTS.md)
 for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to older devices.
@@ -455,8 +464,8 @@ Check the exact firmware and the physical line count before you start. The follo
 
 | Firmware | Lines or slots | SIMTEST | GSM console |
 | --- | --- | --- | --- |
-| GHSFVT-1.1-68-2, -9, -10, -11 and their OGIP002 builds, plus 68-10 and 68-11 OGIP003 | 1 | Yes | Yes |
-| GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001, -19-OGIP002 | 1, 4, 8, 16, 32 | Yes | Yes |
+| GHSFVT-1.1-68-2, -9, -10, -11 and their OGIP002 and OGIP005 builds, plus 68-10 and 68-11 OGIP003 and 68-11 OGIP004 | 1 | Yes | Yes |
+| GST1610-1.01-70-15, -18, -18-1, -19, -19-clcclog, -19-OGIP001, -19-OGIP002, -19-OGIP005 | 1, 4, 8, 16, 32 | Yes | Yes |
 | GS-4.01-102 | 1, 4, 8 | No verified form | Yes |
 | SMBT32-1.01-4-10, -OGIP002 and -OGIP003 | 1 to 32 slots | Yes | No |
 
