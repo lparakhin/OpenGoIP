@@ -2,6 +2,44 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## OGIP007 PPP interoperability
+
+FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The [builder](../../tools/firmware_lab/mppe128.py)
+reproduced the eight release packages. The [ARM test](../../tools/firmware_lab/mppe128_bench.py)
+used a simulated tunnel and the OpenGoIP PPP state machine. See the [results](../OGIP007_MPPE_EN.md)
+and [raw output](../OGIP007_ARM_TESTS.txt). Six OGIP006 clients requested MPPE-40. All eight OGIP007
+clients agreed on MPPE-128 in both directions. The server negotiation policy did not change.
+
+Run the following checks with the project dependencies, the optional Unicorn dependency and a
+disposable PostgreSQL test database.
+
+```sh
+export PYTHONPATH=tools/firmware_lab:tools:.
+python -m unittest -v test_mppe128 test_image test_monitor test_smbt32
+python tools/firmware_lab/mppe128_bench.py
+PYTHONPATH=tests_postgres:tools:. python -m unittest -v test_firmware_bundle test_firmware \
+  test_gateway_uptime.UptimeTests.test_firmware_transition_and_rollback_keep_the_same_gateway \
+  test_system_logs.SystemLogTests.test_bank_ogip007_requires_matching_simtest_firmware_and_login \
+  test_system_logs.SystemLogTests.test_monitoring_profiles_check_version_and_identity_for_each_channel \
+  test_simtest.SimtestTests.test_bank_reconciles_verified_firmware_and_keeps_login_scope
+```
+
+* Nine firmware checks passed. The bench verified fresh sessions and packet gaps. All 35,160 frames
+  delivered in each direction across the eight OGIP007 packages matched. The emulated comparison
+  selected APP and BASE for GST1610 and APP alone for SMBT-32 from OGIP006.
+* The 23 PostgreSQL tests passed. [Library tests](../../tests_postgres/test_firmware_bundle.py)
+  covered import, exact direct downloads and denial of lab downloads through the tunnel.
+* `python tools/check_dev.py` passed 472 application tests and 60 reference checks.
+  `python tools/build_openapi.py --check`, `npm ci --offline`, `npm run check:portal` and
+  `npm run test:ui` passed. The focused [Chromium bank check](../../tools/test_bank_card.mjs)
+  passed at widths of 390 and 1440 pixels.
+* `bash -n deploy/install-native.sh` and `uv build --wheel --offline` passed. All 121 migrations,
+  portal/app.js, goipcontrol/firmware.py and goipcontrol/device_identity.py in the wheel matched
+  the checkout. The release adds no schema changes.
+
+These tests exclude physical flash writes, power loss, configuration retention, radio service,
+real NAT and sustained device load. Test each DSP on a spare device with local recovery.
+
 ## Resource history and firmware recovery
 
 FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The GoIP-1 card showed an earlier version and

@@ -15,6 +15,9 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
     def test_ogip006_upgrade_imports_eight_files_and_serves_exact_variants(self):
         self.check_lab_upgrade('OGIP006', set(firmware.MONITOR_LAB.values()))
 
+    def test_ogip007_upgrade_imports_eight_files_and_serves_exact_variants(self):
+        self.check_lab_upgrade('OGIP007', set(firmware.MPPE128_LAB.values()))
+
     def check_lab_upgrade(self, version, expected):
         root = Path(__file__).resolve().parents[1] / 'FW'
         stage = Path(self.enterContext(TemporaryDirectory()))

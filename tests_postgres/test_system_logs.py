@@ -412,6 +412,9 @@ class SystemLogTests(PostgresCase):
     def test_bank_ogip005_requires_matching_simtest_firmware_and_login(self):
         self.check_bank_monitor(device_identity.BANK_MPPE)
 
+    def test_bank_ogip007_requires_matching_simtest_firmware_and_login(self):
+        self.check_bank_monitor(device_identity.BANK_MPPE128)
+
     def check_bank_monitor(self, firmware):
         self.enroll(bank=True, firmware=firmware)
         self.write('devices/'+self.device+'/simtest',

@@ -20,6 +20,9 @@ DOWNLOAD = re.compile(r'/fw/([A-Za-z0-9_-]{22})/g\.pkg(\.cm|\.fv)?')
 # In these GST builds the standard and CM APP headers list the same models.
 # Reject a renamed BASE when we have identified the vendor variant.
 KNOWN_BASE = {
+    '136499cc719a7d83d0c74f00e2247aa986efd95332ef007e4ad7c36d0667c214': '',
+    '27b8045556dfb6bc31a77c83ec36bf1179d5fa550bc401e0accc4688de486478': '.cm',
+    'b130d0b6b4855576a3c1a5641613d1a103f092f1c6db85e90f9d7b50d45ac66f': '.fv',
     '2a4a208763812292bb7ebd6586cda909053abf4c2f006a1677c421830078e8f0': '.cm',
     '4043f5e46fd56f16a15ca56ae2fe6733f0642c173377d28ac7e8d9513d384c71': '',
     '984f769f07c6f705b21e377b140d07ddb6bc66638866d3066092224970d7c894': '',
@@ -62,6 +65,16 @@ MONITOR_LAB = {
     'GHSFVT-1.1-68-9-OGIP006.pkg': '210ad75f889ad7e023aeb293f2e9515608fcbe3c5033c01da187138b6d1631a6',
     'SMBT32-1.01-4-10-OGIP006.pkg': '078fed8d5eda1016049e88cd271d580ead9cf99697b13520a3d36e69be83fd9a',
 }
+MPPE128_LAB = {
+    'GST1610-1.01-70-19-OGIP007.pkg': 'a38f34da8704d0399855bb18d3576161298a1e7f4960b7d6abeadda541a84605',
+    'GST1610-1.01-70-19-OGIP007.pkg.cm': '8edfefa38d7b4216ef181387ae72fec00da1449fcc70376434da09b822515cb9',
+    'GST1610-1.01-70-19-OGIP007.pkg.fv': 'c5c1dbdd22b1c94c9eafd457d2e9a8910564e8eb86f1a1bdda9c89420f12692c',
+    'GHSFVT-1.1-68-10-OGIP007.pkg': 'a8d7241b0c48f8a1dc5e95143c01fdab43dd86ce9f7ce9964f36f7c11925d95c',
+    'GHSFVT-1.1-68-11-OGIP007.pkg': 'f650cc56cdc693321c06de6d266dafab1476e56b8529a54db90c63cb4e7a5fc6',
+    'GHSFVT-1.1-68-2-OGIP007.pkg': 'f217d166ccabed99e443bb74e5e742446e9bcd4d02aee5aefc5181121064b84c',
+    'GHSFVT-1.1-68-9-OGIP007.pkg': '9bb697d4a0482fb1b30ec8dcd729fe61945d3729ec027a0ea23c84173245d55f',
+    'SMBT32-1.01-4-10-OGIP007.pkg': '03ad361fd2175a15ac6fe981763519c756f795ae4ea39e24c08e54e176f739ad',
+}
 BANK_FACTORY_BASE = '0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0'
 REGIONAL_LAB = {
     '702dc72ecbbf1893a50b2284bac5161085520d9395d63c0fc620b492c4684019',
@@ -87,6 +100,9 @@ def recovery_source(value):
 
 
 def vpn_warning(name, digest):
+    if digest in MPPE128_LAB.values() or name.endswith('-OGIP007.pkg'):
+        return ('OGIP007 lab build. VPN requires MPPE-128. GST1610 updates both APP and BASE from OGIP006. '
+                'Check the DSP and test on a spare device with local recovery.')
     if digest in MONITOR_LAB.values() or name.endswith('-OGIP006.pkg'):
         return 'OGIP006 lab build. Verify the VPN and flash readings on a spare device with local recovery.'
     if name == BANK_LAB_NAME or digest == BANK_LAB_HASH:
@@ -135,14 +151,18 @@ def inspect(filename, data):
     gst = name.startswith('GST1610-')
     cpu = b'5VT1610' if gst else b'5VT1310'
     fv = b'DSP\x00FVDSP\x00'
-    if name.endswith('-OGIP006.pkg') and MONITOR_LAB.get(name + suffix) != sha256(data).hexdigest():
+    digest = sha256(data).hexdigest()
+    if ((name.endswith('-OGIP007.pkg') or digest in MPPE128_LAB.values())
+            and MPPE128_LAB.get(name + suffix) != digest):
+        raise APIError(422, 'The OGIP007 package must match its model and DSP variant.')
+    if name.endswith('-OGIP006.pkg') and MONITOR_LAB.get(name + suffix) != digest:
         raise APIError(422, 'The OGIP006 package must match its model and DSP variant.')
     if name.startswith('SMBT32-'):
         # Refuse renamed gateway files or a different bank board or BASE.
         bank_header = b'MODEL\x00SMBT-32\x00'
         # The new BASE is admissible only as part of this exact, named package.
-        expected = BANK_LAB_HASH if name == BANK_LAB_NAME else MONITOR_LAB.get(name)
-        valid_image = (sha256(data).hexdigest() == expected if expected
+        expected = BANK_LAB_HASH if name == BANK_LAB_NAME else MONITOR_LAB.get(name) or MPPE128_LAB.get(name)
+        valid_image = (digest == expected if expected
                        else sha256(memoryview(data)[offset:]).hexdigest() == BANK_FACTORY_BASE)
         if (suffix or models != [b'SMBT-32'] or bank_header not in base
                 or b'CPU\x005VT1310\x00' not in app or b'CPU\x005VT1310\x00' not in base

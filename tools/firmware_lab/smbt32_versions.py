@@ -13,13 +13,14 @@ RETURN, BUFFER, LOCAL, TABLE, STACK = 0x50000, 0x51000, 0x52000, 0x53000, 0x5ff0
 class Fixture:
     """Load only the two known layouts. Stub the C library with synthetic input."""
 
-    def __init__(self, binary, digest, text_size, data_size, plt_start, plt_end):
+    def __init__(self, binary, digest, text_size, data_size, plt_start, plt_end, *, data_offset=None):
         require(sha256(binary).hexdigest() == digest, 'Unexpected bank executable')
         self.uc = u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         u.mem_map(0x8000, 0x1d000, UC_PROT_READ | UC_PROT_EXEC)
         u.mem_map(0x25000, 0x3b000, UC_PROT_READ | UC_PROT_WRITE)
         u.mem_write(0x8000, binary[:text_size])
-        u.mem_write(0x10000 + text_size, binary[text_size:text_size+data_size])
+        offset = data_offset or text_size
+        u.mem_write(0x10000 + offset, binary[offset:offset+data_size])
         u.hook_add(UC_HOOK_CODE, self.external, begin=plt_start, end=plt_end)
 
     def string(self, addr):
@@ -42,22 +43,25 @@ class Fixture:
 
 
 class Revision(Fixture):
+    check_at = 0xb830
+    sprintf, getenv, printf, strcmp = 0x9268, 0x9010, 0x8fc8, 0x9250
+
     def __init__(self, base):
         super().__init__(base['/sbin/up'][1], '58f97535a49b871bed2d25d9a9f7b40a1b562a66b6859525f2a9eace9a61f123',
                          0x1ca50, 0x2e4, 0x8f84, 0x9357)
 
     def stub(self, pc, a, b, c, d):
-        if pc == 0x9268:  # sprintf
+        if pc == self.sprintf:
             require(self.string(b) == b'%s_ver', 'Unexpected format')
             key = self.string(c) + b'_ver'
             self.uc.mem_write(a, key + b'\0')
             return len(key)
-        if pc == 0x9010:  # getenv
+        if pc == self.getenv:
             require(self.string(a) == self.key, 'Wrong section')
             return LOCAL
-        if pc == 0x8fc8:  # printf
+        if pc == self.printf:
             return 0
-        if pc == 0x9250:  # strcmp
+        if pc == self.strcmp:
             x, y = self.string(a), self.string(b)
             return (x > y) - (x < y)
         raise ValueError('Unsupported revision call')
@@ -66,7 +70,7 @@ class Revision(Fixture):
         self.key, value = embedded.strip().split(b'=', 1)
         self.uc.mem_write(LOCAL, value + b'\0')
         self.uc.mem_write(BUFFER, label + b'\0')
-        return self.call(0xb830, section, BUFFER)
+        return self.call(self.check_at, section, BUFFER)
 
 
 class Display(Fixture):

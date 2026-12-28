@@ -1,5 +1,10 @@
 # Development stage status
 
+[OGIP007](OGIP007_MPPE_EN.md) adds MPPE-128 to GoIP-1 68-2, 68-9, 68-10 and all three supported GST1610
+70-19 variants. GoIP-1 68-11 and SMBT32 retain their OGIP006 clients. The server recognizes all eight
+files and retains the existing negotiation policy. The GST upgrade changes both APP and BASE.
+The isolated ARM tests cover the clients and the server PPP state machine. Hardware tests remain open.
+
 [Schema 121](../goipcontrol/migrations/121_resource_history.sql) adds seven days of resource history and
 reopens a status check after a firmware change on a matching gateway. The authenticated report can restore
 read-only SIMTEST checks. The [eight OGIP006 lab builds](OGIP006_MONITORING_EN.md) add VPN details and

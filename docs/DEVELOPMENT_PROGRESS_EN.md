@@ -1,5 +1,26 @@
 # Development progress
 
+## MPPE-128 on the eight OGIP007 lab packages
+
+FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. Six OGIP006 clients requested 40 bits during
+CCP negotiation. The [builder](../tools/firmware_lab/mppe128.py) selects 128 bits on GoIP-1 68-2,
+68-9, 68-10 and all three GST1610 70-19 variants. GoIP-1 68-11 and SMBT-32 keep their existing
+128-bit clients. The [server library](../goipcontrol/firmware.py) checks each name, DSP and digest.
+The [identity checks](../goipcontrol/device_identity.py) cover all eight releases. The server still
+accepts legacy clients. No migration or remote installation is necessary to run the tests.
+
+* With PYTHONPATH=tools/firmware_lab:tools:. the command
+  `python -m unittest -v test_mppe128 test_image test_monitor test_smbt32` passed nine checks.
+  `python tools/firmware_lab/mppe128_bench.py` verified both directions of all eight clients.
+  The [log](OGIP007_ARM_TESTS.txt) records 35,160 matched frames per direction across the new images.
+* `python tools/check_dev.py` passed 472 application tests and 60 reference checks.
+  `python tools/build_openapi.py --check`, `npm run check:portal` and `npm run test:ui` passed.
+  The focused Chromium check passed at 390 and 1440 pixels. The [stage report](stage_reports/15_RESULT_EN.md#ogip007-ppp-interoperability)
+  lists the 23 PostgreSQL checks and the wheel verification.
+* The [lab report](OGIP007_MPPE_EN.md) gives the DSP choices and update precautions. GST1610 updates
+  both APP and BASE. Board startup, reconnect through NAT, actual flash writes and rollback still
+  require physical verification.
+
 ## Recovery after a firmware change and OGIP006 monitoring
 
 FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The operator's GoIP-1 reported OGIP005 locally.

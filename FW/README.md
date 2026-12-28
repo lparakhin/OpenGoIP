@@ -7,6 +7,18 @@ CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected 
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
 
+## OGIP007 laboratory releases
+
+The [MPPE-128 test report](../docs/OGIP007_MPPE_EN.md) covers the eight packages and their limits.
+All eight require an MPPE-128 server. The OpenGoIP server can still accept older 40-bit clients.
+Update OpenGoIP first. The installer imports the packages without starting a device upgrade.
+
+* [GoIP-1](OGIP007-GoIP1/SHA256SUMS) has four separate branches. Match the existing 68-2, 68-9, 68-10 or 68-11.
+* [GST1610](OGIP007/SHA256SUMS) has three variants. Match the board and DSP. **This release changes BASE
+  as well as APP.** Use a spare unit with a local recovery path.
+* [SMBT-32](OGIP007-SMBT32/SHA256SUMS) and GoIP-1 68-11 already use MPPE-128 on OGIP006.
+  Their OGIP007 releases change only the version information. Keep a working release if the only goal is MPPE-128.
+
 ## OGIP006 laboratory releases
 
 These [eight builds](../docs/OGIP006_MONITORING_EN.md) add the tunnel address or MPPE label to the local status

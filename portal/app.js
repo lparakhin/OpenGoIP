@@ -5302,7 +5302,7 @@ function renderResources(card,status){
   const loginIssue=r?.login_state==='firmware_changed'?'Waiting for verification of the new firmware. Check Gateway uptime.':
     uptimeIssues[r?.login_state]||loginHint;
   const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
-    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005 or OGIP006. '+bankHint:'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005 or OGIP006 build.'):
+    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005, OGIP006 or OGIP007. '+bankHint:'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006 or OGIP007 build.'):
     !status.pinned?messages.source:!status.web_login_available?loginIssue:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
@@ -5316,7 +5316,7 @@ function renderResources(card,status){
   card.querySelector('[data-disk]').textContent=diskReading(s);
   resourceHistory(card,r);
   card.querySelector('[data-resource-note]').textContent=[s&&!s.fresh?'Last reading is more than 6 minutes old.':'',problem||notice,
-    s&&s.disk_total_kib==null?'Flash readings require OGIP006 and a mounted flash filesystem.':''].filter(Boolean).join(' ');
+    s&&s.disk_total_kib==null?'Flash readings require OGIP006 or OGIP007 and a mounted flash filesystem.':''].filter(Boolean).join(' ');
   button.hidden=!ready&&!r?.enabled;
   button.textContent=r?.enabled?'Stop resource monitoring':'Monitor CPU and memory';
   button.value=r?.enabled?'stop-resources':'start-resources';

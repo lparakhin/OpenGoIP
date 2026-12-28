@@ -1,7 +1,7 @@
 # GoIP and SIM Bank firmware architecture
 
 Use this guide to identify a package, locate a service and assess a reported fault.
-The [inventory](FIRMWARE_INVENTORY.csv) covers 40 distinct package images in the repository, including [eight OGIP006 packages](OGIP006_MONITORING_EN.md), [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) and [one OGIP005 bank build](../FW/OGIP005-SMBT32/TESTS.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
+The [inventory](FIRMWARE_INVENTORY.csv) covers 48 distinct package images in the repository, including [eight OGIP007 packages](OGIP007_MPPE_EN.md), [eight OGIP006 packages](OGIP006_MONITORING_EN.md), [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) and [one OGIP005 bank build](../FW/OGIP005-SMBT32/TESTS.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
 It combines copies with identical SHA-256 values. The location with the `lab/` prefix identifies the local build output.
 The installer reads only the [release library](../FW/README.md).
 
@@ -70,6 +70,9 @@ an online MPPE-40 session and an NTP request. This observation covers one GoIP-1
 A [subsequent report on 68-11 OGIP005](REGIONAL_FIRMWARE_LAB_EN.md#goip-1-68-11-field-observation)
 confirmed an online MPPE-128 session and an NTP request. Neither observation covers 68-10 or another board.
 
+[OGIP007](OGIP007_MPPE_EN.md) selects the same native MPPE-128 options on 68-2, 68-9 and 68-10.
+All four GoIP-1 packages now contain the same PPTP client. Each branch retains its own APP and BASE layout.
+
 **Direct HTTP transfer.** A reported direct request reached the server. TCP acknowledged about 23 KiB, then stopped making progress.
 The sender showed retransmissions and queued data. A local HTTP server subsequently delivered the working image.
 The earlier PPTP download used a different path. The evidence does not isolate a particular router, MTU, server or client fault.
@@ -113,8 +116,10 @@ Standard and CM share model names. Confirm the installed DSP. The updater can ap
   The running BASE can therefore differ from the BASE in the selected file.
 - The lab releases change local network checks. Only FVDSP changes the periodic Ethernet restart when PPTP is active or configured.
   A restart can interrupt several lines. It differs from the missing client in GHSFVT.
-- The ten GST inputs and the three OGIP005 builds contain the PPTP client and launcher. The [client tests](../FW/CAPACITY_AND_VPN.md#pptp-negotiation)
-  cover MPPE-40. No GST image received the GoIP-1 MPPE change.
+- The [earlier client tests](../FW/CAPACITY_AND_VPN.md#pptp-negotiation) cover MPPE-40.
+  OGIP006 kept that selection. [OGIP007](OGIP007_MPPE_EN.md) selects MPPE-128 in the GST client and
+  changes the BASE revision from `BASE-1.01-133` to `BASE-1.01-O07` in the descriptor and file system.
+  The three DSP variants keep separate BASE images. Their PPTP executable is identical.
 - GST can send extended SMS receive fields. The GoIP-1 sender can omit these fields.
   Keep separate modem profiles for registration, BCCH and cell identity. See the [radio reference](GS_AND_MODEM_AT_REFERENCE_EN.md).
 
@@ -149,6 +154,7 @@ The service manager reads the BASE configuration before the APP configuration. A
 selected the first PPTP entry, which uses `/bin/start_pptp`. The launcher starts `/bin/pppmon` and `/bin/pptpcd`.
 The bank and GoIP-1 share a processor family and several libraries. Their layouts and application programs differ.
 Never install a GoIP-1 package on a SIM Bank.
+The [OGIP007 bank](OGIP007_MPPE_EN.md) retains the entire OGIP006 BASE. Only the APP revision changes.
 
 ## MCC, MNC and regional controls
 

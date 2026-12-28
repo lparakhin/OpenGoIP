@@ -10,7 +10,7 @@ export async function checkBankCard(context,portal){
   page.on('pageerror',error=>errors.push(error.message));
   const stamp=new Date(Date.now()-9000).toISOString();
   const bank={kind:'simbank',name:'Lab SIM Bank 32',capacity:32,bank_slots_online:32,id:'bankfixture',serial:'SMB32-LAB-01',enabled:true,
-    model:'SMBT-32',firmware:'SMBT32-1.01-4-10-OGIP006',transport_state:'unknown',peer_ip:'10.243.84.11',
+    model:'SMBT-32',firmware:'SMBT32-1.01-4-10-OGIP007',transport_state:'unknown',peer_ip:'10.243.84.11',
     registration:{sim:stamp,radmin:stamp},simtest:{enabled:true,supported:true,connected:true,active:false,automatic:true,
       result:'busy',fresh:true,observed_at:stamp,checked_at:stamp,due_at:new Date(Date.now()+1000).toISOString(),
       blocked_reason:'lease',blocked_slot:3},

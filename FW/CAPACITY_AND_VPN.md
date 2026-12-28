@@ -36,6 +36,9 @@ login latency and packet loss before and after the change under the same load. K
 
 ## PPTP negotiation
 
+For the [OGIP007 results](../docs/OGIP007_MPPE_EN.md), see the separate report. The following table
+describes older clients. All eight OGIP007 packages select MPPE-128.
+
 The [server](../goipcontrol/pptp_ppp.py) first requests 128-bit MPPE. MS-CHAPv2 authenticates the peer.
 CCP negotiates MPPE separately. The test ran the ARM client with synthetic credentials against the OpenGoIP
 PPP state machine and a simulated tunnel interface. The strict test stopped after three requests for 40 bits.

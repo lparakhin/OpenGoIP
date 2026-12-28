@@ -1,0 +1,54 @@
+GHSFVT-1.1-68-10-OGIP007.pkg
+OGIP006 control
+MPPE-40 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GHSFVT-1.1-68-11-OGIP007.pkg
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GHSFVT-1.1-68-2-OGIP007.pkg
+OGIP006 control
+MPPE-40 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GHSFVT-1.1-68-9-OGIP007.pkg
+OGIP006 control
+MPPE-40 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GST1610-1.01-70-19-OGIP007.pkg
+Revision checks OK: OGIP006 to OGIP007, reverse and repeat
+OGIP006 control
+MPPE-40 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GST1610-1.01-70-19-OGIP007.pkg.cm
+Revision checks OK: OGIP006 to OGIP007, reverse and repeat
+OGIP006 control
+MPPE-40 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+GST1610-1.01-70-19-OGIP007.pkg.fv
+Revision checks OK: OGIP006 to OGIP007, reverse and repeat
+OGIP006 control
+MPPE-40 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+SMBT32-1.01-4-10-OGIP007.pkg
+PPTP service lookup selected /bin/start_pptp with PPTP_ENABLE=1
+Revision checks OK: OGIP006 to OGIP007, reverse and repeat
+OGIP007 and fresh session
+MPPE-128 each direction: 4105 sent, 6 omitted, 4099 matched. ARM allocations [1248, 1248]
+MPPE-128 each direction: 300 sent, 4 omitted, 296 matched. ARM allocations [1248, 1248]
+.
+----------------------------------------------------------------------
+Ran 1 test in 229.315s
+
+OK

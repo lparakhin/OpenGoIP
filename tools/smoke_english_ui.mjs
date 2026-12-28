@@ -178,6 +178,7 @@ try {
   assert(resourceCard.querySelector('button').hidden);
   assert.match(resourceCard.textContent,/OGIP002/);
   assert.match(resourceCard.textContent,/OGIP006/);
+  assert.match(resourceCard.textContent,/OGIP007/);
   const flash={...metrics.sample,disk_total_kib:2048,disk_free_kib:0,disk_readonly:false};
   showMetrics({...metrics,sample:flash,history:[flash],history_version:'first'});
   assert.equal(resourceCard.querySelector('[data-disk]').textContent,'0 KiB / 2.00 MiB');
