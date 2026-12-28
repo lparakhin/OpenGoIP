@@ -110,6 +110,25 @@ class SimtestTests(PostgresCase):
             db.execute("UPDATE device_simtest SET due_at=clock_timestamp(),off_at=off_at-interval '6 seconds' "
                        'WHERE generation=?', (identity[1],))
 
+    def test_current_gateway_can_reconcile_an_older_separate_simtest_login(self):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from goipcontrol import device_identity
+
+        self.config(self.gw, dict(self.login_data, automatic=True))
+        current = 'GHSFVT-1.1-68-11-OGIP005'
+        fields = dict(serial='GOIP-TEST', firmware=current, reported_capacity=1, capacity_source='html')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET firmware=?,profile_id=NULL WHERE id=?", (current, self.gw[0]))
+            before = db.execute('SELECT nonce FROM device_simtest WHERE generation=?', (self.gw[1],)).fetchone()
+            device_identity.save(db, self.gw[0], datetime.now(timezone.utc), fields, key=self.wrapping)
+            row = db.execute('SELECT * FROM device_simtest WHERE generation=?', (self.gw[1],)).fetchone()
+            self.assertNotEqual(row['nonce'], before['nonce'])
+            self.assertEqual(row['firmware'], current)
+            self.assertFalse(row['automatic'])
+            self.assertEqual(AESGCM(self.wrapping).decrypt(row['nonce'], row['ciphertext'], simtest.aad(row)),
+                             b'admin:fixture-web-login')
+        self.assertTrue(self.report(self.gw)['supported'])
+
     def test_gateway_link_rotates_once_and_stops_with_uptime(self):
         path = f'devices/{self.gw[0]}/uptime'
         login = {'enabled': True, 'username': 'user', 'password': 'fixture-web-login'}

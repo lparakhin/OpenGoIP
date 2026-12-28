@@ -37268,7 +37268,7 @@
     "/api/v1/devices/{id}/system-log": {
       "post": {
         "summary": "Start or stop collection, or delete the device log",
-        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login. On supported OGIP002 devices and SMBT32 4-10 OGIP003 banks, start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.",
+        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login. On supported gateways and SIM Banks, start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. An active collector or PPTP check takes priority. Stop-resources removes the grant. Readings remain available for seven days.",
         "responses": {
           "200": {
             "description": "Success",
@@ -37593,6 +37593,64 @@
                             "credential_error"
                           ]
                         },
+                        "login_state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "history_version": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": ""
+                        },
+                        "history": {
+                          "type": "array",
+                          "description": "Every complete reading in the last seven days in time order.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "cpu_percent": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "description": "CPU use over two seconds, excluding idle time and I/O wait."
+                              },
+                              "free_kib": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "MemFree in KiB."
+                              },
+                              "total_kib": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "minLength": 1
+                              },
+                              "disk_total_kib": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "disk_free_kib": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "disk_readonly": {
+                                "type": "boolean",
+                                "description": "The flash filesystem cannot accept writes."
+                              }
+                            },
+                            "required": [
+                              "cpu_percent",
+                              "free_kib",
+                              "total_kib",
+                              "at"
+                            ]
+                          }
+                        },
                         "sample": {
                           "oneOf": [
                             {
@@ -37620,6 +37678,18 @@
                                   "type": "string",
                                   "format": "date-time",
                                   "minLength": 1
+                                },
+                                "disk_total_kib": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "disk_free_kib": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "disk_readonly": {
+                                  "type": "boolean",
+                                  "description": "The flash filesystem cannot accept writes."
                                 },
                                 "fresh": {
                                   "type": "boolean",
@@ -37808,6 +37878,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "If-Resource-History",
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": ""
+            },
+            "description": "Return the history array only when this previous history_version differs."
           }
         ]
       }

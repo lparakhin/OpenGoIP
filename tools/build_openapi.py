@@ -63,6 +63,14 @@ if __name__ == '__main__':
             option['properties'] == {'action': {'enum':['start-resources','stop-resources']}}
             and option['additionalProperties'] is False for option in choices):
         parser.exit(1, 'Document resource monitoring without a user-supplied command or login.')
+    resources = status['properties']['resources']['properties']
+    fields = {'at','cpu_percent','free_kib','total_kib','disk_total_kib','disk_free_kib','disk_readonly'}
+    params = paths['/api/v1/devices/{id}/system-log']['get'].get('parameters', [])
+    if ('history_version' not in resources
+            or not fields <= resources.get('history', {}).get('items', {}).get('properties', {}).keys()
+            or not any(fields <= item.get('properties', {}).keys() for item in resources['sample']['oneOf'])
+            or not any(p.get('in') == 'header' and p.get('name') == 'If-Resource-History' for p in params)):
+        parser.exit(1, 'Document the resource history, flash counters and conditional refresh header.\n')
     slot = document['components']['schemas']['SIMBankSlotState']['properties']
     if slot.get('saved_iccid', {}).get('pattern') != '^[0-9]{18,22}$' or 'null' not in slot['iccid']['type']:
         parser.exit(1, 'Keep the saved slot ICCID separate from the current nullable observation.\n')

@@ -7,6 +7,14 @@ CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected 
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
 
+## OGIP006 laboratory releases
+
+These [eight builds](../docs/OGIP006_MONITORING_EN.md) add the tunnel address or MPPE label to the local status
+page and a flash counter to the resource command. They retain the OGIP005 clients and the hardware-specific DSP.
+Check the [GoIP-1](OGIP006-GoIP1/SHA256SUMS), [SMBT-32](OGIP006-SMBT32/SHA256SUMS) or [GST](OGIP006/SHA256SUMS)
+checksum before a local test. No physical device has verified these builds. A server update alone can restore
+the gateway card and start recording CPU and RAM on OGIP005.
+
 ## OGIP005 laboratory releases
 
 The installer adds eight OGIP005 files in six releases. Four releases have one GoIP-1 file each.

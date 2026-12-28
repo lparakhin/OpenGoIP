@@ -10,7 +10,7 @@ export async function checkBankCard(context,portal){
   page.on('pageerror',error=>errors.push(error.message));
   const stamp=new Date(Date.now()-9000).toISOString();
   const bank={kind:'simbank',name:'Lab SIM Bank 32',capacity:32,bank_slots_online:32,id:'bankfixture',serial:'SMB32-LAB-01',enabled:true,
-    model:'SMBT-32',firmware:'SMBT32-1.01-4-10-OGIP003',transport_state:'unknown',peer_ip:'10.243.84.11',
+    model:'SMBT-32',firmware:'SMBT32-1.01-4-10-OGIP006',transport_state:'unknown',peer_ip:'10.243.84.11',
     registration:{sim:stamp,radmin:stamp},simtest:{enabled:true,supported:true,connected:true,active:false,automatic:true,
       result:'busy',fresh:true,observed_at:stamp,checked_at:stamp,due_at:new Date(Date.now()+1000).toISOString(),
       blocked_reason:'lease',blocked_slot:3},
@@ -34,8 +34,13 @@ export async function checkBankCard(context,portal){
   });
   await page.route(source+'/slot-diagnostics',route=>route.fulfill({json:{
     slots:[{ordinal:3,wire_id:103,sample:{fields:{l_ol:'1'},at:stamp}}],events:[]}}));
-  const resources={supported:true,enabled:true,state:'scheduled',
-    sample:{cpu_percent:2.5,free_kib:23860,total_kib:27340,at:stamp,fresh:true}};
+  const history=Array.from({length:61},(_,i)=>({
+    cpu_percent:i===60?2.5:15+Math.round(9*Math.sin(i/2))+i%6,
+    free_kib:23500+i*10,total_kib:27340,at:new Date(Date.parse(stamp)-(60-i+(i<14?2:0))*300000).toISOString(),
+    disk_total_kib:312,disk_free_kib:0,disk_readonly:true
+  }));
+  const resources={supported:true,enabled:true,state:'scheduled',history,history_version:'bank-1',
+    sample:{...history.at(-1),fresh:true}};
   const log={state:'off',enabled:false,resources,pinned:true,supported:true,web_login_available:true};
   await page.route(source+'/system-log',route=>route.fulfill({json:log}));
   await page.route(source+'/simtest',route=>{
@@ -50,6 +55,17 @@ export async function checkBankCard(context,portal){
   const card=page.locator('[data-bank-card]');
   await card.getByText(/Slot 3 · the card is reserved/).waitFor();
   await card.getByText('2.5%',{exact:true}).waitFor();
+  const chart=card.locator('[data-resource-history]');
+  await chart.getByText('61 readings',{exact:true}).waitFor();
+  assert.equal(await chart.locator('.cpu circle').count(),61);
+  assert.equal(await chart.locator('.ram circle').count(),61);
+  assert.equal(await chart.locator('.flash').count(),0);
+  assert.equal((await chart.locator('.cpu path').getAttribute('d')).split('M').length,3);
+  assert.equal(await card.locator('[data-disk]').textContent(),'0 KiB / 312 KiB · Read-only');
+  await chart.getByRole('slider').press('Home');
+  assert.match(await chart.locator('output').textContent(),/15.0% CPU/);
+  await chart.getByRole('slider').press('End');
+  assert.match(await chart.locator('output').textContent(),/2.5% CPU/);
   assert.equal(await card.locator('input[type=password]:visible').count(),0);
   for(const [width,height] of [[1440,1000],[390,844]]){
     await page.setViewportSize({width,height});
@@ -57,6 +73,7 @@ export async function checkBankCard(context,portal){
     if(out){
       await mkdir(out,{recursive:true});
       await page.screenshot({path:join(out,'bank-'+width+'.png')});
+      await card.locator('[data-resources]').screenshot({path:join(out,'readings-'+width+'.png')});
     }
     const rows=await card.locator('.bank-slots').evaluate(grid=>{
       const byTop=new Map();
@@ -71,6 +88,9 @@ export async function checkBankCard(context,portal){
     const extra=await card.evaluate(x=>x.scrollWidth-x.clientWidth);
     assert.ok(extra<=1,'Bank overflow '+extra);
   }
+  await chart.getByText('Spread points').click();
+  assert.ok(await chart.locator('.trace-window').evaluate(el=>el.scrollWidth>el.clientWidth));
+  await chart.getByText('Overview').click();
   const styles=await card.locator('.bank-slots').evaluate(grid=>['present','vacant','diff'].map(
     name=>getComputedStyle(grid.querySelector('.'+name)).backgroundColor));
   assert.equal(new Set(styles).size,3);
@@ -127,7 +147,7 @@ export async function checkBankCard(context,portal){
   await web.waitFor({state:'hidden'});
   assert.deepEqual(writes.at(-1),{username:'admin',password:'fixture-only'});
   bank.firmware='SMBT32-1.01-4-10';
-  Object.assign(resources,{supported:false,enabled:false,sample:null});
+  Object.assign(resources,{supported:false,enabled:false,sample:null,history:[],history_version:null});
   await page.reload();
   await page.getByText(bank.name,{exact:true}).first().click();
   const readings=card.locator('[data-resources]');

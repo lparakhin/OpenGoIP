@@ -139,6 +139,7 @@ MIGRATIONS = (
     Migration(118, '118_firmware_recovery.sql'),
     Migration(119, '119_bank_mppe.sql'),
     Migration(120, '120_bank_identity.sql'),
+    Migration(121, '121_resource_history.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

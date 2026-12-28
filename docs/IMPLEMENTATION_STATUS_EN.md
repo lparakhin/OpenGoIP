@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 121](../goipcontrol/migrations/121_resource_history.sql) adds seven days of resource history and
+reopens a status check after a firmware change on a matching gateway. The authenticated report can restore
+read-only SIMTEST checks. The [eight OGIP006 lab builds](OGIP006_MONITORING_EN.md) add VPN details and
+flash counters. The server and chart also support CPU and RAM readings from earlier monitored versions.
+The ARM fixtures cover the bank and four GoIP-1 clients. Physical validation remains open.
+
 [SMBT32 OGIP005](../FW/OGIP005-SMBT32/TESTS.md) adds MPPE-128 negotiation to the OGIP003 SIM Bank build.
 The operator reported an online bank with MPPE-128 and an NTP request after the update. The portal still
 showed the stock firmware. A current bank status page must confirm the release. All-slot operation,

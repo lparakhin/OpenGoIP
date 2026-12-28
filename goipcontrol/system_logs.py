@@ -55,7 +55,7 @@ DEVICE = f"""
            host(c.telnet_peer_ip) AS terminal_ip,host(p.address) AS tunnel_ip,
            CASE WHEN c.telnet_peer_ip IS NOT NULL THEN
                log_source_allowed(d.id,c.source_ip,host(c.telnet_peer_ip)) END AS terminal_allowed,
-           {RESOURCE_LOGIN} AS web_login_available
+           u.result AS uptime_result, {RESOURCE_LOGIN} AS web_login_available
     FROM ({DEVICES}) d JOIN gateway_credentials c USING(generation)
     LEFT JOIN gateway_uptime u USING(generation)
     LEFT JOIN device_simtest b USING(generation)
@@ -204,13 +204,40 @@ def unpack(key, row):
     return json.loads(index), text.decode()
 
 
-def resource_status(db, device, log):
+def resource_status(db, device, log, known=None):
     supported = bool(device and device['available'] and device['supported'] and device['resources_supported'])
     row = db.execute("""
-        SELECT *, due_at < now() AS overdue, sampled_at >= now()-interval '6 minutes' AS fresh
-        FROM gateway_resources WHERE generation=?
+        SELECT r.*, r.due_at < now() AS overdue, r.sampled_at >= now()-interval '6 minutes' AS fresh,
+               h.disk_total_kib,h.disk_free_kib,h.disk_readonly
+        FROM gateway_resources r LEFT JOIN resource_history h USING(generation,serial,sampled_at)
+        WHERE r.generation=?
     """, (device['generation'],)).fetchone() if device else None
-    result = {'supported': supported, 'enabled': bool(row), 'state': 'off', 'sample': None}
+    result = {'supported': supported, 'enabled': bool(row), 'state': 'off', 'sample': None, 'history': []}
+    if device and device['kind'] == 'gateway':
+        result['login_state'] = device['uptime_result']
+    if supported:
+        # Skip retransmission on the frequent log refresh. The endpoints also detect pruning.
+        scope = (device['generation'], device['serial'])
+        bounds = db.execute("""
+            SELECT min(sampled_at) AS first, max(sampled_at) AS last FROM resource_history
+            WHERE generation=? AND serial=? AND sampled_at>=now()-interval '7 days'
+        """, scope).fetchone()
+        version = hashlib.sha256(repr((scope, bounds['first'], bounds['last'])).encode()).hexdigest()
+        result['history_version'] = version
+        if known == version:
+            result.pop('history')
+    if supported and 'history' in result:
+        readings = db.execute("""
+            SELECT sampled_at, busy_tenths, total_kib, free_kib, disk_total_kib, disk_free_kib, disk_readonly
+            FROM resource_history WHERE generation=? AND serial=?
+            AND sampled_at>=now()-interval '7 days' ORDER BY sampled_at
+        """, (device['generation'], device['serial'])).fetchall()
+        for reading in readings:
+            point = {'at': reading['sampled_at'].isoformat(), 'cpu_percent': reading['busy_tenths'] / 10,
+                     'total_kib': reading['total_kib'], 'free_kib': reading['free_kib']}
+            if reading['disk_total_kib'] is not None:
+                point.update({k: reading[k] for k in ('disk_total_kib', 'disk_free_kib', 'disk_readonly')})
+            result['history'].append(point)
     if not row:
         return result
     if not supported or (row['serial'], row['firmware']) != (device['serial'], device['firmware']):
@@ -230,10 +257,12 @@ def resource_status(db, device, log):
     if row['sampled_at']:
         result['sample'] = {'cpu_percent': row['busy_tenths'] / 10, 'total_kib': row['total_kib'],
                             'free_kib': row['free_kib'], 'at': row['sampled_at'].isoformat(), 'fresh': row['fresh']}
+        if row['disk_total_kib'] is not None:
+            result['sample'].update({k: row[k] for k in ('disk_total_kib', 'disk_free_kib', 'disk_readonly')})
     return dict(result, state=state)
 
 
-def report(db, settings, user, ident, download=False):
+def report(db, settings, user, ident, download=False, history_version=None):
     registration.device(db, user, ident)
     device = db.execute(DEVICE, (ident,)).fetchone()
     row = db.execute("""
@@ -256,10 +285,10 @@ def report(db, settings, user, ident, download=False):
     return {'supported': supported, 'pinned': bool(device and device['pinned']),
             'pptp_supported': bool(supported and device['pptp_supported']),
             'pptp_step': row['pptp_step'] if row else None,
-            'resources': resource_status(db, device, row),
+            'resources': resource_status(db, device, row, history_version),
             **{k: device[k] if device else None for k in ('terminal_ip','tunnel_ip','terminal_allowed')},
             'web_login_available': bool(device and device['available'] and device['supported']
-                                        and (supported or device['kind'] == 'simbank') and device['web_login_available']),
+                                        and device['web_login_available']),
             'mode': row['mode'] if row else None,
             'login_stage': row['login_stage'] if row else None,
             'login_timeout': row['login_timeout'] if row else None,
@@ -434,12 +463,16 @@ def save_resources(settings, row, sample):
     with Connection(settings) as db, db.raw.transaction():
         check(db, row)
         db.execute("""
-            UPDATE gateway_resources SET state='waiting', session_id=NULL,
+            WITH fresh AS (UPDATE gateway_resources SET state='waiting', session_id=NULL,
                 due_at=clock_timestamp()+interval '5 minutes', sampled_at=clock_timestamp(),
                 busy_tenths=?, total_kib=?, free_kib=?
-            WHERE generation=? AND session_id=? AND nonce=?
+            WHERE generation=? AND session_id=? AND nonce=? RETURNING *)
+            INSERT INTO resource_history(generation,serial,firmware,sampled_at,busy_tenths,total_kib,free_kib,
+                                         disk_total_kib,disk_free_kib,disk_readonly)
+            SELECT generation,serial,firmware,sampled_at,busy_tenths,total_kib,free_kib,?,?,? FROM fresh
         """, (sample.busy_tenths, sample.total_kib, sample.free_kib,
-              row['generation'], row['session_id'], row['nonce']))
+              row['generation'], row['session_id'], row['nonce'],
+              sample.disk_total_kib, sample.disk_free_kib, sample.disk_readonly))
 
 
 def finish(settings, row, state, login_stage=None, login_timeout=None):

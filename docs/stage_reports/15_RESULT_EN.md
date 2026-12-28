@@ -2,6 +2,37 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Resource history and firmware recovery
+
+FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The GoIP-1 card showed an earlier version and
+an old resource reading after an upgrade. [Schema 121](../../goipcontrol/migrations/121_resource_history.sql)
+permits one new authenticated status check. [The poller](../../goipcontrol/gateway_uptime.py) reads
+the General page. A different serial or an unconfirmed line count prevents automatic recovery.
+A confirmed firmware change stops old command grants. It keeps the history for the same RADMIN
+registration and serial. The [resource reader](../../goipcore/gateway_resources.py) excludes RAM disks.
+
+Local checks used generated credentials, disposable databases and simulated devices.
+
+* `python tools/check_dev.py` passed 472 application tests, 60 reference checks and the portal syntax
+  check. `python tools/build_openapi.py --check` and `npm run test:ui` passed.
+* The PostgreSQL checks passed 99 tests in two groups. Run
+  `PYTHONPATH=tests_postgres python -m unittest -v test_gateway_uptime test_simtest` and
+  `PYTHONPATH=tests_postgres python -m unittest -v test_system_logs test_firmware_bundle test_firmware`
+  with the test database settings. These checks cover the migration, old SIMTEST logins, incorrect
+  identities, history retention and admission of all eight packages.
+* `uv build --wheel --offline` produced a server package. All 121 migrations and the checked portal
+  and resource files matched the checkout byte for byte.
+* `npm run check:portal` and `npm run test:browser` passed. The [Chromium checks](../../tools/test_bank_card.mjs)
+  covered a bank with a gap in its history on a
+  desktop and a phone viewport. A separate gateway check plotted 2,016 samples per trace.
+* `python tools/firmware_lab/test_monitor.py` rebuilt all eight packages and checked the templates.
+  `python tools/firmware_lab/monitor_bench.py` passed for four GoIP-1 clients and the bank.
+  The emulator matched 296 packets in each direction per client after four deliberate omissions.
+  The GST BASE images match OGIP005. See the [package table and board checks](../OGIP006_MONITORING_EN.md).
+
+The device label reports the packaged MPPE profile. Verify the negotiated mode on the server.
+The tests did not boot the devices, confirm the bank template on hardware or measure a live flash mount.
+
 ## SIM Bank hardware and VoWiFi recovery
 
 FW-01, SIM-04, SIM-06, SIM-07, SEC-03, UI-02 and LANG-01. The operator reported MPPE-128 and a new NTP

@@ -1,7 +1,7 @@
 # GoIP and SIM Bank firmware architecture
 
 Use this guide to identify a package, locate a service and assess a reported fault.
-The [inventory](FIRMWARE_INVENTORY.csv) covers 32 distinct package images in the repository, including [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) and [one OGIP005 bank build](../FW/OGIP005-SMBT32/TESTS.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
+The [inventory](FIRMWARE_INVENTORY.csv) covers 40 distinct package images in the repository, including [eight OGIP006 packages](OGIP006_MONITORING_EN.md), [seven OGIP005 gateway builds](REGIONAL_FIRMWARE_LAB_EN.md) and [one OGIP005 bank build](../FW/OGIP005-SMBT32/TESTS.md), plus a local [OGIP004](GOIP1_MPPE_LAB_EN.md) build.
 It combines copies with identical SHA-256 values. The location with the `lab/` prefix identifies the local build output.
 The installer reads only the [release library](../FW/README.md).
 

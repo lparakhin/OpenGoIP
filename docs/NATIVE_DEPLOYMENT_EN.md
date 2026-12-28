@@ -107,6 +107,10 @@ the installer reports the conflict and skips that entire release. Check the SHA-
 Unchanged releases keep their links. A new DSP variant revokes the links for its release.
 If you delete an included release, the next native upgrade imports it again without links.
 
+The [OGIP006 lab release](OGIP006_MONITORING_EN.md) adds eight packages in six groups.
+Use the current validator and schema 121. The gateway status check and history work on OGIP005.
+A unit needs OGIP006 for flash readings and the new VPN row.
+
 The [OGIP005 library](../FW/README.md#ogip005-laboratory-releases) has eight files.
 An installation that has all seven OGIP005 gateway files gains one SMBT32 bank package.
 The bank release requires the updated package validator. Schema 119 added resource monitoring for this
@@ -185,8 +189,8 @@ An OpenGoIP upgrade does not start a firmware update.
 
 1. On the device **Status** page, check the serial number, model and firmware.
    Check the full version, including the OGIP suffix. A GoIP-1 or bank must match its original
-   [5VT1310 build](../FW/OGIP002-5VT1310/TESTS.md). A bank with the [home MCC change](../FW/OGIP003-SMBT32/CHANGELOG.md)
-   reports `SMBT32-1.01-4-10-OGIP003` or [SMBT32-1.01-4-10-OGIP005](../FW/OGIP005-SMBT32/TESTS.md). A GST gateway with monitoring reports `GST1610-1.01-70-19-OGIP002` or `GST1610-1.01-70-19-OGIP005`.
+   [5VT1310 build](../FW/OGIP002-5VT1310/TESTS.md).
+   For supported monitoring releases, see [Monitor gateway resources](#monitor-gateway-resources).
 2. In **GoIP gateways** or **SIM Bank**, select **Read device details** for that device and sign in.
    If a serial number or model differs, stop and check the equipment.
 3. For supported GoIP builds, the authenticated status report updates the version when the serial matches
@@ -194,12 +198,15 @@ An OpenGoIP upgrade does not start a firmware update.
    This also applies after a rollback.
    A download alone cannot update the inventory. A different serial stops the check.
    OpenGoIP clears the old command profile and resource grant. A matching built-in profile can apply to the new version.
-   If the inventory still shows the previous firmware, open **Hardware profile**.
+   On schema 121, an earlier firmware warning can trigger a new General page check over RADMIN.
+   Wait for this read before you edit inventory. A different serial or line count requires investigation.
+   If a verified unit still shows the previous firmware, open **Hardware profile**.
    Enter the exact new firmware. Keep **Automatic** for a gateway that used the automatic profile.
    Do not reuse a tested profile for another version. Select **Save profile**.
 4. Read the device details again. Check the physical line count and modem types or the bank slots.
    Check the Remote SIM path and cellular registration separately.
-5. On a GoIP gateway, if SIMTEST monitoring still uses the previous version, stop monitoring and configure it again.
+5. On a gateway, check the SIMTEST state. A matching login can follow a verified firmware change.
+   Automatic activation stays off. Start resource monitoring again if required.
    Save any system log that you need before you delete the old log and start a new collection.
 
 ### Refresh an SMBT32 after an update
@@ -209,17 +216,17 @@ An OpenGoIP upgrade does not start a firmware update.
 2. Select **Check now** under **SIMTEST** or wait for the next status read. The monitor checks the firmware over
    RADMIN on its first poll and then every five minutes when the bank is available. You can leave SIMTEST inactive.
 3. Check the reported model, serial and firmware. A matching report can update the saved version between the
-   stock SMBT32 4-10 release and OGIP002, OGIP003 or OGIP005. A PPTP connection alone cannot identify the release.
+   stock SMBT32 4-10 release and OGIP002, OGIP003, OGIP005 or OGIP006. A PPTP connection alone cannot identify the release.
    A version change preserves the web login and slot history. It stops log collection, revokes the previous
    resource grant and turns off automatic SIMTEST activation. Review that setting before you enable it again.
 4. Wait for a successful check on the new version and reopen the card. Under **SIM Bank resources** select
-   **Monitor CPU and memory**. Use an admitted RADMIN address or the assigned PPTP tunnel. The three OGIP
+   **Monitor CPU and memory**. Use an admitted RADMIN address or the assigned PPTP tunnel. The four OGIP
    builds support these readings. The stock release has no resource command. Check the sample time in UTC.
 
 ### Monitor gateway resources
 
 Supported images include OGIP002, [SMBT32 4-10 OGIP003](../FW/OGIP003-SMBT32/TESTS.md), [SMBT32 OGIP005](../FW/OGIP005-SMBT32/TESTS.md), GoIP-1 68-10 and 68-11 OGIP003,
-GoIP-1 68-11 OGIP004 and the [OGIP005 gateway releases](REGIONAL_FIRMWARE_LAB_EN.md).
+GoIP-1 68-11 OGIP004, the [OGIP005 gateway releases](REGIONAL_FIRMWARE_LAB_EN.md) and [OGIP006](OGIP006_MONITORING_EN.md).
 For OGIP002, see the [5VT1310 results](../FW/OGIP002-5VT1310/TESTS.md)
 for GoIP-1 68-2, 68-9, 68-10, 68-11 and SMBT32 4-10, or the [GST results](../FW/OGIP002/TESTS.md)
 for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to older devices.
@@ -237,8 +244,13 @@ for 4, 8, 16 or 32 ports. Updating the VPS alone does not add the command to old
 4. **CPU load** is the percentage of CPU time in use over two seconds. It excludes idle time and I/O wait.
    **Free memory / total** shows MemFree and MemTotal in MiB. MemFree excludes reclaimable cache.
    A single low reading does not establish a memory leak.
-5. If the device rejects the login or the check fails, check the device profile and login before you restart monitoring.
-   **Stop resource monitoring** removes the authorization and the last reading. It keeps logs and the saved web login.
+5. The chart shows all complete readings in the last seven days. Move the slider to read exact values.
+   Select **Spread points** to separate dense readings. Each gap marks an interruption in the readings.
+   **Free flash / total** uses the actual device mount on OGIP006. A read-only filesystem cannot accept writes.
+   Earlier releases show **Not reported**. A zero reading differs from a missing counter.
+6. If the device rejects the login or the check fails, check the device profile and login before you restart monitoring.
+   **Stop resource monitoring** removes authorization and clears the current reading. It keeps the seven-day
+   history, saved logs and web login. A replacement RADMIN registration clears the history.
    A new web login also stops resource monitoring.
 
 ## Add the optional PPTP device VPN
@@ -424,7 +436,7 @@ Open a gateway or bank in the HTTPS portal. The comparison shows the last automa
 | Panel | Requirements | Trigger and interpretation |
 |---|---|---|
 | **GSM XML vs SMS Server API** | Supported GoIP-1 with uptime monitoring, a recent successful check and a fresh authenticated SMS Server LOGIN | One `status.xml?type=gsm` read per registration, including complete LOGIN reports. Compare registration, operator, signal, packet attachment, LAC and Cell ID. LAC and Cell ID appear in decimal. Signal can change between reports. |
-| **Slot comparison · XML and Remote SIM** | SMBT32-1.01-4-10, including OGIP002, OGIP003 and OGIP005, with the web login saved under **Device setup → Web login**. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
+| **Slot comparison · XML and Remote SIM** | SMBT32-1.01-4-10, including OGIP002, OGIP003, OGIP005 and OGIP006, with the web login saved under **Device setup → Web login**. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
 
 The bank waits three seconds after a change to combine a group of events. Reads are at least 30 seconds apart for a given login. The server also schedules a read after 60 seconds, even if the slots did not change. A deferred SIMTEST activation does not block this read. After a temporary failure, the portal shows the last successful snapshot with its original time. If the device rejects the credentials, update the web login. A heartbeat or RADMIN reconnect alone never starts a new read. A closed TCP session or missing report cannot prove that a SIM is absent. Monitoring uses idle RADMIN connections and yields to existing remote web sessions. The portal refreshes the stored snapshot without requesting another device read.
 

@@ -1520,11 +1520,24 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
                 'uses the saved web login with ctlcmd to run ps and route once each in separate sessions. '
                 'Stop active collection first. The check expires after two minutes. Only fixed process and route '
                 'indicators enter the log. Stop removes any service login. Delete also removes the log. '
-                'Both actions keep the gateway monitoring login. On supported OGIP002 devices and SMBT32 4-10 OGIP003 banks, '
+                'Both actions keep the gateway monitoring login. On supported gateways and SIM Banks, '
                 'start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. '
-                'An active collector or PPTP check takes priority. Stop-resources removes the sample and grant.')
+                'An active collector or PPTP check takes priority. Stop-resources removes the grant. Readings remain available for seven days.')
 operation('get', log_path, 'Read device log collection status')
 operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')
+paths[log_path]['get'].setdefault('parameters', []).append({
+    'in':'header', 'name':'If-Resource-History', 'schema':string(limit=64),
+    'description':'Return the history array only when this previous history_version differs.'
+})
+reading_fields = {
+    'cpu_percent': {'type':'number','minimum':0,'maximum':100,
+                    'description':'CPU use over two seconds, excluding idle time and I/O wait.'},
+    'free_kib': {'type':'integer','minimum':0,'description':'MemFree in KiB.'},
+    'total_kib': {'type':'integer','minimum':1}, 'at': {'type':'string','format':'date-time'},
+    'disk_total_kib': {'type':'integer','minimum':1}, 'disk_free_kib': {'type':'integer','minimum':0},
+    'disk_readonly': {'type':'boolean','description':'The flash filesystem cannot accept writes.'}
+}
+reading_required = ('cpu_percent','free_kib','total_kib','at')
 paths[log_path]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'enabled': {'type': 'boolean'}, 'supported': {'type': 'boolean'}, 'pinned': {'type': 'boolean'},
     'terminal_ip': {'type':['string','null'],'format':'ipv4','description':'Source of the open RADMIN Telnet channel.'},
@@ -1539,13 +1552,13 @@ paths[log_path]['get']['responses']['200']['content']['application/json']['schem
         'supported': {'type': 'boolean'}, 'enabled': {'type': 'boolean'},
         'state': {'enum':['off','waiting','login','scheduled','paused','identity_changed','source','web_login',
                          'denied','unconfirmed','console','invalid','credential_error']},
+        'login_state': {'type':['string','null']},
+        'history_version': string(limit=64),
+        'history': {'type':'array','description':'Every complete reading in the last seven days in time order.',
+                    'items':request(reading_fields, reading_required)},
         'sample': {'oneOf':[{'type':'null'},request({
-            'cpu_percent': {'type':'number','minimum':0,'maximum':100,
-                            'description':'CPU use over two seconds, excluding idle time and I/O wait.'},
-            'free_kib': {'type':'integer','minimum':0,'description':'MemFree in KiB.'},
-            'total_kib': {'type':'integer','minimum':1}, 'at': {'type':'string','format':'date-time'},
-            'fresh': {'type':'boolean','description':'The sample is at most six minutes old.'}
-        }, ('cpu_percent','free_kib','total_kib','at','fresh'))]}
+            **reading_fields, 'fresh': {'type':'boolean','description':'The sample is at most six minutes old.'}
+        }, (*reading_required,'fresh'))]}
     }, ('supported','enabled','state','sample')),
     'pptp_step': {'enum':['ps','route','done',None]},
     'mode': {'enum':['shell','gsm','pptp',None]}, 'state': string(limit=32), 'size_bytes': {'type':'integer','minimum':0,'maximum':262144},

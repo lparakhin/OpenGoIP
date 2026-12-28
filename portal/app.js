@@ -5018,6 +5018,7 @@ function uptimeStatus(r){
   if(!r.enabled)return 'Gateway disabled';
   if(!u.supported)return 'Check the hardware profile and reported firmware.';
   if(!u.enabled)return 'Automatic checks off';
+  if(u.result==='firmware_changed'&&!u.checked_at)return 'Waiting for the gateway to confirm its firmware over RADMIN.';
   if(uptimeIssues[u.result])return uptimeIssues[u.result];
   if(!u.connected)return 'Waiting for RADMIN';
   if(!u.checked_at)return 'Waiting for the first check';
@@ -5165,14 +5166,112 @@ function simtestSwitch(r){
   return `<label class="simtest-switch"><input type="checkbox" name="automatic" role="switch" ${r.simtest.automatic?'checked':''}>Auto-enable SIMTEST</label>
     <p class="field-hint">OpenGoIP can activate SIMTEST after two checks confirm it is off. Activation can interrupt ${r.kind==='simbank'?'all slots on this bank':'all lines on this gateway'}. Turning this off leaves the current test running.</p>`;
 }
+function space(kib){
+  return kib<1024?kib+' KiB':(kib/1024).toFixed(2)+' MiB';
+}
+function diskReading(s){
+  if(s?.disk_total_kib==null)return s?'Not reported':'—';
+  return space(s.disk_free_kib)+' / '+space(s.disk_total_kib)+(s.disk_readonly?' · Read-only':'');
+}
+function resourceHistory(card,r){
+  const box=card.querySelector('[data-resource-history]');
+  if(!r)return;
+  if(r.history_version&&r.history_version===card.historyVersion)return;
+  const points=r.history||[];
+  card.historyVersion=r.history_version;
+  box.hidden=!points.length;
+  if(box.hidden){box.replaceChildren();return;}
+  const times=points.map(p=>Date.parse(p.at)),last=points.length-1,span=times[last]-times[0];
+  const x=i=>span?1+98*(times[i]-times[0])/span:50;
+  const sets=[
+    ['CPU load','cpu_percent',v=>v.toFixed(1)+'%','cpu'],
+    ['Free memory','free_kib',space,'ram'],
+    ['Free flash','disk_free_kib',space,'flash']
+  ];
+  const plots=sets.map(([label,field,format,kind])=>{
+    const values=points.map(p=>kind==='flash'&&p.disk_readonly?null:p[field]);
+    const measured=values.filter(Number.isFinite);
+    if(!measured.length)return '';
+    const lo=Math.min(...measured),hi=Math.max(...measured);
+    // Keep every reading. Leave a gap for a missed poll or unavailable counter.
+    let path='',dots='';
+    values.forEach((v,i)=>{
+      if(!Number.isFinite(v))return;
+      const y=hi===lo?32:58-52*(v-lo)/(hi-lo);
+      const join=i&&Number.isFinite(values[i-1])&&times[i]-times[i-1]<450000;
+      path+=(join?'L':'M')+(x(i)*10).toFixed(3)+' '+y.toFixed(2);
+      dots+='<circle cx="'+x(i).toFixed(4)+'%" cy="'+y.toFixed(2)+'" r="2"/>';
+    });
+    const limits=format(lo)+(hi===lo?'':' – '+format(hi));
+    return '<div class="resource-trace '+kind+'"><div class="trace-title"><strong>'+label+'</strong>'+
+      '<span>'+limits+'</span></div><svg aria-label="'+label+' · '+limits+'" role="img" width="100%" height="64">'+
+      '<svg width="100%" height="64" viewBox="0 0 1000 64" preserveAspectRatio="none">'+
+      '<path d="'+path+'" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" fill="none"/></svg>'+
+      dots+'<line class="trace-cursor" y2="64" stroke="currentColor" stroke-dasharray="3 2"/></svg></div>';
+  }).join('');
+  const selected=box.querySelector('input');
+  const expanded=box.querySelector('[aria-pressed=true]')!=null;
+  const previous=selected&&selected.value!==selected.max?box.dataset.at:null;
+  const focus=selected===document.activeElement;
+  box.innerHTML='<div class="uptime-heading"><strong>Last 7 days · UTC</strong><span>'+points.length+
+    (last?' readings':' reading')+'</span>'+
+    (last>=40?'<button type="button" class="trace-zoom" aria-pressed="false">Spread points</button>':'')+
+    '</div><div class="trace-window"><div class="trace-plots">'+plots+'</div></div>'+
+    '<div class="trace-title"><span>'+date(points[0].at)+'</span><span>'+date(points[last].at)+'</span></div>'+
+    '<input type="range" min="0" max="'+last+'" aria-label="Inspect a resource reading"><output></output>';
+  const slider=box.querySelector('input');
+  const windowEl=box.querySelector('.trace-window'),zoom=box.querySelector('.trace-zoom');
+  function center(){
+    const left=windowEl.scrollWidth*x(Number(slider.value))/100;
+    windowEl.scrollLeft=left-windowEl.clientWidth/2;
+  }
+  function show(i){
+    const p=points[i];
+    box.dataset.at=p.at;
+    slider.value=String(i);
+    box.querySelectorAll('line').forEach(line=>{
+      for(const attr of ['x1','x2'])line.setAttribute(attr,x(i)+'%');
+    });
+    const text=[date(p.at,true)+' UTC',p.cpu_percent.toFixed(1)+'% CPU',space(p.free_kib)+' free RAM',
+      p.disk_readonly?'Read-only flash':p.disk_free_kib!=null?space(p.disk_free_kib)+' free flash':''].filter(Boolean).join(' · ');
+    box.querySelector('output').textContent=text;
+    slider.setAttribute('aria-valuetext',text);
+  }
+  slider.oninput=()=>{show(Number(slider.value));center();};
+  if(zoom)zoom.onclick=()=>{
+    const wide=zoom.getAttribute('aria-pressed')!=='true';
+    zoom.setAttribute('aria-pressed',String(wide));
+    zoom.textContent=wide?'Overview':'Spread points';
+    box.querySelector('.trace-plots').style.minWidth=wide?Math.ceil(span/300000*9)+'px':'';
+    center();
+  };
+  for(const plot of box.querySelectorAll('.resource-trace>svg')){
+    plot.onpointermove=plot.onpointerdown=e=>{
+      const rect=plot.getBoundingClientRect();
+      const at=times[0]+span*((e.clientX-rect.left)/rect.width-.01)/.98;
+      let a=0,b=last;
+      while(a<b){
+        const m=(a+b)>>1;
+        if(times[m]<at)a=m+1;else b=m;
+      }
+      show(a&&at-times[a-1]<times[a]-at?a-1:a);
+    };
+  }
+  const pos=points.findIndex(p=>p.at===previous);
+  show(pos<0?last:pos);
+  if(expanded)zoom?.click();
+  if(focus)slider.focus({preventScroll:true});
+}
 function resourcePanel(bank){
   return `<section class="gateway-uptime" data-resources data-bank="${bank}">
     <div class="uptime-heading"><strong>${bank?'SIM Bank':'Gateway'} resources</strong><span data-resource-badge></span></div>
     <div class="uptime-values">
       <div><small>CPU load · 2 s</small><strong data-cpu>—</strong></div>
       <div><small>Free memory / total</small><strong data-memory>—</strong></div>
+      <div><small>Free flash / total</small><strong data-disk>—</strong></div>
       <div><small>Last reading · UTC</small><strong data-sample-time>—</strong></div>
     </div>
+    <div data-resource-history hidden></div>
     <p class="field-hint" data-resource-note aria-live="polite">Checking monitoring status…</p>
     <p class="error" role="alert"></p>
     <div class="modal-actions"><button type="button" data-resource-action hidden></button></div>
@@ -5200,9 +5299,11 @@ function renderResources(card,status){
   const simtest=card.closest('[data-bank-card]')?.querySelector('#simtest-form');
   const bankHint=simtest?.querySelector('[value=check]:not([hidden])')?
     'Select Check now under SIMTEST to read the bank firmware. Check Hardware profile if the version differs.':loginHint;
+  const loginIssue=r?.login_state==='firmware_changed'?'Waiting for verification of the new firmware. Check Gateway uptime.':
+    uptimeIssues[r?.login_state]||loginHint;
   const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
-    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003 or OGIP005. '+bankHint:'Monitoring requires OGIP002 and a verified device profile.'):
-    !status.pinned?messages.source:!status.web_login_available?loginHint:'';
+    'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005 or OGIP006. '+bankHint:'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005 or OGIP006 build.'):
+    !status.pinned?messages.source:!status.web_login_available?loginIssue:'';
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
   const label=!r||(!r.supported&&!r.enabled)?'Unavailable':!r.enabled?'Off':r.state==='paused'?'Paused':s&&!s.fresh?'Stale':
@@ -5212,7 +5313,10 @@ function renderResources(card,status){
   const mib=kib=>(kib/1024).toFixed(1);
   card.querySelector('[data-memory]').textContent=s?mib(s.free_kib)+' / '+mib(s.total_kib)+' MiB':'—';
   card.querySelector('[data-sample-time]').textContent=s?date(s.at,true):'—';
-  card.querySelector('[data-resource-note]').textContent=[s&&!s.fresh?'Last reading is more than 6 minutes old.':'',problem||notice].filter(Boolean).join(' ');
+  card.querySelector('[data-disk]').textContent=diskReading(s);
+  resourceHistory(card,r);
+  card.querySelector('[data-resource-note]').textContent=[s&&!s.fresh?'Last reading is more than 6 minutes old.':'',problem||notice,
+    s&&s.disk_total_kib==null?'Flash readings require OGIP006 and a mounted flash filesystem.':''].filter(Boolean).join(' ');
   button.hidden=!ready&&!r?.enabled;
   button.textContent=r?.enabled?'Stop resource monitoring':'Monitor CPU and memory';
   button.value=r?.enabled?'stop-resources':'start-resources';
@@ -5292,7 +5396,8 @@ async function refreshSystemLog(panel){
   const requestId=(panel.logRequest||0)+1;
   panel.logRequest=requestId;
   try{
-    const status=await api(logPath(panel),{cache:'no-store'});
+    const headers=card?.historyVersion?{'If-Resource-History':card.historyVersion}:{};
+    const status=await api(logPath(panel),{cache:'no-store',headers});
     if(!panel.isConnected||panel.logRequest!==requestId)return;
     if(card)renderResources(card,status);
     if(panel.hasAttribute('data-bank-log')){

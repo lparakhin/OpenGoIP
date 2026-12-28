@@ -90,6 +90,7 @@ def read(db, user, query):
 def prune(settings):
     with Connection(settings) as db:
         db.execute("DELETE FROM device_connections WHERE last_at < clock_timestamp() - interval '7 days'")
+        db.execute("DELETE FROM resource_history WHERE sampled_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM native_sms_receive WHERE received_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM vowifi_sms_fragments WHERE expires_at <= clock_timestamp()")
         db.execute('DELETE FROM gateway_call_history WHERE updated_at < ? '

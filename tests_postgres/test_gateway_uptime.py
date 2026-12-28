@@ -18,6 +18,48 @@ from test_remote_lab import response
 
 
 class GatewayPortUpgradeTests(PostgresCase):
+    def test_upgrade_121_rechecks_parked_003_and_follows_verified_005(self):
+        self.settings.gateway_wrapping_key = SecretStr('45' * 32)
+        migrate(self.settings, target=120)
+        old, new = ('GHSFVT-1.1-68-11-OGIP' + v for v in ('003', '005'))
+        with Connection(self.settings) as db:
+            for ident, serial, result in [('same', 'UNIT', 'firmware_changed'),
+                                          ('other', 'OTHER', 'firmware_changed'), ('login', 'UNIT', 'denied')]:
+                db.execute("INSERT INTO devices(id,name,kind,capacity,created_at,serial,firmware) "
+                           "VALUES(?,?,'gateway',1,now()::text,'UNIT',?)", (ident, ident, old))
+                db.execute("INSERT INTO device_identity_reports(device_id,serial,firmware,model,observed_at) "
+                           "VALUES(?,?,?,'GoIP',now())", (ident, serial, old))
+                db.execute("INSERT INTO gateway_credentials(device_id,protocol,line,wire_id,source_ip,generation,"
+                           "nonce,ciphertext,radmin_connection_id) VALUES(?,'radmin',0,?,'192.0.2.1',?,?,?,'active')",
+                           (ident, ident, ident, b'a'*12, b'b'*48))
+                db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result) "
+                           "VALUES(?,?,?,now()-interval '1 hour',?)", (ident, b'a'*12, b'b'*48, result))
+            db.execute("INSERT INTO device_simtest(generation,serial,firmware,nonce,automatic,result) "
+                       "VALUES('same','UNIT',?,?,true,'identity_changed')", ('GHSFVT-1.1-68-2', b'a'*12))
+            db.execute("INSERT INTO gateway_resources(generation,serial,firmware,nonce,sampled_at,busy_tenths,total_kib,free_kib) "
+                       "VALUES('same','UNIT',?,?,now(),20,14000,1440)", (old, b'a'*12))
+        migrate(self.settings)
+        self.assertIsNone(uptime.claim(self.settings, ('other','other')))
+        self.assertIsNone(uptime.claim(self.settings, ('login','login')))
+        check = uptime.claim(self.settings, ('same','same'))
+        self.assertFalse(check['base_xml'])
+        self.assertTrue(check['verify_firmware'])
+        self.assertEqual(uptime.measurement(check, 200, b'var uptime_s="80";'), ('firmware_changed', None))
+        self.assertIsNone(uptime.claim(self.settings, ('same','same')))
+        page = (f'var uptime_s="80";<table><tr><td id="sn">UNIT</td>'
+                f'<td id="version">{new}</td><td id="l1_gsm_sim"></td></tr></table>').encode()
+        uptime.finish(self.settings, check, *uptime.measurement(check, 200, page))
+        with Connection(self.settings) as db:
+            row = db.execute("SELECT d.firmware,i.firmware AS reported,s.firmware AS simtest,s.automatic,"
+                             "s.result,u.result AS uptime FROM devices d JOIN device_identity_reports i ON d.id=i.device_id "
+                             "JOIN gateway_credentials c ON d.id=c.device_id JOIN gateway_uptime u USING(generation) "
+                             "JOIN device_simtest s USING(generation) WHERE d.id='same'").fetchone()
+            self.assertEqual(row, dict(firmware=new, reported=new, simtest=new, automatic=False, result=None, uptime='ok'))
+            self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
+            self.assertEqual(db.execute("SELECT free_kib FROM resource_history").fetchall(), [{'free_kib':1440}])
+            db.execute("UPDATE gateway_credentials SET generation='other-unit' WHERE generation='same'")
+            self.assertIsNone(db.execute("SELECT * FROM resource_history").fetchone())
+
     def test_upgrade_118_reopens_one_read_only_for_a_matching_inventory(self):
         migrate(self.settings, target=117)
         with Connection(self.settings) as db:
@@ -136,7 +178,7 @@ class UptimeTests(PostgresCase):
                        "VALUES(?,'GOIP-TEST',?,'GoIP',now()-interval '2 hours')", (self.device, original))
         self.write(self.config, self.login_data)
         restored = 'GHSFVT-1.1-68-11-OGIP003'
-        versions = (updated, restored, 'GHSFVT-1.1-68-11-OGIP004', *device_identity.GHS_REGIONAL, restored, original)
+        versions = (updated, restored, 'GHSFVT-1.1-68-11-OGIP004', *device_identity.GHS_REGIONAL, *device_identity.GHS_MONITOR, restored, original)
         for value in versions:
             with Connection(self.settings) as db:
                 db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '5 minutes'")

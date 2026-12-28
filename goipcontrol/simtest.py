@@ -38,6 +38,41 @@ def aad(device):
     return json.dumps(['simtest', device['generation'], device['serial'], device['firmware']]).encode()
 
 
+def follow_gateway_firmware(db, generation, device, fields, key):
+    """Fence old polls and forms. Carry forward only a matching read login."""
+    login = db.execute("""
+        UPDATE device_simtest SET automatic=false,activate_until=NULL,off_at=NULL,checked_at=NULL,
+            outcome=CASE WHEN outcome='pending' THEN 'unconfirmed' ELSE outcome END
+        WHERE generation=? RETURNING *
+    """, (generation,)).fetchone()
+    firmware = fields['firmware']
+    if not login or login['serial'] != device['serial']:
+        return
+    if not device_identity.same_gateway_update(dict(device, firmware=login['firmware']), fields):
+        return
+    nonce, encrypted = login['nonce'], login['ciphertext']
+    if encrypted is None:
+        if not db.execute("SELECT 1 FROM gateway_uptime WHERE generation=? AND nonce=?",
+                          (generation, nonce)).fetchone():
+            return
+    else:
+        if not key:
+            return
+        cipher = AESGCM(key)
+        try:
+            secret = cipher.decrypt(login['bank_seal_nonce'] or nonce, encrypted, aad(login))
+        except InvalidTag:
+            return
+        nonce = os.urandom(12)
+        encrypted = cipher.encrypt(nonce, secret, aad(dict(login, firmware=firmware)))
+    db.execute("""
+        UPDATE device_simtest SET firmware=?,nonce=?,ciphertext=?,bank_seal_nonce=NULL,
+            observed_at=NULL,active=NULL,since_at=NULL,blocked_reason=NULL,blocked_slot=NULL,
+            due_at=clock_timestamp(),result=CASE WHEN result IN ('denied','credential_error') THEN result END
+        WHERE generation=?
+    """, (firmware, nonce, encrypted, generation))
+
+
 def follow_bank_firmware(db, ident, device, firmware, key):
     """Retain the same login for read-only checks. Never transfer a write grant."""
     login = db.execute("""

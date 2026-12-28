@@ -1,5 +1,24 @@
 # Development progress
 
+## Recovery after a firmware change and OGIP006 monitoring
+
+FW-01, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01. The operator's GoIP-1 reported OGIP005 locally.
+The inventory and device report still showed OGIP003. The uptime check had stopped after an earlier
+firmware change. [Migration 121](../goipcontrol/migrations/121_resource_history.sql) permits one new
+status check for affected devices. [Identity checks](../goipcontrol/device_identity.py) require a
+matching serial, family and line count before the server updates the card. A rejected login stays paused.
+The administrator must start resource monitoring again after a confirmed change.
+
+The [device card](../portal/app.js) plots all retained readings of CPU load, free RAM and free flash
+over seven days. The migration keeps the last available sample in this period. Older releases can
+still report CPU and RAM. The [eight OGIP006 lab packages](OGIP006_MONITORING_EN.md) add the flash
+counter and label the tunnel address with the packaged MPPE profile. The server reports the active mode.
+
+`python tools/check_dev.py`, `npm run test:ui`, `npm run test:browser` and 99 PostgreSQL checks passed.
+The lab tests rebuilt all eight packages and checked five clients in an ARM emulator.
+See the [stage report](stage_reports/15_RESULT_EN.md#resource-history-and-firmware-recovery)
+for the test commands and limits. A physical OGIP006 upgrade and the live flash readings remain unverified.
+
 ## SIM Bank hardware and VoWiFi recovery
 
 FW-01, SIM-04, SIM-06, SIM-07, SEC-03, UI-02 and LANG-01. The operator reported MPPE-128 after

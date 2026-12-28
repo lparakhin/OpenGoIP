@@ -29,19 +29,22 @@ GHS_RESOURCE_RELEASES = (tuple(f'{version}-OGIP002' for version in GHS_STOCK)
 # The MPPE and regional lab images retain the status templates and resource command. Exclude line restart.
 GHS_RESTART = GHS_STOCK + GHS_RESOURCE_RELEASES
 GHS_REGIONAL = tuple(f'{version}-OGIP005' for version in GHS_STOCK)
-GHS_RESOURCES = GHS_RESOURCE_RELEASES + ('GHSFVT-1.1-68-11-OGIP004', *GHS_REGIONAL)
+GHS_MONITOR = tuple(f'{version}-OGIP006' for version in GHS_STOCK)
+GHS_RESOURCES = GHS_RESOURCE_RELEASES + ('GHSFVT-1.1-68-11-OGIP004', *GHS_REGIONAL, *GHS_MONITOR)
 GHS_FIRMWARE = GHS_STOCK + GHS_RESOURCES
 BANK_RESOURCES = 'SMBT32-1.01-4-10-OGIP002'
 BANK_MCC = 'SMBT32-1.01-4-10-OGIP003'
 BANK_MPPE = 'SMBT32-1.01-4-10-OGIP005'
-BANK_RESOURCE_FIRMWARE = (BANK_RESOURCES, BANK_MCC, BANK_MPPE)
+BANK_MONITOR = 'SMBT32-1.01-4-10-OGIP006'
+BANK_RESOURCE_FIRMWARE = (BANK_RESOURCES, BANK_MCC, BANK_MPPE, BANK_MONITOR)
 BANK_FIRMWARE = ('SMBT32-1.01-4-10', *BANK_RESOURCE_FIRMWARE)
 GST_RESOURCES = 'GST1610-1.01-70-19-OGIP002'
 GST_REGIONAL = 'GST1610-1.01-70-19-OGIP005'
-GST_RESOURCE_FIRMWARE = (GST_RESOURCES, GST_REGIONAL)
+GST_MONITOR = 'GST1610-1.01-70-19-OGIP006'
+GST_RESOURCE_FIRMWARE = (GST_RESOURCES, GST_REGIONAL, GST_MONITOR)
 # Keep the new image outside the existing remote line restart list.
 GST_70_19 = ('GST1610-1.01-70-19', 'GST1610-1.01-70-19-clcclog', 'GST1610-1.01-70-19-OGIP001', GST_RESOURCES)
-GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1', *GST_70_19, GST_REGIONAL)
+GST_FIRMWARE = ('GST1610-1.01-70-15', 'GST1610-1.01-70-18', 'GST1610-1.01-70-18-1', *GST_70_19, GST_REGIONAL, GST_MONITOR)
 
 
 def monitoring_devices(*, telnet=False):
@@ -205,7 +208,19 @@ def update_firmware(db, device_id, values, observed_at, *, key=None):
             from . import simtest
             simtest.follow_bank_firmware(db, device_id, device, values['firmware'], key)
         return
-    if device['kind'] != 'gateway' or not same_gateway_update(device, values):
+    if device['kind'] != 'gateway':
+        return
+    if not same_gateway_update(device, values):
+        # Older releases could update inventory while leaving SIMTEST on an earlier build.
+        if (values['serial'] == device['serial'] and values['firmware'] == device['firmware']
+                and values.get('reported_capacity') == device['capacity']):
+            stale = db.execute("""
+                SELECT s.generation,s.firmware FROM device_simtest s JOIN gateway_credentials c USING(generation)
+                WHERE c.device_id=? AND c.protocol='radmin' AND s.serial=? AND s.firmware<>?
+            """, (device_id, device['serial'], device['firmware'])).fetchone()
+            if stale and same_gateway_update(dict(device, firmware=stale['firmware']), values):
+                from . import simtest
+                simtest.follow_gateway_firmware(db, stale['generation'], device, values, key)
         return
     # The profile triggers can select an exact match for the original model.
     # An unprofiled release gets no operations from the previous firmware.
@@ -215,7 +230,10 @@ def update_firmware(db, device_id, values, observed_at, *, key=None):
     if row:
         generation = row['generation']
         db.execute('DELETE FROM gateway_resources WHERE generation=?', (generation,))
-        db.execute('UPDATE device_simtest SET automatic=false WHERE generation=?', (generation,))
+        from . import simtest
+        simtest.follow_gateway_firmware(db, generation, device, values, key)
+        db.execute("UPDATE device_system_logs SET nonce=NULL,ciphertext=NULL,state='stopped',session_id=NULL "
+                   "WHERE generation=? AND nonce IS NOT NULL", (generation,))
         db.execute("UPDATE gateway_uptime SET modems=NULL,modems_at=NULL,modems_checked_at=NULL, "
                    "result=CASE WHEN result IN ('identity_changed','firmware_changed') THEN NULL ELSE result END "
                    "WHERE generation=? AND (checked_at IS NULL OR checked_at<=?)", (generation, observed_at))

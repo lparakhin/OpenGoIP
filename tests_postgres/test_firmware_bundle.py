@@ -10,18 +10,24 @@ import test_firmware
 
 class BundledFirmwareTests(test_firmware.FirmwareCase):
     def test_ogip005_upgrade_imports_eight_files_and_serves_exact_variants(self):
+        self.check_lab_upgrade('OGIP005', firmware.REGIONAL_LAB | {firmware.BANK_LAB_HASH})
+
+    def test_ogip006_upgrade_imports_eight_files_and_serves_exact_variants(self):
+        self.check_lab_upgrade('OGIP006', set(firmware.MONITOR_LAB.values()))
+
+    def check_lab_upgrade(self, version, expected):
         root = Path(__file__).resolve().parents[1] / 'FW'
         stage = Path(self.enterContext(TemporaryDirectory()))
         prior = Path(self.enterContext(TemporaryDirectory()))
         firmware_bundle.read_packages(root, stage=stage)
         # Simulate the library on the preceding native release, then restore the full stage.
         for folder in sorted(stage.iterdir()):
-            if not folder.name.startswith('OGIP005'):
+            if not folder.name.startswith(version):
                 folder.rename(prior / folder.name)
         with Connection(self.settings) as db:
             previous = sum(map(len, firmware_bundle.read_packages(prior).values()))
             self.assertEqual(firmware_bundle.import_packages(db, prior), (previous, []))
-            bank = stage / 'OGIP005-SMBT32'
+            bank = stage / (version + '-SMBT32')
             for folder in sorted(stage.iterdir()):
                 if folder != bank:
                     folder.rename(prior / folder.name)
@@ -39,17 +45,17 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
         self.assertEqual(self.change('publish', control).status_code, 200)
         active = next(r for r in self.releases() if r['name'] == original)
         self.assertEqual(self.fetch(active['pptp_url'], test_firmware.TUNNEL).status_code, 200)
-        wanted = {f'GHSFVT-1.1-68-{n}-OGIP005.pkg': {''} for n in (2, 9, 10, 11)}
-        wanted[firmware.BANK_LAB_NAME] = {''}
-        wanted['GST1610-1.01-70-19-OGIP005.pkg'] = {'', '.cm', '.fv'}
-        groups = {r['name']: r for r in self.releases() if 'OGIP005' in r['name']}
+        wanted = {f'GHSFVT-1.1-68-{n}-{version}.pkg': {''} for n in (2, 9, 10, 11)}
+        wanted[f'SMBT32-1.01-4-10-{version}.pkg'] = {''}
+        wanted[f'GST1610-1.01-70-19-{version}.pkg'] = {'', '.cm', '.fv'}
+        groups = {r['name']: r for r in self.releases() if version in r['name']}
         self.assertEqual(set(groups), set(wanted))
         hashes = set()
         for name, group in groups.items():
             self.assertIsNone(group['direct_url'])
             self.assertIsNone(group['pptp_url'])
             self.assertFalse(group['original'])
-            self.assertIn('OGIP005', group['changelog'])
+            self.assertIn(version, group['changelog'])
             self.assertTrue(group['vpn_warning'])
             self.assertEqual({f['suffix'] for f in group['files']}, wanted[name])
             self.assertEqual(self.change('publish', group).status_code, 200)
@@ -64,7 +70,7 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
                 self.assertEqual(sha256(response.content).hexdigest(), entry['sha256'])
                 hashes.add(entry['sha256'])
                 self.assertEqual(self.fetch(url, test_firmware.TUNNEL).status_code, 404)
-        self.assertEqual(hashes, firmware.REGIONAL_LAB | {firmware.BANK_LAB_HASH})
+        self.assertEqual(hashes, expected)
 
     def bundle(self, name=test_firmware.NAME, suffixes=('', '.cm', '.fv')):
         root = Path(self.enterContext(TemporaryDirectory()))
@@ -93,6 +99,10 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
             self.assertIn(f'GHSFVT-1.1-68-{version}.pkg', releases)
         for version in (10, 11):
             self.assertIn(f'GHSFVT-1.1-68-{version}-OGIP003.pkg', releases)
+        monitor = {name + suffix for name in releases if 'OGIP006' in name
+                   for suffix in (('', '.cm', '.fv') if name.startswith('GST') else ('',))}
+        self.assertEqual(monitor, set(firmware.MONITOR_LAB))
+        self.assertEqual(len(monitor), 8)
         files = sum(map(len, releases.values()))
         with Connection(self.settings) as db:
             self.assertEqual(firmware_bundle.import_packages(db, stage), (files, []))

@@ -6,6 +6,7 @@ from uuid import uuid4
 from pydantic import SecretStr
 
 from goipcore.remote import RC4
+from goipcore.gateway_resources import Sample
 from goipcontrol import device_identity, jobs, system_logs
 from goipcontrol.database import Connection, migrate
 from goipcontrol.device_networks import DeviceNetworks
@@ -58,6 +59,9 @@ class GsmLoginUpgradeTests(PostgresCase):
 
     def test_schema_119_keeps_ogip003_bank_sample_until_firmware_change(self):
         self.check_bank_migration(118, device_identity.BANK_MCC, device_identity.BANK_MPPE)
+
+    def test_schema_121_routes_006_through_bank_login(self):
+        self.check_bank_migration(120, device_identity.BANK_MPPE, device_identity.BANK_MONITOR)
 
     def check_bank_migration(self, start, original, replacement):
         migrate(self.settings, target=start)
@@ -432,6 +436,30 @@ class SystemLogTests(PostgresCase):
         self.assertFalse(self.status()['resources']['supported'])
         self.write(self.path, {'action':'start-resources'}, status=409)
 
+    def test_history_keeps_every_sample_and_fences_old_sources(self):
+        self.enroll(capacity=4, firmware=device_identity.GST_MONITOR)
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+        for value in (0, 1000):
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_resources SET due_at=now()")
+            claim = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+            system_logs.save_resources(self.settings, claim, Sample(value, 2048, 512, 1024, value, False))
+            with self.assertRaises(system_logs.Revoked):
+                system_logs.save_resources(self.settings, claim, Sample(0, 2048, 0))
+        resources = self.status()['resources']
+        self.assertEqual([p['cpu_percent'] for p in resources['history']], [0, 100])
+        self.assertEqual([p['disk_free_kib'] for p in resources['history']], [0, 1000])
+        cached = self.portal.get(self.route, headers={'If-Resource-History':resources['history_version']}).json()['resources']
+        self.assertNotIn('history', cached)
+        self.assertEqual(cached['sample'], resources['sample'])
+        self.write(self.path, {'action':'stop-resources'})
+        self.assertEqual(self.status()['resources']['history'], resources['history'])
+        with Connection(self.settings) as db:
+            db.execute("UPDATE resource_history SET sampled_at=sampled_at-interval '8 days' WHERE busy_tenths=0")
+            db.execute("UPDATE resource_history SET serial='foreign' WHERE busy_tenths=1000")
+        self.assertEqual(self.status()['resources']['history'], [])
+
     def test_resource_monitor_uses_two_counters_without_creating_a_log(self):
         self.enroll(capacity=4, firmware=device_identity.GST_RESOURCES)
         action = {'action':'start-resources'}
@@ -464,6 +492,7 @@ class SystemLogTests(PostgresCase):
         self.assertNotIn('private-argv', str(state))
         r = state['resources']
         self.assertEqual(r['state'], 'scheduled')
+        self.assertEqual(r['history'], [{k: v for k, v in r['sample'].items() if k != 'fresh'}])
         self.assertEqual(r['sample'], {'at':r['sample']['at'], 'fresh':True, 'cpu_percent':35.0,
                                       'total_kib':173656, 'free_kib':164024})
         self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))

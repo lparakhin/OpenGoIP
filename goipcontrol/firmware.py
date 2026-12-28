@@ -52,6 +52,16 @@ GOIP1_LAB = {
 }
 BANK_LAB_NAME = 'SMBT32-1.01-4-10-OGIP005.pkg'
 BANK_LAB_HASH = 'd4581159346d9b75e4b60e7babc2c80d50e7abfa65a722513eb89dcb353f7734'
+MONITOR_LAB = {
+    'GST1610-1.01-70-19-OGIP006.pkg': 'df6d1f76938b1de160b3a41b1ffaf68da5bfa6bf3d4753c729e5d285035a5b6d',
+    'GST1610-1.01-70-19-OGIP006.pkg.cm': '9a6bec9072b141ea777edf5f6bd34cfc1f48765369c686a0b4c1e8cc356cdf8d',
+    'GST1610-1.01-70-19-OGIP006.pkg.fv': '5e9bad3ffcc8dadf86a1697ea5c7d615109eb8f056479d35db1df77aee215b04',
+    'GHSFVT-1.1-68-10-OGIP006.pkg': 'c585a7da1374314251d989bf0c08c8bc8c48970ff3e4fb771424673617ef23bd',
+    'GHSFVT-1.1-68-11-OGIP006.pkg': 'ea6532abff5e87d86500a5973c45151cade0845a4380c16b983a8f029702df22',
+    'GHSFVT-1.1-68-2-OGIP006.pkg': 'cd454b7c7d1bb3efeb0023508d1a2c2d1c372eaeb7518ddb6d304f82f719fdc5',
+    'GHSFVT-1.1-68-9-OGIP006.pkg': '210ad75f889ad7e023aeb293f2e9515608fcbe3c5033c01da187138b6d1631a6',
+    'SMBT32-1.01-4-10-OGIP006.pkg': '078fed8d5eda1016049e88cd271d580ead9cf99697b13520a3d36e69be83fd9a',
+}
 BANK_FACTORY_BASE = '0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0'
 REGIONAL_LAB = {
     '702dc72ecbbf1893a50b2284bac5161085520d9395d63c0fc620b492c4684019',
@@ -77,6 +87,8 @@ def recovery_source(value):
 
 
 def vpn_warning(name, digest):
+    if digest in MONITOR_LAB.values() or name.endswith('-OGIP006.pkg'):
+        return 'OGIP006 lab build. Verify the VPN and flash readings on a spare device with local recovery.'
     if name == BANK_LAB_NAME or digest == BANK_LAB_HASH:
         return ('SIM Bank lab build. VPN requires MPPE-128. The update writes APP and BASE and interrupts '
                 'all slots. Use a spare bank with local recovery.')
@@ -123,11 +135,14 @@ def inspect(filename, data):
     gst = name.startswith('GST1610-')
     cpu = b'5VT1610' if gst else b'5VT1310'
     fv = b'DSP\x00FVDSP\x00'
+    if name.endswith('-OGIP006.pkg') and MONITOR_LAB.get(name + suffix) != sha256(data).hexdigest():
+        raise APIError(422, 'The OGIP006 package must match its model and DSP variant.')
     if name.startswith('SMBT32-'):
         # Refuse renamed gateway files or a different bank board or BASE.
         bank_header = b'MODEL\x00SMBT-32\x00'
         # The new BASE is admissible only as part of this exact, named package.
-        valid_image = (sha256(data).hexdigest() == BANK_LAB_HASH if name == BANK_LAB_NAME
+        expected = BANK_LAB_HASH if name == BANK_LAB_NAME else MONITOR_LAB.get(name)
+        valid_image = (sha256(data).hexdigest() == expected if expected
                        else sha256(memoryview(data)[offset:]).hexdigest() == BANK_FACTORY_BASE)
         if (suffix or models != [b'SMBT-32'] or bank_header not in base
                 or b'CPU\x005VT1310\x00' not in app or b'CPU\x005VT1310\x00' not in base

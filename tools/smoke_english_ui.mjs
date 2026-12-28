@@ -177,6 +177,17 @@ try {
   showMetrics({supported:false,enabled:false,state:'off',sample:null});
   assert(resourceCard.querySelector('button').hidden);
   assert.match(resourceCard.textContent,/OGIP002/);
+  assert.match(resourceCard.textContent,/OGIP006/);
+  const flash={...metrics.sample,disk_total_kib:2048,disk_free_kib:0,disk_readonly:false};
+  showMetrics({...metrics,sample:flash,history:[flash],history_version:'first'});
+  assert.equal(resourceCard.querySelector('[data-disk]').textContent,'0 KiB / 2.00 MiB');
+  assert.equal(resourceCard.querySelectorAll('.flash circle').length,1);
+  showMetrics({...metrics,sample:flash,history_version:'first'});
+  assert.equal(resourceCard.querySelectorAll('.cpu circle').length,1);
+  window.renderResources(resourceCard,{pinned:true,web_login_available:false,
+    resources:{...metrics,login_state:'firmware_changed',state:'web_login'}});
+  assert.match(resourceCard.textContent,/verification of the new firmware/);
+  assert.doesNotMatch(resourceCard.textContent,/Save the admin login/);
   const bankRoot = document.createElement('div');
   bankRoot.innerHTML = window.resourcePanel(true);
   const bankCard = bankRoot.querySelector('[data-resources]');

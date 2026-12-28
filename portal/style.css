@@ -654,3 +654,18 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
   .bank-slots{gap:3px}
   .bank-card .bank-inventory .detail-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+[data-resources]{min-width:0}
+[data-resource-history]{margin-block:18px 10px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-variant-numeric:tabular-nums}
+[data-resource-history] .uptime-heading span,.trace-title span{color:var(--muted);font-size:12px}
+.resource-trace{color:var(--teal);margin:14px 0 6px}
+.resource-trace.ram{color:#325cb7}
+.ops-active .resource-trace.ram{color:#92bcff}
+.resource-trace.flash{color:var(--amber)}
+.trace-title{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}
+.resource-trace>svg{display:block;cursor:crosshair;margin-top:5px;fill:currentColor;background:linear-gradient(to bottom,var(--line) 1px,transparent 1px) 0 0/100% 32px;border-bottom:1px solid var(--line)}
+[data-resource-history] input[type=range]{width:100%;margin:7px 0;height:18px;padding:0;accent-color:var(--teal);cursor:pointer}
+[data-resource-history] output{display:block;font-size:12px;line-height:1.55}
+.trace-window{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}
+.trace-window .trace-title{position:sticky;left:0;width:fit-content;gap:12px}
+.trace-zoom{padding:4px 8px;min-height:28px;font-size:12px}

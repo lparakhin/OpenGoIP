@@ -328,7 +328,8 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             if request.scope['scheme'] != 'https' or wallboard is not None:
                 raise APIError(403, 'System logs require an HTTPS administrator session.')
             if method == 'GET':
-                return response(system_logs.report(db, settings, user, match[1], download=bool(match[2])))
+                return response(system_logs.report(db, settings, user, match[1], download=bool(match[2]),
+                                                   history_version=request.headers.get('If-Resource-History')))
             if method != 'POST' or match[2]:
                 raise APIError(405, 'Use POST for log settings and GET to read the log.')
             return response(system_logs.configure(db, settings, user, match[1], body,
