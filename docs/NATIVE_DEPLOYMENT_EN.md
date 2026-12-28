@@ -260,7 +260,15 @@ A change to firmware without the resource command ends monitoring.
    Select **Spread points** to separate dense readings. Each gap marks an interruption in the readings.
    **Free flash / total** uses the actual device mount on OGIP006 and OGIP007. A read-only filesystem cannot accept writes.
    Earlier releases show **Not reported**. A zero reading differs from a missing counter.
-6. If the device rejects the login or the check fails, check the device profile and login before you restart monitoring.
+6. If the status page was incomplete, allow at least three minutes for another identity check.
+   Keep the existing web login. The gateway check uses the General page on GoIP-1.
+   The bank check reads the device status before it reads the SIMTEST form.
+   If a command stops after a successful console login, the next reading is due after five minutes.
+   The server keeps the last complete reading and its timestamp. A rejected or unconfirmed console
+   login requires operator review. Check the device identity and login before you restart monitoring.
+   **RADMIN connected** reports the management channel. To check a VPN, open **PPTP account**.
+   The local SMBT32 OGIP007 page can show a tunnel address and a fixed MPPE label together with
+   **Disconnect**. Check the live session on the server.
    **Stop resource monitoring** removes authorization and clears the current reading. It keeps the seven-day
    history, saved logs and web login. A replacement RADMIN registration clears the history.
    A new web login also stops resource monitoring.
@@ -448,7 +456,7 @@ Open a gateway or bank in the HTTPS portal. The comparison shows the last automa
 | Panel | Requirements | Trigger and interpretation |
 |---|---|---|
 | **GSM XML vs SMS Server API** | Supported GoIP-1 with uptime monitoring, a recent successful check and a fresh authenticated SMS Server LOGIN | One `status.xml?type=gsm` read per registration, including complete LOGIN reports. Compare registration, operator, signal, packet attachment, LAC and Cell ID. LAC and Cell ID appear in decimal. Signal can change between reports. |
-| **Slot comparison · XML and Remote SIM** | SMBT32-1.01-4-10, including OGIP002, OGIP003, OGIP005 and OGIP006, with the web login saved under **Device setup → Web login**. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
+| **Slot comparison · XML and Remote SIM** | SMBT32-1.01-4-10, including OGIP002, OGIP003, OGIP005, OGIP006 and OGIP007, with the web login saved under **Device setup → Web login**. Monitor-only mode works. | After the first successful monitoring check, one `sim_status.xml` read covers all configured slots. A slot change or an event on an assigned gateway line schedules another snapshot. Compare power, presence and SIM identity. The XML GSM and state fields are device reports only. |
 
 The bank waits three seconds after a change to combine a group of events. Reads are at least 30 seconds apart for a given login. The server also schedules a read after 60 seconds, even if the slots did not change. A deferred SIMTEST activation does not block this read. After a temporary failure, the portal shows the last successful snapshot with its original time. If the device rejects the credentials, update the web login. A heartbeat or RADMIN reconnect alone never starts a new read. A closed TCP session or missing report cannot prove that a SIM is absent. Monitoring uses idle RADMIN connections and yields to existing remote web sessions. The portal refreshes the stored snapshot without requesting another device read.
 

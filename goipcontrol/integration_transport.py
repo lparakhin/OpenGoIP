@@ -157,6 +157,11 @@ def notification(envelope,reply):
            'network.roaming.changed':'Roaming changed','network.roaming.policy_blocked':'Roaming policy alert'}.get(
                envelope['event_type'],envelope['event_type'].replace('.',' ').capitalize())
     lines=[title,'Reference: '+envelope['event_id'],'Observed at: '+envelope['occurred_at']]
+    if envelope['event_type'] in ('network.roaming.changed', 'network.roaming.policy_blocked'):
+        code = envelope['data'].get('serving_plmn') or ''
+        if re.fullmatch(r'[0-9]{5,6}', code):
+            name = ' '.join((envelope['data'].get('serving_operator') or '').split())
+            lines.append(f'Serving network (MCC/MNC): {code[:3]}/{code[3:]} {name}'.rstrip())
     state=envelope['data'].get('status') or envelope['data'].get('state')
     if state:
         lines.append('State: '+state.replace('_',' '))

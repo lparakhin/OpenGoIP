@@ -239,7 +239,7 @@ export function SiteMap({sites,lines,gateways,wallboard,select,edit,cells,zone,c
         const line=byLine.get(row.line_id)!;
         const id=line.gateway+' · '+(line.channel?'Channel '+line.channel:'Line '+line.ordinal);
         const state=registrationStatus(line);
-        const operator=state.startsWith('registered')&&(line.serving_operator||line.serving_plmn);
+        const operator=state.startsWith('registered')&&[line.serving_operator,line.serving_plmn].filter(Boolean).join(' · ');
         const source=[operator,line.observed_source?.replace(/_/g,' '),
           line.observed_at&&time(line.observed_at,zone,false,true)+' '+zone].filter(Boolean).join(' · ');
         const reason=row.status==='awaiting_sim_report'&&line.remote_sim_path?

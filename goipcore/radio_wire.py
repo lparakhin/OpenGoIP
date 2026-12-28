@@ -3,6 +3,7 @@
 import re
 
 from . import packet_data, sms_wire, telemetry
+from .network import reported_plmn
 
 
 AT_EVENT = re.compile(
@@ -272,7 +273,7 @@ def observe(command, lines):
             if match[4] and match[2] != '2':
                 return None
             raw = match[3] or match[4] or ''
-            value = raw if match[2] == '2' and PLMN.fullmatch(raw) else None
+            value = reported_plmn(raw) if match[2] == '2' else None
             return {'mode': mode, 'value': value, 'operator_name': match[3][:64] if match[2] in ('0', '1') else None}
         if command == 'AT+GTBCCH?':
             if re.fullmatch(r'\+(?:BCCH[13]?|GTBCCH)(?::\s*|\s+)UNLOCKED', line, re.I):

@@ -4,7 +4,7 @@ import re
 from xml.etree import ElementTree
 
 from goipcore.sim_identity import ICCID, IMSI, identity
-from . import bank_diagnostics, simbank_observations, simtest
+from . import bank_diagnostics, device_identity, simbank_observations, simtest
 from .database import Connection
 
 
@@ -16,6 +16,7 @@ BANK_SOURCE = f"""
     WHERE d.kind='simbank' AND d.available AND d.supported AND d.connected AND s.result IN ('ok','busy')
     AND s.ciphertext IS NOT NULL AND (
         r.login_nonce IS DISTINCT FROM s.nonce OR
+        (r.result='invalid' AND r.checked_at<clock_timestamp()-interval '3 minutes') OR
         (r.result IN ('ok','pending','unavailable') AND r.checked_at<clock_timestamp()-interval '60 seconds') OR
         (r.result NOT IN ('denied','credential_error') AND r.changed_at IS NOT NULL
          AND r.checked_at<clock_timestamp()-interval '30 seconds'
@@ -94,7 +95,7 @@ def reports(db, devices):
 def parse_xml(payload):
     if len(payload) > 128 * 1024 or b'<!' in payload:
         raise ValueError('Unexpected status XML')
-    root = ElementTree.fromstring(payload.decode('gb18030').lstrip())
+    root = ElementTree.fromstring(device_identity.status_text(payload).lstrip())
     if root.tag != 'status':
         raise ValueError('Unexpected status root')
     return root

@@ -117,7 +117,8 @@ export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;no
                 {!wallboard&&line.observed_at&&<span className="flow-age" title="Time since registration report"> · {elapsed(line.observed_at,now)}</span>}</>} tone={end}/>
             <Node icon={ims?'ims':'globe'} name={ims?'IMS':line.serving_operator||line.serving_plmn||'Unknown PLMN'}
               markers={!ims&&<RoamingBadge line={line} now={now}/>}
-              detail={<><span title={!ims&&state==='registered'?'Registered · roaming unknown':label(state)}>
+              detail={<>{!ims&&line.serving_plmn&&line.serving_operator&&<span>{line.serving_plmn} · </span>}
+                <span title={!ims&&state==='registered'?'Registered · roaming unknown':label(state)}>
                 {state==='registered_roaming'?'Registered':registrationLabel(state)}</span>
                 {ims&&line.expires_at&&<span className="flow-age"> · SIP {expires(line.expires_at,now)}</span>}
                 {!ims&&signal(line)}</>} tone={end}/>

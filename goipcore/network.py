@@ -15,6 +15,14 @@ def cell_identity(value: str, rat: str, base: int) -> dict:
         raise ValueError('Cell Identity is outside the range for this RAT')
     return {'rat': rat, 'value_decimal': str(number), 'value_hex': f'{number:0{(bits+3)//4}X}', 'bits': bits}
 
+def reported_plmn(value):
+    """Read a whole numeric operator field. Preserve leading zeros and the MNC width."""
+    if not isinstance(value, str):
+        return None
+    match = re.fullmatch(r'([0-9]{3})[-/ ]?([0-9]{2,3})', value.strip())
+    return ''.join(match.groups()) if match else None
+
+
 def numeric_plmn(value: str) -> dict:
     if not isinstance(value, str) or not re.fullmatch(r'[0-9]{5,6}', value):
         raise ValueError('PLMN must contain 5 or 6 decimal digits')

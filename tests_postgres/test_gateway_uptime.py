@@ -171,6 +171,25 @@ class UptimeTests(PostgresCase):
         self.assertNotIn('ciphertext', result.text)
         return result.json()['uptime']
 
+    def test_invalid_page_recovers_only_with_matching_identity_after_cooldown(self):
+        self.write(self.config, self.login_data)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_credentials SET radmin_connection_id='fixture'")
+            db.execute("UPDATE gateway_uptime SET checked_at=now(),result='invalid'")
+            self.assertIsNone(uptime.claim(self.settings, self.identity))
+            db.execute("UPDATE gateway_uptime SET checked_at=now()-interval '4 minutes'")
+            check = uptime.claim(self.settings, self.identity)
+            self.assertTrue(check['recover_status'])
+            self.assertEqual(uptime.measurement(check, 200, b'var uptime_s="42";'), ('invalid', None))
+            version = 'GHSFVT-1.1-68-11-OGIP007'
+            page = ('简体中文 <script>var uptime_s="42";</script><table><tr><td id="sn">GOIP-TEST</td>'
+                    f'<td id="version">{version}</td><td id="l1_gsm_status">Y</td></tr></table>').encode()
+            self.assertEqual(uptime.measurement(check, 200, page.replace(b'TEST', b'OTHER'))[0], 'identity_changed')
+            uptime.finish(self.settings, check, *uptime.measurement(check, 200, page))
+            self.assertEqual(self.report()['result'], 'ok')
+            self.assertEqual(db.execute('SELECT firmware FROM devices WHERE id=?', (self.device,)).fetchone()['firmware'],
+                             version)
+
     def test_firmware_transition_and_rollback_keep_the_same_gateway(self):
         original = 'GHSFVT-1.1-68-2'
         updated = 'GHSFVT-1.1-68-11-OGIP002'
@@ -535,7 +554,7 @@ class UptimeTests(PostgresCase):
             broker = NativeBroker()
             listener = RadminConnections(self.settings, self.wrapping, DeviceNetworks('127.0.0.0/8'), broker)
             async with await asyncio.start_server(listener.handle, '127.0.0.1', 0) as server:
-                async def fetch(reply, target=b'status.html'):
+                async def fetch(reply, target=b'status.html?type=base'):
                     peer = asyncio.create_task(self.device_exchange(server.sockets[0].getsockname(), reply))
                     async with broker.waiting:
                         await broker.waiting.wait_for(lambda: self.device in broker.idle)

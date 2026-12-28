@@ -126,19 +126,21 @@ def summary_value(db, user, sim, now):
     except APIError:
         line, bound = None, None
     source = row(db, 'sim_sources', sim['source_id'], user) if sim['source_id'] else None
-    context = network_store.line_context(db, line['id']) if line else None
+    native = binding_reports(db, [line['id']]).get(line['id']) if line else None
     network = None
-    if context and context['sim_id'] == sim['id']:
-        report = network_store.snapshot(db, context, now)
+    report = None
+    if native and native['binding_id'] == bound['id'] and native['sim_id'] == sim['id']:
+        report = network_store.display_snapshots(db, [line['id']], {line['id']: native}, now).get(line['id'])
+    if report and report['sim_id'] == sim['id']:
         domain = report['domains']['CS']
         diagnostics = report['diagnostics']
         cell = next((item['values'] for item in diagnostics if item['kind'] == 'cell' and item['freshness'] == 'fresh'), None)
         signal = next((item['values'] for item in diagnostics if item['kind'] == 'signal' and item['freshness'] == 'fresh'), None)
         network = {**{key:domain[key] for key in ('registration_state','freshness','roaming_state','roaming_badge','roaming_basis','policy')},
                    'home':report['subscription']['home_plmn'],'serving':report['serving']['plmn'],
-                   'observed_at':(domain['report']['observed_at'] or domain['report']['received_at']) if domain['report'] else None,
+                   'serving_operator':report['serving']['operator'],
+                   'observed_at':(domain['report']['observed_at'] or domain['report']['received_at']) if domain['report'] else domain.get('registration_observed_at'),
                    'gateway':report['gateway'],'gateway_id':line['device_id'],'site_id':report['site_id'],'cell':cell,'signal':signal}
-    native = binding_reports(db, [line['id']]).get(line['id']) if line else None
     if native and native['binding_id'] == bound['id']:
         bound = {**bound, 'observed_state': native['observed_state'], 'state': native['binding_state']}
         if native['registration_state'] in ('registered', 'not_registered', 'denied'):
@@ -146,8 +148,8 @@ def summary_value(db, user, sim, now):
                 network = {**(network or {}), 'registration_state': native['registration_state'],
                            'freshness': 'fresh', 'roaming_state': 'unknown',
                            'observed_at': native['gateway_observed_at'], 'gateway_id': line['device_id']}
-                if reject := native['registration_reject']:
-                    network.update(registration_reject=reject, observed_at=reject['observed_at'])
+            if network['registration_state'] == 'denied' and (reject := native['registration_reject']):
+                network.update(registration_reject=reject, observed_at=reject['observed_at'])
         elif native['binding_state'] == 'different_sim':
             network = None
     balance_value = balance.projection(db, sim, now)
@@ -196,14 +198,18 @@ def summarize(db, user, query, now):
 def export(entries):
     output=StringIO()
     writer=csv.writer(output)
-    writer.writerow(['SIM','Source','Registration','Roaming','Balance condition','Amount','Currency','Activity'])
+    writer.writerow(['SIM','Source','Registration','Roaming','Balance condition','Amount','Currency','Activity','Serving operator','Serving PLMN'])
     for entry in entries:
         main = next((wallet for wallet in (entry['balance']['current'] or {}).get('wallets',[]) if wallet['kind']=='main'), {})
+        operator = entry['network'].get('serving_operator') or ''
+        if operator.lstrip().startswith(('=','+','-','@')):
+            operator = "'" + operator
         label = entry['label']
         if label.lstrip().startswith(('=','+','-','@')):
             label = "'" + label
         writer.writerow([label,entry['source'],entry['network']['registration_state'],entry['network']['roaming_state'],
-                         entry['balance']['state'], main.get('amount'),main.get('unit'),entry['activity']['state']])
+                         entry['balance']['state'], main.get('amount'),main.get('unit'),entry['activity']['state'],
+                         operator,entry['network'].get('serving')])
     return output.getvalue().encode('utf-8')
 
 

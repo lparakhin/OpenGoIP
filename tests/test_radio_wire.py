@@ -12,7 +12,7 @@ class RegistrationTests(unittest.TestCase):
 
     def test_numeric_operator_preserves_width_and_rejects_mixed_replies(self):
         for value in ('00101', '001010', '310260'):
-            for raw in (value, f'"{value}"'):
+            for raw in (value, f'"{value}"', f'"{value[:3]}/{value[3:]}"', f'"{value[:3]}-{value[3:]}"'):
                 reply = radio_wire.observe('AT+COPS?', [f'+COPS: 1,2,{raw},0'])
                 self.assertEqual(reply, dict(mode='manual', value=value, operator_name=None))
         self.assertIsNone(radio_wire.observe('AT+COPS?', ['+COPS: 1,2,1234']))

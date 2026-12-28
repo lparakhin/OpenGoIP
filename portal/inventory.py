@@ -373,6 +373,7 @@ def inventory_status(db, user, collection, items):
                 item['assignment_available'] = item.get('assignment_eligible', True) and item['id'] not in reserved
         return
     from goipcontrol.gateway_sim import binding_reports
+    from goipcontrol import network_store
     from .permissions import visibility
 
     if collection in ('lines', 'slots', 'devices') and user['role'] == 'admin':
@@ -433,6 +434,7 @@ def inventory_status(db, user, collection, items):
         )
         by_sim = {item['sim_id']: item['line_id'] for item in assignments}
         reports = binding_reports(db, [line_id for line_id in by_sim.values() if line_id])
+        networks = network_store.assigned_networks(db, reports)
         for item in items:
             item.update(histories.get(item['id'], {}))
             if slot := bank_slots.get(item.get('slot_id')):
@@ -445,11 +447,14 @@ def inventory_status(db, user, collection, items):
                         assignment_eligible=eligible, assignment_available=eligible and item['id'] not in by_sim,
                         binding_state=report.get('binding_state', 'unbound'),
                         registration_state=report.get('registration_state', 'unknown'),
-                        serving_operator=report.get('serving_operator'))
+                        serving_operator=None)
+            if report.get('sim_id') == item['id']:
+                item.update(networks.get(line_id, {}))
             if report.get('registration_reject'):
                 item['registration_reject'] = report['registration_reject']
     elif collection == 'bindings':
         reports = binding_reports(db, [item['line_id'] for item in items])
+        networks = network_store.assigned_networks(db, reports)
         timeouts = recent_bank_timeouts(db, user, [item['id'] for item in items])
         for item in items:
             report = reports.get(item['line_id'], {})
@@ -461,9 +466,10 @@ def inventory_status(db, user, collection, items):
                 if report['bank_slot_id']:
                     item.update({key: report[key] for key in slot_fields})
                 for key in ('binding_state', 'observed_state', 'registration_state', 'gateway_observed_at',
-                            'serving_operator', 'remote_sim_path', 'gateway_sim_wire_id', 'bank_sim_wire_id',
+                            'remote_sim_path', 'gateway_sim_wire_id', 'bank_sim_wire_id',
                             'gateway_sim_seen_at', 'bank_sim_seen_at'):
                     item[key] = report[key]
+                item.update(networks.get(item['line_id'], {'serving_operator': None}))
                 if user['role'] != 'viewer':
                     if report['bank_sim_wire_id'] is not None:
                         for key in ('bank_iccid', 'bank_imsi', 'bank_card_reported_at'):
@@ -479,7 +485,7 @@ def inventory_status(db, user, collection, items):
             item['can_manage_assignment'] = item['id'] in controls
             item['can_restart_assignment'] = item['id'] in restarts
     elif collection == 'lines':
-        from goipcontrol import line_restart, network_store, pdp_status
+        from goipcontrol import line_restart, pdp_status
 
         resets = line_restart.reset_routes(db, [item['id'] for item in items]) if user['role'] == 'admin' else {}
         permitted = db.execute(

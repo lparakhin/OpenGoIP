@@ -206,6 +206,14 @@ class NetworkObservationTests(NetworkFixture):
             events=self.read('/api/v1/network/events')['items']
             self.assertEqual([e['kind'] for e in events],['network.roaming.policy_blocked'])
             self.assertEqual(events[0]['payload']['serving_source'],'COPS_query')
+            self.assertEqual(events[0]['payload']['serving_operator'], 'Serving carrier')
+            from goipcontrol import integration_events, integration_transport
+            with Connection(self.settings) as db:
+                event = db.execute("SELECT * FROM integration_events WHERE event_type='network.roaming.policy_blocked'").fetchone()
+                envelope = integration_events.public(event)
+                _, text = integration_transport.notification(envelope, None)
+                self.assertIn('250/99 Serving carrier', text)
+                self.assertNotIn('Fixture SIM', text)
         asyncio.run(exercise())
 
     def test_scope_applies_to_detail_history_export_and_events(self):

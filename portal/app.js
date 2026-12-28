@@ -15,10 +15,10 @@ const specs={
  lines:{title:'GoIP lines',desc:'GSM status, SIM assignments, and Remote SIM registration for each gateway line.',table:'lines',icon:'lines',cols:['device_id','ordinal','wire_id','gsm_state','signal']},
  vowifi:{title:'VoWiFi lines',desc:'Check IMS registration and manage sessions. Use SIM bindings to assign or release a SIM.',icon:'lines'},
  slots:{title:'SIM Bank slots',desc:'Only current card reports supply the identifiers. Open a slot to check an incomplete read.',table:'slots',icon:'grid',cols:['device_id','ordinal','presence']},
- sims:{title:'SIM cards',desc:'Current SIM Bank cards and other configured SIMs.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','enabled']},
+ sims:{title:'SIM cards',desc:'Current SIM Bank cards and other configured SIMs.',table:'sims',create:'Add SIM',icon:'sim',cols:['label','iccid','imsi','home_country','home_operator','phone','slot_id','line_id','binding_state','registration_state','serving_operator','enabled']},
  'sim-summary':{title:'SIM summary',desc:'Registration, balances, and scheduled activity.',icon:'sim'},
  softsim:{title:'SoftSIM',desc:'Each virtual card supports both SIM and USIM.',icon:'sim'},
- bindings:{title:'SIM bindings',desc:'Assign SIMs to lines and check their registration status.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','binding_state','remote_sim_path','registration_state','gateway_observed_at']},
+ bindings:{title:'SIM bindings',desc:'Assign SIMs to lines and check their registration status.',table:'bindings',create:'Assign SIM',icon:'link',cols:['sim_id','line_id','desired_state','binding_state','remote_sim_path','registration_state','serving_operator','gateway_observed_at']},
  groups:{title:'Groups',desc:'Shared groups for devices, SIM and contacts.',table:'groups',create:'Create group',icon:'grid',cols:['name','description']},
  messages:{title:'SMS',desc:'Incoming messages, outgoing requests, and delivery results.',table:'messages',create:'Compose SMS',icon:'message',cols:['created_at','direction','line_id','sender','recipient','text','status','delivery_state']},
  ussd:{title:'USSD',desc:'Network requests, balance, and session status.',table:'ussd',create:'New request',icon:'terminal',cols:['created_at','line_id','command','response','status']},
@@ -237,6 +237,8 @@ function gatewayCapacity({capacity,reported_capacity:reported}){
 }
 function cell(key,value,record=null){
   if(key==='ordinal'&&record&&cache.devices?.[record.device_id]?.kind==='gateway')return esc(linePosition(record));
+  if(key==='transport_state'&&record?.kind==='gateway')return esc(deviceConnection(record));
+  if(key==='last_seen'&&record?.registration)return date(latestContact(record),true);
   if(key==='capacity_source')return value==='xml'?'RADMIN · XML':'RADMIN · HTML';
   if(key==='capacity'&&record?.kind==='gateway'&&summaryEnabled)return esc(gatewayCapacity(record));
   if(key==='line_id'&&record?.vowifi_id)return esc(entityName('lines','wifi:'+record.vowifi_id));
@@ -253,7 +255,7 @@ function cell(key,value,record=null){
   }
   if(key==='serving_operator'&&(record?.roaming_badge||record?.serving_plmn)){
     const code=networkCode(record.serving_plmn);
-    const label=value===record.serving_plmn&&code?'':esc(value||'—');
+    const label=code&&(!value||value===record.serving_plmn)?'':esc(value||'—');
     return label+(record.roaming_badge?' '+roamingHtml(roamingIndicator(record)):'')+
       (code?`<small class="muted">${label?'<br>':''}${esc(code)}</small>`:'');
   }
@@ -1035,7 +1037,7 @@ async function networkPanel(ticket,background=false){
             plmn('home_plmn','Home network code')+plmn('serving_plmn','Serving network code')+'<button>Apply filters</button></form>';
         const rows=data.items.map(item=>'<tr><td>'+esc(item.gateway)+' · '+esc(item.ordinal)+'</td><td>'+
             esc(item.site||'Unknown')+'</td><td>'+esc(item.sim_alias||'—')+'</td><td>'+esc(item.home_plmn||'—')+
-            '</td><td>'+esc(item.serving_plmn||'—')+'</td><td>'+
+            '</td><td>'+esc(servingLabel(item.serving_operator,item.serving_plmn)||'—')+'</td><td>'+
             networkMark(item,data.domain,item.serving_plmn,item.home_operator,data.as_of,item.gateway_report)+'</td></tr>').join('');
         const section=document.createElement('section');
         section.id='network-panel';
@@ -1679,7 +1681,8 @@ async function showNetworkDetail(id){
         if(home)details.push('<p>SIM home network · '+esc(home)+'</p>');
         if(subscription.brand)details.push('<p>Subscription brand '+esc(subscription.brand.brand)+'</p>');
         if(network){
-            if(network.serving.plmn)details.push('<p>Serving network code · '+esc(network.serving.plmn)+'</p>');
+            const serving=servingLabel(network.serving.operator,network.serving.plmn);
+            if(serving)details.push('<p>Serving network · '+esc(serving)+'</p>');
             if(network.site)details.push('<p>Gateway site · '+esc(network.site)+'</p>');
             if(network.provider_country)details.push('<p>SIM source country · '+esc(network.provider_country)+'</p>');
             let hasReport=false;
@@ -1721,6 +1724,7 @@ function watchInventory(spec,ticket,params,previous,renderRows){
         const fresh=await api('devices/'+encodeURIComponent(id),{cache:'no-store'});
         if(active()&&$('#modal').open&&fresh.id===id){
           if(uptime?.isConnected){
+            void refreshServingLines();
             uptime.innerHTML=uptimeReadings(fresh);
             const grid=$('#modal-content .detail-grid[data-gateway-details]');
             if(grid&&grid.dataset.gatewayDetails===id)grid.innerHTML=detailFields({...currentRows.find(row=>row.id===id),...fresh},false);
@@ -1878,6 +1882,8 @@ async function listPage(s,ticket=requestSerial,refreshed=null){
       col.name==='line_id'&&record.vowifi_id?'wifi:'+record.vowifi_id:
       s.table==='lines'&&col.name==='ordinal'?linePosition(record):
       col.name==='gsm_state'?lineRegistration(record):
+      col.name==='serving_operator'?servingLabel(record.serving_operator,record.serving_plmn)||'—':
+      devices&&col.name==='last_seen'?latestContact(record):
       col.name==='signal'&&pendingModem(record)?record.modem_report.rssi:
       col.name==='last_seen'&&pendingModem(record)?record.modem_report.observed_at:
       col.name==='iccid'&&record.saved_iccid?record.iccid||record.saved_iccid:
@@ -2182,7 +2188,12 @@ async function showUssd(id,expectedHead){
     },waiting?1500:replySeconds*1000+600);
   }
 }
+function latestContact(record){
+  return [record.last_seen,...Object.values(record.registration||{})].filter(Boolean)
+    .sort((a,b)=>Date.parse(b)-Date.parse(a))[0]||null;
+}
 function deviceConnection(record){
+  if(record.enabled&&((record.uptime||record.simtest)?.connected))return 'RADMIN connected';
   if(!record.enabled)return 'Disabled';
   const registrations=Object.values(record.registration||{});
   if(record.transport_state!=='unknown')return record.transport_state;
@@ -3139,7 +3150,8 @@ async function subscriptionPage(spec,ticket,refreshed=null){
     const identity=cache.sims[sim.id]?entityName('sims',sim.id):sim.label;
     return `<tr><td><button data-subscription="sim" data-id="${esc(sim.id)}">${esc(identity)}</button></td>
       <td>${esc(sim.slot_id?entityName('slots',sim.slot_id):subscriptionLabel(sim.source))}${sim.binding?`<br><small>${esc(entityName('lines',sim.binding.line_id))} · ${esc(statusNames[sim.binding.state]||sim.binding.state||'Unknown')}</small>`:''}</td>
-      <td>${subscriptionBadge(sim.network.registration_state)} ${roaming}<small>${sim.network.registration_reject?
+      <td>${subscriptionBadge(sim.network.registration_state)} ${roaming}
+        <small>${esc(servingLabel(sim.network.serving_operator,sim.network.serving))}</small><small>${sim.network.registration_reject?
         esc(registrationDiagnostic(sim.network.registration_reject)):sim.network.observed_at?date(sim.network.observed_at):''}</small></td>
       <td>${subscriptionBadge(financial)} ${main?`<strong>${esc(main.amount)} ${esc(main.unit)}</strong>`:'—'}</td>
       <td>${subscriptionBadge(sim.activity.state)}</td><td>${subscriptionBadge(sim.overall)}</td></tr>`;
@@ -4666,6 +4678,9 @@ function showRadioScan(card,scan,pending,current){
     </button></li>`).join('');
 }
 
+function servingLabel(name,plmn){
+  return [name!==plmn&&name,networkCode(plmn)].filter(Boolean).join(' · ');
+}
 function networkCode(value){
   return typeof value==='string'&&/^[0-9]{5,6}$/.test(value)?`MCC ${value.slice(0,3)} · MNC ${value.slice(3)}`:'';
 }
@@ -5084,7 +5099,7 @@ function uptimeDuration(seconds){
 }
 const uptimeIssues={
   denied:'The gateway refused the web login. Update the credentials to resume checks.',
-  invalid:'The status page did not return a valid uptime. Check the firmware and web login.',
+  invalid:'The status page was incomplete. OpenGoIP will read the gateway identity again after 3 minutes.',
   identity_changed:'The reported serial number differs from the gateway record. Verify the device before you resume.',
   firmware_changed:'The firmware changed. Check the serial number, product family and line count before you resume.',
   credential_error:'The server could not open the saved login. Check the credential store.',
@@ -5210,7 +5225,8 @@ function simtestReadings(r){
   else if(r.kind==='simbank'&&!t.enabled)note='Save the bank login under Device setup → Web login to start read-only checks.';
   else if(r.kind==='gateway'&&!r.uptime?.enabled&&!t.enabled)note='Save the gateway login under Device setup → Web login to monitor SIMTEST.';
   else if(t.result==='denied'||t.result==='credential_error')note='Checks paused. Update the device web login.';
-  else if(t.result==='invalid'||t.result==='identity_changed')note='Checks paused. Verify the device and firmware before you check again.';
+  else if(t.result==='invalid')note='OpenGoIP will check the page again after 3 minutes. No SIMTEST change was confirmed.';
+  else if(t.result==='identity_changed')note='Checks paused. Verify the device and firmware before you check again.';
   else if(paused)note='Activation unconfirmed. Check the device before you enable automatic activation again.';
   else if(r.kind==='simbank'&&t.activate_until&&!t.activation_requested)note='Activation request expired without submission.';
   else if((t.result==='busy'||t.blocked_reason)&&(t.automatic||t.activation_requested)){
@@ -5368,8 +5384,8 @@ function renderResources(card,status){
     verifying:'Monitoring will resume after OpenGoIP verifies the saved SIM Bank login on the new firmware.',
     web_login:'Check the saved web admin login.',
     denied:'The device rejected the login. Check the web admin password.',
-    console:'The console did not return a complete reading. Check the firmware.',
-    invalid:'The device returned invalid counters. Monitoring paused.',
+    console:'The console reading was incomplete. OpenGoIP will check again in 5 minutes.',
+    invalid:'The console response was invalid. Check service access before you restart monitoring.',
     unconfirmed:'Sign-in unconfirmed. Check service access before you restart monitoring.',
     credential_error:'Cannot read the saved login. Check the server key.'
   };
@@ -5378,15 +5394,17 @@ function renderResources(card,status){
   const simtest=card.closest('[data-bank-card]')?.querySelector('#simtest-form');
   const bankHint=simtest?.querySelector('[value=check]:not([hidden])')?
     'Select Check now under SIMTEST to read the bank firmware. Check Hardware profile if the version differs.':loginHint;
-  const loginIssue=r?.login_state==='firmware_changed'?'Waiting for verification of the new firmware. Check Gateway uptime.':
-    uptimeIssues[r?.login_state]||loginHint;
-  const problem=!r?'Monitoring status unavailable.':!r.supported?(card.dataset.bank==='true'?
+  const retryPage=r?.login_state==='invalid'?'The device page was incomplete. OpenGoIP will check again after 3 minutes.':'';
+  const loginIssue=retryPage||((card.dataset.bank==='true'&&r?.login_state)?(simtestErrors[r.login_state]||'Waiting for bank verification.'):
+    r?.login_state==='firmware_changed'?'Waiting for verification of the new firmware. Check Gateway uptime.':
+    uptimeIssues[r?.login_state]||loginHint);
+  const problem=!r?'Monitoring status unavailable.':retryPage||(!r.supported?(card.dataset.bank==='true'?
     'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005, OGIP006 or OGIP007. '+bankHint:'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006 or OGIP007 build.'):
-    !status.pinned?messages.source:r.state==='verifying'?messages.verifying:!status.web_login_available?loginIssue:'';
+    !status.pinned?messages.source:r.state==='verifying'?messages.verifying:!status.web_login_available?loginIssue:'');
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
   const label=!r||(!r.supported&&!r.enabled)?'Unavailable':!r.enabled?'Off':r.state==='paused'?'Paused':s&&!s.fresh?'Stale':
-    current?'Active':r.state==='login'?'Reading':r.state==='verifying'?'Verifying':r.state==='waiting'?'Waiting':'Check settings';
+    current?'Active':r.state==='console'?'Retry scheduled':r.state==='login'?'Reading':r.state==='verifying'?'Verifying':r.state==='waiting'?'Waiting':'Check settings';
   card.querySelector('[data-resource-badge]').innerHTML=badge(current?'active':r?.enabled?'starting':'',label);
   card.querySelector('[data-cpu]').textContent=s?s.cpu_percent.toFixed(1)+'%':'—';
   const mib=kib=>(kib/1024).toFixed(1);
@@ -5798,11 +5816,31 @@ function lineStatus(record){
     ${record.last_bank_timeout?`<p class="field-hint">Last SIM Bank timeout · ${cell('last_bank_timeout',record.last_bank_timeout,record)}</p>`:''}`;
 }
 
+async function refreshServingLines(){
+  const panel=$('#modal-content [data-serving-lines]');
+  if(!panel||panel.busy)return;
+  panel.busy=true;
+  const id=panel.dataset.servingLines;
+  try{
+    const data=await api('lines?device_id='+encodeURIComponent(id),{cache:'no-store'});
+    if(!panel.isConnected||!$('#modal').open)return;
+    const rows=data.items.filter(row=>row.device_id===id);
+    panel.hidden=!rows.length;
+    panel.innerHTML='<strong>Serving networks</strong><div class="serving-lines">'+rows.map(row=>{
+      const state=lineRegistration(row);
+      const carrier=row.gsm_state==='registered'?servingLabel(row.serving_operator,row.serving_plmn):'';
+      return `<div><span>Line ${esc(linePosition(row))}</span><span>${esc(carrier||'—')}</span>
+        ${badge(state,statusNames[state]||'Unknown')}</div>`;
+    }).join('')+'</div>';
+  }catch{panel.hidden=true;}
+  finally{panel.busy=false;}
+}
+
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>(key!=='observed_imsis'||record.multi_imsi)&&
       !['text','redacted_text','password','can_manage_assignment','can_restart_assignment','can_reinitialize_sim',
-      'assignment_eligible','saved_identifiers','saved_iccid','usim_read_at','registration_reject','vowifi_id',
+      'serving_plmn','assignment_eligible','saved_identifiers','saved_iccid','usim_read_at','registration_reject','vowifi_id',
       'uptime','simtest','bank_read','card_timing','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
@@ -6219,7 +6257,10 @@ function detail(id){
   }
   if(s===specs.gateways&&summaryEnabled)diagnostics=uptimePanel(r);
   const bank=s.table==='devices'&&summaryEnabled&&r.kind==='simbank';
-  if(s.table==='devices'&&summaryEnabled&&!bank)diagnostics+=`<div data-xml-snapshot>${statusPanel(r)}</div>`+systemLogPanel(r)+simtestPanel(r);
+  if(s.table==='devices'&&summaryEnabled&&!bank){
+    diagnostics=`<section class="device-status" data-serving-lines="${esc(id)}" hidden></section>`+systemLogPanel(r)+diagnostics+
+      `<div data-xml-snapshot>${statusPanel(r)}</div>`+simtestPanel(r);
+  }
   if(s.table==='sims')diagnostics=cardDiagnosticsSection(id);
   if(s.table==='lines'){
     diagnostics=`<div data-line-cards="${esc(lineCardKey(r))}">${lineCardSections(r)}</div>`;
@@ -6235,6 +6276,7 @@ function detail(id){
   const historyPanel=$('#modal-content [data-slot-history]');
   if(historyPanel)bindSlotHistory(historyPanel);
   if(bank)bindBankCard($('#modal-content [data-bank-card]'),r);
+  else if(r.kind==='gateway')void refreshServingLines();
   const logs=$('#modal-content [data-system-log]');
   if(logs){
     const monitor=$('#modal-content [data-resource-action]');

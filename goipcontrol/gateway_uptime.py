@@ -208,6 +208,7 @@ IDLE_DEVICE = (
 IDLE = IDLE_DEVICE.format(generation='u.generation')
 DUE = (
     "u.ciphertext IS NOT NULL AND (COALESCE(u.result,'ok') IN ('ok','unavailable') "
+    "OR (u.result='invalid' AND u.checked_at<clock_timestamp()-interval '3 minutes') "
     "OR (u.result='firmware_changed' AND u.checked_at IS NULL)) "
     "AND (u.checked_at IS NULL OR u.checked_at<clock_timestamp()-?*interval '1 second')"
 )
@@ -245,7 +246,7 @@ def claim(settings, identity):
             f"AND c.radmin_connection_id IS NOT NULL AND d.enabled=1 AND {STATUS_SUPPORTED} AND {DUE} "
             f"AND {IDLE} "
             "RETURNING u.generation,u.nonce,u.ciphertext,u.checked_at,d.firmware,d.serial,d.capacity,d.id AS device_id,"
-            "u.result='firmware_changed' AS verify_firmware,"
+            "u.result='firmware_changed' AS verify_firmware,u.result='invalid' AS recover_status,"
             f"(u.result IS NULL AND NOT ({GSM_PROFILE}) AND NOT EXISTS (SELECT 1 FROM device_identity_reports i "
             "WHERE i.device_id=d.id AND i.reported_capacity IS NOT NULL)) AS base_xml",
             (*identity, POLL_SECONDS),
@@ -290,6 +291,8 @@ def measurement(check, status, payload):
         return 'invalid', None
     if check.get('serial') and fields.get('serial', check['serial']) != check['serial']:
         return 'identity_changed', None
+    if check.get('recover_status') and (not fields.get('serial') or not fields.get('firmware')):
+        return 'invalid', None
     if check.get('verify_firmware') and (not fields.get('serial') or not fields.get('firmware')
                                          or fields.get('reported_capacity') != check['capacity']):
         return 'firmware_changed', None
@@ -334,7 +337,9 @@ async def poll(settings, key, broker, identity):
             target, read = gateway_gsm.TARGET, gateway_gsm.measurement
         elif check.get('base_xml'):
             target = device_identity.TARGETS['gateway']
-        elif check.get('verify_firmware'):
+        elif (check.get('verify_firmware') or check.get('recover_status')
+              or check['firmware'] in device_identity.GHS_FIRMWARE):
+            # The default Summary view can omit the physical port table.
             target += '?type=base'
         _, stream, host = broker.idle.pop(ident)
         broker.active.add(stream)

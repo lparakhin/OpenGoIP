@@ -238,18 +238,22 @@ class Telnet:
             data, self.pending = self.pending, b''
             size = len(data)
             while size <= 4096:
-                if LOGIN.search(data) or COMMAND.search(data):
-                    raise LogError('console')
-                if end.search(data):
+                # The last counter and the next prompt can arrive in one TCP segment.
+                if DENIED.search(data) or PASSWORD.search(data):
+                    raise LogError('unconfirmed')
+                prompt = COMMAND.search(data)
+                if end.search(data, 0, prompt.start() if prompt else len(data)):
                     sample = parse_sample(data.splitlines())
                     if sample is None:
                         raise LogError('invalid')
                     return sample
+                if prompt:
+                    raise LogError('console')
                 packet = await self.stream.read()
                 if not packet:
                     raise LogError('console')
                 size += len(packet)
-                decoded, reply = self.decode(packet)
+                decoded, reply = self.decode(packet, cr_as_newline=True)
                 if reply:
                     await self.stream.write(reply)
                 data += decoded

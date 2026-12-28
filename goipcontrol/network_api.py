@@ -9,7 +9,7 @@ from goipcore.telemetry import DOMAINS
 from portal.permissions import visibility
 from portal.resources import APIError, audit, row
 
-from . import network_store as store
+from . import gateway_gsm, network_store as store
 from .gateway_sim import binding_reports
 
 
@@ -180,6 +180,12 @@ def sim_visible(db, user, sim_id):
     return True
 
 
+def display_reports(db, ids):
+    reports = binding_reports(db, ids)
+    gateway_gsm.supplement(db, reports)
+    return reports
+
+
 def scoped_snapshot(db, user, context, now, catalog, gateway=None):
     sim_id = context['sim_id'] or (gateway or {}).get('sim_id')
     if not sim_visible(db, user, sim_id):
@@ -201,7 +207,7 @@ def summary(db, user, query, now, catalog):
             numeric_plmn(query[key])
     scope, params = visibility(db,user,'lines')
     ids = db.execute(f'SELECT id FROM lines WHERE {scope} ORDER BY _row_order',params).fetchall()
-    gateway_reports = binding_reports(db, [entry['id'] for entry in ids])
+    gateway_reports = display_reports(db, [entry['id'] for entry in ids])
     counts = dict.fromkeys(('home','roaming','unknown','conflict'),0)
     items = []
     sites = {}
@@ -220,7 +226,7 @@ def summary(db, user, query, now, catalog):
         items.append({key:value[key] for key in ('line_id','ordinal','gateway','site','site_country','sim_alias',
                                                  'site_id','site_timezone','sim_id','gateway_report')} |
                      {**state, 'home_plmn':fields['home_plmn'],'home_operator':value['subscription']['home_operator'],
-                      'serving_plmn':fields['serving_plmn']})
+                      'serving_plmn':fields['serving_plmn'],'serving_operator':value['serving']['operator']})
     return {'items':items,'counts':counts,'counts_by_site':list(sites.values()),'domain':domain,
             'as_of':now.isoformat(),'total':len(items)}
 
@@ -230,10 +236,10 @@ def csv_summary(value):
     fields = ('line_id','ordinal','gateway','site','site_country','sim_alias','home_plmn',
               'serving_plmn','registration_state','roaming_state','freshness','roaming_badge')
     writer = csv.writer(output)
-    writer.writerow((*fields,'domain','policy','as_of'))
+    writer.writerow((*fields,'domain','policy','as_of','serving_operator'))
     for item in value['items']:
         cells = [item[field] for field in fields]
-        cells += [value['domain'],item['policy']['verdict'],value['as_of']]
+        cells += [value['domain'],item['policy']['verdict'],value['as_of'],item['serving_operator']]
         writer.writerow([("'" + cell if cell.lstrip().startswith(('=','+','-','@'))
                           or cell.startswith(('\t','\r','\n')) else cell)
                          if isinstance(cell,str) else cell for cell in cells])
@@ -249,7 +255,7 @@ def read(db,user,path,query):
             row(db,'lines',line_id,user)
             if not match[2]:
                 return scoped_snapshot(db,user,store.line_context(db,line_id),now,catalog,
-                                       binding_reports(db, [line_id]).get(line_id))
+                                       display_reports(db, [line_id]).get(line_id))
             raw = query.get('raw') == '1'
             if raw and user['role'] != 'admin':
                 raise APIError(403,'Administrator permissions are required for raw observations')
@@ -273,7 +279,7 @@ def read(db,user,path,query):
                 if visible_line:
                     line_id = binding['line_id']
                     snapshot = scoped_snapshot(db,user,store.line_context(db,line_id),now,catalog,
-                                               binding_reports(db, [line_id]).get(line_id))
+                                               display_reports(db, [line_id]).get(line_id))
                     if snapshot['sim_id'] == sim['id']:
                         observed = snapshot
             return {'subscription':operator,'network':observed,'as_of':now.isoformat()}

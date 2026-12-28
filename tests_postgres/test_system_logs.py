@@ -589,6 +589,25 @@ class SystemLogTests(PostgresCase):
             system_logs.authorized(self.settings, row)
         self.assertIsNone(self.status()['resources']['sample'])
 
+    def test_authenticated_resource_command_retries_at_the_next_interval(self):
+        self.enroll(capacity=1, firmware='GHSFVT-1.1-68-11-OGIP007')
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+
+        def collect(reply):
+            row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+            stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=[
+                b'Login: ', b'Password: ', b'Enter command: ', reply, b'']))
+            asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+
+        collect(b'infogsmres\r\ncpu 0 0 0 0\r\n')
+        self.assertEqual(self.status()['resources']['state'], 'console')
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_resources SET due_at=now()-interval '1 minute'")
+        collect(b'cpu 1 0 2 3\r\ncpu 2 0 3 5\r\nMemTotal: 14100 kB\r\nMemFree: 1420 kB\r\nEnter command: ')
+        self.assertEqual(self.status()['resources']['sample']['cpu_percent'], 50)
+
     def test_resource_profile_revocation_and_no_login_retry(self):
         self.enroll(capacity=8, firmware='GST1610-1.01-70-19-OGIP001')
         self.web_login()
@@ -604,7 +623,7 @@ class SystemLogTests(PostgresCase):
             stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=[
                 b'Login: ', b'Password: ', b'Enter command: ', b'infogsmres\r\nLogin: ']))
             asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
-            self.assertEqual(self.status()['resources']['state'], 'console')
+            self.assertEqual(self.status()['resources']['state'], 'unconfirmed')
             db.execute("UPDATE gateway_resources SET due_at=now()-interval '1 hour'")
             self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
             self.web_login(password='second:password:example')

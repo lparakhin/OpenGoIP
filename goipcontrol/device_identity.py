@@ -146,8 +146,15 @@ class StatusPage(HTMLParser):
                     self.fields[field].add(value)
 
 
+def status_text(payload):
+    try:
+        return payload.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        return payload.decode('gb18030')
+
+
 def parse(kind, payload, *, html=False):
-    text = payload.decode('gb18030')
+    text = status_text(payload)
     if html or kind == 'simbank':
         page = StatusPage(kind)
         page.feed(text)

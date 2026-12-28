@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import re
 
 
-CPU = re.compile(rb'cpu[ \t]+([0-9]{1,20}(?:[ \t]+[0-9]{1,20}){6,9})')
+CPU = re.compile(rb'cpu[ \t]+([0-9]{1,20}(?:[ \t]+[0-9]{1,20}){3,9})')
 MEMORY = re.compile(rb'(MemTotal|MemFree):[ \t]+([0-9]{1,10})[ \t]+kB')
 MOUNT = re.compile(rb'(/dev/mtdblock/?[0-9]+)\s+(/flash|/usr)\s+(jffs2|squashfs)\s+(ro|rw)(?:,\S+)?\s+0\s+0')
 SPACE = re.compile(rb'(/dev/mtdblock/?[0-9]+)\s+(\d{1,10})\s+(\d{1,10})\s+(\d{1,10})\s+\d{1,3}%\s+(/flash|/usr)')
@@ -25,7 +25,15 @@ def flash(lines):
     if len(mounts) != 1:
         return ()
     dev, path, kind, mode = mounts[0].groups()
-    values = [m for line in lines if (m := SPACE.fullmatch(line.strip())) and (m[1], m[5]) == (dev, path)]
+    # BusyBox can wrap long device names to a separate line.
+    rows = [line.strip() for line in lines if line.strip()]
+    values = []
+    for index, row in enumerate(rows):
+        if re.fullmatch(rb'/dev/mtdblock/?[0-9]+', row) and index + 1 < len(rows):
+            row += b' ' + rows[index + 1]
+        if (match := SPACE.fullmatch(row)) and match[5] == path:
+            if match[1].replace(b'block/', b'block') == dev.replace(b'block/', b'block'):
+                values.append(match)
     if len(values) != 1:
         return ()
     total, used, free = map(int, values[0].groups()[1:4])
@@ -57,5 +65,5 @@ def parse_sample(lines):
     total, free = memory[b'MemTotal'], memory[b'MemFree']
     if min(delta) < 0 or not ticks or not 0 <= free <= total <= 2147483647 or not total:
         return None
-    busy = ticks - delta[3] - delta[4]  # idle and I/O wait
+    busy = ticks - sum(delta[3:5])  # idle and I/O wait
     return Sample((busy * 1000 + ticks // 2) // ticks, total, free, *flash(lines))

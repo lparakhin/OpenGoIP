@@ -15,7 +15,8 @@ from .database import Connection
 LOG = logging.getLogger(__name__)
 WORKER = {'username': 'simtest-monitor'}
 DUE = """s.due_at<=clock_timestamp() AND
-         COALESCE(s.result,'ok') NOT IN ('denied','credential_error','identity_changed','invalid')"""
+         COALESCE(s.result,'ok') NOT IN ('denied','credential_error','identity_changed')
+         AND (s.result IS DISTINCT FROM 'invalid' OR s.checked_at<clock_timestamp()-interval '3 minutes')"""
 ELIGIBLE = """
  d.available AND d.connected AND d.supported AND d.serial=s.serial AND d.firmware=s.firmware
  AND NOT EXISTS (SELECT 1 FROM remote_lab_leases l WHERE l.radmin_generation=s.generation
@@ -39,7 +40,8 @@ def claim(settings, identity):
             FROM ({simtest.DEVICES}) d LEFT JOIN gateway_uptime u
               ON d.kind='gateway' AND u.generation=d.generation
             WHERE d.id=? AND d.generation=? AND d.generation=s.generation
-            AND (s.ciphertext IS NOT NULL OR s.nonce=u.nonce)
+            AND (s.ciphertext IS NOT NULL OR (s.nonce=u.nonce AND
+                 COALESCE(u.result,'ok') IN ('ok','unavailable')))
             AND {DUE} AND {ELIGIBLE} RETURNING s.*,d.id,d.kind,
               CASE WHEN s.ciphertext IS NULL THEN u.ciphertext END AS uptime_ciphertext
         """, identity).fetchone()
@@ -295,7 +297,8 @@ async def poll(settings, key, broker, identity):
             else:
                 login = AESGCM(key).decrypt(check['bank_seal_nonce'] or check['nonce'], check['ciphertext'], simtest.aad(check))
             if (check['kind'] == 'simbank' and
-                    (not check['bank_status_due_at'] or check['bank_status_due_at'] <= check['checked_at'])):
+                    (check['result'] == 'invalid' or not check['bank_status_due_at']
+                     or check['bank_status_due_at'] <= check['checked_at'])):
                 status = await request(settings, broker, check, login, device_identity.STATUS_HTML)
                 if not await asyncio.to_thread(bank_identity, settings, key, check, status):
                     return

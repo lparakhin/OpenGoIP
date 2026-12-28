@@ -36,6 +36,8 @@ BANK_READY = "b.ciphertext IS NOT NULL AND b.result IN ('ok','busy') AND b.seria
 RESOURCE_LOGIN = f"""(
     (d.kind='gateway' AND {WEB_READY}) OR (d.kind='simbank' AND {BANK_READY})
 )"""
+# A console error follows a successful login. Do not retry an uncertain login.
+RESOURCE_DUE = "r.state IN ('waiting','console') AND r.due_at<=clock_timestamp()"
 RESOURCE_ELIGIBLE = f"""
     FROM gateway_resources r JOIN ({DEVICES}) d USING(generation)
     JOIN gateway_credentials c USING(generation)
@@ -209,8 +211,8 @@ def resource_status(db, device, log, known=None):
         WHERE r.generation=?
     """, (device['generation'],)).fetchone() if device else None
     result = {'supported': supported, 'enabled': bool(row), 'state': 'off', 'sample': None, 'history': []}
-    if device and device['kind'] == 'gateway':
-        result['login_state'] = device['uptime_result']
+    if device:
+        result['login_state'] = device['uptime_result'] if device['kind'] == 'gateway' else device['bank_result']
     if supported:
         # Skip retransmission on the frequent log refresh. The endpoints also detect pruning.
         scope = (device['generation'], device['serial'])
@@ -367,9 +369,9 @@ def claim(settings, generation, source):
         """, (generation, source)).fetchone()
         if not row:
             # Avoid the full resource profile join on each idle channel tick.
-            channel = db.execute("""
+            channel = db.execute(f"""
                 SELECT EXISTS(SELECT FROM gateway_resources r WHERE r.generation=c.generation
-                              AND r.state='waiting' AND r.due_at<=clock_timestamp()) AS due
+                              AND {RESOURCE_DUE}) AS due
                 FROM gateway_credentials c JOIN devices d ON c.device_id=d.id
                 WHERE c.generation=? AND d.enabled=1 AND device_source_allowed(d.id,c.source_ip,?)
             """, (generation, source)).fetchone()
@@ -378,8 +380,8 @@ def claim(settings, generation, source):
             if not channel['due']:
                 return None
             # An active log or a PPTP check owns the console, even between commands.
-            row = db.execute("SELECT r.*,b.bank_seal_nonce,coalesce(u.ciphertext,b.ciphertext) AS web_ciphertext " + RESOURCE_ELIGIBLE + """
-                AND r.state='waiting' AND r.due_at<=clock_timestamp()
+            row = db.execute("SELECT r.*,b.bank_seal_nonce,coalesce(u.ciphertext,b.ciphertext) AS web_ciphertext " + RESOURCE_ELIGIBLE + f"""
+                AND {RESOURCE_DUE}
                 AND NOT EXISTS (SELECT FROM device_system_logs s WHERE s.generation=r.generation AND s.nonce IS NOT NULL)
                 FOR UPDATE OF r SKIP LOCKED
             """, (generation, source)).fetchone()
@@ -474,12 +476,12 @@ def save_resources(settings, row, sample):
 def finish(settings, row, state, login_stage=None, login_timeout=None):
     with Connection(settings) as db:
         if row['mode'] == 'resources':
-            # Only a complete reading schedules another sign-in. A lost idle
-            # connection before dispatch did not send credentials.
+            # Keep the last reading across an interrupted, authenticated command.
             db.execute("""
-                UPDATE gateway_resources SET state=?,session_id=NULL
+                UPDATE gateway_resources SET state=?,session_id=NULL,
+                    due_at=CASE WHEN ?='console' THEN clock_timestamp()+interval '5 minutes' ELSE due_at END
                 WHERE generation=? AND session_id=? AND nonce=?
-            """, ('waiting' if state == 'disconnected' else state,
+            """, ('waiting' if state == 'disconnected' else state, state,
                   row['generation'], row['session_id'], row['nonce']))
             return
         db.execute("""
@@ -544,7 +546,9 @@ async def collect(settings, key, row, stream, transport_key):
     except InvalidTag:
         state = 'credential_error'
     except LogError as exc:
-        state = exc.args[0]
+        # A partial sample after login can be read again. An invalid login exchange cannot.
+        partial = row['mode'] == 'resources' and state == 'console' and exc.args[0] == 'invalid'
+        state = 'console' if partial else exc.args[0]
     except (OSError, EOFError) as error:
         if state == 'unconfirmed' and client.login_stage:
             login_stage = client.login_stage

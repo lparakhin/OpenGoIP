@@ -2,6 +2,62 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Monitoring recovery and serving networks
+
+FW-01, SIM-04, SIM-06, DIST-10, ATREF-004, SEC-03, UI-02 and LANG-01.
+
+The field reports showed OGIP007 locally. The server still showed the previous firmware for
+one GoIP-1 with M26 and one SMBT32. The GoIP-1 with G610 had a stale resource reading and
+a console error. The reports do not contain the HTTP bodies or the console byte stream.
+The following tests reproduce failure modes that match these symptoms.
+
+* The [gateway reader](../../goipcontrol/gateway_uptime.py) and [bank reader](../../goipcontrol/simtest_worker.py)
+  can select an old invalid result after three minutes. The gateway reads the General page.
+  The bank checks identity before the SIMTEST form. A verified transition requires the same
+  serial and a supported hardware and firmware combination. Rejection, an identity mismatch
+  and an unreadable saved login still stop the check. No new resource permission is inferred.
+* The [console reader](../../goipcore/telnet_log.py) accepts a complete reading and the next
+  command prompt in one packet. The [parser](../../goipcore/gateway_resources.py) accepts
+  four to ten CPU fields and a wrapped BusyBox device name for the same flash mount.
+  [Resource scheduling](../../goipcontrol/system_logs.py) waits five minutes after an
+  interrupted command. It does not repeat an uncertain sign-in. A full sample is required.
+* The [network service](../../goipcontrol/network_store.py) checks the current line, SIM,
+  binding generation and radio session. It combines matching operator observations for display.
+  A conflict hides the identity. Display values cannot grant commands or change activity policy.
+  The [Telegram reader](../../goipcontrol/telegram_inventory.py) uses the same projection.
+  The [notification formatter](../../goipcontrol/integration_transport.py) uses the name and
+  numeric code from the recorded roaming event. The stored event excludes terminal output.
+* The [portal](../../portal/app.js) groups visible lines by gateway and distinguishes the
+  management channel from cellular registration. A bank page can show **Disconnect** and an
+  address together. The OGIP007 SMBT32 `include/status.html` template places the MPPE label
+  after the address independently of the status. The server does not use this text to verify VPN.
+
+Checks on isolated PostgreSQL databases used `python -m unittest -v` with `tests_postgres` on
+`PYTHONPATH`. The following groups passed. Repeat runs overlap.
+
+* 96 tests in `test_system_logs test_gateway_uptime test_simtest test_native_remote_web`.
+* 118 tests in `test_telegram_sms test_telegram_monitor test_subscription_activity test_dashboard`.
+* 19 tests in `test_external_integrations test_inventory_jobs`.
+* 15 tests in `test_network_observations` and nine selected `test_gateway_registration.GatewayRegistrationTests`
+  cases. These include `test_goip1_after_upgrade_identifies_g610_and_reports_roaming`,
+  `test_numeric_login_has_the_same_name_and_code_without_modem_commands`, M26, GS, GST and EC25.
+  A simulated change from a name to a conflicting numeric code suppresses both fields in the
+  display and in a receipt. The tests keep leading zeros in a three-digit MNC.
+* 16 checks in `test_subscription_activity`, the runtime OpenAPI test in `test_foundation`
+  and the M26 roaming summary case. The [published API](../openapi.json) matches the portal.
+
+`python tools/check_dev.py` passed 483 tests and 60 reference checks.
+`python tools/build_openapi.py --check`, `npm run build:portal`, `npm run check:portal`,
+`npm run test:ui`, `npm run test:browser` and `uv build --wheel --offline` passed.
+The [browser test](../../tools/test_noc_browser.mjs) covers a gateway card and a line with a
+three-digit MNC. An offline template check used synthetic values in the English OGIP007
+`include/status.html` and `simtest_content.html` files. It selected the one-port rows for
+GHSFVT 68-2, 68-9, 68-10 and 68-11 and checked the SMBT32 4-10 model. No vendor code ran.
+
+Live acceptance still requires a new sample and the reported firmware on each device.
+Verify registration and the operator name and code with the actual carriers. No new modem
+commands, firmware packages, credentials or schema changes are part of this delivery.
+
 ## Per-line modem profiles
 
 GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, DIST-10, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01.

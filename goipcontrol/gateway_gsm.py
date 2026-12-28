@@ -127,7 +127,7 @@ def finish(settings, check, status, sample=None):
 
 
 def supplement(db, reports):
-    """For the dashboard only. Never authorize operations or refresh LOGIN from XML."""
+    """For display only. Never authorize operations or refresh LOGIN from XML."""
     for row in db.execute(
         "SELECT g.line_id,g.observed_at,r.operator,r.cell_info,r.binding_id,r.binding_generation "
         "FROM gateway_gsm_reads r JOIN gateway_uptime u ON u.generation=r.generation AND u.nonce=r.login_nonce "

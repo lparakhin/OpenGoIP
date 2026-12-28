@@ -563,7 +563,8 @@ line_status_description = (
     'A fresh CREG status 3 for the confirmed assignment sets gsm_state to denied. '
     'registration_reject supplies the source, time and optional numeric cause for visible assignments. '
     'For a visible assignment, roaming_state gives the voice registration evidence (home, roaming, unknown or conflict). '
-    'A fresh registration can include serving_plmn with a two- or three-digit MNC. '
+    'A fresh registration can include a serving_operator name and a serving_plmn string with a two- or three-digit MNC. '
+    'The server uses the current gateway report and matching radio observations. Conflicting codes suppress the identity. '
     'roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, '
     'and the nullable serving_plmn and home_operator. The operator name does not contain the badge. '
     'Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. '
@@ -595,6 +596,7 @@ operation('post','/api/v1/network/operator-registry','Publish an operator regist
           description='Admin only. Supply sources and identify any complete MCC coverage explicitly.')
 operation('get','/api/v1/network/summary','Summarize one registration domain',
           description='Counts are for the filtered lines. Each gateway_report gives the GSM state and SMS keepalive time. '
+          'Each item can include serving_operator and serving_plmn. The CSV includes both fields. '
           'The CS domain includes current CREG results for the same SIM and session. A stale badge does not count as roaming.',
           params=network_filters + [{'name':name,'in':'query','schema':cursor_field} for name in ('limit','offset')])
 operation('get','/api/v1/network/export','Export the scoped network summary as CSV',params=network_filters)
@@ -882,6 +884,13 @@ current_sims = ('The SIM list, summary, counters and CSV use the same current in
                 'Removed bank cards are excluded. The slot_id identifies the current physical slot. '
                 'Other configured SIM sources remain visible within the user scope.')
 paths['/api/v1/sims']['get']['description'] += ' ' + current_sims
+for collection in ('sims', 'bindings'):
+    for suffix in ('', '/{id}'):
+        paths['/api/v1/' + collection + suffix]['get']['description'] += (
+            ' A current confirmed assignment can include serving_operator and serving_plmn. '
+            'The PLMN is a string. Keep leading zeros in the MCC and MNC.')
+current_sims += (' The network object can include serving_operator and serving (PLMN). '
+                 'The CSV includes Serving operator and Serving PLMN.')
 operation('get','/api/v1/sims/summary','Read the independent SIM status components',description=current_sims,params=SIM_SUMMARY_FILTERS+[
     {'name':name,'in':'query','schema':cursor_field} for name in ('limit','offset')])
 operation('get','/api/v1/sims/summary/export','Export scoped SIM status as CSV',description=current_sims,params=SIM_SUMMARY_FILTERS)
@@ -1573,9 +1582,9 @@ paths[log_path]['get']['responses']['200']['content']['application/json']['schem
     'pptp_supported': {'type':'boolean', 'description':'The gateway profile permits a one-time PPTP check.'},
     'resources': request({
         'supported': {'type': 'boolean'}, 'enabled': {'type': 'boolean'},
-        'state': {'enum':['off','waiting','login','scheduled','paused','identity_changed','source','web_login',
+        'state': {'enum':['off','waiting','login','scheduled','verifying','paused','identity_changed','source','web_login',
                          'denied','unconfirmed','console','invalid','credential_error']},
-        'login_state': {'type':['string','null']},
+        'login_state': {'type':['string','null'], 'description':'Latest web check for the gateway or SIM bank.'},
         'history_version': string(limit=64),
         'history': {'type':'array','description':'Every complete reading in the last seven days in time order.',
                     'items':request(reading_fields, reading_required)},
@@ -1661,6 +1670,8 @@ operation('post', '/api/v1/devices/{id}/uptime', 'Configure gateway checks or an
           'Set simtest_automatic to true to start SIMTEST checks with automatic activation. False keeps existing '
           'checks read-only. Either value links existing SIMTEST checks to this login. Omit the field to keep '
           'the SIMTEST policy. Saving a web login starts read-only gateway status checks over RADMIN. '
+          'After an invalid page, the server can check the device identity again after three minutes. '
+          'A rejected login or a different device stops automatic checks. '
           'A complete report can add physical lines. Disabling uptime deletes its login and stops linked checks.')
 uptime_event = request({
     'boot_at': string(format='date-time'), 'observed_at': string(format='date-time'),

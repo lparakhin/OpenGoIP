@@ -1,5 +1,20 @@
 # Development progress
 
+## Monitoring recovery and serving networks
+
+FW-01, SIM-04, SIM-06, DIST-10, ATREF-004, SEC-03, UI-02 and LANG-01.
+
+The [monitor](../goipcontrol/system_logs.py) can recover from an incomplete console reading.
+The [gateway](../goipcontrol/gateway_uptime.py) and [bank](../goipcontrol/simtest_worker.py)
+readers can verify identity again after an incomplete page. The [serving network view](NETWORK_ROAMING_EN.md#serving-network-on-a-device-card)
+uses the same evidence for inventory, summaries and notifications. The current schema is 122.
+
+`python tools/check_dev.py` passed 483 tests and 60 reference checks. The PostgreSQL groups
+passed 96, 118, 19 and 15 tests. A further 16 checks include repeat cases.
+`python tools/build_openapi.py --check`, `npm run check:portal`, `npm run test:ui` and
+`npm run test:browser` passed. The [stage report](stage_reports/15_RESULT_EN.md#monitoring-recovery-and-serving-networks)
+lists the commands and evidence. Field verification of monitoring and network identity is pending.
+
 ## Per-line modem profiles
 
 GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, DIST-10, SIM-04, SIM-06, SEC-03, UI-02 and LANG-01.

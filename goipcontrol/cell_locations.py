@@ -6,17 +6,10 @@ from time import sleep
 from uuid import uuid4
 
 from goipcore import wloc
-from goipcore.network import cell_identity
+from goipcore.network import cell_identity, reported_plmn as code
 from goipcore.telemetry import area
 from . import network_store, sms_profiles
 from .database import Connection, require_current_schema
-
-
-def code(value):
-    if not isinstance(value, str):
-        return None
-    match = re.fullmatch(r'([0-9]{3})[-/ ]?([0-9]{2,3})', value)
-    return ''.join(match.groups()) if match else None
 
 
 def evidence(context, observation, gateway):

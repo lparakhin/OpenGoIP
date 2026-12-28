@@ -40,6 +40,16 @@ class ResourceTests(TestCase):
 
 
 class ConsoleTests(IsolatedAsyncioTestCase):
+    async def test_complete_frame_with_prompt_and_wrapped_flash(self):
+        response = (b'cpu 1 0 2 3\rcpu 2 0 3 5\r/dev/mtdblock/8 /flash jffs2 rw 0 0\r'
+                    b'/dev/mtdblock8\r   1024 700 324 69% /flash\r'
+                    b'MemTotal: 512 kB\rMemFree: 243 kB\rEnter command: ')
+        for parts in ([response], [response[:77], response[77:]], [response.replace(b'\r', b'\r\n')]):
+            stream = AsyncMock()
+            stream.read.side_effect = parts
+            self.assertEqual(await Telnet(stream).resource_snapshot(), Sample(500, 512, 243, 1024, 324, False))
+
+
     async def test_unavailable_or_oversized_reply_does_not_trigger_a_fallback(self):
         for response in (b'meminfo\r\nLogin: ', b'Enter command: ', b'', b'X'*4097,
                          b'MemFree:   2 kB\r\n', b'cpu  1 1 1 1 1 1 1\r\n'):

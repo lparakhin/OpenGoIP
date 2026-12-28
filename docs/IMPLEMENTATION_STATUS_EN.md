@@ -1,5 +1,11 @@
 # Development stage status
 
+The [resource monitor](NATIVE_DEPLOYMENT_EN.md) can recover from incomplete status pages and
+interrupted readings on supported gateways and SIM banks. The [serving network view](NETWORK_ROAMING_EN.md#serving-network-on-a-device-card)
+uses the same operator and PLMN evidence across the portal and notifications.
+See [stage 15](stage_reports/15_RESULT_EN.md#monitoring-recovery-and-serving-networks) for the limits of the tests.
+This change keeps schema 122 and the existing firmware.
+
 Schema 122 adds [per-line modem profiles](GS_AND_MODEM_AT_REFERENCE_EN.md#per-line-modem-profiles)
 for GHSFVT, GST1610 and GS gateways. A new gateway firmware version can clear the fixed profile.
 A current modem report restores the eligible operator, packet data, BCCH and SIM Toolkit functions.

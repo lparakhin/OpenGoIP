@@ -441,6 +441,11 @@ class SimtestTests(PostgresCase):
             self.assertEqual(previous['snapshot'],sample['snapshot'])
             db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '61 seconds'")
             check = gateway_uptime.claim(self.settings,self.bank)
+            gateway_uptime.finish(self.settings,check,'invalid')
+            self.assertIsNone(gateway_uptime.claim(self.settings, self.bank))
+            db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '4 minutes'")
+            check = gateway_uptime.claim(self.settings, self.bank)
+            self.assertIsNotNone(check)
             gateway_uptime.finish(self.settings,check,'denied')
             self.assertIsNone(self.portal.get(path).json()['bank_read']['snapshot'])
             db.execute("UPDATE bank_status_reads SET checked_at=now()-interval '5 minutes'")
@@ -853,6 +858,27 @@ class SimtestTests(PostgresCase):
         self.assertIsNone(system_logs.claim(self.settings, generation, '127.0.0.1'))
         worker.finish(self.settings, observe(after), 'ok', False)
         self.assertFalse(resources()['enabled'])
+
+    def test_bank_recovers_from_old_invalid_page_with_a_verified_007_status(self):
+        self.config(self.bank, dict(self.login_data, automatic=True))
+        target = worker.device_identity.BANK_MPPE128
+        with Connection(self.settings) as db:
+            db.execute("UPDATE devices SET model='SMBT-32' WHERE id=?", (self.bank[0],))
+            check = worker.claim(self.settings, self.bank)
+            worker.finish(self.settings, check, 'invalid')
+            self.advance(self.bank)
+            self.assertIsNone(worker.claim(self.settings, self.bank))
+            db.execute("UPDATE device_simtest SET checked_at=now()-interval '4 minutes'")
+            check = worker.claim(self.settings, self.bank)
+            self.assertEqual(check['result'], 'invalid')
+            page = BANK.replace(b'SMBT32-1.01-4-10', target.encode()) + (
+                b'<tr><td>Hardware Model</td><td>SMBT-32</td></tr>')
+            self.assertFalse(worker.bank_identity(self.settings, self.wrapping, check, page))
+            verified = worker.claim(self.settings, self.bank)
+            self.assertEqual(verified['firmware'], target)
+            self.assertFalse(verified['automatic'])
+            self.assertFalse(worker.finish(self.settings, verified, 'ok', False))
+            self.assertEqual(self.report(self.bank)['result'], 'ok')
 
     def test_bank_reconciles_verified_firmware_and_keeps_login_scope(self):
         self.config(self.bank, dict(self.login_data, automatic=True))

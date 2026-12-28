@@ -2,6 +2,26 @@
 
 Use the current PostgreSQL schema and the FastAPI entry point. See the [PostgreSQL development guide](POSTGRESQL_DEVELOPMENT_EN.md) for migration and startup commands.
 
+## Serving network on a device card
+
+Open **GoIP gateways** and select a gateway. **Serving networks** shows one row for each visible
+line. A registered line can show an operator name, a numeric MCC and MNC, or both. For example,
+`MCC 001 · MNC 010` and `MCC 001 · MNC 10` identify different networks. Keep the codes as text
+when you import a CSV file. The SIM summary export adds **Serving operator** and **Serving PLMN**.
+The network export adds `serving_operator`.
+
+The server checks the current gateway report and the matching radio observations. A recent GSM
+XML report can supply a missing name for the same registration and assignment. On supported
+modems, a fresh `COPS` observation can supply the numeric code. A numeric gateway report also
+works without modem commands. The server can use a known PLMN to find a name in the operator
+catalog or a unique name in the local reference data. It cannot infer a code from a name alone.
+If the codes conflict, the display omits the disputed network. The home PLMN remains separate.
+
+The line, SIM, binding, radio and network views use this evidence. Telegram uses it for the
+network at the time of a call or SMS. A roaming notification uses the network recorded with
+the event. A later change of serving network cannot change a queued notification.
+Display data does not grant permission to start activity, send a command or set a roaming badge.
+
 ## Collect observations
 
 On G610 and M26 gateways with an admitted profile, the server can accept a separate authenticated `CELLINFO` report from the current SMS endpoint. It reads LAC and Cell ID as hexadecimal values. The report cannot register a line or extend its heartbeat. The [optional location worker](NATIVE_DEPLOYMENT_EN.md#enable-gateway-cell-lookup) waits for registration and a serving network code before it requests coordinates.

@@ -76,6 +76,13 @@ if __name__ == '__main__':
             and option['additionalProperties'] is False for option in choices):
         parser.exit(1, 'Document resource monitoring without a user-supplied command or login.')
     resources = status['properties']['resources']['properties']
+    if ('login_state' not in resources or 'verifying' not in resources['state']['enum']
+            or 'console' not in resources['state']['enum']):
+        parser.exit(1, 'Document web verification and the resource console state.\n')
+    for collection in ('lines', 'bindings', 'sims', 'network/summary'):
+        description = paths['/api/v1/' + collection]['get']['description']
+        if 'serving_operator' not in description or 'serving_plmn' not in description:
+            parser.exit(1, 'Document the serving operator and PLMN for ' + collection + '.\n')
     fields = {'at','cpu_percent','free_kib','total_kib','disk_total_kib','disk_free_kib','disk_readonly'}
     params = paths['/api/v1/devices/{id}/system-log']['get'].get('parameters', [])
     if ('history_version' not in resources

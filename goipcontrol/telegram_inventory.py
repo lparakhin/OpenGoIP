@@ -41,19 +41,8 @@ def home(imsi, width=None):
 def serving(report, snapshot):
     if report['line_gsm_state'] != 'registered':
         return '—'
-    source = snapshot['serving']
-    if source['basis'] == 'conflict':
-        return '—'
-    operator = report['line_operator'] or ''
-    digits = re.fullmatch(r'([0-9]{3})[-/ ]?([0-9]{2,3})', operator)
-    code = source['plmn']
-    if digits:
-        if code and code != ''.join(digits.groups()):
-            return '—'
-        code = ''.join(digits.groups())
-        # The display projection can echo the original numeric operator as a name.
-        return network(code, source['operator'] if source['operator'] != operator else None)
-    return network(code, operator or source['operator'])
+    source = network_store.serving_identity(snapshot['serving'], report['line_operator'])
+    return network(source['plmn'], source['operator'])
 
 
 def registration_details(port, report, snapshot, *, imsi):
@@ -90,11 +79,6 @@ def registration_details(port, report, snapshot, *, imsi):
         port['roaming'] = since is None or observed >= since
 
 
-def radio(db, ids, now):
-    contexts = network_store.line_contexts(db, ids)
-    return network_store.snapshots(db, contexts, now, network_store.registry(db))
-
-
 def receipt(db, line, sim, report, now):
     if line is None:
         row = db.execute(
@@ -122,7 +106,9 @@ def receipt(db, line, sim, report, now):
         row['slot'] = (f"{row['bank']} · {row['position']}" if row['position'] else
                        'SoftSIM' if row['kind'] == 'software_sim' else '—')
     if report and (sim or not report['binding_id']):
-        row['network'] = serving(report, radio(db, [line], now)[line])
+        snapshot = network_store.display_snapshots(db, [line], {line: report}, now).get(line)
+        if snapshot and (not sim or snapshot['sim_id'] == sim):
+            row['network'] = serving(report, snapshot)
         row['phone'] = row['phone'] or report['gateway_msisdn']
         row['imsi'] = row['imsi'] or report['gateway_imsi']
         row['iccid'] = row['iccid'] or report['gateway_iccid']

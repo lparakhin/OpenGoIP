@@ -12,7 +12,7 @@ from . import fplmn_store, gst_modems, pdp_defaults, registration_poll, sms_prof
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
-from .network_store import fingerprint
+from .network_store import display_snapshots, fingerprint
 
 
 ROUTE = re.compile(r'/api/v1/lines/([^/]+)/radio')
@@ -110,8 +110,12 @@ def read(db, settings, user, line_id):
             gateway['packet_attached'] = report['line_packet_attached']
         if report['line_creg'] and report['line_creg']['fresh']:
             gateway['creg_stat'] = report['line_creg']['stat']
-            if plmn := report['line_creg']['operator_plmn']:
-                gateway['serving_plmn'] = plmn
+        if report['line_gsm_state'] == 'registered':
+            snapshot = display_snapshots(db, [line_id], {line_id: report}).get(line_id)
+            if snapshot:
+                gateway['operator_name'] = snapshot['serving']['operator']
+                if plmn := snapshot['serving']['plmn']:
+                    gateway['serving_plmn'] = plmn
     reason = reason or sim_issue(report)
     if reason:
         return {**info, 'available': False, 'profile_supported': profile_id is not None, 'reason': reason,

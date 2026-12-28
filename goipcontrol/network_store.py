@@ -4,7 +4,9 @@ from datetime import datetime, timedelta
 import hashlib
 import json
 
+from goipcore.network import reported_plmn
 from goipcore.roaming import policy_verdict, project_registration, resolve_operators
+from goipcore.sim_identity import reference, single
 from goipcore.telemetry import DOMAINS, REGISTRATION
 
 
@@ -65,6 +67,10 @@ def display_snapshots(db, ids, gateways, now=None):
     """Project current CS checks only for the caller's selected lines and matching assignments."""
     if not ids:
         return {}
+    # Supplement copies only. Never feed an XML display value into job admission.
+    from . import gateway_gsm
+    gateways = {key: dict(gateways[key]) for key in ids}
+    gateway_gsm.supplement(db, gateways)
     contexts = {}
     missing = {}
     for key, ctx in line_contexts(db, ids).items():
@@ -84,15 +90,15 @@ def display_snapshots(db, ids, gateways, now=None):
 def line_roaming(db, gateways, allowed):
     """Use the voice projection for visible assignments, independent of the panel filters."""
     ids = [key for key, gateway in gateways.items() if gateway['binding_id'] in allowed or
-           (gateway['binding_id'] is None and gateway['line_creg'])]
+           (gateway['binding_id'] is None and gateway['line_gsm_state'] == 'registered')]
     result = {}
     for key, network in display_snapshots(db, ids, gateways).items():
         voice = network['domains']['CS']
         fields = {'roaming_state': voice['roaming_state'], 'roaming_badge': voice['roaming_badge']}
-        if registered(voice) and network['serving']['plmn']:
-            fields['serving_plmn'] = network['serving']['plmn']
-        if not gateways[key]['line_operator'] and voice['registration_state'] in ('registered_home', 'registered_roaming'):
-            fields['serving_operator'] = network['serving']['operator'] or network['serving']['plmn']
+        if registered(voice):
+            fields['serving_operator'] = network['serving']['operator']
+            if network['serving']['plmn']:
+                fields['serving_plmn'] = network['serving']['plmn']
         if voice['roaming_badge']:
             report = voice['report']
             fields.update(roaming_observed_at=report['observed_at'] or report['received_at'],
@@ -100,6 +106,34 @@ def line_roaming(db, gateways, allowed):
                           home_operator=network['subscription']['home_operator'])
         result[key] = fields
     return result
+
+
+def assigned_networks(db, reports):
+    """Call only for visible assignments. Require a current report for the same SIM."""
+    ids = [key for key, r in reports.items() if r['registration_state'] == 'registered'
+           and r['observed_state'] == 'bound']
+    return {key: {'serving_operator': value['serving']['operator'], 'serving_plmn': value['serving']['plmn']}
+            for key, value in display_snapshots(db, ids, reports).items()
+            if value['sim_id'] == reports[key]['sim_id'] and registered(value['domains']['CS'])}
+
+
+def serving_identity(serving, operator=None, catalog=None):
+    """Merge a current LOGIN name or numeric PLMN with scoped radio evidence for display."""
+    operator = ' '.join((operator or '').split())
+    code = reported_plmn(operator)
+    if code and code.startswith('000'):
+        code = None
+    plmn = serving['plmn']
+    if serving['basis'] == 'conflict' or (code and plmn and code != plmn):
+        return dict(plmn=None, operator=None, country=None, basis='conflict', report=None)
+    plmn = plmn or code
+    match = next((n for n in catalog['data']['networks'] if n['plmn'] == plmn), {}) if catalog and plmn else {}
+    names = (operator, serving['operator'], match.get('name'))
+    name = next((s for s in names if s and not reported_plmn(s)), None)
+    if plmn and not name:
+        name = single(reference()[1].get(plmn))
+    return dict(serving, plmn=plmn, operator=name, country=serving.get('country') or match.get('country'),
+                basis='gateway_report' if code and not serving['plmn'] else serving['basis'])
 
 
 def registry(db):
@@ -253,7 +287,7 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
             elif serving['basis'] == 'unknown':
                 match = next((item for item in catalog['data']['networks'] if item['plmn'] == plmn), {})
                 operator_report = dict(radio, kind='operator', source='COPS', normalized={'serving_plmn': plmn})
-                serving = dict(plmn=plmn, operator=gateway['line_operator'] or match.get('name'),
+                serving = dict(plmn=plmn, operator=creg.get('operator_name') or match.get('name'),
                                country=match.get('country'), basis='reported', report=public_report(operator_report))
         reports = sorted([*reports, radio], key=lambda r: r['observed_at'] or r['received_at'], reverse=True)
     domains = {}
@@ -277,6 +311,9 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
     locations = {key: context[key] for key in (
         'site_id', 'site', 'site_country', 'site_timezone', 'provider_country',
     )}
+    # Keep display-only information separate from policy decisions and the ledger.
+    if gateway and gateway['line_gsm_state'] == 'registered':
+        serving = serving_identity(serving, gateway['line_operator'], catalog)
     home = operators['home_plmn']
     compared = None if not home or not serving['plmn'] else serving['plmn'] not in (
         home, *operators['equivalent_home_plmns'],
@@ -308,8 +345,6 @@ def add_gateway_report(snapshot, gateway):
         voice.update(registration_state=state, report_freshness=voice['freshness'], freshness='fresh',
                      registration_source='gateway_report',
                      registration_observed_at=observed_at, roaming_basis='gateway_registration_without_roaming')
-    if not snapshot['serving']['operator'] and state == 'registered':
-        snapshot['serving']['operator'] = gateway['line_operator']
 
 
 def emit(db, observation_id, snapshot_value, domain, kind, before=None):
@@ -324,13 +359,24 @@ def emit(db, observation_id, snapshot_value, domain, kind, before=None):
         'home_plmn': snapshot_value['subscription']['home_plmn'],
         'home_operator': snapshot_value['subscription']['home_operator'],
         'serving_plmn': snapshot_value['serving']['plmn'], 'policy': projected['policy'],
+        'serving_operator': serving_identity(snapshot_value['serving'])['operator'],
         'serving_source': serving['source'] if serving else None,
         'source': report['source'], 'observed_at': report['observed_at'] or report['received_at'],
         'portal_path': '/#lines',
     }
-    db.execute('INSERT INTO network_events (observation_id,line_id,sim_id,domain,kind,payload) VALUES(?,?,?,?,?,?::jsonb) '
-               'ON CONFLICT (observation_id,domain,kind) DO NOTHING',
-               (observation_id, snapshot_value['line_id'], snapshot_value['sim_id'], domain, kind, encoded(payload)))
+    event = db.execute(
+        'INSERT INTO network_events (observation_id,line_id,sim_id,domain,kind,payload) VALUES(?,?,?,?,?,?::jsonb) '
+        'ON CONFLICT (observation_id,domain,kind) DO NOTHING RETURNING id',
+        (observation_id, snapshot_value['line_id'], snapshot_value['sim_id'], domain, kind, encoded(payload)),
+    ).fetchone()
+    if event and payload['serving_operator'] and payload['serving_plmn']:
+        # The external_network_event trigger creates a redacted row. Freeze the public
+        # operator label in the same transaction, before the first delivery or replay.
+        db.execute(
+            "UPDATE integration_events SET data=data || jsonb_build_object('serving_operator',?::text) "
+            "WHERE source_key=? AND data->>'serving_plmn'=?",
+            (payload['serving_operator'], 'network:' + str(event['id']), payload['serving_plmn']),
+        )
 
 
 def record(db, context, epoch, observation, *, seconds, observed_at=None, sequence=None):

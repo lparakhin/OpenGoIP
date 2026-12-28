@@ -602,13 +602,14 @@ try {
     const json=await response.json();
     for (const row of json.items) {
       if (row.serving_operator==='Fixture carrier') Object.assign(row,{
-        bank_sim_status:'offline',pdp_active:true,pdp_addresses:['192.0.2.12','2001:db8::1'],pdp_observed_at:row.last_seen,
+        serving_plmn:'001010',bank_sim_status:'offline',pdp_active:true,pdp_addresses:['192.0.2.12','2001:db8::1'],pdp_observed_at:row.last_seen,
         can_reinitialize_sim:true,
       });
     }
     await route.fulfill({response,json});
   });
   await page.goto(new URL('#lines',fixture.url).href);
+  await page.locator('#records-table').getByText('Fixture carrier · MCC 001 · MNC 010',{exact:true}).first().waitFor();
   const carrierRow=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
   // Keep the same line when the simulated registration changes.
   const carrierLineId=await carrierRow.getByRole('button',{name:'Open',exact:true}).getAttribute('data-detail');
@@ -623,7 +624,7 @@ try {
   const operatorBadge=page.locator('#records-table .network-r[aria-label="Roaming"]');
   await operatorBadge.waitFor();
   assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').cellIndex),4);
-  assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').textContent),'00102 R');
+  assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').textContent),'MCC 001 · MNC 02 R');
   assert.equal(await liveLine.locator('.network-r').count(),0);
   await page.locator('#network-panel').getByText('Registered while roaming',{exact:true}).waitFor();
   await page.locator('#network-panel').getByText(/^Last observed roaming · /).waitFor();
@@ -1846,6 +1847,10 @@ try {
     uptime:{enabled:false,supported:true,fresh:true,connected:true,seconds:241,
       observed_at:'2026-12-20T17:48:19Z',boot_at:'2026-12-20T17:44:18Z',
       history:[{basis:'drop',boot_at:'2026-12-20T17:44:18Z',previous_seconds:7236,seconds:241,interval_seconds:7310}]}};
+  await page.route('**/api/v1/lines?device_id=uptimefixture',route=>route.fulfill({json:{items:[
+    {ordinal:1,device_id:'uptimefixture',gsm_state:'registered',roaming_state:'roaming',
+      serving_operator:'Example <Mobile>',serving_plmn:'27001'},
+  ]}}));
   const uptimeList='**/api/v1/devices?*kind=gateway*';
   await page.route(uptimeList,route=>route.fulfill({json:{total:1,items:[sampleGateway]}}));
   await page.route('**/api/v1/devices/uptimefixture/setup',route=>route.fulfill({json:{
@@ -1874,6 +1879,8 @@ try {
   await uptimeRow.getByText(/17:44:18/).waitFor();
   await uptimeRow.locator('button.name').click();
   const uptimePanel=page.locator('.gateway-uptime:not([data-resources])');
+  await page.locator('[data-serving-lines]').getByText('Example <Mobile> · MCC 270 · MNC 01').waitFor();
+  await page.locator('[data-serving-lines]').getByText('Registered while roaming').waitFor();
   await uptimePanel.getByText(/1 physical line · RADMIN XML/).waitFor();
   await uptimePanel.getByText('Uptime decreased',{exact:true}).waitFor();
   await uptimePanel.getByText('02:01:50',{exact:true}).waitFor();
@@ -1955,7 +1962,7 @@ try {
   await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
   await uptimeRow.locator('button.name').click();
   await uptimePanel.getByText('Remote SIM reconnected',{exact:true}).waitFor();
-  const statusComparison=page.locator('.device-status');
+  const statusComparison=page.locator('.device-status').filter({hasText:'GSM XML vs SMS Server API'});
   await statusComparison.getByText('GSM XML vs SMS Server API',{exact:true}).waitFor();
   assert.equal(await statusComparison.getByText('Different',{exact:true}).count(),1);
   assert.equal(await statusComparison.getByRole('button').count(),0);

@@ -620,6 +620,24 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE gateway_sim_observations SET observed_at=clock_timestamp()-interval '61 seconds'")
             self.assertIsNone(admin.get(paths[4] + '/radio').json()['gateway_report'])
 
+    def test_numeric_login_has_the_same_name_and_code_without_modem_commands(self):
+        with self.client() as admin:
+            self.configure(admin, self.login(admin), 'sms', 'fixture-sms-key')
+            packet = b'req:71;id:fixture-line;pass:fixture-sms-key;gsm_status:LOGIN;signal:31;pro:250-01;'
+            self.assertTrue(gateway_listener.sms_registration(self.settings, bytes.fromhex('a1' * 32),
+                                                               packet, '127.0.0.1', 1234))
+            item = admin.get('/api/v1/lines').json()['items'][0]
+            self.assertEqual((item['serving_operator'], item['serving_plmn']), ('MTS', '25001'))
+            self.assertEqual(item['roaming_state'], 'unknown')
+            for endpoint in ('/network', '/radio'):
+                view = admin.get('/api/v1/lines/' + item['id'] + endpoint).json()
+                if endpoint == '/network':
+                    self.assertEqual(view['serving']['operator'], 'MTS')
+                    self.assertEqual(view['serving']['plmn'], '25001')
+                else:
+                    self.assertEqual(view['gateway_report']['operator_name'], 'MTS')
+                    self.assertEqual(view['gateway_report']['serving_plmn'], '25001')
+
     def test_line_status_uses_current_authenticated_gateway_report(self):
         with self.client() as admin:
             headers = self.login(admin)
@@ -746,6 +764,25 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(admin.get(url).json()['roaming_badge'], 'current')
             data = admin.get(url + '/radio').json()
             self.assertEqual(data['gateway_report']['serving_plmn'], '25002')
+            self.assertEqual(data['gateway_report']['operator_name'], 'MegaFon RUS')
+            for path in ('lines', 'sims', 'bindings', 'network/summary'):
+                item = admin.get('/api/v1/' + path).json()['items'][0]
+                self.assertEqual((item.get('serving_operator'), item.get('serving_plmn')), ('MegaFon RUS', '25002'), path)
+            overview = admin.get('/api/v1/sims/summary').json()['items'][0]['network']
+            self.assertEqual((overview['serving_operator'], overview['serving']), ('MegaFon RUS', '25002'))
+            self.assertEqual(overview['roaming_badge'], 'current')
+            from goipcontrol import gateway_sim, network_store, telegram_inventory
+            with Connection(self.settings) as db:
+                report = gateway_sim.binding_reports(db, [line])[line]
+                receipt = telegram_inventory.receipt(db, line, report['sim_id'], report, network_store.clock(db))
+                self.assertEqual(receipt['network'], '250/02 MegaFon RUS')
+                # A different numeric LOGIN conflicts with the fresh modem observation.
+                conflict = {**report, 'line_operator': '250/01'}
+                views = network_store.display_snapshots(db, [line], {line: conflict})
+                self.assertEqual(views[line]['serving']['basis'], 'conflict')
+                self.assertIsNone(views[line]['serving']['plmn'])
+                self.assertIsNone(views[line]['serving']['operator'])
+                self.assertEqual(telegram_inventory.serving(conflict, views[line]), '—')
             self.assertEqual({e['target'] for e in data['observed']}, {'operator', 'bcch'})
             path = f'lines/{line}/radio'
             write(path, {'target': 'pdp', 'action': 'read'}, expected=202)
