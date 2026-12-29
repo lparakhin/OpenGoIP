@@ -161,7 +161,7 @@ def notification(envelope,reply):
         code = envelope['data'].get('serving_plmn') or ''
         if re.fullmatch(r'[0-9]{5,6}', code):
             name = ' '.join((envelope['data'].get('serving_operator') or '').split())
-            lines.append(f'Serving network (MCC/MNC): {code[:3]}/{code[3:]} {name}'.rstrip())
+            lines.append(f'Serving PLMN · {code} {name}'.rstrip())
     state=envelope['data'].get('status') or envelope['data'].get('state')
     if state:
         lines.append('State: '+state.replace('_',' '))

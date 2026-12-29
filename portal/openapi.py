@@ -241,6 +241,7 @@ for actions, extra in [(['read', 'probe', 'recheck'], {}), (['select'], {'prompt
     schemas['ToolkitRequest']['oneOf'].append({**request(fields, fields), 'additionalProperties': False})
 operation('get', toolkit_path, 'Inspect the current physical SIM menu',
           description='HTTPS administrators only. Reads decoded card observations without contacting the modem. '
+                      'The listener checks STK status after registration on supported physical cards. '
                       'Only the administrator who opened the active session can see the one-use prompt.')
 operation('post', toolkit_path, 'Check STK support or use a SIM Toolkit menu', 'ToolkitRequest',
           description='HTTPS administrators only. Probe checks a G610 once per physical SIM session. '
@@ -267,6 +268,7 @@ paths[toolkit_path]['get']['responses']['200']['content']['application/json']['s
                                                    'Read only. It can refer to an earlier card.'},
     'menu': {'anyOf': [toolkit_menu, {'type': 'null'}]}, 'pending_type': {'type': ['integer', 'null']},
     'imsi': {'type': ['string', 'null']}, 'imsis': {'type': 'array', 'items': string()},
+    'checked_at': string('Time of the automatic modem status check.', format='date-time'),
     'status': string(), 'state': string(), 'enabled': {'type': ['boolean', 'null']},
     'prompt': string(), 'expires': string(format='date-time'),
 }, ('available',))
@@ -506,6 +508,9 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     }, ('registration', 'observed_at')), {'type': 'null'}]},
     'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
                           'even though the modem did not report its selection mode.'},
+    'bridge_phase': string('Current operation on the shared gateway AT channel.',
+                           enum=['idle', 'registration', 'activation', 'pdp', 'stk', 'fplmn',
+                                 'radio.control', 'toolkit.probe', 'toolkit.session']),
     'bridge_busy': {'type': 'boolean', 'description': 'An AT session holds the gateway lease.'},
     'bcch_supported': {'type': 'boolean', 'description': 'The current line profile permits BCCH commands.'},
     'bcch_manual_available': {'type': 'boolean', 'description': 'The line can scan or select BCCH channels.'},

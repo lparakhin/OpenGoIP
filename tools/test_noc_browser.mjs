@@ -609,7 +609,7 @@ try {
     await route.fulfill({response,json});
   });
   await page.goto(new URL('#lines',fixture.url).href);
-  await page.locator('#records-table').getByText('Fixture carrier · MCC 001 · MNC 010',{exact:true}).first().waitFor();
+  await page.locator('#records-table').getByText('Fixture carrier · 001010',{exact:true}).first().waitFor();
   const carrierRow=page.locator('#records-table').getByRole('row').filter({hasText:'Fixture carrier'});
   // Keep the same line when the simulated registration changes.
   const carrierLineId=await carrierRow.getByRole('button',{name:'Open',exact:true}).getAttribute('data-detail');
@@ -624,7 +624,7 @@ try {
   const operatorBadge=page.locator('#records-table .network-r[aria-label="Roaming"]');
   await operatorBadge.waitFor();
   assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').cellIndex),4);
-  assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').textContent),'MCC 001 · MNC 02 R');
+  assert.equal(await operatorBadge.evaluate(mark=>mark.closest('td').textContent),'00102 R');
   assert.equal(await liveLine.locator('.network-r').count(),0);
   await page.locator('#network-panel').getByText('Registered while roaming',{exact:true}).waitFor();
   await page.locator('#network-panel').getByText(/^Last observed roaming · /).waitFor();
@@ -818,7 +818,7 @@ try {
   await operatorRadio.getByText('Registering on network 00101…',{exact:true}).waitFor();
   finishRadio();
   await operatorRadio.getByText('Searching for a network',{exact:true}).waitFor();
-  await operatorRadio.getByText(/^Manual · MCC 001 · MNC 01/).waitFor();
+  await operatorRadio.getByText(/^Manual · 00101/).waitFor();
   assert.ok(await automaticBcch.isDisabled());
   radioState.bcch_manual_available=true;
   radioState.gateway_report={observed_at:'2026-01-17T10:00:05Z',registration:'registered',operator_name:'Fixture operator'};
@@ -939,6 +939,7 @@ try {
   await toolkit.getByText('Waiting for the modem.').waitFor();
   assert.equal(toolkitRequests.length,3);
   stk.probe.ready=true;
+  await toolkit.getByRole('button',{name:'Check again'}).click();
   const reported=toolkit.getByText('G610 · Menu commands reported');
   await reported.waitFor();
   await toolkit.getByText('Mode 1 · STK inactive').waitFor();
@@ -949,7 +950,7 @@ try {
   await toolkit.locator('summary').click();
   await toolkit.locator('summary').click();
   await reported.waitFor();
-  assert.deepEqual(toolkitRequests.slice(3),[{action:'probe',epoch:'g610'}]);
+  assert.deepEqual(toolkitRequests.slice(3),[{action:'recheck',epoch:'g610'}]);
   await toolkit.getByRole('button',{name:'Check again'}).click();
   await toolkit.getByRole('button',{name:'Check again'}).waitFor();
   await page.waitForFunction(()=>!document.querySelector('[data-stk="recheck"]').disabled);
@@ -966,7 +967,7 @@ try {
     {target:'bcch',source:'registration',observed_at:'2026-01-17T10:00:00Z',observation:{mode:'manual',value:115}},
   ];
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
-  await operatorRadio.getByText(/^Automatic · Visited · MCC 001 · MNC 010/).waitFor();
+  await operatorRadio.getByText(/^Automatic · Visited · 001010/).waitFor();
   await bcchRadio.getByText(/^Manual · 115/).waitFor();
   assert.equal(radioRequests.length,beforeReopen);
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
@@ -1149,13 +1150,13 @@ try {
   await operatorChoice.waitFor();
   await capture('m26-before-registration');
   page.once('dialog',async dialog=>{
-    assert.match(dialog.message(),/MCC 001 · MNC 02.*After confirmed registration.*only this network/);
+    assert.match(dialog.message(),/00102.*After confirmed registration.*only this network/);
     await dialog.accept();
   });
   await forbiddenChoice.click();
   await operatorRadio.getByText('Registering on network 00102…').waitFor();
   finishRadio();
-  await operatorRadio.getByText(/^Manual · MCC 001 · MNC 02/).waitFor();
+  await operatorRadio.getByText(/^Manual · 00102/).waitFor();
   await automaticOperator.click();
   await operatorRadio.getByText('Restoring Automatic…').waitFor();
   finishRadio();
@@ -1169,7 +1170,7 @@ try {
   const forbiddenFile=lineDetails.locator('[data-fplmn]');
   await forbiddenFile.locator('summary').click();
   await forbiddenFile.getByRole('button',{name:'Read FPLMN'}).click();
-  const singleNetwork=forbiddenFile.getByRole('button',{name:/MCC 001 · MNC 02/});
+  const singleNetwork=forbiddenFile.getByRole('button',{name:/00102/});
   await singleNetwork.waitFor();
   await forbiddenFile.scrollIntoViewIfNeeded();
   await capture('line-fplmn');
@@ -1200,7 +1201,7 @@ try {
   assert.ok(await readSettings.isEnabled());
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
-  await pdp.getByText('Refresh to read the current settings.').waitFor();
+  await pdp.getByText('Waiting for the automatic packet data check.').waitFor();
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
   claimOnRead=true;
   await pdp.locator('[data-pdp-refresh]').click();
@@ -1882,7 +1883,7 @@ try {
   await uptimeRow.getByText(/17:44:18/).waitFor();
   await uptimeRow.locator('button.name').click();
   const uptimePanel=page.locator('.gateway-uptime:not([data-resources])');
-  await page.locator('[data-serving-lines]').getByText('Example <Mobile> · MCC 270 · MNC 01').waitFor();
+  await page.locator('[data-serving-lines]').getByText('Example <Mobile> · 27001').waitFor();
   await page.locator('[data-serving-lines]').getByText('Registered while roaming').waitFor();
   await uptimePanel.getByText(/1 physical line · RADMIN XML/).waitFor();
   await uptimePanel.getByText('Uptime decreased',{exact:true}).waitFor();
@@ -2368,7 +2369,7 @@ try {
   await page.route(updatesPath, request=>request.fulfill({json:{session,items:[updatedLoci,updatedKc],access_sessions}}));
   await page.locator('#modal').getByRole('button',{name:'Refresh diagnostics'}).click();
   const loci=page.locator('#modal .ef-file-observation').filter({hasText:'EF.LOCI'});
-  await loci.getByText('MCC 262 · MNC 01',{exact:true}).waitFor();
+  await loci.getByText('26201',{exact:true}).waitFor();
   await loci.getByText('435 (0x01B3)',{exact:true}).waitFor();
   await loci.getByText('Byte 11 · Written',{exact:true}).waitFor();
   await loci.getByText('Updated',{exact:true}).waitFor();

@@ -164,7 +164,7 @@ Sign in as an administrator over HTTPS. The BCCH column below applies only to mo
 
 ### Radio settings after registration
 
-On GoIP-1, 4, 8, 16 and 32, **Radio selection** uses the [registration check](NETWORK_ROAMING_EN.md). A current result shows **Automatic** or **Manual**, the operator, MCC, MNC and the lock state. When you open a line, the portal shows the stored results. It sends no AT commands. If a setting is missing, select **Read radio settings** for a new check. The portal waits until the current AT session ends.
+On GoIP-1, 4, 8, 16 and 32, **Radio selection** uses the [registration check](NETWORK_ROAMING_EN.md). A current result shows **Automatic** or **Manual**, the operator, the serving PLMN and the lock state. When you open a line, the portal shows the stored results. It sends no AT commands. If a setting is missing, select **Read radio settings** for a new check. The portal waits until the current AT session ends.
 
 The worker sends `AT+CREG?`, the lock query when available and `AT+COPS?` in sequence. G610 uses `AT+GTBCCH?`. M25, M26 and M35 use `AT+QLOCKF?`. If the registered modem reports a name, `AT+COPS=3,2` sets the output format for a second `AT+COPS?`. The worker accepts a five- or six-digit code only for the same selection mode. It restores the previous long or short name format. These checks do not select a network, scan for cells or change the BCCH lock.
 
@@ -262,17 +262,40 @@ The SMS Server reads the packet status after registration even if automatic acti
 
 #### Background status checks
 
-The server waits for a current voice registration, a confirmed assignment and an idle AT interface.
-It checks packet data and EF_FPLMN in separate sessions. A full automatic IPv4 readback can supply
-the packet result. Otherwise the worker requests packet status without a change. It waits at least
-12 seconds from the start of the registration check for the additional reads. A physical bank card
-also needs a gateway report at least 30 seconds after registration or the latest card exchange.
-Queued work has priority. The worker waits for the current card path and a free SIM Toolkit session
-before it reads EF_FPLMN. Opening a section does not request another exchange.
+The native SMS Server checks each registered line even when nobody opens the portal.
+Migration 124 stores the current phase and check times in PostgreSQL. The
+[worker](../goipcontrol/registration_poll.py) selects the next step from those records.
+All ports on a gateway share one AT interface. The worker selects the line that has waited
+longest and releases the interface between steps. Different gateways can run in parallel.
+Queued jobs take priority. The radio API reports the current `bridge_phase`.
 
-The worker records each attempt before transmission. An expired SIM read requires a manual check.
-An automatic FPLMN result older than five minutes remains visible for the same session. Read the file
-again before you change the list. An automatic check never clears an entry.
+| Step | Evidence and limits |
+|---|---|
+| Registration | Read voice registration, the supported BCCH setting, selection mode and serving PLMN. If CREG fails, a later check can obtain PLMN first. Restore the original COPS display format. |
+| Automatic IPv4 | Check the assignment policy and the current voice and packet domains. Keep a saved opt-out. Require separate roaming permission. A listener restart alone gives no new permission to activate a context. |
+| Packet status | Use a complete activation readback or query packet registration, attachment, contexts and available addresses. Check for missing evidence again on a later heartbeat. |
+| SIM Toolkit | Check the current idle physical card and the [permitted status commands](PHYSICAL_SIM_TOOLKIT_EN.md). A passive profile keeps its observed card events. |
+| EF_FPLMN | Read the file on the same eligible SIM. Preserve leading zeros. A background check never clears an entry. |
+
+For packet and SIM reads the worker waits at least 12 seconds from the start of the
+registration check. A bank card also needs a gateway report at least 30 seconds after
+registration or the latest card exchange. A later authenticated LOGIN with the same
+confirmed assignment can permit these reads even if CREG has not established home or roaming.
+A fresh registration, card change or gateway session invalidates prior results. After a
+listener restart or detected reboot the worker waits for a new LOGIN before checking again.
+A current FPLMN result on the same SIM can be reused for five minutes. An older result
+remains visible during continuous registration. Read the file again before editing it.
+
+If the gateway misses ATSTART, the worker can open one replacement session for packet
+data or an automatic card read. It must first receive STOP confirmation. The replacement
+keeps the original deadline and uses a new identifier. An expired lease after transmission
+leaves the outcome unknown. The worker can observe current settings after another LOGIN.
+It never resends an operator selection or SIM write to establish its outcome.
+
+A modem can report GPRS attachment and reject `AT+CGACT` with CME error 100.
+The error does not identify a cause. Check the context and the provider's APN.
+An empty APN requests the network default. Use **Edit APN and PDP type** and **Save APN**
+only for the intended context. Check the address after activation.
 
 #### Automatic IPv4 activation
 

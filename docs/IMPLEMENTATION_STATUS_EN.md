@@ -1,5 +1,11 @@
 # Development stage status
 
+[Gateway radio checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks) now use
+one AT session per gateway and preserve separate registration, packet, toolkit and SIM
+file results per line. Schema 124 adds recovery after listener and device restarts.
+The [stage 15 report](stage_reports/15_RESULT_EN.md#gateway-radio-state-after-restart)
+covers the eight modem profiles on a simulated gateway. Physical acceptance remains open.
+
 [OGIP009](OGIP009_BENCH_EN.md) corrects the final line of the GST1610 monitoring command.
 The library accepts three pinned DSP variants and the portal warns about the earlier GST1610
 scripts. QEMU verifies the process exit and the counters on all eight selected laboratory images.

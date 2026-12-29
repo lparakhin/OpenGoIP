@@ -11,7 +11,8 @@ class Probe:
     checks: list = field(default_factory=list)
 
     def close(self, worker, db, run, outcome, reason):
-        db.execute("UPDATE line_toolkit_sessions SET state='closing' WHERE job_id=?", (run.job_id,))
+        if run.job_id:
+            db.execute("UPDATE line_toolkit_sessions SET state='closing' WHERE job_id=?", (run.job_id,))
         return worker.close(run, outcome, reason)
 
     def report(self):
@@ -28,6 +29,8 @@ class Probe:
                 continue
             if not line or not run.echo:
                 continue
+            if line.startswith('write:AT'):
+                return self.close(worker, db, run, 'unknown', 'A gateway command interrupted the SIM Toolkit check.')
             if line == 'OK':
                 status, value = g610_toolkit.decode(run.command, run.lines)
             elif line in ('ERROR', 'NO CARRIER') or line.startswith(('+CME ERROR:', '+CMS ERROR:', 'CME ERROR:')):

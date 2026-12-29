@@ -13965,7 +13965,7 @@
     "/api/v1/lines/{id}/toolkit": {
       "get": {
         "summary": "Inspect the current physical SIM menu",
-        "description": "HTTPS administrators only. Reads decoded card observations without contacting the modem. Only the administrator who opened the active session can see the one-use prompt.",
+        "description": "HTTPS administrators only. Reads decoded card observations without contacting the modem. The listener checks STK status after registration on supported physical cards. Only the administrator who opened the active session can see the one-use prompt.",
         "responses": {
           "200": {
             "description": "Success",
@@ -14193,6 +14193,12 @@
                         "maxLength": 256,
                         "description": ""
                       }
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "Time of the automatic modem status check.",
+                      "format": "date-time"
                     },
                     "status": {
                       "type": "string",
@@ -17313,6 +17319,22 @@
                     "operator_recovery": {
                       "type": "boolean",
                       "description": "Operator selection is available even though the modem did not report its selection mode."
+                    },
+                    "bridge_phase": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "Current operation on the shared gateway AT channel.",
+                      "enum": [
+                        "idle",
+                        "registration",
+                        "activation",
+                        "pdp",
+                        "stk",
+                        "fplmn",
+                        "radio.control",
+                        "toolkit.probe",
+                        "toolkit.session"
+                      ]
                     },
                     "bridge_busy": {
                       "type": "boolean",

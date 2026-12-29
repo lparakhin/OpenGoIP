@@ -19,6 +19,11 @@ class RegistrationTests(unittest.TestCase):
         self.assertIsNone(radio_wire.observe('AT+COPS?', ['+COPS: 1,2,00101', '+COPS: 1,2,00102']))
         self.assertIsNone(radio_wire.observe('AT+COPS?', ['+COPS: 1,1,00101']))
 
+    def test_operator_mode_without_a_network_does_not_invent_a_plmn(self):
+        for short, mode in (('0,0', 'auto'), ('1,2', 'manual'), ('0,2,""', 'auto')):
+            self.assertEqual(radio_wire.observe('AT+COPS?', ['+COPS: ' + short]),
+                             dict(mode=mode, value=None, operator_name=None))
+
     def test_denial_with_and_without_extended_cause(self):
         for line, expected in (
             ('+CREG: 2,3', {'registration': 3}),

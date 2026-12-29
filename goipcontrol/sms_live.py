@@ -21,7 +21,8 @@ from .sms_lab import Admission, SmsLedger, SMS_NATIVE, admitted_session, identit
 LOG = logging.getLogger(__name__)
 PROFILE = sms_profiles.DEFAULT_PROFILE
 ADMISSIONS = (
-    'SELECT c.*,l.id AS line_id,host(c.peer_ip) AS host,p.id AS profile_id FROM gateway_credentials c '
+    'SELECT c.*,l.id AS line_id,host(c.peer_ip) AS host,p.id AS profile_id,'
+    'p.capabilities AS profile_capabilities FROM gateway_credentials c '
     'JOIN devices d ON d.id=c.device_id JOIN lines l ON l.device_id=c.device_id AND l.ordinal=c.line '
     f'JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
     f"WHERE d.enabled=1 AND c.protocol='sms' AND {sms_profiles.LINE_ADMITTED} AND c.peer_port IS NOT NULL "
@@ -150,6 +151,7 @@ class NativeSms:
             ledger, key, peer = endpoint
             packet = self.radio.check_registration(db, ledger.admission, key, peer, entry['profile_id'], report,
                                                    automatic=automatic, roaming=entry['allow_roaming'],
+                                                   operator_first=entry.get('operator_first', False),
                                                    read_target=entry.get('read_target'), new_check=entry['creg_due'],
                                                    resume_attached=bool(entry['resume_attached'] and not entry['pdp_due']),
                                                    recovery_apn=None if entry['pdp_due'] else entry['recovery_apn'])
@@ -248,13 +250,21 @@ class NativeSms:
                         change_status(db, lease.job_id, 'queued', 'Waiting for a fresh SMS Server session')
         return outgoing
 
+    def start_listener(self):
+        with Connection(self.settings) as db, db.write_transaction():
+            registration_poll.request_refresh(db)
+
     async def run(self, send):
+        starting = True
         while True:
             try:
+                if starting:
+                    await asyncio.to_thread(self.start_listener)
+                    starting = False
                 for packet, peer in await asyncio.to_thread(self.poll):
                     send(packet, peer)
             except QueueError:
                 LOG.info('A native SMS or USSD job lost its session or lease')
-            except Exception:
-                LOG.error('The native SMS and USSD worker could not process its queue')
+            except Exception as exc:
+                LOG.error('The native SMS and USSD worker could not process its queue (%s)', type(exc).__name__)
             await asyncio.sleep(0.5)

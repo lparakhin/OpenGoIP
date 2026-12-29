@@ -100,7 +100,7 @@ class ForwardingTests(PostgresCase):
             for text in ('SMS Text', 'SMSC', 'Duration:', 'Hangup cause:', '+12025550102'):
                 self.assertNotIn(text, notification['text'])
         self.assertIn('West · Line 1', sent['-12345']['text'])
-        for text in ('250/02', 'Receive GoIP: West', 'GoIP Channel: line1', 'MSISDN: +12025550101',
+        for text in ('25002', 'Receive GoIP: West', 'GoIP Channel: line1', 'MSISDN: +12025550101',
                      'IMSI: 250010123456789', 'ICCID: 8912345678901234567'):
             self.assertIn(text, sent['456']['text'])
             self.assertNotIn(text, sent['-12345']['text'])
@@ -700,7 +700,7 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.worker.tick())
         text = json.loads(self.bot.call_args.args[2])['text']
         for field in ('MT SMS', 'GMT +00:00', 'SMSC Number: +12025550100', 'Source Number: 9333',
-                      '250/02', 'Receive GoIP: West', 'GoIP Channel: line1', 'MSISDN: +12025550101',
+                      '25002', 'Receive GoIP: West', 'GoIP Channel: line1', 'MSISDN: +12025550101',
                       'IMSI: 250010123456789', 'ICCID: 8912345678901234567', 'Plain <text> & details'):
             self.assertIn(field, text)
         self.assertFalse(self.worker.tick())
@@ -762,7 +762,7 @@ class ForwardingTests(PostgresCase):
         post = json.loads(self.bot.call_args.args[2])
         self.assertEqual(post['message_thread_id'], 13)
         for field in ('Line ID: line1', 'Gateway: ONLINE · Channel: ONLINE', 'GSM registration: REGISTERED',
-                      '250/02', '250/01', '490154203237518',
+                      '25002', '25001', '490154203237518',
                       '250010123456789', '8912345678901234567', 'Signal (CSQ): 17', '01B3'):
             self.assertIn(field, post['text'])
         self.poll_updates(*batch)
@@ -855,8 +855,8 @@ class ForwardingTests(PostgresCase):
             states = db.execute('SELECT states FROM telegram_monitors').fetchone()['states']
             state, = [v for k, v in states.items() if k.startswith('sim:')]
             self.assertEqual(state['state'], 'ONLINE')
-            self.assertEqual(state['network'], '250/02 MegaFon')
-            self.assertEqual(state['home'], '250/01 MTS')
+            self.assertEqual(state['network'], '25002 MegaFon')
+            self.assertEqual(state['home'], '25001 MTS')
             self.assertNotIn('roaming', state)
             self.assertNotIn('since', state)
             self.assertNotIn('incident', state)
@@ -874,7 +874,7 @@ class ForwardingTests(PostgresCase):
             state = db.execute('SELECT states FROM telegram_monitors').fetchone()['states'][key]
             self.assertEqual(state['state'], 'ONLINE')
             self.assertEqual(state['since'], now.timestamp())
-            self.assertEqual(state['network'], '250/02 MegaFon')
+            self.assertEqual(state['network'], '25002 MegaFon')
         self.assertFalse(self.worker.tick())
 
     def test_registration_between_checks_restarts_only_the_pending_gsm_timer(self):
@@ -894,7 +894,7 @@ class ForwardingTests(PostgresCase):
         self.assertFalse(self.worker.tick(now + timedelta(seconds=185)))
         sample(186)
         self.assertTrue(self.worker.tick(now + timedelta(seconds=186)))
-        self.assertIn('🌐 Last PLMN · 250/02 MegaFon', json.loads(self.bot.call_args.args[2])['text'])
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon', json.loads(self.bot.call_args.args[2])['text'])
         self.report_gsm(16, 'LOGOUT', operator='25099')
         for seconds in range(196, 406, 10):
             sample(seconds)
@@ -931,10 +931,10 @@ class ForwardingTests(PostgresCase):
         offline = json.loads(self.bot.call_args.args[2])['text']
         self.assertRegex(offline, r'^🚨 GSM REGISTRATION LOST · #[0-9a-f]{10}\n📡 GoIP ')
         self.assertIn('Channel line1 · SIM Bench · Gateway online', offline)
-        self.assertIn('🌐 Last PLMN · 250/02 MegaFon', offline)
-        self.assertNotIn('250/99', offline)
-        self.assertNotIn('Last PLMN · 250/01', offline)
-        self.assertIn('💳 SIM operator · 250/01 MTS', offline)
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon', offline)
+        self.assertNotIn('25099', offline)
+        self.assertNotIn('Last PLMN · 25001', offline)
+        self.assertIn('💳 SIM operator · 25001 MTS', offline)
         self.assertNotIn(' · R\n', offline)
         self.assertNotIn('250010123456789', offline)
         self.assertIn('⏱ Since first loss · 3m 00s', offline)
@@ -981,13 +981,13 @@ class ForwardingTests(PostgresCase):
         telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
         self.assertTrue(self.worker.tick())
         loss = json.loads(self.bot.call_args.args[2])['text']
-        self.assertIn('🌐 Last PLMN · 250/02 MegaFon · R\n💳 SIM operator · 250/01 MTS', loss)
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon · R\n💳 SIM operator · 25001 MTS', loss)
         self.report_gsm(14, 'LOGIN')
         self.receive(body='Welcome')
         self.assertTrue(self.next_poll())
         restored = json.loads(self.bot.call_args.args[2])['text']
-        self.assertIn('🌐 Last PLMN · 250/02 MegaFon · R\n🌐 Current PLMN · 250/02 MegaFon\n', restored)
-        self.assertEqual(restored.count('💳 SIM operator · 250/01 MTS'), 1)
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon · R\n🌐 Current PLMN · 25002 MegaFon\n', restored)
+        self.assertEqual(restored.count('💳 SIM operator · 25001 MTS'), 1)
 
     def test_sms_recovery_reads_new_creg_before_next_monitor_check(self):
         _, recovery = self.open_gsm_incident()
@@ -997,8 +997,8 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.next_poll())
         restored = json.loads(self.bot.call_args.args[2])['text']
         self.assertIn(recovery, restored)
-        self.assertIn('🌐 Last PLMN · 250/02 MegaFon\n🌐 Current PLMN · 250/02 MegaFon · R\n', restored)
-        self.assertIn('💳 SIM operator · 250/01 MTS', restored)
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon\n🌐 Current PLMN · 25002 MegaFon · R\n', restored)
+        self.assertIn('💳 SIM operator · 25001 MTS', restored)
 
     def test_confirmed_gsm_recovery_precedes_sms_and_invalidates_concurrent_sample(self):
         now, recovery = self.open_gsm_incident()
@@ -1022,7 +1022,7 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.next_poll())
         restored = json.loads(self.bot.call_args.args[2])['text']
         self.assertIn(recovery, restored)
-        self.assertIn('🌐 Last PLMN · 250/02 MegaFon\n🌐 Current PLMN · 250/01 MTS', restored)
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon\n🌐 Current PLMN · 25001 MTS', restored)
         self.assertTrue(self.next_poll())
         text = json.loads(self.bot.call_args.args[2])['text']
         self.assertTrue(text.startswith('MT SMS') and text.endswith('Welcome'))
@@ -1201,7 +1201,7 @@ class ForwardingTests(PostgresCase):
                            'from': {'id': 456, 'is_bot': False}})
         self.assertTrue(self.worker.tick())
         text = json.loads(self.bot.call_args.args[2])['text']
-        for field in ('Slot ID: 101', 'Line Status: ONLINE · SIM: ONLINE', '270/02 MTX Connect', '270020123456789'):
+        for field in ('Slot ID: 101', 'Line Status: ONLINE · SIM: ONLINE', '27002 MTX Connect', '270020123456789'):
             self.assertIn(field, text)
         telegram_monitor.check_availability(self.settings, now)
         with Connection(self.settings) as db:

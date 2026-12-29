@@ -27,7 +27,7 @@ def network(code, name=None):
         return field(name)
     names = reference()[1].get(code, set())
     label = name if name and name != code else single(names) or ''
-    return field(f'{code[:3]}/{code[3:]} {label}')
+    return field(f'{code} {label}')
 
 
 def home(imsi, width=None):
@@ -43,6 +43,17 @@ def serving(report, snapshot):
         return '—'
     source = network_store.serving_identity(snapshot['serving'], report['line_operator'])
     return network(source['plmn'], source['operator'])
+
+
+def current_roaming(snapshot, since):
+    voice = snapshot['domains']['CS']
+    if voice['freshness'] != 'fresh' or voice['roaming_badge'] != 'current' or not network_store.registered(voice):
+        return False
+    evidence = voice['report']
+    observed = datetime.fromisoformat(evidence['observed_at'] or evidence['received_at'])
+    if isinstance(since, str):
+        since = datetime.fromisoformat(since)
+    return since is None or observed >= since
 
 
 def registration_details(port, report, snapshot, *, imsi):
@@ -69,14 +80,8 @@ def registration_details(port, report, snapshot, *, imsi):
     else:
         port['home'] = home(imsi, port.get('mnc_length'))
 
-    port['roaming'] = False
-    if (port['confirmed'] and port['gsm'] == 'registered' and port['sim_id'] == snapshot['sim_id']
-            and voice['roaming_badge'] == 'current'):
-        # A previous CS report can still be within its TTL after a new LOGIN.
-        evidence = voice['report']
-        observed = datetime.fromisoformat(evidence['observed_at'] or evidence['received_at'])
-        since = port.get('registration_since')
-        port['roaming'] = since is None or observed >= since
+    port['roaming'] = bool(port['confirmed'] and port['gsm'] == 'registered' and port['sim_id'] == snapshot['sim_id']
+                           and current_roaming(snapshot, port.get('registration_since')))
 
 
 def receipt(db, line, sim, report, now):
@@ -109,6 +114,9 @@ def receipt(db, line, sim, report, now):
         snapshot = network_store.display_snapshots(db, [line], {line: report}, now).get(line)
         if snapshot and (not sim or snapshot['sim_id'] == sim):
             row['network'] = serving(report, snapshot)
+            if (report['line_gsm_state'] == 'registered' and (not sim or report['observed_state'] == 'bound')
+                    and current_roaming(snapshot, report['line_registration_since'])):
+                row['network'] += ' · R'
         row['phone'] = row['phone'] or report['gateway_msisdn']
         row['imsi'] = row['imsi'] or report['gateway_imsi']
         row['iccid'] = row['iccid'] or report['gateway_iccid']
@@ -119,7 +127,7 @@ def receipt_header(db, row, message, at, *, call=False):
     return [
         f'Receive Time: {stamp(db, at)}',
         *([] if call else [f"SMSC Number: {field(message['smsc'], 32)}"]),
-        f"Registered network (MCC/MNC): {field(row.get('network'))}",
+        f"Registered PLMN · {field(row.get('network'))}",
         f"Caller: {field(message['sender'], 128)}" if call else f"Source Number: {field(message['sender'], 64)}",
         *([f"VoWiFi line {message['vowifi_number']} · IMS" if call else 'Receive VoWiFi: IMS']
           if message.get('vowifi_id') else [
@@ -313,13 +321,13 @@ def port_details(device, port):
         header = [f"GoIP Channel · {field(device['name'])}", f"Line ID: {field(line['wire'])}",
                   f"Gateway: {device['state']} · Channel: {line['login']}",
                   f"GSM registration: {gsm(line)}",
-                  f"Operator: {line['network']}", f"Cell & LAC: {field(line['cell'])}",
+                  f"Operator: {line['network']}{' · R' if line.get('roaming') else ''}", f"Cell & LAC: {field(line['cell'])}",
                   f"Signal (CSQ): {field(line['signal'])}", f"SIM Bind: {field(line['slot'])}",
                   f"Card confirmed: {'Yes' if line['confirmed'] else 'No'}"]
         operator = line['home'] if line['imsi'] else '—'
     imei = line['imei'] if line and (line['confirmed'] or device['kind'] == 'gateway') else None
     header.extend([f"IMSI: {field(card.get('imsi'))} · ICCID: {field(card.get('iccid'))}",
-                   f"IMEI (last reported): {field(imei)}", f"SIM Operator (MCC/MNC): {operator}"])
+                   f"IMEI (last reported): {field(imei)}", f"SIM operator · {operator}"])
     if card.get('phone'):
         header.append(f"MSISDN: {field(card['phone'], 24)}")
     if read_at := card.get('usim_read_at'):

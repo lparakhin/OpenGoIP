@@ -774,7 +774,7 @@ class GatewayRegistrationTests(PostgresCase):
             with Connection(self.settings) as db:
                 report = gateway_sim.binding_reports(db, [line])[line]
                 receipt = telegram_inventory.receipt(db, line, report['sim_id'], report, network_store.clock(db))
-                self.assertEqual(receipt['network'], '250/02 MegaFon RUS')
+                self.assertEqual(receipt['network'], '25002 MegaFon RUS · R')
                 # A different numeric LOGIN conflicts with the fresh modem observation.
                 conflict = {**report, 'line_operator': '250/01'}
                 views = network_store.display_snapshots(db, [line], {line: conflict})
@@ -1558,6 +1558,7 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertFalse(data['pdp_defaults']['enabled'])
             self.assert_system_writes(line)
 
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
     def test_detected_goip_home_activates_without_portal(self):
         with self.client() as admin:
             line, peer, worker, _ = self.detected_line(admin, 'G610')
@@ -1574,6 +1575,48 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertTrue(admin.get('/api/v1/lines/' + line).json()['pdp_active'])
             view = admin.get(f'/api/v1/lines/{line}/radio').json()
             self.assertEqual(view['operations'][0]['observation']['contexts'][0]['addresses'], ['10.1.2.3'])
+
+            worker.start_listener()
+            self.radio_login(worker, peer, 73)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,1\r\nOK'), (b'AT+GTBCCH?', b'+GTBCCH: UNLOCKED\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"25002"\r\nOK')])
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGREG?', b'+CGREG: 0,1\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK'), definition,
+                (b'AT+CGACT?', b'+CGACT: 1,1\r\nOK'), (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.1.2.4\r\nOK')])
+            self.assertEqual(admin.get('/api/v1/lines/' + line).json()['pdp_addresses'], ['10.1.2.4'])
+            self.assert_system_writes(line, 'pdp.auto_activate')
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_g610_only_probes_capabilities_for_idle_matching_card(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'G610')
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+GTBCCH?', b'+GTBCCH: UNLOCKED\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 1,2,"27002"\r\nOK')])
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGREG?', b'+CGREG: 0,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK'),
+                (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')])
+            card = dict(epoch='a' * 64, matches=True, toolkit={}, slot_imsi='250010123456789',
+                        sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'])
+            checks = [
+                (b'AT+CGMR', b'+CGMR: "G610_V0C.58.0D_T1B"'),
+                (b'AT+CFUN?', b'+CFUN: 1,0'),
+                (b'AT+CFUN=?', b'+CFUN: (0,1,4,6,7,8,15)'),
+                (b'AT+STKPRO=?', b'+STKPRO=01,05,33,36,37,40'),
+                (b'AT+STKTR=?', b'+STKTR: 01,05,36,37,38'),
+                (b'AT+STKENV=?', b''),
+                (b'AT+STKPROF?', b'+STKPROF=2,"1F7F"'),
+            ]
+            with patch('goipcontrol.toolkit_store.current', return_value=card):
+                self.automatic_exchange(worker, peer, [(at, data + b'\r\nOK') for at, data in checks])
+                result = admin.get(f'/api/v1/lines/{line}/toolkit').json()
+                self.assertEqual(result['probe']['verdict'], 'advertised')
+                self.assertFalse(result['available'])
+                self.assert_system_writes(line)
 
     def test_pdp_g610_cme_148_and_packet_loss_before_manual_activation(self):
         contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
@@ -2337,6 +2380,381 @@ class GatewayRegistrationTests(PostgresCase):
                     b';password:fixture-sms-key;receive:write:' + at + b'\r\n' + result + b'\r\nOK', peer)
         self.assertEqual(response, (b'ATSTOP ' + session + b' fixture-sms-key',))
         self.assertEqual(worker.receive(b'STOP ' + session + b' OK', peer), ())
+
+    def radio_login(self, worker, peer, seq, *, attached='1'):
+        packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                  f'gsm_status:LOGIN;pro:MegaFon RUS;CGATT:{attached};signal:23;').encode()
+        self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+        worker.receive(packet, peer)
+        worker.check_at = 0
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_restart_uses_new_login_and_refreshes_stk_pdp_without_writes(self):
+        radio = [(b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK'),
+                 (b'AT+COPS?', b'+COPS: 0,2,"001010"\r\nOK')]
+        packet = [(b'AT+CGREG?', b'+CGREG: 0,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                  (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","example.net"\r\nOK'),
+                  (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK'), (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'M26')
+            url = f'/api/v1/lines/{line}'
+            card = dict(epoch='a' * 64, matches=True, toolkit={}, slot_imsi='250010123456789',
+                        sim_id=admin.get('/api/v1/sims').json()['items'][0]['id'])
+            with patch('goipcontrol.toolkit_store.current', return_value=card):
+                self.automatic_exchange(worker, peer, radio)
+                self.automatic_exchange(worker, peer, packet)
+                self.automatic_exchange(worker, peer, [(b'AT+QSTK?', b'+QSTK: 1\r\nOK')])
+                self.automatic_exchange(worker, peer, [
+                    (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK'),
+                    (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')])
+                before = admin.get(url + '/toolkit').json()
+                self.assertTrue(before['enabled'])
+                self.assertFalse(admin.get(url).json()['pdp_active'])
+                first = admin.get(url + '/radio').json()
+                old_file = next(x['id'] for x in first['operations'] if x['request']['target'] == 'fplmn')
+                worker = NativeSms(self.settings, worker.key)
+                worker.start_listener()
+                worker.check_at = 0
+                self.assertEqual(worker.poll(), [])
+                self.radio_login(worker, peer, 73)
+                self.automatic_exchange(worker, peer, radio[:2] + [(b'AT+COPS?', b'+COPS: 1,2,"001010"\r\nOK')])
+                self.automatic_exchange(worker, peer, packet[:3] + [(b'AT+CGACT?', b'+CGACT: 1,1\r\nOK'),
+                    (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.1.1.4\r\nOK'), packet[-1]])
+                self.automatic_exchange(worker, peer, [(b'AT+QSTK?', b'+QSTK: 0\r\nOK')])
+                worker.check_at = 0
+                self.assertEqual(worker.poll(), [])
+                row = admin.get(url).json()
+                self.assertEqual((row['serving_plmn'], row['roaming_badge'], row['pdp_addresses']),
+                                 ('001010', 'current', ['10.1.1.4']))
+                view = admin.get(url + '/radio').json()
+                self.assertEqual({x['target']: x['observation']['mode'] for x in view['observed']},
+                                 {'operator': 'manual', 'bcch': 'auto'})
+                self.assertEqual(next(x['id'] for x in view['operations'] if x['request']['target']=='fplmn'), old_file)
+                latest = admin.get(url + '/toolkit').json()
+                self.assertFalse(latest['enabled'])
+                self.assertGreater(latest['checked_at'], before['checked_at'])
+                card['epoch'] = 'b' * 64
+                self.assertNotIn('enabled', admin.get(url + '/toolkit').json())
+                self.assert_system_writes(line)
+
+    def test_gateway_cycle_recovers_expired_selection_with_observation_only(self):
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'M26')
+            url = f'/api/v1/lines/{line}'
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"27001"\r\nOK')])
+            submitted = write(f'lines/{line}/radio', dict(target='operator', action='apply', mode='manual',
+                              value='27002'), expected=202)
+            [(begin, _)] = worker.poll()
+            [command] = worker.receive(b'ATSTART ' + begin.split()[1] + b' OK', peer)
+            self.assertEqual(command.split()[2], b'AT+COPS=1,2,"27002"')
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute('SELECT phase FROM gateway_radio_owners').fetchone()['phase'], 'radio.control')
+                db.execute("UPDATE job_attempts SET lease_until=now()-interval '1 second' WHERE job_id=?",
+                           (submitted['job_id'],))
+            other = NativeSms(self.settings, worker.key)
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+            self.radio_login(other, peer, 73)
+            self.automatic_exchange(other, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 1,2,"27002"\r\nOK'), (b'AT+COPS=3,0', b'OK')])
+            self.assertEqual(admin.get('/api/v1/jobs/' + submitted['job_id']).json()['status'], 'unknown')
+            after = admin.get(url + '/radio').json()
+            self.assertEqual(after['gateway_report']['serving_plmn'], '27002')
+            self.assertEqual(after['observed'][0]['observation']['mode'], 'manual')
+            self.assertEqual(admin.get(url).json()['roaming_badge'], 'current')
+            self.assertFalse(after['bridge_busy'])
+
+    def test_gateway_cycle_rechecks_missing_evidence_only_after_fresh_heartbeat(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'G610')
+            worker.check_at = 0
+            [(first, _)] = worker.poll()
+            self.finish_check(worker, peer, first, b'ERROR')
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_registration_checks SET last_turn_at=now()-interval '61 seconds'")
+            self.radio_login(worker, peer, 73)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+COPS?', b'+COPS: 0,2,"27002"\r\nOK'), (b'AT+CREG?', b'+CREG: 0,5\r\nOK'),
+                (b'AT+GTBCCH?', b'+GTBCCH: UNLOCKED\r\nOK')])
+            item = admin.get('/api/v1/lines/' + line).json()
+            self.assertEqual((item['serving_plmn'], item['roaming_badge']), ('27002', 'current'))
+            self.assert_system_writes(line)
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_without_creg_keeps_plmn_and_reads_pdp_and_fplmn(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'M26')
+            self.automatic_exchange(worker, peer, [(b'AT+CREG?', b'ERROR')])
+            self.radio_login(worker, peer, 73)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGREG?', b'+CGREG: 0,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","internet"\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')])
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK'),
+                (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')])
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_registration_checks SET last_turn_at=now()-interval '61 seconds'")
+            self.radio_login(worker, peer, 74)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+COPS?', b'+COPS: 0,0,"MegaFon RUS"\r\nOK'), (b'AT+COPS=3,2', b'OK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"25002"\r\nOK'), (b'AT+COPS=3,0', b'OK'),
+                (b'AT+CREG?', b'ERROR')])
+            url = '/api/v1/lines/' + line
+            row = admin.get(url).json()
+            self.assertEqual((row['serving_plmn'], row['roaming_badge'], row['pdp_active']), ('25002', None, False))
+            view = admin.get(url + '/radio').json()
+            self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
+            self.assertEqual({x['request']['target'] for x in view['operations']}, {'pdp', 'fplmn'})
+            self.assert_system_writes(line)
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_roaming_m26_rejection_then_explicit_apn(self):
+        service = [(b'AT+CGATT?', b'+CGATT: 1\r\nOK'), (b'AT+CGREG?', b'+CGREG: 0,5\r\nOK')]
+        caps = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
+
+        def settings(apn, active):
+            return [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","' + apn + b'"\r\nOK'),
+                    (b'AT+CGACT?', b'+CGACT: 1,' + active + b'\r\nOK')]
+
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'M26')
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            view = admin.get(url).json()
+            write(path, dict(target='pdp', action='defaults', enabled=True, roaming=True,
+                             binding_id=view['binding_id'], binding_generation=view['binding_generation']), expected=200)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"27001"\r\nOK')])
+            original = settings(b'', b'0')
+            self.automatic_exchange(worker, peer, service + original + service +
+                                    [(b'AT+CGACT=1,1', b'+CME ERROR: 100')] + service[::-1] + original)
+            self.automatic_exchange(worker, peer, service[::-1] + original + caps)
+            view = admin.get(url).json()
+            self.assertIn('CME ERROR 100', view['pdp_defaults']['reason'])
+            read = view['operations'][0]
+            self.assertEqual(read['status'], 'succeeded')
+            self.assertFalse(read['observation']['contexts'][0]['active'])
+            off, on = settings(b'internet', b'0'), settings(b'internet', b'1')
+            write(path, dict(target='pdp', action='apply', cid=1, snapshot=read['id'],
+                             mode='configure', pdp_type='IP', apn='internet'), expected=202)
+            self.automatic_exchange(worker, peer, caps + original + [(b'AT+CGDCONT=1,"IP","internet"', b'OK')]
+                                    + service[::-1] + off)
+            changed = admin.get(url).json()['operations'][0]
+            write(path, dict(target='pdp', action='apply', cid=1, snapshot=changed['id'], mode='activate'), expected=202)
+            self.automatic_exchange(worker, peer, off + service + [(b'AT+CGACT=1,1', b'OK')] + service[::-1] + on
+                                    + [(b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.1"\r\nOK')] + caps)
+            self.assertEqual(admin.get('/api/v1/lines/' + line).json()['pdp_addresses'], ['10.0.0.1'])
+            self.assert_system_writes(line, 'pdp.auto_activate')
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_fplmn_no_start_reopens_only_after_stop(self):
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'M26')
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'ERROR'),
+                (b'AT+COPS?', b'+COPS: 0,0\r\nOK'), (b'AT+COPS=3,2', b'OK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"27001"\r\nOK'), (b'AT+COPS=3,0', b'OK')])
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CGREG?', b'+CGREG: 0,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK'),
+                (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')])
+            worker.check_at = 0
+            [(packet, _)] = worker.poll()
+            old = packet.split()[1]
+            run = worker.radio.runs[int(old)]
+            self.assertEqual(run.read_target, 'fplmn')
+            run.deadline = 0
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + old + b' fixture-sms-key', peer)])
+            self.assertEqual(worker.receive(b'ATSTART ' + old + b' OK', peer), ())
+            [start] = worker.receive(b'STOP ' + old + b' OK', peer)
+            session = start.split()[1]
+            self.assertNotEqual(session, old)
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for n, (at, data) in enumerate([
+                    (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"'),
+                    (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"')], 1):
+                self.assertEqual(command.split()[2], at)
+                [command] = worker.receive(b'AT:' + session + b';count:' + str(n).encode() +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + at + b'\r\n' + data + b'\r\nOK', peer)
+            self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            view = admin.get(f'/api/v1/lines/{line}/radio').json()
+            self.assertEqual(view['gateway_report']['serving_plmn'], '27001')
+            reads = {x['request']['target']: x for x in view['operations']}
+            self.assertEqual(reads['fplmn']['observation']['fplmn'][:2], ['27077', '310260'])
+            self.assert_system_writes(line)
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_manual_same_operator_without_logout_refreshes_sim(self):
+        radio = [(b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK')]
+        manual = (b'AT+COPS?', b'+COPS: 1,2,"27001"\r\nOK')
+        packet = [(b'AT+CGREG?', b'+CGREG: 0,5\r\nOK'), (b'AT+CGATT?', b'+CGATT: 1\r\nOK'),
+                  (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK'),
+                  (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')]
+        file = [(b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK'),
+                (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')]
+        with self.client() as admin:
+            line, peer, worker, write = self.detected_line(admin, 'M26')
+            self.automatic_exchange(worker, peer, radio + [(b'AT+COPS?', b'+COPS: 0,2,"27001"\r\nOK')])
+            self.automatic_exchange(worker, peer, packet)
+            self.automatic_exchange(worker, peer, file)
+            path = f'lines/{line}/radio'
+            url = '/api/v1/' + path
+            before = {item['id'] for item in admin.get(url).json()['operations']}
+            write(path, dict(target='operator', action='apply', mode='manual', value='27001'), expected=202)
+            self.automatic_exchange(worker, peer, [(b'AT+COPS=1,2,"27001"', b'OK'), manual,
+                                    (b'AT+COPS=3,0', b'OK'), radio[0]])
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            # The initial module report has already accepted sequence 72.
+            # A retransmission must not release the worker before a fresh LOGIN.
+            self.radio_login(worker, peer, 72)
+            self.assertEqual(worker.poll(), [])
+            self.radio_login(worker, peer, 73)
+            self.automatic_exchange(worker, peer, radio + [manual])
+            self.automatic_exchange(worker, peer, packet)
+            self.automatic_exchange(worker, peer, file)
+            after = admin.get(url).json()
+            self.assertEqual(after['observed'][0]['observation']['mode'], 'manual')
+            reads = {x['request']['target']: x['id'] for x in after['operations'] if x.get('source') == 'registration'}
+            self.assertEqual(set(reads), {'pdp', 'fplmn'})
+            self.assertTrue(before.isdisjoint(reads.values()))
+            self.assert_system_writes(line)
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_eight_ports_no_card_open(self):
+        from datetime import UTC, datetime
+        from goipcontrol import gateway_uptime, gst_modems
+        from goipcore import modems
+
+        models = ('M26', 'G610', 'M25', 'M35', 'H330', 'H330S', 'EC20', 'EC25')
+        self.assertEqual(set(models), set(modems.DIALECTS))
+        worker = NativeSms(self.settings, bytes.fromhex('a1' * 32))
+        firmware = 'GST1610-1.01-70-19-OGIP007'
+        with self.client() as admin:
+            headers = self.login(admin)
+
+            def post(path, body, expected=200):
+                result = admin.post('/api/v1/' + path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
+                self.assertEqual(result.status_code, expected, result.text)
+                return result.json()
+
+            device = post('devices', dict(name='Mixed', kind='gateway', capacity=8, firmware=firmware))['id']
+            setup = f'devices/{device}/registration'
+            post(setup, dict(protocol='radmin', line=0, wire_id='MIXED', secret='fixture-radmin'))
+            post(setup, dict(protocol='sms', base_id='MIXED', lines=list(range(1, 9)), secret='fixture-sms-key'))
+            with Connection(self.settings) as db, db.write_transaction():
+                device_identity.save(db, device, datetime.now(UTC), dict(
+                    serial='MIXED', firmware=firmware, reported_capacity=8, capacity_source='xml'))
+                generation = db.execute(
+                    "UPDATE gateway_credentials SET radmin_connection_id='fixture' "
+                    "WHERE device_id=? AND protocol='radmin' RETURNING generation", (device,),
+                ).fetchone()['generation']
+                db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result,"
+                           "observed_at,boot_at,uptime_seconds) VALUES(?,?,?,now(),'ok',now(),"
+                           "now()-interval '5 minutes',300)", (generation, bytes(12), b'fixture'))
+                lines = [r['id'] for r in db.execute('SELECT id FROM lines WHERE device_id=? ORDER BY ordinal', (device,))]
+            check = gateway_uptime.claim(self.settings, (device, generation))
+            xml = ''.join(f'<l{n}_gsm_module>{m}</l{n}_gsm_module>' for n, m in enumerate(models, 1))
+            result = gst_modems.measurement(check, 200, f'<status>{xml}</status>'.encode())
+            gateway_uptime.finish(self.settings, check, *result)
+            for n, line in enumerate(lines, 1):
+                imsi = f'25001012345678{n}'
+                sim = post('sims', dict(label=f'Mixed {n}', imsi=imsi))['id']
+                post('bindings', dict(line_id=line, sim_id=sim), 202)
+                login = (f'req:71;id:MIXED0{n};pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;CGATT:1;'
+                         'pro:Visited;').encode()
+                peer = ('127.0.0.1', 17000 + n)
+                self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
+                worker.receive(login, peer)
+
+            for phase in ('registration', 'pdp', 'fplmn'):
+                served = set()
+                for _ in models:
+                    worker.check_at = 0
+                    [(start, peer)] = worker.poll()
+                    n = peer[1] - 17000
+                    self.assertNotIn(n, served)
+                    served.add(n)
+                    model = models[n - 1]
+                    session = start.split()[1]
+                    run = worker.radio.runs[int(session)]
+                    self.assertEqual(run.admission.line_id, lines[n - 1])
+                    self.assertEqual(run.read_target or 'registration', phase)
+                    steps = []
+                    if phase == 'registration':
+                        steps.append(('AT+CREG?', '+CREG: 0,5'))
+                        if model == 'G610':
+                            steps.append(('AT+GTBCCH?', '+GTBCCH: UNLOCKED'))
+                        elif model in ('M25', 'M26', 'M35'):
+                            steps.append(('AT+QLOCKF?', '+QLOCKF: 0'))
+                        steps.extend([('AT+COPS?', f'+COPS: {n%2},0,"Visited"'), ('AT+COPS=3,2', ''),
+                                      ('AT+COPS?', f'+COPS: {n%2},2,"2700{n}"'), ('AT+COPS=3,0', '')])
+                    elif phase == 'pdp':
+                        domain = 'CEREG' if model in ('EC20', 'EC25') else 'CGREG'
+                        caps = ('AT+CGDCONT=?', '+CGDCONT: (1-3),"IP"')
+                        steps.extend([(f'AT+{domain}?', f'+{domain}: 0,5'), ('AT+CGATT?', '+CGATT: 1'),
+                                      ('AT+CGDCONT?', '+CGDCONT: 1,"IP",""'), ('AT+CGACT?', '+CGACT: 1,1'),
+                                      ('AT+CGPADDR=1', f'+CGPADDR: 1,10.1.1.{n}')])
+                        steps.insert(len(steps) if model == 'M26' else 2, caps)
+                    else:
+                        steps.extend([('AT+CRSM=192,28539', '+CRSM: 144,0,"0000000C6F7B040000000000020000"'),
+                                      ('AT+CRSM=176,28539,0,0,12', '+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"')])
+                    [packet] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                    for seq, (at, response) in enumerate(steps, 1):
+                        self.assertEqual(packet.split()[2], at.encode(), (model, phase, seq))
+                        [packet] = worker.receive(b'AT:' + session +
+                            f';count:{seq};id:MIXED0{n};password:fixture-sms-key;receive:write:{at}\r\n{response}\r\nOK'.encode(), peer)
+                    self.assertEqual(packet.split()[0], b'ATSTOP')
+                    worker.receive(b'STOP ' + session + b' OK', peer)
+                self.assertEqual(served, set(range(1, 9)))
+
+            summary = {item['id']: item for item in admin.get('/api/v1/lines').json()['items']}
+            for n, line in enumerate(lines, 1):
+                row = summary[line]
+                self.assertEqual((row['serving_plmn'], row['roaming_badge'], row['pdp_addresses']),
+                                 (f'2700{n}', 'current', [f'10.1.1.{n}']))
+                data = admin.get(f'/api/v1/lines/{line}/radio').json()
+                self.assertEqual(data['modem'], models[n - 1])
+                self.assertEqual(data['observed'][0]['observation']['mode'], 'manual' if n % 2 else 'auto')
+                results = {r['request']['target']: r for r in data['operations']}
+                self.assertEqual(results['fplmn']['observation']['fplmn'][:2], ['27077', '310260'])
+            self.assert_system_writes(lines[0])
+
+    def test_gateway_cycle_pdp_missing_start_waits_for_stop_and_discards_late_ack(self):
+        with self.client() as admin:
+            line, peer, worker, write, _ = self.m26_radio(admin, 'pdp')
+            path = f'lines/{line}/radio'
+            write(path, {'target': 'pdp', 'action': 'read'}, expected=202)
+            [(packet, _)] = worker.poll()
+            old = packet.split()[1]
+            worker.radio.runs[int(old)].deadline = 0
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + old + b' fixture-sms-key', peer)])
+            self.assertEqual(worker.receive(b'ATSTART ' + old + b' OK', peer), ())
+            [start] = worker.receive(b'STOP ' + old + b' OK', peer)
+            session = start.split()[1]
+            self.assertNotEqual(session, old)
+            self.assertEqual(worker.receive(b'ATSTART ' + old + b' OK', peer), ())
+            [command] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            for n, (at, result) in enumerate([
+                    (b'AT+CGREG?', b'+CGREG: 0,5'), (b'AT+CGATT?', b'+CGATT: 1'),
+                    (b'AT+CGDCONT?', b'+CGDCONT: 1,"IP","internet"'), (b'AT+CGACT?', b'+CGACT: 1,1'),
+                    (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.11.0.12'),
+                    (b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"')], 1):
+                self.assertEqual(command.split()[2], at)
+                [command] = worker.receive(b'AT:' + session + b';count:' + str(n).encode() +
+                    b';id:fixture-line;password:fixture-sms-key;receive:write:' + at + b'\r\n' + result + b'\r\nOK', peer)
+            self.assertEqual(command, b'ATSTOP ' + session + b' fixture-sms-key')
+            worker.receive(b'STOP ' + session + b' OK', peer)
+            self.assertEqual(admin.get('/api/v1/lines/' + line).json()['pdp_addresses'], ['10.11.0.12'])
+            self.assert_system_writes(line)
 
     def test_one_check_per_registration_survives_worker_restart_and_new_heartbeat(self):
         with self.client() as admin:
@@ -4026,6 +4444,20 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_upgrade_123_keeps_read_markers_and_active_lease(self):
+        migrate(self.settings, target=123)
+        actor = self.seed_user()
+        with Connection(self.settings) as db:
+            dispatch(db, {'id': actor, 'role': 'admin', 'username': 'admin'}, 'POST', '/api/v1/devices',
+                     {'name': 'Legacy gateway', 'kind': 'gateway', 'capacity': 1}, idem='pre-upgrade')
+            db.execute("INSERT INTO line_registration_checks(line_id,epoch,profile_id,session_id,lease_until,reads) "
+                       "SELECT id,1,'profile',2,now()+interval '60 seconds',jsonb_build_object('fplmn','done') FROM lines")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT r.reads,o.phase FROM line_registration_checks r '
+                                        'JOIN gateway_radio_owners o USING(line_id)').fetchone(),
+                             dict(reads={'fplmn': 'done'}, phase='registration'))
+
     def test_upgrade_122_keeps_operator_and_starts_without_file_or_pdp_reads(self):
         migrate(self.settings, target=122)
         actor = self.seed_user()

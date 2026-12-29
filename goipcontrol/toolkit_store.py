@@ -41,3 +41,24 @@ def verified(card, menu, revision):
     if menu['type'] == 0x25:
         return not state.get('pending') and menu == state.get('menu')
     return menu['type'] == 0x24 and menu == state.get('pending')
+
+
+def registration_status(db, line_id, epoch, profile):
+    """Read only the current physical card, gateway registration and modem session."""
+    row = db.execute(
+        'SELECT r.toolkit_status AS reading FROM line_registration_checks r '
+        "JOIN bindings b ON b.id=r.binding_id AND b.generation=r.binding_generation AND b.desired_state='bound' "
+        'AND b.line_id=r.line_id JOIN gateway_sim_observations g ON g.line_id=r.line_id '
+        'JOIN sms_lab_sessions s ON s.line_id=r.line_id AND s.epoch=r.epoch AND s.retired_at IS NULL '
+        'JOIN lines l ON l.id=r.line_id LEFT JOIN remote_sim_credentials m ON m.device_id=l.device_id '
+        "AND m.ordinal=l.ordinal AND m.role=2 WHERE r.line_id=? AND r.toolkit_status->>'epoch'=? AND r.profile_id=? "
+        "AND g.registration='registered' AND g.observed_at>clock_timestamp()-interval '60 seconds' "
+        "AND s.network_valid_until>clock_timestamp() AND r.started_at>=g.registration_since "
+        "AND (m.module_logout_at IS NULL OR r.started_at>m.module_logout_at) "
+        "AND r.toolkit_status->>'checked_at' IS NOT NULL AND NOT EXISTS ("
+        'SELECT 1 FROM line_toolkit_sessions t JOIN jobs j ON j.id=t.job_id '
+        "WHERE t.line_id=r.line_id AND t.epoch=? AND j.created_at::timestamptz>="
+        "(r.toolkit_status->>'started_at')::timestamptz)",
+        (line_id, epoch, profile, epoch),
+    ).fetchone()
+    return row and row['reading']

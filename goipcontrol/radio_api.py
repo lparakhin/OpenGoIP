@@ -174,7 +174,8 @@ def read(db, settings, user, line_id):
         history = [item for item in history if item['request']['target'] != target]
         history.append(result)
     info['fplmn_supported'] = sms_profiles.radio_profile_issue(profile_id, 'fplmn') is None
-    info['bridge_busy'] = registration_poll.bridge_busy(db, line_id)
+    info['bridge_phase'] = registration_poll.bridge_phase(db, line_id)
+    info['bridge_busy'] = info['bridge_phase'] != 'idle'
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
             'pdp_defaults': pdp_defaults.settings(db, line_id, report,

@@ -86,6 +86,16 @@ def read(db, settings, actor, line_id):
                     and session['status'] == 'dispatching' and session['prompt']
                     and toolkit_store.verified(card, session['menu'], session['revision'])):
                 result.update(prompt=session['prompt'], expires=session['until_at'].isoformat())
+    if not issue and not result.get('state'):
+        reading = toolkit_store.registration_status(db, line_id, card['epoch'], profile)
+        if reading:
+            result.update(checked_at=reading['checked_at'], status=reading['status'], reason=None)
+            if 'probe' in result:
+                result['probe'] = dict(reading['result'].get('probe', {}), ready=True, checked_at=reading['checked_at'])
+            else:
+                result['enabled'] = reading['result'].get('enabled')
+                if result['enabled'] is None:
+                    result['reason'] = 'The modem did not confirm its SIM Toolkit status.'
     return result
 
 

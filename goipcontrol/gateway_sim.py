@@ -290,6 +290,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
             creg = {'stat': stat, 'observed_at': report['creg_at'], 'epoch': report['radio_epoch'],
                     'profile': report['profile_id'], 'fresh': report['network_fresh'],
                     'valid_until': report['registration_valid_until'],
+                    'selection_mode': report['radio_result'].get('mode'),
                     'operator_name': report['radio_result'].get('operator_name'),
                     'operator_plmn': report['radio_result'].get('value')}
         operator = report['serving_operator']
@@ -349,6 +350,14 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
             'dial_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['dial_admitted'],
             'dial_admitted': report['dial_admitted'],
         }
+        # A confirmed numeric COPS reply is useful even if the modem never
+        # answered CREG. It cannot authorize packet activation or indicate roaming.
+        radio = report['radio_result'] or {}
+        if (stat is None and radio.get('value') and radio.get('mode') in ('auto', 'manual', 'fallback')
+                and (registration == 'registered' or local) and show_line_radio and report['network_fresh']):
+            values[report['line_id']]['line_cops'] = dict(
+                plmn=radio['value'], operator=radio.get('operator_name'), epoch=report['radio_epoch'],
+                profile=report['profile_id'], observed_at=report['creg_at'], valid_until=report['registration_valid_until'])
         # A modem can report cached identifiers and LOGOUT after a reconnect
         # before it requests A50. Keep this evidence out of SIM authorization.
         if awaiting_sim and fresh and active and report['matches'] and not report['mismatch']:

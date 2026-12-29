@@ -78,7 +78,17 @@ The worker checks the local queue every four seconds. At the first idle opportun
 
 The [line card](GS_AND_MODEM_AT_REFERENCE_EN.md#radio-settings-after-registration) uses the results from this registration. The map uses the serving MCC and MNC together with a complete LAC and cell ID. It preserves leading zeros in both codes. A conflicting serving code blocks location lookup. The server does not substitute the home code from the SIM. The external lookup setting stays unchanged.
 
-The worker saves the start time before sending the command. A timeout, an invalid reply or a worker restart does not schedule another attempt for the same registration. If the result is unknown, open the line details and select **Read radio settings**. A manual operator operation can also read registration.
+The worker saves the start time before transmission. After a restart it waits for the next
+authenticated LOGIN. It checks the current state again without replaying a network selection.
+A missing mode, PLMN, CREG or supported lock can trigger a read on a later heartbeat.
+The delay starts at one minute and increases to 16 minutes after repeated failures. Queued
+work and active calls can extend the wait. **Read radio settings** requests a manual check.
+
+When the initial registration query fails, a later check asks for the operator first.
+A numeric COPS result can supply the serving PLMN even if CREG fails again. The portal
+and notifications use a five- or six-digit string such as `27001` or `001010`.
+A network name alone cannot identify a PLMN. A PLMN alone cannot establish voice roaming
+or authorize automatic packet data. The voice badge requires current voice evidence.
 
 A LOGIN report can omit the operator. With continuous registration, the server can show the last
 gateway label for up to 90 seconds after receipt. An empty report cannot extend that time.

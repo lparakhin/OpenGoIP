@@ -313,6 +313,13 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
     )}
     # Keep display-only information separate from policy decisions and the ledger.
     if gateway and gateway['line_gsm_state'] == 'registered':
+        cops = gateway.get('line_cops')
+        if (cops and online and cops['valid_until'] > now and cops['epoch'] == epoch
+                and cops['profile'] == context['profile_id'] and gateway['binding_id'] == context['binding_id']
+                and gateway['generation'] == context['binding_generation']):
+            serving = serving_identity(serving, cops['plmn'], catalog)
+            if cops['operator'] and serving['plmn'] == cops['plmn']:
+                serving['operator'] = cops['operator']
         serving = serving_identity(serving, gateway['line_operator'], catalog)
     home = operators['home_plmn']
     compared = None if not home or not serving['plmn'] else serving['plmn'] not in (

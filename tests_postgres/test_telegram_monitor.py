@@ -138,8 +138,8 @@ class MonitorTests(TestCase):
 
     def test_december_22_two_gateways_three_incidents_and_a_day_of_checks(self):
         # Model the three pairs in the example with the first loss alert at t=0.
-        second = dict(self.line, id='l2', wire='3001', sim_id='b', slot='102', network='250/01 MTS')
-        self.line['network'] = '250/02 MegaFon'
+        second = dict(self.line, id='l2', wire='3001', sim_id='b', slot='102', network='25001 MTS')
+        self.line['network'] = '25002 MegaFon'
         gateways = [self.gateway, dict(self.gateway, id='g2', wire='30', name='East', ports=[second])]
         incidents = [(self.line, 0, 388), (second, 1425, 1621), (self.line, 1463, 1710)]
         times = set(range(-200, 86401, 10))
@@ -169,18 +169,18 @@ class MonitorTests(TestCase):
         self.assertIn('7m 07s', alerts[1710])
 
     def test_new_generation_of_same_assignment_cannot_inherit_a_loss_or_recovery(self):
-        self.line.update(assignment=['bind', 1], network='250/02 MegaFon', home='Old carrier', roaming=True)
+        self.line.update(assignment=['bind', 1], network='25002 MegaFon', home='Old carrier', roaming=True)
         self.check(0)
         self.line['gsm'] = 'not_registered'
         self.check(10)
         self.line['assignment'] = ['bind', 3]
         self.assertEqual(self.check(190), [])
-        self.line.update(gsm='registered', network='250/01 MTS', home='—', roaming=False)
+        self.line.update(gsm='registered', network='25001 MTS', home='—', roaming=False)
         self.assertEqual(self.check(200), [])
         self.line['gsm'] = 'not_registered'
         self.check(210)
         loss, = self.check(390)
-        self.assertIn('Last PLMN · 250/01 MTS', loss)
+        self.assertIn('Last PLMN · 25001 MTS', loss)
         self.assertNotIn('MegaFon', loss)
         self.assertNotIn('Old carrier', loss)
         self.assertNotIn(' · R\n', loss)
@@ -188,17 +188,17 @@ class MonitorTests(TestCase):
         self.assertEqual(self.check(400), [])
 
     def test_confirmed_roaming_stays_with_the_last_registered_network(self):
-        self.line.update(network='250/02 MegaFon', home='250/01 MTS', roaming=True)
+        self.line.update(network='25002 MegaFon', home='25001 MTS', roaming=True)
         self.check(0)
         self.line.update(gsm='not_registered', network='Ignore', home='Ignore', roaming=False)
         self.check(10)
         loss, = self.check(190)
-        self.assertIn('🌐 Last PLMN · 250/02 MegaFon · R\n💳 SIM operator · 250/01 MTS', loss)
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon · R\n💳 SIM operator · 25001 MTS', loss)
         self.assertNotIn('Ignore', loss)
-        self.line.update(gsm='registered', network='250/02 MegaFon', home='250/01 MTS', roaming=True)
+        self.line.update(gsm='registered', network='25002 MegaFon', home='25001 MTS', roaming=True)
         restored, = self.check(200)
         self.assert_recovery(loss, restored)
-        self.assertIn('🌐 PLMN · 250/02 MegaFon · R\n💳 SIM operator · 250/01 MTS', restored)
+        self.assertIn('🌐 PLMN · 25002 MegaFon · R\n💳 SIM operator · 25001 MTS', restored)
         self.assertEqual(restored.count('🌐'), 1)
         self.line['roaming'] = False
         self.assertEqual(self.check(210), [])
@@ -282,7 +282,7 @@ class MonitorTests(TestCase):
 
     def test_many_alerts_split_between_complete_incidents(self):
         self.gateway['ports'] = [dict(self.line, id=str(n), wire=str(n), sim_id=str(n),
-                                      network='250/02 MegaFon', home='250/01 MTS', roaming=True) for n in range(50)]
+                                      network='25002 MegaFon', home='25001 MTS', roaming=True) for n in range(50)]
         self.check(0)
         for line in self.gateway['ports']:
             line['gsm'] = 'not_registered'
@@ -420,7 +420,7 @@ class CatalogTests(TestCase):
         self.assertEqual(list(merge(base, rows)), [('250', '001', 'Russia', 'Legal name'),
                          ('250', '01', 'Russia', 'Current'), ('250', '02', 'Russia', ''), ('250', '03', 'Russia', 'Legacy')])
         self.assertEqual(home_reference('270020123456789')['operator'], 'MTX Connect S.a.r.l.')
-        self.assertEqual(fleet.network('25002'), '250/02 MegaFon')
+        self.assertEqual(fleet.network('25002'), '25002 MegaFon')
         with patch('goipcore.sim_identity.reference', return_value=({}, {'25001': {'A'}, '250012': {'B'}})):
             self.assertEqual(fleet.home('250012555555555'), '—')
 
@@ -435,8 +435,8 @@ class CatalogTests(TestCase):
             fleet.registration_details(port, report, snap, imsi='250010123456789')
             return port['roaming']
         self.assertTrue(read())
-        self.assertEqual(port['network'], '250/02 MegaFon')
-        self.assertEqual(port['home'], '250/01 MTS')
+        self.assertEqual(port['network'], '25002 MegaFon')
+        self.assertEqual(port['home'], '25001 MTS')
         for badge in ('stale', None):
             cs['roaming_badge'] = badge
             self.assertFalse(read())
@@ -455,7 +455,7 @@ class CatalogTests(TestCase):
         report = {'line_gsm_state': 'registered', 'line_operator': 'Example'}
         self.assertEqual(fleet.serving(report, snap), 'Example')
         report['line_operator'] = '250-01'
-        self.assertEqual(fleet.serving(report, snap), '250/01 MTS')
+        self.assertEqual(fleet.serving(report, snap), '25001 MTS')
         snap['serving']['plmn'] = '25002'
         self.assertEqual(fleet.serving(report, snap), '—')
         report['line_gsm_state'] = 'not_registered'

@@ -1360,7 +1360,7 @@ function efPLMN(bytes){
     const mnc=[c&15,c>>4];
     if(b>>4!==15)mnc.push(b>>4);
     if([...mcc,...mnc].some(digit=>digit>9))return 'Invalid BCD';
-    return `MCC ${mcc.join('')} · MNC ${mnc.join('')}`;
+    return mcc.join('')+mnc.join('');
 }
 
 function efAddress(bytes){
@@ -4557,7 +4557,7 @@ function showPacketData(section,state,busy){
   setRadioText(message,loadError||data?.reason||pdp.error||progress||
     (pending?.action==='automatic'?'Checking automatic IPv4 activation…':pending?.action==='defaults'?'Saving preferences…':'')||
     (waiting&&!pending&&busy?'Waiting for the current AT session to finish…':pending||waiting?'Reading packet data…':
-      result||'Refresh to read the current settings.'));
+      result||(gateway?.registration==='registered'?'Waiting for the automatic packet data check.':'Refresh to read the current settings.')));
   // Keep the last confirmed switch position during a change. Never show an optimistic result.
   if(available&&pending?.action==='apply'&&pdp.rendered){
     for(const input of output.querySelectorAll('input,button,select'))input.disabled=true;
@@ -4680,7 +4680,7 @@ function servingLabel(name,plmn){
   return [name!==plmn&&name,networkCode(plmn)].filter(Boolean).join(' · ');
 }
 function networkCode(value){
-  return typeof value==='string'&&/^[0-9]{5,6}$/.test(value)?`MCC ${value.slice(0,3)} · MNC ${value.slice(3)}`:'';
+  return typeof value==='string'&&/^[0-9]{5,6}$/.test(value)?value:'';
 }
 
 function pendingRadio(data){
@@ -4698,7 +4698,7 @@ function showRadioNetwork(card,gateway,observed,reject){
   const registration=stat===3?'':registrationDescriptions[stat];
   const confirmed=card.dataset.radioTarget==='operator'&&registrationDescriptions[gateway?.creg_stat];
   const text=reject?'Registration denied · '+registrationDiagnostic(reject):confirmed?confirmed:newer?['Gateway',gateway.registration==='registered'?'Registered':'Not registered',
-    gateway.operator_name,date(gateway.observed_at)].filter(Boolean).join(' · '):registration||'';
+    servingLabel(gateway.operator_name,gateway.serving_plmn),date(gateway.observed_at)].filter(Boolean).join(' · '):registration||'';
   setRadioText(output,text);
   output.hidden=!text;
 }
@@ -4716,7 +4716,8 @@ function showFplmn(section,state,busy){
   const status=pending?(busy.action==='read'?'Reading FPLMN…':'Updating and verifying FPLMN…'):
     fplmn.error||(slots?[codes.length?codes.length+(codes.length===1?' forbidden network':' forbidden networks'):'FPLMN is empty',date(last.observed_at),
       last.refresh_required?'Read FPLMN again before a change.':last.request.action==='clear'?'Verified on the SIM':''].filter(Boolean).join(' · '):
-      last?.reason||'Read the SIM before you change the list. A reading is valid for 5 minutes.');
+      last?.reason||(data?.gateway_report?.registration==='registered'?
+        'Waiting for the automatic FPLMN read on the current SIM.':'Read the SIM before you change the list. A reading is valid for 5 minutes.'));
   setRadioText(area.querySelector('[data-fplmn-status]'),status);
   area.querySelector('[data-fplmn-read]').disabled=blocked;
   const clear=area.querySelector('[data-fplmn-clear]');
@@ -4754,7 +4755,10 @@ function showRadioState(section,state){
   const availability=loadError||data?.reason||(data?'':'Checking SMS Server…');
   setRadioText(section.querySelector('[data-radio-availability]'),
     [data?.modem && 'Modem '+data.modem,availability,
-      job?.request.target==='bridge'&&'Waiting for the current AT session to finish…'].filter(Boolean).join(' · '));
+      job?.request.target==='bridge'&&({
+        registration:'Checking registration and network settings…',activation:'Checking automatic IPv4 activation…',
+        pdp:'Checking packet data…',stk:'Checking SIM Toolkit status…',fplmn:'Reading FPLMN…'
+      }[data.bridge_phase]||'Waiting for the current AT session to finish…')].filter(Boolean).join(' · '));
   section.querySelector('[data-radio-paused]').hidden=!data?.available||data.gateway_report?.registration!=='not_registered';
   const refresh=section.querySelector('[data-radio-read]');
   refresh.hidden=!data?.available;
@@ -4782,9 +4786,12 @@ function showRadioState(section,state){
     const latest=observed?.source==='registration'&&!pending&&operations[0]?.request.action!=='scan'?null:operations[0];
     const mode=({auto:'Automatic',manual:'Manual',deregistered:'Deregistered',fallback:'Manual with automatic fallback',
       unknown:'Unknown mode'})[current?.mode];
-    const code=target==='operator'?networkCode(current?.value):'';
-    const gatewayName=data?.gateway_report?.serving_plmn===current?.value?data?.gateway_report?.operator_name:null;
-    const name=current?.operator_name||(code&&gatewayName!==current.value?gatewayName:code?'':current?.value);
+    const serving=data?.gateway_report;
+    const sameNetwork=observed?.source&&serving?.registration==='registered'&&
+      (!current?.operator_name||current.operator_name===serving.operator_name);
+    const code=target==='operator'?networkCode(current?.value||(sameNetwork&&serving.serving_plmn)):'';
+    const gatewayName=code===serving?.serving_plmn?serving.operator_name:null;
+    const name=current?.operator_name||(code&&gatewayName!==code?gatewayName:code?'':current?.value);
     const summary=[mode,name,code,date(observed?.observed_at)].filter(value=>value!=null&&value!=='').join(' · ');
     const label=unsupported?'This profile does not support BCCH control.':
       verified?(panel.manual&&current.mode==='auto'?'Modem · ':'')+summary:checking&&available?'':'Unknown';
@@ -4826,7 +4833,9 @@ function showRadioState(section,state){
     }
     if(!sending&&pending&&job.status==='queued')result='Waiting for the SMS Server to start the operation…';
     if(available&&!verified&&!recovery&&!result&&!busy&&!checking){
-      result='No confirmed setting. Select Read radio settings to check the modem.';
+      result=serving?.registration==='registered'?
+        'No confirmed setting. The server checks the modem when the gateway is idle.':
+        'No confirmed setting. Select Read radio settings to check the modem.';
     }
     const output=card.querySelector('[data-radio-result]');
     output.hidden=!available||!result;
@@ -5940,7 +5949,7 @@ function toolkitView(data){
     ${data.epoch?`<p>SIM Bank IMSI <code>${esc(data.imsi||'—')}</code></p>`:''}
     ${data.imsis?.length?`<p>Multi-IMSI · Previously reported <br>${data.imsis.filter(value=>value!==data.imsi).map(value=>`<code>${esc(value)}</code>`).join(' · ')}</p>`:''}
     ${toolkitProbeView(data)}
-    ${!data.probe&&typeof data.enabled==='boolean'?`<p class="field-hint">Last modem reading · External SIM Toolkit control ${data.enabled?'on (+QSTK: 1)':'off (+QSTK: 0)'}</p>`:''}
+    ${!data.probe&&typeof data.enabled==='boolean'?`<p class="field-hint">Last modem reading · External SIM Toolkit control ${data.enabled?'on (+QSTK: 1)':'off (+QSTK: 0)'}${data.checked_at?' · '+esc(date(data.checked_at)):''}</p>`:''}
     ${data.epoch?list:''}
     ${data.at?`<small>Card exchange · ${esc(date(data.at))}</small>`:''}
     <p role="status">${esc(status||'')}</p>
@@ -5978,20 +5987,8 @@ async function loadToolkit(section,body=null){
       for(const button of content.querySelectorAll('button'))button.disabled=true;
       await api(path,{method:'POST',body:JSON.stringify(body)});
     }
-    let data=await api(path,{cache:'no-store'});
+    const data=await api(path,{cache:'no-store'});
     if(!active())return;
-    // A GET is passive. Only an open administrator panel can queue the initial check.
-    const radio=radioPanels.get($('#modal-content [data-line-radio]'));
-    const readingRadio=radio&&!radio.loadError&&(radio.sending||radio.reads.size||pendingRadio(radio.data));
-    if(!body&&!readingRadio&&data.probe?.ready&&data.epoch&&!data.status&&state.attempted!==data.epoch){
-      state.attempted=data.epoch;
-      state.sending=true;
-      content.textContent='Checking G610 SIM Toolkit support…';
-      await api(path,{method:'POST',body:JSON.stringify({action:'probe',epoch:data.epoch})});
-      if(!active())return;
-      data=await api(path,{cache:'no-store'});
-      if(!active())return;
-    }
     if(data.state||(data.probe&&!data.status))delay=1000;
     const view=toolkitView(data);
     if(body||view!==state.view)content.innerHTML=view;

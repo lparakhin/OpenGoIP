@@ -868,6 +868,13 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 124 adds [per-gateway radio scheduling](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
+Keep the existing installer options. This server update needs no new device firmware.
+After the SMS Server restarts, wait for an authenticated LOGIN on each port. Check the
+serving PLMN, selection mode and packet report in **GoIP lines**. On a confirmed bank
+card, check the FPLMN reading and the supported SIM Toolkit status. Busy gateways process
+the ports in turn. Opening the line does not start these checks.
+
 Schema 123 adds [automatic status checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
 Review the packet data policy before the upgrade. For a confirmed SIM assignment without a saved
 preference, the server can activate IPv4 context 1 on the home network on all admitted profiles.

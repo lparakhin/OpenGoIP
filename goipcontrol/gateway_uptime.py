@@ -191,6 +191,8 @@ def observe(db, generation, at, seconds):
                      'seconds': seconds, 'interval_seconds': round((boot - old).total_seconds()),
                      'basis': 'drop' if seconds < previous['uptime_seconds'] else 'gap'}
             history = [event, *history[:31]]
+            from .registration_poll import request_refresh
+            request_refresh(db, generation)
         # An inconsistent clock change before the last observation establishes a new baseline only.
     db.execute(
         'INSERT INTO gateway_uptime(generation,observed_at,uptime_seconds,boot_at,history) '

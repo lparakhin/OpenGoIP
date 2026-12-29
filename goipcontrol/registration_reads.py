@@ -1,4 +1,4 @@
-"""One automatic PDP status and SIM list per confirmed registration."""
+"""Persist read-only packet, SIM Toolkit and FPLMN checks for the current registration."""
 
 import json
 
@@ -30,26 +30,48 @@ def activated(db, run):
 
 
 def reserve(db, run, seconds):
+    if run.read_target == 'stk':
+        db.execute(
+            "UPDATE line_registration_checks SET session_id=?,phase='stk',last_turn_at=clock_timestamp(),"
+            "lease_until=clock_timestamp()+? * interval '1 second',toolkit_status=jsonb_build_object("
+            "'started_at',clock_timestamp(),'epoch',?::text) WHERE line_id=?",
+            (run.session_id, seconds, run.card_epoch, run.admission.line_id),
+        )
+        return
     # Mark the attempt before sending ATSTART. An expired lease must never
     # cause a second automatic SIM file exchange on the same registration.
     db.execute(
-        'UPDATE line_registration_checks SET session_id=?,lease_until=clock_timestamp()+? * interval \'1 second\','
+        "UPDATE line_registration_checks SET phase=?,last_turn_at=clock_timestamp(),"
+        "packet_backoff=CASE WHEN ? AND jsonb_exists(reads,'pdp') THEN least(4,packet_backoff+1) ELSE packet_backoff END,"
+        'session_id=?,lease_until=clock_timestamp()+? * interval \'1 second\','
         'reads=reads || jsonb_build_object(?::text,jsonb_build_object('
         "'id',?::text,'created_at',clock_timestamp(),'status','dispatching','card',?::text,"
         "'expires_at',clock_timestamp()+? * interval '1 second')) WHERE line_id=?",
-        (run.session_id, seconds, run.read_target, uid(), run.card_epoch, seconds, run.admission.line_id),
+        (run.read_target, run.read_target == 'pdp', run.session_id, seconds, run.read_target, uid(), run.card_epoch, seconds, run.admission.line_id),
     )
 
 
 def finish(db, run, status, reason):
+    if run.read_target == 'stk':
+        result = {'probe': run.toolkit.report()} if run.toolkit else (
+            public_result(run) if status == 'succeeded' else {})
+        db.execute(
+            "UPDATE line_registration_checks SET lease_until=NULL,toolkit_status=toolkit_status || "
+            "jsonb_build_object('status',?::text,'checked_at',clock_timestamp(),'result',?::jsonb) "
+            "WHERE line_id=? AND session_id=? AND lease_until>clock_timestamp()",
+            (status, json.dumps(result), run.admission.line_id, run.session_id),
+        )
+        return
     # Only normalized results from a completed read are usable snapshots.
     public = public_result(run)
     db.execute(
         'UPDATE line_registration_checks SET lease_until=NULL,'
+        'packet_backoff=CASE WHEN ? THEN 0 ELSE packet_backoff END,'
         'reads=jsonb_set(reads,ARRAY[?::text],(reads->?::text) || jsonb_build_object('
         "'status',?::text,'reason',?::text,'observed_at',clock_timestamp(),'observation',?::jsonb)) "
         'WHERE line_id=? AND session_id=? AND lease_until>clock_timestamp()',
-        (run.read_target, run.read_target, status, reason, json.dumps(public if status == 'succeeded' else None),
+        (run.read_target == 'pdp' and status == 'succeeded' and bool(public.get('contexts_complete')),
+         run.read_target, run.read_target, status, reason, json.dumps(public if status == 'succeeded' else None),
          run.admission.line_id, run.session_id),
     )
 
@@ -59,7 +81,7 @@ def saved(db, line, report):
     if report.get('registration_state') != 'registered' or report.get('observed_state') != 'bound':
         return {}
     rows = db.execute(
-        "SELECT x.key AS target,x.value AS reading,r.lease_until>clock_timestamp() AND "
+        "SELECT x.key AS target,x.value AS reading,r.phase=x.key AND r.lease_until>clock_timestamp() AND "
         "(x.value->>'expires_at')::timestamptz>clock_timestamp() AS busy,"
         "(x.value->>'observed_at')::timestamptz<=clock_timestamp()-interval '5 minutes' AS expired "
         "FROM line_registration_checks r CROSS JOIN LATERAL jsonb_each(r.reads) x "

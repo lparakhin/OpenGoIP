@@ -16,7 +16,7 @@ OPERATOR = re.compile(
     r'\(\s*([0-3])\s*,\s*(?:"([^"]*)")?\s*,\s*(?:"([^"]*)")?\s*,\s*'
     r'("[0-9]{5,6}"|[0-9]{5,6})\s*(?:,\s*([0-9]{1,2})?\s*)?\)'
 )
-COPS = re.compile(r'\+COPS:\s*([0-4])(?:\s*,\s*([0-2])\s*,\s*(?:"([^"\r\n]*)"|([0-9]{5,6}))(?:\s*,\s*[0-9]+)?)?\s*')
+COPS = re.compile(r'\+COPS:\s*([0-4])(?:\s*,\s*([0-2])(?:\s*,\s*(?:"([^"\r\n]*)"|([0-9]{5,6}))(?:\s*,\s*[0-9]+)?)?)?\s*')
 CHANNEL = re.compile(r'(?:\+BCCH(?:[13])?|\+GTBCCH):\s*([0-9]{1,4})(?=\s*(?:,|$))')
 CREG = re.compile(r'\+CREG:\s*([0-3])\s*,\s*([0-9]|1[01])(?:\s*,(.*))?')
 
@@ -100,7 +100,7 @@ def command_fragment(command, tail, payload):
 
 def read_lines(command, payload, *, pdp=False):
     """Keep only lines associated with the selected radio command."""
-    prefixes = {'AT+COPS=?': ('+COPS:', '(', ','), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
+    prefixes = {'AT+QSTK?': ('+QSTK:',), 'AT+COPS=?': ('+COPS:', '(', ','), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
                 'AT+QLOCKF?': ('+QLOCKF:',), 'AT+QLOCKF=?': ('+QLOCKF:',), 'AT+QENG?': ('+QENG:',),
                 'AT+GTBCCH=?': ('+BCCH:', '+BCCH1:', '+GTBCCH:', '+BCCH '),
                 'AT+GTBCCH?': ('+BCCH:', '+BCCH1:', '+BCCH3:', '+GTBCCH:', '+BCCH ')}
@@ -123,7 +123,7 @@ def read_lines(command, payload, *, pdp=False):
         elif line in (command, 'write:' + command):
             yield 'echo', ''
         elif line.startswith('write:AT') and (pdp or command.startswith(('AT+COPS', 'AT+CRSM='))
-                                             or command in ('AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?')):
+                                             or command in ('AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?', 'AT+QSTK?')):
             yield 'other_command', ''
 
 
@@ -274,7 +274,7 @@ def observe(command, lines):
                 return None
             raw = match[3] or match[4] or ''
             value = reported_plmn(raw) if match[2] == '2' else None
-            return {'mode': mode, 'value': value, 'operator_name': match[3][:64] if match[2] in ('0', '1') else None}
+            return {'mode': mode, 'value': value, 'operator_name': match[3][:64] if match[3] and match[2] in ('0', '1') else None}
         if command == 'AT+GTBCCH?':
             if re.fullmatch(r'\+(?:BCCH[13]?|GTBCCH)(?::\s*|\s+)UNLOCKED', line, re.I):
                 return {'mode': 'auto', 'value': None}

@@ -121,5 +121,9 @@ def observe(db, entry, *, tcp=False):
         if pending['generation'] not in current or set(pending['previous_connections']).intersection(current.values()):
             return
     jobs.close_attempt(db, pending['attempt'], 'succeeded', require_lease=True)
+    db.execute(
+        'UPDATE line_registration_checks SET refresh_after=clock_timestamp() '
+        'WHERE line_id IN (SELECT id FROM lines WHERE device_id=?)', (entry['device_id'],),
+    )
     jobs.change_status(db, pending['job_id'], 'succeeded',
                        'The device reconnected after the restart request. Check individual lines or slots separately.')

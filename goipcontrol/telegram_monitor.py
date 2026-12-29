@@ -93,8 +93,13 @@ def observations(devices):
                                   roaming=state == 'ONLINE' and port.get('roaming') is True)
 
 
+def compact_label(value):
+    # Incidents opened before schema 124 may contain a separated PLMN.
+    return re.sub(r'^([0-9]{3})/([0-9]{2,3})(?= |$)', r'\1\2', value) if value else value
+
+
 def plmn_label(network, roaming):
-    return (network or 'Unknown') + (' · R' if roaming else '')
+    return (compact_label(network) or 'Unknown') + (' · R' if roaming else '')
 
 
 def alert_text(sample, incident, stamp):
@@ -113,7 +118,7 @@ def alert_text(sample, incident, stamp):
                 lines.append(f'🌐 Current PLMN · {current}')
                 if sample.pending_login:
                     lines.append('📶 Registration confirmed by two gateway reports')
-        home = incident.get('home')
+        home = compact_label(incident.get('home'))
         if recovery and home and sample.home and home != sample.home:
             lines.extend([f'💳 Last SIM operator · {home}', f'💳 Current SIM operator · {sample.home}'])
         elif home or sample.home:

@@ -152,6 +152,11 @@ def write(db, user, resource, target_id, body, idem):
 def finish(db, attempt, ident, status, reason):
     jobs.close_attempt(db, attempt, status, require_lease=True)
     jobs.change_status(db, ident, status, reason)
+    if status == 'succeeded':
+        db.execute(
+            "UPDATE line_registration_checks SET refresh_after=clock_timestamp() "
+            "WHERE line_id=(SELECT target_id FROM jobs WHERE id=? AND kind='line.restart')", (ident,),
+        )
 
 
 def prepare(db, lease, key):

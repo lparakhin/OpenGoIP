@@ -77,7 +77,7 @@ def consider_recovery(db, run):
 
 def reserve(db, run, profile, report):
     # A later policy change can start activation after a read-only check.
-    db.execute("UPDATE line_registration_checks SET reads=reads-'pdp' WHERE line_id=? AND jsonb_exists(reads,'pdp')",
+    db.execute("UPDATE line_registration_checks SET reads=reads-'pdp',last_turn_at=clock_timestamp() WHERE line_id=?",
                (run.admission.line_id,))
     db.execute(
         'INSERT INTO line_pdp_defaults '

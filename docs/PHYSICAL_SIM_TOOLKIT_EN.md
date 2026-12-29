@@ -110,9 +110,18 @@ The [line API](openapi.json) uses GET for observation and POST for explicit oper
 
 ## Check STK support on a G610
 
-Sign in as an administrator over HTTPS. In **GoIP lines**, open a G610 line and expand **SIM Toolkit**. Keep the panel open until it shows a result. The first check starts automatically when the line is ready. This requires a GHSFVT 68-2 G610 profile, a current SMS Server connection and a physical SIM Bank card that the bank and gateway have confirmed. The check waits for radio reads and pending SIM requests. Cellular registration is optional.
+Sign in as an administrator over HTTPS. In **GoIP lines**, expand **SIM Toolkit**.
+The server checks status after registration even when the panel is closed. It waits for
+a current SMS Server connection, the confirmed physical SIM Bank card and an idle gateway.
+The server checks the profile permission and card session before each command. A pending
+SIM request defers the check. A card reset, new connection or changed assignment invalidates
+the result.
 
-The portal requests one check per physical SIM session. **Refresh** reads the latest result. Use **Check again** to request a new check, for example after a timeout. A card reset, new connection or changed assignment invalidates the previous result. Closing the panel stops polling. An existing job can finish after the panel closes.
+G610 uses the capability queries below. On M25, M26, M35, EC20 and EC25 the background
+check only reads `AT+QSTK?`. H330 and H330S retain passive observation. The background
+check cannot change handling mode, select an item or answer a SIM request. **Refresh**
+reads the latest stored result. An administrator can request a G610 check separately,
+including when the gateway has no cellular registration.
 
 | Query | What the panel shows |
 |---|---|
@@ -127,4 +136,4 @@ The portal requests one check per physical SIM session. **Refresh** reads the la
 
 The [Fibocom G600/G610 AT addendum, chapter 4](../research/web/Fibocom_G600_G610_AT_ADD.html#p89) describes these commands for the G600. The [function mode table](../research/modems/documents/Fibocom_G600_AT_manual.pdf#page=170) describes the optional STK mode field. Verify the responses on the installed G610 build. The check leaves the modem mode and terminal profile unchanged. It cannot select a menu item or send a terminal response.
 
-The portal sends a separate POST with `action=probe` and the current epoch. A repeat check uses `action=recheck`. The GET response keeps `available=false` for G610 menu control. The separate `probe` object shows readiness and the latest check for this session. The service stores normalized results only.
+An explicit first request uses POST with `action=probe` and the current epoch. A repeat check uses `action=recheck`. The GET response keeps `available=false` for G610 menu control. The separate `probe` object shows readiness and the latest check for this session. The service stores normalized results only.

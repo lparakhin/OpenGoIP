@@ -325,7 +325,7 @@ try {
     {kind:'command',code:'A0 A4 00 00 02',wire_hex:'A0 A4 00 00 02 6F CD'},
   ])[0][1], /EF\.SPDI .*service provider name/);
   const tracking = window.decodeEfFields('4F01', [...Array(13).fill(255), 0x00,0xf1,0x10,0,0,0,1], true);
-  assert.equal(tracking[1].value, 'MCC 001 · MNC 01');
+  assert.equal(tracking[1].value, '00101');
   assert.equal(tracking[3].value, 'Not updated');
   const routes = [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.textContent]);
   let dialogs = 0;

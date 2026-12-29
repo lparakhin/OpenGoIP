@@ -1,5 +1,46 @@
 # Development progress
 
+## Gateway radio state after restart
+
+GS-001, GS-002, ATREF-004, ATREF-006, SIM-04, SIM-06, DIST-10, FW-01, SEC-03, UI-02 and LANG-01.
+
+[Migration 124](../goipcontrol/migrations/124_gateway_radio.sql) uses the existing leases
+to identify the owner of the AT interface. The [scheduler](../goipcontrol/registration_poll.py)
+waits for a fresh LOGIN, checks each port and stores separate results. Previously an interrupted
+check could leave a registered port without a PLMN or further reads for that registration.
+A missing CREG could block both packet status and EF_FPLMN. A change to the same operator
+could also invalidate both results without a LOGOUT. The worker now reconciles these cases.
+An uncertain write stays unknown. Only observations can establish the subsequent state.
+
+The [operator display](../goipcontrol/network_store.py) preserves five- and six-digit PLMN
+strings. A missing voice result does not confer home or roaming status. The
+[portal](../portal/app.js) and Telegram and email notifications use compact PLMN values.
+Opening a panel starts no modem operation. Automatic SIM Toolkit queries use the current
+physical card and the admitted modem profile. See [background checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks)
+for timing and activation limits.
+
+Verification used isolated PostgreSQL databases, simulated gateway messages and Chromium.
+
+* `python -m unittest -v test_gateway_registration` passed the 101 cases present at the
+  first regression run. Focused reruns of [gateway registration](../tests_postgres/test_gateway_registration.py)
+  and `test_gateway_uptime` covered the later changes, schema 123 upgrade, expired leases,
+  interrupted selection, delayed packets and reboot detection. Use
+  `python -m unittest -v -k gateway_cycle test_gateway_registration` to run the new scenarios.
+* The eight-port fixture used G610, M25, M26, M35, H330, H330S, EC20 and EC25.
+  It completed 24 sessions before reading any line card. It checked independent PLMN values,
+  selection modes, voice roaming, packet addresses and EF_FPLMN. Other fixtures covered
+  single-port GHSFVT, GS and GST1610 with 4, 8, 16 and 32 ports. The M26 fixture retained
+  CME 100 on a rejected default APN and verified an explicit APN edit and IPv4 readback.
+* `python -m unittest -v test_line_restart test_telegram_monitor test_network_observations test_telegram_sms`
+  passed 100 cases. The tests use local transports and fixture identities.
+* `python3 tools/check_dev.py` passed 488 and 60 cases. `npm ci`, `npm run check:portal`,
+  `npm run test:ui`, `npm run test:browser`, `python tools/build_openapi.py --check`
+  and `python tools/repository_checks.py --verify-manifest` passed.
+
+The bench cannot confirm commercial network acceptance, live APN requirements or individual
+modem revisions. A packet attachment alone cannot establish PDP activation. The release
+changes server software only. No device or operator settings were changed on live equipment.
+
 ## GST1610 OGIP009 and ARM monitoring checks
 
 FW-01, SEC-03, UI-02 and LANG-01.
