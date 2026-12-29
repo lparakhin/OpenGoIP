@@ -181,7 +181,7 @@ def sim_visible(db, user, sim_id):
 
 
 def display_reports(db, ids):
-    reports = binding_reports(db, ids)
+    reports = binding_reports(db, ids, include_local_card=True)
     gateway_gsm.supplement(db, reports)
     return reports
 

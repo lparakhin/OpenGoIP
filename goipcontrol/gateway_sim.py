@@ -1,4 +1,5 @@
 """SIM identity and GSM registration from authenticated GoIP keepalives."""
+from datetime import datetime
 import re
 
 from goipcore.network import reported_plmn
@@ -355,14 +356,23 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
             'dial_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['dial_admitted'],
             'dial_admitted': report['dial_admitted'],
         }
-        # A confirmed numeric COPS reply is useful even if the modem never
-        # answered CREG. It cannot authorize packet activation or indicate roaming.
+        # Use a numeric COPS reply only in the same registration and session.
+        # A current LOGIN and the matched SIM must independently confirm the line.
         radio = report['radio_result'] or {}
         if (stat is None and radio.get('value') and radio.get('mode') in ('auto', 'manual', 'fallback')
                 and (registration == 'registered' or local) and show_line_radio and report['network_fresh']):
             values[report['line_id']]['line_cops'] = dict(
                 plmn=radio['value'], operator=radio.get('operator_name'), epoch=report['radio_epoch'],
                 profile=report['profile_id'], observed_at=report['creg_at'], valid_until=report['registration_valid_until'])
+            prior = radio.get('_display_creg')
+            if (prior and prior['stat'] in (1, 5) and report['registration'] == 'registered'
+                    and report['registration_since']):
+                at = datetime.fromisoformat(prior['at'])
+                if report['registration_since'] <= at <= report['creg_at']:
+                    values[report['line_id']]['display_creg'] = dict(
+                        stat=prior['stat'], observed_at=at, epoch=report['radio_epoch'], profile=report['profile_id'],
+                        fresh=True, valid_until=report['registration_valid_until'],
+                        operator_plmn=radio['value'], operator_name=radio.get('operator_name'))
         # A modem can report cached identifiers and LOGOUT after a reconnect
         # before it requests A50. Keep this evidence out of SIM authorization.
         if awaiting_sim and fresh and active and report['matches'] and not report['mismatch']:

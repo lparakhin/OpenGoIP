@@ -54,7 +54,15 @@ try {
   await page.locator('.noc-metric').last().waitFor();
   assert.match((await eventStream).headers()['content-type'],/text\/event-stream/);
   assert.equal(await page.locator('.noc-metric').count(),8);
+  const layers=page.getByRole('group',{name:'Map content'});
+  const showCells=()=>layers.getByText('Sites and cells').click();
+  assert.ok(await page.locator('.country-list button').count()>0);
+  assert.ok(await page.locator('.country-map svg g.home,.country-map svg g.both').count()>0);
+  await page.locator('.country-list button:enabled').first().click();
+  await page.getByRole('button',{name:'World view'}).click();
+  await showCells();
   assert.equal(await page.locator('.noc-map .site-online').count(),1);
+  await layers.getByText('SIM countries',{exact:false}).click();
   assert.equal(await page.locator('.noc-matrix-cell .current').count(),1);
   assert.equal(await page.locator('.noc-matrix-cell .stale').count(),1);
   assert.equal(await page.getByRole('button',{name:/Registered · roaming unknown/}).locator('b').textContent(),'1');
@@ -74,6 +82,17 @@ try {
   assert.match(await routes.locator('.noc-r.stale').getAttribute('title'),/last observed.*ago/);
   const carrier=routes.locator('.flow-path').filter({hasText:'Fixture carrier'});
   assert.equal(await carrier.locator('.noc-r').count(),0);
+  assert.equal(await carrier.locator('.noc-roam-detail.unconfirmed').count(),1);
+  const filters=page.getByRole('group',{name:'Filter routes'});
+  await filters.getByRole('button',{name:/Roaming/}).click();
+  assert.equal(await routes.locator('.flow-path').count(),1);
+  assert.equal(await routes.locator('.noc-r.stale').count(),0);
+  await filters.getByRole('button',{name:/All/}).click();
+  await filters.getByRole('searchbox').fill('00102');
+  assert.equal(await routes.locator('.noc-r.current').count(),1);
+  await filters.getByRole('searchbox').fill('absent-carrier');
+  await page.locator('.flow-map').getByText('Clear filters').click();
+  assert.equal(await carrier.count(),1);
   assert.equal(await carrier.locator('.noc-packet-badges').textContent(),'GPRS');
   assert.equal(await page.locator('.noc-links .good').count(),1);
   assert.match(await page.locator('.panel-vowifi').textContent(),/No VoWiFi lines/);
@@ -102,6 +121,7 @@ try {
   assert.equal(await page.locator('.noc-dialog tbody tr').count(),48);
   await page.keyboard.press('Escape');
   await page.locator('.noc-dialog').waitFor({state:'detached'});
+  await page.evaluate(()=>window.scrollTo(0,0));
   await capture('summary-1920');
   await checkViewport(1366,768);
   await checkViewport(1024,768);
@@ -379,6 +399,7 @@ try {
   assert.match(await page.locator('.flow-list').textContent(),/Slot 2.*TEST/);
   // Use one physical line snapshot for the routes and map. IMS has no serving cell.
   let lost=true;
+  let packetEvidence=false;
   const cellSnapshot=async route=>{
     const incoming=await route.fetch();
     const snapshot=await incoming.json();
@@ -387,6 +408,13 @@ try {
       enabled:true,observed_at:snapshot.as_of,observed_source:'Gateway report',status:lost?'not_registered':i===0?'registered_roaming':'registered_home',
       freshness:'fresh',roaming_badge:!lost&&i===0?'current':null,roaming_domain:'CS',roaming_source:'CREG',roaming_observed_at:snapshot.as_of,
       packet_attached:!lost,pdp_active:!lost&&i===0,signal:{value:15,unit:'RSSI'}}));
+    if(packetEvidence){
+      Object.assign(snapshot.lines[1],{status:'registered',roaming_detail:{kind:'packet',domain:'PS',source:'CGREG',observed_at:snapshot.as_of}});
+      Object.assign(snapshot.lines[2],{status:'registered_roaming',roaming_badge:'current',roaming_source:'IMSI / PLMN',
+        roaming_detail:{kind:'plmn',basis:'imsi_plmn',modem:'unknown',source:null},home_plmn:'27002',serving_plmn:'27001'});
+      snapshot.countries=[{country:'Luxembourg',physical:1,software:2,serving:1},{country:'Russia',physical:3,software:0,serving:0},
+        {country:'Singapore',physical:0,software:1,serving:0},{country:null,physical:1,software:0,serving:1}];
+    }
     if(lost){
       snapshot.vowifi_lines[0].state='registered';
       snapshot.cell_locations={enabled:true,items:snapshot.lines.map(line=>({line_id:line.id,status:'unregistered'}))};
@@ -401,6 +429,7 @@ try {
   };
   await page.route(pull,cellSnapshot);
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await showCells();
   await page.locator('.map-evidence button').filter({hasText:'Test A · Channel 9011101'}).waitFor();
   assert.equal(await page.locator('.flow-list').getByText(/Not registered/).count(),2);
   assert.equal(await routes.locator('.noc-r,.noc-packet-badges').count(),0);
@@ -439,6 +468,18 @@ try {
   await page.locator('.map-code').getByText('Cancel').click();
   await page.locator('.panel-map').scrollIntoViewIfNeeded();
   await capture('wloc-estimates');
+  packetEvidence=true;
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await routes.getByText('R PS',{exact:true}).waitFor();
+  assert.equal(await routes.locator('.noc-r.current[title*="Home PLMN 27002"][title*="Serving PLMN 27001"]').count(),1);
+  await filters.getByRole('button',{name:/Roaming/}).click();
+  assert.equal(await routes.locator('.flow-path').count(),3);
+  await filters.getByRole('button',{name:/All/}).click();
+  await layers.getByText('SIM countries',{exact:false}).click();
+  assert.equal(await page.locator('.country-map .both').count(),1);
+  assert.equal(await page.locator('.country-map .home').count(),2);
+  assert.equal(await page.locator('.country-list button:disabled').count(),1);
+  assert.ok(await page.locator('.country-list button').evaluateAll(nodes=>nodes.every(row=>row.offsetHeight<50)));
   await page.unroute(pull,cellSnapshot);
   await page.locator('.panel-vowifi .ims-line').filter({hasText:'VoWiFi line 1'}).click();
   await page.locator('.noc-dialog tbody tr').filter({hasText:'Waiting'}).waitFor();

@@ -12,6 +12,7 @@ export type Metric = {
 export type Line = {
   id: string; ordinal: number; gateway: string; device_id: string; enabled: boolean;
   status: string; freshness: string; roaming_badge: 'current'|'stale'|null; policy_blocked: boolean;
+  roaming_detail?:{kind:'packet';domain:'PS'|'EPS';source:string;observed_at:string}|{kind:'plmn';basis:'imsi_plmn'|'equivalent_home_plmn';modem:string;source:string|null}|null;
   roaming_source:string|null; roaming_domain:string|null; packet_attached:boolean|null; pdp_active:boolean|null;
   source: string|null; source_id: string|null; source_label: string|null; binding: string; desired: string|null; observed: string|null;
   remote_sim_path: string|null; slot_last_seen: string|null;
@@ -41,7 +42,9 @@ export type CellEstimate = {
   cell_domain?:string; observed_at?:string; checked_at?:string; plmn?:string|null; rat?:string; area?:number; cell?:number;
   latitude?:number|null; longitude?:number|null; accuracy_m?:number|null; operator?:string; manual?:boolean;
 };
+export type Country = {country:string|null;physical:number;software:number;serving:number};
 export type Snapshot = {
+  countries?:Country[];
   cell_locations?:{enabled:boolean;items:CellEstimate[]};
   snapshot_id:string; as_of:string; window:{from:string;to:string;mode:'live'|'history'}; effective_scope:string;
   domain:string; applied_filters:Filters; options?:Record<string,[string,string][]>; metrics:Metric[]; series:Point[];

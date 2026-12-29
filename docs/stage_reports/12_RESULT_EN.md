@@ -1,5 +1,72 @@
 # Stage 12 result
 
+## Live routes and home network rules
+
+DASH-01 to DASH-06, DASH-12 to DASH-15, DASH-20, DASH-24 to DASH-27,
+DASH-38, DASH-39, ROAM-01 to ROAM-06, ROAM-08, SIMOV-01, LANG-07 and API-02.
+
+### Scope and display
+
+The [overview](../../portal/react/index.tsx) places eight indicators above
+[SIM routes](../../portal/react/operations.tsx) and [network geography](../../portal/react/countries.tsx).
+Each route shows the SIM source, slot or subscription, gateway port or virtual
+line, and serving network. The route filters do not change the totals for the
+dashboard. The user can select a country in the table or on the map. The portal
+uses a local map. It does not send subscriber data to a map service.
+
+The [summary query](../../goipcontrol/dashboard.py) counts home countries from
+the permitted inventory. An unassigned SIM can contribute to the inventory
+total. Serving counts require a current registration in the selected domain.
+An ambiguous country stays unknown. The [contract](../../portal/openapi.py)
+does not expose an IMSI in a country row. The [dashboard tests](../../tests_postgres/test_dashboard.py)
+cover filters, access control, shared MCCs and stale observations.
+
+### Network and policy
+
+Use the [3GPP matching criteria](../NETWORK_ROAMING_EN.md#match-the-current-network)
+for the current SIM. For example, home PLMN `27002` matches `27002` and differs
+from `27001`. The [unit tests](../../tests/test_telemetry_roaming.py) cover MNC
+length, leading zeros, configured equivalents and the PCS1900 case. The server
+keeps the original registration evidence by domain. A packet result with no
+voice classification has a separate PS or EPS label on the route.
+
+The [network service](../../goipcontrol/network_store.py) calculates the
+effective state before it checks the SIM or group policy. The [event tests](../../tests_postgres/test_network_observations.py)
+verify that a numeric network change updates the decision. A new operator report
+can retain a current voice result for display on the same network and in the
+same session. The [activation check](../../goipcontrol/pdp_defaults.py) excludes
+the display cache and XML supplements. It checks the current assignment again
+before a change. Automatic activation in roaming still requires permission.
+
+The [gateway tests](../../tests_postgres/test_gateway_registration.py) cover a
+missing CREG response, numeric COPS, a changed SIM and stale readings.
+The [GST tests](../../tests_postgres/test_remote_sim_registration.py) use
+separate home and visited PLMNs. A controlled delay isolates the check for
+duplicate activation from the next periodic read. In a separate PostgreSQL
+check, one line and 32 lines with confirmed test bindings each required eight
+queries per batch in `activation_states`. All 32 test lines on `27001` with
+home PLMN `27002` had roaming status. This count excludes device I/O.
+
+With `GOIP_TEST_DATABASE_URL` set to a temporary database and
+`PYTHONPATH=tests_postgres:tests:.`, the following checks passed.
+
+* `python3 tools/check_dev.py` ran 502 application tests and 60 reference tests.
+* `python3 -m unittest -v test_dashboard test_network_observations test_subscription_activity test_foundation.PostgresTests.test_runtime_openapi_and_english_portal test_telegram_monitor`
+  passed 71 tests. A further 24 selected cases in `test_gateway_registration`,
+  `test_gateway_settings` and `test_remote_sim_registration` passed with
+  simulated gateway sessions.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`,
+  `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser`
+  passed. Chromium checked the country view, route filters, badges and
+  wallboard. The test widths ranged from 320 to 3840 pixels.
+* `python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+  `python3 tools/repository_manifest.py` and
+  `python3 tools/repository_checks.py --verify-manifest` checked the delivery files.
+
+Schema 127 and the firmware did not change. The tests did not use a physical
+modem, access the live VPS or measure operator charges. The server does not
+read EF_EHPLMN from the USIM.
+
 ## Roaming and packet data on SIM routes
 
 DASH-12, DASH-14, DASH-38, ROAM-01 to ROAM-04, LANG-07 and API-02. The [route diagram](../../portal/react/operations.tsx) places **R** on the serving network icon outside the text that can be truncated. The [styles](../../portal/summary.css) distinguish current roaming from an earlier report. The tooltip shows the observation time, domain, source, serving PLMN and home operator when available. The visible label for home registration is **Registered**. A gateway LOGIN with no roaming evidence keeps its unknown roaming state.

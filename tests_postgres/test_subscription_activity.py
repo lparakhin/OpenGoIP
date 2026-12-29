@@ -464,7 +464,9 @@ class SubscriptionTests(NetworkFixture):
         self.assertTrue(self.scheduler.attachment_ready(hold['run_id'],hold['binding_id']))
 
         async def execute():
-            await self.connect()
+            # The temporary SoftSIMs belong to 00101. A home CREG alone must
+            # not admit a 25002 registration without a roaming policy.
+            await self.connect(serving='00101')
             self.scheduler.tick()
             run=self.run_view(hold['run_id'])
             self.assertEqual(run['state'],'queued')

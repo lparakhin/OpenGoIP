@@ -19,6 +19,8 @@ if __name__ == '__main__':
         parser.exit(1, 'Document the STK registration check time.\n')
     radio = document['components']['schemas']['RadioRequest']['oneOf']
     fields = paths['/api/v1/lines/{id}/radio']['get']['responses']['200']['content']['application/json']['schema']['properties']
+    if not {'roaming_state', 'roaming_basis', 'creg_stat'} <= fields['gateway_report']['anyOf'][0]['properties'].keys():
+        parser.exit(1, 'Document effective roaming and the raw modem result.\n')
     observation = document['components']['schemas']['RadioObservation']['properties']
     if not {'source', 'refresh_required'} <= fields['operations']['items']['properties'].keys():
         parser.exit(1, 'Document automatic registration reads and the SIM change limit.\n')
@@ -39,6 +41,10 @@ if __name__ == '__main__':
     if set(paths['/api/v1/call-history']) != {'get'} or not {'direction', 'number', 'duration_seconds', 'cause', 'vowifi_id', 'vowifi_number'} <= \
             document['components']['schemas']['GatewayCall']['properties'].keys():
         parser.exit(1, 'Document the shared read-only call history.\n')
+    for route in ('summary', 'topology'):
+        description = paths['/api/v1/dashboards/' + route]['get']['description']
+        if not all(name in description for name in ('countries', 'physical', 'software', 'serving', 'roaming_detail')):
+            parser.exit(1, 'Document subscription countries, serving networks and separate roaming evidence.\n')
     if 'post' not in paths.get('/api/v1/dashboards/cell-operator', {}):
         parser.exit(1, 'Document the line-specific serving network code for the map.\n')
     registration = paths['/api/v1/devices/{id}/registration']['post']['requestBody']['content']['application/json']['schema']

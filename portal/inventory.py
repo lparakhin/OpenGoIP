@@ -494,7 +494,7 @@ def inventory_status(db, user, collection, items):
         )
         allowed = {binding['id'] for binding in permitted}
         timeouts = recent_bank_timeouts(db, user, allowed)
-        reports = binding_reports(db, [item['id'] for item in items])
+        reports = binding_reports(db, [item['id'] for item in items], include_local_card=True)
         roaming = network_store.line_roaming(db, reports, allowed)
         packets = pdp_status.for_lines(db, reports, allowed)
         modems = {}

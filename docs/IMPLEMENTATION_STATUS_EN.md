@@ -1,5 +1,12 @@
 # Development stage status
 
+The [operations overview](stage_reports/12_RESULT_EN.md#live-routes-and-home-network-rules)
+shows current SIM routes, home and serving countries, and registration counts.
+The [network rules](NETWORK_ROAMING_EN.md#match-the-current-network) use a fresh
+serving PLMN and the current IMSI for the roaming badge, subscription activity
+and automatic PDP checks. The change uses schema 127. It does not require a
+firmware update.
+
 [Schema 127](stage_reports/15_RESULT_EN.md#modem-poll-timing-and-gateway-settings)
 adds a short forecast for each registered GoIP modem. The server can read and
 verify the operator setting for each port and the common GPRS flag on the

@@ -526,7 +526,10 @@ try {
         if (alert) throw new Error(alert.textContent);
         return document.querySelectorAll('.noc-metric').length === 8;
       }, 'NOC snapshot');
-      assert.ok(document.querySelector('.noc-map .site-online'));
+      assert.ok(document.querySelector('.country-map svg'));
+      const mapButtons = [...document.querySelectorAll('.network-layers button')];
+      mapButtons.find(button => button.textContent === 'Sites and cells').click();
+      await waitFor(() => document.querySelector('.noc-map .site-online'), 'online site layer');
       document.querySelector('.noc-metric').click();
       await waitFor(() => document.querySelector('.noc-dialog tbody tr'), 'scoped drilldown');
       document.querySelector('.noc-dialog-head button').click();
@@ -654,7 +657,7 @@ try {
       assert.equal(lineBadge.textContent, 'R');
       assert.equal(lineBadge.closest('td').cellIndex, 4);
       assert.equal(lineBadge.closest('tr').querySelector('.badge.good').textContent, 'Registered while roaming');
-      assert.match(lineBadge.title, /CS.*CREG_query/);
+      assert.match(lineBadge.title, /Serving PLMN 00102.*Home PLMN 25001.*CS.*IMSI \/ PLMN.*CREG_query/);
       assert.match(document.querySelector('#records-table .network-stale').title, /Last observed roaming.*seconds old/);
       assert.match(document.querySelector('#records-table thead').textContent, /RSSI.*Last GSM report/);
       const current = document.querySelector('#network-panel .network-r[aria-label="Roaming"]');

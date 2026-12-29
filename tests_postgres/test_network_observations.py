@@ -191,6 +191,32 @@ class NetworkObservationTests(NetworkFixture):
             self.assertFalse(any(v['values'].get('cell') for v in view['diagnostics']))
         asyncio.run(exercise())
 
+    def test_numeric_network_changes_activity_and_notification_without_another_creg(self):
+        from goipcontrol.subscription_store import live_context
+        async def exercise():
+            worker = OfflineSmsWorker(self.settings, self.admission, 'network-test')
+            ticket = await self.register(worker)
+            self.post(f'groups/{self.group}/roaming-policy', {'mode':'prohibited'})
+            await self.observe(worker, ticket, '+CREG: 1,1')
+            for code, expected in (('25002', 'home'), ('25001', 'roaming'), ('25002', 'home')):
+                await self.observe(worker, ticket, f'+COPS: 0,2,"{code}",0')
+                voice = self.read(self.detail)['domains']['CS']
+                self.assertEqual((voice['roaming_state'], voice['modem_roaming_state']), (expected, 'home'))
+                with Connection(self.settings) as db:
+                    stamp, error, _ = live_context(db, self.sim, self.line['id'], datetime.now(timezone.utc))
+                    if expected == 'home':
+                        self.assertIsNone(error)
+                        self.assertEqual(stamp['roaming'], 'home')
+                    else:
+                        self.assertIsNone(stamp)
+                        self.assertEqual(error, 'roaming_prohibited')
+            events = self.read('/api/v1/network/events')['items']
+            changes = [e['payload'] for e in events if e['kind'] == 'network.roaming.changed']
+            self.assertEqual([e['roaming_state'] for e in changes], ['roaming','home'])
+            self.assertEqual(changes[0]['source'], 'IMSI / PLMN')
+            self.assertNotIn('250020123456789', str(events))
+        asyncio.run(exercise())
+
     def test_serving_network_change_blocks_policy_without_rewriting_registration(self):
         async def exercise():
             worker=OfflineSmsWorker(self.settings,self.admission,'network-test')

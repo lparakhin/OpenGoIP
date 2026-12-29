@@ -537,6 +537,8 @@ class RemoteSimRegistrationTests(PostgresCase):
     def test_gst_softsim_waits_for_roaming_permission(self):
         self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='roaming')
 
+    # Keep unrelated periodic SIM reads outside this explicit APN workflow on slow test hosts.
+    @patch('goipcontrol.registration_poll.READ_DELAY', 120)
     def test_gst_softsim_operator_format_does_not_repeat_roaming_activation(self):
         self.exercise_native_softsim('tcp_rc4', 1, gst=True, radio='rejected')
 
@@ -549,8 +551,11 @@ class RemoteSimRegistrationTests(PostgresCase):
         worker = NativeSms(self.settings, WRAPPING_KEY)
         peer = ('127.0.0.1', 1234)
         path = f'lines/{line}/radio'
+        # The fixture IMSI starts with 27002. PLMN 27001 is a visited network
+        # even though its country is the same.
+        serving = imsi[:5] if network == 'home' else '27001'
         packet = (f'req:71;id:fixture-sms;pass:fixture-sms-password;imsi:{imsi};'
-                  'iccid:89010000000000000001;gsm_status:LOGIN;pro:27001;CGATT:N;').encode()
+                  f'iccid:89010000000000000001;gsm_status:LOGIN;pro:{serving};CGATT:N;').encode()
         if network == 'rejected':
             packet = packet.replace(b'27001', b'Visited').replace(b'CGATT:N', b'CGATT:Y')
 
@@ -585,7 +590,7 @@ class RemoteSimRegistrationTests(PostgresCase):
         registration = [(b'AT+CREG?', b'+CREG: 0,' + stat)]
         if network != 'unknown':
             registration.extend([(b'AT+QLOCKF?', b'+QLOCKF: 0'), (b'AT+COPS?', b'+COPS: 0,0,"Visited"'),
-                                 (b'AT+COPS=3,2', b''), (b'AT+COPS?', b'+COPS: 0,2,"27001"'),
+                                 (b'AT+COPS=3,2', b''), (b'AT+COPS?', f'+COPS: 0,2,"{serving}"'.encode()),
                                  (b'AT+COPS=3,0', b'')])
         exchange(registration)
         gateway = admin.get('/api/v1/' + path).json()['gateway_report']
@@ -595,6 +600,8 @@ class RemoteSimRegistrationTests(PostgresCase):
             self.assertEqual(worker.poll(), [])
             return
         self.assertEqual(gateway['operator_name'], 'Visited')
+        self.assertEqual(gateway['roaming_state'], 'home' if network == 'home' else 'roaming')
+        self.assertEqual(gateway['roaming_basis'], 'imsi_plmn')
         if network in ('roaming', 'rejected'):
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])
@@ -668,7 +675,7 @@ class RemoteSimRegistrationTests(PostgresCase):
             edit = admin.get('/api/v1/' + path).json()['operations'][0]
             self.assertEqual(edit['status'], 'succeeded')
             self.assertEqual(edit['observation']['contexts'][0]['apn'], 'internet')
-        exchange([(b'AT+COPS=?', b'+COPS: (2,"One",,"27001"),(1,"Two",,"27077")')], dict(action='scan'))
+        exchange([(b'AT+COPS=?', f'+COPS: (2,"One",,"{serving}"),(1,"Two",,"27077")'.encode())], dict(action='scan'))
         exchange([(b'AT+COPS=1,2,"27077"', b''), (b'AT+COPS?', b'+COPS: 1,2,"27077"'),
                   (b'AT+COPS=3,0', b''), (b'AT+CREG?', b'+CREG: 0,5')],
                  dict(action='apply', mode='manual', value='27077'))

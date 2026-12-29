@@ -120,7 +120,7 @@ def read(db, settings, user, line_id):
         if activity['held']:
             info.update(bridge_busy=True, bridge_phase='gateway')
     # A gateway reports GSM status independently of support for active modem commands.
-    report = binding_reports(db, [line_id]).get(line_id, {})
+    report = binding_reports(db, [line_id], include_local_card=True).get(line_id, {})
     gateway = None
     if report.get('line_gsm_state') in ('registered', 'not_registered'):
         gateway = {'registration': report['line_gsm_state'], 'observed_at': report['line_observed_at'],
@@ -133,6 +133,9 @@ def read(db, settings, user, line_id):
             snapshot = display_snapshots(db, [line_id], {line_id: report}).get(line_id)
             if snapshot:
                 gateway['operator_name'] = snapshot['serving']['operator']
+                voice = snapshot['domains']['CS']
+                gateway['roaming_state'] = voice['roaming_state']
+                gateway['roaming_basis'] = voice['roaming_basis']
                 if plmn := snapshot['serving']['plmn']:
                     gateway['serving_plmn'] = plmn
     reason = reason or sim_issue(report)

@@ -983,13 +983,17 @@ const networkDomains={CS:'Voice (CS)',PS:'Mobile data (PS)',EPS:'LTE (EPS)',unsp
 function roamingIndicator(state,domain='CS',serving=state.serving_plmn,homeOperator=state.home_operator,asOf=Date.now()){
     if(!['current','stale'].includes(state.roaming_badge))return null;
     const report=state.report;
-    const stamp=state.roaming_observed_at||report?.observed_at||report?.received_at;
+    const stamp=state.roaming_observed_at||state.registration_observed_at||report?.observed_at||report?.received_at;
     const stale=state.roaming_badge==='stale';
     const age=stamp?Math.max(0,Math.round((new Date(asOf)-new Date(stamp))/1000)):null;
     const name=stale?'Last observed roaming':'Roaming';
-    const tooltip=[name,'Serving PLMN '+(serving||'unknown'),'Home operator '+(homeOperator||'unknown'),
-        networkDomains[domain],stamp||'Unknown time',state.roaming_source||report?.source||'Unknown source',stale&&age!==null?age+' seconds old':'']
-        .filter(Boolean).join(' · ');
+    const basis={imsi_plmn:'IMSI / PLMN',equivalent_home_plmn:'Equivalent home PLMN'}[state.roaming_basis];
+    const raw=state.registration_source?'':report?.source||state.modem_source;
+    const tooltip=[name,'Serving PLMN '+(serving||'unknown'),state.home_plmn&&'Home PLMN '+state.home_plmn,
+        'Home operator '+(homeOperator||'unknown'),networkDomains[domain],stamp||'Unknown time',
+        basis||state.roaming_source||raw||'Unknown source',basis&&raw,
+        basis&&state.modem_roaming_state&&'Modem · '+state.modem_roaming_state,
+        stale&&age!==null?age+' seconds old':''].filter(Boolean).join(' · ');
     return {name,tooltip,stale};
 }
 
@@ -1691,7 +1695,7 @@ async function showNetworkDetail(id){
                 const gatewayVoice=domain==='CS'&&['registered','not_registered','denied'].includes(network.gateway_report?.gsm_state);
                 if(!state.report&&!gatewayVoice)continue;
                 hasReport=true;
-                details.push('<p>'+esc(networkDomains[domain])+'</p>'+networkMark(state,domain,network.serving.plmn,
+                details.push('<p>'+esc(networkDomains[domain])+'</p>'+networkMark({...state,home_plmn:subscription.home_plmn},domain,network.serving.plmn,
                     subscription.home_operator,network.as_of,network.gateway_report)+networkRadio(state.report&&
                         {...state.report,freshness:state.report_freshness||state.freshness}));
             }
@@ -4571,8 +4575,8 @@ function showPacketData(section,state,busy){
     let status=policy.reason?['Last automatic check',policy.started_at&&date(policy.started_at,true),policy.reason].filter(Boolean).join(' · '):'';
     if(policy.enabled&&!policy.started_at&&!policy.busy){
       if(gateway?.registration==='not_registered')status='Waiting for GSM registration.';
-      else if(gateway?.creg_stat===5&&!policy.roaming)status='Automatic activation is off while roaming.';
-      else if(!gateway?.creg_stat)status='Waiting for the modem to confirm home or roaming registration.';
+      else if((gateway?.roaming_state==='roaming'||(!gateway?.roaming_state&&gateway?.creg_stat===5))&&!policy.roaming)status='Automatic activation is off while roaming.';
+      else if(!gateway?.creg_stat&&!['home','roaming'].includes(gateway?.roaming_state))status='Waiting for home or roaming registration.';
       else status='Waiting for an idle line to check packet service.';
     }
     if(policy.enabled&&!policy.busy){
@@ -4743,7 +4747,8 @@ function showRadioNetwork(card,gateway,observed,reject){
   // A saved setting can outlive its registration evidence.
   const stat=observed?.observation.registration;
   const registration=stat===3?'':registrationDescriptions[stat];
-  const confirmed=card.dataset.radioTarget==='operator'&&registrationDescriptions[gateway?.creg_stat];
+  const effective=gateway?.roaming_state==='home'?1:gateway?.roaming_state==='roaming'?5:gateway?.creg_stat;
+  const confirmed=card.dataset.radioTarget==='operator'&&registrationDescriptions[effective];
   const text=reject?'Registration denied · '+registrationDiagnostic(reject):confirmed?confirmed:newer?['Gateway',gateway.registration==='registered'?'Registered':'Not registered',
     servingLabel(gateway.operator_name,gateway.serving_plmn),date(gateway.observed_at)].filter(Boolean).join(' · '):registration||'';
   setRadioText(output,text);
@@ -4991,6 +4996,7 @@ async function loadLineRadio(section){
     const refresh=state.data&&(data.binding_id!==state.data.binding_id||data.binding_generation!==state.data.binding_generation||
       data.operations?.find(x=>x.request.target==='pdp')?.observed_at!==state.data.operations?.find(x=>x.request.target==='pdp')?.observed_at||
       data.gateway_report?.packet_attached!==state.data.gateway_report?.packet_attached||
+      data.gateway_report?.roaming_state!==state.data.gateway_report?.roaming_state||
       data.gateway_report?.creg_stat!==state.data.gateway_report?.creg_stat||
       data.gateway_report?.serving_plmn!==state.data.gateway_report?.serving_plmn||
       data.observed?.find(x=>x.target==='operator')?.observed_at!==state.data.observed?.find(x=>x.target==='operator')?.observed_at||

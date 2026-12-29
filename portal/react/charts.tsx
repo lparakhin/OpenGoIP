@@ -1,19 +1,10 @@
 import { useState } from 'react';
-import { geoEquirectangular, geoPath } from 'd3-geo';
-import { feature } from 'topojson-client';
-import type { GeometryCollection, Topology } from 'topojson-specification';
-import land from 'world-atlas/land-110m.json';
-
+import { mapProjection, landPath } from './countries';
 import type { CellEstimate, Inspect, Site, Snapshot } from './types';
 import { label, registrationLabel, registrationStatus, time } from './types';
 
 const smsSeries = [['submitted','Submitted'],['received','Received'],['failed','Failed / unknown']] as const;
 const reportSeries = [['login','GSM login'],['logout','GSM logout'],['reset','SIM reset']] as const;
-const mapProjection=geoEquirectangular().scale(71).translate([250,124]).precision(0.6);
-const mapPath=geoPath(mapProjection);
-const geometry=land as unknown as Topology<{land:GeometryCollection}>;
-const landPath=mapPath(feature(geometry,geometry.objects.land)) || '';
-
 function segments(values:(number|null)[], x:(index:number)=>number, y:(value:number)=>number) {
   let previous=false;
   return values.map((value,index)=>{

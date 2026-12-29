@@ -2,6 +2,8 @@
 
 from goipcore import packet_data
 
+from . import network_store
+
 
 CHANGE_BUDGET = 190  # 160 s for activation and 30 s for readback
 LEASE_SECONDS = CHANGE_BUDGET + 20
@@ -36,12 +38,37 @@ def save(db, line, report, enabled, roaming):
     )
 
 
-def admitted(report, roaming):
-    creg = report['line_creg']
-    return (report['desired_state'] == 'bound' and report['observed_state'] == 'bound'
-            and report['gateway_report_fresh'] and report['registration_state'] == 'registered'
-            and creg and creg['fresh']
-            and (creg['stat'] == 1 or (creg['stat'] == 5 and roaming)))
+def activation_states(db, reports):
+    """Project the eligible lines together. Never use cached CREG or an XML supplement."""
+    native = {}
+    for line, report in reports.items():
+        if not (report['desired_state'] == 'bound' and report['observed_state'] == 'bound'
+                and report['gateway_report_fresh'] and report['registration_state'] == 'registered'):
+            continue
+        native[line] = dict(report)
+        native[line].pop('display_creg', None)
+    states = {}
+    for line, value in network_store.gateway_snapshots(db, native, require_enabled=True).items():
+        voice = value['domains']['CS']
+        if not value['sim_id'] or value['sim_id'] != native[line]['sim_id']:
+            continue
+        if not network_store.registered(voice) or value['serving']['basis'] == 'conflict':
+            continue
+        # A COPS-only repair requires a real comparison, not a stale voice report.
+        creg = native[line]['line_creg']
+        if not (creg and creg['fresh']) and voice['roaming_basis'] not in ('imsi_plmn', 'equivalent_home_plmn'):
+            continue
+        if voice['policy']['revision'] is None or voice['policy']['activity_allowed']:
+            states[line] = voice['roaming_state']
+    return states
+
+
+def admitted(db, line, report, roaming, *, states=None):
+    # The scheduler can share one batch. Always recheck the line in a live session.
+    if states is None:
+        states = activation_states(db, {line: report})
+    state = states.get(line)
+    return state == 'home' or (state == 'roaming' and roaming)
 
 
 def observe_attachment(db, saved, attached):

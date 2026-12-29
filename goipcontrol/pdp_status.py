@@ -50,14 +50,30 @@ def record(db, run):
     )
 
 
-def for_lines(db, reports, allowed):
+def for_lines(db, reports, allowed, *, include_registration=False):
     bindings = [r['binding_id'] for r in reports.values() if r['binding_id'] in allowed
                 and r['observed_state'] == 'bound' and r['gateway_report_fresh']
                 and r['registration_state'] == 'registered']
     if not bindings:
         return {}
+    # A completed background PDP read also has a domain-specific registration.
+    # Limit it to the same packet session. A later manual command starts a new row.
+    fields = join = ''
+    if include_registration:
+        fields = (
+            "r.reads->'pdp'->'observation'->>'packet_registration' AS packet_stat,"
+            "r.reads->'pdp'->'observation'->>'packet_domain' AS packet_domain,"
+            "r.reads->'pdp'->>'observed_at' AS packet_time,"
+        )
+        join = (
+            'LEFT JOIN line_registration_checks r ON (r.line_id,r.binding_id,r.binding_generation,r.profile_id,r.epoch)='
+            '(p.line_id,p.binding_id,p.binding_generation,p.profile_id,p.epoch) '
+            "AND r.reads->'pdp'->>'status'='succeeded' "
+            "AND (r.reads->'pdp'->>'observed_at')::timestamptz>=p.started_at "
+            "AND (r.reads->'pdp'->>'created_at')::timestamptz>clock_timestamp()-interval '60 seconds' "
+        )
     rows = db.execute(
-        'SELECT p.line_id,p.active,p.addresses,p.observed_at,'
+        f'SELECT p.line_id,p.active,p.addresses,p.observed_at,{fields}'
         'CASE WHEN g.packet_attached IS NULL OR (p.attached IS NOT NULL AND p.observed_at>g.observed_at) '
         'THEN p.attached ELSE g.packet_attached END AS attached '
         'FROM line_pdp_status p JOIN bindings b ON b.id=p.binding_id AND b.line_id=p.line_id '
@@ -67,7 +83,7 @@ def for_lines(db, reports, allowed):
         'AND s.network_valid_until>clock_timestamp() '
         'JOIN gateway_sim_observations g ON g.line_id=p.line_id '
         'LEFT JOIN native_sim_routes n ON n.binding_id=b.id AND n.generation=b.generation '
-        'WHERE p.binding_id=ANY(?) AND p.observed_at IS NOT NULL '
+        f'{join}WHERE p.binding_id=ANY(?) AND p.observed_at IS NOT NULL '
         'AND (g.registration_since IS NULL OR p.started_at>=g.registration_since) '
         'AND (n.reset_at IS NULL OR p.started_at>=n.reset_at) AND (n.card_at IS NULL OR p.started_at>=n.card_at)',
         (bindings,),
@@ -78,4 +94,9 @@ def for_lines(db, reports, allowed):
         result[row['line_id']] = dict(packet_attached=row['attached'], pdp_active=active,
                                       pdp_addresses=row['addresses'] if active else [],
                                       pdp_observed_at=row['observed_at'].isoformat())
+        if include_registration and row['attached'] is True and row['packet_stat'] in ('1', '5'):
+            result[row['line_id']]['registration'] = {
+                'domain': row['packet_domain'] or 'PS', 'observed_at': row['packet_time'],
+                'roaming': row['packet_stat'] == '5',
+            }
     return result

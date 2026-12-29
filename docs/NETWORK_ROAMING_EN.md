@@ -20,7 +20,7 @@ If the codes conflict, the display omits the disputed network. The home PLMN rem
 The line, SIM, binding, radio and network views use this evidence. Telegram uses it for the
 network at the time of a call or SMS. A roaming notification uses the network recorded with
 the event. A later change of serving network cannot change a queued notification.
-Display data does not grant permission to start activity, send a command or set a roaming badge.
+A display label or a location override cannot authorize activity or a modem command.
 
 ## Collect observations
 
@@ -64,7 +64,19 @@ Open **Lines** to see counts and rows for one registration domain. Apply site, r
 | Expired last roaming observation | Muted **R** with the source time and age. The fresh roaming count excludes it. |
 | Unknown or conflicting reports | Unknown or conflict with the available provenance |
 
-The configured gateway site, SIM source country, home PLMN, and serving PLMN remain separate. A numeric PLMN difference is a diagnostic. It does not set the roaming badge.
+### Match the current network
+
+For a fresh registration, compare the numeric serving PLMN with the MCC and MNC of the current SIM. An equal pair means home. A different pair means roaming, including a change of MNC within one country. For example, a subscription with `27002` that registers on `27001` gets **R**. Operator names, a SIM Bank address and a manual map code cannot establish a match.
+
+Use a confirmed MNC length when available. The SIM can supply it in byte 4 of EF_AD. Keep leading zeros. If the MCC matches and the home length is unknown, use the broadcast MNC width. For PCS1900 in MCC 310 to 316, a two-digit broadcast MNC can match the three-digit SIM MNC with a zero suffix. A different MCC already establishes a mismatch. Do not copy the visited MNC length to the home network.
+
+OpenGoIP keeps explicit `equivalent_home_plmns` in the SIM evidence as additional codes. For a listed equivalent, a fresh domain-specific roaming result still requires roaming permission. This setting does not read or replace EF_EHPLMN on a USIM. For PLMN selection, 3GPP specifies that a nonempty USIM EHPLMN list replaces the IMSI-derived code. This dashboard does not select a network or determine charges.
+
+The API keeps the raw registration observation. When numeric comparison applies, `modem_roaming_state` retains the modem result and `roaming_basis` identifies the comparison. The effective state controls the badge, the applicable SIM or group policy, and the automatic PDP check. Without numeric evidence, use the fresh registration status for the specified domain. Unknown or conflicting registration cannot establish home service. A user must still permit automatic PDP in roaming. The packet check can stop activation if it detects roaming without permission. Activity requires current observations in the ledger and a dispatch check.
+
+- [3GPP TS 23.122, section 1.2 and Annex A](https://www.etsi.org/deliver/etsi_ts/123100_123199/123122/18.09.00_60/ts_123122v180900p.pdf) defines HPLMN, equivalent HPLMN and the matching criteria.
+- [3GPP TS 23.003, section 2.2](https://www.etsi.org/deliver/etsi_TS/123000_123099/123003/17.07.00_60/ts_123003v170700p.pdf) defines IMSI fields.
+- [3GPP TS 31.102, section 4.2.18](https://www.etsi.org/deliver/etsi_TS/131100_131199/131102/08.20.00_60/ts_131102v082000p.pdf) specifies EF_AD.
 
 A fresh GoIP SMS keepalive can supply voice (CS) registration. The GHSFVT firmware sends `LOGIN` for both home and roaming registration. With only this evidence, **Network observations** shows **Registered** and **Roaming unknown**. [GHSFVT keepalive builder](../research/firmware_analysis/results/g1_ata/annotated/00039e7c_FUN_00039e7c.c#L23-L89) · [GHSFVT CREG handler](../research/firmware_analysis/results/g1_ata/annotated/00015f9c_FUN_00015f9c.c#L23-L57)
 
@@ -74,7 +86,7 @@ A change in the current gateway registration starts a new interval. The dashboar
 
 The native SMS Server checks voice registration even when the portal is closed. It uses the [per-line modem profile](GS_AND_MODEM_AT_REFERENCE_EN.md#per-line-modem-profiles) on GHSFVT, GST1610 and GS gateways. Each port needs a unique authenticated SMS endpoint. The gateway must report registration and confirm the assigned SIM on the current card path. For a local SIM, the gateway must report an IMSI or ICCID.
 
-The worker normally checks the modem queues every four seconds. At the first idle opportunity it sends `AT+CREG?`. Status 5 confirms roaming. Status 1 confirms home registration. The worker then reads the BCCH lock if available and checks the operator selection mode. It asks for the numeric serving network if the modem supplied a name. The worker starts up to eight background checks on distinct modems per pass. After a full batch it can continue on the next listener pass. Modems on the same gateway can respond at the same time. [Queued work on a modem](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks) has priority over the next automatic check on that modem. The delay for packet data on a physical bank card is separate.
+The worker normally checks the modem queues every four seconds. At the first idle opportunity it sends `AT+CREG?`. The modem reports 5 for roaming and 1 for home registration. The worker then reads the BCCH lock if available and checks the operator selection mode. It asks for the numeric serving network if the modem supplied a name. The worker starts up to eight background checks on distinct modems per pass. After a full batch it can continue on the next listener pass. Modems on the same gateway can respond at the same time. [Queued work on a modem](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks) has priority over the next automatic check on that modem. The delay for packet data on a physical bank card is separate.
 
 The [line card](GS_AND_MODEM_AT_REFERENCE_EN.md#radio-settings-after-registration) uses the results from this registration. The map uses the serving MCC and MNC together with a complete LAC and cell ID. It preserves leading zeros in both codes. A conflicting serving code blocks location lookup. The server does not substitute the home code from the SIM. The external lookup setting stays unchanged.
 
@@ -87,14 +99,13 @@ work and active calls can extend the wait. **Read radio settings** requests a ma
 When the initial registration query fails, a later check asks for the operator first.
 A numeric COPS result can supply the serving PLMN even if CREG fails again. The portal
 and notifications use a five- or six-digit string such as `27001` or `001010`.
-A network name alone cannot identify a PLMN. A PLMN alone cannot establish voice roaming
-or authorize automatic packet data. The voice badge requires current voice evidence.
+A network name alone cannot identify a PLMN. With a fresh LOGIN for the matching SIM,
+the numeric serving code can establish home or roaming even if the modem omits CREG.
 
 A LOGIN report can omit the operator. With continuous registration, the server can show the last
 gateway label for up to 90 seconds after receipt. An empty report cannot extend that time.
-The current modem observation can still supply an operator and a PLMN. The original CREG
-observation supplies the roaming state. A missing label does not reset that observation or authorize
-another activation. An explicit logout or a SIM change invalidates the previous result.
+The current modem observation can still supply an operator and a PLMN. If an operator check confirms the same network but CREG fails, the display can keep the earlier
+CREG result with its original time. That saved result cannot authorize another activation. An explicit logout or a SIM change invalidates the previous result.
 
 A gateway can report the same operator as a name or as a numeric code. If a current modem report confirms the exact pair, a change between these formats preserves the registration time and the roaming result. It cannot start a second automatic PDP activation. A different operator, a change of SIM or a new connection still requires a new check.
 

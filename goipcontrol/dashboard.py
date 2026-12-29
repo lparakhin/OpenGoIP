@@ -8,13 +8,14 @@ import re
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from goipcore.sim_identity import home_plmn, reference, single
+from goipcore.sim_identity import home_plmn, network_country, reference, single
 from portal.permissions import visibility
 from portal.resources import APIError
 
-from . import balance, cell_locations, gateway_gsm, gateway_uptime, network_store, pdp_status
+from . import balance, cell_locations, gateway_gsm, gateway_uptime, network_store, pdp_status, physical_sim
 from .gateway_sim import binding_reports
 from .simbank_observations import matches_card
+from .subscription_api import visible_sims
 
 
 PERIODS = {'15m': 900, '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800}
@@ -59,9 +60,9 @@ BANK_SLOT_EVENTS = ('bank_slot_response_timeout', 'bank_slot_disconnected', 'ban
 
 
 def scope_records(db, user, table):
-    predicate, args = visibility(db, user, table)
     if table == 'sims':
-        predicate = f'({predicate}) AND sims.id IN (SELECT id FROM current_sim_inventory)'
+        return visible_sims(db, user)
+    predicate, args = visibility(db, user, table)
     return db.execute(f'SELECT * FROM {table} WHERE {predicate} ORDER BY _row_order', args).fetchall()
 
 
@@ -181,6 +182,30 @@ def sim_operator(imsi, confirmed=None, operator=None, *, ambiguous=False):
     return operator or single(reference()[1].get(plmn)) or f'{plmn[:3]}/{plmn[3:]}'
 
 
+def roaming_detail(observation, state, domain, packet, gateway, sim, binding):
+    """Explain a numeric comparison or show a separate packet registration."""
+    if state.get('modem_roaming_state') is not None:
+        return {'kind': 'plmn', 'basis': state['roaming_basis'], 'modem': state['modem_roaming_state'],
+                'source': (state['report'] or {}).get('source') if not state.get('registration_source') else None}
+    if (domain != 'CS' or state['registration_state'] != 'registered' or state['freshness'] != 'fresh'
+            or state['roaming_badge'] or not gateway or gateway['line_gsm_state'] != 'registered'
+            or not sim or binding != 'matching'):
+        return None
+    since = gateway.get('line_registration_since')
+    reading = packet.get('registration')
+    for key in ('PS', 'EPS'):
+        other = observation['domains'][key]
+        report = other['report']
+        if other['freshness'] == 'fresh' and report:
+            at = report['observed_at'] or report['received_at']
+            if other['roaming_badge'] == 'current' and (not since or datetime.fromisoformat(at) >= datetime.fromisoformat(since)):
+                return {'kind': 'packet', 'domain': key, 'source': report['source'], 'observed_at': at}
+        elif reading and reading['domain'] == key and reading['roaming']:
+            return {'kind': 'packet', 'domain': key, 'source': 'CGREG' if key == 'PS' else 'CEREG',
+                    'observed_at': reading['observed_at']}
+    return None
+
+
 def line_projection(context, observation, sim, provider, domain, current, gateway, packet):
     state = observation['domains'][domain]
     # A gateway fallback can keep a stale modem report for historical roaming.
@@ -205,6 +230,7 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'ordinal': context['ordinal'], 'enabled': bool(context['enabled']), 'site_id': context['site_id'],
             'status': state['registration_state'], 'freshness': state['freshness'],
             'roaming': state['roaming_state'], 'roaming_badge': state['roaming_badge'],
+            'roaming_detail': roaming_detail(observation, state, domain, packet, gateway, sim, binding),
             'packet_attached': packet.get('packet_attached', gateway['line_packet_attached'] if gateway else None),
             'pdp_active': packet.get('pdp_active'),
             'policy_blocked': state['policy'].get('alert', False), 'policy_revision': state['policy'].get('revision'),
@@ -224,8 +250,9 @@ def line_projection(context, observation, sim, provider, domain, current, gatewa
             'slot_last_seen': gateway['bank_sim_seen_at'] if gateway and provider else None,
             'observed_at': state.get('registration_observed_at') or report.get('observed_at') or report.get('received_at'),
             'observed_source': 'Gateway report' if native_report else state.get('registration_source') or report.get('source'),
-            'roaming_source': roaming.get('source'), 'roaming_domain': roaming.get('domain'),
-            'roaming_observed_at': roaming.get('observed_at') or roaming.get('received_at')}
+            'roaming_source': network_store.roaming_source(state), 'roaming_domain': domain,
+            'roaming_observed_at': (state.get('registration_observed_at') if state.get('modem_roaming_state') else None)
+                                   or roaming.get('observed_at') or roaming.get('received_at')}
 
 
 def inventory(db, user, filters, domain, now):
@@ -244,7 +271,7 @@ def inventory(db, user, filters, domain, now):
     lines, available = [], []
     ordered_ids = [line['id'] for line in scope_records(db, user, 'lines') if line['device_id'] in gateways]
     contexts = network_store.line_contexts(db,ordered_ids)
-    reports = binding_reports(db, ordered_ids, location=True)
+    reports = binding_reports(db, ordered_ids, location=True, include_local_card=True)
     gateway_gsm.supplement(db, reports)
     # A disconnected bank cannot identify a live card, but the operator
     # still needs the path and incidents for the assigned slot.
@@ -270,7 +297,7 @@ def inventory(db, user, filters, domain, now):
     current = current_bindings(db,contexts,now)
     observations = network_store.snapshots(db,contexts,now,catalog,gateways=reports)
     # Apply the same session and card checks as GoIP lines. Keep IP addresses out of the dashboard.
-    packets = pdp_status.for_lines(db, reports, visible_bindings)
+    packets = pdp_status.for_lines(db, reports, visible_bindings, include_registration=domain == 'CS')
     for ident in ordered_ids:
         context = contexts[ident]
         observation = observations[ident]
@@ -619,7 +646,7 @@ def native_bank_slots(db, user, banks):
 
 def source_inventory(db, user, sources, sims, filters, lines, now):
     line_filters = set(filters).intersection(set(LINE_FILTERS)-{'source','source_id'})
-    selected_sims = {line['sim_id'] for line in lines} if line_filters or filters.get('device_id') else None
+    selected_sims = {line['sim_id'] for line in lines} if line_filters or set(filters).intersection({'device_id','profile_id','model','firmware'}) else None
     site = filters.get('site_id')
     site_sims = {line['sim_id'] for line in lines if line['site_id']==site}
     sources = {key: source for key, source in sources.items() if matches(
@@ -634,15 +661,29 @@ def source_inventory(db, user, sources, sims, filters, lines, now):
     activity = Counter()
     live_slots = native_bank_slots(db, user, banks)
     labels = {}
+    physical, software = Counter(), Counter()
+    reads = physical_sim.bank_usim_reads(db, [s['id'] for s in sims.values() if s['bank_iccid']])
+    serving = Counter(network_country(line['serving_plmn']) for line in lines
+                      if line['enabled'] and line['freshness'] == 'fresh' and line['status'] in network_store.REGISTERED)
     connected = {slot_id for slot_id, slot in live_slots.items() if selected_sims is None
                  and (not site or banks[slot['device_id']]['site_id']==site)}
     for sim in sims.values():
         source = sources.get(sim['source_id'])
-        if not source or (selected_sims is not None and sim['id'] not in selected_sims):
+        if selected_sims is not None and sim['id'] not in selected_sims:
+            continue
+        if not source and (sim['source_id'] or filters.get('source') or filters.get('source_id')):
             continue
         if filters.get('group_id') and filters['group_id']!=sim['group_id']:
             continue
-        if site and source['site_id']!=site and sim['id'] not in site_sims:
+        if site and (not source or source['site_id']!=site) and sim['id'] not in site_sims:
+            continue
+        # The subscription list also contains physical cards without a provider.
+        # Count each current identity once, never the history of earlier IMSIs.
+        read = reads.get((sim['id'], sim['slot_id'], sim['bank_iccid']))
+        imsi = sim['bank_imsi'] if sim['bank_reported'] else sim['imsi']
+        counts = software if source and source['kind'] == 'software_sim' else physical
+        counts[network_country(imsi=read['imsi'] if read else imsi)] += 1
+        if not source:
             continue
         kind=source['kind']
         total[kind]+=1
@@ -685,7 +726,10 @@ def source_inventory(db, user, sources, sims, filters, lines, now):
               'home_operator':labels.get(row['slot_id']) or (
                   sim_operator(row['imsi']) if row['presence']=='present' and user['role']=='admin' else None),
               'identity_read':row['identity_read'],'last_seen':row['last_seen'].isoformat() if row['last_seen'] else None}
-             for row in slots])
+             for row in slots],
+            [{'country': name, 'physical': physical[name], 'software': software[name], 'serving': serving[name]}
+             for name in sorted(physical.keys() | software.keys() | serving.keys(),
+                                key=lambda name: (name is None, -physical[name]-software[name], -serving[name], name))])
 
 
 def gateway_reports(db, lines, start, end):
@@ -757,7 +801,7 @@ def summary(db, user, query):
     incidents_now=incidents(db,lines,now,site_devices,sites)
     events=network_events(db,user,lines,sims,start,end)
     reports=gateway_reports(db,lines,start,end)
-    ready,balances,activity,slots=source_inventory(db,user,sources,sims,filters,lines,now)
+    ready,balances,activity,slots,countries=source_inventory(db,user,sources,sims,filters,lines,now)
     registration=Counter(line['status'] for line in lines if line['enabled'] and line['freshness']=='fresh')
     total_lines=sum(line['enabled'] for line in lines)
     total_devices=sum(device['state']!='disabled' for device in devices)
@@ -807,7 +851,7 @@ def summary(db, user, query):
     return {'snapshot_id':uuid4().hex,'as_of':now.isoformat(),'window':{'from':start.isoformat(),'to':end.isoformat(),'mode':mode},
             'applied_filters':filters,'domain':domain,'effective_scope':'all' if user['role']=='admin' else 'assigned groups',
             'metrics':metrics,'series':points,'bucket_size':bucket,'sms':sms,'queue_counts':dict(pending),
-            'gateways':devices,'lines':lines,'source_summary':ready,'balances':balances,'activity':activity,
+            'gateways':devices,'lines':lines,'source_summary':ready,'countries':countries,'balances':balances,'activity':activity,
             'connected_slots':slots,'cell_locations':estimates,
             'sites':[{key:row[key] for key in ('id','name','country','timezone','latitude','longitude','location_source')}
                      for row in sites.values() if row['id'] in visible_sites or (not filters and not devices)],

@@ -20,16 +20,36 @@ def identity(text, pattern):
 
 
 @cache
-def reference():
-    countries, networks = {}, {}
+def _directory():
+    countries, networks, by_plmn = {}, {}, {}
     with files('goipcore').joinpath('mcc_mnc.csv').open(encoding='utf-8', newline='') as source:
         for item in csv.DictReader(source):
             mcc = item['mcc']
             if item['country']:
                 countries.setdefault(mcc, set()).add(item['country'])
+                by_plmn.setdefault(mcc + item['mnc'], set()).add(item['country'])
             if item['network']:
                 networks.setdefault(mcc + item['mnc'], set()).add(item['network'])
-    return countries, networks
+    return countries, networks, by_plmn
+
+
+def reference():
+    return _directory()[:2]
+
+
+def network_country(plmn=None, *, imsi=None):
+    """Use a unique E.212 country. A shared MCC alone cannot locate a network."""
+    if imsi is not None:
+        if not IMSI.fullmatch(imsi):
+            return None
+        plmn = plmn or home_plmn(imsi)
+        mcc = imsi[:3]
+    elif re.fullmatch(r'[0-9]{5,6}', plmn or ''):
+        mcc = plmn[:3]
+    else:
+        return None
+    countries, _, by_plmn = _directory()
+    return single(countries.get(mcc)) or single(by_plmn.get(plmn))
 
 
 def single(values):

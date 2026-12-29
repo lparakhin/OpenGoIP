@@ -516,7 +516,9 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
                             'This value does not confirm packet registration or an active context.'},
         'serving_plmn': plmn_field,
         'creg_stat': {'type': 'integer', 'enum': [1, 5],
-                      'description': 'Current CREG confirmation of home (1) or roaming (5) registration.'},
+                      'description': 'Raw CREG result for home (1) or roaming (5) registration.'},
+        'roaming_state': string('Effective voice roaming state.', enum=['home','roaming','unknown','conflict']),
+        'roaming_basis': string('Source of the effective state, including imsi_plmn and equivalent_home_plmn.'),
         'observed_at': string(format='date-time'), 'operator_name': {'type': ['string', 'null']},
     }, ('registration', 'observed_at')), {'type': 'null'}]},
     'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
@@ -602,7 +604,8 @@ line_status_description = (
     'A fresh registration can include a serving_operator name and a serving_plmn string with a two- or three-digit MNC. '
     'The server uses the current gateway report and matching radio observations. Conflicting codes suppress the identity. '
     'roaming_badge is current, stale or null. A badge includes roaming_source, roaming_observed_at, '
-    'and the nullable serving_plmn and home_operator. The operator name does not contain the badge. '
+    'and the nullable serving_plmn, home_plmn and home_operator. With a numeric comparison, roaming_basis, '
+    'modem_roaming_state and modem_source preserve the reason and the original evidence. '
     'Administrators see last_bank_timeout for 15 minutes after a timeout on the assigned slot. '
     'It includes at, reason and a nullable TCP delivery event from the same endpoint. '
     'remote_sim_path describes the current assignment for users who can see it. '
@@ -616,9 +619,10 @@ for line_path in ('/api/v1/lines', '/api/v1/lines/{id}'):
 operation('get','/api/v1/lines/{id}/network','Current network observations',
           description='gateway_report gives the GSM state and SMS keepalive time. A fresh explicit registration '
           'denial in the CS domain has its own registration_reject with the CREG observation time. '
-          'CREG status 1 or 5 gives CS home or roaming while fresh gateway reports confirm the same registration. '
-          'The native worker checks an idle supported line once per registration. '
-          'A gateway report alone supplies registration with roaming unknown. '
+          'Compare the current serving PLMN with the home MCC and MNC from the IMSI. The response preserves '
+          'modem_roaming_state and sets roaming_basis for that comparison. Without both network identities, '
+          'a fresh CREG status of 1 or 5 can establish home or roaming for CS. A LOGIN without either source '
+          'supplies registration with roaming unknown. '
           'A pending SIM assignment has gsm_state awaiting_sim_report and a null report time.')
 operation('get','/api/v1/lines/{id}/network/history','Network observation history',params=[
     {'name':'before','in':'query','schema':cursor_field},
@@ -985,6 +989,12 @@ for key, purpose in (('summary','Read a scoped NOC snapshot'),('metrics','Read s
                      ('topology','Read scoped gateway, site, and binding paths'),('incidents','Read scoped incidents and events')):
     operation('get',f'{dashboard_root}/{key}',purpose,params=dashboard_filters+[wallboard_header])
 dashboard_packet_status = (
+    'countries lists the scoped physical SIM and SoftSIM subscription counts (physical and software) by home '
+    'network country. serving counts fresh registered GoIP lines in the selected domain by serving network '
+    'country. A null country means unknown. These counts do not give device coordinates. '
+    'The effective roaming state and policy use the current home and serving PLMN comparison when available. '
+    'roaming_detail retains the modem result (kind plmn, basis, modem, source). Without a numeric comparison '
+    'or a voice roaming status it can show separate packet evidence (kind packet, domain, source, observed_at). '
     'Physical lines include nullable packet_attached and pdp_active flags for GPRS attachment and an active '
     'PDP context. Each flag requires separate evidence. Null means unknown. The snapshot omits PDP addresses.'
 )

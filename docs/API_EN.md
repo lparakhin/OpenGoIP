@@ -36,6 +36,10 @@ Use `GET /api/v1/free-call-operators` to list operators with saved numbers. Set 
 
 `GET /api/v1/dashboards/summary` gives a scoped snapshot. The `metrics`, `topology`, `incidents`, `drilldown`, and `export` routes use the same query service. The `events` stream sends an invalidation notification when scoped network evidence changes. The portal also polls for other source changes and freshness transitions. Layout writes require an expected revision when the layout already exists. A wallboard request adds `X-GoIP-Wallboard` to the authenticated snapshot request. Its separate capability cannot grant permission to a management route. [NOC guide](NOC_SUMMARY_EN.md)
 
+The `countries` rows in `summary` and `topology` contain a nullable country name, `physical` and `software` subscription counts and a `serving` count of current registered GoIP lines. The rows use the same permission scope as the inventory. See [Network geography](NOC_SUMMARY_EN.md#compare-subscription-countries).
+
+The [network matching rules](NETWORK_ROAMING_EN.md#match-the-current-network) apply to registration and policy. In dashboard lines, `roaming_detail.kind` is `plmn` for a numeric comparison or `packet` for a separate packet roaming indication. The detail can be null. In the radio response, `gateway_report.roaming_state` gives the effective state. `creg_stat` retains the modem value when available.
+
 In `summary` and `topology`, each GoIP line has separate `packet_attached` and `pdp_active` flags. A null value means unknown. The responses omit PDP addresses. Use `roaming_badge` with `roaming_domain`, `roaming_source` and `roaming_observed_at` to distinguish a current roaming report from an earlier one. The shorter **Registered** label in the diagram does not change the API status values.
 
 ## Entry and change

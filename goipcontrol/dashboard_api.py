@@ -189,7 +189,7 @@ def read(db,user,route,query,*,wallboard=False):
     if route=='export':
         return exported(snapshot,query)
     keys={'metrics':('metrics','series','bucket_size','sms'),
-          'topology':('gateways','lines','sites','source_summary','vowifi_lines'),
+          'topology':('gateways','lines','sites','source_summary','countries','vowifi_lines'),
           'incidents':('incidents','events','gateway_reports')}
     meta={key:snapshot[key] for key in ('snapshot_id','as_of','window','applied_filters','domain','effective_scope')}
     if route == 'topology' and not wallboard:

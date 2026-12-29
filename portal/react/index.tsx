@@ -6,6 +6,7 @@ import { QueueBars, Registration, SiteMap, Sparkline, TrafficChart } from './cha
 import type { Api, CellEstimate, Filters, Incident, Inspect, Layout, Line, Metric, PanelId, PanelSetting, Settings, Site, Snapshot, User } from './types';
 import { label, panelTitles, providerNames, registrationLabel, registrationStatus, time, transportNames } from './types';
 import { Connections, PacketBadges, PresetIcon, RoamingBadge, RouteGraph, VirtualLines } from './operations';
+import { CountryMap } from './countries';
 import { mountRecords } from './records';
 import { printScope, saveSummaryImage, saveConsolePDF } from './export';
 
@@ -142,7 +143,7 @@ function GridMatrix({data,zone,inspect,wallboard}:{data:Snapshot;zone:string;ins
           line.source?providerNames[line.source]:null,line.policy_blocked?'Roaming policy blocks activity':null,line.observed_at].filter(Boolean).join(' · ');
         return <button type="button" disabled={wallboard} className={'noc-matrix-cell '+tone} key={line.id} title={detail}
           aria-label={detail} onClick={()=>inspect('lines',line.id,'Line '+line.ordinal+' details')}>
-          {line.ordinal}{line.roaming_badge&&<small className={line.roaming_badge}> R</small>}</button>;
+          {line.ordinal} <RoamingBadge line={line} now={Date.parse(data.as_of)}/></button>;
       })}</div>
       {!wallboard&&<div className="noc-links">{Object.entries(transportNames).map(([kind,title])=>{
         const status=device.transports[kind];
@@ -202,9 +203,9 @@ function Empty({children}:{children:ReactNode}) {
   return <p className="noc-empty">{children}</p>;
 }
 
-function Panel({id,children,width,subtitle}:{id:PanelId;children:ReactNode;width:string;subtitle?:string}) {
-  return <section className={'noc-panel panel-'+id+' panel-width-'+width} aria-label={panelTitles[id]}>
-    <header><h2>{panelTitles[id]}</h2>{subtitle&&<small>{subtitle}</small>}</header>
+function Panel({id,children,width,subtitle,title}:{id:PanelId;title?:string;children:ReactNode;width:string;subtitle?:string}) {
+  return <section className={'noc-panel panel-'+id+' panel-width-'+width} aria-label={title||panelTitles[id]}>
+    <header><h2>{title||panelTitles[id]}</h2>{subtitle&&<small>{subtitle}</small>}</header>
     {children}
   </section>;
 }
@@ -293,7 +294,7 @@ function Dialog({title,close,children}:{title:string;close:()=>void;children:Rea
 const tableFields:Record<string,[string,string][]> = {
   vowifi:[['name','VoWiFi line'],['home_operator','SIM operator'],['state','IMS state'],['assigned','SIM assigned'],['source','Provider'],['source_label','Source'],['bank_slot','Bank slot'],['updated_at','Updated'],['expires_at','SIP expiry']],
   gateways:[['name','Gateway'],['state','Transport'],['transports','Connections'],['model','Model'],['firmware','Firmware'],['uptime_seconds','Last uptime (s)'],['uptime_at','Measured'],['boot_at','Last boot'],['observed_at','Last registration or heartbeat']],
-  lines:[['gateway','Gateway'],['ordinal','Line'],['channel','Channel'],['bank_slot','Bank slot'],['status','Registration'],['roaming','Roaming'],['freshness','Freshness'],['home_plmn','Home PLMN'],['home_operator','Home operator'],
+  lines:[['gateway','Gateway'],['ordinal','Line'],['channel','Channel'],['bank_slot','Bank slot'],['status','Registration'],['roaming','Roaming'],['roaming_source','Roaming source'],['roaming_detail','Modem'],['freshness','Freshness'],['home_plmn','Home PLMN'],['home_operator','Home operator'],
     ['serving_plmn','Serving PLMN'],['serving_operator','Serving operator'],['rat','RAT'],['signal','Signal'],['reports','Remote SIM reports'],['cell','Cell ID'],['lac','LAC'],['tac','TAC'],
     ['home_confidence','Operator confidence'],['observed_at','Last observation'],['observed_source','Source']],
   bindings:[['gateway','Gateway'],['ordinal','Line'],['desired','Desired'],['observed','Observed'],['binding','Condition'],['source','Provider'],
@@ -310,6 +311,10 @@ const tableFields:Record<string,[string,string][]> = {
 function tableCell(key:string,value:unknown,zone:string) {
   if (value===null||value===undefined) return '—';
   if (typeof value==='boolean') return value?'Yes':'No';
+  if (key==='roaming_detail') {
+    const d=value as NonNullable<Line['roaming_detail']>;
+    return d.kind==='plmn'?[d.source,label(d.modem)].filter(Boolean).join(' · '):d.source+' · '+d.domain+' roaming';
+  }
   if (key==='reports') return Object.entries(value as Record<string,number>).map(([kind,n])=>label(kind)+' ×'+n).join(' · ');
   if (['time','observed_at','uptime_at','boot_at','created_at','slot_last_seen','last_seen','updated_at','expires_at'].includes(key)) return time(String(value),zone,true);
   if (key==='remote_sim_path') return simPaths[String(value)]||label(String(value));
@@ -655,12 +660,12 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
     switch(id){
       case 'reports':
       case 'traffic':return <TrafficChart data={data} reports={id==='reports'} trend={consoleView} zone={zone} inspect={inspect} range={editRange} wallboard={readOnly}/>;
-      case 'map':return <SiteMap key={query} sites={data.sites} cells={data.cell_locations} lines={data.lines} zone={zone}
+      case 'map':return <CountryMap key={query} countries={overview?data.countries:undefined}><SiteMap key={query} sites={data.sites} cells={data.cell_locations} lines={data.lines} zone={zone}
         changeCode={isAdmin&&!board?async (row:CellEstimate,plmn:string|null)=>{
           await api('dashboards/cell-operator',{method:'POST',body:JSON.stringify({line_id:row.line_id,operator:row.operator,plmn})});
           setRefresh(value=>value+1);
         }:undefined}
-        inspect={inspect} gateways={data.gateways} wallboard={readOnly} select={id=>updateFilter('site_id',id)} edit={isAdmin?setAction:undefined}/>;
+        inspect={inspect} gateways={data.gateways} wallboard={readOnly} select={id=>updateFilter('site_id',id)} edit={isAdmin?setAction:undefined}/></CountryMap>;
       case 'network':return <Registration lines={data.lines} inspect={inspect} wallboard={readOnly}/>;
       case 'matrix':return <GridMatrix data={data} zone={zone} inspect={inspect} wallboard={readOnly}/>;
       case 'vowifi':return <VirtualLines lines={data.vowifi_lines||[]} inspect={inspect} wallboard={readOnly} zone={zone}/>;
@@ -675,7 +680,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
     }
   };
 
-  return <article data-live={live==='Live'} className={'noc theme-'+settings.theme+(board?' noc-wallboard':'')+(consoleView?' noc-console':'')} aria-labelledby="noc-title">
+  return <article data-live={live==='Live'} className={'noc theme-'+settings.theme+(board?' noc-wallboard':'')+(consoleView?' noc-console':'')+(overview?' noc-home':'')} aria-labelledby="noc-title">
     <header className="noc-head">
       <div><h1 id="noc-title">{consoleView&&<><span className="noc-brand">Network operations</span>{' '}</>}{title||wallPreset}</h1><p>{board?'OpenGoIP':data?.effective_scope==='all'?'All permitted inventory':'Assigned groups'} <span>·</span> {domainNames[domain]} <span>·</span> {zone}</p></div>
       <div className="noc-head-right"><div role="status" className={'noc-live'+(live==='Live'?' active':stale||blocked?' delayed':'')}>{live}</div>
@@ -740,6 +745,7 @@ function Summary({api,user,onWallboard,onExpired}:Props) {
       <div className={'noc-grid'+(consoleView?' noc-overview-grid':'')+(data.vowifi_lines===null?' no-ims':'')}>
         {consoleView&&<Connections services={data.services} inspect={inspect} wallboard={Boolean(board)}/>}
         {panels.filter(panel=>panel.id!=='vowifi'||data.vowifi_lines!==null).map(panel=><Panel key={panel.id} id={panel.id} width={panel.width}
+        title={overview&&panel.id==='map'&&data.countries?'Network geography':undefined}
         subtitle={panel.id==='traffic'||panel.id==='reports'?range?'Historical window':period:panel.id==='network'||panel.id==='map'?'GoIP · '+domainNames[data.domain]:
           panel.id==='vowifi'?'IMS · '+data.vowifi_lines?.filter(line=>line.state==='registered').length+' / '+data.vowifi_lines?.length+' registered':
           panel.id==='topology'?data.lines.length+' GoIP'+(consoleView&&data.vowifi_lines?' · '+data.vowifi_lines.length+' VoWiFi':''):panel.id==='matrix'?data.gateways.length+(data.gateways.length===1?' gateway':' gateways'):

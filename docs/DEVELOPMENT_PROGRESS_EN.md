@@ -1,5 +1,46 @@
 # Development progress
 
+## Live routes and home network rules
+
+DASH-01 to DASH-06, DASH-12 to DASH-15, DASH-20, DASH-24 to DASH-27,
+DASH-38, DASH-39, ROAM-01 to ROAM-06, ROAM-08, SIMOV-01, LANG-07 and API-02.
+
+The [operations view](../portal/react/operations.tsx) shows the route from the
+SIM source to the serving network. The user can find a line by PLMN, filter
+the routes by state and inspect the time and source of a roaming result.
+The [country map](../portal/react/countries.tsx) and table show physical SIMs,
+SoftSIMs and current serving lines separately. The [summary service](../goipcontrol/dashboard.py)
+applies inventory permissions and filters before it counts the subscriptions.
+
+The [network comparison](../goipcore/roaming.py) checks the current PLMN against
+the IMSI. The [projection](../goipcontrol/network_store.py) keeps the modem
+report and calculates the applicable policy after the comparison. A change of
+serving PLMN can change the policy without a second registration report.
+The [PDP scheduler](../goipcontrol/pdp_defaults.py) checks the same effective
+state and the permission for this assignment. A display cache cannot authorize a
+command. See the [matching rules and 3GPP references](NETWORK_ROAMING_EN.md#match-the-current-network)
+and the [stage report](stage_reports/12_RESULT_EN.md#live-routes-and-home-network-rules).
+
+With `GOIP_TEST_DATABASE_URL` set to a temporary database and
+`PYTHONPATH=tests_postgres:tests:.`, the following checks passed.
+
+* `python3 tools/check_dev.py` ran 502 application tests and 60 reference tests.
+* `python3 -m unittest -v test_dashboard test_network_observations test_subscription_activity test_foundation.PostgresTests.test_runtime_openapi_and_english_portal test_telegram_monitor`
+  passed 71 tests. A further 24 selected cases in `test_gateway_registration`,
+  `test_gateway_settings` and `test_remote_sim_registration` passed with
+  simulated gateway sessions.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`,
+  `GOIP_TEST_BACKEND=postgres npm run test:ui` and `npm run test:browser`
+  passed. Chromium checked the country view, route filters, badges and
+  wallboard. The test widths ranged from 320 to 3840 pixels.
+* `python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+  `python3 tools/repository_manifest.py` and
+  `python3 tools/repository_checks.py --verify-manifest` checked the delivery files.
+
+Schema 127 and the firmware did not change. The tests did not use a physical
+modem, access the live VPS or measure operator charges. The server does not
+read EF_EHPLMN from the USIM.
+
 ## Modem poll timing and gateway settings
 
 ARCH-04, GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, SIM-04, SIM-06,

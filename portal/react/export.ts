@@ -83,7 +83,7 @@ export async function saveConsolePDF(element:HTMLElement) {
   const sheet=Array.from(document.styleSheets).find(s=>s.href&&new URL(s.href).pathname==='/summary.css');
   if(!sheet)throw Error('Missing dashboard styles');
   const copy=element.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('dialog,nav,.noc-toolbar,.noc-extra-filters,.noc-asof,.noc-head-right,.noc-panel-actions,.noc-chart-tip,.noc-notice:not(.problem),.noc-incidents button,.noc-site-list button+button').forEach(node=>node.remove());
+  copy.querySelectorAll('dialog,nav,.country-reset,.network-layers,.noc-toolbar,.noc-extra-filters,.noc-asof,.noc-head-right,.noc-panel-actions,.noc-chart-tip,.noc-notice:not(.problem),.noc-incidents button,.noc-site-list button+button').forEach(node=>node.remove());
   const container=document.createElement('div');
   container.className='noc-mode';
   const style=document.createElement('style');
@@ -91,6 +91,7 @@ export async function saveConsolePDF(element:HTMLElement) {
     Array.from(sheet.cssRules,r=>r.cssText).join('\n')+
     '.noc-mode{font:14px system-ui;padding:14px}.noc-console:not(.noc-wallboard){padding:0}'+
     '.noc-print-scope{display:block;color:var(--noc-muted);font-size:13px;margin:6px 0;overflow-wrap:anywhere}'+
+    '.noc-home .country-list,.noc-home .flow-list{flex-basis:auto;height:auto;max-height:none;overflow:visible}'+
     '.noc-console .panel-reports{min-height:290px}.noc-console .noc-panel{padding-block:8px}';
   container.append(style,copy);
   const markup=new XMLSerializer().serializeToString(container);

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import unittest
 
-from goipcore.roaming import policy_verdict, project_registration, resolve_operators
+from goipcore.roaming import apply_network_match, network_match, policy_verdict, project_registration, resolve_operators
 from goipcore.telemetry import EC25, GSM_HEX, QUECCELL, modem_observation, native_observation
 
 
@@ -54,6 +54,39 @@ class TelemetryTests(unittest.TestCase):
 
 
 class RoamingTests(unittest.TestCase):
+    def test_current_plmn_compares_imsi_digits_and_mnc_width(self):
+        for imsi, network, expected in (
+                ('270020123456789', '27002', ('home', '27002')),
+                ('270020123456789', '27001', ('roaming', '27002')),
+                ('001010123456789', '001010', ('home', '001010')),
+                ('310260123456789', '31026', ('home', '310260')),
+                ('310261123456789', '31026', ('roaming', '310261')),
+                ('310261123456789', '310260', ('roaming', '310261')),
+                ('270020123456789', 'LUXGSM', (None, None)),
+                ('270020123456789', '00000', (None, None)),
+                (None, '27002', (None, None)), ('invalid', '27002', (None, None))):
+            with self.subTest(imsi=imsi, network=network):
+                self.assertEqual(network_match(imsi, {}, network), expected)
+        self.assertEqual(network_match('270020123456789', {'home_basis': 'ambiguous'}, '25001'), ('roaming', None))
+        self.assertEqual(network_match('270020123456789', {'home_plmn': '270020'}, '27002'), ('roaming', '270020'))
+        self.assertEqual(network_match('270020123456789', {'home_plmn': '27001'}, '27002'), (None, None))
+        self.assertEqual(network_match('270020123456789', {'equivalent_home_plmns': ['27001']}, '27001'),
+                         ('equivalent', '27002'))
+
+    def test_current_network_policy_keeps_modem_evidence_and_requires_registration(self):
+        for stat in ('home', 'roaming', 'unknown'):
+            for match in ('home', 'roaming'):
+                state = dict(freshness='fresh', registration_state='registered', roaming_state=stat)
+                apply_network_match(state, match)
+                self.assertEqual((state['roaming_state'], state['modem_roaming_state']), (match, stat))
+                self.assertEqual(state['roaming_badge'], 'current' if match == 'roaming' else None)
+                verdict = policy_verdict({'mode':'prohibited'}, state['roaming_state'], None, None)
+                self.assertEqual(verdict['activity_allowed'], match == 'home')
+        for freshness, reg in [('stale','registered'), ('fresh','conflict'), ('fresh','not_registered'), ('fresh','denied')]:
+            state = dict(freshness=freshness, registration_state=reg, roaming_state='unknown')
+            apply_network_match(state, 'roaming')
+            self.assertEqual(state['roaming_state'], 'unknown')
+
     def test_registry_ambiguous_width_and_mvno_priority_conflict(self):
         catalog = {'networks':[{'plmn':'00101','name':'Two','source':'fixture'},
                               {'plmn':'001010','name':'Three','source':'fixture'}],

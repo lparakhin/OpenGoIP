@@ -123,8 +123,11 @@ class SettingsSync(PostgresCase):
 
     def test_disable_blocks_activation_but_keeps_status_and_roaming_checks(self):
         self.start()
-        report = dict(binding_id='assignment', desired_state='bound', observed_state='bound',
-                      registration_state='registered', gateway_report_fresh=True, line_creg=dict(fresh=True, stat=1))
+        fixtures.GatewayRegistrationTests.automatic_exchange(self, self.worker, self.peer, [
+            (b'AT+CREG?', b'+CREG: 0,1\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK'),
+            (b'AT+COPS?', b'ERROR')])
+        with Connection(self.settings) as db:
+            report = registration_poll.binding_reports(db, [self.line])[self.line]
         entry = dict(line_id=self.line, profile_id='ghsfvt-radio-m26', previous_profile=None, await_login=False,
                      settings_requested=True, refresh_after=None, module_logout_at=None, refresh_radio=False,
                      retry_radio=False, packet_ready=True, pdp_due=True, allow_roaming=False, creg_due=False,

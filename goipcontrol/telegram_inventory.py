@@ -49,8 +49,8 @@ def current_roaming(snapshot, since):
     voice = snapshot['domains']['CS']
     if voice['freshness'] != 'fresh' or voice['roaming_badge'] != 'current' or not network_store.registered(voice):
         return False
-    evidence = voice['report']
-    observed = datetime.fromisoformat(evidence['observed_at'] or evidence['received_at'])
+    evidence = voice['report'] or {}
+    observed = datetime.fromisoformat(voice.get('registration_observed_at') or evidence.get('observed_at') or evidence['received_at'])
     if isinstance(since, str):
         since = datetime.fromisoformat(since)
     return since is None or observed >= since

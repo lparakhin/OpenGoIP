@@ -3,6 +3,8 @@
 from enum import StrEnum
 import json
 
+from goipcore.network import reported_plmn
+
 from . import fplmn_store, gst_modems, pdp_defaults, radio_config, sms_profiles, toolkit_store
 from .gateway_sim import binding_reports
 from .sms_lab import admitted_session
@@ -54,7 +56,11 @@ def toolkit_card(db, line_id):
     return None
 
 
-def next_phase(db, entry, report):
+def activation_due(entry):
+    return entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None
+
+
+def next_phase(db, entry, report, *, states=None):
     """Derive one transition from durable observations on an idle modem."""
     if not registered(report) or entry['await_login']:
         return Phase.IDLE
@@ -74,8 +80,12 @@ def next_phase(db, entry, report):
     if repair and (not current or not creg.get('operator_plmn')):
         entry['operator_first'] = True
     if entry['packet_ready'] and report['observed_state'] == 'bound' and report['gateway_report_fresh']:
-        if (current and (entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None)
-                and pdp_defaults.admitted(report, entry['allow_roaming'])
+        # A completed COPS query can identify the network even when CREG failed.
+        # The first registration check and every post-restart refresh still run first.
+        numeric = report.get('line_cops') or reported_plmn(report['line_operator'])
+        if ((current or (numeric and not entry['creg_due'] and entry['later_login']))
+                and activation_due(entry)
+                and pdp_defaults.admitted(db, entry['line_id'], report, entry['allow_roaming'], states=states)
                 and not radio_config.gprs_blocked(db, entry['line_id'])):
             return Phase.ACTIVATION
         if entry['read_ready'] and (current or entry['later_login']):
@@ -173,9 +183,14 @@ def due(db, admissions):
     if not entries:
         return
     reports = binding_reports(db, [entry['line_id'] for entry in entries], include_local_card=True)
+    # One database projection per scheduler pass, even on a multi-port reconnect.
+    states = pdp_defaults.activation_states(db, {
+        e['line_id']: reports[e['line_id']] for e in entries if e['packet_ready'] and not e['await_login']
+        and activation_due(e) and not e['refresh_radio'] and (not e['creg_due'] or reports[e['line_id']]['line_creg'])
+    })
     for entry in entries:
         report = reports[entry['line_id']]
-        phase = next_phase(db, entry, report)
+        phase = next_phase(db, entry, report, states=states)
         if phase == Phase.IDLE:
             continue
         if phase in (Phase.PACKET, Phase.FORBIDDEN, Phase.TOOLKIT):
@@ -254,8 +269,29 @@ def current(db, run):
         return (registered(report) and report['observed_state'] == 'bound' and report['gateway_report_fresh']
                 and (not run.sim_file or run.card_epoch == fplmn_store.card_epoch(db, line, report)))
     if run.pdp:
-        return pdp_defaults.admitted(report, run.pdp.roaming)
+        return pdp_defaults.admitted(db, line, report, run.pdp.roaming)
     return registered(report)
+
+
+def display_observation(db, run):
+    """A COPS-only repair can complete a name without replacing a valid CREG."""
+    value = run.observation
+    if (run.registration_at or not run.operator_first or not value.get('value')
+            or value.get('mode') not in ('auto', 'manual', 'fallback')):
+        return value
+    previous = binding_reports(db, [run.admission.line_id])[run.admission.line_id]
+    creg = previous['line_creg'] or previous.get('display_creg')
+    if not creg or not creg['fresh'] or creg['epoch'] != run.epoch:
+        return value
+    if creg['operator_plmn']:
+        same_network = creg['operator_plmn'] == value['value']
+    else:
+        name = creg['operator_name'] or previous['line_operator']
+        same_network = name and name.casefold() == (value.get('operator_name') or '').casefold()
+    if not same_network:
+        return value
+    # Keep the original time. Never use this field for command admission.
+    return dict(value, _display_creg={'stat': creg['stat'], 'at': creg['observed_at'].isoformat()})
 
 
 def finish(db, run, success):
@@ -264,7 +300,7 @@ def finish(db, run, success):
         'UPDATE line_registration_checks SET lease_until=NULL,observed_at=COALESCE(?,observed_at),'
         'observation=COALESCE(?::jsonb,observation),probe_backoff=CASE WHEN ? THEN 0 ELSE probe_backoff END '
         'WHERE line_id=? AND session_id=? AND lease_until>clock_timestamp()',
-        ((run.registration_at or run.operator_at) if success else None, json.dumps(run.observation) if success else None,
+        ((run.registration_at or run.operator_at) if success else None, json.dumps(display_observation(db, run)) if success else None,
          bool(success and run.observation.get('value') and run.observation.get('mode')
               and (not run.lock_query or run.observation.get('bcch'))), run.admission.line_id, run.session_id),
     )
@@ -302,6 +338,7 @@ def settings(db, line_id, report):
         return {}
     operator = saved['observation'].copy()
     operator.pop('_sms_epoch', None)
+    operator.pop('_display_creg', None)
     lock = operator.pop('bcch', None)
     return {
         target: dict(target=target, observed_at=saved['observed_at'].isoformat(), observation=result,

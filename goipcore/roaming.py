@@ -1,5 +1,7 @@
 """Read-model rules for independent registration domains and roaming policy."""
+from .network import reported_plmn
 from .operators import resolve_home
+from .sim_identity import IMSI, home_plmn
 
 
 CONFIRMED = {'registered_home': 'home', 'registered_roaming': 'roaming'}
@@ -39,6 +41,45 @@ def resolve_operators(sim, evidence, catalog):
             'equivalent_home_plmns': evidence.get('equivalent_home_plmns', []),
             'brand': brand, 'brand_state': 'rule_match' if brand else 'conflict' if best else 'unknown',
             'confidence': {'explicit_length': 'high', 'registry_unique': 'registry'}.get(home['state'], 'undetermined')}
+
+
+def network_match(imsi, subscription, serving):
+    """Match the current numeric network. TS 23.122, 1.2 and Annex A."""
+    serving = reported_plmn(serving)
+    if not serving or not imsi or not IMSI.fullmatch(imsi) or imsi.startswith('000') or serving.startswith('000'):
+        return None, None
+    home = subscription.get('home_plmn')
+    if home and (reported_plmn(home) != home or not imsi.startswith(home)):
+        return None, None
+    # Annex A uses the broadcast MNC width when the MCC matches. For PCS1900
+    # the SIM stores three digits even for a two-digit broadcast.
+    if not home and imsi[:3] == serving[:3]:
+        width = 6 if '310' <= serving[:3] <= '316' else len(serving)
+        home = imsi[:width]
+    # A different MCC proves the mismatch even without a home MNC length.
+    # Do not use the visited network's width to extract a subscriber digit.
+    if not home and subscription.get('home_basis') != 'ambiguous':
+        home = home_plmn(imsi)
+    if home == serving or ('310' <= serving[:3] <= '316' and len(serving) == 5 and home == serving + '0'):
+        return 'home', home
+    if serving in subscription.get('equivalent_home_plmns', ()):
+        return 'equivalent', home
+    return 'roaming', home
+
+
+def apply_network_match(registration, match):
+    """Keep the original modem observation separate from the effective rule."""
+    if (not match or registration['freshness'] != 'fresh'
+            or registration['registration_state'] not in (*CONFIRMED, 'registered')):
+        return
+    modem = registration['roaming_state']
+    # Configured equivalents can have a different service state for each domain.
+    # A positive modem roaming report on an equivalent still needs permission.
+    state = (modem if modem in ('home', 'roaming') else 'home') if match == 'equivalent' else match
+    registration.update(modem_roaming_state=modem, roaming_state=state,
+                        roaming_basis='equivalent_home_plmn' if match == 'equivalent' else 'imsi_plmn',
+                        roaming_badge='current' if state == 'roaming' else None,
+                        registration_state='registered_' + state)
 
 
 def project_registration(reports, epoch, now, online):

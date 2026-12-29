@@ -3,13 +3,14 @@ from datetime import UTC, datetime, timedelta
 from dataclasses import replace
 import json
 from uuid import uuid4
+from unittest import TestCase
 from unittest.mock import patch
 
 from goipcontrol import cell_locations, sms_profiles
 from goipcore import wloc
 
 from goipcontrol.database import Connection, migrate
-from goipcontrol.dashboard import window
+from goipcontrol.dashboard import roaming_detail, window
 from goipcontrol.sms_worker import Datagram, OfflineSmsWorker
 from goipcore.sms_wire import Profile
 
@@ -18,6 +19,30 @@ from test_network_observations import NetworkFixture
 
 
 ROOT = '/api/v1/dashboards/'
+
+
+class RouteIndicatorTests(TestCase):
+    def test_packet_badge_requires_current_matching_evidence(self):
+        state = dict(registration_state='registered', freshness='fresh', roaming_badge=None)
+        gateway = dict(line_gsm_state='registered', line_registration_since='2026-01-03T00:00:00+00:00')
+        home = dict(home_plmn='25002', equivalent_home_plmns=['25099'])
+        domains = {key: dict(freshness='unknown', report=None) for key in ('PS', 'EPS')}
+        route = dict(subscription=home, serving={'plmn': '25099'}, domains=domains)
+
+        def detail(binding='matching'):
+            return roaming_detail(route, state, 'CS', {}, gateway, {'imsi': '250021234567890'}, binding)
+
+        self.assertIsNone(detail())
+        report = dict(source='CEREG', observed_at='2026-01-02T00:00:00+00:00')
+        domains['EPS'].update(freshness='fresh', roaming_badge='current', report=report)
+        self.assertIsNone(detail())  # Earlier registration.
+        report['observed_at'] = '2026-01-03T00:00:01+00:00'
+        self.assertEqual(detail(), dict(kind='packet', domain='EPS', **report))
+        self.assertIsNone(detail('mismatch'))
+        state['registration_state'] = 'registered_home'
+        self.assertIsNone(detail())
+        state.update(registration_state='registered', freshness='stale')
+        self.assertIsNone(detail())
 
 
 class DashboardTests(NetworkFixture):
@@ -63,6 +88,29 @@ class DashboardTests(NetworkFixture):
         self.assertEqual(self.metric(stale,'gateway_online_now')['status'],'stale')
         self.assertTrue(any(item['title']=='Registration observation expired' for item in stale['incidents']))
 
+    def test_countries_include_unassigned_subscriptions_and_fresh_serving_networks(self):
+        source = self.post('sim-sources', {'name': 'Profiles', 'kind': 'software_sim', 'group_id': self.group})['id']
+        for index, imsi in enumerate(['270021234567890', '001010123456789', '310260123456789', '310160123456789']):
+            self.post('sims', {'label': f'Unassigned {index}', 'source_id': source, 'group_id': self.group, 'imsi': imsi})
+        async def register():
+            worker = OfflineSmsWorker(self.settings, self.admission, 'countries')
+            ticket = await self.register(worker)
+            await self.observe(worker, ticket, '+COPS: 0,2,"27001",7')
+            await self.observe(worker, ticket, '+CREG: 1,5')
+        asyncio.run(register())
+        countries = self.read(ROOT+'summary')['countries']
+        rows = {r['country']: (r['physical'], r['software'], r['serving']) for r in countries}
+        self.assertEqual(rows, {'Russia': (1, 0, 0), 'Luxembourg': (0, 1, 1),
+                                'United States of America': (0, 1, 0), None: (0, 2, 0)})
+        self.assertEqual(self.read(ROOT+'topology')['countries'], countries)
+        self.assertEqual(self.read(ROOT+'summary', source_id=source)['countries'][0]['serving'], 0)
+        self.assertEqual(sum(r['software'] for r in self.read(ROOT+'summary', line_id=self.line['id'])['countries']), 0)
+        self.assertEqual(sum(r['serving'] for r in self.read(ROOT+'summary', domain='EPS')['countries']), 0)
+        self.assertNotIn('270021234567890', json.dumps(self.read(ROOT+'summary')))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sms_lab_sessions SET network_valid_until=clock_timestamp()-interval '1 second'")
+        self.assertFalse(any(row['serving'] for row in self.read(ROOT+'summary')['countries']))
+
     def test_gateway_reports_keep_multiplicity_beyond_timeline_and_respect_scope(self):
         with Connection(self.settings) as db:
             db.execute(
@@ -103,6 +151,8 @@ class DashboardTests(NetworkFixture):
             self.assertEqual(observer.get(ROOT+'drilldown',params={'dataset':'vowifi'}).json()['items'],[])
             hidden=observer.get(ROOT+'summary',params={'device_id':device}).json()
             self.assertFalse(hidden['lines'])
+            self.assertEqual(hidden['countries'], [])
+            self.assertEqual(scope['countries'], [{'country':'Russia','physical':1,'software':0,'serving':0}])
             csv=observer.get(ROOT+'export',params={'device_id':device})
             self.assertEqual(csv.status_code,200)
             self.assertNotIn('Other gateway',csv.text)

@@ -42,7 +42,7 @@ ROAM-01. Normalized states: home, roaming, unknown, conflict; freshness and regi
 
 ROAM-02. CS, PS and EPS observations to be kept separately from domain, raw status, home/serving PLMN, source, device/session/binding epoch, observed_at, received_at and valid_until. Summary selects domain for service and capabilities; the rest are shown in detail. Difference domains should not be wiped with boolean. Source without domain mark domain=unspecified. In conflict of equally relevant fresh sources, status conflict; selection rule and divergence are available at UI/API.
 
-ROAM-03. Next to the operator/signal and at SIM Summary show text badge **R** for fresh confirmed roaming. Tooltip: Roaming, serving PLMN, Home Operator, domain, Time and Source. The home is missing the R. Unknown does not mean home. On stale roaming, leave the contour/muffled R with the "last watch", age and gray state of the network; do not show it as current confirmation. Derived PLMN mismatch show separately as a guess, not as a confirmed R. The icon is available in screen reader and is not dependent on color alone.
+ROAM-03. Show **R** for fresh roaming next to the operator and on SIM Summary. Compare the serving PLMN with the current IMSI as specified in the [network matching rules](NETWORK_ROAMING_EN.md#match-the-current-network). Use the same result for the applicable rules. Keep the original modem observation and the comparison source. Show the domain, time, home and serving networks. Retain the age of an expired roaming observation with a muted outline. Keep unknown separate from home. Supply accessible text for each indicator.
 
 ROAM-04. Registered home and allowed roaming - green registration; R has a neutral design. Roaming is not a malfunction in itself. Mark policy-prohibited roaming as a separate red policy issue. Preserve the actual registered_roaming state. Searching is yellow; unknown/stale/unbound is gray; and fresh denied is red. Do not mix network, cost and availability of SMS/call in one place.
 
@@ -71,9 +71,9 @@ ROAM-12. For each legacy profile, make coverage: if native roaming stat/domain/s
 |DIST-T03|Site failure creates a related incident and stale observations; does not create 20 false network denied. After reconnect, the old answer does not change the new SIM epoch..|
 |DIST-T04|The recorded capacity fixture verifies steady state, the full reconnect and due-job burst; the report contains rates, retention, resources, p95 and failures.|
 |DIST-T05|Measured instability WAN Remote SIM leads to profile admission/degraded states with cause, no promise local-SIM continuity.|
-|ROAM-T01|Fresh stat=1 in confirmed profile: home, green, without R. stat=5: registered roaming, green + R with policy. allowed|
-|ROAM-T02|Bank B, gateway A, home A: does not withdraw R from the country of the bank. Home MVNO/equivalent PLMN mismatch does not create a validated R.|
-|ROAM-T03|The national roaming shows R at modem, despite the overlap of countries.|
+|ROAM-T01|Without comparable codes, fresh stat 1 means home. Fresh stat 5 means roaming. With comparable codes, preserve the modem result and apply the network matching rules.|
+|ROAM-T02|Ignore the location of the bank and the brand. Check explicit equivalent network evidence for the current SIM.|
+|ROAM-T03|A SIM from 27002 on 27001 shows R even if the gateway reports only LOGIN. A return to 27002 restores home service.|
 |ROAM-T04|Expiry freshness leaves the last R muffled over time; summary excludes it from fresh roaming count; home event does not form.|
 |ROAM-T05|CS home / PS roaming shows at domain; unspecified/conflicting sources does not lose provenance.|
 |ROAM-T06|Forbidden roaming leaves the actual registration + R, issues policy alert and blocks the prohibited activity; unknown is processed at policy.|

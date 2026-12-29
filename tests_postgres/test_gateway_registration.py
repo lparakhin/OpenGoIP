@@ -2607,6 +2607,42 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(admin.get(url).json()['roaming_badge'], 'current')
             self.assertFalse(after['bridge_busy'])
 
+    def test_operator_only_repair_keeps_voice_display_on_the_same_registration(self):
+        from types import SimpleNamespace
+        from goipcontrol.gateway_sim import binding_reports
+        from goipcontrol.registration_poll import display_observation
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'M26')
+            self.automatic_exchange(worker, peer, [
+                (b'AT+CREG?', b'+CREG: 0,5\r\nOK'), (b'AT+QLOCKF?', b'+QLOCKF: 0\r\nOK'),
+                (b'AT+COPS?', b'ERROR')])
+            summary = '/api/v1/dashboards/summary?line_id=' + line
+            before, = admin.get(summary).json()['lines']
+            self.assertEqual(before['roaming_badge'], 'current')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_registration_checks SET last_turn_at=now()-interval '61 seconds'")
+            self.radio_login(worker, peer, 73)
+            self.automatic_exchange(worker, peer, [
+                (b'AT+COPS?', b'+COPS: 0,0,"MegaFon RUS"\r\nOK'), (b'AT+COPS=3,2', b'OK'),
+                (b'AT+COPS?', b'+COPS: 0,2,"25002"\r\nOK'), (b'AT+COPS=3,0', b'OK'),
+                (b'AT+CREG?', b'ERROR')])
+            after, = admin.get(summary).json()['lines']
+            self.assertEqual((after['roaming_badge'], after['serving_plmn']), ('current', '25002'))
+            self.assertEqual(after['roaming_observed_at'], before['roaming_observed_at'])
+            self.assertNotIn('_display_creg', admin.get('/api/v1/lines/' + line + '/radio').text)
+            with Connection(self.settings) as db:
+                # Earlier voice evidence must not authorize automatic packet operations.
+                current = binding_reports(db, [line])[line]
+                self.assertIsNone(current['line_creg'])
+                other = SimpleNamespace(admission=SimpleNamespace(line_id=line), operator_first=True,
+                                        epoch=current['display_creg']['epoch'], registration_at=None,
+                                        observation={'mode': 'auto', 'value': '27001'})
+                self.assertNotIn('_display_creg', display_observation(db, other))
+                db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp() WHERE line_id=?", (line,))
+            next_row, = admin.get(summary).json()['lines']
+            self.assertIsNone(next_row['roaming_badge'])
+            self.assert_system_writes(line)
+
     def test_gateway_cycle_rechecks_missing_evidence_only_after_fresh_heartbeat(self):
         with self.client() as admin:
             line, peer, worker, _ = self.detected_line(admin, 'G610')
@@ -2647,10 +2683,50 @@ class GatewayRegistrationTests(PostgresCase):
                 (b'AT+CREG?', b'ERROR')])
             url = '/api/v1/lines/' + line
             row = admin.get(url).json()
-            self.assertEqual((row['serving_plmn'], row['roaming_badge'], row['pdp_active']), ('25002', None, False))
+            self.assertEqual((row['serving_plmn'], row['roaming_badge'], row['pdp_active']), ('25002', 'current', False))
+            summary = '/api/v1/dashboards/summary?line_id=' + line
+            route, = admin.get(summary).json()['lines']
+            self.assertEqual((route['status'], route['roaming_badge']), ('registered_roaming', 'current'))
+            self.assertEqual((route['home_plmn'], route['serving_plmn']), ('25001', '25002'))
+            self.assertEqual(route['roaming_source'], 'IMSI / PLMN')
+            self.assertEqual(route['roaming_detail']['modem'], 'unknown')
+            with Connection(self.settings) as db:
+                db.execute("UPDATE line_registration_checks SET reads=jsonb_set(reads,'{pdp,created_at}',"
+                           "to_jsonb(now()-interval '61 seconds')) WHERE line_id=?", (line,))
+            route, = admin.get(summary).json()['lines']
+            self.assertEqual(route['roaming_detail']['basis'], 'imsi_plmn')
+            self.assertEqual(route['roaming_badge'], 'current')
             view = admin.get(url + '/radio').json()
             self.assertEqual(view['observed'][0]['observation']['mode'], 'auto')
             self.assertEqual({x['request']['target'] for x in view['operations']}, {'pdp', 'fplmn'})
+            from goipcontrol import gateway_sim, pdp_defaults
+            with Connection(self.settings) as db:
+                report = gateway_sim.binding_reports(db, [line])[line]
+                self.assertIsNone(report['line_creg'])
+                self.assertFalse(pdp_defaults.admitted(db, line, report, False))
+                self.assertTrue(pdp_defaults.admitted(db, line, report, True))
+                db.execute("UPDATE gateway_sim_observations SET registration_since=clock_timestamp() WHERE line_id=?", (line,))
+                report = gateway_sim.binding_reports(db, [line])[line]
+                self.assertFalse(pdp_defaults.admitted(db, line, report, True))
+            self.assert_system_writes(line)
+
+    def test_numeric_login_without_creg_checks_the_same_home_and_roaming_rules_before_pdp(self):
+        from goipcontrol import gateway_sim, pdp_defaults
+        with self.client() as admin:
+            line, peer, worker, _ = self.detected_line(admin, 'M26')
+            self.automatic_exchange(worker, peer, [(b'AT+CREG?', b'ERROR')])
+            for seq, network, expected in ((73, '25001', 'home'), (74, '25002', 'roaming'), (75, '25001', 'home')):
+                packet = (f'req:{seq};id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;'
+                          f'gsm_status:LOGIN;pro:{network};CGATT:1;signal:23;').encode()
+                self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, packet, *peer))
+                worker.receive(packet, peer)
+                item = admin.get('/api/v1/lines/' + line).json()
+                self.assertEqual((item['serving_plmn'], item['roaming_state']), (network, expected))
+                with Connection(self.settings) as db:
+                    report = gateway_sim.binding_reports(db, [line])[line]
+                    self.assertIsNone(report['line_creg'])
+                    self.assertEqual(pdp_defaults.admitted(db, line, report, False), expected == 'home')
+                    self.assertTrue(pdp_defaults.admitted(db, line, report, True))
             self.assert_system_writes(line)
 
     @patch('goipcontrol.registration_poll.READ_DELAY', 0)
@@ -3399,7 +3475,13 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(admin.get(summary).json()['total'], 1)
             read(1)
             item = admin.get(url).json()
-            self.assertEqual((item['roaming_state'], item['roaming_badge']), ('home', None))
+            # A change in CREG does not change the serving PLMN or the IMSI.
+            self.assertEqual((item['roaming_state'], item['roaming_badge']), ('roaming', 'current'))
+            self.assertEqual(item['roaming_source'], 'IMSI / PLMN')
+            state = admin.get(url + '/network').json()['domains']['CS']
+            self.assertEqual(state['modem_roaming_state'], 'home')
+            self.assertEqual(state['report']['values']['registration'], 'registered_home')
+            self.assertEqual(state['roaming_basis'], 'imsi_plmn')
             read(5)
             heartbeat(75, 'LOGOUT')
             self.assertIsNone(admin.get(url).json()['roaming_badge'])

@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import {useState, type ReactNode} from 'react';
 import type {Inspect, Line, Service, Snapshot, VirtualLine} from './types';
 import {label,providerNames,registrationLabel,registrationStatus,time} from './types';
 
@@ -47,13 +47,28 @@ function elapsed(from:string,now:number) {
   return age<60?age+'s':age<3600?Math.floor(age/60)+'m '+age%60+'s':Math.floor(age/3600)+'h '+Math.floor(age%3600/60)+'m';
 }
 
+function networkTitle(line:Line) {
+  const d=line.roaming_detail;
+  return ['Serving PLMN '+(line.serving_plmn||'unknown'),'Home PLMN '+(line.home_plmn||'unknown'),
+    'Home operator '+(line.home_operator||'unknown'),line.roaming_domain,line.roaming_source,
+    d?.kind==='plmn'&&(d.basis==='equivalent_home_plmn'?'Equivalent home PLMN':'IMSI / PLMN'),
+    d?.kind==='plmn'&&(d.source||'Modem')+' · '+label(d.modem),line.roaming_observed_at]
+    .filter((item,i,all)=>item&&all.indexOf(item)===i).join(' · ');
+}
+
 export function RoamingBadge({line,now}:{line:Line;now?:number}) {
-  if(!line.enabled||!line.roaming_badge)return null;
+  if(!line.enabled)return null;
+  if(!line.roaming_badge){
+    const detail=line.roaming_detail;
+    if(registrationStatus(line)!=='registered')return null;
+    if(detail?.kind!=='packet')return <b className="noc-roam-detail unconfirmed" title="Roaming unknown" aria-label="Roaming unknown">?</b>;
+    const title=['Packet roaming',detail.domain,detail.source,detail.observed_at,networkTitle(line),'Voice roaming unknown'].join(' · ');
+    return <b className="noc-roam-detail packet" title={title} aria-label={title}>R {detail.domain}</b>;
+  }
   const stale=line.roaming_badge==='stale';
   const at=line.roaming_observed_at;
   const title=[stale?'Roaming last observed':'Roaming',stale&&at&&now&&elapsed(at,now)+' ago',
-    'Serving PLMN '+(line.serving_plmn||'unknown'),'Home operator '+(line.home_operator||line.home_plmn||'unknown'),
-    line.roaming_domain,line.roaming_source,at].filter(Boolean).join(' · ');
+    networkTitle(line)].filter(Boolean).join(' · ');
   return <b className={'noc-r '+line.roaming_badge} title={title} aria-label={title}>R</b>;
 }
 
@@ -84,13 +99,43 @@ function compareRoutes(a:Route,b:Route) {
 }
 
 export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;now:number;inspect:Inspect;wallboard:boolean;signal:(line:Line)=>ReactNode}) {
+  const [filter,setFilter]=useState('All');
+  const [search,setSearch]=useState('');
   const virtual=data.vowifi_lines||[];
   const routes=[...data.lines,...virtual].sort(compareRoutes);
   if(!routes.length)return <p className="noc-empty">No lines match this scope.</p>;
   const attention=new Set(data.incidents.filter(item=>!item.suppressed).map(item=>item.line_id));
+  const groups:Record<string,(line:Route)=>boolean>={
+    All:()=>true,
+    Registered:r=>'assigned' in r?r.state==='registered':registrationStatus(r).startsWith('registered'),
+    Roaming:r=>'gateway' in r&&r.enabled&&(r.roaming_badge==='current'||r.roaming_detail?.kind==='packet'),
+    'Needs review':r=>'assigned' in r?r.state!=='registered':attention.has(r.id)||!registrationStatus(r).startsWith('registered')||
+      r.binding==='mismatch'||r.policy_blocked,
+    GPRS:r=>'gateway' in r&&r.enabled&&r.packet_attached===true,
+    PDP:r=>'gateway' in r&&r.enabled&&r.pdp_active===true,
+  };
+  const query=search.trim().toLowerCase();
+  const shown=wallboard?routes:routes.filter(r=>groups[filter](r)&&(!query||
+    [sourceName(r),r.bank_slot&&'Slot '+r.bank_slot,r.home_operator,'gateway' in r?
+      [r.gateway,'Line '+r.ordinal,r.sim_label,r.channel,r.serving_operator,r.serving_plmn,r.home_plmn].join(' '):'VoWiFi '+r.name]
+      .join(' ').toLowerCase().includes(query)));
+  const unknown=data.lines.some(line=>registrationStatus(line)==='registered'&&!line.roaming_badge&&!line.roaming_detail);
+  const roaming=data.lines.some(line=>line.roaming_badge==='current');
+  const packet=data.lines.some(line=>line.roaming_detail?.kind==='packet');
   return <div className="flow-map">
+    {!wallboard&&<>
+      <div className="flow-controls" role="group" aria-label="Filter routes">
+        {Object.entries(groups).map(([key,test])=><button type="button" key={key} aria-pressed={filter===key}
+          title={key==='Roaming'?'Confirmed roaming in the selected domain or a packet network':undefined}
+          onClick={()=>setFilter(key)}>{key} <b>{routes.filter(test).length}</b></button>)}
+        <input type="search" aria-label="Search routes" placeholder="Find SIM, gateway or PLMN" value={search}
+          onChange={event=>setSearch(event.target.value)}/>
+      </div>
+      <div className="flow-head" aria-hidden="true"><span>Source</span><span>SIM / slot</span>
+        <span>Gateway / line</span><span>Serving network</span></div>
+    </>}
     <ul className="noc-route-list flow-list" aria-label="Routes by SIM source and physical slot" tabIndex={0}>
-      {routes.map(line=>{
+      {shown.map(line=>{
         const ims='assigned' in line;
         const assigned=ims?line.assigned:line.desired==='bound';
         const state=ims?line.state:registrationStatus(line);
@@ -103,7 +148,7 @@ export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;no
         const slot=bank&&line.bank_slot?'Slot '+line.bank_slot:'';
         const carrier=assigned&&!wallboard?line.home_operator:null;
         const card=slot||(!ims&&!wallboard&&line.sim_label)||carrier||(assigned?'Assigned SIM':'No SIM');
-        const status=label(binding);
+        const status=binding==='matching'?'Matched':label(binding);
         const seen=!ims&&line.slot_last_seen;
         const note=[carrier!==card&&carrier,status].filter(Boolean).join(' · ');
         return <li key={dataset+(ims?line.id||line.name:line.id)} className={!ims&&attention.has(line.id)?'attention':''}>
@@ -118,7 +163,7 @@ export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;no
             <Node icon={ims?'ims':'globe'} name={ims?'IMS':line.serving_operator||line.serving_plmn||'Unknown PLMN'}
               markers={!ims&&<RoamingBadge line={line} now={now}/>}
               detail={<>{!ims&&line.serving_plmn&&line.serving_operator&&<span>{line.serving_plmn} · </span>}
-                <span title={!ims&&state==='registered'?'Registered · roaming unknown':label(state)}>
+                <span className="flow-registration" title={ims?label(state):(state==='registered'?'Registered · roaming unknown':label(state))+' · '+networkTitle(line)}>
                 {state==='registered_roaming'?'Registered':registrationLabel(state)}</span>
                 {ims&&line.expires_at&&<span className="flow-age"> · SIP {expires(line.expires_at,now)}</span>}
                 {!ims&&signal(line)}</>} tone={end}/>
@@ -126,10 +171,12 @@ export function RouteGraph({data,inspect,wallboard,signal,now}:{data:Snapshot;no
         </li>;
       })}
     </ul>
+    {!shown.length&&<p className="noc-empty">No routes match. <button onClick={()=>{setFilter('All');setSearch('');}}>Clear filters</button></p>}
     {!wallboard&&<div className="noc-panel-actions">
       <button onClick={()=>inspect('lines',undefined,'GoIP lines')}>GoIP lines · {data.lines.length}</button>
       {data.vowifi_lines&&<button onClick={()=>inspect('vowifi',undefined,'VoWiFi lines')}>VoWiFi lines · {virtual.length}</button>}
-      {routes.length>8&&<span>{routes.length} routes · Scroll for more</span>}
+      <span className="flow-key">{shown.length!==routes.length&&<span role="status">{shown.length} of {routes.length} · </span>}
+        {[packet&&'R PS / EPS · Packet roaming',roaming&&'R · Roaming',unknown&&'? · Roaming unknown'].filter(Boolean).join('   ')}</span>
     </div>}
   </div>;
 }

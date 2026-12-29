@@ -7,6 +7,8 @@ Use the FastAPI portal with the current PostgreSQL schema. Summary opens after s
 - Select a preset, a scope, a period, and a registration domain. Open **More filters** for the home and serving PLMN, roaming, equipment profile, or SIM source. A filter does not grant access to another group.
 - Check the scope, time zone and snapshot time above the indicators. The time stamp identifies the last successful snapshot. If updates fail or stall, the dashboard shows the connection state and keeps the last snapshot for the current filters. A change to the filters loads data for the new scope before showing its indicators.
 - Start with **Lines and SIM routes** to compare registration and assignment on the same row. The list groups routes by source and sorts bank slots by physical number. **SIM Bank** shows the bank and slot. **SoftSIM** shows a software profile. **Unassigned** identifies a line without an assignment. Scroll in the panel for more rows. Select a route to inspect the line. Use the connection counts to inspect gateways with SMS Server, Remote SIM, or RADMIN configured.
+- Use **Registered**, **Roaming**, **Needs review**, **GPRS** or **PDP** to restrict the route list. The search box accepts a SIM label, slot, gateway, line, channel, operator or PLMN. The route controls leave the eight indicators and map in their selected scope.
+- Compare **SIM countries** with **Sites and cells** in **Network geography**. Select a country on the map or in the table to zoom in. Select **World view** to return.
 - Follow the arrows on live connections. They indicate the direction of a route and its current status. They do not measure traffic. The diagram shows the age of the registration report and counts down to SIP expiry. The thin bar below the filters shows the refresh interval. Pause, delayed data, a disconnected session and history stop the animation. The dashboard respects the reduced motion setting in your browser.
 - Select a KPI, a status, a line, or an item in the topology to open a table. Press Escape to return to the same view. You can change the chart interval with the pointer or enter an exact UTC interval in **Custom**.
 - Use **Edit layout** to change theme, time zone, refresh interval, panel order or width, and start page. A personal layout belongs to its owner. Administrators can save shared layouts. When a revision has changed, the API rejects the old update.
@@ -26,9 +28,11 @@ Compare the same channel, domain and observation time. **Gateways online** count
 
 ## Read the indicators on a GoIP route
 
-In **Lines and SIM routes**, **Registered** means that the line has a network registration. A gateway LOGIN alone cannot identify the home network or confirm roaming.
+A **Registered** line has a current network registration. Use its network indicator to check roaming.
 
-- A blue **R** on the network icon indicates that the modem reported roaming in the selected domain. A gray **R** with a dashed border shows an earlier roaming report. Point to **R** to see the source, domain, serving PLMN and report time. If there is no **R**, check the line details to distinguish home registration from unknown roaming status.
+- A blue **R** means roaming. The server compares the current serving PLMN with the home MCC and MNC from the IMSI. For example, a SIM with home PLMN `27002` on serving PLMN `27001` is roaming. The two networks share an MCC. If the code comparison is unavailable, the server can use the modem registration status for the selected domain. See the [matching rules](NETWORK_ROAMING_EN.md#match-the-current-network).
+- Point to **R** for both PLMNs, the domain, time and evidence. Open the line for the modem result. A gray **R** with a dashed border refers to an earlier observation. A **?** means the roaming state is unknown.
+- **R PS** and **R EPS** identify current packet roaming when voice roaming is unknown. The **Roaming** route filter includes these lines. The voice counters keep them in **Registered · roaming unknown**.
 - **GPRS** beside the antenna indicates attachment to the packet network.
 - **PDP** beside the antenna indicates an active PDP context. GPRS attachment alone cannot confirm an active context.
 
@@ -58,7 +62,15 @@ The diagram hides each packet indicator when its state is off or unknown. Select
 
 The SMS panel shows submitted and received counts for the selected period. **Failed or unknown attempts** includes both `failed` and `unknown` submission attempts by finish time. The dashboard API retains the field name `failed` for this combined series. An unknown outcome does not prove that the SMS failed. Check the queue before you take action. The chart records unique durable inbound events and confirmed submissions. A gap shows that the bucket has no measurement for that series. The service uses historical attribution from the event and job records. A filter without durable attribution can make a series unavailable. The SIM provider panel counts connected bank TCP slots even before the bank identifies the card. The ready SIM count uses card or provider evidence. The panel keeps currencies separate and gives scheduled activity its own status. The event panel groups nearby repetitions and opens the scoped event log. [Network observations](NETWORK_ROAMING_EN.md) · [Subscription activity](SUBSCRIPTION_ACTIVITY_LAB_EN.md)
 
+## Compare subscription countries
+
+The **SIM** and **SoftSIM** columns count visible physical cards and software subscriptions by home network. The unfiltered inventory includes unassigned cards. **Serving** counts enabled GoIP lines with fresh registration in the selected domain. A VoWiFi route has no cellular serving network.
+
+The map uses the local E.212 directory. A country can have home subscriptions, serving lines or both. The table keeps **Unknown** if the data cannot resolve one country. A shared MCC can need the complete PLMN. No country is a gateway location measurement.
+
 ## Find a gateway on the map
+
+Select **Sites and cells** in **Network geography**.
 
 For GoIP-4, GoIP-8, GoIP-16 and GoIP-32, verify the detected modem on the correct port. The map can use a complete GSM LAC and Cell ID pair from a current GST report on M26, M35 or G610. If the panel waits for a matching SIM report, check the assignment and the Remote SIM path on **GoIP lines**.
 

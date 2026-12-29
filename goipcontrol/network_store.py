@@ -5,7 +5,7 @@ import hashlib
 import json
 
 from goipcore.network import reported_plmn
-from goipcore.roaming import policy_verdict, project_registration, resolve_operators
+from goipcore.roaming import apply_network_match, network_match, policy_verdict, project_registration, resolve_operators
 from goipcore.sim_identity import reference, single
 from goipcore.telemetry import DOMAINS, REGISTRATION
 
@@ -58,7 +58,7 @@ def line_context(db, line_id):
 
 
 def confirmed_context(context, sim):
-    """Resolve the visible SIM for display without changing the observation history stamp."""
+    """Use a confirmed SIM without changing the observation history stamp."""
     return {**context, 'sim_id': sim['id'], 'sim_alias': sim['label'], 'sim_group': sim['group_id'],
             'imsi': sim['imsi'], 'iccid': sim['iccid']}
 
@@ -71,17 +71,27 @@ def display_snapshots(db, ids, gateways, now=None):
     from . import gateway_gsm
     gateways = {key: dict(gateways[key]) for key in ids}
     gateway_gsm.supplement(db, gateways)
+    return gateway_snapshots(db, gateways, now)
+
+
+def gateway_snapshots(db, gateways, now=None, *, require_enabled=False):
+    if not gateways:
+        return {}
     contexts = {}
     missing = {}
-    for key, ctx in line_contexts(db, ids).items():
+    for key, ctx in line_contexts(db, list(gateways)).items():
         gateway = gateways[key]
+        if require_enabled and (not ctx['enabled'] or ctx['source_enabled'] == 0 or ctx['desired_state'] != 'bound'):
+            continue
         if ctx['binding_id'] != gateway['binding_id'] or ctx['binding_generation'] != gateway['generation']:
             continue
         contexts[key] = ctx
         if not ctx['sim_id'] and gateway['observed_state'] == 'bound':
             missing[gateway['sim_id']] = key
     if missing:
-        for sim in db.execute('SELECT id,label,group_id,iccid,imsi FROM sims WHERE id=ANY(?)', (list(missing),)):
+        for sim in db.execute('SELECT s.id,s.label,s.group_id,s.iccid,s.imsi FROM sims s '
+                              'LEFT JOIN sim_sources src ON src.id=s.source_id '
+                              'WHERE s.id=ANY(?) AND s.enabled=1 AND COALESCE(src.enabled,1)=1', (list(missing),)):
             key = missing[sim['id']]
             contexts[key] = confirmed_context(contexts[key], sim)
     return snapshots(db, contexts, now or clock(db), registry(db), gateways=gateways)
@@ -100,10 +110,13 @@ def line_roaming(db, gateways, allowed):
             if network['serving']['plmn']:
                 fields['serving_plmn'] = network['serving']['plmn']
         if voice['roaming_badge']:
-            report = voice['report']
-            fields.update(roaming_observed_at=report['observed_at'] or report['received_at'],
-                          roaming_source=report['source'], serving_plmn=network['serving']['plmn'],
-                          home_operator=network['subscription']['home_operator'])
+            report = voice['report'] or {}
+            if 'modem_roaming_state' in voice:
+                fields.update(roaming_basis=voice['roaming_basis'], modem_roaming_state=voice['modem_roaming_state'],
+                              modem_source=None if voice.get('registration_source') else report.get('source'))
+            fields.update(roaming_observed_at=voice.get('registration_observed_at') or report.get('observed_at') or report.get('received_at'),
+                          roaming_source=roaming_source(voice), serving_plmn=network['serving']['plmn'],
+                          home_plmn=network['subscription']['home_plmn'], home_operator=network['subscription']['home_operator'])
         result[key] = fields
     return result
 
@@ -260,6 +273,7 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
     # The modem epoch can outlive a logout and a new LOGIN. Limit the display
     # to the current voice session without changing stored evidence or PS/EPS.
     serving_reports = reports
+    since = None
     if (gateway and gateway['line_gsm_state'] in ('registered', 'not_registered', 'denied')
             and gateway.get('line_registration_since')):
         since = datetime.fromisoformat(gateway['line_registration_since'])
@@ -267,9 +281,9 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
         reports = [r for r in reports if r['kind'] != 'registration' or r['domain'] != 'CS'
                    or (r['observed_at'] or r['received_at']) >= since]
     serving = serving_details(serving_reports, epoch, now, online, catalog)
-    # Only scoped display callers supply a gateway. An operator read is not a
-    # ledger entry and must not authorize activity or emit a roaming event.
-    creg = gateway.get('line_creg') if gateway else None
+    # Gateway evidence is scoped to the current assignment. PDP rechecks
+    # native reports only. Activity dispatch requires the observation ledger.
+    creg = (gateway.get('line_creg') or gateway.get('display_creg')) if gateway else None
     if (creg and creg['epoch'] == epoch and creg['profile'] == context['profile_id'] and
             gateway['binding_id'] == context['binding_id'] and gateway['generation'] == context['binding_generation']):
         at = creg['observed_at']
@@ -280,7 +294,8 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
         }
         # A scoped modem read supplies the visited network, even when LOGIN
         # only names it. Keep conflicting evidence out of the location key.
-        plmn = creg.get('operator_plmn')
+        # On an operator-only repair, COPS has its own later timestamp below.
+        plmn = creg.get('operator_plmn') if gateway.get('line_creg') else None
         if plmn and creg['fresh'] and online and creg['valid_until'] > now:
             if serving['plmn'] and serving['plmn'] != plmn:
                 serving = dict(plmn=None, operator=None, country=None, basis='conflict', report=None)
@@ -297,12 +312,6 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
         report = registration['report']
         registration['report'] = public_report(report) if report else None
         registration['conflicts'] = [public_report(r) for r in registration['conflicts']]
-        registration['policy'] = {'revision': policy['revision'], **policy_verdict(
-            policy['policy'], registration['roaming_state'], operators['home_plmn'], serving['plmn'],
-        )}
-        if context['sim_id'] is None:
-            registration['policy'] = {'revision': None, 'verdict': 'block', 'activity_allowed': False,
-                                      'reason': 'sim_unobserved', 'alert': False}
         domains[domain] = registration
     diagnostics = [
         {**public_report(r), 'freshness': 'fresh' if online and r['epoch'] == epoch and r['valid_until'] > now else 'stale'}
@@ -311,7 +320,7 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
     locations = {key: context[key] for key in (
         'site_id', 'site', 'site_country', 'site_timezone', 'provider_country',
     )}
-    # Keep display-only information separate from policy decisions and the ledger.
+    # Use only the current gateway session. Never write these readings to the ledger.
     if gateway and gateway['line_gsm_state'] == 'registered':
         cops = gateway.get('line_cops')
         if (cops and online and cops['valid_until'] > now and cops['epoch'] == epoch
@@ -321,17 +330,45 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
             if cops['operator'] and serving['plmn'] == cops['plmn']:
                 serving['operator'] = cops['operator']
         serving = serving_identity(serving, gateway['line_operator'], catalog)
-    home = operators['home_plmn']
-    compared = None if not home or not serving['plmn'] else serving['plmn'] not in (
-        home, *operators['equivalent_home_plmns'],
-    )
+    imsi = context.get('imsi')
+    if gateway and gateway.get('observed_state') == 'bound' and gateway.get('gateway_report_fresh'):
+        imsi = gateway.get('gateway_imsi') or imsi
+    if gateway and gateway.get('observed_state') == 'different_sim':
+        imsi = None
+    local = gateway and not context['binding_id'] and gateway['line_gsm_state'] == 'registered'
+    if local:
+        imsi = gateway.get('gateway_imsi')
+    match, home = network_match(imsi, operators, serving['plmn']) if context['sim_id'] or local else (None, None)
+    if home and not operators['home_plmn']:
+        operators = dict(operators, home_plmn=home, home_basis='imsi_plmn', confidence='derived',
+                         home_operator=single(reference()[1].get(home)))
+    compared = None if not match else match == 'roaming'
     result = {'line_id': context['line_id'], 'ordinal': context['ordinal'], 'gateway': context['gateway'],
             'sim_id': context['sim_id'], 'sim_alias': context['sim_alias'], 'catalog_revision': catalog['revision'],
             **locations, 'subscription': operators, 'serving': serving, 'plmn_mismatch': compared,
             'domains': domains, 'diagnostics': diagnostics, 'as_of': now.isoformat()}
     if gateway:
         add_gateway_report(result, gateway)
+    for domain, registration in domains.items():
+        # A previous PS/EPS registration may outlive a new voice LOGIN. Never
+        # reinterpret the earlier observation with the new serving network.
+        report = registration['report']
+        if (domain == 'CS' or not report or not since
+                or datetime.fromisoformat(report['observed_at'] or report['received_at']) >= since):
+            apply_network_match(registration, match)
+        registration['policy'] = {'revision': policy['revision'], **policy_verdict(
+            policy['policy'], registration['roaming_state'], operators['home_plmn'], serving['plmn'],
+        )}
+        if context['sim_id'] is None:
+            registration['policy'] = {'revision': None, 'verdict': 'block', 'activity_allowed': False,
+                                      'reason': 'sim_unobserved', 'alert': False}
     return result
+
+
+def roaming_source(state):
+    if state.get('modem_roaming_state', state['roaming_state']) != state['roaming_state']:
+        return 'IMSI / PLMN' if state['roaming_basis'] == 'imsi_plmn' else 'Equivalent home PLMN'
+    return (state['report'] or {}).get('source')
 
 
 def registered(domain):
@@ -358,6 +395,8 @@ def emit(db, observation_id, snapshot_value, domain, kind, before=None):
     projected = snapshot_value['domains'][domain]
     report = projected['report']
     serving = snapshot_value['serving']['report']
+    by_network = serving and serving['id'] == observation_id and projected.get('roaming_basis') == 'imsi_plmn'
+    evidence = serving if by_network else report
     payload = {
         'sim_alias': snapshot_value['sim_alias'], 'gateway': snapshot_value['gateway'],
         'site': snapshot_value['site'], 'site_country': snapshot_value['site_country'],
@@ -368,7 +407,8 @@ def emit(db, observation_id, snapshot_value, domain, kind, before=None):
         'serving_plmn': snapshot_value['serving']['plmn'], 'policy': projected['policy'],
         'serving_operator': serving_identity(snapshot_value['serving'])['operator'],
         'serving_source': serving['source'] if serving else None,
-        'source': report['source'], 'observed_at': report['observed_at'] or report['received_at'],
+        'source': 'IMSI / PLMN' if by_network else roaming_source(projected),
+        'roaming_basis': projected['roaming_basis'], 'observed_at': evidence['observed_at'] or evidence['received_at'],
         'portal_path': '/#lines',
     }
     event = db.execute(
@@ -414,7 +454,9 @@ def record(db, context, epoch, observation, *, seconds, observed_at=None, sequen
             old_state, new_state = old['roaming_state'], new['roaming_state']
             if not new['report'] or new_state not in ('home','roaming'):
                 continue
-            selected = new['report']['id'] == inserted['id']
+            serving = after['serving']['report']
+            selected = (new['report']['id'] == inserted['id'] or
+                        (serving and serving['id'] == inserted['id'] and new.get('roaming_basis') == 'imsi_plmn'))
             if selected and old_state in ('home','roaming') and old_state != new_state:
                 emit(db, inserted['id'], after, domain, 'network.roaming.changed', before=old_state)
             if new_state == 'roaming' and new['policy']['alert'] and not (
