@@ -855,8 +855,8 @@
     },
     {
       "path": "docs/DEVELOPMENT_PROGRESS_EN.md",
-      "bytes": 159455,
-      "sha256": "37cc8be51bdd67f75a3927af1ae5682703b3c366b864842087ffd15b9e8bb1e2"
+      "bytes": 160085,
+      "sha256": "df23226f9f91e18c7de73f29143b74a82084a164eba67d0492cedafaae63a294"
     },
     {
       "path": "docs/DEVELOPMENT_ROADMAP_EN.md",
@@ -950,8 +950,8 @@
     },
     {
       "path": "docs/IMPLEMENTATION_STATUS_EN.md",
-      "bytes": 79541,
-      "sha256": "1c06f494bf5062d9e7d932fac74134f872c93f30777ce713f64f1bd7fabd509e"
+      "bytes": 79867,
+      "sha256": "969c0c6ef415b71cc422bfa88edd9a00cebc1ca4e478f8c91906514f77a43e91"
     },
     {
       "path": "docs/INTEGRATIONS_EN.md",
@@ -1355,8 +1355,8 @@
     },
     {
       "path": "docs/stage_reports/15_RESULT_EN.md",
-      "bytes": 681909,
-      "sha256": "1b10760749a6d87f99f6ac45563c7d7684efdfeace7b1e632704f6c618db78d0"
+      "bytes": 683546,
+      "sha256": "cc2a4396ef92c1ee5ce1df06392f5a9fcc68c40fd79ed78a74667940332a6274"
     },
     {
       "path": "docs/summary_dashboard_references.json",
@@ -3025,13 +3025,13 @@
     },
     {
       "path": "research/ASSET_MANIFEST.json",
-      "bytes": 21594,
-      "sha256": "5d87ae52171ae23b5cfa46e40312c75d31616018e89b58b1d23283b25e5039dc"
+      "bytes": 23624,
+      "sha256": "a199fd5e150f642a74ba38ab49a645df2b9f5aebdec39ca52c0814023cacc8d1"
     },
     {
       "path": "research/INDEX_EN.md",
-      "bytes": 7224,
-      "sha256": "9d9b309a2457bc846660d81fe726c9486be722389d0303d6ce8e9ec84a6b2b76"
+      "bytes": 7396,
+      "sha256": "219059bb37c3ef1124666126bab1790c53e278c644a63895d6f00afb26fed19a"
     },
     {
       "path": "research/INDEX_RU.md",
@@ -3062,6 +3062,36 @@
       "path": "research/archives/GoIP_SIM_GitHub_Comparison_2026-11-11.zip",
       "bytes": 18375,
       "sha256": "90ca8bbfe8fe3495410329fada083708faadd697539e7c76f509c4cf50613605"
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-IPsec-assessment.zip",
+      "bytes": 78261,
+      "sha256": "1404664df2431aab0bcb855dfb2b5288c2f4733e9bd3af1456abb57de97b274f"
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-SSH-IPsec-53acd48c.zip",
+      "bytes": 40307,
+      "sha256": "c22f2885daad868496729edf47238d300dee7b42137886fe70009b73efc175ca"
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-audit-53acd48c.zip",
+      "bytes": 91087,
+      "sha256": "90d817fcf9611b5933e45e39ed56656b5404431ecdd3d9ceb4513f35b4f2bb27"
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-cleanup-53acd48c.zip",
+      "bytes": 220439,
+      "sha256": "f1f9f6fc2f906b80f3272bba04188ef291063f05f263eabeef1d391f0866dc54"
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-libssl-53acd48c.zip",
+      "bytes": 76665,
+      "sha256": "9138821093b5ae3a364defe629752f70e9e5b30692bbb17142e32a4ee5ea8a55"
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/README.md",
+      "bytes": 5347,
+      "sha256": "72b3e36ed117ebbc5f3ad4d76a2a0144755c4ca625c0b1d3aba17aae7148dc94"
     },
     {
       "path": "research/archives/vendor_docs/GOIP_sim_server_en.pdf",
@@ -131957,6 +131987,31 @@
       "path": "research/source_documentation_ru/docs/SUMMARY_DASHBOARD_REQUIREMENTS_RU.md",
       "bytes": 32402,
       "sha256": "9f6e4dbc121f1b7b4a196c0c89c59cb2825723519bbc24983b1c5f9ef35d1a5e"
+    },
+    {
+      "path": "research/source_documentation_ru/firmware-53acd48c/IPsec.md",
+      "bytes": 31166,
+      "sha256": "f7d21564e3c23bcc8a170d5e8b3100dfa073a528c2edfd7ad074b2b0d0d24046"
+    },
+    {
+      "path": "research/source_documentation_ru/firmware-53acd48c/VPN.md",
+      "bytes": 20942,
+      "sha256": "f4979b90cb36e8045788ebf0fa4f921407f3c41eb06e0a2bfa3573e7443a6f14"
+    },
+    {
+      "path": "research/source_documentation_ru/firmware-53acd48c/audit.md",
+      "bytes": 44702,
+      "sha256": "5435dcf33abe8a82d512578a35bd9a4ea3edded04cd4ee56faa29844902d027f"
+    },
+    {
+      "path": "research/source_documentation_ru/firmware-53acd48c/cleanup.md",
+      "bytes": 24068,
+      "sha256": "e6b8c5e0ee5fd43cea229f33b3b26e56397a4de37cc0025c7fe16dd072943d32"
+    },
+    {
+      "path": "research/source_documentation_ru/firmware-53acd48c/libssl.md",
+      "bytes": 17982,
+      "sha256": "70a3994cf710a018e9db23f58b0d115f8c89c00c1eb49e3f12c021e4acd30969"
     },
     {
       "path": "research/source_documentation_ru/prompts/00_baseline_audit.md",

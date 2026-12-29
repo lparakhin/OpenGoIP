@@ -1,5 +1,16 @@
 # Development progress
 
+## Firmware research archive
+
+FW-01, COMP-P0-01, COMP-P0-08 and LANG-09.
+
+The [archive index](../research/archives/firmware-53acd48c/README.md) links the five original studies.
+It separates the space measurements for eight packages from the proposed IPsec budget.
+The [stage report](stage_reports/15_RESULT_EN.md#firmware-research-archive) records the integrity checks.
+All 548 tests in `python3 tools/check_dev.py` passed. The separate inventory check
+with `python3 tools/fetch_research_assets.py` found two existing Fibocom hash differences.
+The five new archives match their digests. Device and live tunnel tests remain open.
+
 ## Gateway radio state after restart
 
 GS-001, GS-002, ATREF-004, ATREF-006, SIM-04, SIM-06, DIST-10, FW-01, SEC-03, UI-02 and LANG-01.

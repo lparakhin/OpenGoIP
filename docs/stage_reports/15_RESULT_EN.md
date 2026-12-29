@@ -2,6 +2,32 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Firmware research archive
+
+FW-01, COMP-P0-01, COMP-P0-08 and LANG-09.
+
+The [archive](../../research/archives/firmware-53acd48c/README.md) preserves the audit,
+SSH and IPsec estimates, library checks, BASE measurements and compact IPsec prototype.
+The [asset manifest](../../research/ASSET_MANIFEST.json) identifies the five ZIP files
+and their source revision `53acd48ca2dcc1fe4ff358e510218afadd18295a`.
+
+- The five ZIP files match the source archives byte for byte. All 154 entries in their
+  five SHA-256 lists match. The firmware audit covers 60 distinct input hashes at 65 locations.
+  One input was a local OGIP004 lab sample.
+- The checks matched the eight package hashes in the IPsec study to the firmware inventory.
+  The 16 lab boots and 48 profile checks used QEMU. The table uses the recorded sizes in
+  `GoIP-IPsec/space_lto.csv` and the cleanup study's `summary.csv`.
+- `python3 tools/check_dev.py` passed 488 application tests, 60 reference tests and the portal syntax check.
+- `python3 tools/fetch_research_assets.py` reported two existing differences in
+  `research/web/Fibocom_G600_AT_manual.html` and `research/web/Fibocom_G600_G610_AT_ADD.html`.
+  The files and their asset records match revision `53acd48c`. At that revision, the two
+  file hashes already differed from the recorded digests. The cause remains open.
+- `python3 tools/repository_manifest.py` updates the delivery manifest.
+  `python3 tools/repository_checks.py --verify-manifest` checks the resulting files.
+
+This archive changes no device package or server code. Tests with the original kernels,
+physical boards and a live IPsec peer remain open.
+
 ## Gateway radio state after restart
 
 GS-001, GS-002, ATREF-004, ATREF-006, SIM-04, SIM-06, DIST-10, FW-01, SEC-03, UI-02 and LANG-01.

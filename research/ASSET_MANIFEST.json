@@ -410,6 +410,56 @@
       "origin": "retained_from_development_bundle_0.16",
       "retrieved_at": null,
       "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-audit-53acd48c.zip",
+      "category": "archives",
+      "bytes": 91087,
+      "sha256": "90d817fcf9611b5933e45e39ed56656b5404431ecdd3d9ceb4513f35b4f2bb27",
+      "source_url": null,
+      "origin": "offline_firmware_research_53acd48ca2dcc1fe4ff358e510218afadd18295a",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-SSH-IPsec-53acd48c.zip",
+      "category": "archives",
+      "bytes": 40307,
+      "sha256": "c22f2885daad868496729edf47238d300dee7b42137886fe70009b73efc175ca",
+      "source_url": null,
+      "origin": "offline_firmware_research_53acd48ca2dcc1fe4ff358e510218afadd18295a",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-libssl-53acd48c.zip",
+      "category": "archives",
+      "bytes": 76665,
+      "sha256": "9138821093b5ae3a364defe629752f70e9e5b30692bbb17142e32a4ee5ea8a55",
+      "source_url": null,
+      "origin": "offline_firmware_research_53acd48ca2dcc1fe4ff358e510218afadd18295a",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-cleanup-53acd48c.zip",
+      "category": "archives",
+      "bytes": 220439,
+      "sha256": "f1f9f6fc2f906b80f3272bba04188ef291063f05f263eabeef1d391f0866dc54",
+      "source_url": null,
+      "origin": "offline_firmware_research_53acd48ca2dcc1fe4ff358e510218afadd18295a",
+      "retrieved_at": null,
+      "runtime_dependency": false
+    },
+    {
+      "path": "research/archives/firmware-53acd48c/OpenGoIP-IPsec-assessment.zip",
+      "category": "archives",
+      "bytes": 78261,
+      "sha256": "1404664df2431aab0bcb855dfb2b5288c2f4733e9bd3af1456abb57de97b274f",
+      "source_url": null,
+      "origin": "offline_firmware_research_53acd48ca2dcc1fe4ff358e510218afadd18295a",
+      "retrieved_at": null,
+      "runtime_dependency": false
     }
   ],
   "pdf_inventory": [

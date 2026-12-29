@@ -17,6 +17,7 @@ This index describes the materials retained from development repository0.17. Ori
 |third_party/source|Expanded pinned GitHub sources with their licenses. Research only|
 |web|Saved security research and modem reference pages|
 |archives|Original research ZIP files and earlier vendor inputs|
+|[archives/firmware-53acd48c](archives/firmware-53acd48c/README.md)|Firmware audit, library dependencies, SSH, BASE capacity and compact IPsec tests for GoIP and SIM Bank|
 |source_documentation_ru|Original editable documents retained for translation traceability|
 
 Use ../docs/ and the manifests to identify a function/address before opening C exports. Do not load the entire research tree into one coding-assistant context. Original symlinks and special nodes are recorded in the source manifests; unsafe filesystem links were not created.

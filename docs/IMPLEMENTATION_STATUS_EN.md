@@ -1,5 +1,10 @@
 # Development stage status
 
+The [firmware research archive](../research/archives/firmware-53acd48c/README.md)
+preserves five studies for revision `53acd48c`. It includes capacity measurements
+for eight packages and the limits of the QEMU tests. The released images and
+services remain unchanged. The choice of SSH and IPsec implementation remains open.
+
 [Gateway radio checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks) now use
 one AT session per gateway and preserve separate registration, packet, toolkit and SIM
 file results per line. Schema 124 adds recovery after listener and device restarts.
