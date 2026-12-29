@@ -90,7 +90,7 @@ def radio_endpoint(db, settings, line_id, target):
         return profile_id, 'Configure the native SMS Server.'
     if not endpoint['online']:
         return profile_id, 'Waiting for the line to register with the SMS Server.'
-    if profile_id in sms_profiles.DETECTED_IDS and not endpoint['unique_peer']:
+    if not endpoint['unique_peer']:
         return profile_id, 'Check the SMS Server source address and port for this line. Each line needs a unique endpoint.'
     return profile_id, None
 
@@ -100,6 +100,16 @@ def read(db, settings, user, line_id):
     row(db, 'lines', line_id, user)
     profile_id, reason = radio_endpoint(db, settings, line_id, 'operator')
     info = {'modem': sms_profiles.MODELS.get(profile_id), 'pdp_supported': profile_id in sms_profiles.RADIOS}
+    info['bridge_phase'] = registration_poll.bridge_phase(db, line_id)
+    info['bridge_busy'] = info['bridge_phase'] != 'idle'
+    activity = db.execute(
+        'SELECT gateway_at,gateway_at_until>clock_timestamp() AS held '
+        'FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL', (line_id,),
+    ).fetchone()
+    if activity and activity['gateway_at']:
+        info['gateway_at'] = activity['gateway_at']
+        if activity['held']:
+            info.update(bridge_busy=True, bridge_phase='gateway')
     # A gateway reports GSM status independently of support for active modem commands.
     report = binding_reports(db, [line_id]).get(line_id, {})
     gateway = None
@@ -178,16 +188,6 @@ def read(db, settings, user, line_id):
         history = [item for item in history if item['request']['target'] != target]
         history.append(result)
     info['fplmn_supported'] = sms_profiles.radio_profile_issue(profile_id, 'fplmn') is None
-    info['bridge_phase'] = registration_poll.bridge_phase(db, line_id)
-    info['bridge_busy'] = info['bridge_phase'] != 'idle'
-    activity = db.execute(
-        'SELECT gateway_at,gateway_at_until>clock_timestamp() AS held '
-        'FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL', (line_id,),
-    ).fetchone()
-    if activity and activity['gateway_at']:
-        info['gateway_at'] = activity['gateway_at']
-        if activity['held']:
-            info.update(bridge_busy=True, bridge_phase='gateway')
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
             'pdp_defaults': pdp_defaults.settings(db, line_id, report,

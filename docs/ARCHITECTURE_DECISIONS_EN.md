@@ -16,7 +16,7 @@ Use profile-specific codecs and test fixtures. Retain protocol role, session epo
 
 ## ADR-003 PostgreSQL transactions, jobs, and outbox
 
-Use PostgreSQL as the authority for inventory, reservations, job state, and audit. Commit a service mutation, its idempotency result, and its job and outbox records in one transaction when those records apply. Use durable attempts, lease expiry, and fencing tokens to control execution. Stage 03 serializes portal writes and job transitions in short transactions. PostgreSQL constraints prevent concurrent attempts on the same device. Workers can execute jobs for different devices after their claim transactions commit.
+Use PostgreSQL as the authority for inventory, reservations, job state, and audit. Commit a service mutation, its idempotency result, and its job and outbox records in one transaction when those records apply. Use durable attempts, lease expiry, and fencing tokens to control execution. Stage 03 serializes portal writes and job transitions in short transactions. [Schema 126](INVENTORY_AND_JOBS_EN.md#lease-and-recovery-rules) reserves one modem for a native SMS Server job on a specific line. PostgreSQL prevents overlapping attempts on that modem. A device reservation excludes all its modems. Workers can use independent modems after their claim transactions commit.
 
 Publish an outbox event only after commit. An event consumer can receive the same event more than once. Use a stable event ID for deduplication. An outbox retry cannot repeat an operation on a device. Reconcile an attempt whose outcome is unknown before taking further action. Requirements ARCH-04, SIM-05, SMS-01/02/05, OPS-01/02/08, and API-T01/04/05/06 apply.
 

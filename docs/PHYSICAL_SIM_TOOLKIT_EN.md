@@ -112,7 +112,8 @@ The [line API](openapi.json) uses GET for observation and POST for explicit oper
 
 Sign in as an administrator over HTTPS. In **GoIP lines**, expand **SIM Toolkit**.
 The server checks status after registration even when the panel is closed. It waits for
-a current SMS Server connection, the confirmed physical SIM Bank card and an idle gateway.
+a current SMS Server connection, the confirmed physical SIM Bank card and an idle modem.
+The [modem queue](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks) lets other ports continue during the check.
 The server checks the profile permission and card session before each command. A pending
 SIM request defers the check. A card reset, new connection or changed assignment invalidates
 the result.

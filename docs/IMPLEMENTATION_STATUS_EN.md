@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 126](stage_reports/15_RESULT_EN.md#independent-modem-queues) assigns a separate
+AT queue to each modem. The server can check several lines on one GoIP at the same time.
+A gateway command holds only its own modem. A whole-device restart still requires
+all lines to be idle. The server checks the SMS Server endpoint for each line.
+The tests use simulated modems. Physical acceptance remains open.
+
 [Schema 125](stage_reports/15_RESULT_EN.md#gateway-at-activity-and-sim-checks)
 keeps a short record of gateway commands during an AT session. The server waits
 when the gateway uses the channel. The line panel groups SIM Toolkit and FPLMN
@@ -7,7 +13,7 @@ under **SIM card**. The mixed modem test covers all eight command profiles.
 Physical acceptance is still open.
 
 [Gateway radio checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks) now use
-one AT session per gateway and preserve separate registration, packet, toolkit and SIM
+one AT session per modem and preserve separate registration, packet, toolkit and SIM
 file results per line. Schema 124 adds recovery after listener and device restarts.
 The [stage 15 report](stage_reports/15_RESULT_EN.md#gateway-radio-state-after-restart)
 covers the eight modem profiles on a simulated gateway. Physical acceptance remains open.
@@ -98,7 +104,7 @@ The server can activate IPv4 context 1 at home. Automatic activation in roaming 
 [Stage 15](stage_reports/15_RESULT_EN.md#gst-m26-packet-data-and-operator-selection) describes the simulated SoftSIM checks and the remaining hardware tests.
 
 [Schema 117](../goipcontrol/migrations/117_modem_settings.sql) adds [radio settings after registration](GS_AND_MODEM_AT_REFERENCE_EN.md#radio-settings-after-registration).
-GoIP-1, 4, 8, 16 and 32 share one AT session per gateway. The map can use a numeric serving PLMN with the current cell.
+On GoIP-1, 4, 8, 16 and 32 each modem uses its own AT session. The map can use a numeric serving PLMN with the current cell.
 The [M26 menu](PHYSICAL_SIM_TOOLKIT_EN.md#use-sim-toolkit-in-goip-lines) temporarily enables external control when necessary.
 See the [stage report](stage_reports/15_RESULT_EN.md#radio-settings-and-temporary-sim-toolkit-control) for the test limits.
 

@@ -36,11 +36,18 @@ uv run --locked python -m goipcontrol run-simulation
 
 | Condition | Result |
 |---|---|
-| The worker claims a queued job. | PostgreSQL creates an attempt with a new fence and lease expiration. A device has at most one active attempt. Workers can process different devices after the claim transaction commits. |
+| The worker claims a queued job. | PostgreSQL creates an attempt with a new fence and lease expiration. A native SMS Server job for a line reserves its modem. Other jobs reserve the device. Workers can use different modems after the claim transactions commit. |
 | A claim expires before execution starts. | Recovery closes the attempt as `abandoned` and puts the job back in `queued`. The next claim increments the fence. |
 | A lease expires after execution starts. | Recovery records `unknown`. The job stays out of the queue after restart. |
 | A worker presents an old fence, expired lease, or a different owner. | The worker cannot start, renew, or finish that attempt. |
 | The actor loses access or the saved profile, site, SIM source, or binding changes. | The worker stops before execution or records `unknown` after execution has started. |
 | An allowed cancellation wins before execution. | The job becomes `cancelled`. The worker loses the claim. Binding release uses the binding action to preserve the reservation. |
+
+[Migration 126](../goipcontrol/migrations/126_modem_queues.sql) derives the reservation
+from the saved job plan. A native SMS Server job with no line, such as a device restart,
+requires exclusive access to the device. The [worker](../goipcontrol/jobs.py) also checks
+the registration and PDP leases for the affected line or device. A queued job on one
+modem does not prevent automatic checks on a different modem. Each modem can have only
+one active AT session. The worker waits for the current result before the next AT command.
 
 The job row, state event, and audit write commit together. Outbox events carry an event ID, job ID, job kind, status, and time. External event delivery remains a later stage.

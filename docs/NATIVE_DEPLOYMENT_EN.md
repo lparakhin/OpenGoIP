@@ -868,18 +868,26 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 126 adds [a separate AT queue for each modem](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
+Use the normal server upgrade. Keep the existing PPTP and certificate options.
+The migration preserves active leases. No firmware change is necessary.
+After LOGIN, check two lines on one gateway. A busy modem can delay its own
+checks. The other line can continue. If a line reports a shared endpoint,
+check its SMS Server ID and source UDP port. The same IP can serve several
+modems if each modem uses a different port.
+
 Schema 125 adds a hold for [gateway AT commands](GS_AND_MODEM_AT_REFERENCE_EN.md#gateway-at-activity)
 and a short history in the current SMS Server session. The migration sends no command.
 Keep the existing installer and certificate options. No firmware update is necessary.
 After a new LOGIN, check **GoIP lines → Open → SIM card**. An active check can wait
 for the gateway. **Gateway AT activity** appears after the first observed gateway command.
 
-Schema 124 adds [per-gateway radio scheduling](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
+Schema 124 adds [radio scheduling after registration](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
 Keep the existing installer options. This server update needs no new device firmware.
 After the SMS Server restarts, wait for an authenticated LOGIN on each port. Check the
 serving PLMN, selection mode and packet report in **GoIP lines**. On a confirmed bank
-card, check the FPLMN reading and the supported SIM Toolkit status. Busy gateways process
-the ports in turn. Opening the line does not start these checks.
+card, check the FPLMN reading and the supported SIM Toolkit status. Opening the line
+does not start these checks.
 
 Schema 123 adds [automatic status checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
 Review the packet data policy before the upgrade. For a confirmed SIM assignment without a saved

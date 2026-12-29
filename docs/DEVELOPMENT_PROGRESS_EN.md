@@ -1,5 +1,68 @@
 # Development progress
 
+## Independent modem queues
+
+ARCH-04, GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, SIM-04, SIM-06,
+SMS-01, DIST-10, SEC-03, UI-02 and LANG-01.
+
+The [GS and GST1610 dispatchers](./GS_AND_MODEM_AT_REFERENCE_EN.md#gst-radio-settings)
+keep session state for each channel. `ATSTART` has no port selector. The server
+requires a unique authenticated source IP and UDP port pair for each modem.
+An address conflict stops AT dispatch to that pair, even after `ATSTART`.
+
+* [Migration 126](../goipcontrol/migrations/126_modem_queues.sql) derives the scope
+  of an active attempt from its saved plan. This includes attempts from schema 125.
+  The [queue](../goipcontrol/jobs.py) reserves one modem for a native line job.
+  A restart of the entire gateway waits for all modems. A line job must also wait
+  for a job that owns the entire gateway.
+* The [scheduler](../goipcontrol/registration_poll.py) and the
+  [SMS Server](../goipcontrol/sms_live.py) start up to eight background sessions
+  per pass. The next batch can start before the first reply. The worker sends
+  one modem command at a time on each line. If it detects a gateway write, it
+  waits on that modem. The [radio API](../goipcontrol/radio_api.py) and the
+  [line panel](../portal/app.js) report this hold even without a SIM assignment.
+* [Saved results](../goipcontrol/registration_reads.py) and
+  [SIM Toolkit status](../goipcontrol/toolkit_store.py) use the dispatch time
+  to order manual and automatic operations in the same second. This prevents
+  an earlier PDP read from hiding a new APN.
+
+The [gateway tests](../tests_postgres/test_gateway_registration.py) used two
+workers and 32 simulated ports. Four batches started before the first reply.
+On eight modem profiles, the test interleaved replies with equal sequence numbers
+across 30 sessions. It checked the serving PLMN, roaming, selection mode, PDP address,
+FPLMN and available STK data for each line. A gateway `AT+CSQ` on one port did
+not delay BCCH or registration on other ports. A separate test used an invalid
+credential on the second port. The other two requests proceeded.
+The [upgrade test](../tests_postgres/test_inventory_jobs.py) kept an active claim
+and checked both directions of device exclusion.
+
+The following checks passed in an isolated environment.
+
+* `python3 tools/check_dev.py` ran 491 application and 60 reference tests.
+  `python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+* With `GOIP_TEST_DATABASE_URL` and `PYTHONPATH=tests_postgres:.` set,
+  `python3 -m unittest -v test_gateway_registration` covered 118 tests in two groups.
+  `python3 -m unittest -v test_inventory_jobs test_line_restart test_sms_worker test_foundation test_gateway_calls test_subscription_activity`
+  covered 60 distinct tests across the runs. A portal file changed during the first
+  run. The asset check passed after a fresh start. The final inventory run also
+  tested simultaneous claims from independent database connections. A separate
+  run of 170 direct claims in 20 rounds produced no conflicting reservations.
+* `python3 -m unittest -v test_slot_restart test_softsim_integration.SoftSimMigrationTests`
+  and six cases from `test_remote_sim_registration.RemoteSimRegistrationTests`
+  covered another 32 tests. They included resets, reconnections, a peer change,
+  a binding release, startup with read access and the GST recovery deadline.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser`
+  checked the portal. The [Chromium test](../tools/test_noc_browser.mjs) checked
+  the pause message, the disabled radio control and the busy response.
+* `python3 tools/repository_manifest.py` and
+  `python3 tools/repository_checks.py --verify-manifest` checked the delivery files.
+
+These tests used local fixtures. The H330 and H330S profiles use passive STK
+evidence. The G610 probe checks advertised capabilities. Five other profiles
+can check the menu cache. The server cannot detect AT traffic that the firmware
+does not report. Hardware acceptance remains open. No firmware, VPS, gateway
+or SIM card changed.
+
 ## Gateway AT activity and SIM checks
 
 SIM-04, SIM-06, GS-001, ATREF-004, ATREF-006, DIST-10, SEC-03, UI-02 and LANG-01.
@@ -9,7 +72,7 @@ The gateway can poll the modem while a server check is in progress. A second
 control mode without checking the menu cache. The operator could see a confirmed
 binding while the toolkit still waited for a second identifier from the bank.
 
-* The [worker](../goipcontrol/native_radio.py) keeps one AT session per gateway.
+* The [worker](../goipcontrol/native_radio.py) kept one AT session per gateway in schema 125.
   It waits before the next modem command if it sees a gateway write, a gap or
   an incomplete record. [Migration 125](../goipcontrol/migrations/125_gateway_at.sql)
   keeps the hold across jobs and stores at most six [redacted observations](../goipcontrol/radio_audit.py)
@@ -348,7 +411,7 @@ Live checks on the installed modem and the mobile network remain open.
 
 FW-05, ATREF-004, ATREF-005, ATREF-007, REM-01, SEC-03, UI-02 and LANG-01.
 [Stage 15](stage_reports/15_RESULT_EN.md#radio-settings-and-temporary-sim-toolkit-control) records the modem handler checks and the test limits.
-The [dispatcher](../goipcontrol/sms_live.py) reserves one AT session per gateway.
+The [dispatcher](../goipcontrol/sms_live.py) reserved one AT session per gateway in schema 117.
 The [registration check](../goipcontrol/registration_poll.py) reads the operator mode and BCCH on the first idle pass after registration.
 [Serving network data](../goipcontrol/network_store.py) supplies MCC and MNC for the [cell lookup](../goipcontrol/cell_locations.py).
 [Migration 117](../goipcontrol/migrations/117_modem_settings.sql) stores the settings for recovery.

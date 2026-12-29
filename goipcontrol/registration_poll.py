@@ -1,4 +1,4 @@
-"""Per-gateway scheduling and per-line state transitions on the native AT bridge."""
+"""Schedule each modem independently on its own native AT bridge."""
 
 from enum import StrEnum
 import json
@@ -55,7 +55,7 @@ def toolkit_card(db, line_id):
 
 
 def next_phase(db, entry, report):
-    """Derive one transition from durable, scoped observations on an idle gateway."""
+    """Derive one transition from durable observations on an idle modem."""
     if not registered(report) or entry['await_login']:
         return Phase.IDLE
     creg = report['line_creg']
@@ -99,10 +99,11 @@ def due(db, admissions):
         admissions +
         f"AND ({sms_profiles.GHSFVT_ID_SQL} OR p.id IN {sms_profiles.DETECTED_IDS}) "
         f"AND ({gst_modems.UNIQUE_PEER}) AND jsonb_exists(p.capabilities,'radio.control') "
-        "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=d.id AND a.phase IN ('claimed','dispatching')) "
-        "AND NOT EXISTS (SELECT 1 FROM job_plans jp JOIN jobs j ON j.id=jp.job_id "
-        "WHERE jp.device_id=d.id AND j.status='queued') "
-        'AND NOT EXISTS (SELECT 1 FROM gateway_radio_owners o WHERE o.device_id=d.id) '
+        "AND NOT EXISTS (SELECT 1 FROM active_job_scopes a WHERE a.device_id=d.id "
+        "AND (a.modem_line_id IS NULL OR a.modem_line_id=l.id)) "
+        "AND NOT EXISTS (SELECT 1 FROM job_modem_scopes jp JOIN jobs j ON j.id=jp.job_id "
+        "WHERE jp.device_id=d.id AND j.status='queued' AND (jp.modem_line_id IS NULL OR jp.modem_line_id=l.id)) "
+        'AND NOT EXISTS (SELECT 1 FROM gateway_radio_owners o WHERE o.line_id=l.id) '
         'AND NOT EXISTS (SELECT 1 FROM activity_calls a WHERE a.line_id=l.id AND a.closed_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM calls x WHERE x.line_id=l.id AND x.reserve_until>clock_timestamp()) '
@@ -266,7 +267,7 @@ def finish(db, run, success):
 
 def bridge_phase(db, line_id):
     owner = db.execute(
-        'SELECT o.phase FROM lines l JOIN gateway_radio_owners o USING(device_id) WHERE l.id=? LIMIT 1',
+        'SELECT phase FROM gateway_radio_owners WHERE line_id=? LIMIT 1',
         (line_id,),
     ).fetchone()
     return owner['phase'] if owner else Phase.IDLE.value

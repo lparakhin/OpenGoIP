@@ -510,10 +510,10 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     }, ('registration', 'observed_at')), {'type': 'null'}]},
     'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
                           'even though the modem did not report its selection mode.'},
-    'bridge_phase': string('Current operation on the shared gateway AT channel.',
+    'bridge_phase': string('Current AT operation on the modem for this line.',
                            enum=['idle', 'gateway', 'registration', 'activation', 'pdp', 'stk', 'fplmn',
                                  'radio.control', 'toolkit.probe', 'toolkit.session']),
-    'bridge_busy': {'type': 'boolean', 'description': 'The gateway has an AT session or a hold after a gateway command.'},
+    'bridge_busy': {'type': 'boolean', 'description': 'This modem has an AT session or a hold after a gateway command.'},
     'gateway_at': {'type': 'array', 'maxItems': 6, 'items': request({
         'at': string(format='date-time'), 'command': string('Recognized gateway query or other. No arguments.'),
         'during': string('Server operation when the gateway issued its command.'),

@@ -4760,7 +4760,7 @@ function showRadioState(section,state){
   const availability=loadError||data?.reason||(data?'':'Checking SMS Server…');
   setRadioText(section.querySelector('[data-radio-availability]'),
     [data?.modem && 'Modem '+data.modem,availability,
-      data?.bridge_phase==='gateway'?'Waiting for the gateway to finish its own AT command…':job?.request.target==='bridge'&&({
+      data?.bridge_phase==='gateway'?'Waiting for the gateway to finish its AT command on this modem…':job?.request.target==='bridge'&&({
         registration:'Checking registration and network settings…',activation:'Checking automatic IPv4 activation…',
         pdp:'Checking packet data…',stk:'Checking SIM Toolkit status…',fplmn:'Reading FPLMN…'
       }[data.bridge_phase]||'Waiting for the current AT session to finish…')].filter(Boolean).join(' · '));
@@ -4769,7 +4769,7 @@ function showRadioState(section,state){
     const labels={registration:'Registration',operator:'Operator',bcch:'BCCH',stk:'SIM Toolkit',fplmn:'FPLMN',pdp:'PDP'};
     traffic.hidden=!data?.gateway_at?.length||Boolean(loadError);
     setRadioText(traffic.querySelector('[data-at-state]'),traffic.hidden?'':data.bridge_phase==='gateway'?
-      'Server paused':'Last seen · '+date(data.gateway_at[0].at,true));
+      'Paused on this line':'Last seen · '+date(data.gateway_at[0].at,true));
     const rows=traffic.hidden?'':data.gateway_at.map(event=>`<li><time>${esc(date(event.at,true))}</time>
       <code>${esc(event.command==='other'?'Other AT command':event.command)}</code>
       <span>${esc(labels[event.during]||'Radio check')}</span></li>`).join('');
@@ -4995,7 +4995,7 @@ async function submitLineRadio(card,request){
       delete panel.manual;
     }
   }catch(error){
-    // A worker can claim the gateway between the GET and the POST. A
+    // A worker can claim this modem between the GET and the POST. A
     // rejected read is safe to queue once. Never resubmit a change.
     const occupied=error.status===409&&['Automatic IPv4 activation is in progress.',
       'A radio operation is already pending on this line.'].includes(error.message);
@@ -5003,7 +5003,7 @@ async function submitLineRadio(card,request){
       panel.deferredRead=true;
       state.reads.add(target);
     }else{
-      panel.error=occupied?'The gateway was busy. The server declined the request.':error.message;
+      panel.error=occupied?'This modem was busy. The server declined the request.':error.message;
       if(request.action!=='read'&&target!=='pdp'&&target!=='fplmn')state.reads.add(target);
     }
   }finally{

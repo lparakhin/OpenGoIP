@@ -113,7 +113,10 @@ def saved(db, line, report):
         "AND NOT EXISTS (SELECT 1 FROM jobs j JOIN job_plans p ON p.job_id=j.id "
         "WHERE j.target_id=l.id AND j.kind='radio.control' AND p.binding_id=r.binding_id "
         "AND p.binding_generation=r.binding_generation AND j.status IN ('succeeded','failed','unknown') "
-        "AND j.created_at::timestamptz>=(x.value->>'created_at')::timestamptz AND "
+        # A manual job can follow the automatic read in the same second.
+        # Both dispatch and automatic reads use the precise database clock.
+        "AND COALESCE((SELECT max(a.dispatch_started_at) FROM job_attempts a WHERE a.job_id=j.id),"
+        "j.created_at::timestamptz)>=(x.value->>'created_at')::timestamptz AND "
         "(j.payload::jsonb->>'target'=x.key OR (j.payload::jsonb->>'target'='operator' "
         "AND j.payload::jsonb->>'action'='apply')))",
         (line, report['binding_id'], report['generation'], report['line_registration_since']),

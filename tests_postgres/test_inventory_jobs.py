@@ -4,8 +4,11 @@ import json
 import os
 import subprocess
 import sys
+from threading import Barrier
 from uuid import uuid4
 from unittest.mock import patch
+
+from psycopg.errors import UniqueViolation
 
 from goipcontrol.database import Connection, migrate
 from goipcontrol.jobs import JobQueue, QueueError
@@ -48,6 +51,74 @@ class InventoryJobsTests(PostgresCase):
         with Connection(self.settings) as db:
             db.execute("UPDATE job_attempts SET lease_until=clock_timestamp() - INTERVAL '1 second' WHERE id=?",
                        (lease.attempt_id,))
+
+    def seed_modem_plans(self):
+        actor = self.seed_user()
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('gw','Gateway','gateway',4,'old')")
+            db.execute("INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES('a','gw',1,'01'),('b','gw',2,'02')")
+            for job, line in [('old', 'a'), ('same', 'a'), ('other', 'b'), ('whole', None), ('late', 'b')]:
+                kind = 'radio.control' if job == 'old' else 'line.restart' if line else 'device.restart'
+                status = 'claimed' if job == 'old' else 'queued'
+                db.execute("INSERT INTO jobs(id,kind,target_id,status,reason,payload,actor_id,created_at) "
+                           "VALUES(?,?,?,?,'fixture','{}',?,now())", (job, kind, line or 'gw', status, actor))
+                db.execute("INSERT INTO job_plans(job_id,device_id,line_id,profile_id,execution_mode) "
+                           "VALUES(?,'gw',?,?,'sms_native')", (job, line, 'native-line-restart' if line else
+                                                              'native-gateway-restart'))
+
+    @staticmethod
+    def reserve_modem(db, job):
+        db.execute("INSERT INTO job_attempts(id,job_id,device_id,fence,worker_id,phase,claimed_at,lease_until) "
+                   "VALUES(?,?,'gw',1,'fixture','claimed',now(),now()+interval '60 seconds')", (job, job))
+
+    def test_concurrent_modem_claims_outside_worker(self):
+        migrate(self.settings)
+        self.seed_modem_plans()
+        jobs = ['old', 'same', 'other', 'late', 'whole']
+        barrier = Barrier(len(jobs), timeout=10)
+
+        def claim(job):
+            # Use separate transactions without the worker advisory lock.
+            with Connection(self.settings) as db:
+                barrier.wait()
+                try:
+                    self.reserve_modem(db, job)
+                except UniqueViolation:
+                    return False
+                return True
+
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            results = list(pool.map(claim, jobs))
+        with Connection(self.settings) as db:
+            owners = [row['modem_line_id'] for row in db.execute('SELECT modem_line_id FROM active_job_scopes')]
+        self.assertEqual(len(owners), sum(results))
+        self.assertCountEqual(owners, [None] if results[-1] else ['a', 'b'])
+
+    def test_upgrade_125_preserves_modem_leases_and_whole_device_exclusion(self):
+        migrate(self.settings, target=125)
+        self.seed_modem_plans()
+        queue = JobQueue(self.settings)
+        with Connection(self.settings) as db:
+            self.reserve_modem(db, 'old')
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT id,modem_line_id FROM active_job_scopes").fetchall(),
+                             [dict(id='old', modem_line_id='a')])
+            # A direct insert must respect the same exclusion as the worker.
+            for job in ('same', 'whole'):
+                with self.assertRaises(UniqueViolation):
+                    self.reserve_modem(db, job)
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                claims = list(pool.map(lambda i: queue.claim(str(i), mode='sms_native'), range(4)))
+            self.assertEqual([lease.job_id for lease in claims if lease], ['other'])
+            db.execute("UPDATE job_attempts SET phase='abandoned',finished_at=now() WHERE id='old'")
+            self.assertIsNone(queue.claim('worker', job_id='whole', mode='sms_native'))
+            self.assertEqual(queue.claim('worker', mode='sms_native').job_id, 'same')
+            db.execute("UPDATE job_attempts SET phase='abandoned',finished_at=now() WHERE phase='claimed'")
+            self.assertEqual(queue.claim('worker', mode='sms_native').job_id, 'whole')
+            self.assertIsNone(queue.claim('worker', mode='sms_native'))
+            with self.assertRaises(UniqueViolation):
+                self.reserve_modem(db, 'late')
 
     def test_upgrade_from_stage02_backfills_sources_and_preserves_jobs(self):
         migrate(self.settings, target=2)

@@ -110,8 +110,8 @@ def defer_for_sms(db, run):
     if run.write_sent or pdp.verify or pdp.recovery_apn is not None or pdp.resume_attached:
         return False
     return db.execute(
-        'SELECT 1 FROM lines l JOIN job_plans p USING(device_id) JOIN jobs j ON j.id=p.job_id '
-        "WHERE l.id=? AND j.kind='sms.send' AND j.status='queued' AND p.execution_mode='sms_native' LIMIT 1",
+        'SELECT 1 FROM job_plans p JOIN jobs j ON j.id=p.job_id '
+        "WHERE p.line_id=? AND j.kind='sms.send' AND j.status='queued' AND p.execution_mode='sms_native' LIMIT 1",
         (run.admission.line_id,),
     ).fetchone() is not None
 

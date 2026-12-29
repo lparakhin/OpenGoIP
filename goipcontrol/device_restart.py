@@ -43,8 +43,8 @@ def lines_busy(db, target_id, exclude='', *, whole=False):
               "AND b.desired_state<>'released'))" if whole else 'l.id=?')
     return db.execute(
         f'SELECT 1 FROM lines l WHERE {target} AND ('
-        "EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=l.device_id AND a.job_id<>? "
-        "AND a.phase IN ('claimed','dispatching')) OR "
+        "EXISTS (SELECT 1 FROM active_job_scopes a WHERE a.device_id=l.device_id AND a.job_id<>? "
+        "AND (a.modem_line_id IS NULL OR a.modem_line_id=l.id)) OR "
         "EXISTS (SELECT 1 FROM jobs j JOIN job_plans p ON p.job_id=j.id WHERE p.line_id=l.id "
         "AND j.status='queued' AND j.id<>?) OR "
         'EXISTS (SELECT 1 FROM remote_sim_credentials c WHERE c.device_id=l.device_id AND c.ordinal=l.ordinal '

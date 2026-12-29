@@ -17334,7 +17334,7 @@
                     "bridge_phase": {
                       "type": "string",
                       "maxLength": 256,
-                      "description": "Current operation on the shared gateway AT channel.",
+                      "description": "Current AT operation on the modem for this line.",
                       "enum": [
                         "idle",
                         "gateway",
@@ -17350,7 +17350,7 @@
                     },
                     "bridge_busy": {
                       "type": "boolean",
-                      "description": "The gateway has an AT session or a hold after a gateway command."
+                      "description": "This modem has an AT session or a hold after a gateway command."
                     },
                     "gateway_at": {
                       "type": "array",

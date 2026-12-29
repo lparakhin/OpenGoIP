@@ -393,21 +393,23 @@ class GatewayRegistrationTests(PostgresCase):
                     with Connection(self.settings) as db:
                         db.execute("UPDATE gateway_credentials SET peer_port=17001 WHERE device_id=? AND line=1",
                                    (device,))
-                # Each registration takes one lease on the whole bridge. The
-                # second worker must wait even if another physical port is ready.
+                # Both modems can start in one pass. Neither modem can be
+                # claimed by another worker until its own STOP completes.
                 if size == 4:
                     extra = (f'req:71;id:{name}03;pass:fixture-sms-key;imsi:250010123456703;gsm_status:LOGIN;').encode()
                     extra_peer = (peer[0], peer[1] + 100)
                     self.assertTrue(gateway_listener.sms_registration(self.settings, key, extra, *extra_peer))
                     worker.receive(extra, extra_peer)
                 other = NativeSms(self.settings, key)
-                for _ in range(2 if size == 4 else 1):
-                    worker.check_at = 0
-                    [(start, endpoint)] = worker.poll()
-                    worker.check_at = float('inf')
-                    other.check_at = 0
-                    self.assertEqual(other.poll(), [])
-                    self.assertTrue(admin.get('/api/v1/' + path).json()['bridge_busy'])
+                worker.check_at = 0
+                starts = worker.poll()
+                worker.check_at = float('inf')
+                self.assertCountEqual([endpoint for _, endpoint in starts], [peer, extra_peer] if size == 4 else [peer])
+                other.check_at = 0
+                self.assertEqual(other.poll(), [])
+                for start, endpoint in starts:
+                    port = lines[-1 if endpoint == peer else -2]['id']
+                    self.assertTrue(admin.get(f'/api/v1/lines/{port}/radio').json()['bridge_busy'])
                     session = start.split()[1]
                     [at] = worker.receive(b'ATSTART ' + session + b' OK', endpoint)
                     wire_id = ident if endpoint == peer else name + '03'
@@ -425,6 +427,7 @@ class GatewayRegistrationTests(PostgresCase):
                     other.check_at = 0
                     self.assertEqual(other.poll(), [])
                     worker.receive(b'STOP ' + session + b' OK', endpoint)
+                    self.assertFalse(admin.get(f'/api/v1/lines/{port}/radio').json()['bridge_busy'])
                 self.assertEqual(location()['plmn'], '001010')
                 view = admin.get('/api/v1/' + path).json()
                 self.assertFalse(view['bridge_busy'])
@@ -2679,11 +2682,15 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(read['status'], 'succeeded')
             self.assertFalse(read['observation']['contexts'][0]['active'])
             off, on = settings(b'internet', b'0'), settings(b'internet', b'1')
-            write(path, dict(target='pdp', action='apply', cid=1, snapshot=read['id'],
-                             mode='configure', pdp_type='IP', apn='internet'), expected=202)
+            # The portal records job creation in whole seconds. A change in the
+            # same second must supersede the more precise background reading.
+            with patch('portal.api.now', return_value=read['created_at'][:19] + '+00:00'):
+                change = write(path, dict(target='pdp', action='apply', cid=1, snapshot=read['id'],
+                                          mode='configure', pdp_type='IP', apn='internet'), expected=202)
             self.automatic_exchange(worker, peer, caps + original + [(b'AT+CGDCONT=1,"IP","internet"', b'OK')]
                                     + service[::-1] + off)
             changed = admin.get(url).json()['operations'][0]
+            self.assertEqual(changed['id'], change['job_id'])
             write(path, dict(target='pdp', action='apply', cid=1, snapshot=changed['id'], mode='activate'), expected=202)
             self.automatic_exchange(worker, peer, off + service + [(b'AT+CGACT=1,1', b'OK')] + service[::-1] + on
                                     + [(b'AT+CGPADDR=1', b'+CGPADDR: 1,"10.0.0.1"\r\nOK')] + caps)
@@ -2765,55 +2772,156 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertTrue(before.isdisjoint(reads.values()))
             self.assert_system_writes(line)
 
-    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
-    def test_gateway_cycle_eight_ports_no_card_open(self):
+    def mixed_gateway(self, admin, *, capacity=8, assigned=True):
         from datetime import UTC, datetime
         from goipcontrol import gateway_uptime, gst_modems
         from goipcore import modems
 
-        models = ('M26', 'G610', 'M25', 'M35', 'H330', 'H330S', 'EC20', 'EC25')
+        models = ('M26', 'G610', 'M25', 'M35', 'H330', 'H330S', 'EC20', 'EC25') * (capacity // 8)
         self.assertEqual(set(models), set(modems.DIALECTS))
         worker = NativeSms(self.settings, bytes.fromhex('a1' * 32))
         firmware = 'GST1610-1.01-70-19-OGIP007'
-        with self.client() as admin:
-            headers = self.login(admin)
+        headers = self.login(admin)
 
-            def post(path, body, expected=200):
-                result = admin.post('/api/v1/' + path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
-                self.assertEqual(result.status_code, expected, result.text)
-                return result.json()
+        def post(path, body, expected=200):
+            result = admin.post('/api/v1/' + path, json=body, headers={**headers, 'Idempotency-Key': uuid4().hex})
+            self.assertEqual(result.status_code, expected, result.text)
+            return result.json()
 
-            device = post('devices', dict(name='Mixed', kind='gateway', capacity=8, firmware=firmware))['id']
-            setup = f'devices/{device}/registration'
-            post(setup, dict(protocol='radmin', line=0, wire_id='MIXED', secret='fixture-radmin'))
-            post(setup, dict(protocol='sms', base_id='MIXED', lines=list(range(1, 9)), secret='fixture-sms-key'))
-            with Connection(self.settings) as db, db.write_transaction():
-                device_identity.save(db, device, datetime.now(UTC), dict(
-                    serial='MIXED', firmware=firmware, reported_capacity=8, capacity_source='xml'))
-                generation = db.execute(
-                    "UPDATE gateway_credentials SET radmin_connection_id='fixture' "
-                    "WHERE device_id=? AND protocol='radmin' RETURNING generation", (device,),
-                ).fetchone()['generation']
-                db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result,"
-                           "observed_at,boot_at,uptime_seconds) VALUES(?,?,?,now(),'ok',now(),"
-                           "now()-interval '5 minutes',300)", (generation, bytes(12), b'fixture'))
-                lines = [r['id'] for r in db.execute('SELECT id FROM lines WHERE device_id=? ORDER BY ordinal', (device,))]
-            check = gateway_uptime.claim(self.settings, (device, generation))
-            xml = ''.join(f'<l{n}_gsm_module>{m}</l{n}_gsm_module>' for n, m in enumerate(models, 1))
-            result = gst_modems.measurement(check, 200, f'<status>{xml}</status>'.encode())
-            gateway_uptime.finish(self.settings, check, *result)
-            cards = {}
-            for n, line in enumerate(lines, 1):
-                imsi = f'25001012345678{n}'
+        device = post('devices', dict(name='Mixed', kind='gateway', capacity=capacity, firmware=firmware))['id']
+        setup = f'devices/{device}/registration'
+        post(setup, dict(protocol='radmin', line=0, wire_id='MIXED', secret='fixture-radmin'))
+        post(setup, dict(protocol='sms', base_id='MIXED', lines=list(range(1, capacity + 1)), secret='fixture-sms-key'))
+        with Connection(self.settings) as db, db.write_transaction():
+            device_identity.save(db, device, datetime.now(UTC), dict(
+                serial='MIXED', firmware=firmware, reported_capacity=capacity, capacity_source='xml'))
+            generation = db.execute(
+                "UPDATE gateway_credentials SET radmin_connection_id='fixture' "
+                "WHERE device_id=? AND protocol='radmin' RETURNING generation", (device,),
+            ).fetchone()['generation']
+            db.execute("INSERT INTO gateway_uptime(generation,nonce,ciphertext,checked_at,result,"
+                       "observed_at,boot_at,uptime_seconds) VALUES(?,?,?,now(),'ok',now(),"
+                       "now()-interval '5 minutes',300)", (generation, bytes(12), b'fixture'))
+            lines = [r['id'] for r in db.execute('SELECT id FROM lines WHERE device_id=? ORDER BY ordinal', (device,))]
+        check = gateway_uptime.claim(self.settings, (device, generation))
+        xml = ''.join(f'<l{n}_gsm_module>{m}</l{n}_gsm_module>' for n, m in enumerate(models, 1))
+        result = gst_modems.measurement(check, 200, f'<status>{xml}</status>'.encode())
+        gateway_uptime.finish(self.settings, check, *result)
+        cards = {}
+        for n, line in enumerate(lines, 1):
+            imsi = f'2500101234567{n:02d}'
+            if assigned:
                 sim = post('sims', dict(label=f'Mixed {n}', imsi=imsi))['id']
-                cards[line] = dict(epoch=str(n) * 64, matches=True, toolkit={}, slot_imsi=imsi, sim_id=sim)
+                cards[line] = dict(epoch=f'{n:064x}', matches=True, toolkit={}, slot_imsi=imsi, sim_id=sim)
                 post('bindings', dict(line_id=line, sim_id=sim), 202)
-                login = (f'req:71;id:MIXED0{n};pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;CGATT:1;'
-                         'pro:Visited;').encode()
-                peer = ('127.0.0.1', 17000 + n)
-                self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
-                worker.receive(login, peer)
+            login = (f'req:71;id:MIXED{n:02d};pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;CGATT:1;'
+                     'pro:Visited;').encode()
+            peer = ('127.0.0.1', 17000 + n)
+            self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
+            worker.receive(login, peer)
 
+        return worker, post, lines, cards, models
+
+    def test_all_32_modems_can_start_before_the_first_reply(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from goipcontrol import registration_poll
+
+        with self.client() as admin:
+            worker, _, lines, _, _ = self.mixed_gateway(admin, capacity=32, assigned=False)
+            workers = [worker, NativeSms(self.settings, worker.key)]
+            for listener in workers:
+                listener.check_at = 0
+            starts = []
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                for _ in range(2):
+                    for batch in pool.map(lambda w: w.poll(), workers):
+                        self.assertEqual(len(batch), registration_poll.BATCH_SIZE)
+                        starts.extend(batch)
+            self.assertCountEqual([peer[1] for _, peer in starts], range(17001, 17033))
+            self.assertEqual(len({packet.split()[1] for packet, _ in starts}), 32)
+            with Connection(self.settings) as db:
+                owners = db.execute("SELECT line_id FROM gateway_radio_owners WHERE phase='registration'")
+                self.assertCountEqual([row['line_id'] for row in owners], lines)
+            for listener in workers:
+                self.assertEqual(listener.poll(), [])
+                for run in listener.radio.runs.values():
+                    [query] = listener.receive(f'ATSTART {run.session_id} OK'.encode(), run.peer)
+                    self.assertEqual(query.split()[2], b'AT+CREG?')
+
+    def test_manual_and_background_queues_ignore_busy_sibling_modems(self):
+        with self.client() as admin:
+            worker, post, lines, _, _ = self.mixed_gateway(admin)
+            paths = [f'lines/{line}/radio' for line in lines]
+            request = dict(target='bcch', action='read')
+            post(paths[0], request, 202)
+            post(paths[1], request, 202)
+            worker.check_at = 0
+            starts = worker.poll()
+            self.assertCountEqual([peer[1] for _, peer in starts], range(17001, 17009))
+            sessions = {peer[1]: (packet.split()[1], peer) for packet, peer in starts}
+            first, a = sessions[17001]
+            second, b = sessions[17002]
+            third, c = sessions[17003]
+
+            def phase(port):
+                return admin.get('/api/v1/' + paths[port - 1]).json()['bridge_phase']
+
+            # The modem on port 1 has its own pending command. Hold only that
+            # modem. A second request on port 3 must wait for registration.
+            firmware = b'AT:' + first + b';count:1;id:MIXED01;password:fixture-sms-key;receive:write:AT+CSQ'
+            self.assertFalse(worker.receive(firmware, a))
+            self.assertFalse(worker.receive(b'ATSTART ' + first + b' OK', a))
+            self.assertEqual(worker.radio.runs[int(first)].command_id, 0)
+            self.assertEqual([phase(n) for n in (1, 2, 3)], ['gateway', 'radio.control', 'registration'])
+            post(paths[0], request, 409)
+            post(paths[2], request, 202)
+            other = NativeSms(self.settings, worker.key)
+            other.check_at = 0
+            self.assertEqual(other.poll(), [])
+            [check] = worker.receive(b'ATSTART ' + second + b' OK', b)
+            self.assertEqual(check.split()[2], b'AT+GTBCCH?')
+            [creg] = worker.receive(b'ATSTART ' + third + b' OK', c)
+            self.assertEqual(creg.split()[2], b'AT+CREG?')
+            result = (b'AT:' + second + b';count:1;id:MIXED02;password:fixture-sms-key;receive:'
+                      b'write:AT+GTBCCH?\r\n+GTBCCH: UNLOCKED\r\nOK')
+            self.assertFalse(worker.receive(result, a))
+            [stop] = worker.receive(result, b)
+            self.assertEqual(stop.split()[0], b'ATSTOP')
+            self.assertEqual(phase(2), 'radio.control')
+            worker.receive(b'STOP ' + second + b' OK', b)
+            self.assertEqual([phase(n) for n in (1, 2, 3)], ['gateway', 'idle', 'registration'])
+            post(paths[1], request, 202)
+            [(new, peer)] = other.poll()
+            self.assertEqual((new.split()[0], peer), (b'ATSTART', b))
+            self.assertNotEqual(new.split()[1], second)
+            self.assertEqual(worker.radio.runs[int(first)].command_id, 0)
+            self.assertFalse(worker.receive(b'STOP ' + second + b' OK', b))
+            self.assertEqual(phase(2), 'radio.control')
+            # A NAT mapping can change after the start. Never send ATCMD
+            # to an endpoint that another current credential has claimed.
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_credentials SET peer_port=? WHERE wire_id='MIXED01'", (b[1],))
+            self.assertFalse(other.receive(b'ATSTART ' + new.split()[1] + b' OK', b))
+            self.assertFalse(other.radio.runs)
+
+    def test_bad_credential_cannot_discard_other_manual_starts(self):
+        with self.client() as admin:
+            worker, post, lines, _, _ = self.mixed_gateway(admin)
+            worker.check_at = float('inf')
+            requests = [post(f'lines/{line}/radio', dict(target='operator', action='read'), 202)
+                        for line in lines[:3]]
+            with Connection(self.settings) as db:
+                db.execute("UPDATE gateway_credentials SET ciphertext='invalid' WHERE wire_id='MIXED02'")
+            starts = worker.poll()
+            self.assertCountEqual([peer[1] for _, peer in starts], [17001, 17003])
+            self.assertTrue(all(packet.startswith(b'ATSTART ') for packet, _ in starts))
+            statuses = [admin.get('/api/v1/jobs/' + job['job_id']).json()['status'] for job in requests]
+            self.assertEqual(statuses, ['dispatching', 'failed', 'dispatching'])
+
+    @patch('goipcontrol.registration_poll.READ_DELAY', 0)
+    def test_gateway_cycle_eight_ports_no_card_open(self):
+        with self.client() as admin:
+            worker, _, lines, cards, models = self.mixed_gateway(admin)
             for phase in ('registration', 'pdp', 'fplmn', 'stk'):
                 ports = set(range(1, 9))
                 if phase == 'stk':
@@ -2826,13 +2934,15 @@ class GatewayRegistrationTests(PostgresCase):
                         peer = ('127.0.0.1', 17000 + n)
                         self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
                         worker.receive(login, peer)
-                served = set()
-                for _ in ports:
-                    worker.check_at = 0
-                    [(start, peer)] = worker.poll()
+                worker.check_at = 0
+                starts = worker.poll()
+                self.assertCountEqual([peer[1] - 17000 for _, peer in starts], ports)
+                other = NativeSms(self.settings, worker.key)
+                other.check_at = 0
+                self.assertEqual(other.poll(), [])
+                inflight = {}
+                for start, peer in starts:
                     n = peer[1] - 17000
-                    self.assertNotIn(n, served)
-                    served.add(n)
                     model = models[n - 1]
                     session = start.split()[1]
                     run = worker.radio.runs[int(session)]
@@ -2865,14 +2975,27 @@ class GatewayRegistrationTests(PostgresCase):
                     else:
                         steps.extend([('AT+CRSM=192,28539', '+CRSM: 144,0,"0000000C6F7B040000000000020000"'),
                                       ('AT+CRSM=176,28539,0,0,12', '+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"')])
-                    [packet] = worker.receive(b'ATSTART ' + session + b' OK', peer)
-                    for seq, (at, response) in enumerate(steps, 1):
-                        self.assertEqual(packet.split()[2], at.encode(), (model, phase, seq))
+                    ack = b'ATSTART ' + session + b' OK'
+                    self.assertFalse(worker.receive(ack, (peer[0], 17000 + n % 8 + 1)))
+                    [packet] = worker.receive(ack, peer)
+                    inflight[n] = (session, peer, packet, steps)
+                # Every modem has a pending command. Interleave replies in the
+                # opposite order. Reuse sequence numbers across all eight ports.
+                self.assertEqual(len(worker.radio.runs), len(ports))
+                for seq in range(1, max(len(item[3]) for item in inflight.values()) + 1):
+                    for n in reversed(list(inflight)):
+                        session, peer, packet, steps = inflight[n]
+                        at, response = steps[seq - 1]
+                        self.assertEqual(packet.split()[2], at.encode(), (models[n - 1], phase, seq))
                         [packet] = worker.receive(b'AT:' + session +
                             f';count:{seq};id:MIXED0{n};password:fixture-sms-key;receive:write:{at}\r\n{response}\r\nOK'.encode(), peer)
-                    self.assertEqual(packet.split()[0], b'ATSTOP')
-                    worker.receive(b'STOP ' + session + b' OK', peer)
-                self.assertEqual(served, ports)
+                        if seq == len(steps):
+                            self.assertEqual(packet.split()[0], b'ATSTOP')
+                            worker.receive(b'STOP ' + session + b' OK', peer)
+                            del inflight[n]
+                        else:
+                            inflight[n] = (session, peer, packet, steps)
+                self.assertFalse(worker.radio.runs)
 
             worker.check_at = 0
             self.assertEqual(worker.poll(), [])

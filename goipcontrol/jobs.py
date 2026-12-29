@@ -124,9 +124,9 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 'SELECT p.id FROM lines l JOIN devices d ON d.id=l.device_id '
                 f'JOIN device_profiles p ON p.id={sms_profiles.LINE_PROFILE} '
                 f'WHERE l.id=? AND d.id=? AND {sms_profiles.LINE_ADMITTED} '
-                f'AND (p.id NOT IN {sms_profiles.DETECTED_IDS} OR EXISTS (SELECT 1 FROM gateway_credentials c '
+                'AND EXISTS (SELECT 1 FROM gateway_credentials c '
                 "WHERE c.device_id=d.id AND c.line=l.ordinal AND c.protocol='sms' AND c.peer_port IS NOT NULL "
-                f"AND {gst_modems.UNIQUE_PEER}))", (line_id, device_id),
+                f"AND {gst_modems.UNIQUE_PEER})", (line_id, device_id),
             ).fetchone()
             profile_id = radio['id'] if radio else None
         if job['kind'] == 'device.restart':
@@ -394,7 +394,8 @@ class JobQueue:
             require_current_schema(db)
             queue_in_transaction(db, job_id, mode)
 
-    def claim(self, worker_id: str, seconds: int = 30, *, job_id: str | None = None, mode='simulation') -> Lease | None:
+    def claim(self, worker_id: str, seconds: int = 30, *, job_id: str | None = None,
+              mode='simulation', at_only=False) -> Lease | None:
         execution_mode(mode)
         check_seconds(seconds)
         if not worker_id or len(worker_id) > 64:
@@ -411,11 +412,12 @@ class JobQueue:
                                 "AND s.profile_name='native-sms-utf8' "
                                 "AND starts_with(s.peer,'native/'||c.generation||'/'||host(c.peer_ip)||':'||c.peer_port||'/')))")
             queued = db.execute(
-                "SELECT jobs.id, plan.device_id FROM jobs JOIN job_plans plan ON plan.job_id=jobs.id "
+                "SELECT jobs.id,jobs.kind,plan.device_id FROM jobs JOIN job_modem_scopes plan ON plan.job_id=jobs.id "
                 f"WHERE jobs.status='queued' AND plan.execution_mode=? {restriction} "
-                "AND NOT EXISTS (SELECT 1 FROM job_attempts a WHERE a.device_id=plan.device_id "
-                "AND a.phase IN ('claimed','dispatching')) "
-                'AND NOT EXISTS (SELECT 1 FROM gateway_radio_owners o WHERE o.device_id=plan.device_id) '
+                "AND NOT EXISTS (SELECT 1 FROM active_job_scopes a WHERE a.device_id=plan.device_id "
+                "AND (plan.modem_line_id IS NULL OR a.modem_line_id IS NULL OR a.modem_line_id=plan.modem_line_id)) "
+                'AND NOT EXISTS (SELECT 1 FROM gateway_radio_owners o WHERE o.device_id=plan.device_id '
+                'AND (plan.modem_line_id IS NULL OR o.line_id=plan.modem_line_id)) '
                 'AND NOT EXISTS (SELECT 1 FROM activity_calls c JOIN lines l ON l.id=c.line_id WHERE c.closed_at IS NULL '
                 'AND (c.line_id=plan.line_id OR (plan.line_id IS NULL AND l.device_id=plan.device_id))) '
                 'AND NOT EXISTS (SELECT 1 FROM calls c JOIN lines l ON l.id=c.line_id '
@@ -427,7 +429,9 @@ class JobQueue:
                 'ORDER BY jobs._row_order LIMIT 1',
                 (mode, job_id) if job_id is not None else (mode,),
             ).fetchone()
-            if queued is None:
+            # Inspect the oldest eligible job first. An extra AT start must
+            # never jump ahead of a queued SMS, USSD request or restart.
+            if queued is None or (at_only and queued['kind'] not in sms_profiles.AT_JOBS):
                 return None
             job_id = queued['id']
             attempt_id = uid()

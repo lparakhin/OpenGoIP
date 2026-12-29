@@ -13,7 +13,7 @@ from portal.resources import APIError
 from . import gateway_registration as registration
 from . import line_restart, native_call, registration_poll, sms_profiles
 from .database import Connection
-from .jobs import JobQueue, QueueError, change_status, close_attempt, queue_in_transaction
+from .jobs import JobQueue, QueueError, active_attempt, change_status, close_attempt, queue_in_transaction
 from .native_radio import NativeRadio
 from .sms_lab import Admission, SmsLedger, SMS_NATIVE, admitted_session, identity_stamp, lease_for
 
@@ -135,10 +135,9 @@ class NativeSms:
     def check_registration(self, db, busy_lines):
         outgoing = []
         # The candidate query precedes the first lease in this transaction.
-        # Reserve at most one AT bridge per gateway, also within this batch.
-        claimed = set()
+        # Reserve each modem once, including sessions that closed in tick().
         for entry, report, automatic in registration_poll.due(db, ADMISSIONS):
-            if entry['line_id'] in busy_lines or entry['device_id'] in claimed:
+            if entry['line_id'] in busy_lines:
                 continue
             try:
                 endpoint = self.endpoint(db, entry)
@@ -156,7 +155,7 @@ class NativeSms:
                                                    resume_attached=bool(entry['resume_attached'] and not entry['pdp_due']),
                                                    recovery_apn=None if entry['pdp_due'] else entry['recovery_apn'])
             if packet:
-                claimed.add(entry['device_id'])
+                busy_lines.add(entry['line_id'])
                 outgoing.append((packet, peer))
             if len(outgoing) >= registration_poll.BATCH_SIZE:
                 break
@@ -174,7 +173,7 @@ class NativeSms:
                 native_call.expire(db)
                 # A session can close in tick() because its SIM changed. Do not start
                 # another AT session on that line in the same pass.
-                busy_lines = {run.admission.line_id for run in self.radio.runs.values()} if now >= self.check_at else ()
+                busy_lines = {run.admission.line_id for run in self.radio.runs.values()}
                 outgoing.extend(self.radio.tick(db, recover=recover))
                 if recover:
                     db.execute(
@@ -184,9 +183,12 @@ class NativeSms:
                         "AND j.status IN ('unknown','failed','cancelled')"
                     )
             if now >= self.check_at:
-                self.check_at = now + registration_poll.SCAN_SECONDS
                 with db.write_transaction():
-                    outgoing.extend(self.check_registration(db, busy_lines))
+                    starts = self.check_registration(db, busy_lines)
+                outgoing.extend(starts)
+                # Bound each group of starts. Continue a full batch on the next
+                # listener pass without waiting for any modem to finish.
+                self.check_at = now if len(starts) == registration_poll.BATCH_SIZE else now + registration_poll.SCAN_SECONDS
             due = db.execute(
                 'SELECT r.job_id,r.attempt_id,a.worker_id,a.fence,p.line_id,'
                 '(r.deadline<=clock_timestamp()) AS expired FROM sms_lab_runs r '
@@ -205,9 +207,20 @@ class NativeSms:
                         outgoing.extend((packet, peer) for packet in update(lease_for(run), key))
                     except QueueError:
                         continue
-        lease = self.queue.claim(self.worker, seconds=120, mode=SMS_NATIVE)
-        if lease is None:
-            return outgoing
+        # Additional starts can only be AT jobs for other idle modems. Keep
+        # the existing dispatch rate for SMS, USSD, calls and restarts.
+        for index in range(registration_poll.BATCH_SIZE):
+            try:
+                lease = self.queue.claim(self.worker, seconds=120, mode=SMS_NATIVE, at_only=index > 0)
+                if lease is None or not self.dispatch(lease, outgoing):
+                    break
+            except QueueError:
+                # Return the starts already prepared for independent modems.
+                LOG.info('A native SMS job lost its lease before transmission')
+                break
+        return outgoing
+
+    def dispatch(self, lease, outgoing):
         with Connection(self.settings) as db:
             plan = db.execute(
                 'SELECT p.*,j.kind,j.target_id FROM job_plans p JOIN jobs j ON j.id=p.job_id WHERE p.job_id=?',
@@ -217,25 +230,32 @@ class NativeSms:
                 if prepared := line_restart.prepare(db, lease, self.key):
                     entry, packet = prepared
                     outgoing.append((packet, (entry['host'], entry['port'])))
-                return outgoing
+                return False
             entry = db.execute(ADMISSIONS + ' AND l.id=?', (plan['line_id'],)).fetchone()
-            endpoint = self.endpoint(db, entry)
+            try:
+                endpoint = self.endpoint(db, entry)
+            except (InvalidTag, ValueError):
+                with db.write_transaction():
+                    active_attempt(db, lease, ('claimed',))
+                    close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
+                    change_status(db, lease.job_id, 'failed', 'Check the SMS Server credential for this line.')
+                return plan['kind'] in sms_profiles.AT_JOBS
             if endpoint:
                 ledger, key, peer = endpoint
                 if plan['kind'] in sms_profiles.AT_JOBS:
                     with db.write_transaction():
                         outgoing.extend((packet, peer) for packet in
                                         self.radio.begin(db, lease, ledger.admission, key, peer))
-                    return outgoing
+                    return True
                 if plan['kind'] == 'call.dial':
                     with db.write_transaction():
                         if packet := native_call.begin(db, lease, ledger.admission, key, plan):
                             outgoing.append((packet, peer))
-                    return outgoing
+                    return False
                 if admitted_session(db, ledger.admission, key):
                     try:
                         outgoing.extend((packet, peer) for packet in ledger.begin(lease, key))
-                        return outgoing
+                        return False
                     except QueueError:
                         LOG.info('A native SMS or USSD job lost its session before transmission')
             with db.write_transaction():
@@ -248,7 +268,7 @@ class NativeSms:
                                       'The modem profile or SMS Server session expired. Read the line again.')
                     else:
                         change_status(db, lease.job_id, 'queued', 'Waiting for a fresh SMS Server session')
-        return outgoing
+        return False
 
     def start_listener(self):
         with Connection(self.settings) as db, db.write_transaction():

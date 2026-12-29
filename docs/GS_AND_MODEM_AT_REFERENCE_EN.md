@@ -141,9 +141,15 @@ An invalid table, login rejection, new login or reboot invalidates the previous 
 
 GST1610 supports the listed firmware versions with 1, 4, 8, 16 or 32 ports.
 GS-4.01-102 uses a separate gateway profile for 1, 4 or 8 ports.
-On a mixed gateway each line uses its own commands. The server runs one AT session per gateway at a time.
-The [GS dispatcher](../research/firmware_analysis/results/gs_ata/annotated/0004092c_FUN_0004092c.c#L798)
-contains the AT session commands. Each model and firmware combination still needs a hardware test.
+On a mixed gateway each line uses the command set of its modem. Different modems can
+have active AT sessions at the same time. The
+[GS dispatcher](../research/firmware_analysis/results/gs_ata/annotated/0004092c_FUN_0004092c.c#L798-L818)
+and the [GST1610 dispatcher](../research/firmware_analysis/results/gst_ata/annotated/00049754_FUN_00049754.c#L749-L765)
+store the session number, state and timer in the channel record. The `ATSTART` packet contains
+no port number. Each active line must have its own authenticated source IP and UDP port pair.
+Two lines can use the same IP address with different ports. If two current credentials
+use the same pair, the server blocks AT commands on both lines. Each model and firmware
+combination still needs a hardware test.
 
 ## GoIP-1 radio settings
 
@@ -248,7 +254,7 @@ The native list functions on [GoIP-1](../research/firmware_analysis/results/g1_a
 
 ### Packet data and GPRS
 
-All active [modem profiles](#per-line-modem-profiles) support packet checks. The same rules apply to SoftSIM and SIM Bank assignments. Each gateway uses one AT session at a time.
+All active [modem profiles](#per-line-modem-profiles) support packet checks. The same rules apply to SoftSIM and SIM Bank assignments. Each modem uses one AT session at a time.
 
 On EC20 and EC25 the worker reads `AT+CEREG?` for EPS registration. If this query is unsupported or reports status 0 or 4, the worker checks `AT+CGREG?`. An explicit EPS denial or roaming result takes precedence. An ambiguous reply stops automatic activation. Voice registration comes from `AT+CREG?` independently.
 
@@ -265,9 +271,19 @@ The SMS Server reads the packet status after registration even if automatic acti
 The native SMS Server checks each registered line even when nobody opens the portal.
 Migration 124 stores the current phase and check times in PostgreSQL. The
 [worker](../goipcontrol/registration_poll.py) selects the next step from those records.
-All ports on a gateway share one AT interface. The worker selects the line that has waited
-longest and releases the interface between steps. Different gateways can run in parallel.
-Queued jobs take priority. The radio API reports the current `bridge_phase`.
+[Migration 126](../goipcontrol/migrations/126_modem_queues.sql) gives each modem its own queue.
+The worker starts up to eight background sessions per pass, in order of last use.
+After a full batch it can start another group on the next pass while earlier modems
+are still responding. Each line has one owner and one outstanding modem command.
+A manual job has priority over the next automatic check on that line. A device restart
+requires all ports to be idle. The radio API reports `bridge_phase` and `bridge_busy`
+for the selected line, including a local SIM without a portal assignment.
+
+For example, if line 1 reports a gateway `AT+CSQ`, the worker waits on line 1.
+Line 2 can complete a BCCH query and line 3 can read registration. The server checks
+the session or command identifier and the endpoint before it accepts a reply.
+Each data record must also match the line credentials and the session sequence.
+A late reply cannot advance a different session.
 
 | Step | Evidence and limits |
 |---|---|
@@ -320,7 +336,7 @@ and [GST1610](../research/firmware_analysis/results/gst_ata/annotated/0000a008_F
 functions also produce write records. These examples do not establish a fixed interval.
 A first identical echo cannot tell the server which sender requested the command.
 
-* The server keeps one AT session per gateway. It waits for the current command to
+* The server keeps one AT session per modem. It waits for the current command to
   finish. On an unexpected write it holds the next command until the gateway returns
   a final result and the one-second hold expires. A new gateway write starts a new hold.
   `ATSTART`, `ATALIVE` and `ATSTOP` control the bridge. They carry no modem command.
@@ -335,13 +351,15 @@ A first identical echo cannot tell the server which sender requested the command
 * **GoIP lines → Open → Gateway AT activity** shows up to six observations for the
   current line session. Each observation contains the server time in UTC, the
   operation and a fixed query name. Other commands have the label **Other AT command**.
-  The database omits arguments and reply data. No command starts when you open this list.
+  **Paused on this line** means that the worker is waiting for this modem. It can
+  continue to check other lines. The database omits arguments and reply data.
+  No command starts when you open this list.
 
 #### Automatic IPv4 activation
 
-Queued SMS jobs take priority. If an SMS enters the queue during the initial checks, the worker can stop before the first write. It releases the line when the gateway confirms `ATSTOP`. A later idle period permits the deferred check. After a write the worker first checks the result. It never repeats a write to make room for an SMS.
+Queued SMS jobs on this line take priority. If an SMS enters this queue during the initial checks, the worker can stop before the first write. It releases the line when the gateway confirms `ATSTOP`. A later idle period permits the deferred check. After a write the worker first checks the result. It never repeats a write to make room for an SMS.
 
-The initial lease lasts 210 seconds. A slow session can need more time before the next write. If less than 190 seconds remain, the worker can renew the lease at dispatch, for up to 210 seconds from that point. The session limit remains 270 seconds with a 10-second lease margin. Completion releases the lease immediately. Only one line per gateway can use the AT bridge at a time.
+The initial lease lasts 210 seconds. A slow session can need more time before the next write. If less than 190 seconds remain, the worker can renew the lease at dispatch, for up to 210 seconds from that point. The session limit remains 270 seconds with a 10-second lease margin. Completion releases the lease immediately. An active lease on one modem permits checks on other modems.
 
 The audit log records `pdp.auto_attach`, `pdp.auto_define` and `pdp.auto_activate` under `system` when the worker dispatches each change. An operator selection job keeps the original actor. The worker records `radio.auto_select` when it dispatches `AT+COPS=0`. The detail contains the line number and assignment generation. Read operations add no system entry.
 

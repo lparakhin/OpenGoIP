@@ -88,7 +88,9 @@ def registration_status(db, line_id, epoch, profile):
         "AND (m.module_logout_at IS NULL OR r.started_at>m.module_logout_at) "
         "AND r.toolkit_status->>'checked_at' IS NOT NULL AND NOT EXISTS ("
         'SELECT 1 FROM line_toolkit_sessions t JOIN jobs j ON j.id=t.job_id '
-        "WHERE t.line_id=r.line_id AND t.epoch=? AND j.created_at::timestamptz>="
+        "WHERE t.line_id=r.line_id AND t.epoch=? AND "
+        "COALESCE((SELECT max(a.dispatch_started_at) FROM job_attempts a WHERE a.job_id=j.id),"
+        "j.created_at::timestamptz)>="
         "(r.toolkit_status->>'started_at')::timestamptz)",
         (line_id, epoch, profile, epoch),
     ).fetchone()

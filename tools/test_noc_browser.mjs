@@ -791,8 +791,8 @@ try {
     ['lineNetwork','pdp','fplmn','toolkit','lineTrace','lineIdentifiers'].filter(key=>key in element.dataset))),
     ['lineNetwork','pdp','fplmn','toolkit','lineTrace','lineIdentifiers']);
   const activity=lineDetails.locator('[data-gateway-at]');
-  await lineDetails.getByText(/Waiting for the gateway to finish its own AT command/).waitFor();
-  await activity.getByText('Server paused',{exact:true}).waitFor();
+  await lineDetails.getByText(/Waiting for the gateway to finish its AT command on this modem/).waitFor();
+  await activity.getByText('Paused on this line',{exact:true}).waitFor();
   assert.ok(await lineDetails.getByRole('button',{name:'Read radio settings'}).isDisabled());
   await activity.locator('summary').click();
   await activity.getByText('AT+CSQ',{exact:true}).waitFor();
@@ -1287,7 +1287,7 @@ try {
   assert.deepEqual(radioRequests.slice(-2).map(x=>x.mode),['activate','deactivate']);
   assert.ok(!await autoPdp.isChecked()&&await allowRoaming.isDisabled()&&!await allowRoaming.isChecked());
   rejectPdp=true;
-  const declined=pdp.getByText('The gateway was busy. The server declined the request.');
+  const declined=pdp.getByText('This modem was busy. The server declined the request.');
   await autoPdp.click();
   await declined.waitFor();
   assert.deepEqual(rejectedActions,['defaults']);
