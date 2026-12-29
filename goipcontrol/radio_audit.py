@@ -1,5 +1,7 @@
 """Audit modem write dispatch and any subsequent loss of confirmation."""
 
+from time import monotonic
+
 from goipcore import packet_data, radio_wire
 from portal.resources import audit
 
@@ -29,6 +31,8 @@ def gateway_activity(db, run, payload):
         elif line.startswith(b'write:AT'):
             # A setter, PIN or message can contain secrets. Never keep raw input.
             labels.append(line[6:].decode('ascii') if line in radio_wire.POLL_REPLIES else 'other')
+            if run.clock:
+                run.clock.observe(labels[-1], monotonic())
             run.gateway_pending += 1
             run.gateway_reply = radio_wire.POLL_REPLIES.get(line)
         elif run.gateway_reply and line.startswith(run.gateway_reply) and line[len(run.gateway_reply):].strip():

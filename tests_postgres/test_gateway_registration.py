@@ -3498,7 +3498,13 @@ class GatewayRegistrationTests(PostgresCase):
                     if not packets:
                         self.assertEqual(run.phase, 'selecting')
                         self.assertTrue(admin.get('/api/v1/' + path).json()['bridge_busy'])
-                        self.assertEqual(worker.poll(), [])
+                        # Elapsed database time can cross the five-second keepalive.
+                        # Exercise both cases before the next selection check.
+                        with patch('goipcontrol.native_radio.monotonic', return_value=run.deadline - 1):
+                            run.keepalive = run.deadline
+                            self.assertEqual(worker.poll(), [])
+                            run.keepalive = 0
+                            self.assertEqual(worker.poll(), [(b'ATALIVE ' + session + b' fixture-sms-key', peer)])
                         run.deadline = 0
                         [(command, _)] = worker.poll()
                     else:

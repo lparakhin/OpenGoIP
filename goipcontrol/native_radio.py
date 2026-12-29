@@ -11,7 +11,7 @@ from time import monotonic
 from goipcore import fplmn, g610_toolkit, packet_data, radio_wire
 
 from . import fplmn_store, g610_probe, native_toolkit, pdp_defaults, pdp_status, radio_audit, registration_poll, sms_profiles
-from . import registration_reads
+from . import modem_timing, radio_config, registration_reads
 from .external_auth import dispatch_allowed
 from .gateway_sim import binding_reports
 from .jobs import change_status, close_attempt, snapshot_matches, start_attempt
@@ -83,6 +83,8 @@ def current_session(db, job_id):
 def radio_issue(db, line_id, request):
     if request.get('target') == 'pdp' and (issue := packet_data.validate(request)):
         return issue
+    if request.get('target') == 'pdp' and request.get('mode') == 'activate' and radio_config.gprs_blocked(db, line_id):
+        return 'Check GPRS registration on the gateway before PDP activation.'
     report = binding_reports(db, [line_id]).get(line_id, {})
     issue = sim_issue(report)
     if issue or request.get('target') == 'fplmn' or request['action'] in ('read', 'probe'):
@@ -181,6 +183,9 @@ class Run:
     gateway_reply: bytes | None = None
     own_write_seen: bool = False
     guard: bool = False
+    clock: modem_timing.PollClock | None = None
+    sent_at: float = 0.0
+    forecast_hold: bool = False
     resume_phase: str = ''
     gap_deadline: float | None = None
     pdp_interruption: str | None = None
@@ -200,6 +205,7 @@ class NativeRadio:
     def __init__(self):
         # All methods that touch runs use the native worker write transaction.
         self.runs = {}
+        self.clocks = modem_timing.ModemClocks()
 
     def check_registration(self, db, admission, session_key, peer, profile, report, *, automatic, roaming,
                            recovery_apn=None, resume_attached=False, read_target=None, new_check=False, operator_first=False):
@@ -259,6 +265,7 @@ class NativeRadio:
                       operator_first=operator_first,
                       lock_query=sms_profiles.RADIOS[profile].lock_query)
             registration_poll.reserve(db, run, profile, report, repair=not new_check)
+        run.clock = self.clocks.select(admission.line_id, run.epoch, profile, report)
         self.runs[run.session_id] = run
         return run.packet(b'ATSTART')
 
@@ -327,6 +334,8 @@ class NativeRadio:
         run = Run(lease.job_id, lease.attempt_id, admission, session_key, peer, session['epoch'], new_id(db),
                   request, commands if pdp or sim_file else deque(commands), now + SESSION_SECONDS,
                   now + 12, now + KEEPALIVE_SECONDS, pdp=pdp, sim_file=sim_file, card_epoch=card_epoch)
+        report = binding_reports(db, [admission.line_id]).get(admission.line_id, {})
+        run.clock = self.clocks.select(admission.line_id, run.epoch, record['profile_id'], report)
         if probe:
             run.toolkit = g610_probe.Probe()
         elif menu:
@@ -491,6 +500,7 @@ class NativeRadio:
         fresh = Run(run.job_id, run.attempt_id, run.admission, run.session_key, run.peer, run.epoch,
                     session_id, run.request, pdp.commands, run.end, now + 12, now + KEEPALIVE_SECONDS, pdp=pdp,
                     pending_write=run.pending_write, write_sent=run.write_sent, read_target=run.read_target)
+        fresh.clock = run.clock
         self.runs.pop(run.session_id)
         self.runs[session_id] = fresh
         return (fresh.packet(b'ATSTART'),)
@@ -512,6 +522,7 @@ class NativeRadio:
                     operator_recovered=True, card_epoch=run.card_epoch, change_accepted=run.change_accepted,
                     operator_checks=run.operator_checks,
                     format_changed=run.format_changed, restore_format=run.restore_format, pending_write=run.pending_write)
+        fresh.clock = run.clock
         self.runs.pop(run.session_id)
         self.runs[fresh.session_id] = fresh
         return (fresh.packet(b'ATSTART'),)
@@ -573,6 +584,18 @@ class NativeRadio:
         run.remaining = run.sim_file.commands
         return self.step(db, run)
 
+    @staticmethod
+    def waiting(db, run):
+        if run.pending or run.command_tail or radio_audit.busy(db, run):
+            return True
+        if not run.clock or not run.clock.blocked(monotonic(), run.remaining[0]):
+            return False
+        if not run.forecast_hold:
+            db.execute('UPDATE sms_lab_sessions SET gateway_poll_delays=gateway_poll_delays+1 '
+                       'WHERE line_id=? AND epoch=? AND retired_at IS NULL', (run.admission.line_id, run.epoch))
+            run.forecast_hold = True
+        return True
+
     def step(self, db, run):
         if not run.remaining:
             if run.outcome:
@@ -601,7 +624,7 @@ class NativeRadio:
                     return self.check_registered_network(db, run)
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
-        if run.pending or run.command_tail or radio_audit.busy(db, run):
+        if self.waiting(db, run):
             # Retain the lease and the command in the deque. No ATCMD is built
             # until the gateway finishes and the channel stays quiet.
             run.resume_phase, run.phase = run.phase, 'quiet'
@@ -615,6 +638,9 @@ class NativeRadio:
         if run.job_id is None and run.pdp and run.pdp.automatic and pdp_defaults.defer_for_sms(db, run):
             run.deferred_for_sms = True
             return self.close(run, 'failed', 'Automatic PDP check deferred for a queued SMS.')
+        if (run.pdp and run.remaining[0] == run.pdp.write and run.pdp.automatic
+                and radio_config.gprs_blocked(db, run.admission.line_id)):
+            return self.close(run, 'failed', 'The gateway does not confirm that GPRS registration is enabled.')
         if run.phase == 'starting' and run.pdp:
             pdp_status.start(db, run)
         if run.pdp and run.remaining[0].startswith('AT+CGACT=1,') and not pdp_status.activation_current(db, run):
@@ -622,6 +648,8 @@ class NativeRadio:
                               'No PDP activation was sent. Refresh packet data.')
         run.phase = 'command'
         run.command = run.remaining.popleft()
+        run.sent_at = monotonic()
+        run.forecast_hold = False
         run.command_id = new_id(db)
         run.own_write_seen = False
         run.echo = False
@@ -824,6 +852,7 @@ class NativeRadio:
                     return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
                 return self.interrupt_pdp(db, run, problem='line length limit exceeded')
             raw = fragment
+            write_seen = run.own_write_seen
             if run.sim_stream and run.phase == 'command':
                 try:
                     fragment = run.sim_stream.feed(run.command, fragment, incomplete=bool(run.command_tail))
@@ -844,7 +873,8 @@ class NativeRadio:
                 continue
             if run.phase != 'command':
                 continue
-            for kind, line in radio_wire.read_lines(run.command, fragment, pdp=run.pdp is not None):
+            for kind, line in radio_wire.read_lines(run.command, fragment, pdp=run.pdp is not None,
+                                                     write_seen=write_seen):
                 if kind == 'echo':
                     run.echo = True
                 elif not run.echo:
@@ -926,6 +956,8 @@ class NativeRadio:
         return ()
 
     def command_ok(self, db, run):
+        if run.clock and run.own_write_seen and not run.gateway_pending:
+            run.clock.completed(monotonic() - run.sent_at)
         if run.read_target == 'stk':
             if run.command == 'AT+QSTKMM?':
                 run.observation['menu_check'] = registration_reads.menu_check(run.lines)
@@ -1060,7 +1092,7 @@ class NativeRadio:
                     # A later datagram can arrive before the one with our OK.
                     # Drain it in sequence before considering another command.
                     packets = self.output(db, run, run.next_count, run.pending[run.next_count])
-                elif not run.pending and not run.command_tail and not radio_audit.busy(db, run):
+                elif not self.waiting(db, run):
                     run.phase = run.resume_phase
                     packets = self.step(db, run)
                 elif now >= run.keepalive:

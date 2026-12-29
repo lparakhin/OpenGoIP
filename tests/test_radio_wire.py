@@ -10,6 +10,16 @@ class RegistrationTests(unittest.TestCase):
             self.assertEqual(list(radio_wire.read_lines(command, output)),
                              [('echo', ''), ('other_command', ''), ('ok', '')])
 
+    def test_second_write_with_same_text_is_not_a_modem_echo(self):
+        for command in ('AT+CREG?', 'AT+QLOCKF=0', 'AT+CGACT=1,1', 'AT+COPS=0'):
+            write = b'write:' + command.encode() + b'\r\n'
+            reply = write + b'OK'
+            self.assertEqual(list(radio_wire.read_lines(command, write + reply)),
+                             [('echo', ''), ('other_command', ''), ('ok', '')])
+            self.assertEqual(list(radio_wire.read_lines(command, reply, write_seen=True)),
+                             [('other_command', ''), ('ok', '')])
+            self.assertEqual(list(radio_wire.read_lines(command, command.encode(), write_seen=True)), [('echo', '')])
+
     def test_numeric_operator_preserves_width_and_rejects_mixed_replies(self):
         for value in ('00101', '001010', '310260'):
             for raw in (value, f'"{value}"', f'"{value[:3]}/{value[3:]}"', f'"{value[:3]}-{value[3:]}"'):

@@ -690,7 +690,7 @@ try {
   await checkViewport(390,680);
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
   const radioState={available:true,reason:null,binding_id:'fixture-assignment',binding_generation:1,
-    gateway_at:[{command:'AT+CSQ',during:'fplmn',at:new Date().toISOString()}],bridge_phase:'gateway',bridge_busy:true,
+    gateway_poll_delays:2,gateway_at:[{command:'AT+CSQ',during:'fplmn',at:new Date().toISOString()}],bridge_phase:'gateway',bridge_busy:true,
     pdp_defaults:{enabled:true,roaming:false,busy:false},
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
@@ -718,6 +718,11 @@ try {
     }
     if(route.request().method()==='GET')return route.fulfill({json:radioState});
     const request=route.request().postDataJSON();
+    if(request.target==='gprs'){
+      radioRequests.push(request);
+      Object.assign(radioState.gateway_settings.gprs,{enabled:request.enabled,sync:'verified'});
+      return route.fulfill({json:{change_id:'gprs-test'}});
+    }
     if(rejectPdp&&request.target==='pdp'){
       rejectedActions.push(request.action);
       return route.fulfill({status:409,json:{error:'Automatic IPv4 activation is in progress.'}});
@@ -796,6 +801,7 @@ try {
   assert.ok(await lineDetails.getByRole('button',{name:'Read radio settings'}).isDisabled());
   await activity.locator('summary').click();
   await activity.getByText('AT+CSQ',{exact:true}).waitFor();
+  await activity.getByText(/Commands delayed for a predicted poll.*2/).waitFor();
   await activity.locator('summary').click();
   Object.assign(radioState,{bridge_phase:'idle',bridge_busy:false});
   await activity.getByText(/Last seen/).waitFor();
@@ -1226,6 +1232,9 @@ try {
   await invalid.waitFor({state:'hidden'});
   assert.equal(radioRequests.length,beforeBadResponse);
   const pdp=lineDetails.locator('[data-pdp]');
+  const configStamp={result:'ok',checked_at:'2026-01-17T10:01:00Z',snapshot:'a'.repeat(32)};
+  radioState.gateway_settings={operator:{...configStamp,mode:'manual',value:'00101'},
+    gprs:{...configStamp,enabled:false}};
   radioState.gateway_report={observed_at:'2026-01-17T10:02:00Z',registration:'registered',creg_stat:5};
   await lineDetails.locator('[data-radio-paused]').waitFor({state:'hidden'});
   assert.ok(await readSettings.isEnabled());
@@ -1233,6 +1242,25 @@ try {
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
   await pdp.getByText('Waiting for the automatic packet data check.').waitFor();
   assert.equal(radioRequests.filter(x=>x.target==='pdp').length,0);
+  await operatorRadio.locator('[data-gateway-mode]').filter({hasText:'Gateway · Manual · 00101'}).waitFor();
+  const gprsSwitch=pdp.locator('[data-gprs-switch]');
+  await gprsSwitch.waitFor();
+  assert.ok(!await gprsSwitch.isChecked());
+  const beforeGprs=radioRequests.length;
+  page.once('dialog',dialog=>dialog.dismiss());
+  await gprsSwitch.click();
+  assert.equal(radioRequests.length,beforeGprs);
+  assert.ok(!await gprsSwitch.isChecked());
+  page.once('dialog',async dialog=>{
+    assert.match(dialog.message(),/ALL lines/);
+    await dialog.accept();
+  });
+  await gprsSwitch.click();
+  await pdp.locator('[data-gprs-result]').filter({hasText:'Gateway setting verified'}).waitFor();
+  assert.ok(await gprsSwitch.isChecked());
+  assert.deepEqual(radioRequests.at(-1),{target:'gprs',action:'apply',enabled:true,snapshot:configStamp.snapshot,confirm:true});
+  await capture('gateway-settings');
+  delete radioState.gateway_settings;
   claimOnRead=true;
   await pdp.locator('[data-pdp-refresh]').click();
   await pdp.getByText('Checking automatic IPv4 activation…').waitFor();

@@ -3,7 +3,7 @@
 from enum import StrEnum
 import json
 
-from . import fplmn_store, gst_modems, pdp_defaults, sms_profiles, toolkit_store
+from . import fplmn_store, gst_modems, pdp_defaults, radio_config, sms_profiles, toolkit_store
 from .gateway_sim import binding_reports
 from .sms_lab import admitted_session
 
@@ -75,7 +75,8 @@ def next_phase(db, entry, report):
         entry['operator_first'] = True
     if entry['packet_ready'] and report['observed_state'] == 'bound' and report['gateway_report_fresh']:
         if (current and (entry['pdp_due'] or entry['resume_attached'] or entry['recovery_apn'] is not None)
-                and pdp_defaults.admitted(report, entry['allow_roaming'])):
+                and pdp_defaults.admitted(report, entry['allow_roaming'])
+                and not radio_config.gprs_blocked(db, entry['line_id'])):
             return Phase.ACTIVATION
         if entry['read_ready'] and (current or entry['later_login']):
             reads = {} if entry['creg_due'] else entry['reads']
@@ -104,6 +105,10 @@ def due(db, admissions):
         "AND NOT EXISTS (SELECT 1 FROM job_modem_scopes jp JOIN jobs j ON j.id=jp.job_id "
         "WHERE jp.device_id=d.id AND j.status='queued' AND (jp.modem_line_id IS NULL OR jp.modem_line_id=l.id)) "
         'AND NOT EXISTS (SELECT 1 FROM gateway_radio_owners o WHERE o.line_id=l.id) '
+        # Give a pending configuration save one short interval for existing
+        # background sessions to finish. Explicit line jobs retain priority.
+        'AND NOT EXISTS (SELECT 1 FROM gateway_radio_changes x JOIN gateway_credentials c USING(generation) '
+        "WHERE c.device_id=d.id AND x.state='queued' AND x.drain_until>clock_timestamp()) "
         'AND NOT EXISTS (SELECT 1 FROM activity_calls a WHERE a.line_id=l.id AND a.closed_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM calls x WHERE x.line_id=l.id AND x.reserve_until>clock_timestamp()) '

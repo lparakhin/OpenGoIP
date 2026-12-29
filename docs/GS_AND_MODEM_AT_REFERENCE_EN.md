@@ -355,6 +355,82 @@ A first identical echo cannot tell the server which sender requested the command
   continue to check other lines. The database omits arguments and reply data.
   No command starts when you open this list.
 
+#### Predicting a firmware poll
+
+The [scheduler](../goipcontrol/modem_timing.py) uses one clock for each physical
+line. It waits for a forwarded firmware query during registration service.
+The first known query starts the estimate. A server echo, a UDP login or a change
+in signal strength cannot start it.
+
+| Image family | Initial timer | Timer after registration | Queue depth that skipped a tested poll |
+|---|---:|---:|---:|
+| GHSFVT 68-2, 68-9, 68-10, 68-11 OGIP008 | 5 s | 20 s | 2 |
+| GST1610 70-19 OGIP009, standard, CM, FV | 5 s | 10 s | 3 |
+
+The ARM test used the timer setup and the `get_gsm_info` handler. See the
+[GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/00029654_FUN_00029654.c)
+and [GST1610](../research/firmware_analysis/results/gst_ata/annotated/00038e38_FUN_00038e38.c)
+reference exports. One observed cycle was `CREG?`, `CSQ`, `CREG?`, `CGREG?` with
+an optional `CGATT?`, then `CSQ`. The counter can advance when a poll is skipped.
+A GST branch can omit the packet queries. The server predicts the time of a poll.
+It does not try to predict the exact command.
+
+* The first sample protects the next two periods. Matching observations within
+  1.5 seconds of the estimated time extend the forecast to three periods.
+  Two adjacent queries within 1.5 seconds count as one sample. A change in the
+  line profile, assignment, registration start or SMS Server session resets the
+  clock. The worker starts with no timing history after a restart.
+* The worker waits 1 to 3 seconds before the expected poll, depending on recent
+  response times on that modem. A scan, operator selection, packet attachment or
+  context switch uses 3.5 seconds. The estimated window ends 1.25 seconds after
+  the expected poll. The observed traffic hold takes priority. The worker checks
+  the queue again before dispatch. It never interrupts a command to meet a timer.
+* **Gateway AT activity** counts commands delayed by the forecast in this SMS
+  Server session. The count excludes repeated checks of the same queued command.
+  It cannot measure collisions on the physical serial port. A second write of
+  the same command can make a result ambiguous even if the modem returns `OK`.
+* The GS profile uses observed traffic only. The bank has no cellular modem.
+  An unexpected event, a queued write or a lost UDP record can still overlap a
+  server command. Complete exclusion needs one queue at the modem interface.
+
+#### Gateway radio settings
+
+Use **Device setup → Web login** to save the gateway admin login. Connect
+RADMIN and the SMS Server. Check the detected serial number, firmware, port
+count and modem. With a current uptime report and an idle RADMIN connection,
+the server reads the two forms in the background. Normal checks are two minutes
+apart per form. After five minutes without a fresh reading the saved setting
+disappears from the panel. Opening a line does not submit a form.
+
+1. In **Network operator**, compare the modem result with **Gateway**.
+   A change in the portal first goes to the modem. If a valid gateway reading
+   was available, the server can then save Auto or Manual on the selected port.
+   Manual requires a matching PLMN and a home or roaming registration report.
+   Without a verified form, the change applies only to the modem.
+   If a local change causes a difference, select **Use gateway setting** to
+   apply the gateway choice to the modem. This can interrupt registration.
+2. In **Packet data / GPRS**, **GPRS registration · all gateway lines** changes
+   the device setting. An administrator must confirm this change. Disabling it
+   can disconnect data sessions on every port. Enabling it can permit chargeable
+   traffic. A disabled setting or an unconfirmed save pauses PDP activation.
+   PDP status checks remain available. On GST, the EC25 and MC8618 templates
+   can omit the GPRS control. The server cannot save an incomplete SIM form.
+3. Check **Gateway setting verified** after the server reads back the form.
+   A failed or unconfirmed save requires a new observation. Changing a gateway
+   flag does not confirm attachment, an active PDP context or an IP address.
+   Keep the APN and automatic IPv4 policy separate for each SIM assignment.
+   Roaming activation still requires explicit permission.
+
+The [operator form](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/gsmx_oper_setting.html)
+saves `AUTO` or `FIXED` and the selected PLMN. The
+[SIM form](../research/firmware_analysis/extracted/gst_app/share/httpd/default/en_US/include/sim_setting.html)
+maps `gprs_disable=on` to `GPRS_DISABLE=0`. The
+[GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/00027a90_FUN_00027a90.c)
+and [GST](../research/firmware_analysis/results/gst_ata/annotated/000380ac_FUN_000380ac.c)
+module setup paths can send `AT+CGATT=0` when this flag is 1. In the tested
+registration handler, a local Auto setting could cause `AT+COPS=0` after
+status 3 or 4. A modem error alone cannot identify either cause.
+
 #### Automatic IPv4 activation
 
 Queued SMS jobs on this line take priority. If an SMS enters this queue during the initial checks, the worker can stop before the first write. It releases the line when the gateway confirms `ATSTOP`. A later idle period permits the deferred check. After a write the worker first checks the result. It never repeats a write to make room for an SMS.

@@ -1,5 +1,12 @@
 # Development stage status
 
+[Schema 127](stage_reports/15_RESULT_EN.md#modem-poll-timing-and-gateway-settings)
+adds a short forecast for each registered GoIP modem. The server can read and
+verify the operator setting for each port and the common GPRS flag on the
+seven current gateway images. See the [setup procedure](GS_AND_MODEM_AT_REFERENCE_EN.md#gateway-radio-settings).
+A firmware poll or event can still start outside the predicted interval.
+Hardware acceptance remains open.
+
 [Schema 126](stage_reports/15_RESULT_EN.md#independent-modem-queues) assigns a separate
 AT queue to each modem. The server can check several lines on one GoIP at the same time.
 A gateway command holds only its own modem. A whole-device restart still requires

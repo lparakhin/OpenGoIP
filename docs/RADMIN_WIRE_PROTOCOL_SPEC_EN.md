@@ -125,6 +125,31 @@ Device connection states: accepting → registration → idle → reserved → f
 
 Minimum application operations: create remote session, inspect readiness/expiry, connect proxy, revoke, list/audit. External API returns opaque session URL/ID, state pending/ready/active/closed and reason, but not RC4 key, local port or raw device login.. Connection after expiry is prohibited. The rights to check also at WebSocket/stream upgrade and every new frontend connection. Redirects/Cookie/Host/Origin web UI to handle in scoped proxy; server device credentials to store in secret store. HTML rewrite is not considered sufficient protection browser session.
 
+### Gateway radio forms in schema 127
+
+The [worker](../goipcontrol/gateway_settings.py) uses the existing RADMIN
+broker and encrypted monitoring login. It accepts GHSFVT OGIP008 and
+GST1610 OGIP009 only. It checks the serial number and firmware in each
+configuration page. A current portal Web session takes priority.
+
+The [form parser](../goipcore/gateway_forms.py) has two fixed targets under
+`/default/en_US/config.html`. The operator query is `?type=gsm_oper_setting`.
+The SIM query is `?type=sim`. The worker omits `get_oper=1`, which can start a
+scan. It rejects duplicate, incomplete or unexpected settings. It preserves
+other ports, network technology, expiry and SIM number controls. A form read
+never changes the modem policy.
+
+A save requires an explicit admin operation, a fresh configuration snapshot,
+the current device and SIM assignment, and the original SMS Server session.
+The worker checks for calls, jobs and active SIM traffic. It can defer new
+background checks for up to 15 seconds while active checks finish. It checks
+the device again before the POST. The database reserves all ports during
+the save because the gateway can reload the entire table. This reservation
+expires after 20 seconds or three seconds after successful verification.
+A separate GET must match all fields. The worker never repeats a POST after
+a timeout or a restart. Independent edits from the local LAN between the
+final GET and POST remain possible. Avoid simultaneous local edits.
+
 ## 7. Verification of implementation
 
 Offline reference checks RC4 known vector, registration in all split positions, continued device→server state, fresh reverse state, binary stream and partial write without repeating encrypt. it is a synthetic vectors.. Hardware acceptance: fresh connect; first real HTTP GET without trigger; response after consumed registration; two consecutive handoff; reconnect at active tunnel; mixed split/concat; wrong key/ID; ACL/revoke/TTL; device reboot. Success reverse web not tolerance for TELNET and not proof of full typed config compatibility GST/GHSFVT/GS.

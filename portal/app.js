@@ -4392,7 +4392,7 @@ function lineRadioPanel(id){
         <legend>${label}</legend>
         <label class="line-radio-switch">Automatic <input type="checkbox" role="switch" data-radio-auto disabled><span aria-hidden="true"></span></label>
         <p class="muted line-radio-observed" data-radio-observed>Waiting for a modem report.</p>
-        ${target==='operator'?'<p class="muted" data-radio-network hidden></p>':''}
+        ${target==='operator'?'<p class="muted" data-radio-network hidden></p><p class="muted" data-gateway-mode hidden></p><button type="button" class="small" data-use-gateway hidden>Use gateway setting</button>':''}
         <p class="muted" data-radio-result role="status" hidden></p>
         <p class="muted" data-radio-registration hidden>Manual BCCH requires a current GSM registration report from the gateway.</p>
         <div class="line-radio-scan" data-radio-manual hidden>
@@ -4407,6 +4407,12 @@ function lineRadioPanel(id){
         <div class="stk-title">
           <div role="status" data-pdp-status></div>
           <button type="button" data-pdp-refresh disabled>Refresh</button>
+        </div>
+        <div class="pdp-policy" data-gateway-gprs hidden>
+          <label class="line-radio-switch">GPRS registration · all gateway lines
+            <input type="checkbox" role="switch" data-gprs-switch disabled><span aria-hidden="true"></span>
+          </label>
+          <small role="status" data-gprs-result></small>
         </div>
         <div class="pdp-policy" data-pdp-policy hidden>
           <label><input type="checkbox" data-pdp-enabled> Auto-activate IPv4 on context 1</label>
@@ -4505,6 +4511,21 @@ function pdpResults(report,editable,activationFailed){
     ${editable&&free.length?pdpEditor({cid:free[0]},supported[free[0]],free):''}`;
 }
 
+function gatewaySettingStatus(setting){
+  const sync={queued:'Waiting for the modem and gateway',writing:'Saving gateway settings…',
+    verified:'Gateway setting verified',conflict:'Settings changed. Check the gateway.',
+    expired:'The save request expired.',failed:'Could not save the setting.',
+    unknown:'Save not confirmed. Check the gateway.'};
+  const problems={invalid:'Cannot verify this form.',unavailable:'Cannot read the gateway.',
+    denied:'Check the admin Web login.',unknown:'Waiting for a new gateway reading.'};
+  return [sync[setting?.sync],problems[setting?.result],setting?.checked_at&&date(setting.checked_at,true)]
+    .filter(Boolean).join(' · ');
+}
+
+function pendingGateway(setting){
+  return ['queued','writing'].includes(setting?.sync);
+}
+
 function showPacketData(section,state,busy){
   const card=section.querySelector('[data-pdp]');
   if(!card.open)return;
@@ -4526,6 +4547,17 @@ function showPacketData(section,state,busy){
   setRadioText(update,!update.hidden?
     newer+'Packet service changed after the modem check. Select Refresh to check the current PDP state.':'');
   const message=card.querySelector('[data-pdp-status]');
+  const gprs=data?.gateway_settings?.gprs;
+  const gatewayControl=card.querySelector('[data-gateway-gprs]');
+  gatewayControl.hidden=!gprs;
+  const gprsOff=gprs?.activation_paused||gprs?.enabled===false||pendingGateway(gprs)||gprs?.result==='unknown';
+  if(gprs){
+    const toggle=gatewayControl.querySelector('[data-gprs-switch]');
+    toggle.indeterminate=gprs.enabled==null;
+    toggle.checked=gprs.enabled===true;
+    toggle.disabled=!available||!gprs.snapshot||pendingGateway(gprs)||Boolean(busy)||state.reads.size>0;
+    setRadioText(gatewayControl.querySelector('[data-gprs-result]'),gatewaySettingStatus(gprs));
+  }
   const policy=data?.pdp_defaults;
   const controls=card.querySelector('[data-pdp-policy]');
   controls.hidden=!available||!policy;
@@ -4547,6 +4579,7 @@ function showPacketData(section,state,busy){
       if(gateway?.registration==='not_registered')status='Waiting for GSM registration. '+(policy.reason?status:'');
       else if(policy.wait_for_attach)status='Waiting for a new GPRS attachment report before checking context 1. '+status;
     }
+    if(gprsOff&&policy.enabled)status='Automatic activation is paused until the gateway enables GPRS registration.';
     setRadioText(controls.querySelector('[data-pdp-auto-result]'),status.trim());
     setRadioText(controls.querySelector('[data-pdp-recovery]'),policy.enabled&&policy.recovery_pending&&!policy.busy?
       'Recovery after CME 148 · Waiting for two GPRS attachment reports at least one minute apart. The server can try activation once if context 1 is unchanged.':'');
@@ -4578,6 +4611,9 @@ function showPacketData(section,state,busy){
       latest.status==='failed'&&latest.request.mode==='activate'):'';
     pdp.rendered=key;
     for(const input of output.querySelectorAll('[data-unknown]'))input.indeterminate=true;
+  }
+  for(const toggle of output.querySelectorAll('[data-pdp-toggle][data-switchable]')){
+    toggle.disabled=gprsOff&&!toggle.checked;
   }
   output.inert=Boolean(busy)||state.reads.size>0;
 }
@@ -4611,7 +4647,16 @@ function pdpControl(event){
   const state=radioPanels.get(card.closest('[data-line-radio]'));
   const snapshot=state.pdp.rendered;
   const editor=input.closest('.pdp-edit');
-  if(event.type==='click'&&input.matches('[data-pdp-refresh]')){
+  if(event.type==='change'&&input.matches('[data-gprs-switch]')){
+    const current=state.data.gateway_settings?.gprs;
+    input.checked=current?.enabled===true;
+    if(!current?.snapshot||pendingGateway(current))return;
+    const enabled=!current.enabled;
+    const warning=enabled?'Operator charges may apply.':'Active data connections can stop.';
+    if(window.confirm(`${enabled?'Enable':'Disable'} GPRS registration on ALL lines of this gateway? ${warning}`)){
+      void submitLineRadio(card,{target:'gprs',action:'apply',enabled,confirm:true,snapshot:current.snapshot});
+    }
+  }else if(event.type==='click'&&input.matches('[data-pdp-refresh]')){
     void submitLineRadio(card,{action:'read'});
   }else if(event.type==='change'&&input.matches('[data-pdp-enabled],[data-pdp-roaming]')){
     const {binding_id,binding_generation}=state.data;
@@ -4761,7 +4806,7 @@ function showRadioState(section,state){
   setRadioText(section.querySelector('[data-radio-availability]'),
     [data?.modem && 'Modem '+data.modem,availability,
       data?.bridge_phase==='gateway'?'Waiting for the gateway to finish its AT command on this modem…':job?.request.target==='bridge'&&({
-        registration:'Checking registration and network settings…',activation:'Checking automatic IPv4 activation…',
+        configuration:'The gateway is saving its settings…',registration:'Checking registration and network settings…',activation:'Checking automatic IPv4 activation…',
         pdp:'Checking packet data…',stk:'Checking SIM Toolkit status…',fplmn:'Reading FPLMN…'
       }[data.bridge_phase]||'Waiting for the current AT session to finish…')].filter(Boolean).join(' · '));
   const traffic=$('#modal-content [data-gateway-at]');
@@ -4770,6 +4815,9 @@ function showRadioState(section,state){
     traffic.hidden=!data?.gateway_at?.length||Boolean(loadError);
     setRadioText(traffic.querySelector('[data-at-state]'),traffic.hidden?'':data.bridge_phase==='gateway'?
       'Paused on this line':'Last seen · '+date(data.gateway_at[0].at,true));
+    const predicted=traffic.querySelector('[data-poll-delays]');
+    predicted.hidden=traffic.hidden||data?.gateway_poll_delays==null;
+    setRadioText(predicted,predicted.hidden?'':'Commands delayed for a predicted poll in this SMS Server session · '+data.gateway_poll_delays);
     const rows=traffic.hidden?'':data.gateway_at.map(event=>`<li><time>${esc(date(event.at,true))}</time>
       <code>${esc(event.command==='other'?'Other AT command':event.command)}</code>
       <span>${esc(labels[event.during]||'Radio check')}</span></li>`).join('');
@@ -4812,6 +4860,17 @@ function showRadioState(section,state){
     const label=unsupported?'This profile does not support BCCH control.':
       verified?(panel.manual&&current.mode==='auto'?'Modem · ':'')+summary:checking&&available?'':'Unknown';
     setRadioText(card.querySelector('[data-radio-observed]'),label);
+    const saved=target==='operator'&&data?.gateway_settings?.operator;
+    if(target==='operator'){
+      const note=card.querySelector('[data-gateway-mode]');
+      const different=saved?.mode&&verified&&(saved.mode!==current.mode||
+        (saved.mode==='manual'&&saved.value!==current.value));
+      note.hidden=!saved;
+      const savedMode=saved?.mode==='manual'?'Manual · '+saved.value:saved?.mode==='auto'?'Automatic':'Unknown';
+      if(saved)setRadioText(note,['Gateway · '+savedMode,different?'Modem setting differs':'',gatewaySettingStatus(saved)]
+        .filter(Boolean).join(' · '));
+      card.querySelector('[data-use-gateway]').hidden=!different||pendingGateway(saved);
+    }
     const showNetwork=available&&pending?.action!=='apply';
     showRadioNetwork(card,showNetwork?data.gateway_report:null,verified?observed:null,
       showNetwork?data.registration_reject:null);
@@ -4819,7 +4878,7 @@ function showRadioState(section,state){
     toggle.checked=Boolean(verified&&!manual);
     toggle.indeterminate=!verified&&!(recovery&&panel.manual);
     toggle.disabled=!controllable||(!allowed&&!manual);
-    card.disabled=!available||Boolean(busy)||state.reads.size>0||!controllable;
+    card.disabled=!available||Boolean(busy)||state.reads.size>0||!controllable||pendingGateway(saved);
     card.querySelector('[data-radio-registration]').hidden=target!=='bcch'||!verified||allowed;
     card.querySelector('[data-radio-manual]').hidden=!(controllable&&manual&&allowed);
     showRadioScan(card,controllable&&manual?scan:null,pending?.action==='scan',verified?current:null);
@@ -4865,7 +4924,7 @@ function showRadioState(section,state){
   else showPacketData(section,state,busy);
 }
 
-// The gateway has one AT session. Consume each read once and wait for the job
+// Each modem has one AT session. Consume each read once and wait for the job
 // to finish before starting the next one. Polling the history must never replay a change.
 function nextRadioRead(state){
   if(!state.explicitRead){
@@ -5024,7 +5083,14 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('button');
   const card=button?.closest('[data-radio-target]');
   if(!card)return;
-  if(button.hasAttribute('data-radio-search')){
+  if(button.hasAttribute('data-use-gateway')){
+    const saved=radioPanels.get(card.closest('[data-line-radio]')).data.gateway_settings?.operator;
+    if(!saved?.mode||pendingGateway(saved))return;
+    const mode=saved.mode;
+    if(window.confirm('Apply the saved gateway setting to this modem? This can interrupt registration.')){
+      void submitLineRadio(card,{action:'apply',mode,...(mode==='manual'?{value:saved.value}:{})});
+    }
+  }else if(button.hasAttribute('data-radio-search')){
     void submitLineRadio(card,{action:'scan'});
   }else if(button.hasAttribute('data-radio-choice')){
     const value=button.dataset.radioChoice;
@@ -6085,6 +6151,7 @@ function lineLayout(record,radio,cards){
     </details>
     ${radio?`<details class="line-toolkit" data-gateway-at hidden><summary>Gateway AT activity<span class="line-inline-status" data-at-state></span></summary>
       <p class="muted">Last six gateway commands seen during server checks · UTC. Commands outside these sessions are not visible.</p>
+      <p class="muted" data-poll-delays hidden></p>
       <ul></ul></details>`:''}
   </div>`;
 }

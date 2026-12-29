@@ -17338,6 +17338,7 @@
                       "enum": [
                         "idle",
                         "gateway",
+                        "configuration",
                         "registration",
                         "activation",
                         "pdp",
@@ -17351,6 +17352,137 @@
                     "bridge_busy": {
                       "type": "boolean",
                       "description": "This modem has an AT session or a hold after a gateway command."
+                    },
+                    "gateway_settings": {
+                      "type": "object",
+                      "properties": {
+                        "operator": {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "enum": [
+                                "ok",
+                                "invalid",
+                                "denied",
+                                "unavailable",
+                                "unknown"
+                              ],
+                              "minLength": 1
+                            },
+                            "sync": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "enum": [
+                                "queued",
+                                "writing",
+                                "verified",
+                                "conflict",
+                                "expired",
+                                "failed",
+                                "unknown"
+                              ]
+                            },
+                            "checked_at": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "format": "date-time",
+                              "minLength": 1
+                            },
+                            "snapshot": {
+                              "type": "string",
+                              "maxLength": 32,
+                              "description": "Current verified gateway settings.",
+                              "pattern": "^[0-9a-f]{32}$",
+                              "minLength": 1
+                            },
+                            "mode": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "enum": [
+                                "auto",
+                                "manual"
+                              ]
+                            },
+                            "value": {
+                              "type": "string",
+                              "pattern": "^[0-9]{5,6}$",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "checked_at"
+                          ]
+                        },
+                        "gprs": {
+                          "type": "object",
+                          "properties": {
+                            "result": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "enum": [
+                                "ok",
+                                "invalid",
+                                "denied",
+                                "unavailable",
+                                "unknown"
+                              ],
+                              "minLength": 1
+                            },
+                            "sync": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "enum": [
+                                "queued",
+                                "writing",
+                                "verified",
+                                "conflict",
+                                "expired",
+                                "failed",
+                                "unknown"
+                              ]
+                            },
+                            "checked_at": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": "",
+                              "format": "date-time",
+                              "minLength": 1
+                            },
+                            "snapshot": {
+                              "type": "string",
+                              "maxLength": 32,
+                              "description": "Current verified gateway settings.",
+                              "pattern": "^[0-9a-f]{32}$",
+                              "minLength": 1
+                            },
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "activation_paused": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "result",
+                            "checked_at"
+                          ]
+                        }
+                      },
+                      "required": []
+                    },
+                    "gateway_poll_delays": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Commands held for a predicted poll in this SMS Server session."
                     },
                     "gateway_at": {
                       "type": "array",
@@ -17627,58 +17759,76 @@
       },
       "post": {
         "summary": "Queue a GoIP radio operation or save IPv4 preferences",
-        "description": "Requires an HTTPS administrator session and a matching GoIP-1 profile or a recent authenticated GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. The gateway must confirm the assigned SIM in a current SMS Server report. Manual selection uses mode 1 and can request a network marked forbidden. The mode and registration are independent. Read EF_FPLMN separately. Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M25, M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. On all admitted profiles, automatic IPv4 activation at home is on by default. It can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
+        "description": "Requires an HTTPS administrator session and a matching GoIP-1 profile or a recent authenticated GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. The gateway must confirm the assigned SIM in a current SMS Server report. Manual selection uses mode 1 and can request a network marked forbidden. A confirmed operator change also updates the port on a gateway with a verified settings form. The gprs action changes GPRS registration for all ports and requires explicit confirmation. The mode and registration are independent. Read EF_FPLMN separately. Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M25, M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. On all admitted profiles, automatic IPv4 activation at home is on by default. It can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
         "responses": {
           "200": {
-            "description": "Saved automatic IPv4 preferences for this assignment.",
+            "description": "Saved IPv4 preferences or queued a gateway GPRS change. Check gateway_settings for readback.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "pdp_defaults": {
+                  "oneOf": [
+                    {
                       "type": "object",
                       "properties": {
-                        "enabled": {
-                          "type": "boolean"
-                        },
-                        "roaming": {
-                          "type": "boolean",
-                          "default": false
-                        },
-                        "busy": {
-                          "type": "boolean"
-                        },
-                        "reason": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "wait_for_attach": {
-                          "type": "boolean",
-                          "description": "A read-only check found CGREG 2 or 4. A later GPRS attachment can resume the check once."
-                        },
-                        "recovery_pending": {
-                          "type": "boolean",
-                          "description": "Waiting for two positive GPRS reports at least one minute apart after CME 148."
-                        },
-                        "started_at": {
-                          "type": [
-                            "string",
-                            "null"
+                        "pdp_defaults": {
+                          "type": "object",
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "roaming": {
+                              "type": "boolean",
+                              "default": false
+                            },
+                            "busy": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "wait_for_attach": {
+                              "type": "boolean",
+                              "description": "A read-only check found CGREG 2 or 4. A later GPRS attachment can resume the check once."
+                            },
+                            "recovery_pending": {
+                              "type": "boolean",
+                              "description": "Waiting for two positive GPRS reports at least one minute apart after CME 148."
+                            },
+                            "started_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "roaming",
+                            "busy"
                           ]
                         }
                       },
                       "required": [
-                        "enabled",
-                        "roaming",
-                        "busy"
+                        "pdp_defaults"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "change_id": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "change_id"
                       ]
                     }
-                  },
-                  "required": [
-                    "pdp_defaults"
                   ]
                 }
               }
@@ -17786,6 +17936,11 @@
                       "maxLength": 256,
                       "description": "",
                       "minLength": 1
+                    },
+                    "change_id": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": ""
                     },
                     "request_id": {
                       "type": "string",
@@ -40690,6 +40845,38 @@
       },
       "RadioRequest": {
         "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "target": {
+                "const": "gprs"
+              },
+              "action": {
+                "const": "apply"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "snapshot": {
+                "type": "string",
+                "maxLength": 32,
+                "description": "Current verified gateway settings.",
+                "pattern": "^[0-9a-f]{32}$",
+                "minLength": 1
+              },
+              "confirm": {
+                "const": true
+              }
+            },
+            "required": [
+              "target",
+              "action",
+              "enabled",
+              "snapshot",
+              "confirm"
+            ],
+            "additionalProperties": false
+          },
           {
             "type": "object",
             "properties": {

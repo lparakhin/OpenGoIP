@@ -54,7 +54,7 @@ def live(db, check):
     """, (check['generation'], check['nonce'], check['checked_at'])).fetchone()
 
 
-def busy(db, ident):
+def busy(db, ident, *, radio_form=False):
     # A bank reload affects every attached line. Defer during card traffic as well as jobs.
     blocked = device_restart.whole_device_busy(db, ident)
     if blocked:
@@ -69,7 +69,9 @@ def busy(db, ident):
                 -- Count a run of completed STATUS polls as idle after one quiet second.
                 -- Walk back in pairs so an earlier write, fragment or unpaired reply
                 -- keeps the five-second guard even when the last poll succeeded.
-                WHEN sl.device_id=? AND r.card_timing->>'received_at'=r.apdu_trace->-1->>'at'
+                -- A radio configuration save has the same allowance for
+                -- completed STATUS polls. Other gateway checks stay strict.
+                WHEN (sl.device_id=? OR ?) AND r.card_timing->>'received_at'=r.apdu_trace->-1->>'at'
                     AND r.card_timing->>'sent_at'=r.apdu_trace->-2->>'at'
                     AND (r.apdu_trace->-1->>'at')::timestamptz<=clock_timestamp()-interval '1 second'
                     AND NOT EXISTS (
@@ -89,7 +91,7 @@ def busy(db, ident):
             LEFT JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.closed_at IS NULL
             WHERE l.device_id=? OR sl.device_id=?
         ) activity WHERE reason IS NOT NULL ORDER BY slot LIMIT 1
-    """, (ident, ident, ident, ident)).fetchone()
+    """, (ident, ident, radio_form, ident, ident)).fetchone()
 
 
 def retry_card_check(row, blocked):

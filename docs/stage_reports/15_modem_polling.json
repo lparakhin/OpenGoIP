@@ -1,0 +1,426 @@
+{
+  "method": "Selected ARM paths, synthetic tick times and rendered form controls. No physical modem.",
+  "gateways": {
+    "GHSFVT-1.1-68-10-OGIP008.pkg": {
+      "pkg": "f76c7078ee96e9d8105f8f98debb1b21e6705197dcdfb57d745b1da13f2570ee",
+      "ata": "6c0bff140ed1f912d0cfae89748dd97bfcdd52806fb5aaa9c5abc219d642f327",
+      "period": 20.0,
+      "ticks": 10,
+      "profiles": [
+        "G610",
+        "M25",
+        "M26",
+        "M35",
+        "H330",
+        "H330S",
+        "EC20",
+        "EC25"
+      ],
+      "form_checks": 32,
+      "hidden_controls_rejected": 0
+    },
+    "GHSFVT-1.1-68-11-OGIP008.pkg": {
+      "pkg": "82656637fb47f263b00198eec7c26ac9e7c2a616cb53ff9bca4435a59630903a",
+      "ata": "6c0bff140ed1f912d0cfae89748dd97bfcdd52806fb5aaa9c5abc219d642f327",
+      "period": 20.0,
+      "ticks": 10,
+      "profiles": [
+        "G610",
+        "M25",
+        "M26",
+        "M35",
+        "H330",
+        "H330S",
+        "EC20",
+        "EC25"
+      ],
+      "form_checks": 32,
+      "hidden_controls_rejected": 0
+    },
+    "GHSFVT-1.1-68-2-OGIP008.pkg": {
+      "pkg": "a948393cf286987ebebf75431639efc162e1ba77d7aeaf43d39f1560c30bcc56",
+      "ata": "da60413d592cf58b4bb94ba63f0cfe033f88e3105d748a204e89623cb533048d",
+      "period": 20.0,
+      "ticks": 10,
+      "profiles": [
+        "G610",
+        "M25",
+        "M26",
+        "M35",
+        "H330",
+        "H330S",
+        "EC20",
+        "EC25"
+      ],
+      "form_checks": 32,
+      "hidden_controls_rejected": 0
+    },
+    "GHSFVT-1.1-68-9-OGIP008.pkg": {
+      "pkg": "d252036eee9d62273b127ef32651eb48fe8eec34148b42d1cfb6bc99d4d4862e",
+      "ata": "a02fe7a59cbec6aa520354ec6527e9ff50ad41047b60ca240e4ce03ddc7f1759",
+      "period": 20.0,
+      "ticks": 10,
+      "profiles": [
+        "G610",
+        "M25",
+        "M26",
+        "M35",
+        "H330",
+        "H330S",
+        "EC20",
+        "EC25"
+      ],
+      "form_checks": 32,
+      "hidden_controls_rejected": 0
+    },
+    "GST1610-1.01-70-19-OGIP009.pkg": {
+      "pkg": "b16a10eccd2aaf8c2b50829910af9b415fc22696ce60d17e0b646f98d6c2530b",
+      "ata": "48f22b443e911c4d4900a757d694795a18308deadfa86556321ec924e1de15e0",
+      "period": 10.0,
+      "ticks": 10,
+      "profiles": [
+        "G610",
+        "M25",
+        "M26",
+        "M35",
+        "H330",
+        "H330S",
+        "EC20",
+        "EC25"
+      ],
+      "form_checks": 1800,
+      "hidden_controls_rejected": 4
+    },
+    "GST1610-1.01-70-19-OGIP009.pkg.cm": {
+      "pkg": "6e223313b7a3d3fac8dbcec93c8a074425be23de3d853c6946af70a68623486f",
+      "ata": "48f22b443e911c4d4900a757d694795a18308deadfa86556321ec924e1de15e0",
+      "period": 10.0,
+      "ticks": 10,
+      "profiles": [
+        "G610",
+        "M25",
+        "M26",
+        "M35",
+        "H330",
+        "H330S",
+        "EC20",
+        "EC25"
+      ],
+      "form_checks": 1800,
+      "hidden_controls_rejected": 4
+    },
+    "GST1610-1.01-70-19-OGIP009.pkg.fv": {
+      "pkg": "190755427072dc33428754e1dcc670af3f6e8e159245bddc952c504483fde0cb",
+      "ata": "7cfbd8330bc7ce9cd33452b3efd74d07376030ddf4e203bf484d66a2c40633a2",
+      "period": 10.0,
+      "ticks": 10,
+      "profiles": [
+        "G610",
+        "M25",
+        "M26",
+        "M35",
+        "H330",
+        "H330S",
+        "EC20",
+        "EC25"
+      ],
+      "form_checks": 1800,
+      "hidden_controls_rejected": 4
+    }
+  },
+  "ata_by_sha256_prefix": {
+    "48f22b443e": {
+      "initial_ms": 5000,
+      "login_ms": 10000,
+      "handler": "0x35d78",
+      "set_login_timer": "0x1c498",
+      "cycle": [
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ],
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CGREG?",
+          "AT+CGATT?"
+        ],
+        [
+          "AT+CSQ"
+        ]
+      ],
+      "queue_skips_at": 3,
+      "skip_exercise": [
+        1,
+        "skip 2",
+        3
+      ],
+      "phase_before_after_login": [
+        2,
+        2
+      ],
+      "alternate_only_registration": [
+        "AT+CGREG?"
+      ],
+      "four": [
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ],
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ]
+      ],
+      "module_unknown": [
+        "AT+CGMM",
+        "AT+CREG?"
+      ],
+      "extra_ims_on_signal": "AT+QCFG=\"ims\"",
+      "parsed_creg_auto_flag": {
+        "0": "none",
+        "2": "none",
+        "3": "AT+COPS=0",
+        "4": "AT+COPS=0"
+      },
+      "parsed_creg_manual_flag": {
+        "3": "none",
+        "4": "none"
+      },
+      "gprs_disable": {
+        "0": "none",
+        "1": "AT+CGATT=0"
+      }
+    },
+    "6c0bff140e": {
+      "initial_ms": 5000,
+      "login_ms": 20000,
+      "handler": "0x28978",
+      "set_login_timer": "0x14e90",
+      "cycle": [
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ],
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CGREG?",
+          "AT+CGATT?"
+        ],
+        [
+          "AT+CSQ"
+        ]
+      ],
+      "queue_skips_at": 2,
+      "skip_exercise": [
+        1,
+        "skip 2",
+        3
+      ],
+      "phase_before_after_login": [
+        2,
+        2
+      ],
+      "alternate_only_registration": [
+        "AT+CGREG?"
+      ],
+      "parsed_creg_auto_flag": {
+        "0": "none",
+        "2": "none",
+        "3": "AT+COPS=0",
+        "4": "AT+COPS=0"
+      },
+      "parsed_creg_manual_flag": {
+        "3": "none",
+        "4": "none"
+      },
+      "gprs_disable": {
+        "0": "none",
+        "1": "AT+CGATT=0"
+      }
+    },
+    "7cfbd8330b": {
+      "initial_ms": 5000,
+      "login_ms": 10000,
+      "handler": "0x34354",
+      "set_login_timer": "0x1aaa4",
+      "cycle": [
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ],
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CGREG?",
+          "AT+CGATT?"
+        ],
+        [
+          "AT+CSQ"
+        ]
+      ],
+      "queue_skips_at": 3,
+      "skip_exercise": [
+        1,
+        "skip 2",
+        3
+      ],
+      "phase_before_after_login": [
+        2,
+        2
+      ],
+      "alternate_only_registration": [
+        "AT+CGREG?"
+      ],
+      "four": [
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ],
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ]
+      ],
+      "module_unknown": [
+        "AT+CGMM",
+        "AT+CREG?"
+      ],
+      "extra_ims_on_signal": "AT+QCFG=\"ims\"",
+      "parsed_creg_auto_flag": {
+        "0": "none",
+        "2": "none",
+        "3": "AT+COPS=0",
+        "4": "AT+COPS=0"
+      },
+      "parsed_creg_manual_flag": {
+        "3": "none",
+        "4": "none"
+      },
+      "gprs_disable": {
+        "0": "none",
+        "1": "AT+CGATT=0"
+      }
+    },
+    "a02fe7a59c": {
+      "initial_ms": 5000,
+      "login_ms": 20000,
+      "handler": "0x28978",
+      "set_login_timer": "0x14e90",
+      "cycle": [
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ],
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CGREG?",
+          "AT+CGATT?"
+        ],
+        [
+          "AT+CSQ"
+        ]
+      ],
+      "queue_skips_at": 2,
+      "skip_exercise": [
+        1,
+        "skip 2",
+        3
+      ],
+      "phase_before_after_login": [
+        2,
+        2
+      ],
+      "alternate_only_registration": [
+        "AT+CGREG?"
+      ],
+      "parsed_creg_auto_flag": {
+        "0": "none",
+        "2": "none",
+        "3": "AT+COPS=0",
+        "4": "AT+COPS=0"
+      },
+      "parsed_creg_manual_flag": {
+        "3": "none",
+        "4": "none"
+      },
+      "gprs_disable": {
+        "0": "none",
+        "1": "AT+CGATT=0"
+      }
+    },
+    "da60413d59": {
+      "initial_ms": 5000,
+      "login_ms": 20000,
+      "handler": "0x28624",
+      "set_login_timer": "0x14e74",
+      "cycle": [
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CSQ"
+        ],
+        [
+          "AT+CREG?"
+        ],
+        [
+          "AT+CGREG?",
+          "AT+CGATT?"
+        ],
+        [
+          "AT+CSQ"
+        ]
+      ],
+      "queue_skips_at": 2,
+      "skip_exercise": [
+        1,
+        "skip 2",
+        3
+      ],
+      "phase_before_after_login": [
+        2,
+        2
+      ],
+      "alternate_only_registration": [
+        "AT+CGREG?"
+      ],
+      "parsed_creg_auto_flag": {
+        "0": "none",
+        "2": "none",
+        "3": "AT+COPS=0",
+        "4": "AT+COPS=0"
+      },
+      "parsed_creg_manual_flag": {
+        "3": "none",
+        "4": "none"
+      },
+      "gprs_disable": {
+        "0": "none",
+        "1": "AT+CGATT=0"
+      }
+    }
+  }
+}

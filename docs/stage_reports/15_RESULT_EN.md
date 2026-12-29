@@ -2,6 +2,57 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Modem poll timing and gateway settings
+
+ARCH-04, GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, SIM-04, SIM-06,
+SMS-01, DIST-10, SEC-03, UI-02 and LANG-01.
+
+The [timer tests](../stage_reports/15_modem_polling.json) cover four GHSFVT
+OGIP008 packages and three GST1610 OGIP009 packages. The offline test checked the
+package hashes against `FW/OGIP008-GoIP1/SHA256SUMS` and `FW/OGIP009/SHA256SUMS`.
+The bench ran selected ARM code from five distinct `ata` programs with simulated
+timer, serial and network events. The initial interval was 5 seconds. After
+registration, the interval was 20 seconds for GoIP-1 and 10 seconds for GST1610.
+The test exercised ten ticks per image. It also checked 5,528 form changes with
+eight modem profiles and rejected 12 cases with a missing EC25 GPRS control.
+SMBT-32 has no radio. See the [timer and form evidence](../GS_AND_MODEM_AT_REFERENCE_EN.md#predicting-a-firmware-poll).
+
+* The [server clock](../../goipcontrol/modem_timing.py) uses a forwarded firmware
+  query on the same modem. The worker checks for an actual write and a predicted
+  poll before each command. A new registration, SIM assignment or session
+  invalidates the estimate. A command on a different modem can proceed.
+* [Migration 127](../../goipcontrol/migrations/127_gateway_forms.sql) stores
+  normalized settings and the state of each requested save. The
+  [RADMIN worker](../../goipcontrol/gateway_settings.py) reads the form before a
+  change and checks all submitted fields after a save. Only a confirmed modem
+  selection can change the stored operator. A local change can stop the save.
+  GPRS affects all ports and needs explicit administrator confirmation.
+  A lost reply never triggers a second POST. A save can temporarily stop work
+  on all lines because the gateway can reload the entire table.
+* [Configuration tests](../../tests_postgres/test_gateway_settings.py) cover the
+  schema 126 upgrade, admission, session changes, busy lines, a lost reply,
+  competing settings, and PDP activation with GPRS disabled. The portal shows
+  the gateway setting and the actual modem result separately.
+
+The following checks used simulated devices and a temporary PostgreSQL instance.
+
+* `python3 tools/check_dev.py` passed 500 application and 60 reference tests.
+  `python3 tools/build_openapi.py --check` verified 173 paths and 224 operations.
+* With `GOIP_TEST_DATABASE_URL` and `PYTHONPATH=tests_postgres:.` set,
+  `python3 -m unittest -v test_gateway_settings test_gateway_registration test_gateway_uptime test_sms_worker test_inventory_jobs test_simtest`
+  covered 191 distinct tests across separate runs. Under load, database latency
+  changed the expected time of an AT keepalive and a poll. The affected tests
+  now use a controlled clock. They passed on the repeat runs.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser`
+  passed. The [Chromium test](../../tools/test_noc_browser.mjs) checked the scope
+  of the GPRS switch and the cancel and confirm actions.
+* `python3 tools/repository_manifest.py` and
+  `python3 tools/repository_checks.py --verify-manifest` checked the delivery files.
+
+The bench did not boot a complete gateway or measure UART collisions on hardware.
+A delayed UDP report, an event-driven firmware command or a command already in
+the queue can still cause an overlap. Physical acceptance remains open.
+
 ## Independent modem queues
 
 ARCH-04, GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, SIM-04, SIM-06,

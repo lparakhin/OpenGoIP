@@ -8,7 +8,7 @@ from portal.api import job
 from portal.inventory import require_admin
 from portal.resources import APIError, audit, row
 
-from . import fplmn_store, gst_modems, pdp_defaults, registration_poll, registration_reads, sms_profiles
+from . import fplmn_store, gst_modems, pdp_defaults, radio_config, registration_poll, registration_reads, sms_profiles
 from .gateway_sim import binding_reports
 from .jobs import QueueError, queue_in_transaction
 from .native_radio import bcch_registration_ready, current_session, operator_recovery, radio_issue, sim_issue
@@ -21,6 +21,12 @@ PENDING = ('queued', 'claimed', 'dispatching')
 
 def validate(body):
     target, action = body.get('target'), body.get('action')
+    if target == 'gprs':
+        if (set(body) != {'target', 'action', 'enabled', 'snapshot', 'confirm'} or action != 'apply'
+                or body['confirm'] is not True or type(body['enabled']) is not bool
+                or not isinstance(body['snapshot'], str) or not re.fullmatch('[a-f0-9]{32}', body['snapshot'])):
+            raise APIError(422, 'Confirm the GPRS registration setting for all gateway ports.')
+        return body
     if 'remove_on_registration' in body:
         if not fplmn.conditional(body):
             raise APIError(422, 'Confirm the selected network and current SIM assignment.')
@@ -100,14 +106,17 @@ def read(db, settings, user, line_id):
     row(db, 'lines', line_id, user)
     profile_id, reason = radio_endpoint(db, settings, line_id, 'operator')
     info = {'modem': sms_profiles.MODELS.get(profile_id), 'pdp_supported': profile_id in sms_profiles.RADIOS}
+    if config := radio_config.status(db, line_id):
+        info['gateway_settings'] = config
     info['bridge_phase'] = registration_poll.bridge_phase(db, line_id)
     info['bridge_busy'] = info['bridge_phase'] != 'idle'
     activity = db.execute(
-        'SELECT gateway_at,gateway_at_until>clock_timestamp() AS held '
+        'SELECT gateway_at,gateway_poll_delays,gateway_at_until>clock_timestamp() AS held '
         'FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL', (line_id,),
     ).fetchone()
     if activity and activity['gateway_at']:
         info['gateway_at'] = activity['gateway_at']
+        info['gateway_poll_delays'] = activity['gateway_poll_delays']
         if activity['held']:
             info.update(bridge_busy=True, bridge_phase='gateway')
     # A gateway reports GSM status independently of support for active modem commands.
@@ -217,7 +226,8 @@ def write(db, settings, user, line_id, body, idem):
             if saved['fingerprint'] != mark:
                 raise APIError(409, 'Idempotency-Key was used with different content')
             return json.loads(saved['response'])
-        profile_id, reason = radio_endpoint(db, settings, line_id, validated['target'])
+        target = validated['target']
+        profile_id, reason = radio_endpoint(db, settings, line_id, 'pdp' if target == 'gprs' else target)
         if reason:
             raise APIError(409, reason)
         report = binding_reports(db, [line_id]).get(line_id, {})
@@ -228,7 +238,9 @@ def write(db, settings, user, line_id, body, idem):
         if db.execute("SELECT id FROM jobs WHERE target_id=? AND kind=ANY(?) AND status=ANY(?)",
                       (line_id, list(sms_profiles.AT_JOBS), list(PENDING))).fetchone():
             raise APIError(409, 'A radio operation is already pending on this line.')
-        if validated['action'] == 'defaults':
+        if target == 'gprs':
+            response = {'change_id': radio_config.enqueue(db, actor, line_id, profile_id, report, validated)}
+        elif validated['action'] == 'defaults':
             if (validated['binding_id'], validated['binding_generation']) != (report['binding_id'], report['generation']):
                 raise APIError(409, 'The SIM assignment changed. Open the line again.')
             pdp_defaults.save(db, line_id, report, validated['enabled'], validated['roaming'])
@@ -260,6 +272,10 @@ def write(db, settings, user, line_id, body, idem):
                 db.execute('UPDATE line_pdp_defaults SET recovery_apn=NULL,attached_since=NULL,wait_for_attach_since=NULL WHERE line_id=?',
                            (line_id,))
             response = {'job_id': ident}
+            if target == 'operator' and validated['action'] == 'apply':
+                change = radio_config.enqueue(db, actor, line_id, profile_id, report, validated, ident)
+                if change:
+                    response['change_id'] = change
         db.execute('INSERT INTO idempotency(actor_id,scope,idem,fingerprint,response) VALUES(?,?,?,?,?)',
                    (actor['id'], scope, idem, mark, json.dumps(response)))
     return response

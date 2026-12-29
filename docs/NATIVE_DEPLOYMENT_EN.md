@@ -868,6 +868,15 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 127 adds [gateway radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#gateway-radio-settings)
+and an estimate of the next firmware poll for each modem. Keep the existing
+PPTP and certificate options. The migration sends no configuration changes.
+For GoIP-1 OGIP008 and GST1610 OGIP009, check the SMS Server and RADMIN
+connections and the admin login in **Device setup → Web login**. Wait for
+the settings to appear in **GoIP lines → Open**. The operator setting applies
+to one line. The GPRS switch can affect all lines. No firmware update is
+necessary on these releases.
+
 Schema 126 adds [a separate AT queue for each modem](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks).
 Use the normal server upgrade. Keep the existing PPTP and certificate options.
 The migration preserves active leases. No firmware change is necessary.

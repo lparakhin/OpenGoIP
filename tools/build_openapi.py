@@ -25,6 +25,11 @@ if __name__ == '__main__':
     if (not {'modem', 'profile_supported', 'bcch_supported', 'pdp_supported', 'bridge_phase', 'gateway_at'} <= fields.keys()
             or observation['packet_domain'].get('const') != 'EPS'):
         parser.exit(1, 'Document per-line radio controls and EPS registration.\n')
+    gprs = [item for item in radio if item['properties']['target'].get('const') == 'gprs']
+    if ('gateway_settings' not in fields or len(gprs) != 1
+            or set(gprs[0]['required']) != {'target', 'action', 'enabled', 'snapshot', 'confirm'}
+            or gprs[0]['properties']['confirm'].get('const') is not True):
+        parser.exit(1, 'Document gateway GPRS registration and its verification requirements.\n')
     changes = [option for option in radio if option['properties']['target'].get('const') == 'fplmn'
                and option['properties']['action'].get('const') == 'clear']
     if (len(changes) != 1 or changes[0]['properties']['confirm'].get('const') is not True

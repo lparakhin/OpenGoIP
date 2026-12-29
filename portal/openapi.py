@@ -155,7 +155,16 @@ pdp_defaults = request({**pdp_policy, 'busy': {'type': 'boolean'}, 'reason': {'t
                         'recovery_pending': {'type': 'boolean', 'description':
                             'Waiting for two positive GPRS reports at least one minute apart after CME 148.'},
                         'started_at': {'type': ['string', 'null']}}, ('enabled', 'roaming', 'busy'))
+gateway_snapshot = string('Current verified gateway settings.', limit=32, pattern='^[0-9a-f]{32}$')
+gateway_sync = {
+    'result': string(enum=['ok','invalid','denied','unavailable','unknown']),
+    'sync': string(enum=['queued','writing','verified','conflict','expired','failed','unknown']),
+    'checked_at': string(format='date-time'), 'snapshot': gateway_snapshot,
+}
 radio_request = [
+    request({'target': {'const': 'gprs'}, **radio_apply, 'enabled': {'type': 'boolean'},
+             'snapshot': gateway_snapshot, 'confirm': {'const': True}},
+            ('target', 'action', 'enabled', 'snapshot', 'confirm')),
     request({'target': {'const': 'operator'}, **radio_apply, 'mode': {'const': 'manual'}, 'value': plmn_field,
              'remove_on_registration': {'const': True, 'description':
                  'After matching manual selection and fresh home or roaming registration, check EF_FPLMN. '
@@ -474,6 +483,8 @@ operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 prefere
                       'GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. '
                       'The gateway must confirm the assigned SIM in a current SMS Server report. '
                       'Manual selection uses mode 1 and can request a network marked forbidden. '
+                      'A confirmed operator change also updates the port on a gateway with a verified settings form. '
+                      'The gprs action changes GPRS registration for all ports and requires explicit confirmation. '
                       'The mode and registration are independent. Read EF_FPLMN separately. '
                       'Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. '
                       'Operator selection works with or without registration. BCCH uses GTBCCH on G610 '
@@ -511,9 +522,17 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
                           'even though the modem did not report its selection mode.'},
     'bridge_phase': string('Current AT operation on the modem for this line.',
-                           enum=['idle', 'gateway', 'registration', 'activation', 'pdp', 'stk', 'fplmn',
+                           enum=['idle', 'gateway', 'configuration', 'registration', 'activation', 'pdp', 'stk', 'fplmn',
                                  'radio.control', 'toolkit.probe', 'toolkit.session']),
     'bridge_busy': {'type': 'boolean', 'description': 'This modem has an AT session or a hold after a gateway command.'},
+    'gateway_settings': request({
+        'operator': request({**gateway_sync, 'mode': string(enum=['auto','manual']), 'value': plmn_field},
+                            ('result', 'checked_at')),
+        'gprs': request({**gateway_sync, 'enabled': {'type': 'boolean'},
+                         'activation_paused': {'type': 'boolean'}}, ('result', 'checked_at')),
+    }),
+    'gateway_poll_delays': {'type': 'integer', 'minimum': 0,
+                            'description': 'Commands held for a predicted poll in this SMS Server session.'},
     'gateway_at': {'type': 'array', 'maxItems': 6, 'items': request({
         'at': string(format='date-time'), 'command': string('Recognized gateway query or other. No arguments.'),
         'during': string('Server operation when the gateway issued its command.'),
@@ -534,12 +553,14 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     }, ('target', 'observed_at', 'observation'))},
 }, ('available', 'profile_supported', 'operator_recovery', 'bcch_supported', 'bcch_manual_available', 'gateway_report', 'operations', 'observed'))
 paths[radio_path]['post']['responses']['200'] = {
-    'description': 'Saved automatic IPv4 preferences for this assignment.',
-    'content': {'application/json': {'schema': request({'pdp_defaults': pdp_defaults}, ('pdp_defaults',))}},
+    'description': 'Saved IPv4 preferences or queued a gateway GPRS change. Check gateway_settings for readback.',
+    'content': {'application/json': {'schema': {'oneOf': [
+        request({'pdp_defaults': pdp_defaults}, ('pdp_defaults',)), request({'change_id': string()}, ('change_id',))
+    ]}}},
 }
 paths[radio_path]['post']['responses']['202'] = {
     'description': 'The radio request was queued for the native listener.',
-    'content': {'application/json': {'schema': request({'job_id': string(), 'request_id': string()}, ('job_id',))}},
+    'content': {'application/json': {'schema': request({'job_id': string(), 'change_id': string(), 'request_id': string()}, ('job_id',))}},
 }
 network_filters = [{'name':name,'in':'query','schema':schema} for name,schema in (
     ('domain',{'type':'string','enum':['CS','PS','EPS','unspecified'],'default':'CS'}),

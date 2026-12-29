@@ -178,7 +178,7 @@ def command_fragment(command, tail, payload, *, sim_read=False):
     return data[:boundary], data[boundary:]
 
 
-def read_lines(command, payload, *, pdp=False):
+def read_lines(command, payload, *, pdp=False, write_seen=False):
     """Keep only lines associated with the selected radio command."""
     prefixes = {'AT+QSTK?': ('+QSTK:', '+STKPCI:'), 'AT+QSTKMM?': ('+STKPCI:',),
                 'AT+COPS=?': ('+COPS:', '(', ','), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
@@ -201,10 +201,13 @@ def read_lines(command, payload, *, pdp=False):
                 yield 'error', f'{code[1]}: {code[2]}' if code else line.partition(':')[0]
             else:
                 yield 'error', line if re.fullmatch(r'\+CME ERROR:\s*[0-9]{1,5}', line) else ''
-        elif line in (command, 'write:' + command):
+        elif line == command:
             yield 'echo', ''
-        elif line.startswith('write:AT') and (pdp or command.startswith(('AT+COPS', 'AT+CRSM='))
-                                             or command in ('AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?', 'AT+QSTK?', 'AT+QSTKMM?')):
+        elif line == 'write:' + command and not write_seen:
+            write_seen = True
+            yield 'echo', ''
+        elif line.startswith('write:AT'):
+            # A second write, even of the same command, makes the next OK ambiguous.
             yield 'other_command', ''
 
 
