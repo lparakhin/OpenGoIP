@@ -1,5 +1,10 @@
 # Development stage status
 
+[OGIP009](OGIP009_BENCH_EN.md) corrects the final line of the GST1610 monitoring command.
+The library accepts three pinned DSP variants and the portal warns about the earlier GST1610
+scripts. QEMU verifies the process exit and the counters on all eight selected laboratory images.
+Physical boot and service acceptance remain open.
+
 [OGIP008](OGIP008_LIVE_STATUS_EN.md) repairs the GoIP-1 and SMBT-32 resource command and supplies
 the current CCP length to all eight local web interfaces. The portal distinguishes incomplete
 counter output from missing firmware support. Hardware verification remains open.

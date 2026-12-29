@@ -633,6 +633,30 @@ class SystemLogTests(PostgresCase):
         self.assertTrue(status['history'][0]['disk_readonly'])
         self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
 
+    def test_gst_monitor_resumes_on_009_and_reads_flash_after_the_upgrade(self):
+        self.enroll(capacity=4, firmware=device_identity.GST_LIVE)
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        system_logs.finish(self.settings, row, 'console')
+        self.observe_gateway(device_identity.GST_MONITOR_FIX, capacity=4)
+        row = system_logs.claim(self.settings, self.gen, '127.0.0.1')
+        self.assertIsNotNone(row)
+        stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=[
+            b'Login: ', b'Password: ', b'Enter command: ',
+            b'exec external command: /bin/grep\r\ncpu  408 0 1214 469 0 0 8 0 0 0\r\n',
+            b'exec external command: /bin/sleep\r\ncpu  417 0 1246 626 0 0 9 0 0 0\r\n',
+            b'/dev/mtdblock/8 /flash jffs2 rw,relatime 0 0\r\nexec external command: /bin/df\r\n',
+            b'/dev/mtdblock/3   1792 1792 0 100% /usr\r\n/dev/mtdblock/8   512 196 316 38% /flash\r\n',
+            b'MemTotal: 111256 kB\r\nMemFree: 85824 kB\r\nLogin: ']))
+        asyncio.run(system_logs.collect(self.settings, self.wrapping, row, stream, self.key))
+        status = self.status()['resources']
+        self.assertEqual(status['firmware'], device_identity.GST_MONITOR_FIX)
+        self.assertEqual(status['state'], 'scheduled')
+        self.assertEqual(status['sample']['disk_free_kib'], 316)
+        self.assertEqual(status['history'][0]['free_kib'], 85824)
+        self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+
     def test_resource_profile_revocation_and_no_login_retry(self):
         self.enroll(capacity=8, firmware='GST1610-1.01-70-19-OGIP001')
         self.web_login()

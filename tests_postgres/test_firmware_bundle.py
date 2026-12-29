@@ -21,6 +21,9 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
     def test_ogip008_upgrade_imports_eight_files_and_serves_exact_variants(self):
         self.check_lab_upgrade('OGIP008', set(firmware.LIVE_LAB.values()))
 
+    def test_ogip009_upgrade_imports_only_three_gst_files_and_serves_exact_variants(self):
+        self.check_lab_upgrade('OGIP009', set(firmware.GST_MONITOR_LAB.values()))
+
     def check_lab_upgrade(self, version, expected):
         root = Path(__file__).resolve().parents[1] / 'FW'
         stage = Path(self.enterContext(TemporaryDirectory()))
@@ -37,10 +40,10 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
             for folder in sorted(stage.iterdir()):
                 if folder != bank:
                     folder.rename(prior / folder.name)
-            self.assertEqual(firmware_bundle.import_packages(db, prior), (7, []))
+            self.assertEqual(firmware_bundle.import_packages(db, prior), (len(expected) - int(bank.exists()), []))
             for folder in sorted(prior.iterdir()):
                 folder.rename(stage / folder.name)
-            self.assertEqual(firmware_bundle.import_packages(db, stage), (1, []))
+            self.assertEqual(firmware_bundle.import_packages(db, stage), (int(bank.exists()), []))
             self.assertEqual(firmware_bundle.import_packages(db, stage), (0, []))
             db.execute("INSERT INTO devices(id,name,kind,capacity,created_at) VALUES('g','G','gateway',1,now()::text)")
             db.execute("INSERT INTO pptp_tunnel_sources VALUES('g',?)", (test_firmware.TUNNEL,))
@@ -53,6 +56,8 @@ class BundledFirmwareTests(test_firmware.FirmwareCase):
         self.assertEqual(self.fetch(active['pptp_url'], test_firmware.TUNNEL).status_code, 200)
         wanted = {f'GHSFVT-1.1-68-{n}-{version}.pkg': {''} for n in (2, 9, 10, 11)}
         wanted[f'SMBT32-1.01-4-10-{version}.pkg'] = {''}
+        if version == 'OGIP009':
+            wanted = {}
         wanted[f'GST1610-1.01-70-19-{version}.pkg'] = {'', '.cm', '.fv'}
         groups = {r['name']: r for r in self.releases() if version in r['name']}
         self.assertEqual(set(groups), set(wanted))

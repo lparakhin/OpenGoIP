@@ -7,6 +7,14 @@ CHANGELOG.md next to each SHA256SUMS file. Include the starting build, affected 
 when adding a release. The portal displays these notes only when they match all variants of that release.
 Read the [security advisory review](SECURITY_AND_RESOURCES.md) and [capacity and VPN assessment](CAPACITY_AND_VPN.md) before a hardware test.
 
+## GST1610 70-19 OGIP009
+
+The GST1610 monitor can print all counters and then hang on OGIP006, OGIP007 and OGIP008.
+Use the [matching OGIP009 file](OGIP009/SHA256SUMS) for a laboratory test. The three
+files keep their respective OGIP008 BASE. Earlier versions can require a BASE update.
+GoIP-1 and SMBT-32 stay on OGIP008. See the [ARM bench report](../docs/OGIP009_BENCH_EN.md)
+for test coverage and remaining hardware checks.
+
 ## OGIP008 laboratory releases
 
 [OGIP008](../docs/OGIP008_LIVE_STATUS_EN.md) reports MPPE length at CCP negotiation and repairs

@@ -1,5 +1,30 @@
 # Development progress
 
+## GST1610 OGIP009 and ARM monitoring checks
+
+FW-01, SEC-03, UI-02 and LANG-01.
+
+The [bench report](OGIP009_BENCH_EN.md) and [boot records](OGIP009_BOOT_CHECKS.csv)
+cover the regression from OGIP006, the three hanging GST1610 OGIP008 controls and the
+eight selected laboratory images. The [builder](../tools/firmware_lab/gst_monitor.py)
+keeps the previous BASE. The library checks three pinned DSP files. Monitoring can follow
+a verified 70-19 upgrade. The portal warns about the earlier GST1610 command. No new
+permission, schema or runtime endpoint is necessary.
+
+* `python tools/firmware_lab/boot_bench.py` with the laboratory inputs passed for eight
+  images. The two-boot comparison recorded 48 successful commands. The server replay
+  stored two readings per device five minutes apart. The console transport was simulated.
+* `python -m unittest -v test_gst_monitor test_live_status test_mppe128 test_monitor test_smbt32 test_image`
+  covered image reproduction. The final `test_gst_monitor` run also rejected a hung shell
+  with valid counters. `python tools/firmware_lab/gst_monitor_bench.py` passed six sessions.
+* `python -m unittest -v test_system_logs test_firmware test_firmware_bundle test_gateway_uptime test_simtest`
+  passed 114 PostgreSQL tests. `python tools/check_dev.py` passed 487 and 60 tests.
+* `npm ci`, `npm run check:portal`, `npm run test:ui`, `npm run test:browser`,
+  `python tools/build_openapi.py --check` and `python tools/repository_checks.py --verify-manifest` passed.
+
+The substitute kernel cannot verify board startup, DSP, flash writes, real network
+registration or SIM operation. Hardware acceptance remains open.
+
 ## OGIP008 monitoring and VPN status
 
 FW-01, SEC-03, UI-02 and LANG-01.

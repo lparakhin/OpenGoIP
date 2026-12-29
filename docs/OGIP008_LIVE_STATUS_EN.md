@@ -1,5 +1,9 @@
 # OGIP008 resource monitoring and VPN status
 
+**GST1610 update.** A later ARM run found that the shell can hang after it prints the
+counters. Use [OGIP009](OGIP009_BENCH_EN.md) for the three GST1610 variants. The GoIP-1
+and SMBT-32 OGIP008 images passed the command exit checks.
+
 **Laboratory release.** All eight images change BASE. Check the exact branch and the DSP. Use a
 spare device, stable power, a trusted LAN and local recovery. Do not start an update if the VPN
 is your only way back. Updating OpenGoIP imports these packages but does not install them on devices.
@@ -19,8 +23,8 @@ SIM selection, radio policy, DSP code and PPTP negotiation settings stay the sam
 
 A successful console login only establishes access. On the four GoIP-1 builds and the bank,
 the OGIP007 filesystem contains links for `grep` and `df`. The installed BusyBox programs
-return `applet not found` for both. The old script could finish without any CPU or memory
-lines. Reading the file list alone missed this fault.
+return `applet not found` for both. The old script produced no CPU or memory lines and could hang at EOF.
+Reading the file list alone missed this fault.
 
 * The new [ARM monitor](../tools/firmware_lab/live_arm.py) reads the aggregate line of
   `/proc/stat` twice with a two-second delay. It also reads `/proc/meminfo`. The command name

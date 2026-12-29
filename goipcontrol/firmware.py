@@ -85,6 +85,11 @@ LIVE_LAB = {
     'GST1610-1.01-70-19-OGIP008.pkg.fv': 'a6b048d5e3b1e430129a95269da947063f2cb4994114a9caf0c7b7075cc59ff8',
     'SMBT32-1.01-4-10-OGIP008.pkg': 'b052c4d1ad4428dc4ce6dcd3cc6f58ad85025a83a341f2050f58adde4bd749db',
 }
+GST_MONITOR_LAB = {
+    'GST1610-1.01-70-19-OGIP009.pkg': 'b16a10eccd2aaf8c2b50829910af9b415fc22696ce60d17e0b646f98d6c2530b',
+    'GST1610-1.01-70-19-OGIP009.pkg.cm': '6e223313b7a3d3fac8dbcec93c8a074425be23de3d853c6946af70a68623486f',
+    'GST1610-1.01-70-19-OGIP009.pkg.fv': '190755427072dc33428754e1dcc670af3f6e8e159245bddc952c504483fde0cb',
+}
 BANK_FACTORY_BASE = '0b04d74a5a9ccaebdcf4812fa4990b2e6caeff97005dc14177f49e88252352c0'
 REGIONAL_LAB = {
     '702dc72ecbbf1893a50b2284bac5161085520d9395d63c0fc620b492c4684019',
@@ -110,6 +115,12 @@ def recovery_source(value):
 
 
 def vpn_warning(name, digest):
+    if digest in GST_MONITOR_LAB.values() or name.endswith('-OGIP009.pkg'):
+        return ('GST1610 OGIP009 lab build. VPN requires MPPE-128. BASE matches OGIP008. An upgrade from '
+                'an earlier version can write BASE. Verify the DSP and test on a spare gateway with local recovery.')
+    if name.startswith('GST1610-') and name.endswith(('-OGIP006.pkg', '-OGIP007.pkg', '-OGIP008.pkg')):
+        return ('The monitoring command can hang on this GST1610 build. Use the matching OGIP009 variant '
+                'for monitoring. Check the DSP. An upgrade can write BASE. OGIP007 and later require MPPE-128.')
     if digest in LIVE_LAB.values() or name.endswith('-OGIP008.pkg'):
         return ('OGIP008 lab build. VPN requires MPPE-128. This update writes BASE. Verify the hardware '
                 'and DSP. Test monitoring and VPN reconnection on a spare device with local recovery.')
@@ -165,6 +176,9 @@ def inspect(filename, data):
     cpu = b'5VT1610' if gst else b'5VT1310'
     fv = b'DSP\x00FVDSP\x00'
     digest = sha256(data).hexdigest()
+    if ((name.endswith('-OGIP009.pkg') or digest in GST_MONITOR_LAB.values())
+            and GST_MONITOR_LAB.get(name + suffix) != digest):
+        raise APIError(422, 'The OGIP009 package must match its model and DSP variant.')
     if ((name.endswith('-OGIP008.pkg') or digest in LIVE_LAB.values())
             and LIVE_LAB.get(name + suffix) != digest):
         raise APIError(422, 'The OGIP008 package must match its model and DSP variant.')

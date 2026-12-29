@@ -188,6 +188,13 @@ try {
     showMetrics({...metrics,state:'console',firmware:firmware.replace('007','008')});
     assert.doesNotMatch(resourceCard.textContent,/BusyBox/);
   }
+  for(const version of ['006','007','008','009']){
+    showMetrics({...metrics,state:'scheduled',firmware:'GST1610-1.01-70-19-OGIP'+version});
+    assert.equal(resourceCard.textContent.includes('can hang'),version!=='009');
+    if(version!=='009')assert.match(resourceCard.textContent,/GST1610 OGIP009/);
+  }
+  showMetrics({...metrics,state:'console',firmware:'GHSFVT-1.1-68-11-OGIP005'});
+  assert.doesNotMatch(resourceCard.textContent,/BusyBox|can hang/);
   const flash={...metrics.sample,disk_total_kib:2048,disk_free_kib:0,disk_readonly:false};
   showMetrics({...metrics,sample:flash,history:[flash],history_version:'first'});
   assert.equal(resourceCard.querySelector('[data-disk]').textContent,'0 KiB / 2.00 MiB');

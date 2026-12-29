@@ -187,13 +187,18 @@ def section(original, suffix, base, previous=None):
     fs = bytearray(original)
     if not base:
         large_xml(fs)
-    start, size, entries = gst.table(fs)
-    blocks = list(gst.blocks(fs, entries))
     # A previous APP build retained the unused bytes of its pinned OGIP002 fragment slots.
     limits = gst.table(previous)[2] if base else gst.table(gst.source(suffix)[4096:4096+len(fs)])[2]
+    return rewrite_fragments(fs, limits, lambda raw: gst_edit(raw, base), {3, 4, 7} if base else None)
+
+
+def rewrite_fragments(fs, limits, edit, expected):
+    """Reuse the pinned fragment slots and verify every decoded fragment."""
+    start, size, entries = gst.table(fs)
+    blocks = list(gst.blocks(fs, entries))
     edits = {}
     for i, pos, width, raw in blocks:
-        new = gst_edit(raw, base)
+        new = edit(raw)
         if new == raw:
             continue
         offset, limit = struct.unpack_from('<QI', limits, 16*i)
@@ -204,7 +209,7 @@ def section(original, suffix, base, previous=None):
         fs[pos:pos+limit] = packed.ljust(limit, b'\0')
         struct.pack_into('<I', entries, 16*i+8, len(packed))
         edits[i] = new
-    require((set(edits) == {3, 4, 7} if base else len(edits) == 4), 'Unexpected fragment edits')
+    require((set(edits) == expected if expected is not None else len(edits) == 4), 'Unexpected fragment edits')
     result = table_tail(fs, start, size, gst.encode(entries, 64))
     actual = gst.table(result)[2]
     require(actual == entries, 'Fragment table mismatch')

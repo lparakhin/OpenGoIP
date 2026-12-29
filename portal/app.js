@@ -5368,7 +5368,8 @@ function renderResources(card,status){
   const r=status?.resources,s=r?.sample;
   const button=card.querySelector('[data-resource-action]');
   const ready=r?.supported&&status.pinned&&status.web_login_available;
-  const missingTools=/^(GHSFVT-|SMBT32-)/.test(r?.firmware||'')&&/-OGIP00[2-7]$/.test(r.firmware);
+  const missingTools=/^(GHSFVT-|SMBT32-)/.test(r?.firmware||'')&&/-OGIP00[67]$/.test(r.firmware);
+  const gstHang=/^GST1610-1\.01-70-19-OGIP00[678]$/.test(r?.firmware||'');
   const messages={
     waiting:'Waiting for an authorized Telnet connection.',login:'Reading the device counters…',
     scheduled:'OpenGoIP checks every 5 minutes. Free memory excludes buffers and cache.',
@@ -5396,7 +5397,7 @@ function renderResources(card,status){
   const problem=!r?'Monitoring status unavailable.':retryPage||(!r.supported?(card.dataset.bank==='true'?
     'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005, OGIP006, OGIP007 or OGIP008. '+bankHint:
     r.firmware==='GST1610-1.01-70-15'?'The reported 70-15 firmware has no resource command. Verify the local version and DSP before choosing a compatible 70-19 lab build.':
-    'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006, OGIP007 or OGIP008 build.'):
+    'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006, OGIP007, OGIP008 or GST1610 OGIP009 build.'):
     !status.pinned?messages.source:r.state==='verifying'?messages.verifying:!status.web_login_available?loginIssue:'');
   const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
@@ -5410,6 +5411,7 @@ function renderResources(card,status){
   card.querySelector('[data-disk]').textContent=diskReading(s);
   resourceHistory(card,r);
   card.querySelector('[data-resource-note]').textContent=[s&&!s.fresh?'Last reading is more than 6 minutes old.':'',problem||notice,
+    gstHang?'The monitoring command can hang after it prints the counters. Check the DSP before you test the matching GST1610 OGIP009 build.':'',
     s&&s.fresh&&s.disk_total_kib==null?'Flash counters were unavailable. Check the mounted flash filesystem and firmware version.':''].filter(Boolean).join(' ');
   button.hidden=!ready&&!r?.enabled;
   button.textContent=r?.enabled?'Stop resource monitoring':'Monitor CPU and memory';
