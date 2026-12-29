@@ -494,6 +494,7 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(scan['status'], 'succeeded')
                 self.assertEqual([(x['plmn'], x['availability']) for x in scan['observation']['operators']],
                                  [('00101', 2), ('00102', 3)])
+                self.finish_gateway_pause(lines[-1]['id'])
                 stk_path = 'lines/' + lines[-1]['id'] + '/toolkit'
                 stk_url = '/api/v1/' + stk_path
                 card = dict(epoch='a' * 64, sim_id=sim, slot_imsi=imsi, toolkit={}, matches=True)
@@ -879,7 +880,7 @@ class GatewayRegistrationTests(PostgresCase):
                 self.automatic_exchange(worker, peer, query + [
                     (b'AT+QSTKAUTORSP=0,30', b'OK'), (b'AT+QSTK=1', b'OK'),
                     (b'AT+QSTK?', b'+QSTK: 1\r\nOK'), (b'AT+QSTKAUTORSP?', b'+QSTKAUTORSP: 0,30\r\nOK'),
-                    (b'AT+QSTKMM?', b'OK'), (b'AT+QSTK=0', b'OK'), (b'AT+QSTKAUTORSP=1,30', b'OK'),
+                    (b'AT+QSTKMM?', b'+STKPCI: 0,""\r\nOK'), (b'AT+QSTK=0', b'OK'), (b'AT+QSTKAUTORSP=1,30', b'OK'),
                     *query[:2]])
                 self.assertNotIn('prompt', admin.get(url).json())
                 with Connection(self.settings) as db:
@@ -1141,6 +1142,103 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(op['status'], 'failed')
             self.assertIn('automatic', op['reason'])
 
+    def finish_gateway_pause(self, line):
+        with Connection(self.settings) as db:
+            row = db.execute("UPDATE sms_lab_sessions SET gateway_at_until=clock_timestamp()-interval '1 second' "
+                             "WHERE line_id=? AND retired_at IS NULL AND gateway_at_until IS NOT NULL "
+                             "RETURNING gateway_at", (line,)).fetchone()
+        self.assertTrue(row and row['gateway_at'])
+        return row['gateway_at']
+
+    @patch('goipcontrol.radio_audit.QUIET_SECONDS', 15)
+    def test_fplmn_waits_for_confirmed_gateway_poll_and_quiet_before_next_query(self):
+        with self.client() as admin:
+            line, peer, worker, write, _ = self.m26_radio(admin, 'fplmn')
+            path = f'lines/{line}/radio'
+            worker.check_at = float('inf')
+            write(path, dict(target='fplmn', action='read'), expected=202)
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            [info] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+            self.assertEqual(info.split()[2], b'AT+CRSM=192,28539')
+
+            def receive(count, data):
+                return worker.receive(b'AT:' + session + b';count:' + str(count).encode() +
+                                      b';id:fixture-line;password:fixture-sms-key;receive:' + data, peer)
+
+            self.assertEqual(receive(1, b'write:AT+CRSM=192,28539\r\nwrite:AT+CS'), ())
+            self.assertEqual(receive(2, b'Q\r\n+CSQ: 21,0\r\nOK'), ())
+            self.assertEqual(worker.poll(), [])
+            self.assertEqual(receive(4, b'write:AT+CREG?'), ())
+            self.assertEqual(receive(3, b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK'), ())
+            self.assertEqual(worker.radio.runs[int(session)].phase, 'quiet')
+            self.assertEqual(worker.poll(), [])
+            self.finish_gateway_pause(line)
+            self.assertEqual(worker.poll(), [])  # Pending firmware write blocks even after a timer expires.
+            self.assertEqual(receive(5, b'+CREG: 0,5\r\nOK'), ())
+            view = admin.get('/api/v1/' + path).json()
+            self.assertEqual(view['bridge_phase'], 'gateway')
+            self.assertEqual([x['command'] for x in view['gateway_at']], ['AT+CREG?', 'AT+CSQ'])
+            self.assertEqual(view['gateway_at'][0]['during'], 'fplmn')
+            self.assertEqual(worker.poll(), [])
+            self.finish_gateway_pause(line)
+            [(read, _)] = worker.poll()
+            self.assertEqual(read.split()[2], b'AT+CRSM=176,28539,0,0,12')
+            self.assertEqual(worker.poll(), [])
+            self.assertEqual(receive(6, b'write:AT+CRSM=176,28539,0,0,12\r\n+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK'),
+                             (b'ATSTOP ' + session + b' fixture-sms-key',))
+            burst = b'write:AT+CBC\r\n+CBC: 0,95\r\nOK\r\n' * 5 + b'write:AT+PIN=private\r\nERROR'
+            self.assertEqual(receive(7, burst), ())
+            self.assertEqual(worker.receive(b'STOP ' + session + b' OK', peer), ())
+            recent = admin.get('/api/v1/' + path).json()['gateway_at']
+            self.assertEqual([x['command'] for x in recent], ['other'] + ['AT+CBC'] * 5)
+            self.assertNotIn('private', str(recent))
+            result = admin.get('/api/v1/' + path).json()['operations'][0]
+            self.assertEqual(result['observation']['fplmn'], ['27077', '310260', None, None])
+            self.assert_system_writes(line)
+
+    def test_incomplete_gateway_command_blocks_the_next_session(self):
+        with self.client() as admin:
+            line, peer, worker, write, _ = self.m26_radio(admin, 'fplmn')
+            path = f'lines/{line}/radio'
+            worker.check_at = float('inf')
+            request = dict(target='fplmn', action='read')
+            write(path, request, expected=202)
+            [(start, _)] = worker.poll()
+            session = start.split()[1]
+            # The gateway writes before it acknowledges the AT bridge.
+            prefix = b'AT:' + session + b';count:1;id:fixture-line;password:fixture-sms-key;receive:'
+            self.assertEqual(worker.receive(prefix + b'write:AT+CSQ', peer), ())
+            self.assertEqual(worker.receive(b'ATSTART ' + session + b' OK', peer), ())
+            run = worker.radio.runs[int(session)]
+            self.assertEqual(run.command_id, 0)
+            self.assertEqual(worker.receive(prefix.replace(b'count:1', b'count:2') + b'OK', peer), ())
+            self.assertTrue(run.gateway_pending)  # A separate OK cannot replace the missing +CSQ.
+            run.deadline = 0
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+            self.assertEqual(worker.receive(b'STOP ' + session + b' OK', peer), ())
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
+            write(path, request, expected=202)
+            self.assertEqual(worker.poll(), [])
+            self.assertTrue(admin.get('/api/v1/' + path).json()['bridge_busy'])
+            self.finish_gateway_pause(line)
+            [(start, _)] = worker.poll()
+            self.assertTrue(start.startswith(b'ATSTART '))
+            self.assertNotEqual(start.split()[1], session)
+            # A missing packet cannot hide a later gateway write from the next owner.
+            second = start.split()[1]
+            [info] = worker.receive(b'ATSTART ' + second + b' OK', peer)
+            self.assertEqual(info.split()[2], b'AT+CRSM=192,28539')
+            later = b'AT:' + second + b';count:2;id:fixture-line;password:fixture-sms-key;receive:write:AT+CBC'
+            self.assertEqual(worker.receive(later, peer), ())
+            worker.radio.runs[int(second)].deadline = 0
+            self.assertEqual(worker.poll(), [(b'ATSTOP ' + second + b' fixture-sms-key', peer)])
+            self.assertEqual(worker.receive(b'STOP ' + second + b' OK', peer), ())
+            view = admin.get('/api/v1/' + path).json()
+            self.assertEqual(view['bridge_phase'], 'gateway')
+            self.assertEqual([x['command'] for x in view['gateway_at']], ['AT+CBC', 'AT+CSQ'])
+
     def test_fplmn_session_change_between_check_and_write_stops_job(self):
         with self.client() as admin:
             line, peer, worker, write, exchange = self.m26_radio(admin, 'fplmn')
@@ -1218,8 +1316,11 @@ class GatewayRegistrationTests(PostgresCase):
                 db.execute("UPDATE line_radio_results SET observed_at=clock_timestamp()-interval '6 minutes' WHERE job_id=?",
                            (change['snapshot'],))
             write(path, change, expected=409)
-            self.assertEqual(admin.get('/api/v1/' + path).json()['operations'], [])
+            expired = admin.get('/api/v1/' + path).json()['operations'][0]
+            self.assertTrue(expired['refresh_required'])
+            self.assertEqual(expired['observation'], item['observation'])
 
+    @patch('goipcontrol.radio_audit.QUIET_SECONDS', 15)
     def test_operator_interruption_new_session_only_checks_state(self):
         with self.client() as admin:
             line, peer, worker, write, exchange = self.m26_radio(admin, 'operator')
@@ -1247,7 +1348,9 @@ class GatewayRegistrationTests(PostgresCase):
                 [start] = worker.receive(b'STOP ' + first + b' OK', peer)
                 second = start.split()[1]
                 self.assertNotEqual(first, second)
-                [command] = worker.receive(b'ATSTART ' + second + b' OK', peer)
+                self.assertEqual(worker.receive(b'ATSTART ' + second + b' OK', peer), ())
+                self.finish_gateway_pause(line)
+                [(command, _)] = worker.poll()
                 self.assertEqual(receive(first, 2, select, b'OK'), ())
                 commands = [(b'AT+COPS?', b'+COPS: 1,2,"27077"\r\nOK' if manual else b'+COPS: 0\r\nOK')]
                 if manual:
@@ -1618,6 +1721,9 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertFalse(result['available'])
                 self.assert_system_writes(line)
 
+    # Keep the independent, delayed status reads outside these recovery windows.
+    # Both tests still run the real automatic activation and recovery scheduler.
+    @patch('goipcontrol.registration_poll.READ_DELAY', 120)
     def test_pdp_g610_cme_148_and_packet_loss_before_manual_activation(self):
         contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
         settings = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')] + contexts
@@ -1678,6 +1784,7 @@ class GatewayRegistrationTests(PostgresCase):
             other.check_at = 0
             self.assertEqual(other.poll(), [])
 
+    @patch('goipcontrol.registration_poll.READ_DELAY', 120)
     def test_pdp_148_recovery_requires_two_new_reports_and_survives_worker_restart(self):
         contexts = [(b'AT+CGDCONT?', b'+CGDCONT: 1,"IP",""\r\nOK'), (b'AT+CGACT?', b'+CGACT: 1,0\r\nOK')]
         settings = [(b'AT+CGDCONT=?', b'+CGDCONT: (1-3),"IP"\r\nOK')] + contexts
@@ -2203,6 +2310,9 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(cmd.split()[2], b'AT+CGACT=1,1')
             self.assertEqual(receive(7, b'write:AT+CGACT=1,1'), ())
             [stop] = receive(8, b'write:AT+OTHER=secret\r\nERROR')
+            activity = self.finish_gateway_pause(line)
+            self.assertEqual(activity[0]['command'], 'other')
+            self.assertNotIn('secret', str(activity))
             self.assertEqual(stop, b'ATSTOP ' + session + b' fixture-sms-key')
             self.assertEqual(receive(9, b'OK'), ())
             [start] = worker.receive(b'STOP ' + session + b' OK', peer)
@@ -2403,12 +2513,14 @@ class GatewayRegistrationTests(PostgresCase):
             with patch('goipcontrol.toolkit_store.current', return_value=card):
                 self.automatic_exchange(worker, peer, radio)
                 self.automatic_exchange(worker, peer, packet)
-                self.automatic_exchange(worker, peer, [(b'AT+QSTK?', b'+QSTK: 1\r\nOK')])
+                self.automatic_exchange(worker, peer, [(b'AT+QSTK?', b'+QSTK: 1\r\nOK'),
+                    (b'AT+QSTKMM?', b'+STKPCI: 0,""\r\nOK')])
                 self.automatic_exchange(worker, peer, [
                     (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"0000000C6F7B040000000000020000"\r\nOK'),
                     (b'AT+CRSM=176,28539,0,0,12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"\r\nOK')])
                 before = admin.get(url + '/toolkit').json()
                 self.assertTrue(before['enabled'])
+                self.assertEqual(before['menu_check'], 'empty')
                 self.assertFalse(admin.get(url).json()['pdp_active'])
                 first = admin.get(url + '/radio').json()
                 old_file = next(x['id'] for x in first['operations'] if x['request']['target'] == 'fplmn')
@@ -2420,7 +2532,8 @@ class GatewayRegistrationTests(PostgresCase):
                 self.automatic_exchange(worker, peer, radio[:2] + [(b'AT+COPS?', b'+COPS: 1,2,"001010"\r\nOK')])
                 self.automatic_exchange(worker, peer, packet[:3] + [(b'AT+CGACT?', b'+CGACT: 1,1\r\nOK'),
                     (b'AT+CGPADDR=1', b'+CGPADDR: 1,10.1.1.4\r\nOK'), packet[-1]])
-                self.automatic_exchange(worker, peer, [(b'AT+QSTK?', b'+QSTK: 0\r\nOK')])
+                self.automatic_exchange(worker, peer, [(b'AT+QSTK?', b'+QSTK: 0\r\nOK'),
+                    (b'AT+QSTKMM?', b'OK\r\n+STKPCI: 0,"D0128103012500820281828501418F040758595A"')])
                 worker.check_at = 0
                 self.assertEqual(worker.poll(), [])
                 row = admin.get(url).json()
@@ -2432,9 +2545,33 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(next(x['id'] for x in view['operations'] if x['request']['target']=='fplmn'), old_file)
                 latest = admin.get(url + '/toolkit').json()
                 self.assertFalse(latest['enabled'])
+                self.assertEqual(latest['menu_check'], 'cached')
+                self.assertNotIn('cache_preview', latest)
+                self.assertNotIn('prompt', latest)
+                self.assertNotIn('XYZ', str(latest))
                 self.assertGreater(latest['checked_at'], before['checked_at'])
                 card['epoch'] = 'b' * 64
                 self.assertNotIn('enabled', admin.get(url + '/toolkit').json())
+                # The replacement card has no status yet. A bare OK can be
+                # followed by a delayed indication. Never query the menu twice.
+                with Connection(self.settings) as db:
+                    db.execute('UPDATE line_registration_checks SET toolkit_status=NULL WHERE line_id=?', (line,))
+                worker.check_at = 0
+                [(start, _)] = worker.poll()
+                session = start.split()[1]
+                [mode] = worker.receive(b'ATSTART ' + session + b' OK', peer)
+                self.assertEqual(mode.split()[2], b'AT+QSTK?')
+                prefix = b'AT:' + session + b';count:'
+                auth = b';id:fixture-line;password:fixture-sms-key;receive:write:'
+                [menu] = worker.receive(prefix + b'1' + auth + b'AT+QSTK?\r\n+QSTK: 1\r\nOK', peer)
+                self.assertEqual(menu.split()[2], b'AT+QSTKMM?')
+                self.assertEqual(worker.receive(prefix + b'2' + auth + b'AT+QSTKMM?\r\nOK', peer), ())
+                worker.radio.runs[int(session)].deadline = 0
+                self.assertEqual(worker.poll(), [(b'ATSTOP ' + session + b' fixture-sms-key', peer)])
+                self.assertEqual(worker.receive(b'STOP ' + session + b' OK', peer), ())
+                current = admin.get(url + '/toolkit').json()
+                self.assertEqual(current['menu_check'], 'no_reply')
+                self.assertNotIn('prompt', current)
                 self.assert_system_writes(line)
 
     def test_gateway_cycle_recovers_expired_selection_with_observation_only(self):
@@ -2665,9 +2802,11 @@ class GatewayRegistrationTests(PostgresCase):
             xml = ''.join(f'<l{n}_gsm_module>{m}</l{n}_gsm_module>' for n, m in enumerate(models, 1))
             result = gst_modems.measurement(check, 200, f'<status>{xml}</status>'.encode())
             gateway_uptime.finish(self.settings, check, *result)
+            cards = {}
             for n, line in enumerate(lines, 1):
                 imsi = f'25001012345678{n}'
                 sim = post('sims', dict(label=f'Mixed {n}', imsi=imsi))['id']
+                cards[line] = dict(epoch=str(n) * 64, matches=True, toolkit={}, slot_imsi=imsi, sim_id=sim)
                 post('bindings', dict(line_id=line, sim_id=sim), 202)
                 login = (f'req:71;id:MIXED0{n};pass:fixture-sms-key;imsi:{imsi};gsm_status:LOGIN;CGATT:1;'
                          'pro:Visited;').encode()
@@ -2675,9 +2814,20 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
                 worker.receive(login, peer)
 
-            for phase in ('registration', 'pdp', 'fplmn'):
+            for phase in ('registration', 'pdp', 'fplmn', 'stk'):
+                ports = set(range(1, 9))
+                if phase == 'stk':
+                    # The bank now confirms each card. Ports 5 and 6 remain passive.
+                    self.enterContext(patch('goipcontrol.toolkit_store.current', side_effect=lambda db, line: cards[line]))
+                    ports -= {5, 6}
+                    for n, line in enumerate(lines, 1):
+                        login = (f"req:72;id:MIXED0{n};pass:fixture-sms-key;imsi:{cards[line]['slot_imsi']};"
+                                 "gsm_status:LOGIN;CGATT:1;pro:Visited;").encode()
+                        peer = ('127.0.0.1', 17000 + n)
+                        self.assertTrue(gateway_listener.sms_registration(self.settings, worker.key, login, *peer))
+                        worker.receive(login, peer)
                 served = set()
-                for _ in models:
+                for _ in ports:
                     worker.check_at = 0
                     [(start, peer)] = worker.poll()
                     n = peer[1] - 17000
@@ -2704,6 +2854,14 @@ class GatewayRegistrationTests(PostgresCase):
                                       ('AT+CGDCONT?', '+CGDCONT: 1,"IP",""'), ('AT+CGACT?', '+CGACT: 1,1'),
                                       ('AT+CGPADDR=1', f'+CGPADDR: 1,10.1.1.{n}')])
                         steps.insert(len(steps) if model == 'M26' else 2, caps)
+                    elif phase == 'stk' and model == 'G610':
+                        steps.extend([('AT+CGMR', '+CGMR: "G610_V0C.58.0D_T1B"'), ('AT+CFUN?', '+CFUN: 1,0'),
+                                      ('AT+CFUN=?', '+CFUN: (0,1,4,6,7,8,15)'), ('AT+STKPRO=?', '+STKPRO=36,37'),
+                                      ('AT+STKTR=?', '+STKTR: 36,37'), ('AT+STKENV=?', ''),
+                                      ('AT+STKPROF?', '+STKPROF=2,"1F7F"')])
+                    elif phase == 'stk':
+                        self.assertIn(model, ('M25', 'M26', 'M35', 'EC20', 'EC25'))
+                        steps.extend([('AT+QSTK?', '+QSTK: 0'), ('AT+QSTKMM?', '+STKPCI: 0,""')])
                     else:
                         steps.extend([('AT+CRSM=192,28539', '+CRSM: 144,0,"0000000C6F7B040000000000020000"'),
                                       ('AT+CRSM=176,28539,0,0,12', '+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"')])
@@ -2714,8 +2872,10 @@ class GatewayRegistrationTests(PostgresCase):
                             f';count:{seq};id:MIXED0{n};password:fixture-sms-key;receive:write:{at}\r\n{response}\r\nOK'.encode(), peer)
                     self.assertEqual(packet.split()[0], b'ATSTOP')
                     worker.receive(b'STOP ' + session + b' OK', peer)
-                self.assertEqual(served, set(range(1, 9)))
+                self.assertEqual(served, ports)
 
+            worker.check_at = 0
+            self.assertEqual(worker.poll(), [])
             summary = {item['id']: item for item in admin.get('/api/v1/lines').json()['items']}
             for n, line in enumerate(lines, 1):
                 row = summary[line]
@@ -2726,6 +2886,14 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertEqual(data['observed'][0]['observation']['mode'], 'manual' if n % 2 else 'auto')
                 results = {r['request']['target']: r for r in data['operations']}
                 self.assertEqual(results['fplmn']['observation']['fplmn'][:2], ['27077', '310260'])
+                status = admin.get(f'/api/v1/lines/{line}/toolkit').json()
+                if n in (5, 6):
+                    self.assertFalse(status['available'])
+                    self.assertNotIn('checked_at', status)
+                elif models[n - 1] == 'G610':
+                    self.assertEqual(status['probe']['verdict'], 'advertised')
+                else:
+                    self.assertEqual((status['enabled'], status['menu_check']), (False, 'empty'))
             self.assert_system_writes(lines[0])
 
     def test_gateway_cycle_pdp_missing_start_waits_for_stop_and_discards_late_ack(self):
@@ -3236,6 +3404,7 @@ class GatewayRegistrationTests(PostgresCase):
             # A different command cannot supply the OK for the format change.
             interrupted = exchange(read, start + [(b'AT+COPS=3,2', b'write:AT+CSQ\r\nOK')], 'unknown')
             self.assertIn('interrupted', interrupted['operations'][0]['reason'])
+            self.finish_gateway_pause(line)
             result = exchange(read, [(b'AT+COPS?', b'+COPS: 1,2,"00101"\r\nOK'), *end, start[1]])
             self.assertEqual(result['gateway_report']['serving_plmn'], '00101')
 
@@ -3502,6 +3671,7 @@ class GatewayRegistrationTests(PostgresCase):
                 write(path, request, expected=409)
                 self.assertEqual(worker.poll(), [])
 
+    @patch('goipcontrol.radio_audit.QUIET_SECONDS', 15)
     def test_m26_toolkit_session_uses_current_menu_and_one_shot_item_ids(self):
         from goipcore.toolkit import proactive
 
@@ -3552,6 +3722,8 @@ class GatewayRegistrationTests(PostgresCase):
                 write(path, select, expected=202, idem='stk')
                 write(path, select, expected=202, idem='stk')
                 write(path, select, expected=409)
+                self.assertEqual(worker.poll(), [])
+                self.finish_gateway_pause(line)
                 [(envelope, _)] = worker.poll()
                 self.assertEqual(reply(5, envelope, b'AT+STKENV="D30782020181900107"',
                                        b'+STKPCI: 1,"' + submenu + b'"\r\n'), ())
@@ -3767,6 +3939,8 @@ class GatewayRegistrationTests(PostgresCase):
                 result = admin.get(url).json()['operations'][0]
                 self.assertEqual(result['status'], outcome)
                 self.assertIn(reason, result['reason'])
+                if b'write:AT+CSQ' in payload:
+                    self.finish_gateway_pause(line)
                 self.assertFalse(result.get('observation'))
 
             # A failed COPS read has no registration semantics. CREG may
@@ -4007,6 +4181,8 @@ class GatewayRegistrationTests(PostgresCase):
     def test_m26_ussd_detects_menu_then_finishes_on_plain_reply(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, None, firmware='GHSFVT-1.1-68-9')
+            # Keep the independent four-second registration timer out of the USSD transcript.
+            worker.check_at = float('inf')
             body = {'line_id': line, 'command': '*100#'}
             path = 'ussd/' + write('ussd', body, expected=202)['id']
 
@@ -4444,6 +4620,19 @@ class GatewayRegistrationTests(PostgresCase):
 
 
 class M26ProfileUpgradeTests(PostgresCase):
+    def test_upgrade_124_keeps_modem_session_and_starts_without_gateway_traffic(self):
+        migrate(self.settings, target=124)
+        actor = self.seed_user()
+        with Connection(self.settings) as db:
+            dispatch(db, {'id': actor, 'role': 'admin', 'username': 'admin'}, 'POST', '/api/v1/devices',
+                     {'name': 'Legacy gateway', 'kind': 'gateway', 'capacity': 1}, idem='pre-upgrade')
+            db.execute("INSERT INTO sms_lab_sessions(line_id,peer,credential_version,profile_name,identity_stamp,observation) "
+                       "SELECT id,'peer',1,'profile','stamp','{}' FROM lines")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT peer,gateway_at,gateway_at_until FROM sms_lab_sessions').fetchone(),
+                             dict(peer='peer', gateway_at=[], gateway_at_until=None))
+
     def test_upgrade_123_keeps_read_markers_and_active_lease(self):
         migrate(self.settings, target=123)
         actor = self.seed_user()

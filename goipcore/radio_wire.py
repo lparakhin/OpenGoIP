@@ -66,7 +66,84 @@ def commands(request, *, queccell=False):
     return ('AT+GTBCCH=0', 'AT+GTBCCH?')
 
 
-def command_fragment(command, tail, payload):
+POLL_REPLIES = {b'write:AT+' + name: b'+' + name.rstrip(b'?') + b':' for name in
+                (b'CSQ', b'CREG?', b'CGREG?', b'CEREG?', b'CGATT?', b'COPS?', b'CPIN?', b'CBC')}
+
+
+class SimReadStream:
+    """Separate complete gateway polls from a single echoed SIM read. Never use for a write."""
+
+    def __init__(self):
+        self.echo = False
+        self.poll = None
+        self.answered = False
+        self.final = None
+        self.menu_ok = False
+        self.indication = False
+        self.own_data = False
+
+    def feed(self, command, data, *, incomplete=False):
+        out = []
+        token = command.encode()
+        own_prefix = token[2:].split(b'=')[0].rstrip(b'?') + b':'
+        for raw in data.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            if self.poll:
+                if not self.answered and line.startswith(self.poll) and line[len(self.poll):].strip():
+                    self.answered = True
+                    continue
+                if self.answered and line == b'OK':
+                    self.poll = None
+                    continue
+                # The gateway can log the next poll before our typed reply.
+                # Require both complete replies before releasing either OK.
+                if self.answered or self.final or not (line.startswith(own_prefix)
+                                                        or self.own_data and line == b'OK'):
+                    raise ValueError('Ambiguous gateway poll')
+            elif self.echo and line in POLL_REPLIES:
+                self.poll, self.answered = POLL_REPLIES[line], False
+                continue
+            if self.final:
+                raise ValueError('Unexpected data after SIM reply')
+            if command == 'AT+QSTKMM?' and self.echo:
+                # Some modules put the menu in the datagram after OK. Deliver
+                # the indication first so it is checked before a prompt opens.
+                if line.startswith(b'+STKPCI:'):
+                    if self.indication:
+                        raise ValueError('Ambiguous menu')
+                    self.indication = True
+                elif line == b'OK' and not self.indication:
+                    if self.menu_ok:
+                        raise ValueError('Duplicate final result')
+                    self.menu_ok = True
+                    continue
+            if line in (token, b'write:' + token):
+                if self.echo and line != token:
+                    raise ValueError('Duplicate SIM command')
+                self.echo = True
+            elif self.echo and line.startswith(own_prefix):
+                self.own_data = True
+            elif self.echo and (line in (b'OK', b'ERROR', b'NO CARRIER') or line.startswith((b'+CME ERROR:', b'+CMS ERROR:'))):
+                if self.menu_ok:
+                    raise ValueError('Duplicate final result')
+                self.final = line
+                continue
+            out.append(line)
+        if self.menu_ok and self.indication:
+            self.menu_ok = False
+            self.final = b'OK'
+        # A gateway poll can start in the same datagram as our final result.
+        # Do not let the next command leave while that poll is in progress.
+        if self.final and not self.poll and not incomplete:
+            out.append(self.final)
+            self.echo = False
+            self.final = None
+        return b'\r\n'.join(out)
+
+
+def command_fragment(command, tail, payload, *, sim_read=False):
     """Reassemble numbered output for the radio and M26 toolkit sessions."""
     # Some gateways send one line per datagram without a trailing CR/LF.
     # A new record or final result then terminates the previous data line.
@@ -77,6 +154,8 @@ def command_fragment(command, tail, payload):
         starts = (b'+COPS:', b'+CME ERROR:', b'+CMS ERROR:', b'write:', b'GETCMD:')
     elif stk:
         starts = (b'+QSTK:', b'+QSTKAUTORSP:', b'+STKPCI:', b'+CME ERROR:', b'+CMS ERROR:', b'write:', b'GETCMD:')
+        if sim_read:
+            starts += tuple(POLL_REPLIES.values())
     if tail and tail not in (b'AT', b'write:AT', b'GETCMD:AT') and (payload.startswith(starts) or
                  payload.split(b'\r', 1)[0].split(b'\n', 1)[0].strip() in (b'OK', b'ERROR', b'NO CARRIER')):
         tail += b'\r\n'
@@ -91,7 +170,8 @@ def command_fragment(command, tail, payload):
     if (not last or last in (b'OK', b'ERROR', b'NO CARRIER', token, write, b'GETCMD:' + token)
             or (stk and re.fullmatch(rb'\+STKPCI:\s*(?:[23]|[01],\s*"[0-9A-Fa-f]{0,512}")', last))
             or (extended and last.partition(b':')[2].strip())
-            or (last.startswith(b'write:AT') and not write.startswith(last))):
+            or (last.startswith(b'write:AT') and not write.startswith(last)
+                and not any(p.startswith(last) and p != last for p in POLL_REPLIES))):
         return data, b''
     if len(data) - boundary > (16384 if scan else 2048):
         raise ValueError('AT line too long')
@@ -100,7 +180,8 @@ def command_fragment(command, tail, payload):
 
 def read_lines(command, payload, *, pdp=False):
     """Keep only lines associated with the selected radio command."""
-    prefixes = {'AT+QSTK?': ('+QSTK:',), 'AT+COPS=?': ('+COPS:', '(', ','), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
+    prefixes = {'AT+QSTK?': ('+QSTK:', '+STKPCI:'), 'AT+QSTKMM?': ('+STKPCI:',),
+                'AT+COPS=?': ('+COPS:', '(', ','), 'AT+COPS?': ('+COPS:',), 'AT+CREG?': ('+CREG:',),
                 'AT+QLOCKF?': ('+QLOCKF:',), 'AT+QLOCKF=?': ('+QLOCKF:',), 'AT+QENG?': ('+QENG:',),
                 'AT+GTBCCH=?': ('+BCCH:', '+BCCH1:', '+GTBCCH:', '+BCCH '),
                 'AT+GTBCCH?': ('+BCCH:', '+BCCH1:', '+BCCH3:', '+GTBCCH:', '+BCCH ')}
@@ -123,7 +204,7 @@ def read_lines(command, payload, *, pdp=False):
         elif line in (command, 'write:' + command):
             yield 'echo', ''
         elif line.startswith('write:AT') and (pdp or command.startswith(('AT+COPS', 'AT+CRSM='))
-                                             or command in ('AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?', 'AT+QSTK?')):
+                                             or command in ('AT+CREG?', 'AT+GTBCCH?', 'AT+QLOCKF?', 'AT+QSTK?', 'AT+QSTKMM?')):
             yield 'other_command', ''
 
 

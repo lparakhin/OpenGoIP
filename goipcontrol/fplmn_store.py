@@ -26,12 +26,8 @@ def card_epoch(db, line_id, report):
                         report['gateway_iccid'], report['gateway_imsi'], context])
 
 
-def snapshot(db, line_id, report, profile):
-    cached = registration_reads.saved(db, line_id, report).get('fplmn')
-    if cached:
-        if cached['status'] == 'succeeded' and not cached.get('refresh_required'):
-            return cached['id'], cached['observation']['fplmn']
-        return None, None
+def manual_read(db, line_id, report, profile):
+    """Keep the last verified list visible only for this card and modem session."""
     row = db.execute(
         'SELECT j.id, j.status, r.observation, r.observed_at>clock_timestamp()-interval \'5 minutes\' AS fresh '
         'FROM jobs j JOIN job_plans p ON p.job_id=j.id LEFT JOIN line_radio_results r ON r.job_id=j.id '
@@ -41,11 +37,24 @@ def snapshot(db, line_id, report, profile):
         'AND p.profile_id=? ORDER BY j._row_order DESC LIMIT 1',
         (line_id, report['binding_id'], report['generation'], profile),
     ).fetchone()
-    if row and row['fresh'] and row['status'] == 'succeeded' and row['observation']:
+    if row and row['status'] == 'succeeded' and row['observation']:
         obs = row['observation']
         if ('fplmn' in obs and obs.get('_card_epoch')
                 and obs['_card_epoch'] == card_epoch(db, line_id, report)):
-            return row['id'], obs['fplmn']
+            return row
+    return None
+
+
+def snapshot(db, line_id, report, profile):
+    """Only a recent, unmodified snapshot can authorize an update."""
+    cached = registration_reads.saved(db, line_id, report).get('fplmn')
+    if cached:
+        if cached['status'] == 'succeeded' and not cached.get('refresh_required'):
+            return cached['id'], cached['observation']['fplmn']
+        return None, None
+    row = manual_read(db, line_id, report, profile)
+    if row and row['fresh']:
+        return row['id'], row['observation']['fplmn']
     return None, None
 
 

@@ -172,12 +172,18 @@ class ProfileDownload:
         self.accepted = None
         self.pending = b''
         self.awaiting_body = False
+        self.sw1 = b''
 
     def command(self, data, *, boundary):
+        self.sw1 = b''
         # A T=0 procedure byte authorizes exactly Lc bytes, even if they look
         # like another header. Never search an opaque fragment for a command.
         if self.awaiting_body:
-            self.pending = self.pending + data if len(data) == self.pending[4] else b''
+            if 0 < len(data) <= 5 + self.pending[4] - len(self.pending):
+                self.pending += data
+                self.awaiting_body = len(self.pending) < 5 + self.pending[4]
+                return
+            self.pending = b''
         elif boundary and profile_header(data) and len(data) in (5, 5 + data[4]):
             self.pending = data
         else:
@@ -185,7 +191,13 @@ class ProfileDownload:
         self.awaiting_body = False
 
     def response(self, data):
-        if not self.pending or data == b'\x60':
+        if not self.pending or (data == b'\x60' and not self.sw1):
+            return
+        if self.sw1:
+            data = self.sw1 + data
+            self.sw1 = b''
+        elif len(self.pending) == 5 + self.pending[4] and data in (b'\x90', b'\x91', b'\x10\x90', b'\x10\x91'):
+            self.sw1 = data[-1:]
             return
         if len(self.pending) == 5 and not self.awaiting_body and data == b'\x10':
             self.awaiting_body = True
@@ -436,7 +448,7 @@ class Trace:
         previous = self.profile.accepted
         self.profile.response(data)
         if self.profile.accepted is not previous:
-            self.toolkit.start(data[-2:])
+            self.toolkit.start(bytes.fromhex(self.profile.accepted['status']))
         else:
             self.toolkit.response(data)
         if self.phase == 'pps' and data == DEFAULT_PPS[1:]:

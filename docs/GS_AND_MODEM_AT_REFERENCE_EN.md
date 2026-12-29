@@ -202,8 +202,8 @@ A late registration outside the verification window requires a separate file che
 
 To inspect or change the list independently, use an HTTPS administrator session.
 
-1. In **GoIP lines**, open the assigned line. In **Radio selection**, expand **Forbidden networks on SIM (FPLMN)**.
-2. Check the assignment, time, MCC and MNC. The worker reads the file after registration. Select **Read FPLMN** for a fresh result or to check a confirmed SIM before GSM registration.
+1. In **GoIP lines**, open the assigned line. Under **SIM card**, expand **Forbidden networks on SIM (FPLMN)**.
+2. Check the assignment, time and PLMN. The worker reads the file after registration. Select **Read FPLMN** for a fresh result or to check a confirmed SIM before GSM registration.
 3. Select **Remove** on one PLMN, or **Clear all** for the complete file. Confirm the change. This writes to the assigned SIM.
 4. Check for **Verified on the SIM**. A reading expires after five minutes. A different card session, an operator change or a new operation can invalidate it earlier. If an update stops, read the SIM again. Earlier parts of a long update can already be on the card.
 5. The modem can cache the old list. If the card is correct but the modem still uses an old list, schedule a line restart and SIM reinitialization when the line is idle. No reset occurs automatically. Select **Automatic** to return to automatic service selection.
@@ -285,6 +285,9 @@ A fresh registration, card change or gateway session invalidates prior results. 
 listener restart or detected reboot the worker waits for a new LOGIN before checking again.
 A current FPLMN result on the same SIM can be reused for five minutes. An older result
 remains visible during continuous registration. Read the file again before editing it.
+If the initial packet check needs more evidence, the worker gives the SIM checks a
+turn before another packet status query. A manual FPLMN reading also becomes read-only
+after five minutes. It stays visible only on the same SIM and modem session.
 
 If the gateway misses ATSTART, the worker can open one replacement session for packet
 data or an automatic card read. It must first receive STOP confirmation. The replacement
@@ -296,6 +299,43 @@ A modem can report GPRS attachment and reject `AT+CGACT` with CME error 100.
 The error does not identify a cause. Check the context and the provider's APN.
 An empty APN requests the network default. Use **Edit APN and PDP type** and **Save APN**
 only for the intended context. Check the address after activation.
+
+#### Gateway AT activity
+
+The gateway can issue its own commands. The server sees a `write:AT…` record only
+when the gateway forwards it through an authenticated AT session. The record
+identifies an attempted write. It does not confirm a modem result. Firmware examples
+in the repository show when this can occur.
+
+| Trigger | Firmware evidence |
+|---|---|
+| Hardware initialization can request `AT+CREG?`. | [GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/00020234_FUN_00020234.c#L17), [GST1610](../research/firmware_analysis/results/gst_ata/annotated/00028d6c_FUN_00028d6c.c#L11) |
+| An empty operator field can trigger `AT+COPS?`. | [GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/00028be8_FUN_00028be8.c#L12-L15), [GS](../research/firmware_analysis/results/gs_ata/annotated/00034d94_df_settings_checking.c) |
+| The USSD handler can queue `AT+CSQ`. | [GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/00012054_FUN_00012054.c#L413), [GST1610](../research/firmware_analysis/results/gst_ata/annotated/000150ac_FUN_000150ac.c#L576), [GS](../research/firmware_analysis/results/gs_ata/annotated/00019a50_process_ipin_info.c#L457) |
+
+The [GS write function](../research/firmware_analysis/results/gs_ata/annotated/00010740_gsm_write.c#L16-L23)
+reports the write before it sends bytes to the modem. The
+[GoIP-1](../research/firmware_analysis/results/g1_ata/annotated/0000a26c_FUN_0000a26c.c#L15)
+and [GST1610](../research/firmware_analysis/results/gst_ata/annotated/0000a008_FUN_0000a008.c#L15)
+functions also produce write records. These examples do not establish a fixed interval.
+A first identical echo cannot tell the server which sender requested the command.
+
+* The server keeps one AT session per gateway. It waits for the current command to
+  finish. On an unexpected write it holds the next command until the gateway returns
+  a final result and the one-second hold expires. A new gateway write starts a new hold.
+  `ATSTART`, `ATALIVE` and `ATSTOP` control the bridge. They carry no modem command.
+* If a queued command cannot start within ten seconds of this wait, the worker stops
+  the check. The original lease and session limits still apply. An unfinished write
+  blocks new work on that line for up to 30 seconds from the last observation.
+  The hold survives a change of worker on the same SMS Server session.
+* For a read of FPLMN or STK, the parser can separate a recognized gateway query
+  only if the matching reply and `OK` are complete. A transport receipt or an
+  unrelated `OK` cannot confirm the SIM result. An ambiguous exchange stops the
+  operation. The server never retries an uncertain card update or a menu choice.
+* **GoIP lines → Open → Gateway AT activity** shows up to six observations for the
+  current line session. Each observation contains the server time in UTC, the
+  operation and a fixed query name. Other commands have the label **Other AT command**.
+  The database omits arguments and reply data. No command starts when you open this list.
 
 #### Automatic IPv4 activation
 

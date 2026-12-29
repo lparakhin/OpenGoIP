@@ -138,6 +138,33 @@
 .line-toolkit{margin:18px 0;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
 .line-toolkit summary{padding:14px;font-weight:600;cursor:pointer}
 .line-toolkit [data-stk-content]{padding:0 14px 8px}
+.line-layout{font-size:14px;min-width:0}
+.line-layout .device-status{margin:0;padding:14px}
+.line-layout .uptime-values{margin-top:12px;gap:12px;overflow-wrap:anywhere}
+.line-layout .uptime-values small{margin-bottom:3px}
+.line-layout .line-toolkit{margin:8px 0}
+.line-layout .line-toolkit>summary{padding:11px 14px}
+.line-layout .line-toolkit[open]>summary{color:var(--teal)}
+.line-layout [data-line-network] .network-detail,.line-diagnostic-body,.line-layout [data-line-inventory]{margin:0;padding:0 14px 14px}
+.line-layout [data-line-network] .network-detail p{margin:6px 0}
+.line-layout [data-gateway-at] :is(ul,p){font-size:13px;margin:0;padding:0 14px 12px}
+.line-layout [data-gateway-at] li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;border-top:1px solid var(--line);padding:7px 0}
+.line-layout [data-gateway-at] time,.line-inline-status{font-size:12px;font-weight:400;color:var(--muted)}
+.line-inline-status{margin-left:10px;display:inline-block}
+.line-layout .line-section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.line-layout .line-section-title h3,.line-layout .line-diagnostic-body>.card-diagnostics:first-child{margin:0}
+.line-layout .line-sim-heading{margin:18px 0 10px}
+.line-layout [data-radio-availability]{font-size:13px;margin:4px 0 10px}
+.line-layout .line-radio-grid fieldset{align-self:stretch}
+.line-layout .line-contexts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+.line-layout .line-contexts .pdp-summary{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px}
+.line-layout .line-contexts .pdp-context:has([open]){grid-column:1/-1}
+@media(max-width:600px){
+  #modal:has(.line-layout) .modal-body{padding:12px}
+  .line-layout .uptime-values{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .line-layout .line-radio-grid{grid-template-columns:minmax(0,1fr)}
+  .line-layout .line-inline-status{display:block;margin:4px 0 0 16px}
+}
 .line-toolkit[data-pdp]{padding-top:0;font-size:14px;color:var(--ink)}
 .pdp-content{padding:0 14px 14px}
 .pdp-policy{margin:12px 0;padding-bottom:10px;border-bottom:1px solid var(--line)}

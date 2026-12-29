@@ -44,8 +44,11 @@ def context(db, settings, actor, line_id):
     if not issue and db.execute("SELECT id FROM jobs WHERE target_id=? AND kind='radio.control' "
                                 "AND status=ANY(?)", (line_id, list(PENDING))).fetchone():
         issue = 'Waiting for the modem to finish the radio operation.'
-    if not issue and not card['matches']:
-        issue = 'Waiting for the SIM Bank to confirm the assigned card.'
+    if card.get('conflict'):
+        issue = 'The SIM Bank reports a different ICCID or IMSI. Check the assigned card.'
+    elif not card['matches']:
+        issue = ('Only the modem status is available. Waiting for the SIM Bank to report both identifiers.'
+                 if card.get('read_confirmed') else 'Waiting for the SIM Bank to confirm the assigned card.')
     if not issue:
         issue = sim_issue(binding_reports(db, [line_id]).get(line_id, {}))
     return card, profile, issue
@@ -54,7 +57,13 @@ def context(db, settings, actor, line_id):
 def read(db, settings, actor, line_id):
     card, profile, issue = context(db, settings, actor, line_id)
     result = {'available': not issue and profile in sms_profiles.TOOLKIT_SESSION_IDS, 'reason': issue}
-    if not card:
+    if not card or not (card['matches'] or card.get('read_confirmed')):
+        return result
+    if not card['matches']:
+        reading = toolkit_store.registration_status(db, line_id, card['epoch'], profile)
+        if reading:
+            result.update(checked_at=reading['checked_at'], status=reading['status'],
+                          enabled=reading['result'].get('enabled'))
         return result
     state = card['toolkit']
     pending = state.get('pending')
@@ -94,6 +103,8 @@ def read(db, settings, actor, line_id):
                 result['probe'] = dict(reading['result'].get('probe', {}), ready=True, checked_at=reading['checked_at'])
             else:
                 result['enabled'] = reading['result'].get('enabled')
+                if 'menu_check' in reading['result'] and not menu and not pending and state.get('event') != 'removed':
+                    result['menu_check'] = reading['result']['menu_check']
                 if result['enabled'] is None:
                     result['reason'] = 'The modem did not confirm its SIM Toolkit status.'
     return result

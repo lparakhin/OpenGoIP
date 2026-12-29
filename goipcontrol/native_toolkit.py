@@ -6,7 +6,7 @@ import re
 from time import monotonic
 from uuid import uuid4
 
-from goipcore import radio_wire, toolkit
+from goipcore import toolkit
 
 from . import toolkit_store
 
@@ -124,11 +124,6 @@ class Session:
         return ()
 
     def output(self, worker, db, run, fragment):
-        try:
-            fragment, run.command_tail = radio_wire.command_fragment(run.command, run.command_tail, fragment)
-        except ValueError:
-            return self.close(worker, db, run, 'unknown', 'The SIM Toolkit response exceeded the output limit.',
-                              interrupted=True)
         done = False
         for line in fragment.decode('ascii', errors='replace').splitlines():
             line = line.strip()

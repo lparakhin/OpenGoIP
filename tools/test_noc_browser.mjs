@@ -690,6 +690,7 @@ try {
   await checkViewport(390,680);
   const radioPath=/\/api\/v1\/lines\/[^/]+\/radio$/;
   const radioState={available:true,reason:null,binding_id:'fixture-assignment',binding_generation:1,
+    gateway_at:[{command:'AT+CSQ',during:'fplmn',at:new Date().toISOString()}],bridge_phase:'gateway',bridge_busy:true,
     pdp_defaults:{enabled:true,roaming:false,busy:false},
     bcch_supported:true,bcch_manual_available:false,operator_recovery:false,operations:[],gateway_report:null,
     observed:[{target:'operator',observed_at:'2025-01-08T01:00:00Z',observation:{mode:'manual',operator_name:'Old carrier'}}]};
@@ -778,10 +779,32 @@ try {
   await liveLine.getByRole('button',{name:'Open',exact:true}).click();
   const lineDetails=page.locator('#modal');
   // Check the live gateway report before the simulated modem timeouts can age it out.
+  await lineDetails.locator('[data-line-identifiers]>summary').click();
   await lineDetails.getByText('LAC:001A,CELL ID:00AB',{exact:true}).waitFor();
+  await lineDetails.locator('[data-line-identifiers]>summary').click();
+  await lineDetails.locator('[data-line-network]>summary').click();
   await lineDetails.locator('.network-detail').getByText('Voice (CS)',{exact:true}).waitFor();
   await lineDetails.locator('.network-detail').getByText('Roaming unknown',{exact:true}).waitFor();
   assert.equal(await lineDetails.locator('.network-detail').getByText('LTE (EPS)',{exact:true}).count(),0);
+  await lineDetails.locator('[data-line-network]>summary').click();
+  assert.deepEqual(await lineDetails.locator('.line-layout details').evaluateAll(elements=>elements.flatMap(element=>
+    ['lineNetwork','pdp','fplmn','toolkit','lineTrace','lineIdentifiers'].filter(key=>key in element.dataset))),
+    ['lineNetwork','pdp','fplmn','toolkit','lineTrace','lineIdentifiers']);
+  const activity=lineDetails.locator('[data-gateway-at]');
+  await lineDetails.getByText(/Waiting for the gateway to finish its own AT command/).waitFor();
+  await activity.getByText('Server paused',{exact:true}).waitFor();
+  assert.ok(await lineDetails.getByRole('button',{name:'Read radio settings'}).isDisabled());
+  await activity.locator('summary').click();
+  await activity.getByText('AT+CSQ',{exact:true}).waitFor();
+  await activity.locator('summary').click();
+  Object.assign(radioState,{bridge_phase:'idle',bridge_busy:false});
+  await activity.getByText(/Last seen/).waitFor();
+  await lineDetails.evaluate(node=>{node.scrollTop=0;});
+  await capture('line-overview');
+  const overviewSize=page.viewportSize();
+  await checkViewport(1440,960);
+  await capture('line-overview-desktop');
+  await checkViewport(overviewSize.width,overviewSize.height);
   const operatorRadio=lineDetails.getByRole('group',{name:'Network operator',exact:true});
   const bcchRadio=lineDetails.getByRole('group',{name:'BCCH channel',exact:true});
   const automaticOperator=operatorRadio.getByRole('switch',{name:'Automatic',exact:true});
@@ -932,6 +955,12 @@ try {
   assert.equal(toolkitRequests.length,3);
   await toolkit.locator('summary').click();
   delete stk.cache_preview;
+  stk.menu_check='cached';
+  await toolkit.locator('summary').click();
+  await toolkit.getByText(/The modem has a cached menu/).waitFor();
+  assert.equal(await toolkit.locator('[data-stk=select]').count(),0);
+  await toolkit.locator('summary').click();
+  delete stk.menu_check;
   delete stk.enabled;
   Object.assign(stk,{available:false,epoch:'g610',reason:'Waiting for the modem.',probe:{ready:false},
     menu:{type:37,title:'Profiles',items:[{id:7,label:'Switch <profile>'}]}});
@@ -1172,6 +1201,7 @@ try {
   await forbiddenFile.getByRole('button',{name:'Read FPLMN'}).click();
   const singleNetwork=forbiddenFile.getByRole('button',{name:/00102/});
   await singleNetwork.waitFor();
+  await forbiddenFile.locator('[data-file-state]').getByText(/listed/).waitFor();
   await forbiddenFile.scrollIntoViewIfNeeded();
   await capture('line-fplmn');
   const fileSnapshot=await forbiddenFile.getAttribute('data-snapshot');
@@ -1312,6 +1342,8 @@ try {
   await capture('pdp-m26-probe');
   await pdp.getByText('Packet data / GPRS',{exact:true}).click();
   await page.unroute(radioPath);
+  assert.equal(await lineDetails.locator('[data-line-trace]').evaluate(el=>el.open),false);
+  await lineDetails.locator('[data-line-trace]>summary').click();
   const apdu = lineDetails.locator('.card-diagnostics').filter({has:page.getByRole('heading',{name:'APDU exchange'})});
   await apdu.getByText('No APDU exchange has been recorded for this assignment.',{exact:true}).waitFor();
   const profile=apdu.locator('.terminal-profile');
@@ -1441,6 +1473,7 @@ try {
     has:page.getByRole('cell',{name:'1',exact:true}),
   });
   await assignedLine.getByRole('button',{name:'Open',exact:true}).click();
+  await lineDetails.locator('[data-line-trace]>summary').click();
   await lineDetails.getByText('3B 00',{exact:true}).waitFor();
   await lineDetails.getByRole('button',{name:'Close',exact:true}).click();
 

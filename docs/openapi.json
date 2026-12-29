@@ -14200,6 +14200,17 @@
                       "description": "Time of the automatic modem status check.",
                       "format": "date-time"
                     },
+                    "menu_check": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "Read-only cache check after registration. No menu text or action is authorized.",
+                      "enum": [
+                        "cached",
+                        "empty",
+                        "no_reply",
+                        "unavailable"
+                      ]
+                    },
                     "status": {
                       "type": "string",
                       "maxLength": 256,
@@ -17326,6 +17337,7 @@
                       "description": "Current operation on the shared gateway AT channel.",
                       "enum": [
                         "idle",
+                        "gateway",
                         "registration",
                         "activation",
                         "pdp",
@@ -17338,7 +17350,40 @@
                     },
                     "bridge_busy": {
                       "type": "boolean",
-                      "description": "An AT session holds the gateway lease."
+                      "description": "The gateway has an AT session or a hold after a gateway command."
+                    },
+                    "gateway_at": {
+                      "type": "array",
+                      "maxItems": 6,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "date-time",
+                            "minLength": 1
+                          },
+                          "command": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "Recognized gateway query or other. No arguments.",
+                            "minLength": 1
+                          },
+                          "during": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "Server operation when the gateway issued its command.",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "command",
+                          "during"
+                        ]
+                      }
                     },
                     "bcch_supported": {
                       "type": "boolean",

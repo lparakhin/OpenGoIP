@@ -48,7 +48,8 @@ def reconcile_job(db, job_id):
 
 def toolkit_card(db, line_id):
     card = toolkit_store.current(db, line_id)
-    if card and card['matches'] and not any(card['toolkit'].get(k) for k in ('busy', 'pending')):
+    if card and (card['matches'] or card.get('read_confirmed')) and not any(
+            card['toolkit'].get(k) for k in ('busy', 'pending')):
         return card['epoch']
     return None
 
@@ -78,14 +79,17 @@ def next_phase(db, entry, report):
             return Phase.ACTIVATION
         if entry['read_ready'] and (current or entry['later_login']):
             reads = {} if entry['creg_due'] else entry['reads']
-            if 'pdp' not in reads or entry['refresh_packet'] or entry['retry_packet']:
+            if 'pdp' not in reads or entry['refresh_packet']:
                 return Phase.PACKET
-            if (dialect.toolkit != 'passive' and entry['stk_due']
+            if (dialect.toolkit != 'passive' and (entry['stk_due'] or entry['retry_radio'])
                     and 'toolkit.' + dialect.toolkit in entry['profile_capabilities']
-                    and toolkit_card(db, entry['line_id'])):
+                    and (epoch := toolkit_card(db, entry['line_id']))
+                    and (entry['stk_due'] or entry['stk_epoch'] != epoch)):
                 return Phase.TOOLKIT
             if ('fplmn' not in reads or entry['refresh_file']) and fplmn_store.card_epoch(db, entry['line_id'], report):
                 return Phase.FORBIDDEN
+            if entry['retry_packet']:
+                return Phase.PACKET
     return Phase.REGISTRATION if repair else Phase.IDLE
 
 
@@ -125,7 +129,7 @@ def due(db, admissions):
         "(g.packet_attached IS NOT FALSE AND (ps.active IS NULL OR ps.attached IS FALSE OR ps.started_at<n.reset_at "
         "OR ps.started_at<g.registration_since OR ps.epoch<>s.epoch OR ps.profile_id<>a.profile_id) "
         "AND g.observed_at>=greatest((r.reads->'pdp'->>'created_at')::timestamptz,ps.started_at)+interval '60 seconds'*(1<<r.packet_backoff)) "
-        "AS retry_packet, "
+        "AS retry_packet, r.toolkit_status->>'epoch' AS stk_epoch, "
         "(r.toolkit_status IS NULL OR (r.toolkit_status->>'started_at')::timestamptz<"
         "greatest(r.refresh_after,n.reset_at) OR (r.toolkit_status->>'checked_at' IS NULL "
         "AND g.observed_at>=r.last_turn_at+interval '5 minutes')) AS stk_due, "
@@ -151,6 +155,7 @@ def due(db, admissions):
         'LEFT JOIN line_pdp_status ps ON ps.line_id=a.line_id AND ps.binding_id=b.id AND ps.binding_generation=b.generation '
         'LEFT JOIN line_pdp_defaults v ON v.line_id=a.line_id AND v.binding_id=b.id AND v.binding_generation=b.generation '
         "WHERE g.registration='registered' AND g.observed_at>clock_timestamp()-interval '60 seconds' "
+        'AND (s.gateway_at_until IS NULL OR s.gateway_at_until<=clock_timestamp()) '
         'AND (m.module_logout_at IS NULL OR g.observed_at>m.module_logout_at) '
         'AND s.network_valid_until>clock_timestamp() '
         ') candidates WHERE creg_due OR refresh_radio OR retry_radio OR (packet_ready '

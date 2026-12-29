@@ -58,7 +58,7 @@ const m26BenchProfile='ghsfvt-68-9-m26-bench';
 const goip1Profiles=[smsBenchProfile,dialBenchProfile,m26BenchProfile,dialBenchProfile+'-ogip002',m26BenchProfile+'-ogip002'];
 const lineColumns=['device_id','ordinal','gsm_state','signal','serving_operator','pdp_addresses','sim_alias','binding_state','gateway_sim_state','last_seen'];
 const lineFields=['device_id','ordinal','cell_info','packet_attached',
-  'sim_id','gateway_sim_wire_id','gateway_sim_seen_at',
+  'gateway_sim_wire_id','gateway_sim_seen_at',
   'bank_sim_status','bank_sim_seen_at','bank_card_updated_at','bank_card_source',
   'reported_imei','imei_report_source','imei_reported_at','ussd_ready','wire_id','id'];
 const lineLabels={gsm_state:'Cellular registration',pdp_addresses:'IP address',last_seen:'Last GSM report',sim_alias:'Assigned SIM',sim_id:'Assigned SIM'};
@@ -1622,6 +1622,7 @@ function softsimStartup(items){
 }
 
 async function showCardDiagnostics(pane){
+    if(pane.closest('[data-line-trace]:not([open])'))return;
     const output=pane.querySelector('[data-diagnostics-output]');
     const refresh=pane.querySelector('[data-card-diagnostics-refresh]');
     const profile=pane.querySelector('[data-terminal-profile]');
@@ -1676,7 +1677,7 @@ async function showNetworkDetail(id){
         if(!body?.isConnected||!$('#modal').open||ticket!==grid?.dataset.request)return;
         const network=table==='lines'?result:result.network;
         const subscription=result.subscription;
-        const details=['<h3>Network details</h3>'];
+        const details=grid?[]:['<h3>Network details</h3>'];
         const home=[subscription.home_operator,subscription.home_plmn].filter(Boolean).join(' · ');
         if(home)details.push('<p>SIM home network · '+esc(home)+'</p>');
         if(subscription.brand)details.push('<p>Subscription brand '+esc(subscription.brand.brand)+'</p>');
@@ -1699,7 +1700,7 @@ async function showNetworkDetail(id){
             for(const report of network.diagnostics)details.push(networkRadio(report));
         }else details.push('<p>No observed line binding.</p>');
         body.querySelector('.network-detail')?.remove();
-        body.insertAdjacentHTML('beforeend','<section class="network-detail">'+details.join('')+'</section>');
+        (body.querySelector('[data-line-network]')||body).insertAdjacentHTML('beforeend','<section class="network-detail">'+details.join('')+'</section>');
     }catch(error){
         if(error.status!==404&&body?.isConnected)toast(error.message);
     }
@@ -4382,9 +4383,9 @@ const radioPanels=new WeakMap();
 
 function lineRadioPanel(id){
   return `<section class="line-radio card-diagnostics" data-line-radio="${esc(id)}">
-    <h3>Radio selection</h3>
+    <div class="line-section-title"><h3>Radio selection</h3>
+      <button type="button" class="small" data-radio-read hidden>Read radio settings</button></div>
     <p data-radio-paused hidden>The gateway has no GSM registration. Select Read radio settings to check the modem.</p>
-    <button type="button" data-radio-read hidden>Read radio settings</button>
     <p class="muted" data-radio-availability role="status">Checking SMS Server…</p>
     <div class="line-radio-grid">${Object.entries(radioTargets).map(([target,label])=>`
       <fieldset data-radio-target="${target}" disabled>
@@ -4400,18 +4401,6 @@ function lineRadioPanel(id){
           <ul class="line-radio-results" data-radio-choices aria-label="${target==='operator'?'Visible operators':'Visible BCCH channels'}" hidden></ul>
         </div>
       </fieldset>`).join('')}</div>
-    <details class="line-toolkit" data-fplmn hidden>
-      <summary>Forbidden networks on SIM (FPLMN)</summary>
-      <div class="pdp-content">
-        <p class="muted">The scan and SIM lists can differ. The network can refuse registration after you clear the list.</p>
-        <div class="stk-title">
-          <button type="button" data-fplmn-read>Read FPLMN</button>
-          <button type="button" data-fplmn-clear hidden>Clear all</button>
-        </div>
-        <p class="muted" role="status" data-fplmn-status></p>
-        <ul class="line-radio-results" data-fplmn-list hidden></ul>
-      </div>
-    </details>
     <details class="line-toolkit" data-pdp>
       <summary>Packet data / GPRS</summary>
       <div class="pdp-content">
@@ -4428,6 +4417,19 @@ function lineRadioPanel(id){
         </div>
         <p data-pdp-update role="status" hidden></p>
         <div data-pdp-results></div>
+      </div>
+    </details>
+    <h3 class="line-sim-heading">SIM card</h3>
+    <details class="line-toolkit" data-fplmn hidden>
+      <summary>Forbidden networks on SIM (FPLMN)<span class="line-inline-status" data-file-state></span></summary>
+      <div class="pdp-content">
+        <p class="muted">The scan and SIM lists can differ. The network can refuse registration after you clear the list.</p>
+        <div class="stk-title">
+          <button type="button" data-fplmn-read>Read FPLMN</button>
+          <button type="button" data-fplmn-clear hidden>Clear all</button>
+        </div>
+        <p class="muted" role="status" data-fplmn-status></p>
+        <ul class="line-radio-results" data-fplmn-list hidden></ul>
       </div>
     </details>
   </section>`;
@@ -4478,7 +4480,7 @@ function pdpResults(report,editable,activationFailed){
     ${!report.contexts_complete?`<p role="status">${attached===true?'GPRS is attached. The modem did not confirm the PDP state.':'Incomplete PDP report.'} Select Refresh before you change a context.</p>`:
       !Object.keys(supported).length?'<p class="muted">APN editing is unavailable. Select Refresh to read the supported PDP types.</p>':
       contexts.some(item=>item.active)?'<p class="muted">Deactivate a context before you edit its APN.</p>':''}
-    ${contexts.map(item=>{
+    <div class="line-contexts">${contexts.map(item=>{
       const {cid,active,apn,pdp_type:type,addresses,address_note,definition_addresses}=item;
       const fallback=active&&!addresses.length&&definition_addresses?.length;
       const ip=fallback?definition_addresses.join(' · '):addresses.join(' · ')||
@@ -4499,7 +4501,7 @@ function pdpResults(report,editable,activationFailed){
         </div>
         ${editable&&active===false&&types.length?pdpEditor(item,types):''}
       </div>`;
-    }).join('')||(report.contexts_complete?'<p>No PDP contexts defined.</p>':'')}
+    }).join('')||(report.contexts_complete?'<p>No PDP contexts defined.</p>':'')}</div>
     ${editable&&free.length?pdpEditor({cid:free[0]},supported[free[0]],free):''}`;
 }
 
@@ -4718,6 +4720,9 @@ function showFplmn(section,state,busy){
       last.refresh_required?'Read FPLMN again before a change.':last.request.action==='clear'?'Verified on the SIM':''].filter(Boolean).join(' · '):
       last?.reason||(data?.gateway_report?.registration==='registered'?
         'Waiting for the automatic FPLMN read on the current SIM.':'Read the SIM before you change the list. A reading is valid for 5 minutes.'));
+  const brief=pending?'In progress':loadError||fplmn.error||['failed','unknown'].includes(last?.status)?'Check required':
+    slots?(codes.length?codes.length+' listed':'Empty')+(last.refresh_required?' · Read only':''):'Waiting for a reading';
+  setRadioText(area.querySelector('[data-file-state]'),brief);
   setRadioText(area.querySelector('[data-fplmn-status]'),status);
   area.querySelector('[data-fplmn-read]').disabled=blocked;
   const clear=area.querySelector('[data-fplmn-clear]');
@@ -4755,10 +4760,21 @@ function showRadioState(section,state){
   const availability=loadError||data?.reason||(data?'':'Checking SMS Server…');
   setRadioText(section.querySelector('[data-radio-availability]'),
     [data?.modem && 'Modem '+data.modem,availability,
-      job?.request.target==='bridge'&&({
+      data?.bridge_phase==='gateway'?'Waiting for the gateway to finish its own AT command…':job?.request.target==='bridge'&&({
         registration:'Checking registration and network settings…',activation:'Checking automatic IPv4 activation…',
         pdp:'Checking packet data…',stk:'Checking SIM Toolkit status…',fplmn:'Reading FPLMN…'
       }[data.bridge_phase]||'Waiting for the current AT session to finish…')].filter(Boolean).join(' · '));
+  const traffic=$('#modal-content [data-gateway-at]');
+  if(traffic){
+    const labels={registration:'Registration',operator:'Operator',bcch:'BCCH',stk:'SIM Toolkit',fplmn:'FPLMN',pdp:'PDP'};
+    traffic.hidden=!data?.gateway_at?.length||Boolean(loadError);
+    setRadioText(traffic.querySelector('[data-at-state]'),traffic.hidden?'':data.bridge_phase==='gateway'?
+      'Server paused':'Last seen · '+date(data.gateway_at[0].at,true));
+    const rows=traffic.hidden?'':data.gateway_at.map(event=>`<li><time>${esc(date(event.at,true))}</time>
+      <code>${esc(event.command==='other'?'Other AT command':event.command)}</code>
+      <span>${esc(labels[event.during]||'Radio check')}</span></li>`).join('');
+    traffic.querySelector('ul').innerHTML=rows;
+  }
   section.querySelector('[data-radio-paused]').hidden=!data?.available||data.gateway_report?.registration!=='not_registered';
   const refresh=section.querySelector('[data-radio-read]');
   refresh.hidden=!data?.available;
@@ -5817,6 +5833,7 @@ function lineStatus(record){
       <div><small>Last GSM report · UTC</small><strong>${esc(date(modem?.observed_at??record.last_seen,true))}</strong></div>
     </div>
     <div class="uptime-values">
+      <div><small>Assigned SIM</small><strong>${record.sim_id?cell('sim_id',record.sim_id,record):'—'}</strong></div>
       <div><small>Remote SIM connection</small>${badge(record.gateway_sim_state||'unknown')}</div>
       ${record.binding_state?`<div><small>Binding status</small>${badge(record.binding_state)}</div>`:''}
       ${record.remote_sim_path?`<div><small>Remote SIM path</small>${cell('remote_sim_path',record.remote_sim_path,record)}</div>`:''}
@@ -5853,8 +5870,8 @@ function detailFields(record,line){
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');
 }
 
-// Opening a line can obtain a new CREG result. Read the updated list and
-// the selected network domain when the operator returns to the table.
+// The worker can update registration while the line is open.
+// Read the latest list and network domain on return to the table.
 $('#modal').addEventListener('close',()=>{
   const section=route();
   // Following the inventory link changes the hash before the close event.
@@ -5933,6 +5950,10 @@ function toolkitView(data){
   const canRead=data.available&&!data.state;
   const activity={reading:'Reading modem settings…',queued:'Choice queued…',waiting:'Waiting for the SIM…',
     closing:'Closing session…',menu:live?'Choose a menu item':'Waiting for the session owner or a new menu.'};
+  const check={cached:'The modem has a cached menu. Select Read menu to check it against the current SIM.',
+    empty:'The modem reported an empty menu. The SIM can still send a menu later.',
+    no_reply:'The modem acknowledged the menu query but did not send a menu.',
+    unavailable:'The modem did not return a usable menu. The server still checks for a menu from the SIM.'};
   const evidence={removed:'The card removed its menu.',incomplete:'Incomplete SIM exchange. Waiting for a new profile.',
     fetch:'Waiting for the terminal response.',response:'The last SIM request has ended.'};
   const status=data.state&&data.available?activity[data.state]:(data.probe&&data.state?'':data.reason);
@@ -5942,7 +5963,7 @@ function toolkitView(data){
     ${badge(cached?'Modem cache':pending?'Select item':'Main menu')}</div>
     ${cached?'<p class="field-hint">Read only. This menu may belong to a previous SIM. Selection requires confirmation from the current card.</p>':''}
     ${menu.items.map(item=>`<button type="button" data-stk="select" data-item="${esc(item.id)}" ${live&&item.label?'':'disabled'}><span>${esc(item.id)}</span> <bdi>${esc(item.label||'Unnamed item')}</bdi></button>`).join('')}</div>`:
-    `<p class="muted">${esc(evidence[data.event]||(canRead&&!data.status?'No menu observed yet. Select Read menu to check the modem.':'No confirmed menu from the current card.'))}</p>`;
+    `<p class="muted">${esc(evidence[data.event]||check[data.menu_check]||(canRead&&!data.status?'No menu observed yet. Select Read menu to check the modem.':'No confirmed menu from the current card.'))}</p>`;
   return `<div class="stk-actions"><button type="button" data-stk="refresh">Refresh</button>
     ${canRead?'<button type="button" class="primary" data-stk="read">Read menu</button>':''}${actions}</div>
     ${canRead?'<p class="field-hint">Read menu temporarily enables external SIM Toolkit control if necessary. Close the session to restore the previous settings.</p>':''}
@@ -6005,6 +6026,10 @@ async function loadToolkit(section,body=null){
 }
 document.addEventListener('toggle',event=>{
   const section=event.target;
+  if(section.matches?.('details[data-line-trace]')&&section.open){
+    for(const pane of section.querySelectorAll('[data-card-diagnostics]'))void showCardDiagnostics(pane);
+    return;
+  }
   if(!section.matches?.('details[data-toolkit]'))return;
   if(section.open)void loadToolkit(section);
   else{
@@ -6043,7 +6068,25 @@ function lineCardSections(record){
   const atr=record.sim_id?cardDiagnosticsSection(record.sim_id):'';
   const toolkit=summaryEnabled&&record.sim_source_kind!=='software_sim'&&me.role==='admin'&&location.protocol==='https:'?
     `<details class="line-toolkit" data-toolkit="${esc(record.id)}"><summary>SIM Toolkit</summary><div data-stk-content>Reading card observations…</div></details>`:'';
-  return atr+toolkit+(me.role==='viewer'?'':cardDiagnosticsSection(record.id,{apdu:true,simId:record.sim_id}));
+  const trace=me.role==='viewer'?'':cardDiagnosticsSection(record.id,{apdu:true,simId:record.sim_id});
+  return toolkit+(atr||trace?`<details class="line-toolkit line-trace" data-line-trace>
+    <summary>${trace?'Card diagnostics · ATR, terminal profile and APDU':'Card diagnostics · ATR'}</summary>
+    <div class="line-diagnostic-body">${atr}${trace}</div></details>`:'');
+}
+
+function lineLayout(record,radio,cards){
+  return `<div class="line-layout">
+    <section class="device-status" data-line-summary="${esc(record.id)}">${lineStatus(record)}</section>
+    <details data-line-network class="line-toolkit"><summary>Network details</summary></details>
+    ${radio?lineRadioPanel(record.id):''}
+    ${cards}
+    <details class="line-toolkit" data-line-identifiers><summary>Gateway and SIM Bank details</summary>
+      <div class="detail-grid" data-line-inventory>${detailFields(record,true)}</div>
+    </details>
+    ${radio?`<details class="line-toolkit" data-gateway-at hidden><summary>Gateway AT activity<span class="line-inline-status" data-at-state></span></summary>
+      <p class="muted">Last six gateway commands seen during server checks · UTC. Commands outside these sessions are not visible.</p>
+      <ul></ul></details>`:''}
+  </div>`;
 }
 
 function slotSummary(r){
@@ -6267,8 +6310,12 @@ function detail(id){
       diagnostics+=cardDiagnosticsSection(r.line_id,{apdu:true,simId:r.sim_id});
     }
   }
-  const status=line?`<section class="device-status" data-line-summary="${esc(id)}">${lineStatus(r)}</section>`:'';
-  modal(title,bank?bankCard(r):`${status}${radio?lineRadioPanel(id):''}${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''} ${line?'data-line-inventory':''}>${detailFields(r,line)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
+  if(line){
+    modal(title,lineLayout(r,radio,diagnostics));
+    if(radio)void loadLineRadio($('#modal-content [data-line-radio]'));
+    return;
+  }
+  modal(title,bank?bankCard(r):`${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''}>${detailFields(r,false)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
   const historyPanel=$('#modal-content [data-slot-history]');
   if(historyPanel)bindSlotHistory(historyPanel);
   if(bank)bindBankCard($('#modal-content [data-bank-card]'),r);
@@ -6282,7 +6329,6 @@ function detail(id){
     }
     logs.addEventListener('toggle',()=>void refreshSystemLog(logs));
   }
-  if(radio)void loadLineRadio($('#modal-content [data-line-radio]'));
 }
 async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label>${summaryEnabled?'<p class="field-hint">The time zone sets the timestamps for Telegram SMS, status reports and alerts.</p>':''}<label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">${summaryEnabled?'Daily cleanup removes eligible integration events and deliveries after this period. The IMS log uses this period only if the server administrator enables IMS cleanup. SMS, jobs and audit records are kept.':'This development server saves the value without running cleanup.'}</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.setupTab){

@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 125](stage_reports/15_RESULT_EN.md#gateway-at-activity-and-sim-checks)
+keeps a short record of gateway commands during an AT session. The server waits
+when the gateway uses the channel. The line panel groups SIM Toolkit and FPLMN
+under **SIM card**. The mixed modem test covers all eight command profiles.
+Physical acceptance is still open.
+
 [Gateway radio checks](GS_AND_MODEM_AT_REFERENCE_EN.md#background-status-checks) now use
 one AT session per gateway and preserve separate registration, packet, toolkit and SIM
 file results per line. Schema 124 adds recovery after listener and device restarts.

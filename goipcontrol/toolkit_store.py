@@ -1,13 +1,32 @@
 """Fence toolkit observations and prompts to one physical card, reset and Remote SIM session pair."""
 
+from datetime import datetime
+
 from .network_store import fingerprint
+from .simbank_observations import matches_card
+
+
+def corroborating_report(db, line_id, card):
+    """A partial slot report needs independent evidence on this reset and session pair."""
+    from .gateway_sim import binding_reports
+    report = binding_reports(db, [line_id]).get(line_id)
+    if not (report and report['gateway_report_fresh'] and report['observed_state'] == 'bound'
+            and report['gateway_report_phase'] == 'current_exchange' and report['binding_id'] == card['id']
+            and report['generation'] == card['generation'] and report['sim_id'] == card['sim_id']
+            and datetime.fromisoformat(report['gateway_observed_at']) >= card['reset_at']):
+        return None
+    # Do not combine two partial LOGINs or infer a card from an operator or ATR.
+    if (matches_card(card, report['gateway_iccid'], report['gateway_imsi'])
+            and any(card['slot_' + key] and card['slot_' + key] == report['gateway_' + key]
+                    for key in ('iccid', 'imsi'))):
+        return report
+    return None
 
 
 def current(db, line_id):
     card = db.execute(
         'SELECT b.id,b.generation,b.sim_id,r.reset_at,r.line_session,r.bank_session,'
-        's.iccid,s.imsi,r.toolkit,n.imsi AS slot_imsi, '
-        'COALESCE(n.iccid=s.iccid AND s.iccid<>\'\' AND n.imsi=s.imsi,false) AS matches '
+        's.iccid,s.imsi,r.toolkit,n.iccid AS slot_iccid,n.imsi AS slot_imsi '
         'FROM lines l JOIN bindings b ON b.line_id=l.id JOIN sims s ON b.sim_id=s.id '
         'JOIN native_sim_routes r ON r.binding_id=b.id AND r.generation=b.generation AND r.slot_id=s.slot_id '
         'JOIN remote_sim_credentials c ON c.device_id=l.device_id AND c.ordinal=l.ordinal '
@@ -17,7 +36,19 @@ def current(db, line_id):
         "AND r.reset_at IS NOT NULL AND n.presence='present' AND n.power='on'", (line_id,),
     ).fetchone()
     if card:
+        card['conflict'] = any(card[key] and card['slot_' + key] and card[key] != card['slot_' + key]
+                               for key in ('iccid', 'imsi'))
+        card['matches'] = bool(card['iccid'] and card['imsi'] and card['slot_iccid'] == card['iccid']
+                               and card['slot_imsi'] == card['imsi'])
+        if (not card['matches'] and matches_card(card, card['slot_iccid'], card['slot_imsi'])
+                and (report := corroborating_report(db, line_id, card))):
+            card['read_confirmed'] = True
+            # Only a complete current identifier pair can authorize interaction.
+            if card['iccid'] and card['imsi']:
+                card['matches'] = all(card[key] == (card['slot_' + key] or report['gateway_' + key])
+                                      for key in ('iccid', 'imsi'))
         card['epoch'] = fingerprint([card['id'], card['generation'], card['sim_id'], card['iccid'], card['imsi'],
+                                     card['slot_iccid'], card['slot_imsi'],
                                      card['line_session'], card['bank_session'], card['reset_at'].isoformat()])
         card['toolkit'] = card['toolkit'] or {}
     return card

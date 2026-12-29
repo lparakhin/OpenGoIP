@@ -43,6 +43,21 @@ class ToolkitTests(unittest.TestCase):
             trace.reset()
             self.assertIsNone(trace.snapshot().toolkit)
 
+    def test_fragmented_terminal_profile_and_status_before_first_menu(self):
+        for cla in ('a0', '80'):
+            trace = Trace(headers_only=True)
+            trace.atr(bytes.fromhex('3b00'), decode_t0=True)
+            self.exchange(trace, cla + '10000004', '10')
+            trace.command(bytes.fromhex('0900'))
+            trace.command(bytes.fromhex('8721'))
+            trace.response(b'\x91')
+            self.assertIsNone(trace.profile.accepted)
+            trace.response(b'\x14')
+            self.assertEqual(trace.profile.accepted['profile_hex'], '09 00 87 21')
+            self.exchange(trace, cla + '12000014', '12' + MENU + '9000')
+            self.exchange(trace, cla + '1400000c' + ACCEPT, '9000')
+            self.assertEqual(trace.snapshot().toolkit['event'], 'installed')
+
     def test_gst_delayed_menu_after_profile_and_logical_channel_traffic(self):
         trace = Trace(headers_only=True)
         trace.atr(bytes.fromhex('3b9e97801fc68031e073fe211b66d0025e951500dc'), decode_t0=True)

@@ -15,7 +15,7 @@ The portal restricts identifiers to authorized users. An enabled [Telegram monit
 
 ## Terminal profile in GoIP lines
 
-Open **GoIP lines**, then open the line. **Terminal profile** appears above **APDU exchange**. Use **Refresh APDU** to read the latest observations. This action does not query the modem. Operators and administrators need access to the line and the assigned SIM.
+Open **GoIP lines**, open the line and expand **Card diagnostics**. **Terminal profile** appears above **APDU exchange**. Use **Refresh APDU** to read the latest observations. This action does not query the modem. Operators and administrators need access to the line and the assigned SIM.
 
 The panel shows the command class, byte count, profile bytes in transmission order, card status word and observation time. **Closed SIM path** identifies an observation from a disconnected route. A new card reset or connection clears the profile. A released assignment cannot supply a profile to a new one. Earlier logs contain headers only. Wait for the next normal card initialization to collect the bytes.
 
@@ -118,10 +118,26 @@ SIM request defers the check. A card reset, new connection or changed assignment
 the result.
 
 G610 uses the capability queries below. On M25, M26, M35, EC20 and EC25 the background
-check only reads `AT+QSTK?`. H330 and H330S retain passive observation. The background
-check cannot change handling mode, select an item or answer a SIM request. **Refresh**
-reads the latest stored result. An administrator can request a G610 check separately,
-including when the gateway has no cellular registration.
+check reads `AT+QSTK?`. After the modem confirms the mode, the worker sends `AT+QSTKMM?`.
+It waits up to two seconds for a separate `+STKPCI` indication after `OK`, within the
+session deadline. The server stores only the menu status. A cached menu, an empty reply,
+an acknowledgement without a menu and an unsupported response have different status messages.
+`+QSTK: 0` means that external control is off. It does not show whether the card has a menu.
+H330 and H330S use passive observation. The background check cannot change handling mode,
+select an item or answer a SIM request. **Refresh** reads the latest stored result.
+An administrator can request a G610 check separately, including before cellular registration.
+
+The bank can report ICCID and IMSI separately. If one is missing, a fresh gateway
+LOGIN after the same card reset must agree with the reported identifier. The assignment,
+bank session and line session must still match. If only one identifier is confirmed,
+the server can report modem status only. Interaction requires both identifiers.
+A conflict blocks access. The server discards a prompt when the card evidence changes.
+
+On a T=0 route the observer can join the profile data after procedure byte `10`
+and receive SW1 and SW2 separately. A verified profile and the card's menu are
+separate observations. If **SIM Toolkit** shows only a cached menu, check
+**Card diagnostics** for the current card exchange. A missing or ambiguous
+exchange cannot authorize a menu choice. See [gateway AT activity](GS_AND_MODEM_AT_REFERENCE_EN.md#gateway-at-activity).
 
 | Query | What the panel shows |
 |---|---|

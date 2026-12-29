@@ -169,6 +169,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         'l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,g.location_since,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
+        'manual.applied AND g.operator_seen_at<manual.dispatch_started_at AS operator_predates_selection,'
         'sess.network_valid_until>clock_timestamp() AS network_fresh,'
         "LEAST(sess.network_valid_until,g.observed_at+interval '60 seconds',"
         "c.last_seen+interval '60 seconds') AS registration_valid_until,"
@@ -234,7 +235,9 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         # response, even when the manual operation returned no CREG result.
         'LEFT JOIN sms_lab_sessions sess ON sess.line_id=l.id AND sess.retired_at IS NULL '
         'LEFT JOIN LATERAL ('
-        'SELECT r.observed_at,r.observation,a.dispatch_started_at FROM jobs j JOIN job_plans p ON p.job_id=j.id '
+        'SELECT r.observed_at,r.observation,a.dispatch_started_at,'
+        "j.status='succeeded' AND j.payload::jsonb->>'action'='apply' AND r.observation->>'_sms_epoch'=sess.epoch::text "
+        'AS applied FROM jobs j JOIN job_plans p ON p.job_id=j.id '
         'JOIN job_attempts a ON a.job_id=j.id '
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=l.id AND j.kind='radio.control' AND j.payload::jsonb->>'target'='operator' "
@@ -294,9 +297,11 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
                     'operator_name': report['radio_result'].get('operator_name'),
                     'operator_plmn': report['radio_result'].get('value')}
         operator = report['serving_operator']
-        if creg and creg['fresh'] and (not operator or operator == creg['operator_plmn']):
+        if creg and creg['fresh'] and (not operator or operator == creg['operator_plmn']
+                                      or (creg['operator_plmn'] and report['operator_predates_selection'])):
             # A LOGIN can contain the numeric value while COPS format 2 is
-            # active. Keep the name from this same confirmed network only.
+            # active. A successful selection also supersedes a LOGIN from
+            # before dispatch. A newer conflicting LOGIN still counts.
             operator = creg['operator_name'] or creg['operator_plmn']
         report_matches_assignment = active and report['after_assignment'] and current_card and (
             report['matches'] and not report['mismatch']

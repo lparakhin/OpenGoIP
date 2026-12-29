@@ -269,6 +269,8 @@ paths[toolkit_path]['get']['responses']['200']['content']['application/json']['s
     'menu': {'anyOf': [toolkit_menu, {'type': 'null'}]}, 'pending_type': {'type': ['integer', 'null']},
     'imsi': {'type': ['string', 'null']}, 'imsis': {'type': 'array', 'items': string()},
     'checked_at': string('Time of the automatic modem status check.', format='date-time'),
+    'menu_check': string('Read-only cache check after registration. No menu text or action is authorized.',
+                         enum=['cached', 'empty', 'no_reply', 'unavailable']),
     'status': string(), 'state': string(), 'enabled': {'type': ['boolean', 'null']},
     'prompt': string(), 'expires': string(format='date-time'),
 }, ('available',))
@@ -509,9 +511,13 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
     'operator_recovery': {'type': 'boolean', 'description': 'Operator selection is available '
                           'even though the modem did not report its selection mode.'},
     'bridge_phase': string('Current operation on the shared gateway AT channel.',
-                           enum=['idle', 'registration', 'activation', 'pdp', 'stk', 'fplmn',
+                           enum=['idle', 'gateway', 'registration', 'activation', 'pdp', 'stk', 'fplmn',
                                  'radio.control', 'toolkit.probe', 'toolkit.session']),
-    'bridge_busy': {'type': 'boolean', 'description': 'An AT session holds the gateway lease.'},
+    'bridge_busy': {'type': 'boolean', 'description': 'The gateway has an AT session or a hold after a gateway command.'},
+    'gateway_at': {'type': 'array', 'maxItems': 6, 'items': request({
+        'at': string(format='date-time'), 'command': string('Recognized gateway query or other. No arguments.'),
+        'during': string('Server operation when the gateway issued its command.'),
+    }, ('at', 'command', 'during'))},
     'bcch_supported': {'type': 'boolean', 'description': 'The current line profile permits BCCH commands.'},
     'bcch_manual_available': {'type': 'boolean', 'description': 'The line can scan or select BCCH channels.'},
     'operations': {'type': 'array', 'items': request({

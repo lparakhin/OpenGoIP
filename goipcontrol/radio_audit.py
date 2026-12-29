@@ -1,15 +1,88 @@
 """Audit modem write dispatch and any subsequent loss of confirmation."""
 
-from goipcore import packet_data
+from goipcore import packet_data, radio_wire
 from portal.resources import audit
 
 
 SYSTEM = {'username': 'system'}
+QUIET_SECONDS = 1
+UNFINISHED_SECONDS = 30
 PDP_WRITES = {
     packet_data.ATTACH_GPRS: 'pdp.auto_attach',
     'AT+CGDCONT=1,"IP",""': 'pdp.auto_define',
     'AT+CGACT=1,1': 'pdp.auto_activate',
 }
+
+
+def gateway_activity(db, run, payload):
+    """Record only a fixed label for an unexpected write on the authenticated AT stream."""
+    if b'write:AT' not in payload and not run.gateway_pending:
+        return
+    expected = b'write:' + run.command.encode() if run.phase == 'command' else None
+    during = ('stk' if run.toolkit else 'fplmn' if run.sim_file else 'pdp' if run.pdp
+              else run.read_target or run.request.get('target', 'registration'))
+    labels = []
+    for data in payload.splitlines():
+        line = data.strip()
+        if line == expected and not run.own_write_seen:
+            run.own_write_seen = True
+        elif line.startswith(b'write:AT'):
+            # A setter, PIN or message can contain secrets. Never keep raw input.
+            labels.append(line[6:].decode('ascii') if line in radio_wire.POLL_REPLIES else 'other')
+            run.gateway_pending += 1
+            run.gateway_reply = radio_wire.POLL_REPLIES.get(line)
+        elif run.gateway_reply and line.startswith(run.gateway_reply) and line[len(run.gateway_reply):].strip():
+            run.gateway_reply = None
+        elif run.gateway_pending and (line in (b'OK', b'ERROR', b'NO CARRIER')
+                                      or line.startswith((b'+CME ERROR:', b'+CMS ERROR:'))):
+            # A bare OK may still be the final result of the server command.
+            if line == b'OK' and run.gateway_reply:
+                continue
+            run.gateway_pending -= 1
+            run.gateway_reply = None
+    if not labels and not run.guard:
+        return
+    if run.phase == 'command' and run.sim_stream and run.sim_stream.poll:
+        # A queued gateway query can precede the OK for our SIM read.
+        # The hold runs from the gateway's own final result.
+        run.gateway_pending = max(1, run.gateway_pending)
+    run.guard = True
+    seconds = UNFINISHED_SECONDS if run.gateway_pending else QUIET_SECONDS
+    if labels:
+        db.execute(
+            "UPDATE sms_lab_sessions SET gateway_at_until=clock_timestamp()+?*interval '1 second',"
+            "gateway_at=jsonb_path_query_array((SELECT jsonb_agg(jsonb_build_object("
+            "'at',statement_timestamp(),'command',label,'during',?::text) ORDER BY pos DESC) "
+            "FROM unnest(?::text[]) WITH ORDINALITY AS events(label,pos)) || gateway_at,'$[0 to 5]') "
+            "WHERE epoch=? AND line_id=? AND retired_at IS NULL",
+            (seconds, during, labels[-6:], run.epoch, run.admission.line_id),
+        )
+    else:
+        db.execute(
+            "UPDATE sms_lab_sessions SET gateway_at_until=clock_timestamp()+?*interval '1 second' "
+            "WHERE epoch=? AND line_id=? AND retired_at IS NULL", (seconds, run.epoch, run.admission.line_id),
+        )
+
+
+def hold_buffered_writes(db, run):
+    """Keep write notices that arrived after a gap or the last server result."""
+    for count in sorted(run.pending):
+        payload = run.pending[count]
+        if b'write:AT' in payload:
+            gateway_activity(db, run, payload)
+    run.pending.clear()
+
+
+def busy(db, run):
+    """Keep the hold across STOP and a new AT session on this line."""
+    if run.gateway_pending:
+        return True
+    if run.guard or run.phase == 'starting':
+        run.guard = bool(db.execute(
+            'SELECT 1 FROM sms_lab_sessions WHERE epoch=? AND line_id=? AND retired_at IS NULL '
+            'AND gateway_at_until>clock_timestamp()', (run.epoch, run.admission.line_id),
+        ).fetchone())
+    return run.guard
 
 
 def record(db, row, suffix=''):

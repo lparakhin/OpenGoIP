@@ -406,6 +406,7 @@ class JobQueue:
                                 'JOIN gateway_credentials c ON c.device_id=l.device_id AND c.line=l.ordinal '
                                 "WHERE c.protocol='sms' AND c.last_seen > clock_timestamp()-interval '60 seconds' "
                                 "AND s.line_id=plan.line_id AND s.retired_at IS NULL "
+                                "AND (s.gateway_at_until IS NULL OR s.gateway_at_until<=clock_timestamp()) "
                                 "AND s.last_seen > clock_timestamp()-interval '60 seconds' "
                                 "AND s.profile_name='native-sms-utf8' "
                                 "AND starts_with(s.peer,'native/'||c.generation||'/'||host(c.peer_ip)||':'||c.peer_port||'/')))")

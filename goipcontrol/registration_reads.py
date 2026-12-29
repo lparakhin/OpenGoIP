@@ -2,9 +2,25 @@
 
 import json
 
+from goipcore import toolkit
 from portal.db import uid
 
 from . import sms_profiles
+
+
+def menu_check(lines):
+    """Keep availability only. A modem cache can contain text from a previous SIM."""
+    if len(lines) != 1:
+        return 'unavailable'
+    try:
+        menu = toolkit.indication(lines[0])
+    except ValueError:
+        return 'unavailable'
+    if menu is None:
+        return 'empty'
+    if menu.get('type') != 0x25:
+        return 'unavailable'
+    return 'cached' if menu.get('items') else 'empty'
 
 
 def public_result(run):

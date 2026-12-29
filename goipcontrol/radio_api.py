@@ -145,8 +145,12 @@ def read(db, settings, user, line_id):
     latest = next((item for item in history if item['request']['target'] == 'fplmn'), None)
     if latest:
         history = [item for item in history if item['request']['target'] != 'fplmn' or item is latest]
-        if latest['status'] == 'succeeded' and latest['id'] != fplmn_store.snapshot(db, line_id, report, profile_id)[0]:
-            history.remove(latest)
+        if latest['status'] == 'succeeded':
+            reading = fplmn_store.manual_read(db, line_id, report, profile_id)
+            if not reading or reading['id'] != latest['id']:
+                history.remove(latest)
+            elif not reading['fresh']:
+                latest['refresh_required'] = True
     # A failed read supersedes the last successful setting. Keep its reason in the history.
     settings_by_target = {}
     for record in history:
@@ -176,6 +180,14 @@ def read(db, settings, user, line_id):
     info['fplmn_supported'] = sms_profiles.radio_profile_issue(profile_id, 'fplmn') is None
     info['bridge_phase'] = registration_poll.bridge_phase(db, line_id)
     info['bridge_busy'] = info['bridge_phase'] != 'idle'
+    activity = db.execute(
+        'SELECT gateway_at,gateway_at_until>clock_timestamp() AS held '
+        'FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL', (line_id,),
+    ).fetchone()
+    if activity and activity['gateway_at']:
+        info['gateway_at'] = activity['gateway_at']
+        if activity['held']:
+            info.update(bridge_busy=True, bridge_phase='gateway')
     return {**info, 'available': True, 'profile_supported': True, 'reason': None,
             'operations': history, 'observed': observed,
             'pdp_defaults': pdp_defaults.settings(db, line_id, report,

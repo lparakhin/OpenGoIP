@@ -2,6 +2,58 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Gateway AT activity and SIM checks
+
+SIM-04, SIM-06, GS-001, ATREF-004, ATREF-006, DIST-10, SEC-03, UI-02 and LANG-01.
+
+The gateway can poll the modem while a server check is in progress. A second
+`write:AT` record could interrupt EF_FPLMN. The automatic STK check could report the
+control mode without checking the menu cache. The operator could see a confirmed
+binding while the toolkit still waited for a second identifier from the bank.
+
+* The [worker](../../goipcontrol/native_radio.py) keeps one AT session per gateway.
+  It waits before the next modem command if it sees a gateway write, a gap or
+  an incomplete record. [Migration 125](../../goipcontrol/migrations/125_gateway_at.sql)
+  keeps the hold across jobs and stores at most six [redacted observations](../../goipcontrol/radio_audit.py)
+  per line session. See [firmware examples and timing](../GS_AND_MODEM_AT_REFERENCE_EN.md#gateway-at-activity).
+* The [parser](../../goipcore/radio_wire.py) separates a complete, recognized poll
+  during a SIM read. It does not use this rule for a file update or a menu choice.
+  The [registration cycle](../../goipcontrol/registration_poll.py) gives the SIM checks
+  a turn before it retries a packet status read. Expired FPLMN data on the same
+  card can help diagnosis. A change requires a fresh reading.
+* [STK checks](../../goipcontrol/toolkit_store.py) can use a fresh, matching gateway
+  report to check a partial slot report after a reset. A conflict blocks access.
+  Menu selection requires the current card identity and a confirmed menu.
+  The [passive decoder](../../goipcontrol/card_diagnostics.py) accepts split terminal
+  profiles and status words. A cache observation alone cannot authorize an action.
+* After a successful operator change, the [gateway report](../../goipcontrol/gateway_sim.py)
+  uses the new numeric COPS result with confirmed registration. The previous LOGIN
+  can contain a different network. A later conflicting LOGIN still blocks the PLMN
+  display. The SoftSIM tests cover this sequence at home and while roaming.
+* The [line panel](../../portal/app.js) groups network and packet controls, then
+  FPLMN, STK and card diagnostics. Opening a section sends no AT command.
+
+Checks used simulated messages and isolated databases.
+
+* `python3 tools/check_dev.py` and `python3 tools/build_openapi.py --check` checked
+  551 offline tests and the API contract for 173 paths and 224 operations.
+* With `PYTHONPATH=tests_postgres:.` and `GOIP_TEST_DATABASE_URL` set, the
+  [gateway](../../tests_postgres/test_gateway_registration.py) and
+  [Remote SIM](../../tests_postgres/test_remote_sim_registration.py) suites use
+  `python3 -m unittest -v test_gateway_registration test_remote_sim_registration`.
+  All 115 gateway and 60 Remote SIM cases passed across the runs, including
+  focused reruns. The USSD and PDP recovery fixtures isolate the four-second
+  registration scan and the delayed SIM reads from the operations under test.
+  The mixed gateway test completed 30 sequential sessions on eight ports without
+  opening the panel. All eight read EF_FPLMN. Five Quectel profiles checked STK,
+  G610 checked capabilities and H330 and H330S used passive evidence only.
+* `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser`
+  verified the portal and [Chromium scenarios](../../tools/test_noc_browser.mjs).
+
+Hardware acceptance remains open. The server sees only forwarded writes on an
+authenticated bridge. It cannot identify the sender of a first identical echo or
+observe the UART between sessions. No live gateway, SIM card or VPS was used.
+
 ## Gateway radio state after restart
 
 GS-001, GS-002, ATREF-004, ATREF-006, SIM-04, SIM-06, DIST-10, FW-01, SEC-03, UI-02 and LANG-01.

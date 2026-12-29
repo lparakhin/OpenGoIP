@@ -675,6 +675,11 @@ class RemoteSimRegistrationTests(PostgresCase):
         view = admin.get('/api/v1/' + path).json()
         self.assertEqual(view['operations'][0]['status'], 'succeeded')
         self.assertEqual(view['gateway_report']['serving_plmn'], '27077')
+        if network == 'roaming':
+            # The old 27001 LOGIN predates the confirmed switch. A newer
+            # conflicting report must still invalidate the display.
+            heartbeat(72, b'27001')
+            self.assertNotIn('serving_plmn', admin.get('/api/v1/' + path).json()['gateway_report'])
         if network == 'home':
             self.assertTrue(view['fplmn_supported'])
             info = (b'AT+CRSM=192,28539', b'+CRSM: 144,0,"620C8202412183026F7B8002000C"')
@@ -1964,6 +1969,20 @@ class RemoteSimRegistrationTests(PostgresCase):
                 active = relay.routes[relay.sessions[wire.BANK, bank_id].connection_id]
                 card_diagnostics.Trace().persist(db, active, reset_at='2001-01-01T00:00:00+00:00')
             self.assertEqual(admin.get(line_path + '/toolkit').json()['menu'], observed['menu'])
+            from goipcontrol import toolkit_store
+            gateway_report(25, imsi, 'LOGIN', reported_iccid=card['iccid'])
+            with Connection(self.settings) as db, db.write_transaction():
+                # A76 and A77 arrive independently. A current, complete gateway
+                # LOGIN can corroborate an incomplete slot, never a conflicting one.
+                db.execute("UPDATE simbank_native_slots SET iccid=NULL WHERE slot_id=?", (card['slot_id'],))
+                partial = toolkit_store.current(db, line)
+                self.assertTrue(partial['matches'])
+                self.assertNotEqual(partial['epoch'], observed['epoch'])
+                db.execute("UPDATE simbank_native_slots SET imsi='250020123456703' WHERE slot_id=?", (card['slot_id'],))
+                conflict = toolkit_store.current(db, line)
+                self.assertFalse(conflict['matches'])
+                self.assertTrue(conflict['conflict'])
+                db.execute('ROLLBACK')
             status, = summary['lines']
             self.assertEqual((status['status'], status['roaming'], status['roaming_badge'], status['sim_id']),
                              ('registered', 'unknown', None, card['id']))

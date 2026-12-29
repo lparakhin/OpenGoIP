@@ -8,6 +8,44 @@ from tests.test_softsim import MemoryCard
 
 
 class ForbiddenNetworkTests(unittest.TestCase):
+    def events(self, command, *packets):
+        tail, stream, events = b'', radio_wire.SimReadStream(), []
+        for packet in packets:
+            part, tail = radio_wire.command_fragment(command, tail, packet, sim_read=True)
+            data = stream.feed(command, part, incomplete=bool(tail))
+            events.extend(radio_wire.read_lines(command, data))
+        return events
+
+    def test_separate_complete_polls_from_sim_replies_across_packet_boundaries(self):
+        for command, answer in ((fplmn.INFO, b'+CRSM: 144,0,"0000000C6F7B040000000000020000"'),
+                                (fplmn.READ + '12', b'+CRSM: 144,0,"72F077130062FFFFFFFFFFFF"'),
+                                ('AT+QSTK?', b'+QSTK: 0')):
+            echo = b'write:' + command.encode() + b'\r\n'
+            poll = b'write:AT+CSQ\r\n+CSQ: 21,0\r\nOK\r\n'
+            expected = [('echo', ''), ('data', answer.decode()), ('ok', '')]
+            for full in (echo + poll + answer + b'\r\nOK', echo + answer + b'\r\n' + poll + b'OK',
+                         echo + b'write:AT+CSQ\r\n' + answer + b'\r\nOK\r\n+CSQ: 21,0\r\nOK'):
+                for split in range(1, len(full)):
+                    with self.subTest(command=command, split=split):
+                        self.assertEqual(self.events(command, full[:split], full[split:]), expected)
+            self.assertEqual(self.events(command, echo + answer + b'\r\n' + poll), expected[:-1])
+            self.assertEqual(self.events(command, echo + answer + b'\r\nOK\r\nwrite:AT+CSQ'), expected[:-1])
+            self.assertEqual(self.events(command, echo + answer + b'\r\nOK\r\n' + poll), expected)
+            with self.assertRaises(ValueError):
+                self.events(command, echo + b'OK\r\n' + answer + b'\r\n')
+            for unknown in (b'OK', b'+CREG: 0,1\r\nOK', b'write:AT+OTHER', b'ERROR'):
+                with self.assertRaises(ValueError):
+                    self.events(command, echo + b'write:AT+CSQ\r\n' + unknown + b'\r\n')
+            self.assertIn(('other_command', ''), self.events(command, echo + b'write:AT+CRSM=214,28539,0,0,3,"FFFFFF"'))
+
+    def test_menu_indication_can_follow_the_final_result(self):
+        command = 'AT+QSTKMM?'
+        echo = b'write:AT+QSTKMM?\r\nOK'
+        menu = b'+STKPCI: 0,"D0128103012500820281828501418F040758595A"'
+        self.assertEqual(self.events(command, echo), [('echo', '')])
+        self.assertEqual(self.events(command, echo, menu[:14], menu[14:]),
+                         [('echo', ''), ('data', menu.decode()), ('ok', '')])
+
     def test_virtual_sim_and_usim_preserve_other_entries(self):
         for template in (GSM_TEMPLATE, USIM_TEMPLATE):
             with self.subTest(usim=template == USIM_TEMPLATE):

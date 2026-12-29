@@ -176,6 +176,12 @@ class Run:
     operator_interrupted: bool = False
     operator_recovered: bool = False
     command_tail: bytes = field(default=b'', repr=False)
+    sim_stream: radio_wire.SimReadStream | None = field(default=None, repr=False)
+    gateway_pending: int = 0
+    gateway_reply: bytes | None = None
+    own_write_seen: bool = False
+    guard: bool = False
+    resume_phase: str = ''
     gap_deadline: float | None = None
     pdp_interruption: str | None = None
     pending_write: tuple[int, str] | None = None
@@ -359,6 +365,7 @@ class NativeRadio:
                 snapshot_matches(db, run.job_id) and dispatch_allowed(db, run.job_id))
 
     def finalize(self, db, run, outcome, reason, *, stopped=False):
+        radio_audit.hold_buffered_writes(db, run)
         result = self.persist_result(db, run, outcome, reason, stopped=stopped)
         self.runs.pop(run.session_id, None)
         return result
@@ -594,6 +601,12 @@ class NativeRadio:
                     return self.check_registered_network(db, run)
             reason = 'The modem confirmed the requested setting.' if request['action'] == 'apply' else 'The modem reported its current setting.'
             return self.close(run, 'succeeded', reason)
+        if run.pending or run.command_tail or radio_audit.busy(db, run):
+            # Retain the lease and the command in the deque. No ATCMD is built
+            # until the gateway finishes and the channel stays quiet.
+            run.resume_phase, run.phase = run.phase, 'quiet'
+            run.deadline = min(run.end, monotonic() + 10)
+            return ()
         # Recheck the SIM and the operation prerequisites immediately before a change.
         if run.job_id is not None and (run.phase == 'starting' or (run.pdp and run.remaining[0] == run.pdp.write) or
                 run.remaining[0].startswith(('AT+GTBCCH=1,', 'AT+QLOCKF=1,', 'AT+QLOCKF=0'))):
@@ -610,9 +623,16 @@ class NativeRadio:
         run.phase = 'command'
         run.command = run.remaining.popleft()
         run.command_id = new_id(db)
+        run.own_write_seen = False
         run.echo = False
         run.scan_background = 0
         run.command_tail = b''
+        # Never filter a SIM update, a selection, a response or a setting change.
+        sim_query = (run.command in ('AT+QSTK?', 'AT+QSTKAUTORSP?', 'AT+QSTKMM?')
+                     or isinstance(run.toolkit, g610_probe.Probe)
+                     or (run.sim_file and run.request['action'] == 'read'
+                         and run.command.startswith((fplmn.INFO, fplmn.READ))))
+        run.sim_stream = radio_wire.SimReadStream() if sim_query else None
         run.lines.clear()
         if run.command.startswith('AT+COPS=1,') or run.command == 'AT+COPS=3,2':
             # Commit the cleanup marker before the worker sends the packet.
@@ -689,16 +709,24 @@ class NativeRadio:
         if reply and reply[1] in (b'ATCMD', b'ERROR') and int(reply[2]) not in (run.session_id, run.command_id):
             return ()
         if monotonic() >= run.deadline:
+            if event and int(event[2]) >= run.next_count and b'write:AT' in event[5]:
+                radio_audit.gateway_activity(db, run, event[5])
             return ()
         if not self.still_admitted(db, run):
             outcome = 'failed' if run.phase == 'starting' else 'unknown'
             return self.finalize(db, run, outcome, run.admission_error)
         if event:
             if run.phase == 'closing':
+                # Ignore late results, but keep a new gateway write visible
+                # to the next owner while STOP is in flight.
+                if int(event[2]) >= run.next_count and b'write:AT' in event[5]:
+                    radio_audit.gateway_activity(db, run, event[5])
+                    run.next_count = int(event[2]) + 1
                 return ()
             return self.output(db, run, int(event[2]), event[5])
         verb, _, status = reply.groups()
         if verb == b'STOP' and status == b'OK' and run.phase == 'closing':
+            radio_audit.hold_buffered_writes(db, run)
             if run.retry_start:
                 return self.reopen_read(db, run)
             if run.operator_interrupted:
@@ -712,7 +740,7 @@ class NativeRadio:
             return self.step(db, run)
         if verb == b'ERROR' and status == b'PasswordError' and run.phase != 'closing':
             return self.finalize(db, run, 'failed', 'The gateway rejected the SMS Server password.')
-        if verb == b'ATALIVE' and status == b'Not_Start' and run.phase in ('command', 'prompt', 'waiting', 'selecting'):
+        if verb == b'ATALIVE' and status == b'Not_Start' and run.phase in ('command', 'prompt', 'waiting', 'selecting', 'quiet'):
             return self.finalize(db, run, 'unknown', 'The gateway closed the AT session before the result.')
         return ()
 
@@ -774,6 +802,8 @@ class NativeRadio:
         if count < run.next_count:
             return ()
         if count - run.next_count >= OUTPUT_WINDOW:
+            if b'write:AT' in payload:
+                radio_audit.gateway_activity(db, run, payload)
             if run.pdp and run.phase == 'command':
                 return self.interrupt_pdp(db, run, count)
             return self.fail(db, run, 'unknown', 'The modem output has missing packets.')
@@ -786,6 +816,27 @@ class NativeRadio:
             if run.pdp:
                 run.gap_deadline = (monotonic() + PDP_REORDER_SECONDS
                                     if run.pending and run.next_count not in run.pending else None)
+            try:
+                fragment, run.command_tail = radio_wire.command_fragment(
+                    run.command, run.command_tail, fragment, sim_read=bool(run.sim_stream))
+            except ValueError:
+                if not run.pdp:
+                    return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
+                return self.interrupt_pdp(db, run, problem='line length limit exceeded')
+            raw = fragment
+            if run.sim_stream and run.phase == 'command':
+                try:
+                    fragment = run.sim_stream.feed(run.command, fragment, incomplete=bool(run.command_tail))
+                except ValueError:
+                    radio_audit.gateway_activity(db, run, raw)
+                    return self.fail(db, run, 'unknown', 'The gateway returned an incomplete or ambiguous SIM reply.')
+                if run.sim_stream.menu_ok:
+                    run.deadline = min(run.deadline, monotonic() + 2)
+            radio_audit.gateway_activity(db, run, raw)
+            if run.phase == 'quiet':
+                if b'+STKPCI:' in fragment:
+                    return self.fail(db, run, 'unknown', 'The SIM request changed while the gateway was busy.')
+                continue
             if run.toolkit:
                 packets = run.toolkit.output(self, db, run, fragment)
                 if packets:
@@ -793,13 +844,6 @@ class NativeRadio:
                 continue
             if run.phase != 'command':
                 continue
-            if run.read_target == 'stk' or run.sim_file or run.pdp or run.command.startswith('AT+COPS') or run.command in SETTING_QUERIES:
-                try:
-                    fragment, run.command_tail = radio_wire.command_fragment(run.command, run.command_tail, fragment)
-                except ValueError:
-                    if not run.pdp:
-                        return self.fail(db, run, 'unknown', 'The modem response exceeded the output limit.')
-                    return self.interrupt_pdp(db, run, problem='line length limit exceeded')
             for kind, line in radio_wire.read_lines(run.command, fragment, pdp=run.pdp is not None):
                 if kind == 'echo':
                     run.echo = True
@@ -864,6 +908,9 @@ class NativeRadio:
                         return self.close(run, *outcome)
                     return self.step(db, run)
                 elif kind == 'error':
+                    if run.read_target == 'stk' and run.command == 'AT+QSTKMM?':
+                        run.observation['menu_check'] = 'unavailable'
+                        return self.close(run, 'succeeded', 'The modem reported its mode but rejected the menu query.')
                     if run.command == 'AT+COPS=0':
                         radio_audit.finish(db, run, unknown=False)
                     if run.command == 'AT+COPS=?':
@@ -880,10 +927,14 @@ class NativeRadio:
 
     def command_ok(self, db, run):
         if run.read_target == 'stk':
+            if run.command == 'AT+QSTKMM?':
+                run.observation['menu_check'] = registration_reads.menu_check(run.lines)
+                return self.close(run, 'succeeded', 'The modem reported its SIM Toolkit status.')
             if len(run.lines) != 1 or not re.fullmatch(r'\+QSTK:\s*[01]', run.lines[0]):
                 return self.close(run, 'unknown', 'SIM Toolkit status was not confirmed.')
             run.observation = {'enabled': run.lines[0].endswith('1')}
-            return self.close(run, 'succeeded', 'The modem reported its SIM Toolkit status.')
+            run.remaining.append('AT+QSTKMM?')
+            return self.step(db, run)
         if run.command == f'AT+COPS=3,{run.restore_format}':
             db.execute('UPDATE gateway_credentials SET operator_format_generation=NULL,operator_restore_format=NULL '
                        'WHERE generation=?',
@@ -997,11 +1048,27 @@ class NativeRadio:
             # the wait for missing output on queries, never on a write.
             gap = (run.phase == 'command' and run.pdp and run.command != run.pdp.write
                    and run.gap_deadline is not None and now >= run.gap_deadline)
-            if not gap and now < run.deadline and not interactive and (
+            if not gap and now < run.deadline and not interactive and run.phase != 'quiet' and (
                     run.phase not in ('command', 'selecting') or now < run.keepalive):
                 continue
             if not self.still_admitted(db, run):
                 self.finalize(db, run, 'unknown', run.admission_error)
+            elif run.phase == 'quiet':
+                if now >= run.deadline:
+                    packets = self.fail(db, run, 'unknown', 'The gateway AT channel did not become idle in time.')
+                elif run.next_count in run.pending:
+                    # A later datagram can arrive before the one with our OK.
+                    # Drain it in sequence before considering another command.
+                    packets = self.output(db, run, run.next_count, run.pending[run.next_count])
+                elif not run.pending and not run.command_tail and not radio_audit.busy(db, run):
+                    run.phase = run.resume_phase
+                    packets = self.step(db, run)
+                elif now >= run.keepalive:
+                    run.keepalive = now + KEEPALIVE_SECONDS
+                    packets = (run.packet(b'ATALIVE'),)
+                else:
+                    continue
+                outgoing.extend((packet, run.peer) for packet in packets)
             elif run.phase == 'selecting' and now >= run.deadline:
                 if run.pending or now + 40 >= run.end or sim_issue(binding_reports(
                         db, [run.admission.line_id]).get(run.admission.line_id, {})):
@@ -1023,6 +1090,16 @@ class NativeRadio:
                 outgoing.extend((packet, run.peer) for packet in packets)
             elif now >= run.deadline and run.phase == 'closing':
                 self.finalize(db, run, *run.outcome)
+            elif (now >= run.deadline and run.phase == 'command' and run.sim_stream and run.sim_stream.menu_ok
+                  and not run.pending and not run.command_tail and not run.sim_stream.poll):
+                # A bare OK is not a menu. Finish the bounded wait without
+                # sending a second request or leaving manual settings active.
+                if run.toolkit:
+                    packets = run.toolkit.close(self, db, run, 'succeeded', 'The modem returned no menu in its cache reply.')
+                else:
+                    run.observation['menu_check'] = 'no_reply'
+                    packets = self.close(run, 'succeeded', 'The modem acknowledged the query without a menu.')
+                outgoing.extend((packet, run.peer) for packet in packets)
             elif (gap or now >= run.deadline) and run.phase == 'command' and run.pdp:
                 packets = self.interrupt_pdp(db, run, min(run.pending, default=None))
                 outgoing.extend((packet, run.peer) for packet in packets)
@@ -1036,11 +1113,13 @@ class NativeRadio:
                     packets = self.fail(db, run, 'unknown', self.timeout_reason(run))
                 outgoing.extend((packet, run.peer) for packet in packets)
             else:
-                if interactive:
+                if interactive and not run.pending and not run.command_tail and not radio_audit.busy(db, run):
                     packets = run.toolkit.tick(self, db, run)
                     if packets or now < run.keepalive:
                         outgoing.extend((packet, run.peer) for packet in packets)
                         continue
+                if now < run.keepalive:
+                    continue
                 run.keepalive = now + KEEPALIVE_SECONDS
                 outgoing.append((run.packet(b'ATALIVE'), run.peer))
         return outgoing
