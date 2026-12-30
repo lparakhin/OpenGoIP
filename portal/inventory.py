@@ -105,8 +105,8 @@ def create_inventory(db, kind, body):
             raise APIError(422, 'Select a valid device kind and evidence kind')
         reference = text(body, 'evidence_ref', required=evidence != 'unknown')
         capabilities = body.get('capabilities', [])
-        from goipcontrol.jobs import SOFTSIM_T0
-        supported = JOB_TARGETS.keys() | ({SOFTSIM_T0} if device_kind == 'gateway' and evidence == 'hardware' else set())
+        from goipcontrol.jobs import SOFTSIM_T0, PCSC_T0
+        supported = JOB_TARGETS.keys() | ({SOFTSIM_T0, PCSC_T0} if device_kind == 'gateway' and evidence == 'hardware' else set())
         if not isinstance(capabilities, list) or len(capabilities) > len(supported) or any(
             not isinstance(capability, str) or capability not in supported for capability in capabilities
         ):

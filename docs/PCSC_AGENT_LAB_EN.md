@@ -2,6 +2,10 @@
 
 The agent runs on Windows with WinSCard or on Linux with pcsc-lite. It uses the system Resource Manager and reader driver. Agent modules use the Python standard library. The broker uses the OpenGoIP PostgreSQL database and the existing inventory, job, and binding services.
 
+This page covers the certificate agent. See the [outbound HTTPS terminal](EXTERNAL_DEVELOPER_API_EN.md#supply-a-sim-from-a-pc-terminal)
+for a PC client with a dedicated Bearer token. Select one transport for each agent.
+Only one process can own a reader during an assignment.
+
 ## Run the offline tests
 
 Run these commands from the repository root. The PostgreSQL tests also use `openssl` to make temporary certificates. They use a mock reader and a loopback TLS connection.

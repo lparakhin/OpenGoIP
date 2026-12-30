@@ -219,8 +219,8 @@ def event_in_scope(db,channel,event):
 
 
 def authorized_event(db,channel,event):
-    if event and event['event_type'] == 'call.incoming':
-        # The SMS recipient also receives incoming calls. Group feeds and reply routes do not.
+    if event and event['event_type'] == 'call.incoming' and event['resource_type'] == 'gateway_call':
+        # Keep the separate all-line Telegram event out of group delivery.
         return (channel['telegram_token'] is not None and 'sms.received' in channel['event_types']
                 and event['group_id'] is None and channel['group_id'] is None
                 and event['resource_type'] == 'gateway_call'
@@ -291,7 +291,7 @@ def fanout(db,now):
 
 
 def reply_route(db,channel,event,now):
-    if channel['provider'] not in ('telegram','email') or not channel['inbound_enabled'] or event['event_type']!='sms.received':
+    if channel['provider'] not in ('telegram','email') or not channel['inbound_enabled'] or event['event_type']!='sms.received' or event['resource_type']!='inbox':
         return None
     if not event['sim_id']:
         return None

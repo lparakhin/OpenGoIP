@@ -1,5 +1,24 @@
 # Development progress
 
+## External clients and PC terminals
+
+API-01 to API-04, API-A01, API-A02, API-A04 to API-A06, API-A08, API-D04,
+API-E01, API-Q01, PCSC-19 to PCSC-24 and PCSC-26 to PCSC-29.
+
+[Migration 128](../goipcontrol/migrations/128_external_clients.sql) adds group events and
+short-lived HTTPS reader exchanges. The [terminal](../goipcore/pcsc_https_client.py)
+polls for a command from the assigned line. The [native relay](../goipcontrol/native_pcsc.py)
+checks the assignment, profile and reader session before it accepts a card result.
+The [service tests](../tests_postgres/test_service_api.py) cover two independent PC terminals,
+a new login after card traffic, replacement, token revocation and release.
+The [guide](EXTERNAL_DEVELOPER_API_EN.md) includes setup, permissions and recovery.
+
+`python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, `npm run check:portal`,
+`npm run test:ui` and `npm run test:browser` passed. `python3 tools/check_external_api.py` checked JSON samples for all 73 operations. The PostgreSQL run used
+`python3 -m unittest -v test_service_api` and the related integration suites.
+See the [stage report](stage_reports/13_RESULT_EN.md#external-clients-and-pc-terminals)
+for test conditions and limits. Real readers, modem timing and carrier service still need bench checks.
+
 ## Live routes and home network rules
 
 DASH-01 to DASH-06, DASH-12 to DASH-15, DASH-20, DASH-24 to DASH-27,

@@ -53,7 +53,7 @@ LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.
 LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation
   AND bank.slot_ready
 LEFT JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='present'
-LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
+LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.exchange_principal_id IS NULL AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
   AND a.{RECENT}
 """
 # Keep display names out of the card fingerprint used during registration.

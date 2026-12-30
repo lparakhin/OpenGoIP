@@ -2,9 +2,13 @@
 
 The FastAPI and PostgreSQL backend serves the version-one integration API. Apply the current PostgreSQL migrations. Serve the API over HTTPS. If a proxy terminates TLS, configure the application server to accept scheme information only from that proxy. [OpenAPI](openapi.json)
 
+See the [external API guide](EXTERNAL_DEVELOPER_API_EN.md) and [Bearer contract](openapi-external.json).
+They include the independent HTTPS terminal, line capabilities, traffic events and reader examples.
+
 ## Service identities
 
-1. Sign in as a portal administrator over HTTPS.
+1. Sign in as a portal administrator over HTTPS. Use **Integrations → API tokens** or the routes below.
+   List identities with `GET /api/v1/integration-principals`. Read token metadata with `GET /api/v1/integration-principals/{id}/tokens`.
 2. Use `POST /api/v1/integration-principals` with a `label` and a list of group IDs in `groups`.
 3. Use `POST /api/v1/integration-principals/{id}/tokens` with a list of `scopes` and `duration_seconds`. The maximum lifetime is 90 days.
 4. Save the token from this response in the client's secret store. Later responses contain token metadata. An idempotent retry of issuance returns the ID and expiry.
@@ -17,14 +21,18 @@ Rotate a token with `replace_token` in the issue request. This revokes the speci
 | `inventory.read`, `network.read` | Scoped inventory and network observations |
 | `sim.read`, `sim.identifiers.read` | SIM metadata, balance and activity history. The optional identifier scope adds IMSI, ICCID, and phone number to SIM records. |
 | `bindings.read`, `bindings.write` | Binding reads, requests, and releases at the expected generation |
-| `messages.read`, `messages.body.read`, `messages.send` | SMS metadata and attempts, optional body access, and outgoing SMS jobs |
-| `ussd.read`, `ussd.body.read`, `ussd.execute` | USSD metadata, optional command and response text, and USSD start jobs |
+| `messages.read`, `messages.body.read`, `messages.addresses.read`, `messages.send` | SMS metadata and attempts, optional text and address access, and outgoing SMS jobs |
+| `calls.read`, `calls.numbers.read` | Call history and optional remote number access |
+| `monitoring.read` | Scoped device monitoring, registration and hardware history |
+| `pcsc.read`, `pcsc.manage`, `pcsc.identify` | Reader status, enrollment and card confirmation |
+| `pcsc.exchange` | Dedicated terminal token for HTTPS session, exchange and reply |
+| `ussd.read`, `ussd.body.read`, `ussd.execute` | USSD metadata, optional command and response text, and USSD start, reply and close jobs |
 | `remote.open`, `config.read`, `config.backup`, `devices.maintain` | Remote request records and jobs, redacted configurations, backup jobs, and typed reboot jobs |
 | `jobs.read`, `jobs.cancel` | Job records, attempts, and cancellation before dispatch |
 | `events.read`, `dashboard.read`, `server.read` | Event feed, scoped dashboard projections, and server metadata |
 | `ops.metrics.read` | Global operational measurements at `/api/v1/server/metrics` |
 
-Bearer collection reads use a default page size of 50 and a maximum of 500. Pass the returned `cursor` with the same filters on the next request. A change to group access invalidates the cursor. The message APIs omit sender and recipient. Identifiers and bodies require their separate scopes.
+Bearer inventory pages use a default page size of 50 and a maximum of 500. Pass the returned `cursor` with the same filters on the next request. A change to group access invalidates the cursor. SMS sender and recipient fields require `messages.addresses.read`. Identifiers and bodies require their separate scopes.
 
 An SMS request selects `line_id` and can also select `sim_id` and `expected_generation`. Supply `valid_until` for a deadline within the next 24 hours. The default is 10 minutes. The response returns HTTP 202 and the job URL in `Location`. Poll the job to see the observed outcome. A duplicate request key and payload returns the same job. A changed payload with the same key returns HTTP 409. The database keeps the idempotency records. The device worker checks the current authority and target before dispatch. A revoked token can stop future dispatch. A device can already have received an earlier request.
 
@@ -37,6 +45,8 @@ The default limits apply per service identity across all its tokens.
 | USSD | 10 |
 | Maintenance | 10 |
 | Remote request | 6 |
+| Reader management | 60 |
+| Card operation | 2400 |
 
 The API returns rate limit headers on accepted requests and `Retry-After` on HTTP 429. Errors include an English message, a machine code, and a request ID.
 
@@ -44,7 +54,8 @@ The API returns rate limit headers on accepted requests and `Retry-After` on HTT
 
 Read `GET /api/v1/events` with `events.read`. The optional filters are `group_id` and `event_type`. Save the cursor that the server returns with each page. The server also supplies pages on the `GET /api/v1/events/stream` SSE connection. Reconnect with `Last-Event-ID` or use polling. The server checks access again on each page.
 
-Events start after migration 015. This release keeps event history in PostgreSQL. An event contains its ID, type, timestamps, resource reference, correlation reference, and redacted data. The SMS receive event has an empty `data` object. A caller with `messages.read` and `messages.body.read` can read the original body from `GET /api/v1/inbox/{id}` when the event remains in scope.
+Events start after migration 015. This release keeps event history in PostgreSQL. An event contains its ID, type, timestamps, resource reference, correlation reference, and redacted data. The SMS receive event has an empty `data` object. A caller with `messages.read` and `messages.body.read` can read the original body from `GET /api/v1/inbox/{event_id}` when the event remains in scope.
+Migration 128 adds events for native traffic, assignments and PC readers. The group feed works without an outbound bot.
 
 ## Forward all incoming SMS to Telegram
 

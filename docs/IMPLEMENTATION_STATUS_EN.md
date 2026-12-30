@@ -1,5 +1,13 @@
 # Development stage status
 
+[Schema 128](stage_reports/13_RESULT_EN.md#external-clients-and-pc-terminals) adds a dedicated
+[Bearer contract](openapi-external.json) and an [integration guide](EXTERNAL_DEVELOPER_API_EN.md).
+The portal can issue and revoke application tokens. External clients can monitor devices,
+manage bindings, read SMS, USSD and call events, and supply a card from an HTTPS terminal.
+Each PC owns its reader. The relay can serve two independent cards at the same time.
+The tests use isolated PostgreSQL schemas and simulated hardware. Physical reader,
+gateway and wide-area network tests remain open.
+
 The [operations overview](stage_reports/12_RESULT_EN.md#live-routes-and-home-network-rules)
 shows current SIM routes, home and serving countries, and registration counts.
 The [network rules](NETWORK_ROAMING_EN.md#match-the-current-network) use a fresh

@@ -15,6 +15,11 @@ from .jobs import QueueError, active_attempt, change_status, close_attempt, snap
 ADMIN = {'username': 'pcsc-admin'}
 READ_STATES = ('unavailable', 'needs_approval', 'empty', 'present')
 RECENT = "last_seen > clock_timestamp()-INTERVAL '12 seconds'"
+LIVE = f"""(a.connected AND NOT a.revoked AND a.{RECENT} AND
+    (a.exchange_principal_id IS NULL OR EXISTS (SELECT 1 FROM external_tokens tx
+     JOIN users u ON u.id=tx.principal_id JOIN group_memberships g ON g.user_id=u.id AND g.group_id=a.group_id
+     WHERE tx.id=a.exchange_token_id AND tx.revoked_at IS NULL AND tx.expires_at>clock_timestamp()
+     AND 'pcsc.exchange'=ANY(tx.scopes) AND tx.principal_id=a.exchange_principal_id AND u.enabled=1 AND u.role='operator')))"""
 
 
 @dataclass(frozen=True)
@@ -34,12 +39,12 @@ def metadata(db, user, kind):
         'EXISTS (SELECT 1 FROM group_memberships m WHERE m.user_id=? AND m.group_id=a.group_id)', (user['id'],),
     )
     if kind == 'pcsc-agents':
-        fields = f'a.id,a.group_id,a.os,a.connection_epoch,a.last_seen,a.revoked,(a.connected AND {RECENT}) AS connected'
+        fields = f'a.id,a.group_id,a.os,a.connection_epoch,a.last_seen,a.revoked,{LIVE} AS connected'
         tables = 'pcsc_agents a'
     else:
         fields = ('r.id,r.agent_id,r.source_id,r.card_epoch, '
-                  f"CASE WHEN a.connected AND {RECENT} THEN r.state ELSE 'unknown' END AS state, "
-                  f'(a.connected AND {RECENT} AND r.sim_id IS NOT NULL) AS identified')
+                  f"CASE WHEN {LIVE} THEN r.state ELSE 'unknown' END AS state, "
+                  f'({LIVE} AND r.sim_id IS NOT NULL) AS identified')
         tables = 'pcsc_readers r JOIN pcsc_agents a ON a.id=r.agent_id'
     items = list(db.execute(f'SELECT {fields} FROM {tables} WHERE {where} ORDER BY 1,2', parameters))
     for item in items:
@@ -48,29 +53,66 @@ def metadata(db, user, kind):
     return {'items': items}
 
 
+def invalidate(db, agent):
+    db.execute("UPDATE pcsc_readers SET state='unknown',card_epoch=0,sim_id=NULL WHERE agent_id=?", (agent,))
+    db.execute('UPDATE pcsc_leases SET ended_at=clock_timestamp() WHERE agent_id=? AND ended_at IS NULL', (agent,))
+
+
+def enroll(db, user, agent, group, fingerprint):
+    ident(agent)
+    if not isinstance(fingerprint, str) or not re.fullmatch('[0-9a-f]{64}', fingerprint):
+        raise ValueError('Use a lowercase SHA-256 client certificate fingerprint')
+    row(db, 'groups', group)
+    db.execute('INSERT INTO pcsc_agents (id,group_id,certificate_hash) VALUES(?,?,?)', (agent, group, fingerprint))
+    audit(db, user, 'pcsc.enrolled', agent)
+
+
+def configure_reader(db, user, agent, reader_id, source_id):
+    ident(agent)
+    ident(reader_id)
+    source = row(db, 'sim_sources', source_id)
+    node = db.execute('SELECT group_id,exchange_principal_id FROM pcsc_agents WHERE id=? AND NOT revoked FOR UPDATE', (agent,)).fetchone()
+    if source['kind'] != 'pcsc_reader' or not node or node['group_id'] != source['group_id']:
+        raise ValueError('Use a PC/SC source in the enrolled agent group')
+    if node['exchange_principal_id'] and db.execute('SELECT 1 FROM pcsc_readers WHERE agent_id=?', (agent,)).fetchone():
+        raise ValueError('Use one agent for each HTTPS reader')
+    db.execute('INSERT INTO pcsc_readers (agent_id,id,source_id) VALUES(?,?,?)', (agent, reader_id, source_id))
+    audit(db, user, 'pcsc.reader_configured', source_id)
+
+
+def revoke(db, user, agent):
+    updated = db.execute('UPDATE pcsc_agents SET connected=false,revoked=true WHERE id=? AND NOT revoked', (agent,))
+    if updated.rowcount:
+        invalidate(db, agent)
+        audit(db, user, 'pcsc.revoked', agent)
+    return bool(updated.rowcount)
+
+
+def identify(db, user, agent, reader_id, epoch, card, sim_id):
+    sim = row(db, 'sims', sim_id)
+    updated = db.execute(
+        'UPDATE pcsc_readers r SET sim_id=? FROM pcsc_agents a,sim_sources s WHERE a.id=r.agent_id AND s.id=r.source_id '
+        'AND a.id=? AND r.id=? AND a.connection_epoch=? AND a.connected AND NOT a.revoked AND NOT a.draining '
+        f"AND {LIVE} AND r.card_epoch=? AND r.state='present' AND s.id=? AND s.enabled=1 AND a.group_id=s.group_id AND a.group_id=? "
+        'AND (r.sim_id IS NULL OR r.sim_id=?)', (sim_id, agent, reader_id, epoch, card, sim['source_id'], sim['group_id'], sim_id),
+    ) if sim['enabled'] and sim['slot_id'] is None else None
+    if updated and updated.rowcount:
+        audit(db, user, 'pcsc.card_identified', sim['source_id'])
+        return True
+    return False
+
+
 class PcscStore:
     def __init__(self, settings):
         self.settings = settings
 
     def enroll(self, agent, group, fingerprint):
-        ident(agent)
-        if not re.fullmatch('[0-9a-f]{64}', fingerprint):
-            raise ValueError('Use a lowercase SHA-256 client certificate fingerprint')
         with Connection(self.settings) as db, db.write_transaction():
-            row(db, 'groups', group)
-            db.execute('INSERT INTO pcsc_agents (id,group_id,certificate_hash) VALUES(?,?,?)', (agent, group, fingerprint))
-            audit(db, ADMIN, 'pcsc.enrolled', agent)
+            return enroll(db, ADMIN, agent, group, fingerprint)
 
     def configure_reader(self, agent, reader_id, source_id):
-        ident(agent)
-        ident(reader_id)
         with Connection(self.settings) as db, db.write_transaction():
-            source = row(db, 'sim_sources', source_id)
-            node = db.execute('SELECT group_id FROM pcsc_agents WHERE id=? AND NOT revoked', (agent,)).fetchone()
-            if source['kind'] != 'pcsc_reader' or not node or node['group_id'] != source['group_id']:
-                raise ValueError('Use a PC/SC source in the enrolled agent group')
-            db.execute('INSERT INTO pcsc_readers (agent_id,id,source_id) VALUES(?,?,?)', (agent, reader_id, source_id))
-            audit(db, ADMIN, 'pcsc.reader_configured', source_id)
+            return configure_reader(db, ADMIN, agent, reader_id, source_id)
 
     def connect(self, agent, fingerprint, operating_system):
         if operating_system not in ('windows', 'linux'):
@@ -81,26 +123,18 @@ class PcscStore:
                               'RETURNING connection_epoch', (operating_system, agent, fingerprint)).fetchone()
             if node is None:
                 raise PcscError('stale')
-            self._invalidate(db, agent)
+            invalidate(db, agent)
             return node['connection_epoch']
-
-    def _invalidate(self, db, agent):
-        db.execute("UPDATE pcsc_readers SET state='unknown',card_epoch=0,sim_id=NULL WHERE agent_id=?", (agent,))
-        db.execute('UPDATE pcsc_leases SET ended_at=clock_timestamp() WHERE agent_id=? AND ended_at IS NULL', (agent,))
 
     def disconnect(self, agent, epoch):
         with Connection(self.settings) as db, db.write_transaction():
             updated = db.execute('UPDATE pcsc_agents SET connected=false WHERE id=? AND connection_epoch=?', (agent, epoch))
             if updated.rowcount:
-                self._invalidate(db, agent)
+                invalidate(db, agent)
 
     def revoke(self, agent):
         with Connection(self.settings) as db, db.write_transaction():
-            updated = db.execute('UPDATE pcsc_agents SET connected=false,revoked=true WHERE id=? AND NOT revoked', (agent,))
-            if updated.rowcount:
-                self._invalidate(db, agent)
-                audit(db, ADMIN, 'pcsc.revoked', agent)
-            return bool(updated.rowcount)
+            return revoke(db, ADMIN, agent)
 
     def inventory(self, agent, epoch, values):
         if not isinstance(values, list) or len(values) > 48:
@@ -138,17 +172,7 @@ class PcscStore:
 
     def identify(self, agent, reader_id, epoch, card, sim_id):
         with Connection(self.settings) as db, db.write_transaction():
-            sim = row(db, 'sims', sim_id)
-            updated = db.execute(
-                'UPDATE pcsc_readers r SET sim_id=? FROM pcsc_agents a,sim_sources s WHERE a.id=r.agent_id AND s.id=r.source_id '
-                'AND a.id=? AND r.id=? AND a.connection_epoch=? AND a.connected AND NOT a.revoked '
-                f"AND {RECENT} AND r.card_epoch=? AND r.state='present' AND s.id=? AND s.enabled=1 AND a.group_id=s.group_id "
-                'AND (r.sim_id IS NULL OR r.sim_id=?)', (sim_id, agent, reader_id, epoch, card, sim['source_id'], sim_id),
-            ) if sim['enabled'] and sim['slot_id'] is None else None
-            if updated and updated.rowcount:
-                audit(db, ADMIN, 'pcsc.card_identified', sim['source_id'])
-                return True
-            return False
+            return identify(db, ADMIN, agent, reader_id, epoch, card, sim_id)
 
     def allocate(self, job_id, seconds, attempt=None):
         if type(seconds) is not int or not 5 <= seconds <= 60:
@@ -159,13 +183,17 @@ class PcscStore:
             if (not plan or plan['kind'] != 'sim.bind' or plan['execution_mode'] != 'pcsc_lab'
                     or not snapshot_matches(db, job_id) or (attempt is None and plan['status'] != 'simulated')):
                 raise QueueError('Use a current PC/SC binding job')
+            if attempt is None:
+                from .external_auth import dispatch_allowed
+                if not dispatch_allowed(db, job_id):
+                    raise QueueError('The external PC/SC grant expired or the card changed')
             binding = row(db, 'bindings', plan['binding_id'])
             if binding['observed_state'] != 'unknown':
                 raise QueueError('The PC/SC lab requires an unobserved binding')
             reader = db.execute(
                 'SELECT r.*,a.connection_epoch FROM pcsc_readers r JOIN pcsc_agents a ON r.agent_id=a.id '
                 'JOIN sim_sources s ON s.id=r.source_id WHERE r.source_id=? AND r.sim_id=? AND r.state=\'present\' '
-                f'AND a.connected AND NOT a.revoked AND {RECENT} AND s.group_id=a.group_id',
+                f'AND a.exchange_principal_id IS NULL AND a.connected AND NOT a.revoked AND NOT a.draining AND {RECENT} AND s.group_id=a.group_id',
                 (plan['source_id'], plan['sim_id']),
             ).fetchone()
             if reader is None:

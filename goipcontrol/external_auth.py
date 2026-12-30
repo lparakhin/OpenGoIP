@@ -10,19 +10,13 @@ from secrets import token_bytes, token_urlsafe
 
 from portal.db import add_user, uid
 from portal.resources import APIError, audit, row
+from goipcore.external_routes import SCOPES, LIMITS
 from goipcore.subscription import fields, integer, string
 
 from .network_store import clock, encoded, line_context
 from .subscription_store import provider_stamp, sim_identity
 
 
-SCOPES = frozenset({
-    'inventory.read','network.read','sim.read','sim.identifiers.read','bindings.read','bindings.write',
-    'messages.read','messages.body.read','messages.send','ussd.read','ussd.body.read','ussd.execute',
-    'remote.open','config.read','config.backup','devices.maintain','jobs.read','jobs.cancel','events.read',
-    'dashboard.read','server.read','ops.metrics.read',
-})
-LIMITS = {'read':120,'sms':20,'ussd':10,'maintenance':10,'remote':6}
 CHANNEL_OWNER_SCOPE = (
     "(c.principal_id IS NULL OR EXISTS (SELECT 1 FROM users owner "
     "JOIN group_memberships g ON g.user_id=owner.id WHERE owner.id=c.principal_id "
@@ -44,7 +38,7 @@ def authenticate(db, header):
 
 def active_token(db, column, identifier):
     value = db.execute(
-        'SELECT u.id,u.username,u.role,t.id AS token_id,t.verifier,t.scopes,p.cursor_key '
+        'SELECT u.id,u.username,u.role,t.id AS token_id,t.verifier,t.scopes,t.expires_at,p.cursor_key '
         'FROM external_tokens t JOIN external_principals p ON p.id=t.principal_id JOIN users u ON u.id=p.id '
         f"WHERE {column}=? AND t.revoked_at IS NULL AND t.expires_at>clock_timestamp() AND u.enabled=1 "
         "AND u.role IN ('operator','viewer')", (identifier,)).fetchone()
@@ -134,6 +128,8 @@ def issue_token(db,user,principal,body):
     scopes=body['scopes']
     if not isinstance(scopes,list) or not scopes or len(scopes)>len(SCOPES) or any(not isinstance(s,str) or s not in SCOPES for s in scopes):
         raise ValueError('Select supported token scopes')
+    if 'pcsc.exchange' in scopes and len(scopes)!=1:
+        raise APIError(422,'Issue a dedicated token for pcsc.exchange')
     now=clock(db)
     until=now+timedelta(seconds=integer(body['duration_seconds'],1,90*86400))
     if 'replace_token' in body:
@@ -211,6 +207,9 @@ def dispatch_allowed(db,job_id):
         return True
     try:
         expected=control['snapshot']
+        if 'pcsc_source' in expected:
+            from . import pcsc_api
+            return pcsc_api.current(db,actor,expected)
         current=target_stamp(db,expected['line_id'],actor)
         if 'epoch' in expected:
             session=db.execute('SELECT epoch FROM sms_lab_sessions WHERE line_id=? AND retired_at IS NULL AND network_valid_until>?',

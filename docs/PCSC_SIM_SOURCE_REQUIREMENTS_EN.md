@@ -111,7 +111,9 @@ The contract shall include `HELLO`, `DESCRIBE`, `INVENTORY`, `WATCH`, `RESERVE`,
 
 **PCSC-27.** At remove/unplug, the user sees a specific cause and story; an empty reader does not mean offline agent. Separately show the detection of the reader, successful reading of the card and checking its operation with the selected GoIP. The reset/release/enable buttons must use the common jobs/scopes.. Raw APDU console in the usual UI, Telegram and email is not added.
 
-Project API; routes have not yet been implemented:
+The table below gives the original design targets. For implemented routes and permission names,
+see the [external API guide](EXTERNAL_DEVELOPER_API_EN.md) and [current contract](openapi-external.json).
+The HTTPS terminal uses a separate reader credential. It does not expose a general card command endpoint.
 
 | Method and path under /api/v1 | Appointment |
 |---|---|

@@ -257,13 +257,21 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         "ON radio.observation->>'_sms_epoch'=sess.epoch::text "
         'AND (g.registration_since IS NULL OR radio.observed_at>=g.registration_since) WHERE l.id=ANY(?)',
         (line_ids,),
-    )
+    ).fetchall()
+    reader_ids = [r['binding_id'] for r in records if r['source_kind'] == 'pcsc_reader']
+    live_readers = set()
+    if reader_ids:
+        from .pcsc_https import OWNER
+        live_readers = {r['binding_id'] for r in db.execute(OWNER + ' AND p.binding_id=ANY(?)', (reader_ids,))}
     values = {}
     for report in records:
+        if report['source_kind'] == 'pcsc_reader':
+            report['reader_live'] = report['binding_id'] in live_readers
+            report['after_relay'] = report['after_relay'] and report['reader_live']
         line_fresh = report['fresh'] and report['gateway_enabled']
         fresh = line_fresh and report['after_assignment']
         active = report['sim_enabled'] and report['source_enabled'] != 0 and report['present']
-        requires_exchange = (report['source_kind'] == 'software_sim' or report['relay_binding'] is not None or
+        requires_exchange = (report['source_kind'] in ('software_sim', 'pcsc_reader') or report['relay_binding'] is not None or
                              bool(report['gateway_sim_wire_id'] and report['bank_sim_wire_id']))
         resumed = active and fresh and report['resumed_softsim']
         current_exchange = not requires_exchange or report['after_relay']
@@ -398,6 +406,16 @@ def gateway_sim_state(report):
 
 
 def remote_sim_path(report, matched):
+    if report['source_kind'] == 'pcsc_reader':
+        if not report['gateway_sim_connected']:
+            return 'gateway_sim_registration_missing'
+        if not report['reader_live']:
+            return 'pcsc_disconnected' if report['relay_binding'] else 'pcsc_wait'
+        if matched:
+            return 'assigned_card_reported'
+        if report['card_at']:
+            return 'relay_confirming'
+        return 'relay_atr_received' if report['atr_at'] else 'relay_wait_reset'
     if report['source_kind'] == 'software_sim':
         if not report['sim_enabled'] or not report['source_enabled']:
             return 'softsim_disabled'

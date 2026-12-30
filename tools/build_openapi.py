@@ -7,6 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from portal.openapi import contract
+from portal.external_contract import bearer_document
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
@@ -154,11 +155,12 @@ if __name__ == '__main__':
     controls = paths[library]['post']['requestBody']['content']['application/json']['schema']['properties']
     if controls.get('direct_source', {}).get('format') != 'ipv4':
         parser.exit(1, 'Document the firmware recovery address.\n')
-    target = ROOT / 'docs/openapi.json'
-    output = json.dumps(document, ensure_ascii=False, indent=2)
-    if args.check:
-        if not target.is_file() or target.read_text(encoding='utf-8') != output:
-            parser.exit(1, 'The published OpenAPI contract is out of date. Run tools/build_openapi.py.\n')
-    else:
-        target.write_text(output, encoding='utf-8')
+    for name, spec in [('openapi.json', document), ('openapi-external.json', bearer_document(document))]:
+        target = ROOT / 'docs' / name
+        output = json.dumps(spec, ensure_ascii=False, indent=2)
+        if args.check:
+            if not target.is_file() or target.read_text(encoding='utf-8') != output:
+                parser.exit(1, f'{name} is out of date. Run tools/build_openapi.py.\n')
+        else:
+            target.write_text(output, encoding='utf-8')
     print('OpenAPI:', len(paths), 'paths', sum(len(methods) for methods in paths.values()), 'operations')

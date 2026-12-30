@@ -4,6 +4,12 @@ An independent platform for SIM/Remote SIM, SMS/USSD, RADMIN, and distributed Go
 
 This is a separate English edition of the 0.17 development repository. The working portal, API messages, editable documentation, and development prompts use English. Original firmware, vendor manuals, source snapshots, and research evidence retain their original language and bytes. Russian SMS/USSD fixtures remain valid payload examples.
 
+## Connect an external application
+
+See the [HTTPS API guide](docs/EXTERNAL_DEVELOPER_API_EN.md) and [external OpenAPI contract](docs/openapi-external.json).
+They cover Bearer access, status, binding, hardware monitoring, SMS, USSD, calls and PC/SC terminal sessions.
+The [reference client](goipcore/pcsc_https_client.py) runs on the PC with the reader.
+
 ## Start development
 
 1. Extract the archive and open `goip-control-en` as the project root.

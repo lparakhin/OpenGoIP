@@ -41,6 +41,7 @@ GST_REMOTE_RESTART = {'GST1610-1.01-70-15', *GST_70_19}
 SIM_NATIVE_OPERATIONS = ('sim.bind', 'sim.unbind')
 ENROLLED_SIM_PROFILE = 'enrolled-remote-sim-tcp'
 SOFTSIM_T0 = 'softsim.t0'
+PCSC_T0 = 'pcsc.t0'
 GHSFVT_BENCH_PROFILE = 'ghsfvt-68-2-softsim-bench'
 GHSFVT_BENCH_FIRMWARE = 'GHSFVT-1.1-68-2'
 GHSFVT_BENCH_DEVICE = f"(d.capacity=1 AND d.firmware IN ('','{GHSFVT_BENCH_FIRMWARE}'))"
@@ -256,6 +257,14 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 source = row(db, 'sim_sources', source_id, actor)
                 if job['kind'] != 'sim.unbind' and not source['enabled']:
                     raise QueueError('The SIM source is disabled')
+                if mode == 'sim_native' and job['kind'] == 'sim.bind' and source['kind'] == 'pcsc_reader':
+                    if (not profile or profile['evidence_kind'] != 'hardware' or endpoint['data_format'] != 'long'
+                            or profile['model'] != device['model'] or profile['firmware'] != device['firmware']
+                            or PCSC_T0 not in profile['capabilities'] or 'sim.bind' not in profile['capabilities']
+                            or not db.execute("SELECT 1 FROM external_job_authority WHERE job_id=? "
+                                              "AND snapshot->>'pcsc_source'=?", (job['id'], source_id)).fetchone()):
+                        raise QueueError('The PC/SC route requires an admitted T=0 profile and a reader grant')
+                    profile_id = profile['id']
                 if mode == 'sim_native' and job['kind'] == 'sim.bind' and source['kind'] == 'software_sim':
                     bench_endpoint = (device['capacity'] == 1 and device['firmware'] in ('', GHSFVT_BENCH_FIRMWARE)
                                       and endpoint['data_format'] == 'long')

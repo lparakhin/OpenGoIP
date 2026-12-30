@@ -119,6 +119,8 @@ class Reader:
             raise Unavailable('Identify the current PC/SC card on the connected agent first.')
         with Connection(settings) as db, db.write_transaction():
             current(db, line)
+            if db.execute('SELECT 1 FROM pcsc_agents WHERE id=? AND draining', (card['agent'],)).fetchone():
+                raise Unavailable('The reader agent is draining.')
             token = db.execute("SELECT nextval(pg_get_serial_sequence('pcsc_leases','fence')) AS token").fetchone()
         self.fence = Fence(card['connection_epoch'], card['reader'], card['card_epoch'],
                            line['generation'], token['token'])

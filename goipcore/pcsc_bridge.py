@@ -8,8 +8,8 @@ from .pcsc import PcscError
 
 class GoIPSimBridge:
     def __init__(self, provider: CardProvider, *, profile):
-        if profile != 'synthetic-t0':
-            raise ValueError('Select the explicit synthetic T=0 bridge profile')
+        if profile not in ('synthetic-t0', 'pcsc.t0'):
+            raise ValueError('Select an explicit T=0 bridge profile')
         self.provider = provider
         self.ready = False
         self._command = None

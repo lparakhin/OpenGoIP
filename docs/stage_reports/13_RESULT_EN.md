@@ -1,5 +1,56 @@
 # Stage 13 result
 
+## External clients and PC terminals
+
+Use the [developer guide](../EXTERNAL_DEVELOPER_API_EN.md) and [external contract](../openapi-external.json).
+The [full contract](../openapi.json) also contains browser operations. Keep administrator sessions separate.
+
+| Requirement | Evidence |
+|---|---|
+| API-01 to API-04, API-A01, API-A02, API-A04 to API-A06, API-A08 | [Shared policy](../../goipcore/external_routes.py), [token checks](../../goipcontrol/external_auth.py) and [portal](../../portal/app.js). The administrator selects groups, permissions and token lifetime. A terminal credential has only `pcsc.exchange`. |
+| API-D04, API-J01 to API-J06, API-Q01 | [HTTP dispatch](../../goipcontrol/app.py), [actions](../../goipcontrol/external_api.py), [state](../../goipcontrol/external_status.py) and [contract generator](../../portal/external_contract.py). A queued job has a location and a request ID. The worker checks current access at dispatch. |
+| API-E01, API-T01, API-T04 to API-T06 | [Schema 128](../../goipcontrol/migrations/128_external_clients.sql) and [event feed](../../goipcontrol/integration_events.py). Incoming SMS, USSD, calls, binding changes and reader events work without a bot. Legacy USSD rows keep an unknown SIM. Private traffic fields need separate permissions. |
+| PCSC-19 to PCSC-24, PCSC-28, PCSC-29 | [Management](../../goipcontrol/pcsc_api.py), [outbound loop](../../goipcore/pcsc_https_client.py), [exchange](../../goipcontrol/pcsc_https.py) and [gateway relay](../../goipcontrol/native_sim_relay.py). A distinct lease and command queue protect each reader. The original [mTLS broker](../../goipcontrol/pcsc_service.py) remains separate. |
+| PCSC-26, PCSC-27 (partial) | The API distinguishes connected, empty, unidentified and leased readers. The portal has a tested T=0 profile option. A complete reader diagnostics page remains open. |
+
+### Checks for schema 128
+
+Use a temporary database with `GOIP_TEST_DATABASE_URL` and `PYTHONPATH=tests_postgres:tests:.`.
+Run suites separately when a test needs the global database write lock.
+
+- `python3 tools/check_dev.py` passed 506 application tests and 60 reference tests.
+- `python3 tools/build_openapi.py --check` passed. The external document has 73 operations on 65 paths.
+- `python3 tools/check_external_api.py` with the optional `jsonschema` 4.x package validated JSON
+  samples for all 73 operations, including error responses. The integration suite checks successful
+  event streaming separately. The [native USSD test](../../tests_postgres/test_gateway_registration.py)
+  runs a menu reply twice with one key and closes the next step. It rejects a second credential
+  on the same identity. Run it with
+  `python3 -m unittest test_gateway_registration.GatewayRegistrationTests.test_token_menu_requires_the_original_credential_and_the_current_step`.
+- `python3 -m unittest -v test_service_api test_external_integrations test_pcsc_integration test_gateway_calls test_foundation.PostgresTests.test_runtime_openapi_and_english_portal`,
+  `python3 -m unittest -v test_remote_sim_registration` and `python3 -m unittest -v test_telegram_sms`
+  cover scope, admission, stale sessions, traffic delivery and bank compatibility.
+  In a parallel run one advisory lock test and one changing asset hash check failed.
+  Both passed in isolation after the portal edits. The Telegram regression cases now check
+  the existing IMSI and serving PLMN rule for the current and last networks.
+- The [loopback test](../../tests_postgres/test_service_api.py) verifies the CA, synthetic reset,
+  a read, a fresh matching gateway login and release. A separate test withholds both responses
+  until two independent terminals receive their commands. It rejects a cross-terminal response.
+  A reconnect on one terminal leaves the other lease active.
+- `npm run check:portal`, `npm run test:ui`, `GOIP_TEST_BACKEND=postgres npm run test:ui`
+  and `npm run test:browser` exercise the portal. The [browser checks](../../tools/test_noc_browser.mjs)
+  include token issue and revocation. The profile test now waits for the main profile form after
+  the Back action. The prior check could fill the form that was closing.
+
+### Limits
+
+The HTTPS terminal uses a server certificate and a dedicated credential. It uses no client certificate.
+Only an admitted Long Command T=0 GoIP route can supply commands. A management token cannot inject an APDU.
+The test uses a mock PC/SC driver and synthetic gateway frames. Physical Windows and Linux readers,
+actual supported firmware, latency and load acceptance (PCSC-25) remain open.
+The call feed carries metadata. Audio transport and untested device operations stay outside this contract.
+
+## Earlier integration baseline
+
 The FastAPI portal now serves group-scoped Bearer requests on selected version-one routes. PostgreSQL stores a redacted event feed and tracks delivery of signed webhooks, Telegram notifications, and email notifications. Verified Telegram and email updates can prepare SMS reply drafts. An operator previews and confirms the draft before the common job service accepts it. [Integration guide](../INTEGRATIONS_EN.md) · [Runtime contract](../openapi.json)
 
 ## Requirements and evidence
@@ -13,7 +64,7 @@ The FastAPI portal now serves group-scoped Bearer requests on selected version-o
 | API-Q01, API-Q02, API-Q04 | Requests have per-identity rate limits, bounded pages, and a body size limit. Each connection has a bounded delivery queue. The API tests show a 429 response and compare the implemented routes with the published OpenAPI contract. The migration test preserves a job from schema 014. [HTTP service](../../goipcontrol/app.py) · [API tests](../../tests_postgres/test_external_integrations.py) |
 | INT-02, FWD-01, REPLY-01–05, CMD-02–04, CMD-06–08, INT-T01–05, INT-T07–08, INT-T11–12 | The native RECEIVE transaction appends one redacted event for duplicate datagrams. Provider requests verify credentials and identity before creating a draft. A one-time reply route fixes the original sender, group, SIM, binding, and native session. The operator must obtain an authenticated preview. Commands use the common job service after confirmation. Tests exercise duplicate updates and callbacks, an outsider's confirmation, expired session evidence, a forged sender, and a mail loop guard. [Intake and confirmation](../../goipcontrol/channel_ingress.py) · [Management API](../../goipcontrol/integration_api.py) · [Provider tests](../../tests_postgres/test_external_integrations.py) |
 | TG-01–04, MAIL-01–06, MAIL-08 | Telegram uses the Bot API with the configured chat and topic. Intake checks its secret header and binds pairing codes to known numeric user IDs. Email uses authenticated SMTP submission over TLS. The verified inbound adapter contract checks the envelope identity, signature, time window, and provider event ID. MIME parsing selects the new plain-text fragment. Provider tests use synthetic updates, an HTTP request mock, and an SMTP mock. [Transport](../../goipcontrol/integration_transport.py) · [Integration guide](../INTEGRATIONS_EN.md) |
-| Integration portal | The HTTPS Integrations page has connection setup, pairing, SMS draft previews, test requests, delivery details, and replay. Administrators manage connections in the portal. Service identity and token issuance are available through the API. The HTTP DOM smoke test verifies the HTTPS gate. [Portal](../../portal/app.js) · [DOM smoke test](../../tools/smoke_english_ui.mjs) |
+| Integration portal | The HTTPS Integrations page has connection setup, pairing, SMS draft previews, test requests, delivery details, and replay. Administrators manage connections in the portal. Service identity and token issuance are available through the portal and API. The HTTP DOM smoke test verifies the HTTPS gate. [Portal](../../portal/app.js) · [DOM smoke test](../../tools/smoke_english_ui.mjs) |
 
 ## Commands and results
 
@@ -36,7 +87,7 @@ The browser check opens an empty Integrations page, creates a webhook, enables d
 
 ## Remaining work
 
-The internal release uses scoped application credentials. OAuth and external identity-provider admission remain pending under API-A03. The implemented remote API creates scoped requests. The web lease is available through the existing portal lab. Batch SMS, configuration plan and apply, external USSD step control, and service maintenance require their own contracts and acceptance tests. API-Q03 monitoring, backup and restore exercises, and sustained load tests belong in the operations stage.
+The internal release uses scoped application credentials. OAuth and external identity-provider admission remain pending under API-A03. The implemented remote API creates scoped requests. The web lease is available through the existing portal lab. Batch SMS, configuration plan and apply, and service maintenance require their own contracts and acceptance tests. API-Q03 monitoring, backup and restore exercises, and sustained load tests belong in the operations stage.
 
 Outbound chat and email use redacted metadata. Full-body forwarding and its separate content policy, routing schedules, digest and escalation, and broader alert types remain pending. Telegram intake uses the webhook mode. Email intake requires a verified provider adapter. IMAP and additional messaging platforms remain pending. Failure, retry, and SMTP acceptance evidence comes from local tests. Live provider and GoIP hardware tests remain pending.
 

@@ -1,6 +1,7 @@
 # Portal API
 
-The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The FastAPI server implements 133 paths and 170 operations. [Machine-readable contract](openapi.json)
+The `tools/build_openapi.py` command generates the OpenAPI 3.1 contract. The [full contract](openapi.json) includes the portal operations.
+Use the [Bearer contract](openapi-external.json) and [developer guide](EXTERNAL_DEVELOPER_API_EN.md) for external applications.
 
 ## Basic address
 
@@ -20,7 +21,8 @@ The [network guide](NETWORK_ROAMING_EN.md) describes the observation, operator r
 
 `GET /api/v1/slots/{id}/card` returns scoped synthetic observations for card presence, power, and identification. Current observations include the source epoch and timestamp. [SIMbank lab](SIMBANK_LAB_EN.md)
 
-`GET /api/v1/pcsc-agents` and `GET /api/v1/pcsc-readers` return enrollment and reader metadata in group scope. The broker and agent use a separate TLS connection for card operations. [PC/SC lab](PCSC_AGENT_LAB_EN.md)
+`GET /api/v1/pcsc-agents` and `GET /api/v1/pcsc-readers` return enrollment and reader metadata in group scope. The [mTLS agent](PCSC_AGENT_LAB_EN.md) connects to a separate broker.
+An [HTTPS terminal](EXTERNAL_DEVELOPER_API_EN.md#supply-a-sim-from-a-pc-terminal) uses a dedicated token on the standard HTTPS origin.
 
 SoftSIM metadata is available at `GET /api/v1/software-sims`, `GET /api/v1/software-sims/{id}`, and `GET /api/v1/virtual-card-templates`. The administrator uses HTTPS to create a disabled profile, enable or disable it, and replace write-only credentials at the expected revision. Omit `template` on creation to use the default identifier `usim-aka-v1`. The API still accepts `gsm-milenage-v1`. The `applications` array lists SIM and USIM for both identifiers. The original `template` and `algorithm` fields remain available to older clients. The optional `initial_sqn` sets the USIM watermark for a new card. [SoftSIM lab](SOFTSIM_LAB_EN.md)
 

@@ -4328,6 +4328,63 @@ class GatewayRegistrationTests(PostgresCase):
             self.assertEqual(admin.get('/api/v1/ussd/' + ussd['id']).json()['status'], 'unknown')
             write('ussd', body, expected=202)
 
+    def test_token_menu_requires_the_original_credential_and_the_current_step(self):
+        with self.client() as admin, self.client() as app:
+            line, peer, worker, write = self.native_bench(admin, None)
+            group = write('groups', {'name': 'Client group'}, expected=200)['id']
+            with Connection(self.settings) as db, db.write_transaction():
+                db.execute('UPDATE devices SET group_id=? WHERE id=?', (group, self.device))
+                db.execute('UPDATE sims SET group_id=? WHERE id IN (SELECT sim_id FROM bindings WHERE line_id=?)',
+                           (group, line))
+            principal = write('integration-principals', {'label':'Menus', 'groups':[group]}, expected=200)['id']
+
+            def credential():
+                token = write('integration-principals/'+principal+'/tokens', {
+                    'scopes':['ussd.read','ussd.execute','ussd.body.read'], 'duration_seconds':600,
+                }, expected=200)
+                return {'Authorization':'Bearer '+token['token']}
+
+            owner, other = credential(), credential()
+
+            def send(path, body, status=202, token=owner, key=None):
+                response = app.post(path, headers={**token, 'Idempotency-Key':key or uuid4().hex}, json=body)
+                self.assertEqual(response.status_code, status, response.text[:160])
+                return response.json()
+
+            menu = {'line_id':line, 'command':'*111#', 'interactive':True}
+            send('/api/v1/ussd', menu, 409)
+            with Connection(self.settings) as db, db.write_transaction():
+                db.execute("UPDATE bindings SET observed_state='bound' WHERE line_id=?", (line,))
+            # The simulated SIM change needs a current SMS session for the new assignment.
+            alive = b'req:72;id:fixture-line;pass:fixture-sms-key;imsi:250010123456789;gsm_status:LOGIN;'
+            gateway_listener.sms_registration(self.settings, bytes.fromhex('a1'*32), alive, *peer)
+            worker.receive(alive, peer)
+            start = send('/api/v1/ussd', menu)
+            path = '/api/v1/ussd/'+start['id']
+            pending = worker.poll()
+            with Connection(self.settings) as db:
+                state = db.execute("SELECT status,reason FROM jobs WHERE id=?", (start['job_id'],)).fetchone()
+            self.assertEqual(len(pending), 1, state)
+            [(packet, _)] = pending
+            step = int(packet.split()[1])
+            worker.receive(f'USSD {step} 1>Balance'.encode(), peer)
+            self.assertTrue(app.get(path+'/transcript', headers=owner).json()['can_act'])
+            self.assertFalse(app.get(path+'/transcript', headers=other).json()['can_act'])
+            answer = {'action':'reply', 'step_id':step, 'command':'1'}
+            send(path+'/actions', answer, 403, token=other)
+            for _ in range(2):
+                self.assertEqual(send(path+'/actions', answer, key='one-reply')['job_id'], start['job_id'])
+            [(packet, _)] = worker.poll()
+            self.assertEqual(packet.split()[-1], b'1')
+            second = int(packet.split()[1])
+            worker.receive(f'USSD {second} 0>Back'.encode(), peer)
+            send(path+'/actions', {'action':'close','step_id':step}, 409)
+            send(path+'/actions', {'action':'close','step_id':second})
+            [(packet, _)] = worker.poll()
+            self.assertTrue(packet.startswith(b'USSDEXIT '))
+            worker.receive(b'USSDEXIT '+packet.split()[1], peer)
+            self.assertEqual(app.get(path, headers=owner).json()['status'], 'closed')
+
     def test_native_ussd_menu_records_each_command_response_and_close(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, None)

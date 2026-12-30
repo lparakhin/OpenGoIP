@@ -125,6 +125,16 @@ def require_write_role(user,kind):
     if user['role']=='viewer':
         raise APIError(403,'Insufficient permissions')
 
+def insert_sim(db, ident, created, body):
+    iccid=text(body,'iccid');imsi=text(body,'imsi')
+    if iccid and not re.fullmatch(r'[0-9]{18,22}',iccid):raise APIError(422,'ICCID: 18–22 digits')
+    if imsi and not re.fullmatch(r'[0-9]{5,15}',imsi):raise APIError(422,'IMSI: 5–15 digits')
+    db.execute('INSERT INTO sims(id,label,iccid,imsi,phone,operator,group_id,slot_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
+        (ident,text(body,'label',required=True),iccid,imsi,text(body,'phone'),text(body,'operator'),foreign(db,body,'group_id','groups',True),foreign(db,body,'slot_id','slots',True),created))
+    if getattr(db, 'group_scopes', False) and 'source_id' in body:
+        inventory.sim_assignment(db,ident,body)
+
+
 def create(db,user,kind,body):
     ident=uid();created=now();extra={}
     require_write_role(user,kind)
@@ -145,13 +155,7 @@ def create(db,user,kind,body):
             if device_kind=='gateway':db.execute('INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES(?,?,?,?)',(uid(),ident,i,ident+':'+str(i)))
             else:db.execute('INSERT INTO slots(id,device_id,ordinal) VALUES(?,?,?)',(uid(),ident,i))
     elif kind=='sims':
-        iccid=text(body,'iccid');imsi=text(body,'imsi')
-        if iccid and not re.fullmatch(r'[0-9]{18,22}',iccid):raise APIError(422,'ICCID: 18–22 digits')
-        if imsi and not re.fullmatch(r'[0-9]{5,15}',imsi):raise APIError(422,'IMSI: 5–15 digits')
-        db.execute('INSERT INTO sims(id,label,iccid,imsi,phone,operator,group_id,slot_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-            (ident,text(body,'label',required=True),iccid,imsi,text(body,'phone'),text(body,'operator'),foreign(db,body,'group_id','groups',True),foreign(db,body,'slot_id','slots',True),created))
-        if scoped and 'source_id' in body:
-            inventory.sim_assignment(db,ident,body)
+        insert_sim(db, ident, created, body)
     elif kind=='bindings':
         sim=foreign(db,body,'sim_id','sims',user=user);line=foreign(db,body,'line_id','lines',user=user)
         card=row(db,'sims',sim,user)
@@ -205,7 +209,7 @@ def create(db,user,kind,body):
             known = profile and profile['id'] in GHSFVT_IDS
             if known:
                 validate_ussd(command)
-                # Bearer clients cannot reply. Keep explicit portal API overrides.
+                # External clients must explicitly request an interactive session.
                 if 'interactive' not in body and 'token_id' not in user:
                     payload['auto_menu'] = True
             elif interactive:

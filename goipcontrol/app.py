@@ -50,6 +50,11 @@ STATIC_HEADERS = {
 
 
 def bearer_only(path):
+    if path == '/api/v1/token' or path.startswith(('/api/v1/pcsc-agents/', '/api/v1/pcsc-readers/',
+                                                     '/api/v1/call-history/')):
+        return True
+    if path.startswith('/api/v1/devices/') and path.endswith(('/monitoring','/capabilities')):
+        return True
     return path == '/api/v1/events' or path.startswith('/api/v1/inbox/') or (
         path.startswith('/api/v1/messages/') and path.endswith(('/parts','/attempts')))
 
@@ -97,6 +102,8 @@ def tls(request):
 
 def bearer(db, request):
     tls(request)
+    if len(request.headers.getlist('authorization')) > 1:
+        raise APIError(400, 'Send only one Authorization header')
     if 'goip_session' in request.cookies or dashboard_api.WALLBOARD_HEADER in request.headers:
         raise APIError(400, 'Use only one authentication method')
     return external_auth.authenticate(db, request.headers.get('authorization'))
@@ -142,6 +149,11 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
                                             bytes(data), request.headers)
             return response(value, headers={'X-Request-ID':request_id})
         if 'authorization' in request.headers:
+            if len(request.headers.getlist('idempotency-key')) > 1 or any(
+                    len(request.query_params.getlist(key)) != 1 for key in request.query_params):
+                raise APIError(400, 'Send one value for each parameter and Idempotency-Key')
+            if method == 'POST' and request.url.query:
+                raise APIError(422, 'Use the JSON request body for this operation')
             actor = bearer(db, request)
             request.state.actor_id = actor['id']
             if method == 'GET':
@@ -155,9 +167,14 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
             scope, bucket = external_api.write_contract(path.removeprefix(external_api.ROOT).split('/'), body)
             external_auth.requires(actor, scope)
             headers = external_auth.charge(db, actor['id'], bucket)
-            value = external_api.write(db, actor, path, body, request.headers.get('idempotency-key'))
+            idem = request.headers.get('idempotency-key')
+            if bucket == 'card':
+                from . import pcsc_https
+                value = pcsc_https.transfer(db, settings, actor, *path.rsplit('/', 2)[-2:], body, idem)
+            else:
+                value = external_api.write(db, actor, path, body, idem)
             return integration_response(value, request_id, headers)
-        if bearer_only(path):
+        if bearer_only(path) or (method == 'POST' and path in ('/api/v1/pcsc-agents', '/api/v1/pcsc-readers')):
             raise APIError(401, 'A valid Bearer token is required')
         if path == '/api/v1/login':
             auth.check_origin(origin, host)
@@ -417,6 +434,13 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
     def openapi_json():
         return response(app.openapi())
 
+    from portal.external_contract import bearer_document
+    service_document = bearer_document(document)
+
+    @app.get('/openapi-external.json', include_in_schema=False)
+    def openapi_external():
+        return response(service_document)
+
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, error: HTTPException):
         return response({'error': error.detail}, error.status_code, error.headers)
@@ -470,6 +494,8 @@ def create_app(settings: Settings | None = None, *, remote_lab=None) -> FastAPI:
             query['cursor'] = request.headers['last-event-id']
 
         def page(first=False):
+            if len(request.query_params.multi_items()) != len(request.query_params) or len(request.headers.getlist('last-event-id')) > 1:
+                raise APIError(400, 'Send each stream parameter once')
             with Connection(settings) as db:
                 require_current_schema(db)
                 actor = bearer(db, request)

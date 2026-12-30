@@ -146,6 +146,7 @@ MIGRATIONS = (
     Migration(125, '125_gateway_at.sql'),
     Migration(126, '126_modem_queues.sql'),
     Migration(127, '127_gateway_forms.sql'),
+    Migration(128, '128_external_clients.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

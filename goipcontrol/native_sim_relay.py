@@ -14,9 +14,11 @@ from time import monotonic
 from psycopg import Error as DatabaseError
 
 from goipcore import sim_transport as wire
+from goipcore.card_transport import CardSessionError
 from portal.db import uid
 
 from . import card_diagnostics, card_updates, device_connections, jobs, long_card, native_simbank, native_softsim, remote_sim_registration
+from . import native_pcsc
 from .database import Connection
 from .device_identity import GATEWAY_PORTS, GST_FIRMWARE
 from .simbank_observations import matches_card
@@ -239,6 +241,8 @@ class Route:
     bank_refreshing: bool = False
     pending_atr: tuple[wire.SignedFrame, tuple[str, int]] | None = field(default=None, repr=False)
     local: native_softsim.LocalCard | None = field(default=None, repr=False)
+    pcsc: bool = False
+    pcsc_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
     procedure: PendingProcedure | None = None
     ghsfvt_long: bool = False
     gst_long: bool = False
@@ -303,8 +307,11 @@ def pending_job(db, binding_id):
 def end_route(db, binding_id, *, reason='The authenticated SIM path closed'):
     route = db.execute(
         'UPDATE native_sim_routes SET closed_at=clock_timestamp(),toolkit=NULL WHERE binding_id=? AND closed_at IS NULL '
-        'RETURNING attempt_id,job_id,softsim_fence', (binding_id,),
+        'RETURNING attempt_id,job_id,softsim_fence,pcsc_fence', (binding_id,),
     ).fetchone()
+    if route and route['pcsc_fence'] is not None:
+        db.execute('UPDATE pcsc_leases SET ended_at=clock_timestamp() WHERE fence=? AND ended_at IS NULL',
+                   (route['pcsc_fence'],))
     if route and route['softsim_fence'] is not None:
         db.execute('UPDATE softsim_sessions SET ended_at=clock_timestamp() WHERE fence=? AND ended_at IS NULL',
                    (route['softsim_fence'],))
@@ -335,7 +342,7 @@ def interrupted_exchange(db, pair, *, reuse_bank=False):
 
 def observe_gateway(db, line_id, iccid, imsi):
     link = db.execute(
-        'SELECT r.binding_id,r.job_id,r.attempt_id,r.line_session,r.bank_session,s.iccid,s.imsi,'
+        'SELECT r.binding_id,r.job_id,r.attempt_id,r.line_session,r.bank_session,r.pcsc_fence,s.iccid,s.imsi,'
         '(r.softsim_fence IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>s.id AND other.imsi=s.imsi '
         'AND other.group_id IS NOT DISTINCT FROM s.group_id AND NOT EXISTS (SELECT 1 FROM softsim_profiles p '
         'WHERE p.sim_id=other.id))) AS unique_imsi FROM native_sim_routes r '
@@ -352,6 +359,8 @@ def observe_gateway(db, line_id, iccid, imsi):
         f'AND {ACTIVE_ASSIGNMENT} FOR UPDATE OF r', (line_id,),
     ).fetchone()
     if link and matches_card(link, iccid, imsi) and (iccid == link['iccid'] or link['unique_imsi']):
+        if link['pcsc_fence'] is not None and not native_pcsc.valid(db, link['pcsc_fence']):
+            return
         if link['bank_session'] is not None:
             pair = db.execute(LIVE_PAIR + 'AND b.id=? AND m.line_session_id=? AND ns.connection_id=?',
                               (link['binding_id'], link['line_session'], link['bank_session'])).fetchone()
@@ -579,10 +588,14 @@ class NativeRelay:
             pairs = db.execute(LIVE_PAIR + f'AND {column}.generation=?', (session.generation,)).fetchall()
             if session.role == wire.MODULE and self.settings.softsim_wrapping_key is not None:
                 pairs.extend(db.execute(LIVE_SOFTSIM + 'AND m.generation=?', (session.generation,)).fetchall())
+            if session.role == wire.MODULE and self.settings.gateway_wrapping_key is not None:
+                pairs.extend(db.execute(native_pcsc.LIVE_PAIR + 'AND m.generation=?', (session.generation,)).fetchall())
             return pairs
 
     @staticmethod
     def current_pair(db, route):
+        if route.pcsc:
+            return db.execute(native_pcsc.LIVE_PAIR + 'AND b.id=?', (route.binding_id,)).fetchone()
         return db.execute((LIVE_PAIR if route.bank else LIVE_SOFTSIM) + 'AND b.id=?', (route.binding_id,)).fetchone()
 
     def plan(self, route):
@@ -601,7 +614,8 @@ class NativeRelay:
                 if not reuse_bank:
                     return None, False, (route.bank,)
                 route.require_bank_atr = True
-            job = job or interrupted_exchange(db, pair, reuse_bank=reuse_bank)
+            if not job and not route.pcsc:
+                job = interrupted_exchange(db, pair, reuse_bank=reuse_bank)
             if not job:
                 return None
             if job.get('refresh_bank'):
@@ -626,6 +640,9 @@ class NativeRelay:
             return job['id'], restart_modem, ()
 
     def resume(self, route):
+        if route.pcsc:
+            # Do not replay an unknown card exchange on a different line session.
+            return False
         with self.connect(self.settings) as db, db.write_transaction():
             pair = self.current_pair(db, route)
             if not self.valid_pair(pair, route):
@@ -686,7 +703,14 @@ class NativeRelay:
                 return False
             if not jobs.start_attempt(db, lease):
                 return False
-            if route.bank is None:
+            if route.pcsc:
+                try:
+                    route.local = native_pcsc.open_card(db, self.settings, pair, lease.job_id)
+                except ValueError:
+                    jobs.close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
+                    jobs.change_status(db, lease.job_id, 'failed', 'The PC/SC reader is unavailable')
+                    return False
+            elif route.bank is None:
                 try:
                     route.local = native_softsim.open_card(db, self.settings, pair, lease.job_id)
                 except (VaultError, SoftSimError):
@@ -694,8 +718,9 @@ class NativeRelay:
                     jobs.change_status(db, lease.job_id, 'failed', 'The SoftSIM credential store or card is unavailable')
                     return False
             saved = db.execute(
-                'INSERT INTO native_sim_routes (binding_id,generation,job_id,attempt_id,line_session,bank_session,slot_id,softsim_fence) '
-                'VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (binding_id) DO UPDATE SET generation=EXCLUDED.generation,'
+                'INSERT INTO native_sim_routes (binding_id,generation,job_id,attempt_id,line_session,bank_session,slot_id,softsim_fence,pcsc_fence) '
+                'VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (binding_id) DO UPDATE SET generation=EXCLUDED.generation,'
+                'pcsc_fence=EXCLUDED.pcsc_fence,'
                 'job_id=EXCLUDED.job_id,attempt_id=EXCLUDED.attempt_id,line_session=EXCLUDED.line_session,'
                 'bank_session=EXCLUDED.bank_session,slot_id=EXCLUDED.slot_id,softsim_fence=EXCLUDED.softsim_fence,'
                 'reset_at=NULL,atr_at=NULL,card_at=NULL,card_started_at=NULL,card_timing=NULL,'
@@ -710,7 +735,8 @@ class NativeRelay:
                 "softsim_startup_trace='[]',terminal_profile=NULL,toolkit=NULL,observed_at=clock_timestamp(),closed_at=NULL RETURNING apdu_trace",
                 (route.binding_id, route.generation, lease.job_id, lease.attempt_id, route.line.connection_id,
                  route.bank.connection_id if route.bank else None, pair.get('slot_id'),
-                 route.local.card.grant.fence if route.local else None),
+                 route.local.card.grant.fence if route.local and not route.pcsc else None,
+                 route.local.card.grant.fence if route.pcsc else None),
             ).fetchone()
             if route.bank:
                 route.bank_identity_fields = self.bank_identity_fields(pair)
@@ -747,7 +773,7 @@ class NativeRelay:
             if line.connection_id in self.routes or (bank and bank.connection_id in self.routes):
                 continue
             ghsfvt_long = bank is not None and pair['firmware'] == jobs.GHSFVT_BENCH_FIRMWARE and pair['data_format'] == 'long'
-            route = Route(pair['id'], pair['generation'], line, bank, ghsfvt_long=ghsfvt_long)
+            route = Route(pair['id'], pair['generation'], line, bank, ghsfvt_long=ghsfvt_long, pcsc='reader_id' in pair)
             if bank is not None and pair['data_format'] == 'long':
                 route.gst_long = pair['capacity'] in GATEWAY_PORTS and pair['firmware'] in GST_FIRMWARE
                 if route.gst_long or (pair['capacity'] == 1 and pair['firmware'] in ('GHSFVT-1.1-68-9', 'GHSFVT-1.1-68-9-OGIP002')):
@@ -953,14 +979,19 @@ class NativeRelay:
                 return
             if frame.command not in wire.RELAY_COMMANDS:
                 return
-            if route.local:
+            if route.local and (not route.pcsc or frame.command == 200):
                 await self.handle_local(route, session, frame, peer)
                 return
-            physical = route
+        if route.local:
+            # A slow PC reader must never stall another modem or a bank.
+            async with route.pcsc_lock:
+                if self.routes.get(session.connection_id) is route:
+                    await self.handle_reader(route, session, frame, peer)
+            return
         # A physical relay can wait on the bank session's update, which the bank
         # signals only after it acquires this lock. Forward outside the lock, as
         # the lockless fast path at the top of handle() already does.
-        await self.handle_physical(physical, session, frame, peer)
+        await self.handle_physical(route, session, frame, peer)
 
     def still_unbound(self, session, pending):
         with self.connect(self.settings) as db:
@@ -1264,6 +1295,31 @@ class NativeRelay:
         except DatabaseError:
             LOG.warning('Remote SIM startup ATR observation failed for slot %s', session.wire_id)
 
+    async def handle_reader(self, route, session, frame, peer):
+        if frame.command not in (0, 50):
+            return
+        try:
+            reset = frame.command == 50
+            data = (await asyncio.to_thread(route.local.reset) if reset
+                    else await asyncio.to_thread(route.local.process, frame))
+            if not data:
+                return
+            async with self.lock:
+                if self.routes.get(session.connection_id) is not route:
+                    return
+                if not await asyncio.to_thread(self.validate, route) or not session.send(
+                        route.local.frame(session.wire_id, data)):
+                    await self.close_route(session)
+                    return
+                if reset or (route.local.identity_read and not route.bank_data):
+                    route.bank_data = not reset
+                    await asyncio.to_thread(self.checkpoint, route, session, peer, frame,
+                                            'reset' if reset else 'card', 'pcsc_atr' if reset else 'pcsc_data')
+        except (ValueError, DatabaseError, CardSessionError):
+            async with self.lock:
+                if self.routes.get(session.connection_id) is route:
+                    await self.close_route(session)
+
     async def handle_local(self, route, session, frame, peer):
         try:
             if frame.command == 200:
@@ -1352,6 +1408,8 @@ class NativeRelay:
         identity_pending = any(not pair[field] for field in route.bank_identity_fields)
         if identity_pending and not refresh:
             return None
+        if route.pcsc:
+            return 'ready' if native_pcsc.valid(db, route.local.card.grant.fence) else None
         if route.local:
             renewed = db.execute(
                 'UPDATE softsim_sessions SET expires_at=GREATEST(expires_at,clock_timestamp()+(?*INTERVAL \'1 second\')) '
@@ -1717,7 +1775,10 @@ class NativeRelay:
                         self.check_bank_wait(route, monotonic())
                     routes = [self.routes[s.connection_id] for s in sessions.values()
                               if s.role == wire.MODULE and s.connection_id in self.routes]
-                    await self.flush_card_diagnostics(routes)
+                    for route in routes:
+                        if route.pcsc and not await asyncio.to_thread(self.validate, route):
+                            await self.close_route(route.line)
+                    await self.flush_card_diagnostics([r for r in routes if not r.pcsc])
                     # Bound database work and stagger starts after a whole gateway reconnect.
                     due = (r for r in routes if r.gst_recover_after is not None
                            and monotonic() >= max(r.gst_recover_after, r.gst_recheck_at))
@@ -1893,7 +1954,7 @@ class NativeRelay:
                                  'RETURNING attempt_id', (route.binding_id, route.generation, route.line.connection_id)).fetchone()
             if current and stage == 'card':
                 self.extend_report_lease(db, current['attempt_id'])
-                if route.local:
+                if route.local and not route.pcsc:
                     db.execute("UPDATE softsim_sessions SET expires_at=GREATEST(expires_at,clock_timestamp()+?*interval '1 second') "
                                'WHERE fence=? AND ended_at IS NULL AND expires_at>clock_timestamp()',
                                (CARD_REPORT_SECONDS, route.local.card.grant.fence))

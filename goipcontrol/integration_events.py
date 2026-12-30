@@ -7,7 +7,8 @@ from .external_auth import scope_stamp, make_cursor, read_cursor
 
 
 EXACT_TYPES=('job.updated','sms.received','sms.delivery_state.changed','network.roaming.changed',
-             'network.roaming.policy_blocked')
+             'network.roaming.policy_blocked','ussd.updated','call.incoming','call.updated','binding.changed',
+             'pcsc.agent.changed','pcsc.reader.changed','pcsc.lease.changed')
 
 
 def matches_type(wanted,event_type):
@@ -28,13 +29,18 @@ def public(event):
     return {'event_id':event['id'],'event_type':event['event_type'],'schema_version':1,
             'occurred_at':event['occurred_at'].isoformat(),'recorded_at':event['recorded_at'].isoformat(),
             'resource_type':event['resource_type'],'resource_id':resource_id,'resource_version':None,
-            'correlation_id':event['job_id'] or event['id'],'causation_id':None,'data':event['data']}
+            'correlation_id':event['job_id'] or event['id'],'causation_id':None,'line_id':event['line_id'],'sim_id':event['sim_id'],'data':event['data']}
 
 
 def scope_sql(db,actor,*,group_id=None):
     pieces=[
         'integration_events.group_id=?' if group_id is not None else
         'EXISTS (SELECT 1 FROM group_memberships g WHERE g.group_id=integration_events.group_id AND g.user_id=?)',
+        "(resource_type<>'pcsc_agent' OR EXISTS (SELECT 1 FROM pcsc_agents a WHERE a.id=resource_id "
+        "AND a.group_id=integration_events.group_id))",
+        "(resource_type NOT IN ('pcsc_reader','pcsc_lease') OR EXISTS (SELECT 1 FROM sim_sources s "
+        "JOIN pcsc_readers r ON r.source_id=s.id JOIN pcsc_agents a ON a.id=r.agent_id "
+        "WHERE s.id=resource_id AND a.group_id=s.group_id AND s.group_id=integration_events.group_id))",
         '(line_id IS NULL OR EXISTS (SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id '
         'WHERE l.id=integration_events.line_id AND d.group_id=integration_events.group_id))',
         '(sim_id IS NULL OR EXISTS (SELECT 1 FROM sims s WHERE s.id=integration_events.sim_id '

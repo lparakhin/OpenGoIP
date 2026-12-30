@@ -146,6 +146,8 @@ function entityName(kind,id){
 const simPaths={assigned_card_reported:'Gateway reported the assigned SIM',
     remote_sim_setup_required:'Configure Remote SIM for the line and bank',
     gateway_sim_registration_missing:'No live Remote SIM connection from the GoIP line',
+    pcsc_wait:'Waiting for the PC reader and a confirmed SIM assignment.',
+    pcsc_disconnected:'The PC reader session ended. Check the card and the assignment.',
     bank_sim_registration_missing:'No active Remote SIM session for this slot',
     bank_sim_selected_slot_offline:'SIM Bank connected. Selected slot offline.',
     bank_sim_card_unavailable:'Slot connected. Card unavailable.',
@@ -2801,6 +2803,7 @@ async function integrationsPage(spec,ticket){
       ${hint?`<small>${esc(hint)}</small>`:''}</div>${action('delivery',delivery.id,'Details')}</div>`;
   });
   const add=administrative?`<div class="integration-actions">
+    <button data-integration="tokens">API tokens</button>
     <button data-integration="forward-sms">Forward SMS to Telegram</button>
     <button class="primary" data-integration="add">Add connection</button></div>`:'';
   $('#content').innerHTML=head+
@@ -2808,6 +2811,98 @@ async function integrationsPage(spec,ticket){
       'Ask an administrator to set up a connection for your group.',add)+
     section('SMS replies',replyDrafts,'Reply drafts appear here after a paired account sends a reply.')+
     (administrative?section('Delivery history',notifications,'Queued tests and notifications appear here.'):'');
+}
+
+async function tokenManager(selected=''){
+  const [accounts,groups,spec]=await Promise.all([
+    api('integration-principals'),api('groups?limit=500'),
+    fetch('/openapi-external.json').then(res=>res.json())
+  ]);
+  if(me?.role!=='admin')return;
+  const post=(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)});
+  const groupName=id=>groups.items.find(g=>g.id===id)?.name||id;
+  const active=accounts.items.filter(a=>a.enabled);
+  const principal=active.find(a=>a.id===selected)||active[0];
+  const options=active.map(a=>`<option value="${esc(a.id)}" ${a.id===principal.id?'selected':''}>${esc(a.label)}</option>`).join('');
+  const choices=groups.items.map(g=>`<label><input type="checkbox" name="groups" value="${esc(g.id)}">${esc(g.name)}</label>`).join('');
+  const root='integration-principals/'+(principal?.id||'')+'/tokens';
+  const tokens=principal?(await api(root)).items:[];
+  if(me?.role!=='admin')return;
+  const tokenRows=tokens.map(t=>{
+    const current=!t.revoked_at&&new Date(t.expires_at)>new Date();
+    const state=t.revoked_at?'Revoked':current?'Expires':'Expired';
+    return `<div class="module-row integration-row"><div><strong>${state} · ${date(t.expires_at)} UTC</strong>
+      <small>${esc(t.id)}</small><small>${esc(t.scopes.join(' · '))}</small></div>
+      ${current?`<div class="integration-actions"><button data-rotate="${esc(t.id)}">Replace</button>
+        <button data-revoke="${esc(t.id)}">Revoke</button></div>`:''}</div>`;
+  }).join('');
+  const scopeOptions=spec['x-token-scopes'].map(s=>`<label><input type="checkbox" name="scopes" value="${esc(s)}">${esc(s)}</label>`).join('');
+  modal('API tokens',`<div id="token-manager" data-integration-sensitive>
+    <p>Use a separate service identity for each application. <a href="/openapi-external.json" target="_blank" rel="noopener">OpenAPI specification</a></p>
+    <details ${principal?'':'open'}><summary>New service identity</summary>
+      <form data-account autocomplete="off"><label>Name<input name="label" maxlength="100" required></label>
+        <fieldset class="integration-options"><legend>Groups</legend>${choices||'Create a group before you issue a token.'}</fieldset>
+        <button type="submit" ${choices?'':'disabled'}>Create service identity</button></form></details>
+    ${principal?`<label>Service identity<select data-account-picker>${options}</select></label>
+      <p class="muted">${esc(principal.id)} · ${esc(principal.groups.map(groupName).join(', '))}</p>
+      ${tokenRows||'<p class="muted">No tokens issued.</p>'}
+      <form data-issue autocomplete="off">
+        <fieldset class="integration-options"><legend>Token permissions</legend>${scopeOptions}</fieldset>
+        <p class="muted">Use pcsc.exchange alone for a PC reader. SMS text, phone numbers and SIM identifiers each need separate permissions.</p>
+        <label>Lifetime in days<input type="number" name="days" min="1" max="90" value="30" required></label>
+        <div class="modal-actions"><button type="submit" class="primary">Issue token</button></div>
+      </form>`:''}<p role="alert"></p></div>`);
+  const manager=$('#token-manager');
+  const error=manager.querySelector('[role=alert]');
+  const run=async action=>{
+    if(manager.inert)return;
+    manager.inert=true;
+    error.textContent='';
+    try{await action();}
+    catch(e){error.textContent=e.message;toast(e.message);}
+    finally{manager.inert=false;}
+  };
+  const show=issued=>{
+    if(!manager.isConnected||!$('#modal').open||me?.role!=='admin')return;
+    if(!issued.token)throw Error('The token was already issued. Replace it if you did not save it.');
+    modal('Save this token now',`<div data-integration-sensitive>
+      <p>The portal shows this token once. Keep it in the application secret store.</p>
+      <label>Bearer token<input readonly autocomplete="off" id="issued-token" spellcheck="false"></label>
+      <p class="muted">Expires ${date(issued.expires_at)} UTC</p>
+      <div class="modal-actions"><button data-close>Done</button></div></div>`);
+    const value=$('#issued-token');
+    value.value=issued.token;
+    value.select();
+  };
+  manager.querySelector('[data-account-picker]')?.addEventListener('change',e=>run(()=>tokenManager(e.target.value)));
+  manager.addEventListener('submit',e=>{
+    e.preventDefault();
+    const data=new FormData(e.target);
+    run(async()=>{
+      if(e.target.hasAttribute('data-account')){
+        const account=await post('integration-principals',{label:data.get('label'),groups:data.getAll('groups')});
+        if(manager.isConnected&&$('#modal').open)await tokenManager(account.id);
+      }else{
+        const scopes=data.getAll('scopes');
+        if(!scopes.length)throw Error('Select at least one permission.');
+        show(await post(root,{scopes,duration_seconds:Number(data.get('days'))*86400}));
+      }
+    });
+  });
+  manager.addEventListener('click',e=>{
+    const {rotate,revoke}=e.target.dataset;
+    if(!rotate&&!revoke)return;
+    run(async()=>{
+      if(revoke&&confirm('Revoke this token now?')){
+        await post('integration-tokens/'+revoke+'/revoke',{});
+        if(manager.isConnected&&$('#modal').open)await tokenManager(principal.id);
+      }else if(rotate&&confirm('Replace this token with the same permissions and the selected lifetime? The old token will stop working now.')){
+        const days=Number(manager.querySelector('[name=days]').value);
+        const {scopes}=tokens.find(t=>t.id===rotate);
+        show(await post(root,{scopes,duration_seconds:days*86400,replace_token:rotate}));
+      }
+    });
+  });
 }
 
 function telegramSmsEditor(channel=null){
@@ -3052,7 +3147,9 @@ document.addEventListener('click',async event=>{
   const post=(path,body={})=>api(path,{method:'POST',body:JSON.stringify(body)});
   button.disabled=true;
   try{
-    if(action==='forward-sms'||action==='add'||action==='edit'){
+    if(action==='tokens'){
+      await tokenManager();
+    }else if(action==='forward-sms'||action==='add'||action==='edit'){
       const channel=action==='edit'?await api('integrations/'+encodeURIComponent(id)):null;
       if(action==='forward-sms'||channel?.forward_sms)telegramSmsEditor(channel);
       else integrationConnectionEditor(channel);
@@ -3954,6 +4051,7 @@ function newNativeProfile(id){
         <label><input type="checkbox" name="capability" value="ussd.start"> Send USSD</label>
         <label><input type="checkbox" name="capability" value="line.restart"> Restart one modem</label>
         <label><input type="checkbox" name="capability" value="softsim.t0"> Use SoftSIM with direct T=0</label>
+        <label><input type="checkbox" name="capability" value="pcsc.t0"> Bind a PC/SC terminal via HTTPS (T=0, Long Command)</label>
       </fieldset>
       <p class="field-hint">Use a test report for the installed firmware. The profile uses native UTF-8 datagrams and supports one SMS segment per request.</p>
     </div>
@@ -6671,6 +6769,7 @@ if(form.id==='traffic-filters'){
       if(form.dataset.newNativeProfile){
         const capabilities=new FormData(form).getAll('capability');
         if(!capabilities.length)throw Error('Select at least one operation tested on this firmware');
+        if(capabilities.includes('pcsc.t0'))capabilities.push('sim.bind');
         const {items}=await api('device-profiles?limit=500');
         const previous=items.filter(item=>item.code==='native-sms-utf8');
         const revision=1+Math.max(0,...previous.map(item=>item.revision));

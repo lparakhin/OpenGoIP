@@ -2,6 +2,7 @@
 from copy import deepcopy
 from goipcore.bank_status import FIELDS as BANK_FIELDS
 from .permissions import JOB_TARGETS
+from .external_contract import register_external
 
 def string(description='',limit=256,**extra):return {'type':'string','maxLength':limit,'description':description,**extra}
 def refid():return {'type':['string','null'],'description':'Internal inventory ID. An empty value is allowed only for an optional relationship.'}
@@ -1888,6 +1889,8 @@ paths['/api/v1/lines/{id}/apdu']['get']['responses']['200']['content']['applicat
     }, apdu_fields)},
 }, ('connected', 'items'))
 
+
+register_external(paths, operation)
 
 def contract(*, postgres=False):
     document = deepcopy(BASELINE)

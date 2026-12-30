@@ -118,7 +118,7 @@ def record(db, line, generation, peer, event) -> IncomingCall | None:
         return IncomingCall(ident, original_sim, report if original_sim == sim_id else None, now)
 
 
-def read(db, user, query):
+def read(db, user, query, *, call_id=None):
     if set(query) - {'direction', 'line_id', 'q', 'limit', 'offset', 'view'}:
         raise APIError(422, 'Invalid call history filter')
     view = query.get('view', 'calls')
@@ -132,6 +132,9 @@ def read(db, user, query):
         raise APIError(422, 'Invalid call history page')
     scope, values = visibility(db, user, 'gateway_call_history')
     filters, args = [scope], list(values)
+    if call_id is not None:
+        filters.append('gateway_call_history.id=?')
+        args.append(call_id)
     if direction := query.get('direction'):
         if direction not in ('incoming', 'outgoing', 'unknown'):
             raise APIError(422, 'Invalid call direction')
@@ -168,6 +171,10 @@ def read(db, user, query):
         for name in ('first_at', 'updated_at', 'alerting_at', 'connected_at', 'ended_at'):
             if item[name]:
                 item[name] = item[name].isoformat()
+    if call_id is not None:
+        if not items:
+            raise APIError(404, 'Call not found')
+        return items[0]
     permitted, params = visibility(db, user, 'lines')
     disabled = db.execute(
         'SELECT lines.id FROM lines JOIN gateway_sim_observations g ON g.line_id=lines.id '

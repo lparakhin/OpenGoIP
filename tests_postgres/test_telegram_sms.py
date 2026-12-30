@@ -857,7 +857,7 @@ class ForwardingTests(PostgresCase):
             self.assertEqual(state['state'], 'ONLINE')
             self.assertEqual(state['network'], '25002 MegaFon')
             self.assertEqual(state['home'], '25001 MTS')
-            self.assertNotIn('roaming', state)
+            self.assertIs(state['roaming'], True)
             self.assertNotIn('since', state)
             self.assertNotIn('incident', state)
 
@@ -935,7 +935,7 @@ class ForwardingTests(PostgresCase):
         self.assertNotIn('25099', offline)
         self.assertNotIn('Last PLMN · 25001', offline)
         self.assertIn('💳 SIM operator · 25001 MTS', offline)
-        self.assertNotIn(' · R\n', offline)
+        self.assertIn('Last PLMN · 25002 MegaFon · R\n', offline)
         self.assertNotIn('250010123456789', offline)
         self.assertIn('⏱ Since first loss · 3m 00s', offline)
         self.assertIn('🕒 OpenGoIP · ', offline)
@@ -976,7 +976,7 @@ class ForwardingTests(PostgresCase):
         self.assertIn('Current PLMN · Unknown · R', text)
         self.assertNotIn('two gateway reports', text)
 
-    def test_gsm_loss_keeps_confirmed_creg_and_new_login_does_not_inherit_it(self):
+    def test_gsm_loss_keeps_confirmed_creg_and_new_login_uses_current_plmn(self):
         now = self.pending_gsm_outage(184, roaming=True)
         telegram_monitor.check_availability(self.settings, now - timedelta(seconds=4))
         self.assertTrue(self.worker.tick())
@@ -986,7 +986,7 @@ class ForwardingTests(PostgresCase):
         self.receive(body='Welcome')
         self.assertTrue(self.next_poll())
         restored = json.loads(self.bot.call_args.args[2])['text']
-        self.assertIn('🌐 Last PLMN · 25002 MegaFon · R\n🌐 Current PLMN · 25002 MegaFon\n', restored)
+        self.assertIn('🌐 PLMN · 25002 MegaFon · R\n', restored)
         self.assertEqual(restored.count('💳 SIM operator · 25001 MTS'), 1)
 
     def test_sms_recovery_reads_new_creg_before_next_monitor_check(self):
@@ -997,7 +997,7 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.next_poll())
         restored = json.loads(self.bot.call_args.args[2])['text']
         self.assertIn(recovery, restored)
-        self.assertIn('🌐 Last PLMN · 25002 MegaFon\n🌐 Current PLMN · 25002 MegaFon · R\n', restored)
+        self.assertIn('🌐 PLMN · 25002 MegaFon · R\n', restored)
         self.assertIn('💳 SIM operator · 25001 MTS', restored)
 
     def test_confirmed_gsm_recovery_precedes_sms_and_invalidates_concurrent_sample(self):
@@ -1022,7 +1022,7 @@ class ForwardingTests(PostgresCase):
         self.assertTrue(self.next_poll())
         restored = json.loads(self.bot.call_args.args[2])['text']
         self.assertIn(recovery, restored)
-        self.assertIn('🌐 Last PLMN · 25002 MegaFon\n🌐 Current PLMN · 25001 MTS', restored)
+        self.assertIn('🌐 Last PLMN · 25002 MegaFon · R\n🌐 Current PLMN · 25001 MTS', restored)
         self.assertTrue(self.next_poll())
         text = json.loads(self.bot.call_args.args[2])['text']
         self.assertTrue(text.startswith('MT SMS') and text.endswith('Welcome'))

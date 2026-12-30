@@ -721,7 +721,8 @@
             "BearerToken": []
           }
         ],
-        "parameters": []
+        "parameters": [],
+        "x-required-scope": "server.read"
       }
     },
     "/api/v1/export": {
@@ -1614,7 +1615,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "post": {
         "summary": "Create devices",
@@ -2412,7 +2414,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "patch": {
         "summary": "Update the device identity or assignment",
@@ -2850,7 +2853,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       }
     },
     "/api/v1/lines/{id}": {
@@ -3017,7 +3021,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "patch": {
         "summary": "Change Wire ID",
@@ -3430,7 +3435,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       }
     },
     "/api/v1/slots/{id}": {
@@ -3559,7 +3565,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       }
     },
     "/api/v1/sims": {
@@ -3823,7 +3830,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "sim.read"
       },
       "post": {
         "summary": "Create sims",
@@ -3928,21 +3936,28 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
           }
         },
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "BearerToken": []
           }
         ],
         "parameters": [
           {
             "name": "X-CSRF-Token",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Required for cookie authentication."
           },
           {
             "name": "Idempotency-Key",
@@ -3964,7 +3979,44 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "source_id",
+            "group_id"
+          ],
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "source_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "group_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "iccid": {
+              "type": "string"
+            },
+            "imsi": {
+              "type": "string"
+            },
+            "phone": {
+              "type": "string"
+            },
+            "operator": {
+              "type": "string"
+            }
+          }
+        },
+        "x-required-scope": "pcsc.manage"
       }
     },
     "/api/v1/sims/{id}": {
@@ -4093,7 +4145,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "sim.read"
       },
       "patch": {
         "summary": "Assign a group or SIM source",
@@ -4506,7 +4559,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "post": {
         "summary": "Create groups",
@@ -4776,7 +4830,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       }
     },
     "/api/v1/bindings": {
@@ -5051,7 +5106,8 @@
             },
             "description": "Return current assignments. Omit to include released assignments."
           }
-        ]
+        ],
+        "x-required-scope": "bindings.read"
       },
       "post": {
         "summary": "Create bindings",
@@ -5209,7 +5265,49 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sim_id",
+            "line_id"
+          ],
+          "properties": {
+            "sim_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "line_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "valid_until": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Within 24 hours. Default is 10 minutes."
+            },
+            "connection_epoch": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "card_epoch": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "dependentRequired": {
+            "connection_epoch": [
+              "card_epoch"
+            ],
+            "card_epoch": [
+              "connection_epoch"
+            ]
+          }
+        },
+        "x-required-scope": "bindings.write"
       }
     },
     "/api/v1/bindings/{id}": {
@@ -5338,7 +5436,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "bindings.read"
       }
     },
     "/api/v1/messages": {
@@ -5602,7 +5701,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "messages.read"
       },
       "post": {
         "summary": "Create messages",
@@ -5760,7 +5860,46 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "line_id",
+            "recipient",
+            "text"
+          ],
+          "properties": {
+            "line_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "recipient": {
+              "type": "string",
+              "pattern": "^[+]?[0-9]{3,20}$"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 3000
+            },
+            "sim_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "expected_generation": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "valid_until": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Within 24 hours. Default is 10 minutes."
+            }
+          }
+        },
+        "x-required-scope": "messages.send"
       }
     },
     "/api/v1/messages/{id}": {
@@ -5889,7 +6028,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "messages.read"
       }
     },
     "/api/v1/ussd": {
@@ -6153,7 +6293,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "ussd.read"
       },
       "post": {
         "summary": "Create ussd",
@@ -6311,7 +6452,44 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "line_id",
+            "command"
+          ],
+          "properties": {
+            "line_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "command": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "valid_until": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Within 24 hours. Default is 10 minutes."
+            },
+            "sim_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "expected_generation": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "interactive": {
+              "type": "boolean"
+            }
+          }
+        },
+        "x-required-scope": "ussd.execute"
       }
     },
     "/api/v1/ussd/{id}": {
@@ -6440,7 +6618,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "ussd.read"
       }
     },
     "/api/v1/remotes": {
@@ -6704,7 +6883,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "remote.open"
       },
       "post": {
         "summary": "Create remotes",
@@ -6862,7 +7042,27 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "device_id"
+          ],
+          "properties": {
+            "device_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "valid_until": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Within 24 hours. Default is 10 minutes."
+            }
+          }
+        },
+        "x-required-scope": "remote.open"
       }
     },
     "/api/v1/remotes/{id}": {
@@ -6991,7 +7191,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "remote.open"
       }
     },
     "/api/v1/configs": {
@@ -7255,7 +7456,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "config.read"
       },
       "post": {
         "summary": "Create configs",
@@ -7525,7 +7727,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "config.read"
       }
     },
     "/api/v1/schedules": {
@@ -9405,7 +9608,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "jobs.read"
       }
     },
     "/api/v1/jobs/{id}": {
@@ -9534,7 +9738,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "jobs.read"
       }
     },
     "/api/v1/audit": {
@@ -10391,7 +10596,48 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action"
+              ],
+              "properties": {
+                "action": {
+                  "const": "reboot"
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Within 24 hours. Default is 10 minutes."
+                }
+              },
+              "x-required-scope": "devices.maintain"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action"
+              ],
+              "properties": {
+                "action": {
+                  "const": "config_backup"
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Within 24 hours. Default is 10 minutes."
+                }
+              },
+              "x-required-scope": "config.backup"
+            }
+          ]
+        },
+        "x-required-scope": "devices.maintain or config.backup"
       }
     },
     "/api/v1/sims/{id}/actions": {
@@ -10920,7 +11166,53 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action",
+                "expected_generation"
+              ],
+              "properties": {
+                "action": {
+                  "const": "discard"
+                },
+                "expected_generation": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "x-required-scope": "bindings.write"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action",
+                "expected_generation"
+              ],
+              "properties": {
+                "action": {
+                  "const": "release"
+                },
+                "expected_generation": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "valid_until": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Within 24 hours. Default is 10 minutes."
+                }
+              },
+              "x-required-scope": "bindings.write"
+            }
+          ]
+        },
+        "x-required-scope": "bindings.write"
       }
     },
     "/api/v1/jobs/{id}/actions": {
@@ -11090,7 +11382,25 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action"
+              ],
+              "properties": {
+                "action": {
+                  "const": "cancel"
+                }
+              },
+              "x-required-scope": "jobs.cancel"
+            }
+          ]
+        },
+        "x-required-scope": "jobs.cancel"
       }
     },
     "/api/v1/settings": {
@@ -11497,7 +11807,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "post": {
         "summary": "Create inventory record",
@@ -11767,7 +12078,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "patch": {
         "summary": "Update site metadata",
@@ -12180,7 +12492,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "post": {
         "summary": "Create inventory record",
@@ -12450,7 +12763,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       }
     },
     "/api/v1/sim-sources": {
@@ -12714,7 +13028,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "post": {
         "summary": "Create inventory record",
@@ -12819,21 +13134,28 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
           }
         },
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "BearerToken": []
           }
         ],
         "parameters": [
           {
             "name": "X-CSRF-Token",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Required for cookie authentication."
           },
           {
             "name": "Idempotency-Key",
@@ -12855,7 +13177,35 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "group_id"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "pcsc_reader"
+            },
+            "group_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "site_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "x-required-scope": "pcsc.manage"
       }
     },
     "/api/v1/sim-sources/{id}": {
@@ -12984,7 +13334,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "inventory.read"
       },
       "patch": {
         "summary": "Update a standalone SIM source",
@@ -13534,7 +13885,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "jobs.read"
       }
     },
     "/api/v1/remotes/{id}/lease": {
@@ -18143,7 +18495,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "network.read"
       }
     },
     "/api/v1/lines/{id}/network/history": {
@@ -18292,7 +18645,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "network.read"
       }
     },
     "/api/v1/sims/{id}/operator-resolution": {
@@ -18421,7 +18775,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "network.read"
       }
     },
     "/api/v1/sims/{id}/network-config": {
@@ -19167,7 +19522,8 @@
               "minimum": 0
             }
           }
-        ]
+        ],
+        "x-required-scope": "network.read"
       }
     },
     "/api/v1/network/export": {
@@ -19821,14 +20177,196 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
           }
         },
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "BearerToken": []
           }
         ],
-        "parameters": []
+        "parameters": [],
+        "x-required-scope": "pcsc.read"
+      },
+      "post": {
+        "summary": "Enroll an agent for HTTPS or mutual TLS",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "agent_id",
+                  "group_id"
+                ],
+                "properties": {
+                  "agent_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "group_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "certificate_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "exchange_principal_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "certificate_sha256"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "exchange_principal_id"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "x-required-scope": "pcsc.manage"
       }
     },
     "/api/v1/pcsc-readers": {
@@ -19946,14 +20484,181 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
           }
         },
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "BearerToken": []
           }
         ],
-        "parameters": []
+        "parameters": [],
+        "x-required-scope": "pcsc.read"
+      },
+      "post": {
+        "summary": "Assign a PC/SC source to one reader",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "agent_id",
+                  "reader_id",
+                  "source_id"
+                ],
+                "properties": {
+                  "agent_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "reader_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "source_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-scope": "pcsc.manage"
       }
     },
     "/api/v1/software-sims": {
@@ -22295,7 +23000,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "sim.read"
       }
     },
     "/api/v1/sims/{id}/balance-queries": {
@@ -22726,7 +23432,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "sim.read"
       }
     },
     "/api/v1/sim-activity-policies": {
@@ -25814,7 +26521,8 @@
             },
             "description": "Optional read-only capability bound to the current portal session."
           }
-        ]
+        ],
+        "x-required-scope": "dashboard.read"
       }
     },
     "/api/v1/dashboards/metrics": {
@@ -26077,7 +26785,8 @@
             },
             "description": "Optional read-only capability bound to the current portal session."
           }
-        ]
+        ],
+        "x-required-scope": "dashboard.read"
       }
     },
     "/api/v1/dashboards/topology": {
@@ -26340,7 +27049,8 @@
             },
             "description": "Optional read-only capability bound to the current portal session."
           }
-        ]
+        ],
+        "x-required-scope": "dashboard.read"
       }
     },
     "/api/v1/dashboards/incidents": {
@@ -26603,7 +27313,8 @@
             },
             "description": "Optional read-only capability bound to the current portal session."
           }
-        ]
+        ],
+        "x-required-scope": "dashboard.read"
       }
     },
     "/api/v1/dashboards/export": {
@@ -28769,7 +29480,8 @@
               "default": 50
             }
           }
-        ]
+        ],
+        "x-required-scope": "events.read"
       }
     },
     "/api/v1/events/stream": {
@@ -28925,7 +29637,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "events.read"
       }
     },
     "/api/v1/inbox/{id}": {
@@ -29051,7 +29764,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "messages.read"
       }
     },
     "/api/v1/messages/{id}/parts": {
@@ -29177,7 +29891,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "messages.read"
       }
     },
     "/api/v1/messages/{id}/attempts": {
@@ -29303,7 +30018,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "messages.read"
       }
     },
     "/api/v1/integration-principals": {
@@ -29854,7 +30570,39 @@
                     "items": {
                       "type": "string",
                       "maxLength": 64,
-                      "description": ""
+                      "description": "",
+                      "enum": [
+                        "bindings.read",
+                        "bindings.write",
+                        "calls.numbers.read",
+                        "calls.read",
+                        "config.backup",
+                        "config.read",
+                        "dashboard.read",
+                        "devices.maintain",
+                        "events.read",
+                        "inventory.read",
+                        "jobs.cancel",
+                        "jobs.read",
+                        "messages.addresses.read",
+                        "messages.body.read",
+                        "messages.read",
+                        "messages.send",
+                        "monitoring.read",
+                        "network.read",
+                        "ops.metrics.read",
+                        "pcsc.exchange",
+                        "pcsc.identify",
+                        "pcsc.manage",
+                        "pcsc.read",
+                        "remote.open",
+                        "server.read",
+                        "sim.identifiers.read",
+                        "sim.read",
+                        "ussd.body.read",
+                        "ussd.execute",
+                        "ussd.read"
+                      ]
                     }
                   },
                   "replace_token": {
@@ -34923,7 +35671,8 @@
             "BearerToken": []
           }
         ],
-        "parameters": []
+        "parameters": [],
+        "x-required-scope": "ops.metrics.read"
       }
     },
     "/api/v1/ussd/{id}/transcript": {
@@ -35030,11 +35779,17 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
           }
         },
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "BearerToken": []
           }
         ],
         "parameters": [
@@ -35046,7 +35801,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "x-required-scope": "ussd.read"
       }
     },
     "/api/v1/ussd/{id}/actions": {
@@ -35163,11 +35919,17 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
           }
         },
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "BearerToken": []
           }
         ],
         "parameters": [
@@ -35182,10 +35944,11 @@
           {
             "name": "X-CSRF-Token",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Required for cookie authentication."
           },
           {
             "name": "Idempotency-Key",
@@ -35229,7 +35992,51 @@
               }
             }
           }
-        }
+        },
+        "x-bearer-request": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action",
+                "step_id",
+                "command"
+              ],
+              "properties": {
+                "action": {
+                  "const": "reply"
+                },
+                "step_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "command": {
+                  "type": "string",
+                  "maxLength": 182
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "action",
+                "step_id"
+              ],
+              "properties": {
+                "action": {
+                  "const": "close"
+                },
+                "step_id": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          ]
+        },
+        "x-required-scope": "ussd.execute"
       }
     },
     "/api/v1/call-history": {
@@ -35372,11 +36179,17 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
           }
         },
         "security": [
           {
             "SessionCookie": []
+          },
+          {
+            "BearerToken": []
           }
         ],
         "parameters": [
@@ -35440,7 +36253,8 @@
               "maximum": 2147483647
             }
           }
-        ]
+        ],
+        "x-required-scope": "calls.read"
       }
     },
     "/api/v1/calls": {
@@ -39905,6 +40719,1684 @@
             }
           }
         ]
+      }
+    },
+    "/api/v1/token": {
+      "get": {
+        "summary": "Inspect the current token, groups and scopes",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [],
+        "x-required-scope": "any active token"
+      }
+    },
+    "/api/v1/devices/{id}/capabilities": {
+      "get": {
+        "summary": "Check the configured device profile and PC/SC eligibility for each line",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-required-scope": "inventory.read"
+      }
+    },
+    "/api/v1/devices/{id}/monitoring": {
+      "get": {
+        "summary": "Get last contact, uptime and hardware samples",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-required-scope": "monitoring.read"
+      }
+    },
+    "/api/v1/pcsc-readers/{id}": {
+      "get": {
+        "summary": "Get the reader by SIM source ID",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-required-scope": "pcsc.read"
+      }
+    },
+    "/api/v1/pcsc-agents/{id}": {
+      "get": {
+        "summary": "Get the PC/SC agent by agent ID",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-required-scope": "pcsc.read"
+      }
+    },
+    "/api/v1/call-history/{id}": {
+      "get": {
+        "summary": "Read one call record",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-required-scope": "calls.read"
+      }
+    },
+    "/api/v1/pcsc-agents/{id}/actions": {
+      "post": {
+        "summary": "Drain, resume or revoke an agent",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "connection_epoch"
+                ],
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "drain",
+                      "resume",
+                      "revoke"
+                    ]
+                  },
+                  "connection_epoch": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-scope": "pcsc.manage"
+      }
+    },
+    "/api/v1/pcsc-readers/{id}/identify": {
+      "post": {
+        "summary": "Confirm the SIM in the reader by source ID and current epochs",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sim_id",
+                  "connection_epoch",
+                  "card_epoch"
+                ],
+                "properties": {
+                  "sim_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "connection_epoch": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "card_epoch": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-scope": "pcsc.identify"
+      }
+    },
+    "/api/v1/pcsc-agents/{id}/sessions": {
+      "post": {
+        "summary": "Connect a PC reader with its dedicated token",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reader_id",
+                  "os"
+                ],
+                "properties": {
+                  "reader_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "os": {
+                    "enum": [
+                      "windows",
+                      "linux"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-scope": "pcsc.exchange"
+      }
+    },
+    "/api/v1/pcsc-readers/{id}/exchange": {
+      "post": {
+        "summary": "Report presence and take the next gateway command once",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "connection_epoch",
+                  "card_epoch",
+                  "state",
+                  "sequence"
+                ],
+                "properties": {
+                  "connection_epoch": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "card_epoch": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "state": {
+                    "enum": [
+                      "present",
+                      "empty",
+                      "unavailable",
+                      "needs_approval"
+                    ]
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "wait_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-required-scope": "pcsc.exchange"
+      }
+    },
+    "/api/v1/pcsc-readers/{id}/reply": {
+      "post": {
+        "summary": "Return one result for the pending command",
+        "description": "",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Service identity rate limit reached."
+          }
+        },
+        "security": [
+          {
+            "BearerToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "connection_epoch",
+                      "card_epoch",
+                      "request_id",
+                      "status"
+                    ],
+                    "properties": {
+                      "connection_epoch": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "card_epoch": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "request_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "status": {
+                        "const": "error"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "connection_epoch",
+                      "card_epoch",
+                      "request_id",
+                      "status",
+                      "data"
+                    ],
+                    "properties": {
+                      "connection_epoch": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "card_epoch": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "request_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "status": {
+                        "const": "ok"
+                      },
+                      "data": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{2}){2,258}$"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "connection_epoch",
+                      "card_epoch",
+                      "request_id",
+                      "status",
+                      "data",
+                      "protocol"
+                    ],
+                    "properties": {
+                      "connection_epoch": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "card_epoch": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "request_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "status": {
+                        "const": "ok"
+                      },
+                      "data": {
+                        "type": "string",
+                        "pattern": "^([0-9a-fA-F]{2}){2,33}$"
+                      },
+                      "protocol": {
+                        "const": "T=0"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "x-required-scope": "pcsc.exchange"
       }
     },
     "/ready": {

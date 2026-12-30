@@ -35,7 +35,7 @@ PARENTS = {
     'sims': (('source_id', 'sim_sources', True),),
     'bindings': (('sim_id', 'sims', False), ('line_id', 'lines', False)),
     'messages': (('sim_id', 'sims', True), ('line_id', 'lines', True)),
-    'ussd': (('line_id', 'lines', False),),
+    'ussd': (('line_id', 'lines', True), ('sim_id', 'sims', True)),
     'calls': (('line_id', 'lines', False),),
     'gateway_call_history': (('line_id', 'lines', True), ('sim_id', 'sims', True)),
     'remotes': (('device_id', 'devices', False),),
@@ -67,8 +67,8 @@ def group_predicate(table, subject, *, single_group=False):
         tests.append(f'{group} = ?' if single_group else
                      f'EXISTS (SELECT 1 FROM group_memberships WHERE user_id = ? AND group_id = {group})')
         params.append(subject)
-    if table == 'messages':
-        tests.append('(messages.sim_id IS NOT NULL OR messages.line_id IS NOT NULL)')
+    if table in ('messages', 'ussd', 'gateway_call_history'):
+        tests.append(f'({table}.sim_id IS NOT NULL OR {table}.line_id IS NOT NULL)')
     for field, parent, optional in PARENTS.get(table, ()):
         predicate, values = group_predicate(parent, subject, single_group=single_group)
         foreign = f'{table}.{field}'

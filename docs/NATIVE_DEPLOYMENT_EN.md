@@ -868,6 +868,13 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 128 adds [external client access](EXTERNAL_DEVELOPER_API_EN.md), group traffic events and HTTPS reader sessions.
+Keep the existing gateway wrapping key and share it with the API and native Remote SIM listener.
+Use HTTPS and allow outbound requests from each reader PC to the HTTPS origin.
+Do not expose a new reader port for token clients. Check `/ready`, `/openapi-external.json` and `GET /api/v1/token`
+after the server update. Issue separate tokens for management and reader exchange.
+Existing message consumers need `messages.addresses.read` for SMS addresses.
+
 Schema 127 adds [gateway radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#gateway-radio-settings)
 and an estimate of the next firmware poll for each modem. Keep the existing
 PPTP and certificate options. The migration sends no configuration changes.
