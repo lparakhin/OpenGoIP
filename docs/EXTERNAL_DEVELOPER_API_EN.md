@@ -180,36 +180,75 @@ Your terminal must give the gateway exclusive use of the card during a lease.
 Stop local terminal procedures before you offer the card. Do not select files, send automatic
 toolkit responses or reset the card independently while the gateway controls it.
 
+### Share one token across trusted terminals
+
+One `pcsc.exchange` token can serve multiple terminals at the same time.
+Use the same `exchange_principal_id` for all their agents. Use one card per terminal.
+
 | Terminal | Exchange identity | Agent ID | Reader ID | SIM source | Target |
 |---|---|---|---|---|---|
-| A | PC-A | desk-a | one | SOURCE_A | LINE_A |
-| B | PC-B | desk-b | one | SOURCE_B | LINE_B |
+| A | READER_PRINCIPAL | desk-a | one | SOURCE_A | LINE_A |
+| B | READER_PRINCIPAL | desk-b | one | SOURCE_B | LINE_B |
 
-Run a separate poll loop for each row. Both terminals can work at the same time.
-Each HTTPS agent has one reader. A reader ID is local to its agent.
-Use distinct identities and tokens to isolate the terminals. A new session for desk-a replaces
-the previous session for desk-a. It does not replace the session for desk-b.
+Each agent has one reader. Its local reader ID can be the same on both PCs.
+Give each PC a different agent ID, source, SIM and target line. Run one poll loop per row.
+A new session for `desk-a` closes only its prior session. Terminal B can keep its lease.
+Keep `source_id`, `connection_epoch`, `card_epoch`, the poll sequence and command IDs in each loop.
+The server rejects a poll or reply with the other terminal's connection epoch.
+If two older sessions already have the same token and epoch, stop both loops. Check the assignments.
+Start fresh sessions and identify both cards again.
+
+Anyone with the shared token can start a new session for any agent of that identity in its groups.
+Share the token only between trusted PCs. Use separate identities and tokens for independent access.
+All clients of one identity share its rate limits. If you revoke or replace a token, all terminals
+that use it lose access. To withdraw one PC, revoke its agent. If the PC lost the token,
+rotate the shared token for all remaining PCs.
 
 ### Prepare each reader
 
-1. As an administrator, create a service identity in the group of the gateway for each PC.
-   Issue a token with only `pcsc.exchange` to that PC. Record the **principal ID** for the operator.
-2. Use the management token for the four requests below. Replace each placeholder with a real value.
+1. As an administrator, create a service identity in the gateway group.
+   Issue a token with only `pcsc.exchange`. Store it securely on both PCs.
+   Give the operator the **principal ID** as `READER_PRINCIPAL`. Keep the token out of enrollment requests.
+2. Use the management token for the requests below. Replace each placeholder with a real value.
    Use `pcsc.manage` for enrollment. Use `pcsc.read`, `pcsc.identify`, `sim.read`, `bindings.write`,
    `bindings.read`, `inventory.read` and `jobs.read` to check and operate the route.
-3. Save the `id` from the first response as `SOURCE_A` and the `id` from the second response as `SIM_A`.
-   The SIM record needs the correct IMSI or ICCID. The platform does not probe an unassigned card to obtain it.
+3. Save the `id` from each source response as `SOURCE_A` or `SOURCE_B`. Save the SIM IDs as `SIM_A` and `SIM_B`.
+   Each SIM record needs the correct IMSI or ICCID. The platform does not probe an unassigned card to obtain it.
 
 ```bash
 post_goip sim-sources source-a '{"name":"Terminal A","kind":"pcsc_reader","group_id":"GROUP"}'
 post_goip sims card-a '{"label":"Card A","source_id":"SOURCE_A","group_id":"GROUP","imsi":"IMSI_A"}'
-post_goip pcsc-agents agent-a '{"agent_id":"desk-a","group_id":"GROUP","exchange_principal_id":"PC_A_PRINCIPAL"}'
+post_goip pcsc-agents agent-a '{"agent_id":"desk-a","group_id":"GROUP","exchange_principal_id":"READER_PRINCIPAL"}'
 post_goip pcsc-readers reader-a '{"agent_id":"desk-a","reader_id":"one","source_id":"SOURCE_A"}'
+
+post_goip sim-sources source-b '{"name":"Terminal B","kind":"pcsc_reader","group_id":"GROUP"}'
+post_goip sims card-b '{"label":"Card B","source_id":"SOURCE_B","group_id":"GROUP","imsi":"IMSI_B"}'
+post_goip pcsc-agents agent-b '{"agent_id":"desk-b","group_id":"GROUP","exchange_principal_id":"READER_PRINCIPAL"}'
+post_goip pcsc-readers reader-b '{"agent_id":"desk-b","reader_id":"one","source_id":"SOURCE_B"}'
 ```
 
-Check `GET /devices/{id}/capabilities` for the target line. The native relay requires a hardware
-profile with `pcsc.t0` and `sim.bind`, the exact model and firmware, and the long Remote SIM format.
-A portal administrator must verify the hardware before profile admission.
+### Check the gateway before binding
+
+The gateway uses its existing Remote SIM connection to the server. Only the PC sends a Bearer token.
+GoIP-1 GHSFVT 68-2, 68-9, 68-10 and 68-11 OGIP008 and GST1610 70-19 OGIP008 and OGIP009
+have the Long Command option. This connection needs no new HTTPS code in the firmware.
+The option alone cannot confirm the modem, reader, card protocol or network timing.
+
+```bash
+get_goip devices/DEVICE_ID/capabilities
+```
+
+Check `profile_matches`, `evidence_kind` and the entry for your `line_id`.
+The `long_command` flag reports the server configuration. Check the same setting on the gateway.
+`pcsc_configured: true` means that the enabled gateway and line meet the configuration checks.
+It does not confirm a live reader, a successful card exchange or cellular registration.
+The server rejects a binding without the required profile or Long Command with HTTP 409.
+
+A hardware profile is a server record for an exact gateway model and firmware version.
+It must have `evidence_kind: hardware` and both `pcsc.t0` and `sim.bind`.
+Use a real test reference for the model and firmware. Check the T=0 reset and ATR, card responses,
+a fresh matching SIM report from the gateway and release on a controlled bench. Record the modem,
+reader, card protocol and timing. A firmware version or a simulated test cannot replace this evidence.
 Open **Hardware profile → Add tested profile** for the gateway. Enter the test reference and
 select **Bind a PC/SC terminal via HTTPS**. This option sets both capabilities. Review the
 other tested operations before you save. A new profile replaces the prior profile on that gateway.
@@ -223,12 +262,18 @@ Set `OPENGOIP_URL` and `OPENGOIP_TOKEN` in the PC process. Use the PC token here
 From the repository or the extracted developer package, run this command.
 
 ```bash
-python -m goipcore.pcsc_https_client --agent desk-a --reader one --name "EXACT PC/SC READER NAME"
+# On PC A
+python -m goipcore.pcsc_https_client --agent desk-a --reader one --name "EXACT READER NAME ON A"
+
+# On PC B, with the same OPENGOIP_TOKEN
+python -m goipcore.pcsc_https_client --agent desk-b --reader one --name "EXACT READER NAME ON B"
 ```
 
 Use `--ca /path/to/ca.pem` for a private certificate authority. Never disable verification.
 For an existing terminal emulator, implement `Terminal` in [pcsc_https_client.py](../goipcore/pcsc_https_client.py).
-Pass that object to `ReaderClient(transport.post, terminal)`. Do not start a second reader process.
+Pass that object to `ReaderClient(transport.post, terminal)`. Use a separate `Transport` and `ReaderClient`
+for each reader, even if they share the same token. Keep each client on its own thread.
+Do not start a second reader process for the same card.
 Supply `presence()` with a state and a change counter, `reset()` with ATR bytes,
 `transmit(apdu)` with response bytes including SW1 and SW2, and an idempotent `release()`.
 Call `start(agent, reader, platform)`, then `poll()` in a loop and `close()` on exit.
@@ -241,7 +286,8 @@ The epoch values below are examples. Keep all counters as integers.
 
 1. POST `/pcsc-agents/desk-a/sessions` with a new idempotency key and
    `{"reader_id":"one","os":"windows"}` or use `linux`. Save the returned `connection_epoch`
-   and `source_id`. Use the source ID in all reader paths.
+   and `source_id`. Use the source ID in all reader paths. Use the exact returned epoch.
+   Other agents can connect between sessions. The next epoch for this PC can skip numbers.
 2. POST `/pcsc-readers/SOURCE_A/exchange`. Set `Idempotency-Key` to `connection_epoch-sequence`,
    for example `7-1`. Start the sequence at 1. Increase it for each poll.
    Start the card epoch at 1. Increase it on insertion, removal, replacement or a state change.
@@ -288,6 +334,10 @@ Read the current epochs from the reader. Confirm the physical card before identi
 get_goip pcsc-readers/SOURCE_A
 post_goip pcsc-readers/SOURCE_A/identify identify-a '{"connection_epoch":7,"card_epoch":1,"sim_id":"SIM_A"}'
 post_goip bindings bind-a '{"line_id":"LINE_A","sim_id":"SIM_A","connection_epoch":7,"card_epoch":1}'
+
+get_goip pcsc-readers/SOURCE_B
+post_goip pcsc-readers/SOURCE_B/identify identify-b '{"connection_epoch":8,"card_epoch":1,"sim_id":"SIM_B"}'
+post_goip bindings bind-b '{"line_id":"LINE_B","sim_id":"SIM_B","connection_epoch":8,"card_epoch":1}'
 ```
 
 Check the job, the reader lease and the binding. A successful reset alone cannot confirm a binding.

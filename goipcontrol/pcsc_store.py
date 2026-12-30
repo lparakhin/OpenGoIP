@@ -15,10 +15,15 @@ from .jobs import QueueError, active_attempt, change_status, close_attempt, snap
 ADMIN = {'username': 'pcsc-admin'}
 READ_STATES = ('unavailable', 'needs_approval', 'empty', 'present')
 RECENT = "last_seen > clock_timestamp()-INTERVAL '12 seconds'"
+# Older HTTPS sessions could share both the token and the epoch. Require
+# a fresh login for an ambiguous session before it can carry a card request.
+UNIQUE_SESSION = """NOT EXISTS (SELECT 1 FROM pcsc_agents peer
+    WHERE peer.exchange_token_id=a.exchange_token_id AND peer.connection_epoch=a.connection_epoch
+    AND peer.id<>a.id AND peer.connected AND NOT peer.revoked)"""
 LIVE = f"""(a.connected AND NOT a.revoked AND a.{RECENT} AND
     (a.exchange_principal_id IS NULL OR EXISTS (SELECT 1 FROM external_tokens tx
      JOIN users u ON u.id=tx.principal_id JOIN group_memberships g ON g.user_id=u.id AND g.group_id=a.group_id
-     WHERE tx.id=a.exchange_token_id AND tx.revoked_at IS NULL AND tx.expires_at>clock_timestamp()
+     WHERE {UNIQUE_SESSION} AND tx.id=a.exchange_token_id AND tx.revoked_at IS NULL AND tx.expires_at>clock_timestamp()
      AND 'pcsc.exchange'=ANY(tx.scopes) AND tx.principal_id=a.exchange_principal_id AND u.enabled=1 AND u.role='operator')))"""
 
 

@@ -4,7 +4,9 @@
 [Bearer contract](openapi-external.json) and an [integration guide](EXTERNAL_DEVELOPER_API_EN.md).
 The portal can issue and revoke application tokens. External clients can monitor devices,
 manage bindings, read SMS, USSD and call events, and supply a card from an HTTPS terminal.
-Each PC owns its reader. The relay can serve two independent cards at the same time.
+Each PC owns its reader. [Trusted terminals](EXTERNAL_DEVELOPER_API_EN.md#share-one-token-across-trusted-terminals)
+can use one exchange token at the same time. Each agent has its own source and session.
+The gateway uses Remote SIM with Long Command. A matching tested T=0 profile is mandatory.
 The tests use isolated PostgreSQL schemas and simulated hardware. Physical reader,
 gateway and wide-area network tests remain open.
 

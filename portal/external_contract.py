@@ -27,7 +27,7 @@ NEW = {
     'pcsc-readers': 'Assign a PC/SC source to one reader',
     'pcsc-agents/{id}/actions': 'Drain, resume or revoke an agent',
     'pcsc-readers/{id}/identify': 'Confirm the SIM in the reader by source ID and current epochs',
-    'pcsc-agents/{id}/sessions': 'Connect a PC reader with its dedicated token',
+    'pcsc-agents/{id}/sessions': 'Start a reader session for one agent',
     'pcsc-readers/{id}/exchange': 'Report presence and take the next gateway command once',
     'pcsc-readers/{id}/reply': 'Return one result for the pending command',
 }
@@ -110,6 +110,12 @@ def register_external(paths, operation):
                 for p in op['parameters']:
                     if p['name'] == 'X-CSRF-Token':
                         p.update(required=False, description='Required for cookie authentication.')
+            if route == 'pcsc-agents/{id}/sessions':
+                op['description'] = (
+                    'Trusted terminals can share a pcsc.exchange token. Enroll each agent with the same '
+                    'exchange_principal_id and a different SIM source. A new session replaces only this '
+                    'agent session. Use the returned source_id and connection_epoch together for all polls '
+                    'and replies. Revocation of the token stops all sessions that use it.')
             op['x-required-scope'] = scope or 'any active token'
             op['responses']['429'] = {'description': 'Service identity rate limit reached.'}
     issue = paths[ROOT + 'integration-principals/{id}/tokens']['post']
@@ -235,7 +241,8 @@ for resource, name in NAMES.items():
     RESULTS[resource] = page(ref(name), True)
     RESULTS[resource+'/{id}'] = ref(name)
 SYNC = {
-    'pcsc-agents/{id}/sessions': record(('connection_epoch','source_id'), connection_epoch=INT, source_id=ID),
+    'pcsc-agents/{id}/sessions': record(('connection_epoch','source_id'), source_id=ID,
+        connection_epoch={**INT, 'minimum': 1, 'description': 'Use this value as returned. It can skip numbers for one agent.'}),
     'pcsc-readers/{id}/exchange': record(('lease','command'), lease=NULL_INT,
                                         command={'oneOf':[ref('ReaderCommand'), {'type':'null'}]}),
     'pcsc-readers/{id}/reply': record(('accepted',), accepted=BOOL),

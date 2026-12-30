@@ -25,7 +25,7 @@ Rotate a token with `replace_token` in the issue request. This revokes the speci
 | `calls.read`, `calls.numbers.read` | Call history and optional remote number access |
 | `monitoring.read` | Scoped device monitoring, registration and hardware history |
 | `pcsc.read`, `pcsc.manage`, `pcsc.identify` | Reader status, enrollment and card confirmation |
-| `pcsc.exchange` | Dedicated terminal token for HTTPS session, exchange and reply |
+| `pcsc.exchange` | HTTPS session, exchange and reply. Trusted terminals can [share this token](EXTERNAL_DEVELOPER_API_EN.md#share-one-token-across-trusted-terminals). |
 | `ussd.read`, `ussd.body.read`, `ussd.execute` | USSD metadata, optional command and response text, and USSD start, reply and close jobs |
 | `remote.open`, `config.read`, `config.backup`, `devices.maintain` | Remote request records and jobs, redacted configurations, backup jobs, and typed reboot jobs |
 | `jobs.read`, `jobs.cancel` | Job records, attempts, and cancellation before dispatch |

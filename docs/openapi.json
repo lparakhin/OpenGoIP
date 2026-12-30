@@ -41809,8 +41809,8 @@
     },
     "/api/v1/pcsc-agents/{id}/sessions": {
       "post": {
-        "summary": "Connect a PC reader with its dedicated token",
-        "description": "",
+        "summary": "Start a reader session for one agent",
+        "description": "Trusted terminals can share a pcsc.exchange token. Enroll each agent with the same exchange_principal_id and a different SIM source. A new session replaces only this agent session. Use the returned source_id and connection_epoch together for all polls and replies. Revocation of the token stops all sessions that use it.",
         "responses": {
           "200": {
             "description": "Success",

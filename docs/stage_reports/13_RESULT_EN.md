@@ -1,5 +1,40 @@
 # Stage 13 result
 
+## Shared reader tokens
+
+API-A01, API-A02, API-Q01, API-Q04, PCSC-19 to PCSC-24, PCSC-28 and PCSC-29.
+
+Two agents could both start with epoch 1. With one token and the same poll sequence,
+a request to the wrong reader could then pass the session check.
+[Session creation](../../goipcontrol/pcsc_https.py) uses the existing database write lock
+to allocate the next connection epoch for the service identity. Polls and replies still use
+the reader row and lease for the selected source. They do not hold the allocation lock.
+The [reader store](../../goipcontrol/pcsc_store.py) excludes ambiguous older sessions.
+A new login resets only the agent that connects. Token expiry and revocation apply to all its sessions.
+The [guide](../EXTERNAL_DEVELOPER_API_EN.md#share-one-token-across-trusted-terminals) describes
+the trust boundary, the shared request limits, two enrollment examples and the profile checks.
+
+- `python3 -m unittest -v test_service_api test_external_integrations test_pcsc_integration test_gateway_calls test_foundation.PostgresTests.test_runtime_openapi_and_english_portal test_gateway_registration.GatewayRegistrationTests.test_token_menu_requires_the_original_credential_and_the_current_step`
+  passed 44 tests with temporary PostgreSQL schemas.
+  [Session tests](../../tests_postgres/test_service_api.py) start two TLS clients at the same time
+  with one token, the same local reader alias and the same key on different agent paths.
+  They check swapped sources, old sessions, reconnect and token revocation. A separate relay test
+  waits for both simulated gateways to send reset and read commands. It checks the replies in reverse
+  order, duplicate replies and wrong request IDs. It uses GoIP-1 GHSFVT 68-11 OGIP008 and
+  GoIP-4 GST1610 70-19 OGIP009 as test metadata. Both versions fail admission without a tested profile.
+- `python3 -m unittest discover -s tools/firmware_lab -p test_pcsc_transport.py -v` checks all ten
+  pinned gateway images. The [package test](../../tools/firmware_lab/test_pcsc_transport.py)
+  finds the Long Command selection and the corresponding SIMPIPE command in four GHSFVT OGIP008
+  files and all three DSP variants of GST1610 OGIP008 and OGIP009. It does not execute the modem.
+- `python3 tools/check_dev.py`, `python3 tools/build_openapi.py --check`, `npm run check:portal`
+  and `npm run test:ui` passed. `python3 tools/check_external_api.py` checked all 73 operations.
+  The token flow from [the browser suite](../../tools/test_noc_browser.mjs) passed separately
+  in Chromium. It covered the shared token instructions, issue and revocation at 390 and 1366 pixels.
+
+Schema 128 and the HTTPS request fields stay the same. The reader needs exclusive access to a
+direct-convention T=0 card. No physical modem, reader, carrier network or WAN timing was tested.
+The package and software checks cannot serve as hardware admission evidence.
+
 ## External clients and PC terminals
 
 Use the [developer guide](../EXTERNAL_DEVELOPER_API_EN.md) and [external contract](../openapi-external.json).

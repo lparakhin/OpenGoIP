@@ -873,6 +873,9 @@ Keep the existing gateway wrapping key and share it with the API and native Remo
 Use HTTPS and allow outbound requests from each reader PC to the HTTPS origin.
 Do not expose a new reader port for token clients. Check `/ready`, `/openapi-external.json` and `GET /api/v1/token`
 after the server update. Issue separate tokens for management and reader exchange.
+Trusted terminals can [share an exchange token](EXTERNAL_DEVELOPER_API_EN.md#share-one-token-across-trusted-terminals).
+Use a separate agent ID and SIM source for each terminal. End existing assignments before you change credentials.
+Start new reader sessions after the update. Use the connection epoch from each response.
 Existing message consumers need `messages.addresses.read` for SMS addresses.
 
 Schema 127 adds [gateway radio settings](GS_AND_MODEM_AT_REFERENCE_EN.md#gateway-radio-settings)

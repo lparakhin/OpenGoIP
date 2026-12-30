@@ -1,5 +1,18 @@
 # Development progress
 
+## Shared reader tokens
+
+API-A01, API-A02, API-Q01, API-Q04, PCSC-19 to PCSC-24, PCSC-28 and PCSC-29.
+
+The [session handler](../goipcontrol/pcsc_https.py) assigns a distinct connection epoch to each
+HTTPS login under one service identity. Each reader keeps its own card state, lease and poll sequence.
+The [guide](EXTERNAL_DEVELOPER_API_EN.md#share-one-token-across-trusted-terminals) shows two terminals
+with the same token. The [stage report](stage_reports/13_RESULT_EN.md#shared-reader-tokens)
+lists the concurrent HTTPS, relay and package checks. No database or gateway image change is necessary.
+`python3 -m unittest -v test_service_api` passed as part of 44 PostgreSQL tests.
+`python3 -m unittest discover -s tools/firmware_lab -p test_pcsc_transport.py -v` checked ten packages.
+Physical reader and modem checks remain open for each device profile.
+
 ## External clients and PC terminals
 
 API-01 to API-04, API-A01, API-A02, API-A04 to API-A06, API-A08, API-D04,

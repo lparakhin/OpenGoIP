@@ -24,7 +24,7 @@ from .database import Connection
 # outstanding poll. A notification never carries a card command or a result.
 WAITERS = BoundedSemaphore(16)
 TIMEOUT = 4
-ACTIVE = """a.connected AND NOT a.revoked AND a.last_seen>clock_timestamp()-interval '12 seconds'
+ACTIVE = f"""a.connected AND NOT a.revoked AND a.{pcsc_store.RECENT} AND {pcsc_store.UNIQUE_SESSION}
     AND t.id=a.exchange_token_id AND t.principal_id=a.exchange_principal_id
     AND t.revoked_at IS NULL AND t.expires_at>clock_timestamp() AND 'pcsc.exchange'=ANY(t.scopes)
     AND EXISTS (SELECT 1 FROM group_memberships m JOIN users u ON u.id=m.user_id
@@ -61,8 +61,12 @@ def connect(db, actor, agent, body):
     if body['os'] not in ('windows', 'linux') or actor['role'] != 'operator':
         raise APIError(422, 'Use an operator service identity and a supported reader OS')
     reader = ident(body['reader_id'])
+    # external_api.write holds the database write lock during allocation. A token can
+    # serve several agents. A poll for the wrong source must fail even at first login.
     item = db.execute("""UPDATE pcsc_agents a SET connected=true,os=?,exchange_token_id=?,
-        connection_epoch=a.connection_epoch+1,poll_sequence=0,last_seen=clock_timestamp()
+        connection_epoch=(SELECT max(peer.connection_epoch)+1 FROM pcsc_agents peer
+                          WHERE peer.exchange_principal_id=a.exchange_principal_id),
+        poll_sequence=0,last_seen=clock_timestamp()
         FROM pcsc_readers r,sim_sources s,group_memberships m WHERE a.id=? AND NOT a.revoked AND NOT a.draining
         AND a.exchange_principal_id=? AND m.user_id=a.exchange_principal_id AND m.group_id=a.group_id
         AND r.agent_id=a.id AND r.id=? AND r.source_id=s.id AND s.group_id=a.group_id AND s.enabled=1

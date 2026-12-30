@@ -204,11 +204,14 @@ class ServiceAPI(NetworkFixture):
         self.assertIn('pcsc.reader.changed', [e['event_type'] for e in self.get('events')['items']])
 
 
-    def https_fixture(self, agent='pc'):
+    def https_fixture(self, agent='pc', token=None):
         from pydantic import SecretStr
         self.settings.gateway_wrapping_key = SecretStr('45'*32)
-        pc = self.post('integration-principals', {'label':'The desk '+agent,'groups':[self.group]})['id']
-        token = self.token(['pcsc.exchange'], pc)
+        if token is None:
+            pc = self.post('integration-principals', {'label':'The desk '+agent,'groups':[self.group]})['id']
+            token = self.token(['pcsc.exchange'], pc)
+        else:
+            pc = self.get('token', token)['principal_id']
         source, sim = self.provision(agent, exchange_principal_id=pc)
         sessions = f'pcsc-agents/{agent}/sessions'
         reader = 'pcsc-readers/' + source
@@ -217,14 +220,79 @@ class ServiceAPI(NetworkFixture):
         self.send(sessions, start, 404, self.token(['pcsc.exchange']))
         connected = self.send(sessions, start, 200, token, 'start')
         self.assertEqual(self.send(sessions, start, 200, token, 'start'), connected)
-        self.assertEqual(connected, {'source_id':source,'connection_epoch':1})
+        self.assertEqual(connected['source_id'], source)
         self.get('messages', token, 403)
-        epochs = {'connection_epoch':1,'card_epoch':1}
+        epochs = {'connection_epoch':connected['connection_epoch'],'card_epoch':1}
         poll = {**epochs, 'state':'present', 'sequence':1, 'wait_ms':0}
-        self.assertEqual(self.send(reader+'/exchange', poll, 200, token, '1-1'), {'command':None,'lease':None})
-        self.send(reader+'/exchange', poll, 409, token, '1-1')
+        key = f"{connected['connection_epoch']}-1"
+        self.assertEqual(self.send(reader+'/exchange', poll, 200, token, key), {'command':None,'lease':None})
+        self.send(reader+'/exchange', poll, 409, token, key)
         self.send(reader+'/identify', {**epochs,'sim_id':sim})
         return token, reader, sim, epochs
+
+    def test_one_token_concurrent_sessions(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from pydantic import SecretStr
+        from goipcore.pcsc_https_client import Transport
+
+        self.settings.gateway_wrapping_key = SecretStr('45'*32)
+        principal = self.post('integration-principals', {'label':'Reader PCs','groups':[self.group]})['id']
+        token = self.token(['pcsc.exchange'], principal)
+        sources = {agent: self.provision(agent, exchange_principal_id=principal)[0] for agent in ('pc', 'pc2')}
+        start = {'reader_id':'one', 'os':'linux'}
+        url, ca = self.https_origin()
+        ready = Barrier(2, timeout=5)
+
+        def connect(agent):
+            transport = Transport(url, token['Authorization'].split()[1], ca)
+            try:
+                ready.wait()
+                return transport.post(f'pcsc-agents/{agent}/sessions', start, 'start')
+            finally:
+                transport.http.close()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            left, right = pool.map(connect, sources)
+        self.assertEqual([left['source_id'], right['source_id']], list(sources.values()))
+        self.assertNotEqual(left['connection_epoch'], right['connection_epoch'])
+
+        def poll(session, destination, sequence, status=200):
+            epoch = session['connection_epoch']
+            body = dict(connection_epoch=epoch, card_epoch=1, state='present', sequence=sequence, wait_ms=0)
+            return self.send('pcsc-readers/'+destination['source_id']+'/exchange', body,
+                             status, token, f'{epoch}-{sequence}')
+
+        for agent, session in zip(sources, (left, right)):
+            self.assertEqual(self.send(f'pcsc-agents/{agent}/sessions', start, 200, token, 'start'), session)
+        poll(left, right, 1, 409)
+        poll(right, left, 1, 409)
+        poll(left, left, 1)
+        poll(right, right, 1)
+        new = self.send('pcsc-agents/pc/sessions', start, 200, token)
+        self.assertGreater(new['connection_epoch'], max(left['connection_epoch'], right['connection_epoch']))
+        poll(left, left, 2, 409)
+        poll(new, new, 1)
+        poll(right, right, 2)
+        self.post('integration-tokens/' + self.get('token', token)['token_id'] + '/revoke', {})
+        for session in (new, right):
+            poll(session, session, 3, 401)
+            self.assertFalse(self.get('pcsc-readers/'+session['source_id'])['connected'])
+
+    def test_older_overlapping_sessions_cannot_exchange(self):
+        token, first, _, epochs = self.https_fixture()
+        _, second, _, _ = self.https_fixture('pc2', token)
+        with Connection(self.settings) as db:
+            # Simulate the old per-agent counter on an already connected reader.
+            db.execute("UPDATE pcsc_agents SET connection_epoch=? WHERE id='pc2'", (epochs['connection_epoch'],))
+        for reader in (first, second):
+            self.assertFalse(self.get(reader)['connected'])
+            self.send(reader + '/exchange', dict(epochs, state='present', sequence=2, wait_ms=0),
+                      409, token, '1-2')
+        for agent in ('pc', 'pc2'):
+            self.send(f'pcsc-agents/{agent}/sessions', {'reader_id':'one', 'os':'linux'}, 200, token)
+        self.assertTrue(self.get(first)['connected'])
+        self.assertTrue(self.get(second)['connected'])
 
     def test_https_session_reconnect_and_revoke(self):
         token, reader, sim, epochs = self.https_fixture()
@@ -240,24 +308,42 @@ class ServiceAPI(NetworkFixture):
         self.send(old, body, 401, token)
         self.assertFalse(self.get(reader)['connected'])
 
-    def native_route(self, sim, epochs, relay=None):
+    def test_gateway_release_name_cannot_admit_a_reader(self):
+        _, _, sim, epochs = self.https_fixture()
+        for base, capacity, model, firmware in [(728, 1, 'GoIP-1', 'GHSFVT-1.1-68-11-OGIP008'),
+                                                (729, 4, 'GoIP-4', 'GST1610-1.01-70-19-OGIP009')]:
+            with self.subTest(firmware):
+                device = self.post('devices', {'name':model,'kind':'gateway','model':model,'firmware':firmware,
+                                               'group_id':self.group,'capacity':capacity})['id']
+                self.post('devices/'+device+'/registration', {'protocol':'sim','line':0,'source_ip':'127.0.0.1',
+                          'transport':'tcp','base_id':base,'secret':'fixture-sim-password','data_format':'long'})
+                line = self.get('devices/'+device+'/capabilities')['lines'][0]
+                self.assertTrue(line['long_command'])
+                self.assertFalse(line['pcsc_configured'])
+                self.send('bindings', dict(epochs, sim_id=sim, line_id=line['line_id']), 409)
+
+    def native_route(self, sim, epochs, relay=None, *, profile_code='native-sim-framed',
+                     model='Test', firmware='Fixture v1', capacity=1):
         from unittest.mock import Mock
         from goipcontrol import native_sim_relay
         from goipcore import sim_transport as wire
         link = 'link2' if relay else 'link'
-        profile = self.get('device-profiles')['items'][0]['id'] if relay else self.post('device-profiles', {
-            'code':'native-sim-framed','model':'Test','firmware':'Fixture v1','device_kind':'gateway',
+        profile = self.post('device-profiles', {
+            'code':profile_code,'revision':2 if relay else 1,'model':model,'firmware':firmware,'device_kind':'gateway',
             'evidence_kind':'hardware','evidence_ref':'Synthetic admission test','capabilities':['pcsc.t0','sim.bind'],
         })['id']
-        device = self.post('devices', {'name':'Desk line '+link,'kind':'gateway','model':'Test','firmware':'Fixture v1',
-                           'group_id':self.group,'profile_id':profile})['id']
+        device = self.post('devices', {'name':'Desk line '+link, 'kind':'gateway','model':model,'firmware':firmware,
+                           'capacity':capacity,'group_id':self.group,'profile_id':profile})['id']
         self.post('devices/'+device+'/registration', {'protocol':'sim','line':0,'source_ip':'127.0.0.1',
                   'transport':'tcp','base_id':729 if relay else 728,'secret':'fixture-sim-password','data_format':'long'})
-        line = self.get('lines', device_id=device)['items'][0]['id']
+        capabilities = self.get('devices/'+device+'/capabilities')
+        self.assertTrue(capabilities['profile_matches'])
+        self.assertEqual(len(capabilities['lines']), capacity)
+        self.assertTrue(all(row['pcsc_configured'] for row in capabilities['lines']))
+        line = capabilities['lines'][0]['line_id']
         with Connection(self.settings) as db:
             credential = db.execute("UPDATE remote_sim_credentials SET tcp_connection_id=? "
-                                    "WHERE device_id=? RETURNING generation,wire_id", (link,device)).fetchone()
-        self.assertTrue(self.get('devices/'+device+'/capabilities')['lines'][0]['pcsc_configured'])
+                                    "WHERE device_id=? AND ordinal=1 RETURNING generation,wire_id", (link,device)).fetchone()
         binding = self.send('bindings', dict(epochs,sim_id=sim,line_id=line), 202)
         relay = relay or native_sim_relay.NativeRelay(self.settings)
         writer = Mock()
@@ -267,6 +353,69 @@ class ServiceAPI(NetworkFixture):
                                             device,1,'tcp',b'',writer)
         relay.sessions[(wire.MODULE,session.wire_id)] = session
         return relay, session, binding
+
+    def test_one_token_parallel_gateway_routes(self):
+        import asyncio
+        from goipcore import sim_transport as wire
+
+        left = self.https_fixture()
+        token = left[0]
+        right = self.https_fixture('pc2', token)
+        # Exercise the portal's profile type in this isolated test schema.
+        # These are simulated gateway messages. No equipment qualification is implied.
+        relay, first, _ = self.native_route(*left[2:], profile_code='native-sms-utf8',
+                                            model='GoIP-1', firmware='GHSFVT-1.1-68-11-OGIP008')
+        _, second, _ = self.native_route(*right[2:], relay, profile_code='native-sms-utf8',
+                                         model='GoIP-4', firmware='GST1610-1.01-70-19-OGIP009', capacity=4)
+        peer = ('127.0.0.1', 10000)
+
+        async def run_pair(seq, payloads, results):
+            def start(session, data):
+                frame = wire.SignedFrame.build(session.wire_id, 0 if data else 50, wire.MODULE,
+                                               seq, b'fixture-key', bytes.fromhex(data))
+                return asyncio.create_task(relay.handle(session, frame, peer))
+
+            async def take(terminal):
+                _, reader, _, epochs = terminal
+                poll = dict(epochs, state='present', sequence=seq+1, wait_ms=2500)
+                key = f"{epochs['connection_epoch']}-{seq+1}"
+                return await asyncio.to_thread(self.send, reader+'/exchange', poll, 200, token, key)
+
+            tasks = [start(first, payloads[0]), start(second, payloads[1])]
+            try:
+                # The two requests must be in flight before either card replies.
+                a, b = await asyncio.gather(take(left), take(right))
+                self.assertNotEqual(a['lease'], b['lease'])
+                x, y = a['command'], b['command']
+                self.assertNotEqual(x['request_id'], y['request_id'])
+                for command, data in zip((x, y), payloads):
+                    self.assertEqual(command['operation'], 'transmit' if data else 'reset')
+                    self.assertEqual(command.get('data', ''), data)
+                # A wrong URL, a wrong request ID, and a repeated reply must all fail.
+                for origin, other, command, result in ((right, left, y, results[1]), (left, right, x, results[0])):
+                    key = command['request_id']
+                    answer = dict(origin[3], request_id=key, status='ok', data=result)
+                    if command['operation'] == 'reset':
+                        answer['protocol'] = 'T=0'
+                    self.send(other[1]+'/reply', answer, 409, token, key)
+                    self.send(other[1]+'/reply', dict(answer, **other[3]), 409, token, key)
+                    self.send(origin[1]+'/reply', answer, 200, token, key)
+                    self.send(origin[1]+'/reply', answer, 409, token, key)
+            finally:
+                await asyncio.gather(*tasks)
+            for session, data, result in zip((first, second), payloads, results):
+                frame = wire.SignedFrame.decode(session.writer.write.call_args.args[0])
+                self.assertEqual(frame.payload, bytes.fromhex(('b0' if data else '') + result))
+
+        async def exercise():
+            await run_pair(1, ('', ''), ('3b00', '3b0101'))
+            await run_pair(2, ('a0b0000002', 'a0b0000202'), ('11229000', '33449000'))
+            self.send('pcsc-agents/pc/sessions', {'reader_id':'one','os':'linux'}, 200, token)
+            self.assertFalse(self.get(left[1])['leased'])
+            self.assertTrue(self.get(right[1])['leased'])
+            self.assertTrue(self.get(right[1])['identified'])
+
+        asyncio.run(exercise())
 
     def test_two_terminal_routes_are_independent(self):
         import asyncio
@@ -353,23 +502,17 @@ class ServiceAPI(NetworkFixture):
             self.assertFalse(db.execute('SELECT 1 FROM pcsc_exchanges').fetchone())
             self.assertFalse(db.execute("SELECT 1 FROM idempotency WHERE scope LIKE '%/reply' OR scope LIKE '%/exchange'").fetchone())
 
-    def test_https_reference_terminal_over_tls(self):
-        import asyncio
+    def https_origin(self):
         import socket
-        import ssl
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from threading import Thread
-        from unittest.mock import patch
         import uvicorn
-        from goipcore import sim_transport as wire
-        from goipcore.pcsc_https_client import LocalReader, ReaderClient, Transport
         from test_pcsc_integration import certificates
-        from tests.test_pcsc_agent import MockDriver, wait_until
+        from tests.test_pcsc_agent import wait_until
 
         keys = Path(self.enterContext(TemporaryDirectory()))
         certificates(keys)
-        token, reader, sim, _ = self.https_fixture()
         sock = self.enterContext(socket.socket())
         sock.bind(('127.0.0.1', 0))
         url = f'https://localhost:{sock.getsockname()[1]}'
@@ -381,10 +524,22 @@ class ServiceAPI(NetworkFixture):
         self.addCleanup(thread.join, 5)
         self.addCleanup(setattr, server, 'should_exit', True)
         wait_until(lambda: server.started)
+        return url, str(keys/'ca.pem')
+
+    def test_https_reference_terminal_over_tls(self):
+        import asyncio
+        import ssl
+        from unittest.mock import patch
+        from goipcore import sim_transport as wire
+        from goipcore.pcsc_https_client import LocalReader, ReaderClient, Transport
+        from tests.test_pcsc_agent import MockDriver
+
+        token, reader, sim, _ = self.https_fixture()
+        url, ca = self.https_origin()
         secret = token['Authorization'].split()[1]
         with self.assertRaises(ssl.SSLCertVerificationError):
             Transport(url, secret).post('token', {}, 'no-trust')
-        transport = Transport(url, secret, str(keys/'ca.pem'))
+        transport = Transport(url, secret, ca)
         self.addCleanup(transport.http.close)
         driver = MockDriver()
         driver.answers = bytes.fromhex('12349000')

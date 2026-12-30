@@ -2848,7 +2848,8 @@ async function tokenManager(selected=''){
       ${tokenRows||'<p class="muted">No tokens issued.</p>'}
       <form data-issue autocomplete="off">
         <fieldset class="integration-options"><legend>Token permissions</legend>${scopeOptions}</fieldset>
-        <p class="muted">Use pcsc.exchange alone for a PC reader. SMS text, phone numbers and SIM identifiers each need separate permissions.</p>
+        <p class="muted">Use pcsc.exchange alone for PC readers. Trusted terminals can share one token. Give each terminal a different agent ID and SIM source. Revoking the token stops all terminals that use it.</p>
+        <p class="muted">SMS text, phone numbers and SIM identifiers each need separate permissions.</p>
         <label>Lifetime in days<input type="number" name="days" min="1" max="90" value="30" required></label>
         <div class="modal-actions"><button type="submit" class="primary">Issue token</button></div>
       </form>`:''}<p role="alert"></p></div>`);
