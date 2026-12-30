@@ -217,6 +217,22 @@ class Access:
             raise PeerLost('The ePDG did not answer the protected IKEv2 request.')
         raise NetworkUnavailable('The ePDG did not answer the IKEv2 request.')
 
+    def closing_replies(self):
+        """Drain only IKE replies on the connected NAT-T socket during teardown."""
+        until = monotonic() + 0.25
+        for _ in range(16):
+            remaining = until - monotonic()
+            if remaining <= 0:
+                return
+            self.sock.settimeout(remaining)
+            try:
+                raw = self.sock.recv(65535)
+            except TimeoutError:
+                return
+            self.record_datagram('rx', raw)
+            if raw.startswith(EMPTY):
+                yield raw[len(EMPTY):]
+
     def receive_esp(self, until):
         while raw := self.datagram(until):
             if not raw.startswith(EMPTY):

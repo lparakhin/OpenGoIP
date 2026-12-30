@@ -2,6 +2,56 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Repository review follow-up
+
+API-J01 to API-J07, SEC-03, SEC-04, INV-01 to INV-04, DIST-03 to DIST-05,
+ACT-09 to ACT-13, ACT-T10, SIM-04, R3-2, ROAM-03, FWD-01, TG-01, LANG-01,
+LANG-02 and UI-02.
+
+The [review log](../REVIEW_2026_12_30_EN.md) maps each finding to its evidence.
+[Migration 134](../../goipcontrol/migrations/134_sms_safety.sql) covers SMS
+deadlines and malformed text. [Migration 135](../../goipcontrol/migrations/135_portal_retention.sql)
+dates replay records. [Migration 136](../../goipcontrol/migrations/136_voice_withdrawal.sql)
+retains SIP withdrawal on the affected call.
+
+All six reported PostgreSQL failures reproduced. The upgrade from schema 76
+now passes. The other five tests now check the current registration, event,
+reader and capability contracts. The [workflow](../../.github/workflows/postgres-release.yml)
+runs verification on pushes to main. Deployment still requires manual selection.
+
+### Review checks
+
+Run the following checks with the locked dependencies and a disposable
+PostgreSQL database identified by `GOIP_TEST_DATABASE_URL`.
+
+```bash
+python3 tools/check_dev.py
+python3 tools/build_openapi.py --check
+python3 -m unittest discover -s tests_postgres -v
+npm ci
+npm run check:portal
+npm run test:ui
+GOIP_TEST_BACKEND=postgres npm run test:ui
+npm run test:browser
+python3 tools/repository_checks.py --verify-manifest
+```
+
+The offline checks passed 569 application tests and 60 reference tests.
+OpenAPI, TypeScript, the portal build and both DOM checks passed. Shell syntax
+checks passed for the eight scripts under `deploy` and `tools`. Chromium passed
+the portal scenarios with a disposable HTTPS fixture from 320 to 3840 pixels.
+
+All 814 current PostgreSQL tests passed across isolated batches and reruns
+on PostgreSQL 17.5. The first batches started while the client asset was
+changing. The portal asset check passed again against the final file. Three
+PC/SC tests and two modem scheduling tests failed under concurrent load. All
+five passed sequentially with the original timeouts. They remain sensitive
+to timing under load. A final serial run passed all 14 targeted checks,
+including the deadline, multipart SMS and replay retention cases.
+
+A clean VPS install, hardware voice, SMS and operator acceptance remain open.
+The tests do not establish production delivery or PSTN audio quality.
+
 ## SIP provisioning and line controls
 
 API-A01, API-Q04, INV-01 to INV-04, UI-02, DIST-03 to DIST-05, ACT-09 to ACT-13,

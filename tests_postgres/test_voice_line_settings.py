@@ -91,6 +91,7 @@ class VoiceProvisionTests(PostgresCase):
         initial = self.admin.get(self.voice)
         self.assertEqual(initial.json()['registration'], 'registered')
         self.assertFalse(initial.json()['inbound_enabled'])
+        self.assertEqual(initial.json()['policy']['sim_status'], 'unassigned')
         self.assertNotIn(account.password, initial.text)
         self.assertNotIn(account.username, initial.text)
         self.assertTrue(self.policy()['provisioned_at'])

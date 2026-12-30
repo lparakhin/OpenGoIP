@@ -10,7 +10,7 @@ from . import sms
 from .dialog import ICSI, MMTEL, TestAudio, USSI, ussi_offer, ussi_text, xml
 from .esp import check
 from .incoming_calls import IncomingCalls
-from .sip import get, match_response, serialize, tag
+from .sip import T1, T2, TIMER_F, get, match_response, serialize, tag
 
 SMS_TYPE = 'application/vnd.3gpp.sms'
 URI = r"(?:sip:[A-Za-z0-9._!~*'()+%&=;$/@\[\]:-]+|tel:\+?[0-9]{3,20})"
@@ -45,6 +45,43 @@ class Dialog:
     parts: list[str] = field(default_factory=list)
     part: int = 0
     group: int = 0
+
+
+@dataclass
+class Transaction:
+    """Keep SIP bytes, not the protected packet. Each send uses the current transport."""
+    dialog: Dialog
+    branch: str
+    tcp: bool
+    started: float
+    packet: bytes | None
+    interval: float = T1
+
+    def __post_init__(self):
+        self.due = self.started + T1
+
+    def received(self, method, code):
+        if method == 'INVITE' or code >= 200:
+            self.packet = None
+        elif self.packet:
+            self.interval = T2
+            self.due = monotonic() + T2
+
+    def tick(self, method, now, send):
+        if self.packet is None:
+            return float('inf')
+        # RFC 3261 sections 17.1.1 and 17.1.2. Timers B and F both use 64*T1.
+        until = self.started + TIMER_F
+        if now >= until:
+            self.packet = None
+            return float('inf')
+        if self.due <= now:
+            send(self.packet, False)
+            self.interval *= 2
+            if method != 'INVITE':
+                self.interval = min(T2, self.interval)
+            self.due = now + self.interval
+        return min(self.due, until)
 
 
 class Services:
@@ -102,7 +139,7 @@ class Services:
         if method == 'ACK':
             d.ack = data, tcp
         else:
-            self.transactions[d.cid, method, seq] = (d, branch, tcp, monotonic()+90)
+            self.transactions[d.cid, method, seq] = Transaction(d, branch, tcp, monotonic(), None if tcp else data)
         self.send(data, tcp)
 
     def update(self, d, state, detail, text=None):
@@ -187,9 +224,6 @@ class Services:
     def tick(self, now, poll):
         if now >= self.poll_at and poll:
             self.poll_at = now + .75
-            for key, entry in list(self.transactions.items()):
-                if entry[3] < now:
-                    del self.transactions[key]
             if job := self.store.claim(idle=self.dialog is None):
                 self.start(job, now)
         d = self.dialog
@@ -205,6 +239,16 @@ class Services:
                 due = min(due, d.audio.due)
             if d is self.dialog:
                 due = min(due, d.deadline)
+        for key, tx in list(self.transactions.items()):
+            method = key[1]
+            if now >= tx.started + 90:
+                # Retain correlation for a late final INVITE response after Timer B.
+                del self.transactions[key]
+                continue
+            if tx.dialog.job and method != 'BYE' and (tx.dialog is not self.dialog or
+                    (tx.dialog.state == 'stopping' and method != 'CANCEL')):
+                tx.packet = None
+            due = min(due, tx.tick(method, now, self.send))
         return min(due, self.calls.tick(now))
 
     def response(self, code, headers, body, tcp):
@@ -215,9 +259,11 @@ class Services:
         key = headers.get('call-id', [''])[0], method, seq
         if key not in self.transactions:
             return False
-        d, branch, expected, _ = self.transactions[key]
-        check(tcp == expected and headers['call-id'] == [d.cid], 'Unexpected service response.')
-        match_response(headers, code, method, seq, branch, self.endpoint, tcp)
+        tx = self.transactions[key]
+        d = tx.dialog
+        check(tcp == tx.tcp and headers['call-id'] == [d.cid], 'Unexpected service response.')
+        match_response(headers, code, method, seq, tx.branch, self.endpoint, tcp)
+        tx.received(method, code)
         if method == 'INVITE' and d.ack:
             if code >= 200 and tag(headers.get('to', [''])[0]) == tag(d.remote):
                 self.send(*d.ack)

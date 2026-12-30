@@ -8,11 +8,13 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 import wave
 
 from goipcore.ims.sip import parse, serialize
 from goipcore.voice.server import VoiceServer
 from goipcore.voice.sdp import Offer
+from goipcore.voice.sip import caller_number, sip_uri
 from goipcore.ims import ProtocolError
 
 IP = '127.0.0.1'
@@ -46,7 +48,7 @@ class Directory:
     def current(self, uid):
         return self.valid
 
-    def finish(self, uid, status, count, filename, *, audio_received=False):
+    def finish(self, uid, status, count, filename, *, audio_received=False, ended_at=None):
         if audio_received:
             self.audio.add(uid)
         self.active.pop(uid, None)
@@ -250,6 +252,96 @@ class Voice(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.completed['line1'], ('idle', 0, None))
         self.assertEqual(self.store.completed['line2'], ('timeout', 0, None))
 
+    async def test_two_calls_survive_check_failure_and_save_results_after_recovery(self):
+        for n in (1, 2):
+            self.store.lines[f'line{n}'].mode = 'record'
+            await self.establish(n)
+        now = self.loop.time()
+        with patch.object(self.store, 'current', side_effect=ConnectionError()), \
+                patch.object(self.store, 'finish', side_effect=ConnectionError()), \
+                self.assertLogs('goipcore.voice.server', 'ERROR'):
+            self.server.tick(now + 6)
+            await self.wait(lambda: not self.server.tasks)
+            self.assertEqual(len(self.server.calls), 2)
+            for n in (1, 2):
+                await self.send(request('BYE', n, 3, to=self.tags[n]))
+                await self.receive(200)
+            await self.wait(lambda: not self.server.tasks)
+            self.assertEqual(len(self.server.pending), 2)
+            self.assertFalse(self.store.completed)
+        self.server.tick(now + 8)
+        await self.wait(lambda: not self.server.pending)
+        self.assertFalse(self.store.active)
+        for n in (1, 2):
+            self.assertEqual(self.store.completed[f'line{n}'], ('ended', 0, f'line{n}.wav'))
+
+    async def test_assignment_check_grace_is_bounded_and_denial_is_immediate(self):
+        await self.establish(1)
+        await self.establish(2)
+        now = self.loop.time()
+        with patch.object(self.store, 'current', side_effect=ConnectionError()), \
+                self.assertLogs('goipcore.voice.server', 'ERROR'):
+            for delta in (6, 12, 18, 24):
+                for call in self.server.calls.values():
+                    call.media.last_rx = now + delta
+                self.server.tick(now + delta)
+                await self.wait(lambda: not self.server.tasks)
+            self.assertEqual(len(self.server.calls), 2)
+        self.store.valid = False
+        self.server.calls[self.sip.getsockname(), 'gsm-2'].check_at = now + 34
+        self.server.tick(now + 29)
+        await self.receive('BYE')
+        await self.wait(lambda: 'line1' in self.store.completed)
+        self.assertEqual(len(self.server.calls), 1)
+        self.server.tick(now + 31)
+        await self.wait(lambda: not self.store.active)
+        for n in (1, 2):
+            self.assertEqual(self.store.completed[f'line{n}'][0], 'interrupted')
+
+    async def test_ack_and_valid_bye_bypass_busy_queue(self):
+        await self.establish(1, ack=False)
+        busy = {object() for _ in range(128)}
+        self.server.tasks.update(busy)
+        try:
+            await self.send(request('ACK', 1, 2, to=self.tags[1]))
+            await self.wait(lambda: next(iter(self.server.calls.values())).answered)
+            await self.send(request('BYE', 1, 3, to=self.tags[1] + 'bad', branch='bad'))
+            await self.receive(503)
+            self.assertTrue(self.server.calls)
+            packet = request('BYE', 1, 3, to=self.tags[1])
+            for _ in range(2):
+                await self.send(packet)
+                await self.receive(200)
+            self.assertFalse(self.server.calls)
+        finally:
+            self.server.tasks.difference_update(busy)
+
+    async def test_tel_caller_number_is_metadata_only(self):
+        await self.register(1)
+        invite = await self.signed(1, 'INVITE', body=offer(self.media[1].getsockname()[1]))
+        await self.send(invite.replace(b'<sip:4412345@example.test>', b'"Caller" <tel:+44-12345>'))
+        for code in (100, 180, 200):
+            headers, _ = await self.receive(code)
+        self.assertEqual(self.store.active['line1'][1], '+4412345')
+        self.assertEqual(caller_number('tel:123;phone-context=example.test;tag=x'), '123')
+        with self.assertRaises(ProtocolError):
+            sip_uri('<tel:+4412345>')
+        await self.send(request('BYE', 1, 3, to=headers['to'][0]))
+        await self.receive(200)
+
+    async def test_shutdown_retransmits_bye_until_final_response(self):
+        await self.establish(1)
+        shutdown = self.loop.create_task(self.server.shutdown())
+        first = await self.receive('BYE')
+        self.assertEqual(first, await self.receive('BYE'))
+        headers = first[0]
+        response = serialize(['SIP/2.0 200 OK', *(f'{name}: {headers[name][0]}'
+                             for name in ('via', 'from', 'to', 'call-id', 'cseq'))])
+        await self.send(response)
+        await asyncio.wait_for(shutdown, 1)
+        self.assertFalse(self.server.byes)
+        self.assertFalse(self.store.active)
+
     async def test_reject_wrong_credentials_and_no_media_on_unsupported_offer(self):
         await self.send(request('REGISTER', 1, 1))
         headers, _ = await self.receive(401)
@@ -286,7 +378,13 @@ class Voice(unittest.IsolatedAsyncioTestCase):
     def test_sdp_supported_and_unsupported_offers(self):
         base = offer(20000)
         self.assertEqual(Offer.parse(base.replace(b'8 0 112', b'0 8 112')).codec, 'PCMU')
-        for bad in (base.replace(b'8 0 112', b'18 112'), base.replace(b'20\r\n', b'30\r\n'),
+        for interval in (b'10', b'20', b'30', b'60', b'120'):
+            audio = Offer.parse(base.replace(b'ptime:20', b'ptime:' + interval))
+            self.assertIn(b'a=ptime:20', audio.answer(IP, 1234))
+        cn = Offer.parse(base.replace(b'8 0 112', b'8 0 112 13').replace(b'a=ptime:20', b'a=rtpmap:13 CN/8000'))
+        self.assertIn(b'a=rtpmap:13 CN/8000', cn.answer(IP, 1234))
+        for bad in (base.replace(b'8 0 112', b'18 112'), base.replace(b'20\r\n', b'35\r\n'),
+                    base.replace(b'ptime:20', b'ptime:130'),
                     offer(0), base.replace(b'PCMA', b'X') + b'a=rtpmap:8 OPUS/48000\r\n'):
             with self.assertRaises(ProtocolError):
                 Offer.parse(bad)

@@ -103,6 +103,14 @@ Use UTF-8 JSON. Send a unique `Idempotency-Key` of 1 to 200 characters on each n
 For a management retry, use the same service identity, URL, key and body.
 A different body with the same key returns 409. Card exchange and reply use the single-use rules below.
 
+The management replay window follows the server's history retention setting
+(default 90 days, minimum seven full days). It starts at the first saved response.
+Existing entries start their window when migration 135 runs. An outstanding or
+uncertain job linked by `job_id` keeps its entry longer. A live HTTPS reader
+session also keeps the key that opened its current connection. Once cleanup removes
+the entry, the server can accept the same key as a new request. Keep the job ID
+and check its outcome before retrying an old request.
+
 HTTP 200 confirms a synchronous result. HTTP 202 includes `job_id`, `status`, `request_id` and a `Location` header.
 Read `GET /jobs/{job_id}` and `/jobs/{job_id}/attempts`. A job in `waiting_adapter` still needs an eligible adapter.
 A dispatch with an `unknown` result can have changed the device. Check the observed state before another command.

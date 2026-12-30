@@ -11,7 +11,10 @@ from . import activity, balance, free_calls, gateway_sim, network_store, sms_pro
 from .database import Connection
 from .external_auth import dispatch_allowed
 from .integration_events import add_inbound_event
-from .jobs import Lease, QueueError, active_attempt, change_status, close_attempt, snapshot_matches, start_attempt
+from .jobs import (
+    Lease, QueueError, active_attempt, change_status, close_attempt, fail_expired_sms,
+    sms_expired, snapshot_matches, start_attempt,
+)
 from .ussd_sessions import menu_prompt
 
 
@@ -153,6 +156,8 @@ def record_event(db, epoch, event, context_stamp=None):
          json.dumps(event.metadata, ensure_ascii=False), event.text, context_stamp),
     ).fetchone()
     if row is not None:
+        if event.undecoded is not None:
+            db.execute('INSERT INTO sms_decode_failures(event_id,body) VALUES(?,?)', (row['id'], event.undecoded))
         db.execute('INSERT INTO sms_lab_outbox (observation_id,kind) VALUES(?,?)', (row['id'], event.kind))
     return row
 
@@ -208,8 +213,12 @@ def touch(db, job_id, profile, result_seconds=None):
                (result_seconds or profile.timeout_seconds, job_id))
 
 
-def finish(db, lease, state, reason=None):
+def finish(db, lease, state, reason=None, *, expired_sms=False):
     db.execute('UPDATE sms_lab_runs SET state=? WHERE job_id=?', (state, lease.job_id))
+    if expired_sms:
+        close_attempt(db, lease.attempt_id, state, require_lease=True)
+        fail_expired_sms(db, lease.job_id, submitted=state == 'unknown')
+        return
     mode = db.execute('SELECT execution_mode FROM job_plans WHERE job_id=?', (lease.job_id,)).fetchone()['execution_mode']
     if mode == SMS_NATIVE:
         outcome = state if state in ('failed', 'unknown') else 'succeeded'
@@ -233,9 +242,11 @@ def finish(db, lease, state, reason=None):
         return
     outcome = state if state in ('failed', 'unknown') else 'simulated'
     close_attempt(db, lease.attempt_id, outcome, require_lease=True)
-    reason = {'failed': 'The synthetic protocol exchange failed',
-              'unknown': 'The synthetic protocol outcome is unknown',
-              'simulated': 'The synthetic protocol exchange completed'}[outcome]
+    reason = reason or {
+        'failed': 'The synthetic protocol exchange failed',
+        'unknown': 'The synthetic protocol outcome is unknown',
+        'simulated': 'The synthetic protocol exchange completed',
+    }[outcome]
     change_status(db, lease.job_id, outcome, reason)
 
 
@@ -277,6 +288,18 @@ def send_ussd_step(db, job_id, admission, command):
     return wire.ussd(step['native_id'], admission.key, command, admission.profile)
 
 
+def stop_expired_handshake(db, lease, part):
+    # After SEND we must still accept the modem result, even after expiry.
+    if part['phase'] not in ('announce', 'authenticate') or not sms_expired(db, lease.job_id):
+        return False
+    partial = db.execute('SELECT 1 FROM sms_lab_parts WHERE job_id=? AND send_at IS NOT NULL LIMIT 1',
+                         (lease.job_id,)).fetchone()
+    outcome = 'unknown' if partial else 'failed'
+    db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (outcome, part['native_id']))
+    finish(db, lease, outcome, expired_sms=True)
+    return True
+
+
 def sms_reply(db, run, reply, admission):
     part = db.execute('SELECT * FROM sms_lab_parts WHERE job_id=? AND native_id=?',
                       (run['job_id'], reply.request_id)).fetchone()
@@ -284,6 +307,8 @@ def sms_reply(db, run, reply, admission):
         return ()
     phase, native = part['phase'], part['native_id']
     lease, profile = lease_for(run), admission.profile
+    if stop_expired_handshake(db, lease, part):
+        return ()
     if reply.kind == 'PASSWORD' and phase == 'announce':
         db.execute("UPDATE sms_lab_parts SET phase='authenticate',retries=0 WHERE native_id=?", (native,))
         touch(db, lease.job_id, profile)
@@ -302,7 +327,14 @@ def sms_reply(db, run, reply, admission):
             db.execute('UPDATE sms_lab_parts SET phase=? WHERE native_id=?', (outcome, native))
             finish(db, lease, outcome)
             return ()
-        db.execute("UPDATE sms_lab_parts SET phase='await_result',send_at=clock_timestamp() WHERE native_id=?", (native,))
+        submitted = db.execute(
+            "UPDATE sms_lab_parts SET phase='await_result',send_at=clock_timestamp() WHERE native_id=? "
+            "AND NOT EXISTS (SELECT 1 FROM sms_submission_deadlines WHERE job_id=? AND expires_at<=clock_timestamp())",
+            (native, lease.job_id),
+        )
+        if not submitted.rowcount:
+            stop_expired_handshake(db, lease, part)
+            return ()
         touch(db, lease.job_id, profile, profile.sms_result_seconds)
         return (wire.submit(native, RECIPIENT_ID, part['destination'], service=bool(request)),)
     if reply.recipient_id is not None and reply.recipient_id != RECIPIENT_ID:
@@ -312,6 +344,11 @@ def sms_reply(db, run, reply, admission):
                    (reply.reference, native))
         if reply.reference is not None and not part['gateway_multipart']:
             delivery(db, run['epoch'], reply.reference, part['destination'], profile)
+        if sms_expired(db, lease.job_id) and db.execute(
+            "UPDATE sms_lab_parts SET phase='failed' WHERE job_id=? AND phase='pending'", (lease.job_id,)
+        ).rowcount:
+            finish(db, lease, 'unknown', expired_sms=True)
+            return (wire.done(native),)
         next_packet = announce_next(db, lease.job_id, profile)
         if next_packet is None:
             finish(db, lease, 'submitted')
@@ -628,6 +665,8 @@ class SmsLedger:
                     "SELECT * FROM sms_lab_parts WHERE job_id=? AND phase IN ('announce','authenticate','await_result')",
                     (lease.job_id,),
                 ).fetchone()
+                if stop_expired_handshake(db, lease, part):
+                    return ()
                 if current and part['phase'] != 'await_result' and part['retries'] < admission.profile.handshake_retries:
                     native = part['native_id']
                     db.execute('UPDATE sms_lab_parts SET retries=retries+1 WHERE native_id=?', (native,))

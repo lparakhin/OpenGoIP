@@ -4,6 +4,29 @@ from goipcore import sms_wire as wire
 
 
 class SmsWireTests(unittest.TestCase):
+    def test_only_receive_text_is_recoverable_and_invalid_bytes_remain_distinct(self):
+        profile = wire.Profile('gateway')
+        prefix = b'RECEIVE:43;id:line;password:fixture;srcnum:MTS;msg:'
+        fingerprints = set()
+        for tail in (b'A\xff', b'A\xfe', b'A\xe2\x82', b'A\xed\xa0\xbd\xed\xb8\x80'):
+            event = wire.parse_event(prefix + tail, profile)
+            self.assertEqual(event.text, tail.decode('utf-8', 'replace'))
+            self.assertEqual(event.undecoded, tail)
+            self.assertEqual(wire.acknowledge(event), b'RECEIVE 43 OK')
+            self.assertNotIn('fixture', repr(event))
+            self.assertNotIn('undecoded', repr(event))
+            fingerprints.add(event.fingerprint)
+        self.assertEqual(len(fingerprints), 4)
+        for text in ('A\ufffd', 'A\U0001f600'):
+            event = wire.parse_event(prefix + text.encode(), profile)
+            self.assertEqual(event.text, text)
+            self.assertIsNone(event.undecoded)
+            self.assertNotIn(event.fingerprint, fingerprints)
+        for packet in (prefix.replace(b'fixture', b'\xff'), prefix.replace(b'MTS', b'\xff'),
+                       prefix + b'\0', b'USSN:43;id:line;password:fixture;msg:\xfe'):
+            with self.assertRaises(ValueError):
+                wire.parse_event(packet, profile)
+
     def test_basic_extended_and_unsolicited_text_tails(self):
         profile = wire.Profile('basic')
         basic = wire.parse_event(b'RECEIVE:-2;id:line;password:key;srcnum:bank;msg:a;id:x:\n\r\n', profile)

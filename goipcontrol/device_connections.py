@@ -92,12 +92,77 @@ def prune(settings):
         db.execute("DELETE FROM device_connections WHERE last_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM resource_history WHERE sampled_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM native_sms_receive WHERE received_at < clock_timestamp() - interval '7 days'")
+        db.execute("DELETE FROM sms_decode_failures WHERE received_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM vowifi_sms_fragments WHERE expires_at <= clock_timestamp()")
         db.execute('DELETE FROM gateway_call_history WHERE updated_at < ? '
                    'AND (vowifi_id IS NULL OR ended_at IS NOT NULL)', (retention_cutoff(db),))
+        prune_portal(db)
         prune_integrations(db)
         if settings.ims_use_retention:
             prune_ims_history(db)
+
+
+def prune_portal(db, batch_size=500):
+    """Expire login cookies and completed requests without shortening the replay window."""
+    if batch_size < 1:
+        raise ValueError('The retention batch size must be positive.')
+    limits = db.execute("""
+        SELECT extract(epoch FROM statement_timestamp())::double precision AS now_epoch,
+               statement_timestamp() - greatest(7, value::int) * interval '24 hours' AS cutoff
+        FROM settings WHERE key='retention_days'
+    """).fetchone()
+    while True:
+        with db.raw.transaction():
+            removed = db.execute("""
+                DELETE FROM sessions WHERE token_hash IN (
+                    SELECT token_hash FROM sessions WHERE expires<=? ORDER BY expires LIMIT ? FOR UPDATE SKIP LOCKED
+                )
+            """, (limits['now_epoch'], batch_size))
+        if removed.rowcount < batch_size:
+            break
+
+    while True:
+        # Serialize with request replay. Some routes return an operation
+        # reference or a live PC/SC connection epoch instead of a job ID.
+        with db.write_transaction():
+            removed = db.execute("""
+                WITH batch AS (
+                    SELECT i.actor_id,i.scope,i.idem FROM idempotency i
+                    WHERE i.recorded_at < ? AND NOT EXISTS (
+                        SELECT 1 FROM jobs j WHERE j.id=(i.response::json->>'job_id')
+                        AND j.status IN ('waiting_adapter','queued','claimed','dispatching','unknown')
+                    ) AND NOT EXISTS (
+                        SELECT 1 FROM gateway_radio_changes c WHERE c.id=(i.response::json->>'change_id')
+                        AND c.state IN ('queued','writing','unknown')
+                    ) AND NOT EXISTS (
+                        SELECT 1 FROM vowifi_operations v WHERE v.target_id=(i.response::json->>'id')
+                        AND i.scope='POST/vowifi-lines/' || v.line_id || '/services'
+                        AND v.phase IN ('queued','dispatching','waiting','ringing','connected',
+                                        'interactive','stopping','unknown')
+                    ) AND NOT EXISTS (
+                        SELECT 1 FROM vowifi_lines l WHERE i.scope='POST/api/v1/vowifi-lines'
+                        AND l.id=(i.response::json->>'id')
+                        AND i.response::json->>'action' IN ('bind','register','restart','disconnect')
+                        AND l.state IN ('queued','waiting','card','ike','aka','registering','stopping','unknown')
+                    ) AND NOT EXISTS (
+                        SELECT 1 FROM integration_deliveries d WHERE d.id=(i.response::json->>'id')
+                        AND starts_with(i.scope,'integration:POST:/api/v1/integration')
+                        AND d.status IN ('pending','dispatching','retrying','unknown')
+                    ) AND NOT EXISTS (
+                        SELECT 1 FROM pcsc_readers r JOIN pcsc_agents a ON a.id=r.agent_id
+                        JOIN external_tokens t ON t.id=a.exchange_token_id
+                        WHERE r.source_id=(i.response::json->>'source_id')
+                        AND i.scope='external:POST:/api/v1/pcsc-agents/' || a.id || '/sessions'
+                        AND a.exchange_principal_id=i.actor_id AND a.connected AND NOT a.revoked
+                        AND a.connection_epoch::text=(i.response::json->>'connection_epoch')
+                        AND t.revoked_at IS NULL AND t.expires_at>statement_timestamp()
+                    ) ORDER BY i.recorded_at LIMIT ?
+                )
+                DELETE FROM idempotency i USING batch b
+                WHERE (i.actor_id,i.scope,i.idem)=(b.actor_id,b.scope,b.idem)
+            """, (limits['cutoff'], batch_size))
+        if removed.rowcount < batch_size:
+            break
 
 
 def retention_cutoff(db):

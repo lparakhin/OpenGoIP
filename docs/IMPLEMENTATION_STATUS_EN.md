@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 136](stage_reports/15_RESULT_EN.md#repository-review-follow-up) adds
+per-call withdrawal after SIP deregistration. Schemas 134 and 135 add GoIP
+message deadlines, malformed text storage and bounded replay history. See the
+[review results](REVIEW_2026_12_30_EN.md) for IMS and voice recovery limits.
+No device or carrier acceptance is implied.
+
 [Schema 133](stage_reports/15_RESULT_EN.md#sip-provisioning-and-line-controls) adds
 [automatic SIP settings](DEVICE_AUTO_PROVISION_EN.md#automatic-sip-settings) for GoIP gateways.
 Administrators can select incoming calls, IVR keys and recording in the

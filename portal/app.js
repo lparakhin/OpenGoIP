@@ -955,7 +955,8 @@ async function connectionPage(spec,ticket){
     sms_event_invalid:'SMS Server credentials or inbound event format did not match',
     call_queue_failed:'Call saved. Could not queue the alert for one or more Telegram chats.',
     call_state:'Call state received',call_record:'Call record received',call_hangup:'Hangup report received',call_expiry:'Call duration received',
-    sms_received:'Incoming SMS saved',sms_parts_repeated:'Repeated SMS parts of a saved message ignored',ussd_notification:'USSD notification saved'};
+    sms_received:'Incoming SMS saved',sms_text_replaced:'Incoming SMS saved with replacements for invalid characters',
+    sms_parts_repeated:'Repeated SMS parts of a saved message ignored',ussd_notification:'USSD notification saved'};
   const reportedRoles={1:'SIM Bank slot',2:'GoIP line'};
   $('#content').innerHTML=pageHead(spec)+`<section class="panel">
     <form class="toolbar" id="connection-filters">
@@ -4174,6 +4175,8 @@ function createForm(){
       const line=cache.ims?.[form.elements.line_id.value];
       const fields=form.querySelector('[data-ims-sms]');
       fields.hidden=fields.disabled=!line;
+      form.elements.ttl_minutes.disabled=!!line;
+      form.querySelector('[data-sms-ttl]').hidden=!!line;
       form.elements.smsc.value=line?.smsc||'';
       form.elements.gateway.value=line?.sms_gateway||'';
       fields.querySelector('[data-smsc]').textContent=line?.smsc?'SMS centre · '+line.smsc:'Enter an SMS centre number.';
@@ -4218,14 +4221,17 @@ function communicationFields(table){
   const service=table==='messages'?`<label>Recipient<input type="tel" name="recipient" pattern="[+]?[0-9]{3,20}" inputmode="tel" required></label>
     <label>Message<textarea name="text" rows="8" maxlength="3000" required></textarea></label>
     <output class="field-hint" data-message-length>0 / 3000 bytes</output>
+    <label data-sms-ttl>Queue time limit (minutes)
+      <input type="number" min="1" max="1440" name="ttl_minutes" value="60" required>
+      <small class="field-hint">If the gateway is unavailable, the request expires after this time. The maximum is 24 hours.</small>
+    </label>
     <fieldset data-ims-sms hidden disabled><small class="muted" data-smsc></small><details><summary>IMS routing</summary>
       <label>SMS centre<input name="smsc" type="tel" placeholder="+…" pattern="[+]?[0-9]{3,20}" required></label>
       <label>IP-SM-GW URI (optional)<input name="gateway" maxlength="1024" placeholder="sip:… or tel:…"></label>
       <p class="field-hint">Check the SMS centre number from the SIM or enter the operator's number. Leave the URI blank to use the SMS centre as a tel URI.</p>
     </details></fieldset>`:
     '<label>USSD command<input name="command" maxlength="512" placeholder="*123#" required></label>';
-  return selector+service+(table==='ussd'?'<p class="field-hint" data-ussd-hint></p><div data-ussd-setup></div>':
-    '<p class="field-hint">The request stays in the queue until a compatible adapter accepts it.</p>');
+  return selector+service+(table==='ussd'?'<p class="field-hint" data-ussd-hint></p><div data-ussd-setup></div>':'');
 }
 
 function updateUssdForm(form){
@@ -6519,10 +6525,16 @@ async function loadLineVoice(section,reset=false){
         <td>${item.gsm_report?'Matched':'—'}</td><td>${link}</td></tr>`;
     }).join('');
     const incoming=data.inbound_enabled?modes[data.mode]:data.policy?.enabled&&data.mode==='reject'?'Reject':'Off';
+    const simNote={
+      unassigned:'Assign a SIM to this line. A local SIM without a platform assignment cannot receive SIP calls (486).',
+      unconfirmed:'The gateway must confirm the assigned SIM before the server can accept a call (486).',
+      not_registered:'Waiting for current GSM registration on the assigned SIM (486).',
+    }[data.policy?.sim_status];
     content.innerHTML=`<div class="voice-state">
       <span>SIP registration ${badge(data.registration,states[data.registration])}</span>
       <span>Incoming calls <strong>${esc(incoming)}</strong></span>
-      <span class="muted">PPTP · ${esc(data.sip_over_pptp)} UDP</span></div>`;
+      <span class="muted">PPTP · ${esc(data.sip_over_pptp)} UDP</span></div>
+      ${simNote?'<p class="operation-note">'+esc(simNote)+'</p>':''}`;
     if(reset)host.replaceChildren();
     renderVoicePolicy(section,path,data.policy);
     history.innerHTML='<h4>Recent SIP sessions</h4>'+
@@ -7068,7 +7080,9 @@ if(form.id==='traffic-filters'){
     }if(form.hasAttribute('data-ussd-request')){
       const {id}=await api('ussd',{method:'POST',body:JSON.stringify(data)});
       await load();await showUssd(id);return;
-    }if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
+    }
+    if(form.id==='entity-form'&&route()==='messages'&&'ttl_minutes' in data)data.ttl_minutes=Number(data.ttl_minutes);
+    if(form.dataset.hardwareProfile||form.dataset.newNativeProfile){
       const id=form.dataset.hardwareProfile||form.dataset.newNativeProfile;
       const values={model:data.model,firmware:data.firmware,profile_id:data.profile_id||null};
       if(form.dataset.newNativeProfile){

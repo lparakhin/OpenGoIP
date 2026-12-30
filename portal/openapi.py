@@ -1282,6 +1282,10 @@ paths['/api/v1/server/metrics']['get']['responses']['429']={'description':'Servi
 for name in ('MessageCreate','USSDCreate','BindingCreate','RemoteCreate'):
     schemas[name]['properties']['valid_until']=string('Optional deadline for Bearer requests.',limit=44,format='date-time')
 schemas['MessageCreate']['properties'].update(sim_id=refid(),expected_generation={'type':'integer','minimum':1})
+schemas['MessageCreate']['properties']['ttl_minutes']={
+    'type':'integer','minimum':1,'maximum':1440,'default':60,
+    'description':'Session cookie only. Maximum queue time for a GoIP SMS. Bearer requests use valid_until.'
+}
 for name in ('devices','bindings'):
     paths[f'/api/v1/{name}/{{id}}/actions']['post']['requestBody']['content']['application/json']['schema']['properties'][
         'valid_until']=string('Optional deadline for Bearer requests.',limit=44,format='date-time')
@@ -1356,6 +1360,8 @@ paths[voice_route]['get']['responses']['200']['content']['application/json']['sc
     'inbound_enabled': {'type': 'boolean'},
     'policy': {**request({
         **voice_policy, 'prompts': {'type': 'array', 'items': voice_prompt},
+        'sim_status': string('SIM assignment and GSM registration required for a new call.',
+                             enum=['unassigned', 'unconfirmed', 'not_registered', 'confirmed']),
         'sip_provision': {'type': 'boolean'}, 'tunnel': {'type': 'boolean'}, 'service_installed': {'type': 'boolean'},
         'provisioned_at': {'type': ['string', 'null'], 'format': 'date-time'},
     }), 'description': 'Only HTTPS administrators receive these settings. A download does not confirm registration.'},
@@ -1420,12 +1426,15 @@ for route in ('/api/v1/messages','/api/v1/messages/{id}'):
         ' Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more '
         'Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one '
         'message after assembly. An unsupported_encoding result includes the TP-DCS code in the text field. '
-        'The API does not expose undecoded bytes.')
+        'Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original '
+        'invalid message body for seven days. The API does not expose undecoded bytes.')
 paths['/api/v1/settings']['patch']['description'] = (
     'Admin only. The time zone applies to Telegram timestamps. Daily cleanup applies retention_days to eligible '
     'integration events and deliveries. It keeps SMS, jobs and audit records.')
 paths['/api/v1/messages']['post']['description'] = (
-    'Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states.'
+    'Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states. '
+    'The portal queue expires after 60 minutes by default. Use ttl_minutes to change the limit. '
+    'Bearer clients use valid_until with a default of 10 minutes and a maximum of 24 hours.'
 )
 for path in ('/api/v1/sims', '/api/v1/sims/{id}'):
     paths[path]['get']['description'] += (

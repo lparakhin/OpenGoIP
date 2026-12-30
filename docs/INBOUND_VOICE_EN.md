@@ -124,6 +124,10 @@ the SMS Server, SIM, RADMIN or test dial credentials.
 
 Use a 60-second REGISTER interval. Select PCMA or PCMU with 20 ms frames,
 out-of-band DTMF via RFC 2833/4733 or SIP INFO, and no STUN, backup proxy or relay.
+The listener also accepts G.711 packets in 10 ms increments from 10 to 120 ms,
+with or without an SDP packet interval. It sends 20 ms packets. If the gateway
+suppresses silence, check that it sends comfort noise (RTP payload type 13).
+Disable voice activity detection if silence stops all RTP for 15 seconds.
 Trunk mode without authentication, in-band tone detection, G.729, G.723, late SDP
 offers, hold, SIP TLS, SRTP and external PBX routing are outside this profile.
 
@@ -157,6 +161,9 @@ ports require the matching VPN route. The SDP answer advertises the VPN server.
 A LAN address in a gateway Contact or SDP cannot redirect audio off the tunnel.
 The gateway can change its local port between registration and an authenticated
 INVITE. Requests inside the dialog must match the original socket, Call-ID and tags.
+The caller ID in From can use a SIP URI or a telephone URI such as
+`<tel:+123456789>`. It supplies caller metadata only. The destination,
+registration and remote contact still require SIP URIs.
 
 A line accepts a call only when the SIP account and target match, its registration
 is current, the observed SIM matches the assignment, and the cellular report is
@@ -168,11 +175,42 @@ inbound session. This last guard expires after ten minutes without updates to
 avoid a permanent lock after a lost end report. An unreported local action
 cannot be detected in advance. A neighboring modem has a separate reservation.
 
-The server checks the assignment and credentials every five seconds. It starts
-media only after ACK. It retransmits SIP responses for UDP reliability, without
-a second dial or a second recording. A missing ACK after 32 seconds releases
-the line. A restart marks unfinished calls interrupted and requires a new
-REGISTER. It does not replay any call.
+An administrator can check the SIM status in the line's voice panel over HTTPS.
+The `policy.sim_status` field reports `unassigned`, `unconfirmed`, `not_registered`
+or `confirmed`. A local card without a platform assignment is ineligible for
+incoming voice and can receive SIP 486 even when SIP registration succeeds.
+
+The server starts media only after ACK and a second admission check. It checks
+the assignment and credentials every five seconds during the call.
+
+* New calls and unanswered calls require a current SIP registration and an
+  SMS Server report less than 60 seconds old. After answer, the server allows
+  up to 180 seconds past SIP expiry and an SMS report age of up to 180 seconds.
+  An explicit deregistration, a different SIM, a changed assignment or loss
+  of permission still ends the call at the next successful check.
+  If the gateway registers again before that check, the old call remains
+  withdrawn. The listener keeps the line reserved until it stops the media
+  and saves the call result, or until the reservation expires.
+* If PostgreSQL becomes unavailable, an answered call can continue for up to
+  30 seconds from the last successful check. The call duration limit and
+  RTP idle limit still apply. The service keeps unsaved final results in
+  memory with the original call end time and retries the database update at intervals of 1 to 10 seconds.
+  It never repeats a call or a recording. A forced stop or a prolonged
+  database outage at shutdown can lose pending metadata.
+* A gateway can restart the REGISTER sequence number with the same Call-ID
+  after a registration expires naturally. An explicit deregistration keeps
+  the old sequence limit. Use a new Call-ID or a higher sequence number.
+* The RTP idle limit is 15 seconds. Valid comfort noise and negotiated
+  telephone events count as activity. Only G.711 packets count as received
+  audio. One UDP error does not end a call. A new RTP source identifier
+  (SSRC) requires three consecutive valid packets from the same IP address
+  and port. The listener then resets the audio buffer and sequence tracking.
+
+The listener processes ACK and valid in-dialog BYE even when it cannot admit
+new work. A missing ACK after 32 seconds releases the line. During orderly
+shutdown, the listener waits for final responses and repeats unanswered BYE
+requests after approximately 0.5 and 1.5 seconds. A restart marks unfinished
+calls interrupted and requires a new REGISTER.
 
 The existing GSM journal and its notifications remain authoritative for GSM
 reports. A SIP session matches a report only when the incoming direction, line,

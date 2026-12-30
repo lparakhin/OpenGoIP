@@ -1035,7 +1035,24 @@ class Ike:
         if self.packets:
             self.packets.on_authenticated = None
         keys, self.keys = getattr(self, 'keys', None), None
-        if keys and self.pending_probe is None:
+        if keys and self.pending_probe is not None:
+            # RFC 7296 section 2.3. Never issue DELETE with a full request
+            # window. A late authenticated, empty probe reply can free it.
+            expected = INFO, RESPONSE | sender_flags(1-self.side), self.pending_probe
+            for data in self.link.closing_replies():
+                try:
+                    if data[:16] != keys.spis or header(data)[1:] != expected:
+                        continue
+                    if keys.unprotect(1-self.side, data):
+                        continue
+                except (ProtocolError, ValueError):
+                    continue
+                self.clear_probe()
+                break
+            if self.pending_probe is not None:
+                self.trace.event('delete_pending')
+                return
+        if keys:
             self.link.send_ike(keys.protect(self.side, INFO, sender_flags(self.side), self.outgoing,
                                             [(DELETE, IKE_DELETE)]))
             self.trace.event('delete')

@@ -1,5 +1,24 @@
 # Development progress
 
+## Repository review follow-up, 30 December 2026
+
+API-J01 to API-J07, SEC-03, SEC-04, INV-01 to INV-04, DIST-03 to DIST-05,
+ACT-09 to ACT-13, ACT-T10, SIM-04, R3-2, ROAM-03, FWD-01, TG-01, LANG-01,
+LANG-02 and UI-02.
+
+The [review log](REVIEW_2026_12_30_EN.md) maps the 22 findings to code,
+regression tests and remaining limitations. Upgrade through schema 136 for
+GoIP SMS expiry, damaged text retention, session and replay cleanup, and
+per-call withdrawal. VoWiFi recovery, IMS transactions and incoming voice
+have additional failure and recovery tests.
+
+The [stage report](stage_reports/15_RESULT_EN.md#repository-review-follow-up)
+records the commands and outcomes for PostgreSQL, `tools/check_dev.py`,
+the portal and OpenAPI. The 569 application checks, 60 reference checks,
+814 PostgreSQL tests across batches and reruns, and Chromium scenarios passed.
+Five time-sensitive tests needed a serial rerun. Physical gateway and operator
+acceptance remain open.
+
 ## SIP provisioning and line controls
 
 API-A01, API-Q04, INV-01 to INV-04, UI-02, DIST-03 to DIST-05, ACT-09 to ACT-13,

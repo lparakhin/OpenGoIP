@@ -105,6 +105,24 @@ def change_status(db, job_id, status, reason):
     audit(db, {'username': 'job-worker'}, 'job.' + status, job_id)
 
 
+SMS_EXPIRED = 'The SMS expired before transmission.'
+
+
+def sms_expired(db, job_id):
+    return db.execute('SELECT 1 FROM sms_submission_deadlines WHERE job_id=? AND expires_at<=clock_timestamp()',
+                      (job_id,)).fetchone() is not None
+
+
+def fail_expired_sms(db, job_id, *, submitted=False):
+    status = 'unknown' if submitted else 'failed'
+    reason = 'The SMS expired after partial submission.' if submitted else SMS_EXPIRED
+    change_status(db, job_id, status, reason)
+    # Unadmitted jobs have no status trigger. The lab trigger otherwise
+    # labels even an expired request as simulated.
+    db.execute("UPDATE messages SET status=? WHERE id=(SELECT target_id FROM jobs WHERE id=?) "
+               "AND status IN ('waiting_adapter','queued','simulated')", (status, job_id))
+
+
 def plan_snapshot(db, job, *, mode='simulation'):
     actor = db.execute('SELECT id,username,role FROM users WHERE id=? AND enabled=1', (job['actor_id'],)).fetchone()
     if actor is None or actor['role'] not in ('admin', 'operator'):
@@ -330,8 +348,40 @@ def close_attempt(db, attempt_id, phase, *, require_lease=False):
         raise QueueError('The worker lease expired during the operation')
 
 
+def recover_expired_sms(db, attempt):
+    """Resolve a lost handshake only when the ledger proves SEND was never issued."""
+    job_id = attempt['job_id']
+    run = db.execute("""
+        SELECT bool_and(part.send_at IS NULL AND part.phase IN ('pending','announce','authenticate')) AS unsent
+        FROM sms_submission_deadlines d JOIN job_plans p USING(job_id)
+        JOIN sms_lab_runs r USING(job_id) JOIN sms_lab_parts part USING(job_id)
+        WHERE d.job_id=? AND d.expires_at<=clock_timestamp()
+          AND p.execution_mode IN ('sms_lab','sms_native') AND r.attempt_id=? AND r.state='active'
+        GROUP BY d.job_id
+    """, (job_id, attempt['id'])).fetchone()
+    if not run:
+        return False
+    if run['unsent']:
+        db.execute("UPDATE sms_lab_runs SET state='failed' WHERE attempt_id=?", (attempt['id'],))
+        db.execute("UPDATE sms_lab_parts SET phase='failed' WHERE job_id=?", (job_id,))
+        close_attempt(db, attempt['id'], 'failed')
+        fail_expired_sms(db, job_id)
+    else:
+        # SEND is committed before the datagram leaves the worker. Never
+        # replay a possible submission, including a single part of a message.
+        close_attempt(db, attempt['id'], 'unknown')
+        change_status(db, job_id, 'unknown', 'The lease expired after possible SMS submission.')
+        db.execute("UPDATE messages SET status='unknown' WHERE id=(SELECT target_id FROM jobs WHERE id=?) "
+                   "AND status='simulated'", (job_id,))
+    return True
+
+
 def start_attempt(db, lease):
     active_attempt(db, lease, ('claimed',))
+    if sms_expired(db, lease.job_id):
+        close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
+        fail_expired_sms(db, lease.job_id)
+        return False
     if not snapshot_matches(db, lease.job_id) or not dispatch_allowed(db, lease.job_id):
         close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
         change_status(db, lease.job_id, 'failed', 'Authorization or the target snapshot changed before execution')
@@ -446,6 +496,9 @@ class JobQueue:
             if queued is None or (at_only and queued['kind'] not in sms_profiles.AT_JOBS):
                 return None
             job_id = queued['id']
+            if queued['kind'] == 'sms.send' and sms_expired(db, job_id):
+                fail_expired_sms(db, job_id)
+                return None
             attempt_id = uid()
             attempt = db.execute(
                 'INSERT INTO job_attempts (id,job_id,device_id,fence,worker_id,phase,claimed_at,lease_until) '
@@ -490,6 +543,11 @@ class JobQueue:
     def recover(self) -> int:
         with self.connect(self.settings) as db, db.write_transaction():
             for item in db.execute(
+                "SELECT job_id FROM sms_submission_deadlines WHERE status IN ('queued','waiting_adapter') "
+                "AND expires_at<=clock_timestamp() ORDER BY expires_at LIMIT 100"
+            ).fetchall():
+                fail_expired_sms(db, item['job_id'])
+            for item in db.execute(
                 "SELECT id FROM jobs WHERE kind IN ('line.restart','slot.restart','device.restart') AND status='queued' "
                 "AND created_at::timestamptz < clock_timestamp()-interval '20 seconds'"
             ).fetchall():
@@ -516,7 +574,12 @@ class JobQueue:
                     change_status(db, attempt['job_id'], result, missing if sent else 'The restart expired before transmission.')
                 elif attempt['phase'] == 'claimed':
                     close_attempt(db, attempt['id'], 'abandoned')
-                    change_status(db, attempt['job_id'], 'queued', 'The lease expired before execution')
+                    if attempt['kind'] == 'sms.send' and sms_expired(db, attempt['job_id']):
+                        fail_expired_sms(db, attempt['job_id'])
+                    else:
+                        change_status(db, attempt['job_id'], 'queued', 'The lease expired before execution')
+                elif attempt['kind'] == 'sms.send' and recover_expired_sms(db, attempt):
+                    continue
                 else:
                     close_attempt(db, attempt['id'], 'unknown')
                     reason = 'The lease expired after execution began'

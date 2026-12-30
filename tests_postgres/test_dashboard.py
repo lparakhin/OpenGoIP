@@ -228,7 +228,14 @@ class DashboardTests(NetworkFixture):
             self.assertFalse(cell_locations.tick(self.settings))
             send.assert_not_called()
 
+    def use_gateway_sim(self):
+        # The synthetic GSM reports represent a directly assigned SIM. A PC/SC
+        # source also requires a live terminal, card lease and relay exchange.
+        with Connection(self.settings) as db:
+            db.execute("UPDATE sims SET source_id=NULL WHERE id=?", (self.sim,))
+
     def test_new_login_drops_prior_voice_and_plmn_but_preserves_eps(self):
+        self.use_gateway_sim()
         from goipcontrol import gateway_registration, gateway_sim, network_store, telegram_inventory
         from goipcore.sms_wire import parse_event
 
@@ -340,6 +347,8 @@ class DashboardTests(NetworkFixture):
             report(1,'MTS')
             def status():
                 return self.read(ROOT+'summary')['cell_locations']['items'][0]
+            self.assertEqual(status()['status'],'awaiting_sim_report')
+            self.use_gateway_sim()
             self.assertEqual(status()['status'],'no_plmn')
             params=dict(line_id=self.line['id'],operator='MTS',plmn='25001')
             self.command('dashboards/cell-operator','POST',params)

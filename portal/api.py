@@ -176,11 +176,14 @@ def create(db,user,kind,body):
         if not re.fullmatch(r'\+?[0-9]{3,20}',recipient):raise APIError(422,'Invalid recipient number')
         value=text(body,'text',limit=3000,required=True)
         if len(value.encode())>3000:raise APIError(422,'Profile limit: 3000 bytes UTF-8')
+        payload={'message_id':ident}
+        if scoped and 'ttl_minutes' in body:
+            payload['ttl_minutes']=integer(body,'ttl_minutes',60,1,1440)
         binding=db.execute("SELECT sim_id FROM bindings WHERE line_id=? AND observed_state='bound' AND desired_state='bound'",(line,)).fetchone()
         if binding:
             row(db,'sims',binding['sim_id'],user)
         db.execute('INSERT INTO messages(id,direction,line_id,sim_id,recipient,text,status,created_at) VALUES(?,?,?,?,?,?,?,?)',(ident,'outgoing',line,binding['sim_id'] if binding else None,recipient,value,'waiting_adapter',created))
-        extra['job_id']=job(db,user,'sms.send',ident,{'message_id':ident})
+        extra['job_id']=job(db,user,'sms.send',ident,payload)
         if scoped:
             from goipcontrol.sms_live import admit_job
             if admit_job(db,extra['job_id']):

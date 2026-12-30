@@ -17,6 +17,7 @@ from .native_remote_web import NativeBroker, TcpStream, create_app as create_rem
 from .remote_lease import NATIVE_LOOPBACK_PORT, native_config
 from .sms_live import NativeSms
 from .tcp_admission import TcpAdmission
+from .udp_queue import DatagramQueue
 
 
 LOG = logging.getLogger(__name__)
@@ -123,17 +124,16 @@ class SmsDatagrams(asyncio.DatagramProtocol):
         self.settings = settings
         self.key = key
         self.allowed = allowed
-        self.queue = asyncio.Queue(maxsize=64)
+        self.queue = DatagramQueue(64, 'SMS', LOG)
         self.live = NativeSms(settings, key)
 
     def connection_made(self, transport):
         self.transport = transport
 
     def datagram_received(self, packet, peer):
-        if (len(packet) > sms_wire.MAX_DATAGRAM or IPv4Address(peer[0]) not in self.allowed
-                or self.queue.full()):
+        if len(packet) > sms_wire.MAX_DATAGRAM or IPv4Address(peer[0]) not in self.allowed:
             return
-        self.queue.put_nowait((packet, peer))
+        self.queue.offer(packet, peer)
 
     async def run(self):
         while True:

@@ -14,6 +14,8 @@ import wave
 
 RATE = 8000
 SAMPLES = 160
+CHUNK = RATE // 100  # 10 ms, the common unit for 10, 20 and 30 ms packets.
+MAX_PACKET_MS = 120
 INTERVAL = SAMPLES / RATE
 SILENCE = bytes(SAMPLES * 2)
 PAYLOAD_TYPES = {'PCMA': 8, 'PCMU': 0}
@@ -108,11 +110,14 @@ class RTP:
 
 
 class JitterBuffer:
-    """Play one 20 ms frame per tick. Telephone events share the sequence space."""
+    """Queue fixed sample intervals by timestamp. Telephone events share the sequence space."""
     delay = 2
     window = 12
 
-    def __init__(self):
+    def __init__(self, step=SAMPLES):
+        self._step = step
+        self.delay = self.delay * SAMPLES // step
+        self.window = self.window * SAMPLES // step
         self._next = None
         self._wait = 0
         self._empty_ticks = 0
@@ -124,15 +129,15 @@ class JitterBuffer:
             if gap < 0:
                 # Only rewind during initial buffering. Limit the entire span,
                 # even if a burst arrives in strictly descending order.
-                if not self._wait or gap < -self.delay * SAMPLES or any(
-                        (ts - timestamp) % 2**32 >= self.window * SAMPLES for ts in self._frames):
+                if not self._wait or gap < -self.delay * self._step or any(
+                        (ts - timestamp) % 2**32 >= self.window * self._step for ts in self._frames):
                     return False
-            if gap >= self.window * SAMPLES:
+            if gap >= self.window * self._step:
                 if self._frames:
                     return False
                 # A discontinuous talk spurt must not allocate a long silence.
                 self._next = None
-            elif gap % SAMPLES or timestamp in self._frames:
+            elif gap % self._step or timestamp in self._frames:
                 return False
             elif gap < 0:
                 self._next = timestamp
@@ -149,7 +154,7 @@ class JitterBuffer:
             self._wait -= 1
             return None
         frame = self._frames.pop(self._next, None)
-        self._next = (self._next + SAMPLES) % 2**32
+        self._next = (self._next + self._step) % 2**32
         self._empty_ticks = 0 if frame or self._frames else self._empty_ticks + 1
         if self._empty_ticks >= self.window:
             self._next = None
@@ -160,6 +165,34 @@ class JitterBuffer:
         self._wait = 0
         while self._frames:
             yield self.pop()
+
+
+class AudioFrames:
+    """Reassemble 20 ms recording frames without shifting audio across a lost packet."""
+
+    def __init__(self, silence):
+        self._chunks = JitterBuffer(CHUNK)
+        self._silence = silence[:CHUNK]
+
+    def push(self, timestamp, payload):
+        accepted = False
+        for offset in range(0, len(payload), CHUNK):
+            time = (timestamp + offset) % 2**32
+            accepted |= self._chunks.push(time, payload[offset:offset + CHUNK])
+        return accepted
+
+    def _frame(self, first, second):
+        if first is not None or second is not None:
+            return (first or self._silence) + (second or self._silence)
+        return None
+
+    def pop(self):
+        return self._frame(self._chunks.pop(), self._chunks.pop())
+
+    def drain(self):
+        chunks = self._chunks.drain()
+        for first in chunks:
+            yield self._frame(first, next(chunks, None))
 
 
 def _open_prompt(path: Path):
@@ -199,14 +232,16 @@ class Media(asyncio.DatagramProtocol):
         self._pt = PAYLOAD_TYPES[codec]
         self._dtmf_pt = dtmf_pt
         self._on_digit = on_digit
-        self._jitter = JitterBuffer()
         self._source = None
+        self._candidate = None
+        self._retired = deque(maxlen=8)
         self._sequences = deque(maxlen=64)
         self._events = deque(maxlen=32)
         self._ssrc = randbits(32)
         self._sequence = randbits(16)
         self._timestamp = randbits(32)
         self._silence = encode_g711(codec, SILENCE)
+        self._jitter = AudioFrames(self._silence)
         self._started = False
         self._closed = False
         self._timer = None
@@ -265,7 +300,8 @@ class Media(asyncio.DatagramProtocol):
             if self._prompt is not None:
                 self._prompt.close()
                 self._prompt = None
-            self._jitter = JitterBuffer()
+            self._jitter = AudioFrames(self._silence)
+            self._candidate = None
             self._record_from = self._received_until
             self._recording = recording
             self._files = files.pop_all()
@@ -278,6 +314,32 @@ class Media(asyncio.DatagramProtocol):
             self._prompt.close()
         self._prompt = replacement
 
+    def _accept_source(self, packet):
+        if self._source is None:
+            self._source = packet.ssrc
+        if packet.ssrc == self._source:
+            self._candidate = None
+            return packet.sequence not in self._sequences
+        if packet.ssrc in self._retired:
+            return False
+        count = 1
+        if self._candidate:
+            source, sequence, seen = self._candidate
+            if source == packet.ssrc and (packet.sequence - sequence) % 65536 == 1:
+                count += seen
+        if count < 3:
+            self._candidate = packet.ssrc, packet.sequence, count
+            return False
+        # A new source uses an independent timestamp and sequence space.
+        # Drop the probation packets and never replay a previous IVR action.
+        self._retired.append(self._source)
+        self._source = packet.ssrc
+        self._candidate = self._record_from = self._received_until = None
+        self._sequences.clear()
+        self._events.clear()
+        self._jitter = AudioFrames(self._silence)
+        return True
+
     def datagram_received(self, data, addr):
         if not self._started or self._closed or addr != self._peer:
             return
@@ -285,28 +347,34 @@ class Media(asyncio.DatagramProtocol):
             packet = RTP.parse(data)
         except ValueError:
             return
-        if self._source not in (None, packet.ssrc) or packet.sequence in self._sequences:
+        if packet.pt == self._pt:
+            duration = len(packet.payload)
+            if duration % CHUNK or duration > MAX_PACKET_MS * RATE // 1000:
+                return
+        elif packet.pt == self._dtmf_pt and len(packet.payload) == 4:
+            event, flags, duration = unpack_from('!BBH', packet.payload)
+            if event >= len(DIGITS) or duration == 0:
+                return
+        elif packet.pt == 13 and 1 <= len(packet.payload) <= 13 and not packet.payload[0] & 128:
+            # RFC 3389 comfort noise indicates activity, never recorded speech.
+            duration = 0
+        else:
+            return
+        if not self._accept_source(packet):
             return
         digit = None
-        if packet.pt == self._pt and len(packet.payload) == SAMPLES:
+        if packet.pt == self._pt:
             # A packet sent before the IVR choice can arrive after it.
             if self._record_from is not None and _distance(packet.timestamp, self._record_from) < 0:
                 return
             if not self._jitter.push(packet.timestamp, packet.payload):
                 return
-            duration = SAMPLES
             self.audio_received = True
-        elif packet.pt == self._dtmf_pt and len(packet.payload) == 4:
-            event, flags, duration = unpack_from('!BBH', packet.payload)
-            if event >= len(DIGITS) or duration == 0:
-                return
+        elif packet.pt == self._dtmf_pt:
             # A tone has one timestamp, including the repeated end packets.
             if flags & 128 and packet.timestamp not in self._events:
                 self._events.append(packet.timestamp)
                 digit = DIGITS[event]
-        else:
-            return
-        self._source = packet.ssrc
         self._sequences.append(packet.sequence)
         end = (packet.timestamp + duration) % 2**32
         if self._received_until is None or _distance(end, self._received_until) > 0:
@@ -338,7 +406,10 @@ class Media(asyncio.DatagramProtocol):
         try:
             sent = self._read_prompt()
             packet = RTP(self._pt, self._sequence, self._timestamp, self._ssrc, sent, first)
-            self._transport.sendto(packet.encode(), self._peer)
+            try:
+                self._transport.sendto(packet.encode(), self._peer)
+            except OSError as exc:
+                self.error_received(exc)
             self._record(self._jitter.pop(), sent)
         except (OSError, EOFError, wave.Error):
             self.error = 'RTP or WAV I/O failed.'
@@ -353,8 +424,9 @@ class Media(asyncio.DatagramProtocol):
         self._timer = self._loop.call_at(self._next_tick, self._tick)
 
     def error_received(self, exc):
-        self.error = 'RTP transport failed.'
-        self.close()
+        # A UDP error can refer to an earlier packet sent before the peer
+        # opened its port. The SIP owner enforces the receive idle deadline.
+        pass
 
     def close(self):
         if self._closed:

@@ -1,5 +1,6 @@
 """Portal requests and durable IMS results for the current VoWiFi line owner."""
 
+from dataclasses import replace
 import json
 import re
 
@@ -141,6 +142,26 @@ def transcript(db, request):
                 can_act=live, reply_seconds=remaining[-1] if live else None)
 
 
+def complete_sms(report, parts):
+    """Decode a split surrogate pair only after ordering all parts."""
+    if not any(raw for raw, _ in parts):
+        return replace(report, text=''.join(body for _, body in parts))
+    units = bytearray()
+    for raw, body in parts:
+        if raw:
+            fragment, tpdu = json.loads(body)
+            units.extend(bytes.fromhex(fragment))
+        else:
+            units.extend(body.encode('utf-16-be'))
+    try:
+        text = units.decode('utf-16-be')
+    except UnicodeDecodeError:
+        text = None
+    if text is None or '\0' in text:
+        return replace(report, kind='unsupported', undecoded=bytes.fromhex(tpdu))
+    return replace(report, text=text, fragment=b'', undecoded=b'')
+
+
 def assemble(db, line, report, receipt):
     """The caller holds the line lock. Never publish an incomplete SMS."""
     ident = line['id']
@@ -149,20 +170,29 @@ def assemble(db, line, report, receipt):
                           part.reference.hex(), part.total])
     # A retransmission can use a new SIP transaction. TP-SCTS can differ
     # between parts, so use it only to identify a repeat of the same part.
-    digest = fingerprint([report.timestamp.hex(), report.text])
+    # PostgreSQL text cannot hold isolated surrogates. Tag raw parts in
+    # the digest column so no user text can be mistaken for an envelope.
+    body = json.dumps([report.fragment.hex(), report.undecoded.hex()]) if report.fragment else report.text
+    entry = bool(report.fragment), body
+    digest = ('utf16:' if report.fragment else '') + fingerprint([report.timestamp.hex(), body])
     key = ident, stream
     if db.execute('SELECT 1 FROM vowifi_sms_fragments WHERE line_id=? AND receipt=?',
                   (ident, receipt)).fetchone():
         return
     rows = db.execute(
-        'SELECT part,body,expires_at FROM vowifi_sms_fragments WHERE line_id=? AND stream=? '
+        'SELECT part,body,digest,expires_at FROM vowifi_sms_fragments WHERE line_id=? AND stream=? '
         'AND expires_at>statement_timestamp() AND (body IS NOT NULL OR (part=? AND digest=?)) FOR UPDATE',
         (*key, part.part, digest),
     ).fetchall()
-    pieces = {row['part']: row['body'] for row in rows if row['body'] is not None}
-    if any(row['body'] is None for row in rows) or pieces.get(part.part) == report.text:
+    pieces = {row['part']: (row['digest'].startswith('utf16:'), row['body'])
+              for row in rows if row['body'] is not None}
+    if any(row['body'] is None for row in rows) or pieces.get(part.part) == entry:
         return
     if part.part in pieces:
+        raw, previous = pieces[part.part]
+        if raw and report.fragment and json.loads(previous)[0] == report.fragment.hex():
+            # A retransmission may change the TP timestamp in the saved envelope.
+            return
         # A conflicting sequence number is evidence of a reused reference.
         # Do not fill gaps in the new SMS with parts of the old one.
         db.execute('UPDATE vowifi_sms_fragments SET body=NULL WHERE line_id=? AND stream=? AND body IS NOT NULL', key)
@@ -171,14 +201,14 @@ def assemble(db, line, report, receipt):
     deadline = rows[0]['expires_at'] if pieces else None
     db.execute('INSERT INTO vowifi_sms_fragments(line_id,stream,receipt,part,digest,body,expires_at) '
                "VALUES(?,?,?,?,?,?,coalesce(?,clock_timestamp()+interval '24 hours'))",
-               (*key, receipt, part.part, digest, report.text, deadline))
-    pieces[part.part] = report.text
+               (*key, receipt, part.part, digest, body, deadline))
+    pieces[part.part] = entry
     if len(pieces) < part.total:
         line['trace'].service('sms', f'Saved incoming part {part.part}/{part.total}. Received {len(pieces)} parts.')
         return
     # Keep only replay markers after all parts and the inbox row commit together.
     db.execute('UPDATE vowifi_sms_fragments SET body=NULL WHERE line_id=? AND stream=? AND body IS NOT NULL', key)
-    return ''.join(pieces[i] for i in range(1, part.total+1))
+    return complete_sms(report, [pieces[i] for i in range(1, part.total+1)])
 
 
 class Store:
@@ -330,16 +360,22 @@ class Store:
                                "THEN 'delivered' ELSE 'unknown' END FROM vowifi_sms_parts WHERE operation=?) WHERE id=?",
                                (row['operation'], row['id']))
                 return
+            if report.kind == 'mwi':
+                state = 'active' if report.dcs & 8 else 'inactive'
+                self.line['trace'].service('sms', f'Message waiting indication {state}. Discard requested.')
+                append_events(db, self.line)
+                self.line['trace'].events.clear()
+                return
             receipt = fingerprint([call_id, cseq])
+            if report.concat:
+                report = assemble(db, self.line, report, receipt)
+                if report is None:
+                    return
             text = report.text
             status = 'received'
             if report.kind == 'unsupported':
                 status = 'unsupported_encoding'
                 text = f'Cannot decode the incoming SMS (TP-DCS 0x{report.dcs:02X}).'
-            elif report.concat:
-                text = assemble(db, self.line, report, receipt)
-                if text is None:
-                    return
             row = db.execute(
                 'INSERT INTO messages(id,direction,vowifi_id,sim_id,sender,text,smsc,status,created_at,ims_receipt) '
                 "VALUES(?,'incoming',?,?,?,?,?,?,clock_timestamp()::text,?) "

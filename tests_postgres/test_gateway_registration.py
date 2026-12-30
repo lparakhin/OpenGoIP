@@ -614,9 +614,11 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertNotIn('GoIP-1', view['reason'])
                 self.assertEqual(item['signal'], signal)
                 self.assertEqual(item['gsm_state'], 'registered' if line == 4 else 'not_registered')
-                self.assertEqual(view['gateway_report'], {'registration': item['gsm_state'],
-                                                          'observed_at': item['last_seen'],
-                                                          'operator_name': 'Fixture' if line == 4 else None})
+                expected = {'registration': item['gsm_state'], 'observed_at': item['last_seen'],
+                            'operator_name': 'Fixture' if line == 4 else None}
+                if line == 4:
+                    expected.update(roaming_state='unknown', roaming_basis='gateway_registration_without_roaming')
+                self.assertEqual(view['gateway_report'], expected)
                 self.assertEqual(post(path + '/radio', {'target': 'operator', 'action': 'read'}).status_code, 409)
             self.assertIsNone(admin.get(paths[2] + '/radio').json()['gateway_report'])
             with Connection(self.settings) as db:
@@ -5100,6 +5102,8 @@ class M26ProfileUpgradeTests(PostgresCase):
                 if not model.startswith('h'):
                     capabilities_for_line.append('toolkit.probe' if model == 'g610' else 'toolkit.session')
                 expected[f'{prefix}-radio-{model}'] = capabilities_for_line
+        # The first-bind profile does not grant modem control by itself.
+        expected['pcsc-auto-t0'] = []
         # Migration 113 copies only these two verified GoIP-1 profiles.
         for profile in (GHSFVT_DIAL_BENCH, GHSFVT_M26_BENCH):
             expected[profile + '-ogip002'] = expected[profile].copy()

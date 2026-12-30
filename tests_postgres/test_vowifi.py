@@ -1448,7 +1448,13 @@ class Lines(SimFixture):
             self.assertTrue(row['alerting_at'] and row['ended_at'])
             self.assertEqual(row['cause'], 'IMS session ended')
             self.assertIsNone(row['number'])
-            self.assertIsNone(db.execute('SELECT 1 FROM integration_events').fetchone())
+            # SMS Server/IMS history emits the group feed independently of
+            # the failing Telegram queue. Neither event was delivered to a chat.
+            events = db.execute("SELECT event_type,data FROM integration_events WHERE resource_type='call' "
+                                "AND resource_id=? ORDER BY seq", (call,)).fetchall()
+            self.assertEqual([(r['event_type'], r['data']['ended']) for r in events],
+                             [('call.incoming', False), ('call.updated', True)])
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
         self.assertRaises(Interrupted, store.end_call,call,'stale')
         self.assertRaises(Interrupted, store.incoming_call,'new','tag',None,ringing=True)
 
@@ -1783,7 +1789,31 @@ class Lines(SimFixture):
 
         network.receive_esp = receive_then_delete
 
-    def test_lost_probes_reconnect_once_then_stop_without_worker_recovery(self):
+    def test_multipart_surrogate_pair_and_discard_indication(self):
+        _, store = self.receiving_sms()
+
+        def part(group, n, data):
+            return parse_sms(deliver(raw=data, header=bytes([5, 0, 3, group, 3, n])))
+
+        store.received(parse_sms(deliver(dcs=0xC8, raw=b'a')), 'discard', '1 MESSAGE')
+        store.received(part(7, 3, bytes.fromhex('de000021')), 'last', '1 MESSAGE')
+        store.received(part(7, 3, bytes.fromhex('de000021')), 'duplicate', '1 MESSAGE')
+        store.received(part(7, 1, bytes.fromhex('0041')), 'first', '1 MESSAGE')
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM messages').fetchone())
+        store.received(part(7, 2, bytes.fromhex('d83d')), 'middle', '1 MESSAGE')
+        store.received(part(7, 3, bytes.fromhex('de000021')), 'late', '1 MESSAGE')
+        store.received(part(8, 1, bytes.fromhex('d83d')), 'invalid', '1 MESSAGE')
+        store.received(part(8, 2, bytes.fromhex('0041')), 'next', '1 MESSAGE')
+        store.received(part(8, 3, bytes.fromhex('0021')), 'end', '1 MESSAGE')
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 2)
+            self.assertEqual(db.execute("SELECT text FROM messages WHERE status='received'").fetchone()['text'], 'A😀!')
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'], 1)
+            self.assertEqual(db.execute('SELECT tpdu FROM vowifi_sms_undecoded').fetchone()['tpdu'],
+                             part(8, 1, bytes.fromhex('d83d')).undecoded)
+
+    def test_lost_probes_reconnect_once_then_defer_worker_recovery(self):
         session = self.start()
         first, second = Network(self), Network(self)
         second.tunnel_vector, second.registration_vector = vector2(2), vector2(3)
@@ -1820,7 +1850,8 @@ class Lines(SimFixture):
         for sent in probes:
             self.assertEqual((len(sent), len(set(sent))), (3, 1))
         self.assertNotEqual(first.req[:8], second.req[:8])
-        self.assertEqual(self.page()['items'][0]['state'], 'failed')
+        self.assertEqual(self.page()['items'][0]['state'], 'waiting')
+        self.assertIsNotNone(self.page()['items'][0]['recovery_at'])
         self.assertIn('15 minutes', self.page()['items'][0]['reason'])
         self.assertEqual(self.download().count('Retransmit identical request'), 4)
         with Connection(self.settings) as db:
@@ -1869,7 +1900,7 @@ class Lines(SimFixture):
         for network in (first, second):
             self.assertEqual(network.requests, ['REGISTER', 'REGISTER', 'SUBSCRIBE'])
         line = self.page()['items'][0]
-        self.assertEqual(line['state'], 'failed')
+        self.assertEqual(line['state'], 'waiting')
         self.assertIn('15 minutes', line['reason'])
         log = self.download()
         self.assertEqual(log.count('AUTHENTICATE returned SW 9000.'), 4)
@@ -1877,6 +1908,22 @@ class Lines(SimFixture):
         self.assertEqual(log.count('Reconnect with the last successful profile · repoReferenceNoCert'), 1)
         self.assertIn('One attempt per 15 minutes', log)
         self.assertNotIn(PROFILE.imsi, log)
+        with Connection(self.settings) as db:
+            self.assertIsNone(worker.claim(db, ['software_sim']))
+            wait = db.execute("SELECT extract(epoch FROM recovery_at-clock_timestamp()) AS delay "
+                              "FROM vowifi_lines WHERE id=?", (self.ident,)).fetchone()
+            self.assertTrue(890 < wait['delay'] <= 900)
+            db.execute("UPDATE vowifi_lines SET recovery_at=now() WHERE id=?", (self.ident,))
+            job = worker.claim(db, ['software_sim'])
+            self.assertEqual((job['sim_id'], job['recovery_tries']), (session.line['sim_id'], 1))
+            self.assertEqual(job['generation'], session.line['generation']+1)
+
+    def test_deferred_reconnect_requires_confirmed_registration_and_budget(self):
+        session = self.start()
+        self.assertFalse(worker.defer_reconnect(self.settings, session.line, 900))
+        session.line['recovery_tries'] = len(worker.RECOVERY_DELAYS)
+        session.stage('registered')
+        self.assertFalse(worker.defer_reconnect(self.settings, session.line, 900))
 
     def test_disconnect_during_recovery_cancels_before_a_new_socket(self):
         session = self.start()

@@ -14,6 +14,10 @@ They include the independent HTTPS terminal, line capabilities, traffic events a
 4. Save the token from this response in the client's secret store. Later responses contain token metadata. An idempotent retry of issuance returns the ID and expiry.
 5. Send the token in `Authorization: Bearer <token>`. For portal writes, use the session cookie, `X-CSRF-Token`, and `Idempotency-Key`. For Bearer writes, use `Idempotency-Key`.
 
+Management requests have a [limited replay window](EXTERNAL_DEVELOPER_API_EN.md#submit-a-command).
+Keep the original job ID and check the outcome before retrying. Expired login
+sessions are removed independently of this window.
+
 Rotate a token with `replace_token` in the issue request. This revokes the specified token in the same transaction. Revoke one token with `POST /api/v1/integration-tokens/{id}/revoke` and an empty JSON object. Use the existing group membership endpoints to change access.
 
 | Scope | Access |

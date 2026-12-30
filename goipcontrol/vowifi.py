@@ -35,7 +35,12 @@ ACTIONS = {'bind': {'sim_id'}, 'create': {'name'}, 'assign': {'sim_id'}, 'releas
            'restart': set(), 'disconnect': set(), 'delete': set(), 'equipment': set()}
 EQUIPMENT_TYPE = """CASE octet_length(equipment_ciphertext) WHEN 43 THEN 'IMEI' WHEN 44 THEN 'IMEISV' END
                     AS equipment_type"""
-CARD = f"""
+
+def _card_query(*, schema_77=False):
+    # The recovery backfill runs inside migration 077, before token principals
+    # exist. Only the migration may read that historical PC/SC schema.
+    agent_filter = '' if schema_77 else 'AND a.exchange_principal_id IS NULL'
+    return f"""
 SELECT s.id,s.label,s.imsi,s.iccid,s.source_id,s.slot_id,s.enabled,s.auto_discovered,
        COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL THEN 'dbl_sim_bank' END) AS kind,
        COALESCE(src.enabled,1)=1 AND s.enabled=1 AND
@@ -53,9 +58,12 @@ LEFT JOIN remote_sim_credentials c ON c.device_id=sl.device_id AND c.ordinal=sl.
 LEFT JOIN simbank_native_slots n ON n.slot_id=sl.id AND n.generation=c.generation
   AND bank.slot_ready
 LEFT JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='present'
-LEFT JOIN pcsc_agents a ON a.id=r.agent_id AND a.exchange_principal_id IS NULL AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
+LEFT JOIN pcsc_agents a ON a.id=r.agent_id {agent_filter} AND a.connected AND NOT a.revoked AND a.group_id=src.group_id
   AND a.{RECENT}
 """
+
+
+CARD = _card_query()
 # Keep display names out of the card fingerprint used during registration.
 INVENTORY = f"""
 SELECT card.*,s.phone,d.name AS bank_name,sl.ordinal FROM ({CARD}) card JOIN sims s ON s.id=card.id
@@ -113,7 +121,11 @@ def confirmed_mnc_length(db, sim, iccid, imsi):
 
 
 def registration_card(db, sim):
-    card = db.execute(CARD + ' WHERE s.id=?', (sim,)).fetchone()
+    return _registration_card(db, sim, CARD)
+
+
+def _registration_card(db, sim, query):
+    card = db.execute(query + ' WHERE s.id=?', (sim,)).fetchone()
     if card and card['mnc_length'] is None:
         if length := confirmed_mnc_length(db, sim, card['iccid'], card['imsi']):
             card['confirmed_length'] = length
@@ -159,7 +171,7 @@ def seed_recovery(db):
               'The session stopped. Check the SIM source, reservation and worker lease.')):
         if row['state'] == 'unknown' and not confirmed_before_interruption(db, row['id'], row['attempt']):
             continue
-        card = registration_card(db, row['sim_id'])
+        card = _registration_card(db, row['sim_id'], _card_query(schema_77=True))
         if not card:
             continue
         session = row['ims_session'] or {}

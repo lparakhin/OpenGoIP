@@ -60,6 +60,7 @@ def receive(db, key, credential, event, peer, settings):
         device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'], reason=reason)
         return True
     if event.kind == 'RECEIVE':
+        reason = 'sms_received'
         sim = report = None
         if line['current_peer']:
             report = gateway_sim.binding_reports(db, [line['id']], include_local_card=True)[line['id']]
@@ -71,6 +72,11 @@ def receive(db, key, credential, event, peer, settings):
             (uid(), line['id'], sim, event.metadata['srcnum'], event.text,
              event.metadata.get('smscnum'), event.metadata.get('senttime')),
         ).fetchone()
+        if event.undecoded is not None:
+            db.execute('INSERT INTO sms_decode_failures(message_id,body) VALUES(?,?)',
+                       (saved_message['id'], event.undecoded))
+            reason = 'sms_text_replaced'
+            LOG.warning('An incoming SMS contained invalid text. Saved the original message bytes.')
         queue_recovery(db, settings, line['id'], report, saved_message['received'])
         # A failed outbox insert must not roll back the message or its deduplication key.
         try:
@@ -88,10 +94,10 @@ def receive(db, key, credential, event, peer, settings):
             except Exception as exc:
                 LOG.warning('Cannot record Telegram SMS queue failure (%s)', type(exc).__name__)
     else:
+        reason = 'ussd_notification'
         db.execute(
             "INSERT INTO ussd (id,line_id,command,response,status,created_at) VALUES (?,?,'',?,'notification',clock_timestamp()::text)",
             (uid(), line['id'], event.text),
         )
-    device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'],
-                             reason='sms_received' if event.kind == 'RECEIVE' else 'ussd_notification')
+    device_connections.write(db, 'sms', 'udp', 'observed', peer, line['device_id'], line['line'], reason=reason)
     return True

@@ -5451,7 +5451,7 @@
     "/api/v1/messages": {
       "get": {
         "summary": "List messages",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after assembly. An unsupported_encoding result includes the TP-DCS code in the text field. The API does not expose undecoded bytes.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after assembly. An unsupported_encoding result includes the TP-DCS code in the text field. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
         "responses": {
           "200": {
             "description": "Success",
@@ -5714,7 +5714,7 @@
       },
       "post": {
         "summary": "Create messages",
-        "description": "Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states.",
+        "description": "Queue SMS submission. Native sending requires an assigned SMS profile. Submission and delivery have separate states. The portal queue expires after 60 minutes by default. Use ttl_minutes to change the limit. Bearer clients use valid_until with a default of 10 minutes and a maximum of 24 hours.",
         "responses": {
           "200": {
             "description": "Success",
@@ -5913,7 +5913,7 @@
     "/api/v1/messages/{id}": {
       "get": {
         "summary": "Get messages",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after assembly. An unsupported_encoding result includes the TP-DCS code in the text field. The API does not expose undecoded bytes.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after assembly. An unsupported_encoding result includes the TP-DCS code in the text field. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
         "responses": {
           "200": {
             "description": "Success",
@@ -36310,6 +36310,17 @@
                             "minLength": 1
                           }
                         },
+                        "sim_status": {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "SIM assignment and GSM registration required for a new call.",
+                          "enum": [
+                            "unassigned",
+                            "unconfirmed",
+                            "not_registered",
+                            "confirmed"
+                          ]
+                        },
                         "sip_provision": {
                           "type": "boolean"
                         },
@@ -43566,6 +43577,13 @@
           "expected_generation": {
             "type": "integer",
             "minimum": 1
+          },
+          "ttl_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "default": 60,
+            "description": "Session cookie only. Maximum queue time for a GoIP SMS. Bearer requests use valid_until."
           }
         },
         "required": [

@@ -11,9 +11,9 @@ from starlette.responses import StreamingResponse
 
 from portal.permissions import visibility
 from portal.resources import APIError, audit, row
-from . import voice_prompts, voice_profiles
+from . import gateway_sim, voice_prompts, voice_profiles
 from .gateway_registration import wrapping_key
-from .voice_store import SIP_SERVER, VoiceAccounts, new_target
+from .voice_store import SIP_SERVER, VoiceAccounts, new_target, sim_readiness
 
 PREVIEW = re.compile(r'/api/v1/lines/([^/]+)/voice/prompts/([^/]+)')
 UPLOAD = re.compile(r'/api/v1/lines/([^/]+)/voice/prompts')
@@ -68,11 +68,13 @@ def read(db, user, line_id, *, https):
               'inbound_enabled': bool(account and account['enabled'] and account['mode'] != 'reject'),
               'sip_over_pptp': SIP_SERVER}
     if https and user['role'] == 'admin':
+        report = gateway_sim.binding_reports(db, [line_id]).get(line_id)
         prompts = voice_prompts.available()
         values = ({name: account[name] for name in ('enabled', 'mode', 'prompt', 'actions', 'max_seconds')}
                   if account else voice_profiles.initial(prompts))
         stamp = account and account['provisioned_at']
         result['policy'] = dict(values, revision=account and account['generation'], prompts=prompts,
+                                sim_status=sim_readiness(report),
                                 sip_provision=route['sip'], provisioned_at=stamp.isoformat() if stamp else None,
                                 tunnel=route['tunnel'], service_installed=voice_prompts.installed())
     return result

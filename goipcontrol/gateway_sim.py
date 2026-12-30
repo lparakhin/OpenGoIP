@@ -12,10 +12,14 @@ from .settings import REGISTRATION_GAP_SECONDS
 from . import jobs, line_restart, pdp_defaults, physical_sim, sms_profiles
 
 
-LIVE_REPORT = (
-    "g.observed_at > clock_timestamp()-interval '60 seconds' AND "
-    "c.last_seen > clock_timestamp()-interval '60 seconds' AND c.peer_ip=g.peer_ip AND c.peer_port=g.peer_port"
-)
+def _live_report(seconds):
+    return (
+        f"g.observed_at > clock_timestamp()-interval '{seconds} seconds' AND "
+        f"c.last_seen > clock_timestamp()-interval '{seconds} seconds' AND c.peer_ip=g.peer_ip AND c.peer_port=g.peer_port"
+    )
+
+
+LIVE_REPORT = _live_report(60)
 
 
 # Optional operator text can disappear between two LOGIN reports. Keep the
@@ -160,9 +164,12 @@ def record(db, credential, event, peer, *, registration_gap_seconds=REGISTRATION
         )
 
 
-def binding_reports(db, line_ids, *, include_local_card=False, location=False):
+def binding_reports(db, line_ids, *, include_local_card=False, location=False, answered_voice=False):
     if not line_ids:
         return {}
+    # Only an established voice call can use the registration continuity window.
+    # Retain the same identity, route, session and registration checks.
+    live_report = _live_report(REGISTRATION_GAP_SECONDS) if answered_voice else LIVE_REPORT
     # Use the same port identity for passive cell reports and radio controls.
     profile = sms_profiles.LINE_PROFILE if location else 'NULL::text'
     records = db.execute(
@@ -205,7 +212,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
         "JOIN simbank_native_slots live ON live.generation=other.generation AND live.connection_id IS NOT NULL "
         "WHERE other.device_id=bank_sim.device_id AND other.ordinal<>bank_sim.ordinal) AS other_bank_slot_connected, "
         's.id IN (SELECT id FROM current_sim_inventory) AS present, '
-        f'COALESCE({LIVE_REPORT},FALSE) AS fresh, '
+        f'COALESCE({live_report},FALSE) AS fresh, '
         "COALESCE(g.iccid=NULLIF(s.iccid,''),FALSE) OR (COALESCE(g.imsi=NULLIF(s.imsi,''),FALSE) "
         "AND (route.softsim_fence IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sims other WHERE other.id<>s.id AND other.imsi=s.imsi "
         'AND other.id IN (SELECT id FROM current_sim_inventory) '

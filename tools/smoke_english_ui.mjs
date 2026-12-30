@@ -702,7 +702,7 @@ try {
   document.body.append(voiceBox);
   const policy={enabled:false,mode:'ivr',prompt:'demo.wav',actions:{'1':'record','*':'repeat','#':'hangup'},
     max_seconds:60,revision:null,prompts:['demo.wav'],tunnel:true,service_installed:true,
-    sip_provision:false,provisioned_at:null};
+    sip_provision:false,provisioned_at:null,sim_status:'unassigned'};
   const calls=[];
   const voice=key=>voiceBox.querySelector('[data-voice-'+key+']');
   const choose=(el,value)=>{
@@ -753,6 +753,8 @@ try {
     account.voice_installed=true;
     await window.loadLineVoice(section);
     assert.match(voice('content').textContent,/Incoming calls Off/);
+    assert.match(voice('content').textContent,/local SIM without a platform assignment/);
+    policy.sim_status='confirmed';
     assert.equal(voice('setup').textContent,'Device setup');
     assert.equal(voice('preview').getAttribute('src'),voicePath+'/prompts/demo.wav');
     assert.equal(voiceBox.querySelectorAll('[data-voice-key]').length,12);
@@ -762,6 +764,7 @@ try {
     choose(voiceBox.querySelector('[data-voice-key="0"]'),'repeat');
     await window.loadLineVoice(section);
     assert.equal(voice('limit').value,'135');
+    assert.doesNotMatch(voice('content').textContent,/local SIM without a platform assignment/);
     assert.equal(voice('enabled').checked,true);
     const file=new window.File([new Uint8Array(64)],'intro.wav',{type:'audio/wav'});
     Object.defineProperty(voice('upload'),'files',{value:[file]});

@@ -45,6 +45,98 @@ class VoiceStoreTests(PostgresCase):
     def invite(self, cred, call_id='invite'):
         return self.store.begin(cred, self.peer, call_id, '+12345', cred.target)
 
+    def test_expired_register_allows_reboot_but_explicit_withdrawal_fences_old_sequence(self):
+        cred = self.enroll()
+
+        def renew(cseq, expires=60):
+            return self.store.register(cred, self.peer, 'reg', cseq, expires, 'sip:contact@192.0.2.1')
+
+        self.assertTrue(renew(900))
+        self.assertFalse(renew(2))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE voice_registrations SET expires_at=now()-interval '1 second'")
+        self.assertIsNone(self.invite(cred))
+        self.assertTrue(renew(2))
+        self.assertFalse(renew(2))
+        uid = self.invite(cred)
+        self.assertTrue(self.store.answered(uid))
+        self.assertFalse(renew(1, 0))
+        self.assertTrue(self.store.current(uid))
+        self.assertTrue(renew(3, 0))
+        self.assertFalse(self.store.current(uid))
+        self.assertFalse(renew(2))
+        self.assertTrue(renew(4))
+        self.assertFalse(self.store.current(uid))
+        self.assertIsNone(self.invite(cred, 'too-soon'))
+        self.store.finish(uid, 'interrupted', 2, uid + '.wav', audio_received=True)
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT status,recording FROM voice_calls WHERE id=?', (uid,)).fetchone()
+            self.assertEqual(row, {'status': 'interrupted', 'recording': uid + '.wav'})
+        self.assertTrue(self.store.current(self.invite(cred, 'new-dialog')))
+
+    def test_reregister_between_invite_and_ack_cannot_revive_a_withdrawn_call(self):
+        one, two = self.enroll(), self.enroll(2)
+        first, second = self.invite(one), self.invite(two)
+        self.assertTrue(first)
+        self.assertTrue(self.store.register(one, self.peer, 'reg', 2, 0, '*'))
+        self.assertTrue(self.store.register(one, self.peer, 'restart', 1, 60, 'sip:contact@192.0.2.1'))
+        self.assertFalse(self.store.answered(first))
+        self.assertTrue(self.store.answered(second))
+        self.assertIsNone(self.invite(one, 'too-soon'))
+        self.store.finish(first, 'interrupted', 0, None)
+        self.assertTrue(self.store.answered(self.invite(one, 'new-dialog')))
+
+    def test_answered_call_tolerates_only_short_gaps_not_revocations(self):
+        one, two = self.enroll(), self.enroll(2)
+        uid = self.invite(one)
+        self.assertTrue(self.store.answered(uid))
+        ringing = self.invite(two)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE voice_registrations SET expires_at=now()-interval '1 second'")
+            self.assertTrue(self.store.current(uid))
+            self.assertFalse(self.store.current(ringing))
+            self.assertFalse(self.store.answered(ringing))
+            self.store.finish(ringing, 'cancelled', 0, None)
+            self.assertIsNone(self.invite(two, 'retry'))
+            db.execute("UPDATE voice_registrations SET expires_at=now()-interval '181 seconds'")
+            self.assertFalse(self.store.current(uid))
+            db.execute("UPDATE voice_registrations SET expires_at=now()+interval '60 seconds'")
+            db.execute("UPDATE gateway_sim_observations SET observed_at=now()-interval '90 seconds'")
+            db.execute("UPDATE gateway_credentials SET last_seen=now()-interval '90 seconds'")
+            db.execute("UPDATE bindings SET created_at=(now()-interval '5 minutes')::text")
+            self.assertTrue(self.store.current(uid))
+            self.assertIsNone(self.invite(two, 'retry'))
+            db.execute("UPDATE gateway_credentials SET last_seen=now()-interval '181 seconds'")
+            self.assertFalse(self.store.current(uid))
+            db.execute("UPDATE gateway_credentials SET last_seen=now()")
+            db.execute("UPDATE gateway_sim_observations SET observed_at=now()-interval '181 seconds'")
+            self.assertFalse(self.store.current(uid))
+            db.execute("UPDATE gateway_sim_observations SET observed_at=now()-interval '90 seconds'")
+            self.assertTrue(self.store.current(uid))
+            db.execute("UPDATE gateway_sim_observations SET imsi='000000000000000' WHERE line_id='line1'")
+            self.assertFalse(self.store.current(uid))
+            db.execute("UPDATE gateway_sim_observations SET imsi='250020123456781' WHERE line_id='line1'")
+            db.execute("UPDATE bindings SET generation=2 WHERE line_id='line1'")
+            self.assertFalse(self.store.current(uid))
+
+    def test_delayed_finish_replaces_only_the_sweep_placeholder(self):
+        cred = self.enroll()
+        uid = self.invite(cred)
+        self.assertTrue(self.store.answered(uid))
+        with Connection(self.settings) as db:
+            db.execute("UPDATE voice_calls SET deadline=now()-interval '1 second'")
+            self.store.sweep()
+            next_uid = self.invite(cred, 'next')
+            self.assertTrue(next_uid)
+            ended_at = db.execute('SELECT clock_timestamp() AS ts').fetchone()['ts']
+            self.store.finish(uid, 'ended', 3, uid + '.wav', audio_received=True, ended_at=ended_at)
+            self.store.finish(uid, 'failed', 0, None)
+            row = db.execute("SELECT * FROM voice_calls WHERE id=?", (uid,)).fetchone()
+            self.assertEqual((row['status'], row['digit_count'], row['recording'], row['audio_received']),
+                             ('ended', 3, uid + '.wav', True))
+            self.assertEqual(row['ended_at'], ended_at)
+            self.assertTrue(self.store.current(next_uid))
+
     def test_gateway_settings_are_tunnel_only_and_profile_specific(self):
         import argparse
         from contextlib import redirect_stdout

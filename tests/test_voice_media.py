@@ -169,6 +169,62 @@ class MediaLoopback(unittest.IsolatedAsyncioTestCase):
         await self.wait_for(lambda: '*' in self.digits)
         self.assertEqual(self.digits, ['#', '#', '*'])
 
+    async def test_comfort_noise_counts_as_activity_but_never_as_audio(self):
+        self.media.start()
+        peer = self.peer.getsockname()
+        packet = RTP(13, 1, 200, 15, b'\x40').encode()
+        self.media.datagram_received(packet, (LOCAL, peer[1] + 1))
+        self.media.datagram_received(RTP(13, 1, 200, 15, b'\x80').encode(), peer)
+        self.assertIsNone(self.media.last_rx)
+        self.media.datagram_received(packet, peer)
+        self.assertIsNotNone(self.media.last_rx)
+        self.assertFalse(self.media.audio_received)
+        self.assertEqual(self.digits, [])
+
+    async def test_switch_source_after_three_packets_and_resume_audio_and_digits(self):
+        out = self.root / 'handoff.wav'
+        self.media.start(recording=out)
+        peer = self.peer.getsockname()
+        packet = lambda seq, ts, ssrc: RTP(8, seq, ts, ssrc, b'\xaa' * SAMPLES).encode()
+        self.media.datagram_received(packet(1, 4000, 10), peer)
+        first = self.media.last_rx
+        self.media.datagram_received(packet(65535, 0, 20), peer)
+        self.media.datagram_received(packet(0, 160, 20), (LOCAL, peer[1] + 1))
+        self.media.datagram_received(packet(0, 160, 20), peer)
+        self.assertEqual(self.media.last_rx, first)
+        self.media.datagram_received(packet(1, 320, 20), peer)
+        self.assertEqual(self.media._source, 20)
+        digit = pack('!BBH', 1, 128, 160)
+        for seq in range(2, 6):
+            self.media.datagram_received(RTP(105, seq, 600, 10, digit).encode(), peer)
+        self.media.datagram_received(RTP(105, 2, 600, 20, digit).encode(), peer)
+        self.assertEqual(self.digits, ['1'])
+        self.media.close()
+        left, _ = channels(out)
+        self.assertEqual(left, SILENCE + decode_g711('PCMA', b'\xaa' * SAMPLES))
+
+    async def test_reassemble_10_and_30_ms_across_wrap_reordering_and_loss(self):
+        out = self.root / 'variable.wav'
+        self.media.start(recording=out)
+        peer = self.peer.getsockname()
+        for seq, offset, length, value in ((1, 0, 240, 1), (3, 320, 240, 3), (2, 240, 80, 2),
+                                           (4, 640, 80, 4), (5, 720, 80, 5)):
+            self.media.datagram_received(RTP(8, seq, (2**32-80+offset) % 2**32, 3,
+                                             bytes([value]) * length).encode(), peer)
+        self.media.close()
+        left, _ = channels(out)
+        expected = b'\x01' * 240 + b'\x02' * 80 + b'\x03' * 240 + b'\xd5' * 80 + b'\x04' * 80 + b'\x05' * 80
+        self.assertEqual(left, SILENCE + decode_g711('PCMA', expected))
+
+    async def test_transient_udp_errors_do_not_end_audio(self):
+        self.media.start()
+        self.media.error_received(ConnectionRefusedError())
+        with patch.object(self.media._transport, 'sendto', side_effect=OSError('unreachable')):
+            await asyncio.sleep(.035)
+        self.assertIsNone(self.media.error)
+        await self.receive()
+        await self.receive()
+
     async def test_record_after_choice_discards_prompt_and_prior_input(self):
         self.media.start()
         self.media.play(prompt(self.root / 'intro.wav', b'\xff\x7f' * 16000))

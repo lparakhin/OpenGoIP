@@ -139,7 +139,7 @@ The worker reads EF_PSISMSC and EF_SMSP in DF_TELECOM on physical cards when ava
 
 For MO SMS, the server resolves the route when it accepts the request. An API client can omit `smsc` and `gateway` to use the assignment settings. The server requires a valid SMS centre. If the card supplies only the centre, the worker sends the SIP MESSAGE to `tel:` followed by that number. The TP destination stays the recipient. Repeating the same request with the same idempotency key cannot queue a second message.
 
-Only one outgoing operation can use the line at a time. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
+Only one outgoing operation can use the line at a time. For UDP, the worker can retransmit an unanswered SIP request in the same transaction for up to 32 seconds. The SIP branch, sequence number and message body stay the same. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
 
 ### Incoming IMS calls
 
@@ -181,9 +181,11 @@ The worker uses GSM-7 when every character is in the default alphabet or extensi
 
 ### Incoming IMS SMS
 
-The worker accepts 8-bit and 16-bit concatenation references. Parts can arrive out of order. The server waits up to 24 hours from the first part. A service restart preserves the parts for the same assignment. Releasing the SIM clears the parts. The daily cleanup removes expired records.
+The worker accepts 8-bit and 16-bit concatenation references and can reassemble a UTF-16 surrogate pair split across parts. Incoming numbers can include `*` and `#`. Parts can arrive out of order. The server waits up to 24 hours from the first part. A service restart preserves the parts for the same assignment. Releasing the SIM clears the parts. The daily cleanup removes expired records.
 
 The server creates one inbox entry and queues one delivery per configured Telegram chat after all parts arrive. The Telegram sender can split a very long text to fit its own size limit. A repeated SIP transaction does not create a second entry.
+
+The worker decodes GSM-7 class messages (0xF0, 0xF1, 0xF3) and stored message-waiting notifications (groups D and E). Group C requests discard. The worker records the indication in **IMS Log** without saving or forwarding the body. Compressed SMS (including 0x20) remains unsupported.
 
 If the worker cannot decode the text, **SMS → Inbox** shows **Unsupported encoding** with the TP-DCS code. **VoWiFi lines → IMS Log** shows the code without message contents. PostgreSQL keeps the original TPDU with the inbox entry. The portal API and Telegram exclude these bytes. A malformed protocol frame still receives SIP 400.
 
@@ -211,15 +213,15 @@ The worker does not repeat interrupted messages, USSD requests, calls or SIM com
 
 ## Recovery after a tunnel closes
 
-The worker starts a liveness check after 60 seconds without fresh, authenticated inbound IKE or tunnel ESP traffic. It sends an empty protected INFORMATIONAL request. If the ePDG does not respond, the worker sends the same bytes and Message ID again. It waits at least 2, 4 and 9 seconds after the three sends. An authenticated packet can defer the next check. Only the matching reply acknowledges the request. Duplicates and NAT keepalives do not confirm liveness.
+The worker starts a liveness check after 60 seconds without fresh, authenticated inbound IKE or tunnel ESP traffic. It sends an empty protected INFORMATIONAL request. If the ePDG does not respond, the worker sends the same bytes and Message ID again. It waits at least 2, 4 and 9 seconds after the three sends. An authenticated packet can defer the next check. Only the matching reply acknowledges the request. Duplicates and NAT keepalives do not confirm liveness. If a probe is still pending when the worker closes the tunnel, it waits up to 250 ms for its authenticated reply. It can send DELETE after this reply frees the IKE request window.
 
-If the checks time out between REGISTER transactions, **IMS Log** shows **ePDG not responding**. The first loss starts a 30-second wait. A later permitted loss starts a 60-second wait. The worker checks the lease and SIM reservation throughout the delay. It starts a fresh tunnel with the last successful profile. A second loss within 15 minutes stops recovery. Use **Disconnect** to cancel during the wait.
+If the checks time out between REGISTER transactions, **IMS Log** shows **ePDG not responding**. The first loss starts a 30-second wait. A later permitted loss starts a 60-second wait. The worker checks the lease and SIM reservation throughout the delay. It starts a fresh tunnel with the last successful profile. Use **Disconnect** to cancel during the wait.
 
 The worker answers an ePDG request to replace the IKE SA or ESP Child SA. A DELETE for the old SA leaves the new one active. The IMS log shows the replacement under **CREATE_CHILD_SA**. A key change does not start SIM authentication or a new SIP registration.
 
 If the ePDG sends a protected DELETE for the active IKE SA or ESP Child SA between REGISTER transactions, the worker sends the response and closes the old connection. For an active registration it waits 10 seconds, then makes one connection attempt with the last successful profile. The worker keeps the line reservation and checks the SIM and lease again. The IMS status changes to **Connecting to the ePDG**. Select **Disconnect** to cancel during the delay.
 
-Check **IMS Log** for the delay, the profile and a new REGISTER result. Both paths share a limit of one automatic recovery attempt per 15 minutes on the running line. If the new tunnel fails either check within that interval, the line shows **Failed**. The worker stops and records the reason. It does not cycle through the Auto profiles during recovery.
+Check **IMS Log** for the delay, the profile and a new REGISTER result. Both paths share a limit of one automatic recovery attempt per 15 minutes on the running line. If the new registration succeeds and the tunnel closes again within that interval, the line shows **Waiting** until the interval ends. The next worker verifies the same SIM assignment and uses the [three-attempt recovery budget](#automatic-recovery-after-a-restart). It starts a new registration without repeating interrupted operations. Select **Cancel start** to cancel while waiting. A line that never registered cannot enter this queue. It does not cycle through the Auto profiles during recovery.
 
 The worker stops this reconnect procedure after a timeout, an authentication error, a certificate error or a SIP rejection. If the ePDG closes the tunnel while a REGISTER request is pending, check the operator session before you select **Register** again.
 

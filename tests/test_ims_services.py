@@ -2,7 +2,7 @@
 
 from time import monotonic
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from goipcore.ims import sip, sip_tcp as tcp, sms
 from goipcore.ims.dialog import MMTEL, USSI, ussi_text, xml
@@ -51,6 +51,86 @@ class ServicesTest(unittest.TestCase):
                               f'To: <sip:ue@ims.test>;tag={local}', f'CSeq: {seq} {method}',
                               'Info-Package: g.3gpp.ussd', 'Content-Type: '+content], body)
         self.reg.dispatch(data, False, None)
+
+    def test_udp_message_retransmits_same_bytes_without_resubmitting_sms(self):
+        with patch('goipcore.ims.services.monotonic', return_value=100) as clock:
+            job = dict(action='sms', recipient='+12345', smsc='+9876', text='Hello', gateway='')
+            self.service.start(job, 100)
+            [original] = self.sent
+            self.assertFalse(original[1])
+            self.assertEqual(self.service.tick(100.49, False), 100.5)
+            for now in (100.5, 101.5, 103.5):
+                self.service.tick(now, False)
+            self.assertEqual(self.sent, [original]*4)
+            clock.return_value = 104
+            self.respond(100)
+            self.service.tick(107.99, False)
+            self.assertEqual(len(self.sent), 4)
+            self.service.tick(108, False)
+            self.assertEqual(self.sent, [original]*5)
+            self.respond(202)
+            self.service.tick(116, False)
+            self.assertEqual(len(self.sent), 5)
+            self.store.reference.assert_called_once()
+            self.assertEqual(self.service.dialog.state, 'waiting')
+
+    def test_udp_invite_stops_at_provisional_and_bye_stops_at_final(self):
+        with patch('goipcore.ims.services.monotonic', return_value=100) as clock:
+            self.service.start(dict(action='dial', destination='+12345', duration_seconds=3, target_id='v'), 100)
+            [invite] = self.sent
+            for now in (100.5, 101.5, 103.5, 107.5, 111.5):
+                self.service.tick(now, False)
+            self.assertEqual(self.sent, [invite]*5)
+            self.respond(100)
+            self.service.tick(115.5, False)
+            self.assertEqual(len(self.sent), 5)
+            clock.return_value = 116
+            self.respond(200, 0, ['Content-Type: application/sdp'],
+                         b'v=0\r\nc=IN IP4 192.0.2.2\r\nm=audio 4000 RTP/AVP 8\r\n')
+            self.assertTrue(self.last()[0].startswith('ACK '))
+            self.service.start(dict(action='hangup', target_id='v'), 116)
+            bye = self.sent[-1]
+            self.assertTrue(self.last()[0].startswith('BYE '))
+            self.service.tick(116.5, False)
+            self.assertEqual(self.sent[6:], [bye, bye])
+            self.respond(200)
+            self.service.tick(119, False)
+            self.assertEqual(len(self.sent), 8)
+
+    def test_tcp_and_expired_udp_never_resend(self):
+        self.reg.route = ['<sip:pcscf.example.test;transport=tcp;lr>']
+        self.service.start(dict(action='sms', recipient='+12345', smsc='+9876', text='Hi', gateway=''), monotonic())
+        self.assertTrue(self.sent[0][1])
+        self.service.tick(monotonic()+1, False)
+        self.assertEqual(len(self.sent), 1)
+        self.reg.route = []
+        self.service.request(self.service.new({}, 'sip:gw@ims.test'), 'MESSAGE')
+        self.assertFalse(self.sent[-1][1])
+        self.service.tick(monotonic()+sip.TIMER_F, False)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_incoming_dial_symbols_and_message_waiting_alphabets(self):
+        length, data = sms.pack_gsm7('hello', b'')
+        for dcs in (0xF0, 0xF1, 0xF3, 0xD0, 0xDB):
+            frame = bytearray(deliver(dcs=dcs, raw=data, length=length))
+            frame[11:14] = bytes.fromhex('1a32fb')
+            report = sms.parse(bytes(frame))
+            self.assertEqual((report.kind, report.peer, report.text), ('incoming', '+*123#', 'hello'))
+        self.assertRaises(ValueError, sms.bcd, '*123#')
+        self.assertRaises(ValueError, sms.address, bytes.fromhex('811a32fb'))
+        self.assertEqual(sms.parse(deliver('Test', dcs=0xE8)).text, 'Test')
+        for dcs in (0xC0, 0xCB):
+            report = sms.parse(deliver(dcs=dcs, raw=data, length=length))
+            self.assertEqual((report.kind, report.text), ('mwi', ''))
+        for dcs in (0xF2, 0xF4, 0xC4, 0xD4, 0x20):
+            self.assertEqual(sms.parse(deliver(dcs=dcs, raw=data, length=length)).kind, 'unsupported')
+
+    def test_multipart_split_utf16_pair_retains_wire_units(self):
+        for part, raw in enumerate((bytes.fromhex('0041d83d'), bytes.fromhex('de000021')), 1):
+            frame = deliver(header=bytes([5, 0, 3, 42, 2, part]), raw=raw)
+            report = sms.parse(frame)
+            self.assertEqual((report.kind, report.fragment, report.undecoded), ('incoming', raw, frame[8:]))
+            self.assertEqual(report.concat.part, part)
 
     def test_submit_rp_ack_and_error_are_separate_from_sip(self):
         for kind, expected in ((3,'submitted'),(5,'failed')):
@@ -305,6 +385,9 @@ class ServicesTest(unittest.TestCase):
         self.store.incoming_call.assert_called_once()
         self.incoming('MESSAGE','application/vnd.3gpp.sms',deliver('hello'))
         self.store.received.assert_called_once()
+        # Confirm the separate RP-ACK MESSAGE before testing INVITE timers.
+        self.assertTrue(self.last()[0].startswith('MESSAGE '))
+        self.respond(202)
         self.voice('CANCEL', branch='foreign')
         self.assertIn('481',self.last()[0])
         self.assertTrue(self.service.calls.busy)

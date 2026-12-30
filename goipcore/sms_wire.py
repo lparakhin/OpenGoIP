@@ -64,6 +64,7 @@ class Event:
     metadata: dict[str, str | int] = field(repr=False)
     text: str | None = field(default=None, repr=False)
     fingerprint: str = field(default='', repr=False)
+    undecoded: bytes | None = field(default=None, repr=False)
 
     def authenticated(self, key: bytes) -> bool:
         return hmac.compare_digest(self.key, key)
@@ -149,13 +150,19 @@ def parse_event(raw: bytes, profile: Profile) -> Event:
     if kind in ('req', 'DELIVER', *NETWORK_REPORTS, *CALL_REPORTS):
         rest = rest.rstrip(b'\r\n')
     fields = {}
-    text = None
+    text = undecoded = None
     while rest:
         name, colon, value = rest.partition(b':')
         if not colon or not re.fullmatch(rb'[a-zA-Z_][a-zA-Z_0-9]{0,31}', name) or name in fields:
             raise ValueError('Invalid or duplicate field')
         if name == b'msg' and kind in ('RECEIVE', 'USSN'):
-            text = value.decode(profile.wire_encoding)
+            try:
+                text = value.decode(profile.wire_encoding)
+            except UnicodeDecodeError:
+                if kind != 'RECEIVE':
+                    raise
+                undecoded = value
+                text = value.decode(profile.wire_encoding, errors='replace')
             break
         fields[name], _, rest = value.partition(b';')
     key_name = b'pass' if kind == 'req' else b'password'
@@ -199,8 +206,10 @@ def parse_event(raw: bytes, profile: Profile) -> Event:
             if name in fields:
                 metadata[name.decode('ascii')] = fields[name].decode(profile.wire_encoding)
     content = sorted((name, value) for name, value in fields.items() if name != key_name)
-    digest = hashlib.sha256(repr((content, text)).encode('utf-8')).hexdigest()
-    return Event(kind, sequence, wire_id, key, metadata, text, digest)
+    # Keep existing valid fingerprints. Different damaged tails can have
+    # identical replacement text, even with the same sender and sequence.
+    digest = hashlib.sha256(repr((content, undecoded if undecoded is not None else text)).encode('utf-8')).hexdigest()
+    return Event(kind, sequence, wire_id, key, metadata, text, digest, undecoded)
 
 
 def acknowledge(event: Event) -> bytes:

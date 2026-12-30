@@ -34,6 +34,18 @@ def user(uri):
     return uri[4:].split('@', 1)[0] if '@' in uri else ''
 
 
+def caller_number(origin):
+    """Accept a telephone number only as caller metadata, never as a route."""
+    address = re.fullmatch(r'[^<>]*<([^<>\s]+)>[^<>]*', origin)
+    uri = address[1] if address else origin.split(';', 1)[0].strip()
+    if uri.lower().startswith('tel:'):
+        require(len(uri) <= 256)
+        number = re.sub(r'[().-]', '', uri[4:].split(';', 1)[0])
+    else:
+        number = user(sip_uri(origin))
+    return number if re.fullmatch(r'\+?[0-9*#]{1,32}', number) else None
+
+
 @dataclass(frozen=True)
 class Message:
     method: str

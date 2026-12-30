@@ -3,6 +3,7 @@
 from contextlib import contextmanager, suppress
 from functools import partial
 import logging
+from math import ceil
 from threading import Event, Thread
 from time import monotonic, monotonic_ns, sleep
 
@@ -360,6 +361,9 @@ class Registration:
     def maintain(self, sip, ike):
         """Recover only a confirmed session between REGISTER transactions."""
         self.until = sip.expires
+        if self.last_reconnect is None and self.line.get('recovery_tries'):
+            # A durable recovery is also an attempt, even under a new worker.
+            self.last_reconnect = monotonic()
         while sip.registered:
             self.heartbeat()
             now = monotonic()
@@ -388,8 +392,7 @@ class Registration:
         trace = self.line['trace']
         now = monotonic()
         if self.last_reconnect is not None and now - self.last_reconnect < RECONNECT_INTERVAL:
-            trace.event('reconnect_limit')
-            raise RecoveryLimit('The tunnel ended again within 15 minutes. Automatic recovery stopped.')
+            raise RecoveryLimit(ceil(RECONNECT_INTERVAL - (now - self.last_reconnect)))
         delay = self.lost_delay if self.peer_lost else RECONNECT_DELAY
         ready = now + delay
         self.until = ready + REGISTRATION_TIMEOUT
@@ -545,6 +548,32 @@ class RegistrationEnded(ProtocolError):
 class RecoveryLimit(ProtocolError):
     """The active tunnel closed again before the next permitted recovery."""
 
+    def __init__(self, delay):
+        super().__init__('The tunnel ended again within 15 minutes. Automatic recovery stopped.')
+        self.delay = delay
+
+
+def defer_reconnect(settings, line, delay):
+    """Release a confirmed contact until the next permitted, budgeted attempt."""
+    key = line.get('confirmed_key')
+    if not key or line.get('refresh_pending'):
+        return False
+    with Connection(settings) as db, db.write_transaction():
+        queued = db.execute("""
+            UPDATE vowifi_lines SET owner=NULL,lease_until=NULL,state='waiting',
+                reason='One attempt per 15 minutes. Waiting for automatic IMS recovery.',
+                recovery_at=clock_timestamp()+?*interval '1 second',
+                generation=generation+1,updated_at=clock_timestamp()
+            WHERE id=? AND owner=? AND generation=? AND sim_id=? AND state='registered'
+              AND lease_until>clock_timestamp() AND recovery_key=? AND recovery_tries<?
+              AND NOT restart_pending AND NOT backoff_deactivated
+        """, (delay, line['id'], line['owner'], line['generation'], line['sim_id'], key, len(RECOVERY_DELAYS)))
+        if queued.rowcount:
+            line['trace'].event('reconnect_limit')
+            append_events(db, line)
+            return True
+    return False
+
 
 def run(settings, line, broker, bank):
     trace = line['trace']
@@ -596,7 +625,11 @@ def run_registration(settings, line, broker, bank):
     except OperatorBackoff as error:
         backoff = error
         reason = str(error)
-    except (RegistrationEnded, RecoveryLimit) as error:
+    except RecoveryLimit as error:
+        if defer_reconnect(settings, line, error.delay):
+            return
+        reason = str(error)
+    except RegistrationEnded as error:
         reason = str(error)
     except BankTimeout as error:
         reason = str(error)

@@ -106,7 +106,11 @@ def address(raw, size=None):
     if raw[0] & 0x70 == 0x50 and size is not None:
         return gsm7(raw[1:], 0, size*4//7)
     number = ''.join(f'{v & 15:x}{v >> 4:x}' for v in raw[1:]).removesuffix('f')
-    if not number.isdigit() or size is not None and len(number) != size:
+    # TP-OA and TP-RA can contain dial symbols. Keep the RP centre and
+    # outgoing telephone-number checks separate from incoming addresses.
+    if size is not None:
+        number = number.replace('a', '*').replace('b', '#')
+    if not re.fullmatch(r'[0-9*#]+', number) or size is not None and len(number) != size:
         raise ValueError()
     return ('+' if raw[0] & 0x70 == 0x10 else '') + number
 
@@ -153,6 +157,7 @@ class Report:
     ports: bytes = b''
     timestamp: bytes = b''
     undecoded: bytes = b''
+    fragment: bytes = b''
 
 
 def parse(data):
@@ -191,12 +196,19 @@ def parse(data):
     def unsupported():
         return Report('unsupported', ref, peer, centre=centre, dcs=dcs, undecoded=tp)
 
-    # Do not interpret a compressed, binary or reserved encoding as plain text.
-    alphabet = dcs & 0x0c
-    if not dcs & 0xe0 and alphabet == 4 and len(payload) != length:
-        raise ValueError()
-    if dcs & 0xe0 or dcs & 0x13 == 0x12 or alphabet not in (0, 8):
-        return unsupported()
+    # TS 23.038 section 4. In the message-waiting groups bit 3 indicates
+    # activity, not the alphabet. Group C requests discard after indication.
+    if dcs in (0xF0, 0xF1, 0xF3):
+        alphabet = 0
+    elif (dcs & 0xF4) in (0xC0, 0xD0, 0xE0):
+        alphabet = 8 if dcs >= 0xE0 else 0
+    else:
+        alphabet = dcs & 0x0c
+        if not dcs & 0xe0 and alphabet == 4 and len(payload) != length:
+            raise ValueError()
+        # Compression (including 0x20), binary, SIM class 2 and reserved DCS.
+        if dcs & 0xe0 or dcs & 0x13 == 0x12 or alphabet not in (0, 8):
+            return unsupported()
     offset, concat, ports = 0, None, b''
     if tp[0] & 64:
         if not payload or payload[0] >= len(payload):
@@ -209,12 +221,19 @@ def parse(data):
         try:
             text = payload[offset:].decode('utf-16-be')
         except UnicodeDecodeError:
+            # Some senders split a UTF-16 pair at the part boundary. Retain
+            # wire bytes until the complete message can be decoded strictly.
+            if concat and concat.total > 1 and (len(payload) - offset) % 2 == 0:
+                return Report('incoming', ref, peer, centre=centre, dcs=dcs, concat=concat, ports=ports,
+                              timestamp=tp[end+2:end+9], fragment=payload[offset:], undecoded=tp)
             return unsupported()
     elif alphabet == 0 and len(payload) == (length*7+7)//8:
         skip = (offset*8+6)//7
         text = gsm7(payload, skip, length-skip)
     else:
         raise ValueError()
+    if dcs & 0xF0 == 0xC0:
+        return Report('mwi', ref, peer, centre=centre, dcs=dcs)
     if '\0' in text:
         return unsupported()
     return Report('incoming', ref, peer, text, centre, dcs=dcs, concat=concat, ports=ports,

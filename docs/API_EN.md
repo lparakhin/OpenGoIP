@@ -66,6 +66,27 @@ PATCH /lines/{id} changes wire_id. PATCH /settings retains portal_name, timezone
 
 GET /dashboard – counts real databases and a recent audit. GET /server: State portal and configuration. GET /export - directory without users, sessions, SMS body and jobs. it is not a complete backup..
 
+## GoIP SMS deadlines and incoming text
+
+Use `POST /api/v1/messages` with a portal session, the CSRF token and an idempotency key.
+Supply `line_id`, `recipient` and `text`. You can also set `ttl_minutes` to an integer from 1 to 1440.
+The default is 60 minutes from job creation. The same setting appears under **SMS → Compose SMS → Queue time limit (minutes)**
+when you select a GoIP line. VoWiFi uses its own service request.
+
+The deadline applies while the gateway is offline and during the submission handshake.
+If the deadline passes before submission, the job and message show `failed`. Read the job reason
+with `GET /api/v1/jobs/{id}`. The worker still accepts the result of a command it already sent.
+An incomplete multipart submission has an `unknown` outcome. Check the recipient and the part results
+before you send another request. A gateway submission result does not confirm delivery.
+
+[Bearer clients](EXTERNAL_DEVELOPER_API_EN.md) use `valid_until` with a default of 10 minutes and a maximum of
+24 hours. They cannot set `ttl_minutes`. The server also checks the token, permissions and SIM assignment at dispatch.
+
+An authenticated incoming GoIP SMS with invalid UTF-8 can contain replacement characters (`U+FFFD`).
+The connection log shows `sms_text_replaced`. The server saves only the original message body in
+a separate database table for diagnosis. The cleanup task removes these bytes after seven days.
+The API and logs do not expose the original bytes. The gateway receives an acknowledgement after the transaction commits.
+
 ## Roles of the current version
 
 Administrators manage the inventory, users, settings, and integration connections. Operators can view their group's resources and request supported jobs. Viewers can read scoped metadata. The external API also checks the service token's operation and field scopes.

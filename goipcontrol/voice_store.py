@@ -11,6 +11,7 @@ from portal.resources import audit
 
 from . import gateway_sim
 from .database import Connection
+from .settings import REGISTRATION_GAP_SECONDS
 
 
 WAV = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.wav')
@@ -72,10 +73,20 @@ def _aad(line_id, username, generation):
     return f'voice\0{line_id}\0{username}\0{generation}'.encode()
 
 
-def _confirmed(db, line_id):
-    report = gateway_sim.binding_reports(db, [line_id]).get(line_id)
-    if (report and report['desired_state'] == report['observed_state'] == 'bound'
-            and report['registration_state'] == 'registered'):
+def sim_readiness(report):
+    """Check assignment and cellular registration independently from SIP."""
+    if not report or report['desired_state'] != 'bound':
+        return 'unassigned'
+    if report['observed_state'] != 'bound':
+        return 'unconfirmed'
+    if report['registration_state'] != 'registered':
+        return 'not_registered'
+    return 'confirmed'
+
+
+def _confirmed(db, line_id, *, answered=False):
+    report = gateway_sim.binding_reports(db, [line_id], answered_voice=answered).get(line_id)
+    if sim_readiness(report) == 'confirmed':
         return report['binding_id'], report['generation'], report['sim_id']
     return None
 
@@ -185,8 +196,14 @@ class VoiceStore(VoiceAccounts):
         """Called only after SIP authentication. Keep the CSeq fence on deregistration."""
         if not (0 <= cseq < 2**31 and 0 <= expires <= 86400 and 0 < peer[1] <= 65535):
             return False
+        # A zero lifetime explicitly withdraws the binding even with a named
+        # Contact. Keep a tombstone distinct from a missed refresh.
+        if expires == 0:
+            contact = '*'
+        elif contact == '*':
+            return False
         with Connection(self.settings) as db, db.write_transaction():
-            return db.execute("""
+            accepted = db.execute("""
                 INSERT INTO voice_registrations AS old(line_id,generation,peer_ip,peer_port,call_id,cseq,contact,expires_at)
                 SELECT a.line_id,a.generation,t.address,?,?,?,?,clock_timestamp()+?*interval '1 second'
             """ + ACCOUNTS + """
@@ -195,8 +212,17 @@ class VoiceStore(VoiceAccounts):
                     peer_ip=excluded.peer_ip,peer_port=excluded.peer_port,call_id=excluded.call_id,
                     cseq=excluded.cseq,contact=excluded.contact,expires_at=excluded.expires_at
                 WHERE old.call_id<>excluded.call_id OR old.cseq<excluded.cseq
+                   OR (old.contact<>'*' AND old.expires_at<=clock_timestamp())
             """, (peer[1], call_id, cseq, contact, expires, credential.line_id,
                   credential.generation, peer[0])).rowcount == 1
+            if accepted and expires == 0:
+                # Do not release the reservation before the listener stops media.
+                # A new REGISTER must not revive this dialog between checks.
+                db.execute("""
+                    UPDATE voice_calls SET withdrawn=true
+                    WHERE line_id=? AND generation=? AND ended_at IS NULL
+                """, (credential.line_id, credential.generation))
+            return accepted
 
     def begin(self, credential: VoiceCredential, peer: tuple, call_id: str,
               caller: str | None, called: str) -> str | None:
@@ -225,13 +251,17 @@ class VoiceStore(VoiceAccounts):
 
     @staticmethod
     def _live(db, uid):
-        row = db.execute('SELECT v.* ' + REGISTERED + """
+        row = db.execute('SELECT v.* ' + ACCOUNTS + """
+            JOIN voice_registrations r ON r.line_id=a.line_id AND r.generation=a.generation
+                AND a.enabled AND r.peer_ip=t.address AND r.contact<>'*'
             JOIN voice_calls v ON v.line_id=a.line_id AND v.generation=a.generation
                 AND v.peer_ip=r.peer_ip
-            WHERE v.id=? AND v.ended_at IS NULL AND v.deadline>clock_timestamp()
+            WHERE v.id=? AND NOT v.withdrawn AND v.ended_at IS NULL AND v.deadline>clock_timestamp()
+              AND (r.expires_at>clock_timestamp() OR (v.status='answered'
+                   AND r.expires_at>clock_timestamp()-?*interval '1 second'))
               AND NOT EXISTS (SELECT FROM gateway_outgoing_lines o WHERE o.line_id=v.line_id)
-        """, (uid,)).fetchone()
-        return bool(row and _confirmed(db, row['line_id']) ==
+        """, (uid, REGISTRATION_GAP_SECONDS)).fetchone()
+        return bool(row and _confirmed(db, row['line_id'], answered=row['status'] == 'answered') ==
                     (row['binding_id'], row['binding_generation'], row['sim_id']))
 
     def current(self, uid: str) -> bool:
@@ -249,20 +279,24 @@ class VoiceStore(VoiceAccounts):
                 AND v.id=? AND v.status='ringing' AND v.deadline>clock_timestamp()
             """, (uid,)).rowcount == 1
 
-    def finish(self, uid: str, status: str, digit_count: int, recording: str | None, *, audio_received=False):
+    def finish(self, uid: str, status: str, digit_count: int, recording: str | None, *,
+               audio_received=False, ended_at=None):
         if status not in FINAL or type(digit_count) is not int or digit_count < 0:
             raise ValueError('Invalid voice call result.')
         if recording is not None and not WAV.fullmatch(recording):
             raise ValueError('Use a local WAV file name for the recording.')
         with Connection(self.settings) as db, db.write_transaction():
+            # A delayed result can replace a sweep placeholder for this exact
+            # call. It cannot change a different reservation or a saved result.
             db.execute("""
-                UPDATE voice_calls SET ended_at=clock_timestamp(),status=?,digit_count=?,recording=?,audio_received=?
-                WHERE id=? AND ended_at IS NULL
-            """, (status, digit_count, recording, audio_received, uid))
+                UPDATE voice_calls SET ended_at=greatest(coalesce(answered_at,started_at),
+                    least(?::timestamptz,clock_timestamp())),status=?,digit_count=?,recording=?,audio_received=?
+                WHERE id=? AND (ended_at IS NULL OR (status='interrupted' AND ended_at=deadline))
+            """, (ended_at, status, digit_count, recording, audio_received, uid))
 
     @staticmethod
     def _expire(db):
-        db.execute("UPDATE voice_calls SET status='interrupted',ended_at=clock_timestamp() "
+        db.execute("UPDATE voice_calls SET status='interrupted',ended_at=deadline "
                    "WHERE ended_at IS NULL AND deadline<=clock_timestamp()")
 
     def sweep(self):

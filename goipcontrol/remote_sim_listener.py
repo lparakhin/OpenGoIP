@@ -25,6 +25,7 @@ from .database import CONNECTION_OPTIONS, Connection, require_current_schema
 from .device_networks import DeviceNetworks
 from .gateway_registration import wrapping_key
 from .tcp_admission import TcpAdmission
+from .udp_queue import DatagramQueue
 from .vowifi import bank_reconnected
 from . import device_connections, device_identity, line_restart, native_sim_relay, native_simbank, remote_sim_registration as records
 from . import device_restart, slot_identity, slot_restart
@@ -657,7 +658,7 @@ class SimDatagrams(asyncio.DatagramProtocol):
         self.mode = mode
         self.connect = connect
         self.relay = relay or native_sim_relay.NativeRelay(settings, connect=connect)
-        self.queue = asyncio.Queue(maxsize=256)
+        self.queue = DatagramQueue(256, 'Remote SIM ' + mode, LOG)
         self.peers = {}
         self.pending_bank = {}
 
@@ -665,9 +666,8 @@ class SimDatagrams(asyncio.DatagramProtocol):
         self.transport = transport
 
     def datagram_received(self, packet, peer):
-        if (records.SIGNED_LENGTH <= len(packet) <= MAX_PACKET
-                and IPv4Address(peer[0]) in self.allowed and not self.queue.full()):
-            self.queue.put_nowait((packet, peer))
+        if records.SIGNED_LENGTH <= len(packet) <= MAX_PACKET and IPv4Address(peer[0]) in self.allowed:
+            self.queue.offer(packet, peer)
 
     def identify(self, packet, peer):
         # A NAT peer can carry multiple slots and even different device keys.
@@ -883,11 +883,30 @@ class SimConnections:
                             if route := self.relay.physical_route(relay_session):
                                 route.authorized_until = -loop.time()
                         promote = partial(self.admission.promote, writer) if admitted is None else None
-                        result = await asyncio.to_thread(
+                        update = partial(
                             register, self.settings, self.key, packet, peer[0], mode, generation, port=peer[1],
                             connection_id=connection_id, established=established, startup_identities=startup_identities,
                             connect=self.connect, promote=promote,
                         )
+                        try:
+                            result = await asyncio.to_thread(update)
+                        except DatabaseError:
+                            # Retry only the database observation for a signed, established
+                            # session. Never replay a card command or admit a new connection.
+                            if not established or frame is None or frame.command in wire.RELAY_COMMANDS:
+                                raise
+                            LOG.warning('Remote SIM database update failed for endpoint %s. Retrying once.',
+                                        relay_session.wire_id)
+                            await asyncio.sleep(0.1)
+                            try:
+                                result = await asyncio.to_thread(update)
+                            except DatabaseError:
+                                # A missed registration or diagnostic can wait for the next
+                                # report. Never skip a card, power or module state transition.
+                                if frame.command not in (*wire.REGISTER, *wire.MODULE_TEXT_REPORTS):
+                                    raise
+                                LOG.warning('Remote SIM update deferred for endpoint %s.', relay_session.wire_id)
+                                continue
                 except asyncio.IncompleteReadError as error:
                     if established and not error.partial:
                         return

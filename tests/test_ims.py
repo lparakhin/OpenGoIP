@@ -165,6 +165,9 @@ class Network:
     def natt(self):
         self.mode = 'natt'
 
+    def closing_replies(self):
+        return ()
+
     def send_ike(self, raw):
         items = self.derived.unprotect(0, raw)
         self.closed = ike.DELETE in items
@@ -688,6 +691,19 @@ class NativeTests(unittest.TestCase):
         with patch.object(network, 'request', return_value=corrupt), self.assertRaises(ProtocolError) as caught:
             client.exchange([])
         self.assertNotIsInstance(caught.exception, ike.ProfileRejected)
+
+    def test_notify_seven_with_unverifiable_auth_cannot_change_profile(self):
+        network = Network(self)
+        client = ike.Ike(network)
+        client.initialize()
+        items = [ike.notify(7), (ike.IDR, b'\x02\0\0\0' + PROFILE.host.encode()),
+                 (ike.AUTH, b'\x02\0\0\0' + bytes(32))]
+        answer = network.derived.protect(1, ike.IKE_AUTH, 32, 1, items)
+        with patch.object(network, 'request', return_value=answer), \
+                self.assertRaisesRegex(ProtocolError, 'Missing ePDG certificate') as caught:
+            client.exchange([], profile=PROFILE)
+        self.assertNotIsInstance(caught.exception, ike.ProfileRejected)
+        self.assertIsNone(client.keys)
 
     def test_fatal_first_auth_reply_stops_before_eap_without_delete(self):
         from unittest.mock import Mock

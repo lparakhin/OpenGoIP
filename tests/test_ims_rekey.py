@@ -4,9 +4,10 @@ import hmac
 from secrets import token_bytes
 from struct import pack
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from goipcore.ims import ProtocolError, eap, ike, sip
+from goipcore.ims.access import Access
 from goipcore.ims.diagnostics import Trace
 from goipcore.ims.esp import Esp, Packets
 from tests.test_ims import LabCard, LOCAL, Network, PROFILE, PROXY
@@ -90,6 +91,34 @@ class PeerRekey(unittest.TestCase):
             self.assertEqual(len(self.sent), 3)
             self.client.control(self.keys.protect(1, ike.INFO, 32, pending, []))
             self.assertIsNone(self.client.pending_probe)
+
+    def test_close_releases_probe_window_only_after_matching_response(self):
+        self.client.probe_at = 0
+        self.client.check_peer()
+        mid = self.client.pending_probe
+        link = Access('test', None)
+        link.sock = Mock()
+        self.network.closing_replies = link.closing_replies
+        valid = ike.EMPTY + self.keys.protect(1, ike.INFO, 32, mid, [])
+        link.sock.recv.side_effect = [b'ESP', ike.EMPTY + self.keys.protect(1, ike.INFO, 32, mid+1, []),
+                                      valid[:-1] + bytes([valid[-1]^1]), valid]
+        self.client.close()
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(ike.header(self.sent[-1])[1:], (ike.INFO, 8, mid+1))
+        self.assertEqual(ike.one(self.keys.unprotect(0, self.sent[-1]), ike.DELETE), ike.IKE_DELETE)
+        self.assertIsNone(self.client.pending_probe)
+        self.assertTrue(0 < link.sock.settimeout.call_args.args[0] <= .25)
+
+    def test_close_does_not_send_delete_if_probe_is_unanswered(self):
+        self.client.probe_at = 0
+        self.client.check_peer()
+        link = Access('test', None)
+        link.sock = Mock()
+        self.network.closing_replies = link.closing_replies
+        link.sock.recv.side_effect = TimeoutError()
+        self.client.close()
+        self.assertEqual(len(self.sent), 1)
+        self.assertIsNone(self.client.keys)
 
     def test_child_without_pfs(self):
         self.check_child(None)

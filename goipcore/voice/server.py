@@ -1,7 +1,8 @@
 """Inbound GoIP calls. One asyncio event loop owns the SIP dialogs and RTP ports."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import logging
 from pathlib import Path
 import re
@@ -12,9 +13,11 @@ from goipcore.ims import ProtocolError
 from goipcore.ims.sip import get, serialize, tag
 from .media import Media
 from .sdp import Offer
-from .sip import ALLOW, Challenges, Message, authorization, sip_uri, user
+from .sip import ALLOW, Challenges, Message, authorization, caller_number, sip_uri, user
 
 LOG = logging.getLogger(__name__)
+CHECK_INTERVAL = 5
+CHECK_GRACE = 30
 
 
 @dataclass
@@ -43,6 +46,20 @@ class Call:
     recording: str | None = None
     digits: int = 0
     checking: bool = False
+    verified_until: float | None = None
+
+
+@dataclass
+class Result:
+    """Keep only final metadata across a database outage, never the SIP secret."""
+    uid: str
+    reason: str
+    digits: int
+    recording: str | None
+    audio_received: bool
+    ended_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    retry_at: float | None = None
+    delay: int = 1
 
 
 def check_prompt(directory, name):
@@ -68,6 +85,7 @@ class VoiceServer(asyncio.DatagramProtocol):
         self.challenges = Challenges()
         self.transactions = {}
         self.calls = {}
+        self.pending = {}
         self.byes = {}
         self.tasks = set()
         self.closing = False
@@ -83,13 +101,15 @@ class VoiceServer(asyncio.DatagramProtocol):
         task.add_done_callback(self.tasks.discard)
 
     def datagram_received(self, packet, peer):
-        if self.closing or not self.allowed(peer[0]):
+        if not self.allowed(peer[0]):
             return
         try:
             msg = Message.read(packet)
             if msg.status:
-                if msg.method == 'BYE' and msg.status >= 200:
+                if msg.method == 'BYE' and msg.status >= 200 and msg.cseq == 1:
                     self.byes.pop((peer, msg.branch, msg.call_id), None)
+                return
+            if self.closing:
                 return
             if msg.method == 'ACK':
                 self._ack(msg, peer)
@@ -100,8 +120,12 @@ class VoiceServer(asyncio.DatagramProtocol):
                     self.transport.sendto(old.reply, peer)
                 return
             if len(self.transactions) >= 4096 or len(self.tasks) >= 128:
-                self.transport.sendto(msg.response(peer, 503, secrets.token_hex(8), ('Retry-After: 5',)), peer)
-                return
+                # Only a valid teardown of an existing dialog bypasses admission.
+                # Its 200 response still goes into the retransmission cache.
+                call = self._dialog(msg, peer) if msg.method == 'BYE' else None
+                if not call or msg.cseq <= call.sequence:
+                    self.transport.sendto(msg.response(peer, 503, secrets.token_hex(8), ('Retry-After: 5',)), peer)
+                    return
             tx = Exchange(peer, msg, tag(msg.to) or secrets.token_hex(10), self.loop.time() + 40)
             self.transactions[key] = tx
             self._dispatch(tx)
@@ -207,9 +231,7 @@ class VoiceServer(asyncio.DatagramProtocol):
             self._reply(tx, 486)
             return
         sip_uri(get(msg.headers, 'contact'))
-        caller = user(sip_uri(msg.origin))
-        if not re.fullmatch(r'\+?[0-9*#]{1,32}', caller):
-            caller = None
+        caller = caller_number(msg.origin)
         if account.mode != 'reject':
             if get(msg.headers, 'content-type', '').split(';')[0].strip().lower() != 'application/sdp':
                 self._reply(tx, 415)
@@ -242,7 +264,7 @@ class VoiceServer(asyncio.DatagramProtocol):
                 reason = 'cancelled'
                 return
             answer = offer.answer(self.host, media.port)
-            self.calls[key] = Call(uid, tx, account, media, prompt, msg.cseq, self.loop.time() + 5)
+            self.calls[key] = Call(uid, tx, account, media, prompt, msg.cseq, self.loop.time() + CHECK_INTERVAL)
             self._reply(tx, 200, (self.contact, ALLOW), answer)
         except (OSError, EOFError, ValueError, wave.Error):
             if tx.code < 200:
@@ -251,7 +273,7 @@ class VoiceServer(asyncio.DatagramProtocol):
             if key not in self.calls or self.calls[key].uid != uid:
                 if media:
                     media.close()
-                await asyncio.to_thread(self.store.finish, uid, reason, 0, None)
+                self._save(Result(uid, reason, 0, None, False))
 
     def _ack(self, msg, peer):
         tx = self.transactions.get(msg.tx(peer, 'INVITE'))
@@ -279,6 +301,7 @@ class VoiceServer(asyncio.DatagramProtocol):
             call.media.start(call.prompt, path)
             call.recording = path.name if path else None
             call.answered = self.loop.time()
+            call.verified_until = call.answered + CHECK_GRACE
         except Exception as exc:
             LOG.error('Voice answer failed (%s).', type(exc).__name__)
             self._end(key, 'failed')
@@ -339,7 +362,7 @@ class VoiceServer(asyncio.DatagramProtocol):
         call.media.close()
         if call.media.error:
             reason = 'failed'
-        self._submit(self._finish(call, reason))
+        self._save(Result(call.uid, reason, call.digits, call.recording, call.media.audio_received))
         if send_bye:
             msg = tx.request
             branch = 'z9hG4bK-' + secrets.token_hex(12)
@@ -353,26 +376,55 @@ class VoiceServer(asyncio.DatagramProtocol):
             self.byes[tx.peer, branch, msg.call_id] = (packet, now + 0.5, 0.5, now + 32)
             self.transport.sendto(packet, tx.peer)
 
-    async def _finish(self, call, reason):
+    def _save(self, result):
+        result.retry_at = None
+        self.pending[result.uid] = result
+        self._submit(self._finish(result))
+
+    async def _finish(self, result):
         try:
-            await asyncio.to_thread(self.store.finish, call.uid, reason, call.digits, call.recording,
-                                    audio_received=call.media.audio_received)
+            await asyncio.to_thread(self.store.finish, result.uid, result.reason, result.digits, result.recording,
+                                    audio_received=result.audio_received, ended_at=result.ended_at)
         except Exception as exc:
-            # The database deadline also releases this reservation after a failure.
-            LOG.error('Cannot finalize voice session (%s).', type(exc).__name__)
+            result.retry_at = self.loop.time() + result.delay
+            result.delay = min(10, result.delay * 2)
+            LOG.error('Will retry saving the voice result (%s).', type(exc).__name__)
+        else:
+            self.pending.pop(result.uid, None)
 
     async def _check(self, key, call):
+        started = self.loop.time()
         try:
             current = await asyncio.to_thread(self.store.current, call.uid)
         except Exception as exc:
             LOG.error('Cannot check the voice assignment (%s).', type(exc).__name__)
-            current = False
+            # Only a successful answer grants a bounded continuity window.
+            # A failed lookup cannot renew it. An explicit denial has no grace.
+            if self.calls.get(key) is call and call.answered is None:
+                self._end(key, 'interrupted')
+            return
+        finally:
+            call.checking = False
         if self.calls.get(key) is call:
             if not current:
                 self._end(key, 'interrupted')
-            call.checking = False
+            elif call.answered is not None:
+                call.verified_until = max(call.answered, started) + CHECK_GRACE
+
+    def _retry(self, now):
+        for result in list(self.pending.values()):
+            if result.retry_at is not None and now >= result.retry_at:
+                self._save(result)
+        for key, (packet, retry, interval, deadline) in list(self.byes.items()):
+            if now >= deadline:
+                del self.byes[key]
+            elif now >= retry:
+                self.transport.sendto(packet, key[0])
+                interval = min(4, interval * 2)
+                self.byes[key] = packet, now + interval, interval, deadline
 
     def tick(self, now):
+        self._retry(now)
         for key, tx in list(self.transactions.items()):
             if now >= tx.deadline:
                 del self.transactions[key]
@@ -383,13 +435,6 @@ class VoiceServer(asyncio.DatagramProtocol):
                 self.transport.sendto(tx.reply, tx.peer)
                 tx.interval = min(4, tx.interval * 2)
                 tx.retry = now + tx.interval
-        for key, (packet, retry, interval, deadline) in list(self.byes.items()):
-            if now >= deadline:
-                del self.byes[key]
-            elif now >= retry:
-                self.transport.sendto(packet, key[0])
-                interval = min(4, interval * 2)
-                self.byes[key] = packet, now + interval, interval, deadline
         for key, call in list(self.calls.items()):
             if call.media.error:
                 self._end(key, 'failed')
@@ -399,18 +444,31 @@ class VoiceServer(asyncio.DatagramProtocol):
                 self._end(key, 'timeout')
             elif call.answered is not None and now - (call.media.last_rx or call.answered) >= 15:
                 self._end(key, 'idle')
+            elif call.verified_until is not None and now >= call.verified_until:
+                self._end(key, 'interrupted')
             elif now >= call.check_at and not call.checking:
-                call.check_at = now + 5
+                call.check_at = now + CHECK_INTERVAL
                 call.checking = True
                 self._submit(self._check(key, call))
 
     async def shutdown(self):
+        if self.closing:
+            return
         self.closing = True
         for key in list(self.calls):
             self._end(key, 'interrupted')
-        while self.tasks:
-            # A batch of already completed tasks need not yield to their done callbacks.
-            batch = tuple(self.tasks)
-            await asyncio.gather(*batch, return_exceptions=True)
-            self.tasks.difference_update(batch)
+        # Keep the socket open for final responses and two BYE retransmissions.
+        # Allow a short extra flush for pending database results during shutdown.
+        start = self.loop.time()
+        for result in self.pending.values():
+            if result.retry_at is not None:
+                result.retry_at = start
+        while self.tasks or self.pending or self.byes:
+            now = self.loop.time()
+            if now - start >= 5 or (now - start >= 2 and not self.tasks and not self.pending):
+                break
+            self._retry(now)
+            await asyncio.sleep(.05)
+        if self.pending:
+            LOG.error('Voice shutdown has %d unsaved results.', len(self.pending))
         self.transport.close()
