@@ -165,6 +165,7 @@ if ! id -u opengoip >/dev/null 2>&1; then
     useradd --system --user-group --home-dir "$state" --shell /usr/sbin/nologin opengoip
 fi
 install -d -m 0755 "$prefix" "$prefix/releases" /usr/local/libexec
+[[ ! -L "$state" ]] || fail 'The OpenGoIP state directory cannot be a symbolic link.'
 install -d -m 0700 -o opengoip -g opengoip "$state" "$state/backups"
 
 systemctl enable --now postgresql.service
@@ -300,11 +301,16 @@ if [[ $with_pptp == true ]]; then
         "$native/opengoip-pptp-control@.service" "$native/opengoip-pptp-sync.timer" /etc/systemd/system/
 fi
 if $with_voice; then
+    for path in "$state/voice" "$state/voice/prompts" "$state/voice/recordings" "$state/voice/prompts/voice-demo.wav"; do
+        [[ ! -L "$path" ]] || fail "Voice storage cannot use a symbolic link. Check $path."
+    done
     install -d -m 0700 -o opengoip -g opengoip "$state/voice" "$state/voice/prompts" "$state/voice/recordings"
     if [[ ! -e "$state/voice/prompts/voice-demo.wav" ]]; then
         install -m 0600 -o opengoip -g opengoip "$native/voice-demo.wav" "$state/voice/prompts/"
     fi
+    [[ -f "$state/voice/prompts/voice-demo.wav" ]] || fail 'Check the voice-demo.wav file.'
     install -m 0644 "$native/opengoip-voice.service" /etc/systemd/system/
+    install -D -m 0644 "$native/opengoip-voice-prompts.conf" /etc/systemd/system/opengoip@serve.service.d/voice-prompts.conf
 fi
 systemctl daemon-reload
 
@@ -373,6 +379,11 @@ server {
     proxy_buffering off;
     location = /api/v1/server/firmware/upload {
         client_max_body_size 8m;
+        proxy_pass http://127.0.0.1:8080;
+    }
+    location ~ ^/api/v1/lines/[A-Za-z0-9_-]+/voice/prompts$ {
+        client_max_body_size 2m;
+        proxy_request_buffering off;
         proxy_pass http://127.0.0.1:8080;
     }
     location / {

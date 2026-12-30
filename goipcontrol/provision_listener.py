@@ -15,6 +15,7 @@ from portal.resources import APIError
 from . import device_connections, device_setup, firmware, gateway_registration
 from .database import Connection, require_current_schema
 from .device_networks import DeviceNetworks
+from . import voice_profiles
 
 
 LOG = logging.getLogger(__name__)
@@ -76,9 +77,19 @@ def create_app(settings, network):
                 ).fetchone()
                 if not setup:
                     return Response(status_code=404, headers=HEADERS)
+                # A public HTTP fallback can keep the earlier services working, but it
+                # must never receive SIP credentials or count as a SIP profile response.
+                sip = setup['sip'] and bool(db.execute(
+                    'SELECT 1 FROM pptp_tunnel_sources WHERE device_id=? AND address=?::inet',
+                    (setup['device_id'], str(source)),
+                ).fetchone())
+                if not (sip or setup['radmin'] or setup['sms'] or setup['sim']):
+                    return Response(status_code=404, headers=HEADERS)
                 body = device_setup.render(db, key, setup['device_id'], settings.server_ipv4 or setup['server_ip'], setup['source_ip'],
                                            setup['profile'], setup['refresh_seconds'], setup['capacity'],
-                                           setup['radmin'], setup['sms'], setup['sim'])
+                                           setup['radmin'], setup['sms'], setup['sim'], sip=sip)
+                if sip:
+                    voice_profiles.downloaded(db, setup['device_id'], setup['capacity'])
                 if not setup['serial']:
                     db.execute("UPDATE devices SET serial=? WHERE id=? AND serial=''", (serial, setup['device_id']))
                 db.execute('UPDATE device_setup SET last_download=clock_timestamp() WHERE token_id=?', (proof[1],))

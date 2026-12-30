@@ -31,10 +31,51 @@ account to the gateway. Confirm that the assigned SIM matches the gateway report
 and that cellular registration is current. To avoid interrupting existing calls,
 start on an unused line with an approved device profile.
 
-## Configure one line
+## Automatic SIP setup from the portal
+
+1. Save a copy of the gateway configuration. This option replaces the SIP contacts,
+   shared codec settings and NAT traversal settings on **all physical lines**.
+   Use it on a gateway dedicated to this service. A line with incoming calls off
+   can stop reporting incoming GSM calls in the native log.
+2. Connect the gateway to its assigned PPTP tunnel. Sign in to the portal as an
+   administrator over HTTPS. In **Device setup → Device & Auto-provision**, select
+   **Auto-provision** and **Set up SIP over PPTP on all lines**. The portal selects
+   SIP for new gateway profiles when the service is installed. Migration 133 leaves
+   existing profiles unchanged. Select the option once for those profiles.
+3. Save and copy the **Provision Server URL** to the gateway. Use the private
+   address `10.243.84.1:3977` with the full path and final question mark from the
+   portal. Replace any previous public URL. Keep the URL private. Each modem gets a
+   separate SIP password and forwarding number. Calls are off for new accounts.
+4. Open **GoIP lines → Open → SIP and voice recordings** on the required line.
+   Select **Enable incoming calls**. Choose **Voice menu (IVR)** to assign
+   **Record**, **Repeat** or **Hang up** to keys 0–9, * or #. For recording
+   from the start of the call, select **Record call**. Choose the time limit.
+   **Reject call** stops forwarding on a managed line at the next download.
+5. Select and play a prompt or upload a mono PCM16 WAV file at 8000 Hz, up to
+   2 MiB. An upload adds a file to the shared library. It does not change a line
+   until you select **Save settings**. The library limit is 64 files and 64 MiB.
+   The initial example uses `voice-demo.wav`, keys 1, 2 and # and a 120-second limit.
+6. Save the settings. A forwarding change requires a new profile download.
+   Use periodic refresh or start a download on the gateway if the interval is zero.
+   Check the SIP download time, the authenticated registration and the incoming
+   call setting separately. Registration alone does not confirm the forwarding
+   rule. Check the applied settings on the gateway before the first test.
+
+Changes to a menu, recording mode or time limit take effect on the next call
+without a new SIP password or registration. Wait for the current call on a line
+to end before editing that line. If another administrator changes the policy,
+use **Reload settings** before you save. **Refresh status** keeps your draft.
+
+To stop taking calls, clear **Enable incoming calls** and save. This blocks new
+calls at the server immediately. Let the gateway apply the change before removing
+automatic SIP setup. Removing that option stops delivery of SIP settings. It
+does not erase settings already on the device or disable an enabled manual account.
+See the [firmware settings by model](VOICE_PROVISION_EN.md).
+
+## Optional CLI setup
 
 Use a private interactive terminal. Replace `LINE_ID` and choose a different
-numeric forwarding target for each line. These commands do not update a gateway.
+numeric forwarding target for each line. For a managed gateway, the next download includes the forwarding changes.
 The CLI prints the password only with `--show-password` in a terminal.
 Keep this output out of tickets and logs.
 
@@ -63,13 +104,14 @@ Install it as a private regular file, then use its name with `--prompt`.
 install -m 0600 -o opengoip -g opengoip greeting.wav /var/lib/opengoip/voice/prompts/greeting.wav
 ```
 
-Each `voice-line` command sets the entire policy and invalidates the last
-registration. The existing SIP password stays valid unless you use `--rotate`.
+Each `voice-line` command sets the entire policy. Use `--rotate` to replace the
+password and invalidate the last registration. Download the new profile or update
+the manual credentials before you test the line.
 To disable this example line, run `opengoip-admin voice-line LINE_ID --target 2001`
 without `--enable`. To stop the service, run `systemctl disable --now opengoip-voice.service`
 and apply the VPN firewall rules again. Do not stop a listener during an active call.
 
-## Configure the gateway
+## Manual gateway settings
 
 Keep a copy of the current calling settings. A change to SIP mode or NAT traversal
 can affect other lines. Use the [firmware profile and route checks](VOICE_FIRMWARE_EN.md).
@@ -143,6 +185,12 @@ recording. Ambiguous sessions remain separate.
 The line view lists up to ten sessions with group checks for both the line and
 the SIM. Use the portal session endpoints in [OpenAPI](openapi.json).
 `GET /api/v1/lines/{id}/voice` returns the registration and visible sessions.
+For an administrator over HTTPS it also returns the policy and its revision.
+Use `POST` on that path to save the complete policy with its revision. Use
+`POST /api/v1/lines/{id}/voice/prompts` with a raw `audio/wav` body to add
+a prompt. Use `GET /api/v1/lines/{id}/voice/prompts/{name}` to play it.
+Both writes require an HTTPS administrator session, `X-CSRF-Token` and an
+`Idempotency-Key` for the operation. The portal never returns SIP passwords.
 `GET /api/v1/lines/{id}/voice/{recording_id}` requires an administrator session
 over HTTPS. Downloads are audited. No voice download permission is added to
 external Bearer tokens.

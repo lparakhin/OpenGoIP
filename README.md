@@ -7,8 +7,8 @@ This is a separate English edition of the 0.17 development repository. The worki
 ## Answer incoming GSM calls
 
 Follow the [inbound voice guide](docs/INBOUND_VOICE_EN.md) to enable the optional SIP listener,
-configure a line, play a menu and record audio. Check the [gateway VPN settings](docs/VOICE_FIRMWARE_EN.md)
-before the first call.
+[provision SIP over PPTP](docs/VOICE_PROVISION_EN.md) and set up a menu and recording
+on each physical line. Check the [gateway VPN settings](docs/VOICE_FIRMWARE_EN.md) before the first call.
 
 ## Connect an external application
 

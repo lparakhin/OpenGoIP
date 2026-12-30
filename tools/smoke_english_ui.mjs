@@ -692,6 +692,110 @@ try {
       dialogs++;
     }
   }
+  // Use the real line controls with a simulated HTTPS administrator and no live SIP service.
+  const voicePath='/api/v1/lines/line-1/voice';
+  const originalFetch=window.fetch, originalURL=window.location.href;
+  const account=window.eval('me');
+  const originalRole=account.role;
+  const previousVoiceInstalled=account.voice_installed;
+  const voiceBox=document.createElement('div');
+  document.body.append(voiceBox);
+  const policy={enabled:false,mode:'ivr',prompt:'demo.wav',actions:{'1':'record','*':'repeat','#':'hangup'},
+    max_seconds:60,revision:null,prompts:['demo.wav'],tunnel:true,service_installed:true,
+    sip_provision:false,provisioned_at:null};
+  const calls=[];
+  const voice=key=>voiceBox.querySelector('[data-voice-'+key+']');
+  const choose=(el,value)=>{
+    el.value=value;
+    el.dispatchEvent(new window.Event('change',{bubbles:true}));
+  };
+  try{
+    window.fetch=async(path,options={})=>{
+      if(!path.startsWith(voicePath))return originalFetch(path,options);
+      if(options.method==='POST'){
+        calls.push({path,options});
+        if(path===voicePath+'/prompts'){
+          policy.prompts.push('uploaded.wav');
+          return Response.json({prompt:'uploaded.wav'});
+        }
+        Object.assign(policy,JSON.parse(options.body),{revision:'saved-'+calls.length});
+        return Response.json({id:'line-1'});
+      }
+      return Response.json({policy,registration:'registered',sip_over_pptp:'10.243.84.1:5060',
+        inbound_enabled:policy.enabled&&policy.mode!=='reject',mode:policy.mode,
+        items:[{started_at:'2026-01-01T10:00:00Z',mode:'record',status:'ended',audio_received:true,
+          recording_id:'a'.repeat(32),recorded:true,gsm_report:true}]});
+    };
+    voiceBox.innerHTML=window.lineVoicePanel({id:'line-1',device_id:'gw'});
+    const section=voiceBox.querySelector('details');
+    section.open=true;
+    await waitFor(()=>voice('content').textContent.includes('Registered'),'HTTP registration');
+    assert.equal(voice('save'),null);
+    dom.reconfigure({url:'https://portal.test/'});
+    account.role='viewer';
+    await window.loadLineVoice(section);
+    assert.equal(voice('save'),null);
+    assert.equal(voiceBox.querySelector('a[download]'),null);
+    account.role='admin';
+    account.voice_installed=true;
+    const prefs=document.createElement('div');
+    const gateway={kind:'gateway',capacity:4,items:[],sim:[],serial:'fixture'};
+    prefs.innerHTML=window.preferencesPane(gateway,'gw');
+    assert.equal(prefs.querySelector('[name="setup_sip"]').checked,true);
+    prefs.innerHTML=window.preferencesPane({...gateway,setup:{profile:'goip-gst',refresh_seconds:600,
+      provision_url:'http://192.0.2.1:3977/',gateway_defaults:true,sip:false}},'gw');
+    assert.equal(prefs.querySelector('[name="setup_sip"]').checked,false);
+    prefs.innerHTML=window.preferencesPane({...gateway,kind:'simbank',capacity:32},'bank');
+    assert.equal(prefs.querySelector('[name="setup_sip"]'),null);
+    account.voice_installed=false;
+    prefs.innerHTML=window.preferencesPane(gateway,'gw');
+    assert.equal(prefs.querySelector('[name="setup_sip"]').disabled,true);
+    account.voice_installed=true;
+    await window.loadLineVoice(section);
+    assert.match(voice('content').textContent,/Incoming calls Off/);
+    assert.equal(voice('setup').textContent,'Device setup');
+    assert.equal(voice('preview').getAttribute('src'),voicePath+'/prompts/demo.wav');
+    assert.equal(voiceBox.querySelectorAll('[data-voice-key]').length,12);
+    assert.equal(voiceBox.querySelectorAll('form').length,0);
+    voice('enabled').click();
+    choose(voice('limit'),'135');
+    choose(voiceBox.querySelector('[data-voice-key="0"]'),'repeat');
+    await window.loadLineVoice(section);
+    assert.equal(voice('limit').value,'135');
+    assert.equal(voice('enabled').checked,true);
+    const file=new window.File([new Uint8Array(64)],'intro.wav',{type:'audio/wav'});
+    Object.defineProperty(voice('upload'),'files',{value:[file]});
+    voice('upload').dispatchEvent(new window.Event('change',{bubbles:true}));
+    await waitFor(()=>voice('prompt').value==='uploaded.wav','prompt selection');
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].path,voicePath+'/prompts');
+    assert.equal(calls[0].options.body,file);
+    assert.equal(calls[0].options.headers['Content-Type'],'audio/wav');
+    voice('save').click();
+    await waitFor(()=>voice('content').textContent.includes('Incoming calls IVR'),'save IVR policy');
+    assert.deepEqual(JSON.parse(calls[1].options.body),{enabled:true,mode:'ivr',max_seconds:135,revision:null,
+      prompt:'uploaded.wav',actions:{'0':'repeat','1':'record','*':'repeat','#':'hangup'}});
+    assert.ok(calls.every(call=>call.options.headers['X-CSRF-Token']&&call.options.headers['Idempotency-Key']));
+    choose(voice('mode'),'record');
+    choose(voice('prompt'),'');
+    assert.equal(voice('menu').hidden,true);
+    voice('save').click();
+    await waitFor(()=>voice('content').textContent.includes('Incoming calls Record'),'save recorder policy');
+    assert.deepEqual(JSON.parse(calls[2].options.body),{enabled:true,mode:'record',max_seconds:135,
+      revision:'saved-2',prompt:null,actions:{}});
+    choose(voice('limit'),'70');
+    policy.revision='updated-elsewhere';
+    await window.loadLineVoice(section);
+    assert.equal(voice('limit').value,'70');
+    assert.equal(voice('save').disabled,true);
+    assert.match(voice('note').textContent,/saved settings changed/);
+  }finally{
+    account.role=originalRole;
+    account.voice_installed=previousVoiceInstalled;
+    window.fetch=originalFetch;
+    dom.reconfigure({url:originalURL});
+    voiceBox.remove();
+  }
   assert.deepEqual(failures, []);
   process.stdout.write(JSON.stringify({ sections: routes.length, dialogs, network, softsim, simSummary,
     login_error: 'English', html_language: 'en', content_language: 'en',

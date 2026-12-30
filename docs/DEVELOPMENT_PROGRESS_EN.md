@@ -1,5 +1,19 @@
 # Development progress
 
+## SIP provisioning and line controls
+
+API-A01, API-Q04, INV-01 to INV-04, UI-02, DIST-03 to DIST-05, ACT-09 to ACT-13,
+ACT-T10, SEC-03, LANG-01 and LANG-02.
+
+[Migration 133](../goipcontrol/migrations/133_voice_provision.sql) preserves existing profiles.
+[Device setup](DEVICE_AUTO_PROVISION_EN.md#automatic-sip-settings) adds one SIP account per modem.
+The [line panel](INBOUND_VOICE_EN.md#automatic-sip-setup-from-the-portal) manages the call
+policy, prompts and recording. See the [stage report](stage_reports/15_RESULT_EN.md#sip-provisioning-and-line-controls)
+for evidence. `python3 tools/check_dev.py` passed 547 application and 60 reference tests.
+The focused PostgreSQL checks passed 34 tests. `npm run check:portal`, `npm run test:ui`,
+`bash -n deploy/install-native.sh` and `python3 tools/build_openapi.py --check` passed.
+The native installation and gateway behavior still need a physical test.
+
 ## Inbound GSM voice
 
 DIST-03 to DIST-05, ACT-09 to ACT-13, ACT-T10, SEC-03, LANG-01 and LANG-02.

@@ -33,6 +33,36 @@ class VoiceDeployment(unittest.TestCase):
         self.assertIn('UMask=0077', service)
         self.assertNotIn('opengoip-voice', (NATIVE / 'opengoip.target').read_text())
 
+    def test_limit_writes_to_the_portal_prompt_directory(self):
+        installer = (NATIVE.parent / 'install-native.sh').read_text()
+        block = installer.split('install -d -m 0700 -o opengoip -g opengoip "$state/voice"')[0]
+        self.assertIn('[[ ! -L "$path" ]]', block.split('if $with_voice; then')[-1])
+        self.assertIn('if [[ ! -e "$state/voice/prompts/voice-demo.wav" ]]', installer)
+        self.assertIn('/etc/systemd/system/opengoip@serve.service.d/voice-prompts.conf', installer)
+        self.assertEqual((NATIVE / 'opengoip-voice-prompts.conf').read_text().splitlines(), [
+            '[Service]', 'ReadWritePaths=-/var/lib/opengoip/voice/prompts',
+            'ReadOnlyPaths=-/var/lib/opengoip/voice/prompts/voice-demo.wav',
+        ])
+        self.assertNotIn('voice/prompts', (NATIVE / 'opengoip@.service').read_text())
+        self.assertNotIn('voice/prompts', (NATIVE / 'opengoip-voice.service').read_text())
+
+    def test_raise_request_limit_for_prompt_upload_only(self):
+        installer = (NATIVE.parent / 'install-native.sh').read_text()
+        nginx = installer.split('cat > "$scratch/https.conf" <<NGINX')[1].split('\nNGINX')[0]
+        self.assertEqual(nginx.count('client_max_body_size 2m;'), 1)
+        self.assertIn('client_max_body_size 1000000;', nginx)
+        self.assertIn('client_max_body_size 8m;', nginx)
+        route = next(line for line in nginx.splitlines() if '/voice/prompts$' in line)
+        regex = route.split()[2]
+        self.assertRegex('/api/v1/lines/abc123/voice/prompts', regex)
+        for path in ('/api/v1/lines//voice/prompts', '/api/v1/lines/abc/voice/prompts/more',
+                     '/api/v1/lines/abc/def/voice/prompts', '/api/v1/lines/123/voice'):
+            self.assertNotRegex(path, regex)
+        location = nginx.split(route)[1].split('}')[0]
+        self.assertIn('client_max_body_size 2m;', location)
+        self.assertIn('proxy_request_buffering off;', location)
+        self.assertIn('proxy_pass http://127.0.0.1:8080;', location)
+
     def test_tunnel_filter_only_accepts_live_address_pairs_without_translation(self):
         firewall = runpy.run_path(str(NATIVE / 'opengoip-pptp'))['firewall']
         with TemporaryDirectory() as folder:

@@ -400,7 +400,9 @@ def save_ports(db, device, observed_at, count, source, key):
         db.execute('INSERT INTO lines(id,device_id,ordinal,wire_id) VALUES(?,?,?,?) '
                    'ON CONFLICT (device_id,ordinal) DO NOTHING',
                    (uid(), ident, ordinal, f'{ident}:{ordinal}'))
+    from . import voice_profiles
     actor = {'username': 'system'}
+    voice_profiles.extend(db, actor, ident, previous, count, key)
     audit(db, actor, 'gateway.lines.expanded', ident, f'{previous} to {count} via {source}')
     if not remote_sim_registration.extend_gateway(db, device, key):
         audit(db, actor, 'gateway.lines.sim_setup_required', ident)

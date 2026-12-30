@@ -1,5 +1,10 @@
 # Stage 13 result
 
+## Automatic SIP settings
+
+Migration 133 adds the gateway SIP option. See [Stage 15](15_RESULT_EN.md#sip-provisioning-and-line-controls)
+for the scope, firmware mapping, upgrade test and limits.
+
 ## Automatic gateway settings
 
 API-A01, API-Q04, INV-01 to INV-04, PCSC-19, PCSC-20 and PCSC-28 to PCSC-30.

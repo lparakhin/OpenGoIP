@@ -19,7 +19,9 @@ if __name__ == '__main__':
     overview = paths[voice]['get']['responses']['200']['content']['application/json']['schema']['properties']
     recording = paths[voice + '/{recording_id}']['get']['responses']['200']['content']
     if ('sip_over_pptp' not in overview or 'audio_received' not in overview['items']['items']['properties']
-            or 'audio/wav' not in recording):
+            or 'audio/wav' not in recording or 'policy' not in overview
+            or 'post' not in paths[voice]
+            or 'audio/wav' not in paths[voice + '/prompts']['post']['requestBody']['content']):
         parser.exit(1, 'Document the voice endpoint, incoming media evidence and WAV download.\n')
     toolkit = paths['/api/v1/lines/{id}/toolkit']['get']['responses']['200']['content']['application/json']['schema']
     if toolkit['properties']['checked_at'].get('format') != 'date-time' or 'menu_check' not in toolkit['properties']:
@@ -57,6 +59,7 @@ if __name__ == '__main__':
     for schema in ('DeviceSetup', 'DeviceSetupPreferences'):
         provision = document['components']['schemas'][schema]['properties']['provision']['anyOf'][0]
         if (provision['properties']['gateway_defaults']['type'] != 'boolean'
+                or provision['properties']['sip']['type'] != 'boolean'
                 or 'auto' not in provision['properties']['profile']['enum']):
             parser.exit(1, 'Document automatic gateway settings and template selection.\n')
     registration = paths['/api/v1/devices/{id}/registration']['post']['requestBody']['content']['application/json']['schema']

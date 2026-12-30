@@ -62,7 +62,8 @@ paths['/api/v1/login']['post']['responses']['429']={
 }
 operation('post','/api/v1/logout','Sign out',description='Deletes the current server session.')
 del paths['/api/v1/logout']['post']['requestBody']
-operation('get','/api/v1/me','Current account and CSRF token')
+operation('get','/api/v1/me','Current account and CSRF token',
+          description='Administrators also receive voice_installed to select SIP for new gateway profiles.')
 for name in ['dashboard','server','export']:operation('get','/api/v1/'+name,{'dashboard':'Overview','server':'Components and settings','export':'Inventory export without SMS content or credentials'}[name],description='Export requires admin.' if name=='export' else '')
 collections=['devices','lines','slots','sims','groups','bindings','messages','ussd','remotes','configs','schedules','contacts','templates','webhooks','jobs','audit','users']
 query=[{'name':n,'in':'query','schema':{'type':'integer','minimum':m,'default':v} if n in ('limit','offset') else {'type':'string'}} for n,m,v in [('q',0,''),('limit',1,200),('offset',0,0)]]
@@ -1316,11 +1317,48 @@ voice_route = '/api/v1/lines/{id}/voice'
 recording_route = voice_route + '/{recording_id}'
 voice_id = string('Identifier for an available recording.', 32, pattern='^[a-f0-9]{32}$')
 voice_mode = ['reject', 'record', 'ivr']
+voice_prompt = string('A local PCM WAV prompt name.', 100, pattern=r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.wav$')
+voice_policy = {
+    'enabled': {'type': 'boolean', 'description': 'Accept calls on the line. Automatic SIP can register while this is off.'},
+    'mode': string(enum=voice_mode),
+    'prompt': {'anyOf': [voice_prompt, {'type': 'null'}]},
+    'actions': {'type': 'object', 'propertyNames': {'pattern': '^[0-9*#]$'},
+                'additionalProperties': string(enum=['record', 'repeat', 'hangup'])},
+    'max_seconds': {'type': 'integer', 'minimum': 10, 'maximum': 3600},
+    'revision': {'anyOf': [string('Revision from the current policy.', 32, pattern='^[a-f0-9]{32}$'), {'type': 'null'}]},
+}
+schemas['VoicePolicy'] = {**request(voice_policy, tuple(voice_policy)), 'additionalProperties': False}
+operation('post', voice_route, 'Save the voice policy for one gateway line', 'VoicePolicy',
+          description='HTTPS administrators only. Submit the full policy with the revision from GET. '
+                      'Use null for a new line. A stale revision or an active SIP call returns 409. '
+                      'IVR requires a prompt and one or more actions. Use an empty object for other modes. '
+                      'Gateway forwarding changes at the next SIP profile download.')
+paths[voice_route]['post']['responses']['200']['content']['application/json']['schema'] = request({'id': string()}, ('id',))
+prompt_route = voice_route + '/prompts'
+operation('post', prompt_route, 'Add a voice prompt to the server library',
+          description='HTTPS administrators only. Send a mono PCM16 WAV file at 8000 Hz, up to 2 MiB. '
+                      'Save the returned name in a separate line policy update.')
+paths[prompt_route]['post']['requestBody']['content'] = {
+    'audio/wav': {'schema': {'type': 'string', 'format': 'binary', 'maxLength': 2097152}}}
+paths[prompt_route]['post']['responses']['415'] = {'description': 'Expected audio/wav'}
+paths[prompt_route]['post']['responses']['200']['content']['application/json']['schema'] = request({'prompt': voice_prompt}, ('prompt',))
+preview_route = prompt_route + '/{name}'
+operation('get', preview_route, 'Preview a prompt in the server library',
+          description='HTTPS administrators only. Returns a mono PCM WAV without file metadata.',
+          params=({'name': 'name', 'in': 'path', 'required': True, 'schema': voice_prompt},))
+paths[preview_route]['get']['responses']['200']['content'] = {
+    'audio/wav': {'schema': {'type': 'string', 'format': 'binary'}}}
 operation('get', voice_route, 'Read SIP registration and the last ten visible voice sessions',
           description='The session must have access to the line and to the SIM of each call. '
                       'Only HTTPS administrators receive recording identifiers.')
 paths[voice_route]['get']['responses']['200']['content']['application/json']['schema'] = request({
     'registration': string(enum=['unconfigured', 'disabled', 'registered', 'unregistered']),
+    'inbound_enabled': {'type': 'boolean'},
+    'policy': {**request({
+        **voice_policy, 'prompts': {'type': 'array', 'items': voice_prompt},
+        'sip_provision': {'type': 'boolean'}, 'tunnel': {'type': 'boolean'}, 'service_installed': {'type': 'boolean'},
+        'provisioned_at': {'type': ['string', 'null'], 'format': 'date-time'},
+    }), 'description': 'Only HTTPS administrators receive these settings. A download does not confirm registration.'},
     'sip_over_pptp': string('Internal SIP proxy and registrar for gateway lines. Use UDP.'),
     'mode': {'anyOf': [string(enum=voice_mode), {'type': 'null'}]},
     'items': {'type': 'array', 'maxItems': 10, 'items': request({
@@ -1331,7 +1369,7 @@ paths[voice_route]['get']['responses']['200']['content']['application/json']['sc
         'audio_received': {'type': ['boolean', 'null'], 'description': 'The completed call received valid G.711 RTP from the assigned PPTP peer.'},
         'gsm_report': {'type': 'boolean', 'description': 'One matching GSM call report in the time window.'},
     }, ('started_at', 'mode', 'status', 'recorded', 'gsm_report', 'audio_received'))},
-}, ('registration', 'mode', 'items', 'sip_over_pptp'))
+}, ('registration', 'mode', 'items', 'sip_over_pptp', 'inbound_enabled'))
 operation('get', recording_route, 'Download a completed voice recording',
           description='Requires an HTTPS administrator session. The portal audits each download.',
           params=({'name': 'recording_id', 'in': 'path', 'required': True, 'schema': voice_id},))
@@ -1806,6 +1844,9 @@ setup_sim = {name: field for name, field in remote_sim_credentials['properties']
              if name not in ('protocol', 'line', 'source_ip')}
 setup_sim['secret'] = {**setup_secret, 'maxLength': 63}
 firmware_profile = {'type': 'string', 'enum': ['auto', 'goip1-ghsfvt', 'goip-gst', 'goip-gs', 'smbt32']}
+gateway_sip = {'type': 'boolean', 'description': (
+    'Use the device VPN to provision a SIP account for each physical gateway line. '
+    'Omit to keep the previous selection. New accounts start with incoming calls disabled.')}
 gateway_defaults = {'type': 'boolean', 'description': (
     'Gateways only. Include Remote SIM with Long Command and SMS Server for all physical lines. '
     'Use existing credentials and create missing ones. Omit to keep the previous selection. '
@@ -1822,7 +1863,7 @@ setup_fields = {
         'line': {**gateway_transport['line'], 'minimum': 1, 'description': 'Physical SMS line number.'},
     }, ('wire_id', 'secret', 'line'))},
     'sim': {'anyOf': [request(setup_sim, ('base_id', 'secret')), {'type': 'null'}]},
-    'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval, 'gateway_defaults': gateway_defaults,
+    'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval, 'gateway_defaults': gateway_defaults, 'sip': gateway_sip,
                                    'serial': string('Omit or leave empty to keep the saved serial. If there is no saved serial, the first authorized download supplies it.', limit=64)},
                                    ('refresh_seconds',)), {'type': 'null'}]},
 }
@@ -1835,7 +1876,7 @@ paths[setup_route]['get']['responses']['200']['content']['application/json']['sc
         'web_username': {'type': 'string', 'description': 'Saved SIM Bank web username for administrator setup.'},
         'web_login_saved': {'type': 'boolean', 'description': 'The current RADMIN registration has a saved gateway or SIM Bank web login.'},
         'setup': {'type': ['object', 'null'], 'properties': {
-            **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim', 'gateway_defaults')},
+            **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim', 'gateway_defaults', 'sip')},
             'server_ip': setup_fields['server_ip'], 'source_ip': source_restriction,
             'profile': {**firmware_profile, 'type': ['string', 'null'], 'enum': firmware_profile['enum'] + [None]},
             'refresh_seconds': refresh_interval, 'last_download': registration_time,
@@ -1847,11 +1888,12 @@ operation('post', setup_route, 'Save device setup', 'DeviceSetup',
           description='Administrator access over HTTPS. Save the selected services together. With gateway_defaults, null for sim or sms requests automatic setup. Set provision to null to stop Auto-provision.')
 setup_provision_preferences = request({
     'gateway_defaults': gateway_defaults,
+    'sip': gateway_sip,
     'profile': firmware_profile,
     'refresh_seconds': refresh_interval,
     'source_ip': source_field,
     'services': {'type': 'array', 'uniqueItems': True,
-                 'description': 'Use an empty list only with automatic gateway settings. Add radmin to include RADMIN.',
+                 'description': 'Use an empty list only with automatic gateway settings or SIP. Add radmin to include RADMIN.',
                  'items': {'type': 'string', 'enum': ['radmin', 'sms', 'sim']}},
 }, ('refresh_seconds', 'source_ip', 'services'))
 schemas['DeviceSetupPreferences'] = request({

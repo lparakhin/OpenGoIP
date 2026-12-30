@@ -9,7 +9,9 @@ For an existing VPS with systemd services, follow [Upgrade a native installation
 For incoming GSM calls, see [Inbound GSM calls on GoIP](INBOUND_VOICE_EN.md).
 Use `--with-pptp --with-voice` to install the listener on the device VPN.
 The first installation can reconnect VPN clients. Configure each line separately.
-The installer leaves gateway SIP settings unchanged.
+The installer leaves existing gateway profiles unchanged. Use
+[Device setup](INBOUND_VOICE_EN.md#automatic-sip-setup-from-the-portal) to provision SIP
+on a gateway and the line controls to enable incoming calls.
 
 ## Install on a new VPS
 

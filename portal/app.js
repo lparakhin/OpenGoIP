@@ -3940,6 +3940,16 @@ function gatewayDefaults(checked){
     <p class="field-hint">OpenGoIP includes Remote SIM and SMS Server in the profile. It keeps saved credentials
       and creates missing ones. The gateway applies the settings when it loads the profile.</p>`;
 }
+function gatewaySip(checked){
+  const installed=Boolean(me?.voice_installed);
+  return `<label class="setup-checkbox"><input type="checkbox" name="setup_sip"
+      ${checked?'checked':''} ${!installed&&!checked?'disabled':''}> Set up SIP over PPTP on all lines</label>
+    <p class="field-hint">${!installed?'Install the voice service on this server first. ':''}
+      This replaces SIP accounts and shared calling settings on the gateway.
+      New lines register with incoming GSM calls off. This can stop incoming call notifications.
+      To receive calls, enable them in GoIP lines → SIP and voice recordings.
+      Save the profile and use the VPN Provision Server URL on the gateway.</p>`;
+}
 function setupSections(capacity,primary){
   const radminSection=setupService('radmin','RADMIN · TCP 1920',primary==='radmin',`
       <label>Remote Server ID<input name="setup_radmin_id" required maxlength="128"></label>
@@ -3960,7 +3970,7 @@ function setupSections(capacity,primary){
   return `${primary==='sim'?simSection+radminSection+smsSection:radminSection+smsSection+simSection}
     ${setupService('provision','Auto-provision · HTTP 3977',false,`
       <label>Firmware profile<select name="setup_profile" required></select></label>
-      ${primary==='sim'?'':gatewayDefaults(true)}
+      ${primary==='sim'?'':gatewayDefaults(true)+gatewaySip(Boolean(me?.voice_installed))}
       <label>Refresh interval, seconds<input name="setup_refresh" type="number" min="0" max="86400" required value="600"></label>
       <p class="field-hint">Leave the device serial number empty to learn it from the first authorized profile download.</p>`)}
     <details><summary>Source address restriction</summary>
@@ -4028,7 +4038,8 @@ function deviceSetupRequest(form,data){
       secret:automatic?data.setup_sms_secret:data[`setup_sms_secret_${i+1}`]})):null,
     sim:selected('sim')?{base_id:Number(data.setup_base_id),transport:data.setup_cipher?'tcp_rc4':'tcp',
       secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:data.kind==='simbank'?'':defaults?'long':data.setup_format}:null,
-    provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh),gateway_defaults:defaults}:null,
+    provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh),gateway_defaults:defaults,
+      sip:Boolean(data.kind==='gateway'&&form.elements.setup_sip?.checked)}:null,
   };
 }
 async function showHardwareProfile(id){
@@ -4364,7 +4375,8 @@ function preferencesPane(data,id){
         `<option value="${value}" ${setup?.profile===value?'selected':''}>${label}</option>`).join('')}</select></label>
       <label>Refresh interval, seconds<input name="refresh_seconds" type="number" min="0" max="86400" required
         value="${setup?.profile?setup.refresh_seconds:600}"></label>
-      ${data.kind==='gateway'?gatewayDefaults(!enabled||setup.gateway_defaults):''}
+      ${data.kind==='gateway'?gatewayDefaults(!enabled||setup.gateway_defaults)+
+        gatewaySip(enabled?setup.sip:Boolean(me?.voice_installed)):''}
       ${data.kind==='gateway'&&data.sim.some(item=>item.data_format==='short')?
         '<p class="field-hint" data-format-change>Saving switches this gateway from Short Command to Long Command. Schedule the change when all lines are idle.</p>':''}
       <fieldset class="device-setup-line"><legend>Services in the firmware profile</legend>
@@ -4375,6 +4387,7 @@ function preferencesPane(data,id){
       <p class="field-hint">Use the same source address restriction as the services in this profile.</p>
       ${enabled?`<label>Provision Server URL<input data-provision-url type="password" readonly value="${esc(setup.provision_url)}"></label>
         <button type="button" data-copy-provision>Copy Provision Server URL</button>
+        ${setup.sip?'<p class="field-hint">Only the assigned PPTP connection can download SIP credentials. If the gateway uses a public URL, replace it with this VPN URL.</p>':''}
         <p class="field-hint">Last profile response: ${setup.last_download?date(setup.last_download):'None'}</p>`:''}
     </fieldset>`:'<p class="field-hint">Auto-provision has no firmware profile for this device capacity.</p>';
   const body=`<label>Serial number<input name="serial" maxlength="64" value="${esc(data.serial)}"></label>
@@ -6309,10 +6322,186 @@ function lineCardSections(record){
     <div class="line-diagnostic-body">${atr}${trace}</div></details>`:'');
 }
 
-async function loadLineVoice(section){
+function lineVoicePanel(record){
+  return `<details class="line-toolkit" data-line-voice="${esc(record.id)}" data-voice-device="${esc(record.device_id)}">
+    <summary>SIP and voice recordings</summary>
+    <div class="line-diagnostic-body">
+      <div class="line-section-title"><div data-voice-content aria-live="polite">Reading SIP status…</div>
+        <button type="button" class="small" data-voice-refresh>Refresh status</button></div>
+      <div data-voice-policy></div>
+      <div data-voice-history></div>
+    </div>
+  </details>`;
+}
+
+function renderVoicePolicy(section,path,policy){
+  const host=section.querySelector('[data-voice-policy]');
+  if(!policy||me?.role!=='admin'||location.protocol!=='https:'){
+    host.replaceChildren();
+    return;
+  }
+  // Keep the draft and its original revision when status or history changes.
+  const draft=host.querySelector('[data-voice-draft]');
+  if(draft){
+    if(draft.dataset.voiceDraft!==(policy.revision||'')){
+      draft.querySelector('[data-voice-note]').textContent='The saved settings changed. Reload them before you edit this line again.';
+      draft.querySelector('[data-voice-save]').disabled=true;
+    }
+    return;
+  }
+  const actionOptions={'':'No action',repeat:'Repeat',record:'Record',hangup:'Hang up'};
+  const keys=[...'123456789*0#'].map(digit=>
+    `<label><strong>${digit}</strong><select data-voice-key="${digit}" aria-label="Key ${digit}">${
+      Object.entries(actionOptions).map(([action,label])=>
+        `<option value="${action}" ${policy.actions[digit]===action?'selected':''}>${label}</option>`).join('')
+    }</select></label>`).join('');
+  const prompts=[...new Set([...policy.prompts,policy.prompt].filter(Boolean))];
+  const manual='Automatic SIP setup is off. Configure the SIP account and forwarding manually, or enable SIP in Device setup → Device &amp; Auto-provision.';
+  const provision=policy.provisioned_at?
+    'Last SIP profile download · '+esc(date(policy.provisioned_at,true))+' UTC.':'Waiting for the gateway to download its SIP profile.';
+  host.innerHTML=`<fieldset class="line-voice-settings">
+    <legend>Incoming calls</legend>
+    <div class="line-section-title">
+      <label class="setup-checkbox"><input data-voice-enabled type="checkbox" ${policy.enabled?'checked':''}>Enable incoming calls</label>
+      ${!policy.sip_provision&&section.dataset.voiceDevice?'<button type="button" data-voice-setup>Device setup</button>':''}
+    </div>
+    <p class="muted">${policy.sip_provision?provision:manual}</p>
+    ${!policy.service_installed?'<p class="operation-note">Install the voice service on the server to receive calls.</p>':''}
+    ${!policy.tunnel?'<p class="operation-note">Assign a PPTP account to this gateway in Device VPN.</p>':''}
+    <div class="voice-fields">
+      <label>Call handling<select data-voice-mode>
+        <option value="ivr">Voice menu (IVR)</option><option value="record">Record call</option>
+        <option value="reject">Reject call</option></select></label>
+      <label data-voice-answer>Time limit (10–3600 s)<input type="number" min="10" max="3600" required
+        data-voice-limit value="${esc(policy.max_seconds)}"></label>
+    </div>
+    <div data-voice-answer>
+      <div class="voice-fields">
+        <label>Prompt<select data-voice-prompt>
+          <option value="">No prompt</option>${prompts.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}
+        </select></label>
+        <label>Upload a WAV prompt<input data-voice-upload type="file" accept=".wav,audio/wav"></label>
+      </div>
+      <audio data-voice-preview controls preload="none" aria-label="Preview the selected prompt" hidden></audio>
+      <p class="muted">Mono PCM16 at 8 kHz, up to 2 MiB. Selecting a file adds it to the shared library. Save settings to use it.</p>
+    </div>
+    <div data-voice-menu>
+      <h4>Key actions</h4>
+      <div class="voice-keys">${keys}</div>
+    </div>
+    <p data-voice-disclosure></p>
+    <p data-voice-forward class="muted"></p>
+    <div class="voice-buttons">
+      <button type="button" class="primary" data-voice-save>Save settings</button>
+      <button type="button" data-voice-reset>Reload settings</button>
+      <span data-voice-note role="status"></span>
+    </div>
+  </fieldset>`;
+  const editor=host.querySelector('fieldset');
+  const get=key=>editor.querySelector('[data-voice-'+key+']');
+  const enabled=get('enabled'), mode=get('mode'), limit=get('limit'), prompt=get('prompt'), file=get('upload');
+  const note=get('note'), refresh=section.querySelector('[data-voice-refresh]');
+  mode.value=policy.mode;
+  prompt.value=policy.prompt||'';
+  function update(){
+    const ivr=mode.value==='ivr',reject=mode.value==='reject';
+    for(const node of editor.querySelectorAll('[data-voice-answer]'))node.hidden=reject;
+    get('menu').hidden=!ivr;
+    const player=get('preview');
+    player.hidden=reject||!prompt.value;
+    if(player.hidden)player.removeAttribute('src');
+    else{
+      const src='/api/v1/'+path+'/prompts/'+encodeURIComponent(prompt.value);
+      if(player.getAttribute('src')!==src)player.src=src;
+    }
+    get('disclosure').textContent=reject?'':ivr?
+      'Select a prompt and assign at least one key. Tell callers which key starts recording before they select it.':
+      'Recording starts when the call connects and includes the prompt. Obtain any required consent before recording.';
+    get('forward').textContent=!policy.sip_provision?'Calls require a PPTP tunnel.':
+      (!enabled.checked||reject?'The server will reject calls after you save. The gateway stops forwarding at the next profile download.':
+       'Calls use the PPTP tunnel. If you enable forwarding, the gateway starts it at the next profile download.');
+  }
+  update();
+  function markDraft(){
+    editor.dataset.voiceDraft=policy.revision||'';
+    if(!get('save').disabled)note.textContent='Unsaved changes';
+    update();
+  }
+  editor.addEventListener('input',event=>{if(event.target!==file)markDraft();});
+  editor.addEventListener('change',event=>{if(event.target!==file)markDraft();});
+  function pending(busy){
+    refresh.disabled=editor.disabled=busy;
+  }
+  function reportError(error){
+    note.textContent=error.message;
+    pending(false);
+  }
+  file.addEventListener('change',async()=>{
+    const wav=file.files[0];
+    if(!wav)return;
+    file.value='';
+    if(!/\.wav$/i.test(wav.name)||!wav.size||wav.size>2*1024*1024){
+      note.textContent='Select a nonempty WAV file of up to 2 MiB.';
+      return;
+    }
+    pending(true);
+    note.textContent='Uploading prompt…';
+    try{
+      const data=await api(path+'/prompts',{method:'POST',headers:{'Content-Type':'audio/wav'},body:wav});
+      if(![...prompt.options].some(option=>option.value===data.prompt))prompt.add(new Option(data.prompt,data.prompt));
+      prompt.value=data.prompt;
+      pending(false);
+      markDraft();
+      note.textContent='Prompt uploaded. Save settings to use it.';
+    }catch(error){reportError(error);}
+  });
+  const discard=()=>!editor.hasAttribute('data-voice-draft')||window.confirm('Discard unsaved voice settings?');
+  get('reset').onclick=()=>{
+    if(discard())void loadLineVoice(section,true);
+  };
+  if(get('setup'))get('setup').onclick=async()=>{
+    if(!discard())return;
+    try{
+      await showDeviceSetup(section.dataset.voiceDevice);
+      if($('#modal-content [data-setup-tab="general"]'))selectDeviceSetupPane('general');
+    }catch(error){reportError(error);}
+  };
+  get('save').onclick=async()=>{
+    const actions={};
+    if(mode.value==='ivr'){
+      for(const select of editor.querySelectorAll('[data-voice-key]')){
+        if(select.value)actions[select.dataset.voiceKey]=select.value;
+      }
+      if(!prompt.value||!Object.keys(actions).length){
+        note.textContent='Select a prompt and assign at least one key.';
+        return;
+      }
+    }
+    const reject=mode.value==='reject';
+    if(!reject&&!limit.reportValidity())return;
+    const body={enabled:enabled.checked,mode:mode.value,prompt:reject?null:prompt.value||null,actions,
+      max_seconds:reject?policy.max_seconds:Number(limit.value),revision:policy.revision};
+    pending(true);
+    note.textContent='Saving settings…';
+    try{
+      await api(path,{method:'POST',body:JSON.stringify(body)});
+      if(!section.isConnected)return;
+      host.replaceChildren();
+      refresh.disabled=false;
+      toast('Voice settings saved.');
+      await loadLineVoice(section);
+    }catch(error){reportError(error);}
+  };
+}
+
+async function loadLineVoice(section,reset=false){
   const content=section.querySelector('[data-voice-content]');
   const button=section.querySelector('[data-voice-refresh]');
   if(button.disabled)return;
+  const host=section.querySelector('[data-voice-policy]');
+  const history=section.querySelector('[data-voice-history]');
+  const editor=host.querySelector('fieldset');
+  if(editor)editor.disabled=true;
   button.disabled=true;
   const path='lines/'+encodeURIComponent(section.dataset.lineVoice)+'/voice';
   try{
@@ -6321,7 +6510,7 @@ async function loadLineVoice(section){
     const states={unconfigured:'Not configured',disabled:'Disabled',registered:'Registered',unregistered:'Not registered'};
     const modes={ivr:'IVR',record:'Record',reject:'Reject'};
     const rows=data.items.map(item=>{
-      const link=item.recording_id&&me.role==='admin'&&location.protocol==='https:'?
+      const link=item.recording_id&&me?.role==='admin'&&location.protocol==='https:'?
         `<a href="/api/v1/${esc(path)}/${encodeURIComponent(item.recording_id)}" download>Download WAV</a>`:
         item.recorded?'Recorded':'—';
       return `<tr><td>${date(item.started_at,true)}</td><td>${esc(modes[item.mode])}</td>
@@ -6329,14 +6518,25 @@ async function loadLineVoice(section){
         <td>${item.audio_received===true?'Received':item.audio_received===false?'No audio':'—'}</td>
         <td>${item.gsm_report?'Matched':'—'}</td><td>${link}</td></tr>`;
     }).join('');
-    content.innerHTML=`<p>Inbound SIP over PPTP · ${esc(data.sip_over_pptp)} UDP · <strong>${esc(states[data.registration])}</strong>
-      ${data.mode?' · '+esc(modes[data.mode]):''}</p>`+
+    const incoming=data.inbound_enabled?modes[data.mode]:data.policy?.enabled&&data.mode==='reject'?'Reject':'Off';
+    content.innerHTML=`<div class="voice-state">
+      <span>SIP registration ${badge(data.registration,states[data.registration])}</span>
+      <span>Incoming calls <strong>${esc(incoming)}</strong></span>
+      <span class="muted">PPTP · ${esc(data.sip_over_pptp)} UDP</span></div>`;
+    if(reset)host.replaceChildren();
+    renderVoicePolicy(section,path,data.policy);
+    history.innerHTML='<h4>Recent SIP sessions</h4>'+
       (rows?`<div class="table-wrap"><table aria-label="Recent SIP sessions">
         <thead><tr><th>Start · UTC</th><th>Mode</th><th>Status</th><th>RTP audio</th><th>GSM report</th><th>Recording</th></tr></thead>
         <tbody>${rows}</tbody></table></div>`:'<p class="muted">No visible SIP sessions.</p>');
   }catch(error){
+    if([401,403,404].includes(error.status)){
+      host.replaceChildren();
+      history.replaceChildren();
+    }
     content.textContent=error.message;
   }finally{
+    if(editor)editor.disabled=false;
     button.disabled=false;
   }
 }
@@ -6352,11 +6552,7 @@ function lineLayout(record,radio,cards){
   return `<div class="line-layout">
     <section class="device-status" data-line-summary="${esc(record.id)}">${lineStatus(record)}</section>
     <details data-line-network class="line-toolkit"><summary>Network details</summary></details>
-    ${summaryEnabled?`<details class="line-toolkit" data-line-voice="${esc(record.id)}">
-      <summary>SIP and voice recordings</summary>
-      <div class="line-diagnostic-body"><div data-voice-content aria-live="polite">Reading SIP status…</div>
-        <button type="button" class="small" data-voice-refresh>Refresh</button></div>
-    </details>`:''}
+    ${summaryEnabled?lineVoicePanel(record):''}
     ${radio?lineRadioPanel(record.id):''}
     ${cards}
     <details class="line-toolkit" data-line-identifiers><summary>Gateway and SIM Bank details</summary>
@@ -6924,6 +7120,7 @@ if(form.id==='traffic-filters'){
       const provision=form.elements.publish?.checked?{
         profile:data.profile,refresh_seconds:Number(data.refresh_seconds),source_ip:data.source_ip.trim()||null,
         services:new FormData(form).getAll('services'),gateway_defaults:Boolean(form.elements.setup_gateway_defaults?.checked),
+        sip:Boolean(form.elements.setup_sip?.checked),
       }:null;
       await api('devices/'+encodeURIComponent(id)+'/setup',{
         method:'PATCH',body:JSON.stringify({serial:data.serial.trim(),provision}),

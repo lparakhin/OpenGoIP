@@ -28,7 +28,7 @@ from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
 from .remote_lease import control as remote_control, native_config
 from .settings import Settings
-from . import voice_api
+from . import voice_api, voice_prompts
 
 
 MAX_BODY = 1_000_000
@@ -67,6 +67,8 @@ def response(value, status=200, headers=None):
 async def bounded_body(request):
     limit = (firmware.MAX_BYTES if request.method == 'POST' and request.scope['path'] == firmware.UPLOAD
              else MAX_BODY)
+    if request.method == 'POST' and voice_api.UPLOAD.fullmatch(request.scope['path']):
+        limit = voice_prompts.MAX_BYTES
     length = request.headers.get('content-length')
     if length is not None:
         try:
@@ -192,18 +194,39 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if wallboard is not None:
             query = dashboard_api.wallboard_scope(db, user, wallboard, method, path, query)
         if path == '/api/v1/me':
-            return response(auth.current_user(user))
+            info = auth.current_user(user)
+            if info['role'] == 'admin':
+                info['voice_installed'] = voice_prompts.installed()
+            return response(info)
         if path == operations.METRICS_PATH:
             return response(operations.metrics(db, user, measurements))
         if method in ('POST', 'PATCH', 'DELETE'):
             auth.check_csrf(user, request.headers.get('x-csrf-token', ''))
             auth.check_origin(origin, host)
-        if match := voice_api.ROUTE.fullmatch(path):
+        if match := voice_api.PREVIEW.fullmatch(path):
+            if wallboard is not None or method != 'GET':
+                raise APIError(403, 'Use an administrator session to preview a prompt.')
+            wav = voice_api.preview(db, user, match[1], match[2], https=request.scope['scheme'] == 'https')
+            return Response(wav, media_type='audio/wav', headers={
+                **JSON_HEADERS, 'Cross-Origin-Resource-Policy': 'same-origin',
+            })
+        upload = voice_api.UPLOAD.fullmatch(path)
+        if match := upload or voice_api.ROUTE.fullmatch(path):
             if wallboard is not None:
-                raise APIError(403, 'Use a portal session to read voice calls.')
-            if method != 'GET':
-                raise APIError(405, 'Use GET to read voice calls.')
+                raise APIError(403, 'Use a portal session for voice calls.')
             https = request.scope['scheme'] == 'https'
+            if method == 'POST' and (upload or not match[2]):
+                if not https or user['role'] != 'admin':
+                    raise APIError(403, 'Voice settings require an HTTPS administrator session.')
+                if upload and request.headers.get('content-type', '').lower() != 'audio/wav':
+                    raise APIError(415, 'Send a WAV prompt as audio/wav.')
+                if len(request.headers.getlist('idempotency-key')) != 1:
+                    raise APIError(400, 'Send one Idempotency-Key.')
+                payload = bytes(data) if upload else parse_body(request, data)
+                return response(voice_api.write(db, settings, user, match[1], payload,
+                                                request.headers.get('idempotency-key'), upload=bool(upload)))
+            if method != 'GET' or upload:
+                raise APIError(405, 'Unsupported voice operation.')
             if match[2]:
                 return voice_api.download(db, user, match[1], match[2], https=https)
             return response(voice_api.read(db, user, match[1], https=https))

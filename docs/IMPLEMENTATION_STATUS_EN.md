@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 133](stage_reports/15_RESULT_EN.md#sip-provisioning-and-line-controls) adds
+[automatic SIP settings](DEVICE_AUTO_PROVISION_EN.md#automatic-sip-settings) for GoIP gateways.
+Administrators can select incoming calls, IVR keys and recording in the
+[line panel](INBOUND_VOICE_EN.md#automatic-sip-setup-from-the-portal).
+The upgrade keeps existing profiles unchanged. Device acceptance remains open.
+
 [Schema 132](stage_reports/15_RESULT_EN.md#inbound-gsm-voice) adds an optional
 [inbound GSM voice service](INBOUND_VOICE_EN.md) for physical GoIP lines on the
 device VPN. The UDP and PostgreSQL tests passed. Verify the

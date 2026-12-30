@@ -2,6 +2,48 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SIP provisioning and line controls
+
+API-A01, API-Q04, INV-01 to INV-04, UI-02, DIST-03 to DIST-05, ACT-09 to ACT-13,
+ACT-T10, SEC-03, LANG-01 and LANG-02.
+
+* [Migration 133](../../goipcontrol/migrations/133_voice_provision.sql) preserves published
+  URLs and manual SIP accounts. The [profile service](../../goipcontrol/voice_profiles.py)
+  creates separate accounts for each modem. The [listener](../../goipcontrol/provision_listener.py)
+  returns SIP fields only to the assigned tunnel address. Track the response time,
+  authenticated registration and call permission independently.
+* The [firmware mapping](../VOICE_PROVISION_EN.md) covers GHSFVT, GS and GST.
+  A new account can register before it can receive calls. The profile disables
+  incoming GSM calls on those lines. This can affect native call reports.
+* The [portal](../../portal/app.js) and [line API](../../goipcontrol/voice_api.py)
+  support an administrator over HTTPS. The [prompt library](../../goipcontrol/voice_prompts.py)
+  validates WAV files and limits storage. The [policy transaction](../../goipcontrol/voice_store.py)
+  rejects stale revisions and edits during a call on the same modem.
+  [Instructions](../INBOUND_VOICE_EN.md#automatic-sip-setup-from-the-portal)
+
+### SIP provisioning checks
+
+`python3 tools/check_dev.py` passed 547 application and 60 reference tests.
+The [profile tests](../../tests/test_voice_provision.py) check line indexing,
+standby, shared settings and extracted configuration names. With
+`GOIP_TEST_DATABASE_URL` set to a disposable database, the following suites
+passed 34 tests across separate runs. The [profile lifecycle tests](../../tests_postgres/test_voice_line_settings.py)
+cover an upgrade from schema 132, public and tunnel responses, registration,
+forwarding, line expansion, revocation, conflicts, roles, uploads and preview.
+
+```bash
+PYTHONPATH=tests_postgres python3 -m unittest -v test_device_setup
+PYTHONPATH=tests_postgres python3 -m unittest -v test_voice_line_settings test_voice_api test_voice_store \
+  test_foundation.PostgresTests.test_runtime_openapi_and_english_portal \
+  test_foundation.PostgresTests.test_bootstrap_upgrade_and_readiness
+```
+
+`npm ci` used an offline cache. `npm run check:portal`, `npm run test:ui`,
+`bash -n deploy/install-native.sh` and `python3 tools/build_openapi.py --check`
+passed. Chromium layout checks used simulated responses. Verify the native
+installation, private download, firmware read-back, incoming call reports, audio
+and DTMF on each gateway model before production use.
+
 ## Inbound GSM voice
 
 DIST-03 to DIST-05, ACT-09 to ACT-13, ACT-T10, SEC-03, LANG-01 and LANG-02.

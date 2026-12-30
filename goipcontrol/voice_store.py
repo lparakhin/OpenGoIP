@@ -24,11 +24,14 @@ ACCOUNTS = """
     FROM voice_accounts a JOIN lines l ON l.id=a.line_id
     JOIN devices d ON d.id=l.device_id AND d.enabled=1 AND d.kind='gateway'
         AND l.ordinal BETWEEN 1 AND d.capacity
-    JOIN pptp_tunnel_sources t ON t.device_id=d.id AND a.enabled
+    JOIN pptp_tunnel_sources t ON t.device_id=d.id
+    AND (a.enabled OR EXISTS (
+        SELECT 1 FROM device_setup s WHERE s.device_id=d.id AND s.sip AND s.token_id IS NOT NULL
+    ))
 """
 REGISTERED = ACCOUNTS + """
     JOIN voice_registrations r ON r.line_id=a.line_id AND r.generation=a.generation
-        AND r.peer_ip=t.address AND r.expires_at>clock_timestamp()
+        AND a.enabled AND r.peer_ip=t.address AND r.expires_at>clock_timestamp()
 """
 
 
@@ -92,56 +95,90 @@ def _busy(db, line_id):
     """, (line_id,)).fetchone()
 
 
-class VoiceStore:
-    def __init__(self, settings, key: bytes):
-        self.settings = settings
+def new_target(db):
+    for _ in range(16):
+        value = str(10000000 + secrets.randbelow(90000000))
+        if not db.execute('SELECT 1 FROM voice_accounts WHERE target=?', (value,)).fetchone():
+            return value
+    raise ValueError('No free SIP forwarding number was found.')
+
+
+class VoiceAccounts:
+    """Use the caller's write transaction for profile creation and policy changes."""
+
+    def __init__(self, key: bytes):
         self.cipher = AESGCM(key)
 
-    def _credential(self, row):
+    def decrypt(self, row):
         blob = row['ciphertext']
         aad = _aad(row['line_id'], row['username'], row['generation'])
         password = self.cipher.decrypt(blob[:12], blob[12:], aad).decode('ascii')
         return VoiceCredential(row['username'], password, row['line_id'], row['generation'],
                                row['mode'], row['prompt'], row['actions'], row['max_seconds'], row['target'])
 
+    def save(self, db, user, line_id: str, *, target: str, mode: str = 'reject', enabled: bool = False,
+             prompt: str | None = None, actions: dict[str, str] | None = None,
+             max_seconds: int = 60, rotate: bool = False) -> VoiceCredential:
+        actions = {} if actions is None else actions
+        _policy(target, mode, enabled, prompt, actions, max_seconds, rotate)
+        if not db.execute("""
+            SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id
+            LEFT JOIN pptp_tunnel_sources t ON t.device_id=d.id
+            WHERE l.id=? AND d.kind='gateway' AND l.ordinal BETWEEN 1 AND d.capacity
+            AND (NOT ? OR (d.enabled=1 AND t.address IS NOT NULL))
+        """, (line_id, enabled)).fetchone():
+            raise ValueError('Select a gateway line. To enable voice, assign a PPTP address first.')
+        if db.execute('SELECT 1 FROM voice_accounts WHERE target=? AND line_id<>?', (target, line_id)).fetchone():
+            raise ValueError('Another voice line already uses this destination.')
+        old = db.execute('SELECT * FROM voice_accounts WHERE line_id=?', (line_id,)).fetchone()
+        if db.execute('SELECT 1 FROM active_voice_lines WHERE line_id=?', (line_id,)).fetchone():
+            raise ValueError('Wait for the current voice call to end.')
+        username = old['username'] if old else 'v' + uuid4().hex[:15]
+        password = self.decrypt(old).password if old and not rotate else secrets.token_hex(12)
+        generation = uuid4().hex
+        nonce = secrets.token_bytes(12)
+        blob = nonce + self.cipher.encrypt(nonce, password.encode(), _aad(line_id, username, generation))
+        # A menu edit changes the policy revision, not SIP credentials or the forwarding path.
+        changed = (not old or rotate or old['target'] != target or
+                   (old['enabled'] and old['mode'] != 'reject') != (enabled and mode != 'reject'))
+        keep_registration = enabled or db.execute("""
+            SELECT 1 FROM lines l JOIN device_setup s ON s.device_id=l.device_id
+            WHERE l.id=? AND s.sip AND s.token_id IS NOT NULL
+        """, (line_id,)).fetchone()
+        if not old or rotate or not keep_registration:
+            db.execute('DELETE FROM voice_registrations WHERE line_id=?', (line_id,))
+        else:
+            db.execute('UPDATE voice_registrations SET generation=? WHERE line_id=? AND generation=?',
+                       (generation, line_id, old['generation']))
+        db.execute("""
+            INSERT INTO voice_accounts(line_id,username,generation,ciphertext,enabled,target,mode,prompt,actions,max_seconds)
+            VALUES(?,?,?,?,?,?,?,?,?::jsonb,?)
+            ON CONFLICT(line_id) DO UPDATE SET generation=excluded.generation,ciphertext=excluded.ciphertext,
+                enabled=excluded.enabled,target=excluded.target,mode=excluded.mode,prompt=excluded.prompt,
+                actions=excluded.actions,max_seconds=excluded.max_seconds,
+                provisioned_at=CASE WHEN NOT ? THEN voice_accounts.provisioned_at END
+        """, (line_id, username, generation, blob, enabled, target, mode, prompt, json.dumps(actions), max_seconds, changed))
+        audit(db, user, 'voice.configure', line_id, f'enabled={enabled} mode={mode} rotate={rotate}')
+        return VoiceCredential(username, password, line_id, generation, mode, prompt, actions, max_seconds, target)
+
+
+class VoiceStore(VoiceAccounts):
+    def __init__(self, settings, key: bytes):
+        super().__init__(key)
+        self.settings = settings
+
     def configure(self, line_id: str, *, target: str, mode: str = 'reject', enabled: bool = False,
                   prompt: str | None = None, actions: dict[str, str] | None = None,
                   max_seconds: int = 60, rotate: bool = False) -> VoiceCredential:
-        """Local administrator operation. Keep the line password unless explicitly rotated."""
-        actions = {} if actions is None else actions
-        _policy(target, mode, enabled, prompt, actions, max_seconds, rotate)
         with Connection(self.settings) as db, db.write_transaction():
-            if not db.execute("""
-                SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id
-                LEFT JOIN pptp_tunnel_sources t ON t.device_id=d.id
-                WHERE l.id=? AND d.kind='gateway' AND l.ordinal BETWEEN 1 AND d.capacity
-                AND (NOT ? OR (d.enabled=1 AND t.address IS NOT NULL))
-            """, (line_id, enabled)).fetchone():
-                raise ValueError('Select a gateway line. To enable voice, assign a PPTP address first.')
-            if db.execute('SELECT 1 FROM voice_accounts WHERE target=? AND line_id<>?', (target, line_id)).fetchone():
-                raise ValueError('Another voice line already uses this destination.')
-            old = db.execute('SELECT * FROM voice_accounts WHERE line_id=?', (line_id,)).fetchone()
-            username = old['username'] if old else 'v' + uuid4().hex[:15]
-            password = self._credential(old).password if old and not rotate else secrets.token_hex(12)
-            generation = uuid4().hex
-            nonce = secrets.token_bytes(12)
-            blob = nonce + self.cipher.encrypt(nonce, password.encode(), _aad(line_id, username, generation))
-            db.execute('DELETE FROM voice_registrations WHERE line_id=?', (line_id,))
-            db.execute("""
-                INSERT INTO voice_accounts(line_id,username,generation,ciphertext,enabled,target,mode,prompt,actions,max_seconds)
-                VALUES(?,?,?,?,?,?,?,?,?::jsonb,?)
-                ON CONFLICT(line_id) DO UPDATE SET generation=excluded.generation,ciphertext=excluded.ciphertext,
-                    enabled=excluded.enabled,target=excluded.target,mode=excluded.mode,prompt=excluded.prompt,
-                    actions=excluded.actions,max_seconds=excluded.max_seconds
-            """, (line_id, username, generation, blob, enabled, target, mode, prompt, json.dumps(actions), max_seconds))
-            audit(db, {'username': 'system'}, 'voice.configure', line_id, f'enabled={enabled} mode={mode} rotate={rotate}')
-            return VoiceCredential(username, password, line_id, generation, mode, prompt, actions, max_seconds, target)
+            return self.save(db, {'username': 'system'}, line_id, target=target, mode=mode, enabled=enabled,
+                             prompt=prompt, actions=actions, max_seconds=max_seconds, rotate=rotate)
 
     def credential(self, username: str, ip: str) -> VoiceCredential | None:
         with Connection(self.settings) as db:
             row = db.execute('SELECT a.* ' + ACCOUNTS + ' WHERE a.username=? AND host(t.address)=?',
                              (username, ip)).fetchone()
-            return self._credential(row) if row else None
+            return self.decrypt(row) if row else None
 
     def register(self, credential: VoiceCredential, peer: tuple, call_id: str, cseq: int,
                  expires: int, contact: str) -> bool:
@@ -171,7 +208,7 @@ class VoiceStore:
             row = db.execute('SELECT a.* ' + REGISTERED + """
                 WHERE a.line_id=? AND a.generation=? AND a.target=? AND host(r.peer_ip)=?
             """, (line, credential.generation, called, peer[0])).fetchone()
-            if not row or self._credential(row) != credential or _busy(db, line):
+            if not row or self.decrypt(row) != credential or _busy(db, line):
                 return None
             assignment = _confirmed(db, line)
             if not assignment:

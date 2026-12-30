@@ -63,6 +63,26 @@ Use `GET /api/v1/devices/{id}/setup` to check `setup.gateway_defaults` and the s
 If an earlier client omits the option, the server keeps the saved mode. The initial API mode
 without the field is manual. External Bearer tokens cannot publish a configuration or read its URL.
 
+## Automatic SIP settings
+
+Install the [inbound voice service](INBOUND_VOICE_EN.md#enable-the-listener)
+and assign a PPTP account to the gateway. Save the previous calling settings.
+**Set up SIP over PPTP on all lines** replaces the SIP contacts, shared NAT
+and media settings. The portal selects it for new gateway profiles when voice
+is installed. Select it once for a previously published profile. In an API
+request use `provision.sip`. If you omit this field, the server keeps the
+previous selection. It defaults to false on creation through the API.
+
+Use the private **Provision Server URL** from the portal. The listener includes
+SIP credentials only for the assigned tunnel address. A permitted public request
+can still receive the other selected services. A SIP-only profile returns
+HTTP 404 outside the assigned tunnel. A SIM bank cannot select SIP.
+
+Each new modem registers with incoming GSM calls off. This can also stop
+native incoming call reports. To receive calls, enable each required line and
+let the gateway download the profile. See [line settings](INBOUND_VOICE_EN.md#automatic-sip-setup-from-the-portal)
+and the [firmware mapping](VOICE_PROVISION_EN.md).
+
 ## Automatic selection from device status
 
 The server selects a template when it receives a complete status report from an enabled device.
@@ -106,7 +126,7 @@ To change a saved source restriction, open the service in **Device setup** and e
 1. Enter the ID and password from the device. A new gateway has RADMIN selected. A new SIMbank has Remote SIM selected. Open **Inventory options** to change the line or slot count.
 2. For automatic setup, select **Auto-provision** and keep the [gateway settings](#automatic-gateway-settings) selected. For manual setup, select the services that this device uses. For **SMS Server** on a multiport gateway, use **Generate SMS Client IDs**. Enter the SMS base ID and one SMS password. Check the two-digit line numbers in the preview. Clear this option to enter separate IDs and passwords. For Remote SIM, enter the numeric base ID and SIM password. On the creation form, open **Remote SIM options** to set the optional Encryption Key or Short Command format. Select TCP or UDP on the equipment.
 3. To publish a profile for an existing device, open **Device setup → Device & Auto-provision**. Enable **Auto-provision** and select the saved services to include. Use the same source address restriction as those services. Enter the exact device serial number or leave the field empty to learn it from the first authorized download. Select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
-4. The profile uses the installed platform IPv4 address. For manual registration, use that same address on the device.
+4. The RADMIN, SMS Server and Remote SIM settings use the platform IPv4 address. For a profile with SIP, use the private Provision Server URL through the gateway VPN.
 5. Select **Save device settings**. If you enabled Auto-provision, use **Copy Provision Server URL** and keep the final `?` in the URL.
 
 | Firmware profile | Inventory |
@@ -116,9 +136,9 @@ To change a saved source restriction, open the service in **Device setup** and e
 | GoIP · GS | 1 to 8 lines |
 | SMBT32 · external SIM Server | 32 slots |
 
-An Auto-provision profile needs a value for `SMB_NET_TYPE`. The server uses the most recent registration for that device. Before the first registration, the portal uses TCP unless the setup API supplied a different initial transport. This setting does not restrict the listener.
+A Remote SIM profile needs a value for `SMB_NET_TYPE`. The server uses the most recent registration for that device. Before the first registration, the portal uses TCP unless the setup API supplied a different initial transport. This setting does not restrict the listener.
 
-The profiles use one address for the OpenGoIP listeners and one Remote SIM base ID per device. To use separate addresses or a different firmware mapping, configure the services in the device. The GST profile selects the single-server Remote SIM setting by clearing `SMB_SVR1`. Use letters, digits, or `-_.@+!%:,=/` in the values that the firmware file carries. Each SMS ID and password can have up to 64 characters.
+RADMIN, SMS Server and Remote SIM share one platform address. Each device has one Remote SIM base ID. SIP uses the private PPTP address. To use separate addresses or a different firmware mapping, configure the services in the device. The GST profile selects the single-server Remote SIM setting by clearing `SMB_SVR1`. Use letters, digits, or `-_.@+!%:,=/` in the values that the firmware file carries. Each SMS ID and password can have up to 64 characters.
 
 ## Give the device its first URL
 

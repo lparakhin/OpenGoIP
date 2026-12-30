@@ -98,6 +98,9 @@ It does not establish support for this profile on equipment.
 
 ## Gateway settings for the first test
 
+See the [automatic SIP settings](VOICE_PROVISION_EN.md) for each firmware family and
+[portal controls](INBOUND_VOICE_EN.md#automatic-sip-setup-from-the-portal) for each line.
+
 The form names below are relative to `/usr/share/httpd/default/en_US/include/`
 on GoIP-1 and `/share/httpd/default/en_US/include/` in GST1610 APP.
 

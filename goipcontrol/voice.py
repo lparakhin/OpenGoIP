@@ -96,9 +96,10 @@ def status(db, line):
     values = (line,) if line else ()
     accounts = db.execute("""
         SELECT l.id AS line_id,l.device_id,l.ordinal,a.username,a.target,a.mode,a.enabled,
-               coalesce(r.expires_at>clock_timestamp() AND t.address=r.peer_ip AND a.enabled
+               coalesce(r.expires_at>clock_timestamp() AND t.address=r.peer_ip AND (a.enabled OR s.sip)
                         AND d.enabled=1 AND l.ordinal BETWEEN 1 AND d.capacity,false) AS registered
         FROM lines l JOIN devices d ON l.device_id=d.id AND d.kind='gateway'
+        LEFT JOIN device_setup s ON s.device_id=l.device_id
         LEFT JOIN voice_accounts a ON a.line_id=l.id
         LEFT JOIN voice_registrations r ON r.line_id=a.line_id AND a.generation=r.generation
         LEFT JOIN pptp_tunnel_sources t ON t.device_id=l.device_id

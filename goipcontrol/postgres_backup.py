@@ -128,6 +128,9 @@ def empty_database(db):
 
 
 def pause_restored_access(db, version):
+    if version >= 133:
+        db.execute('UPDATE device_setup SET sip=false,token_id=NULL,last_download=NULL WHERE sip')
+        db.execute('UPDATE voice_accounts SET provisioned_at=NULL')
     if version >= 132:
         # A database archive has neither a live SIP socket nor local WAV files.
         db.execute('DELETE FROM voice_registrations')
