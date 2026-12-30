@@ -4018,6 +4018,7 @@ function deviceSetupRequest(form,data){
 }
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
+  cache.devices[id]=device;
   const builtInProfiles=[...goip1Profiles,'enrolled-remote-sim-tcp',
     'ghsfvt-68-2-softsim-bench','native-line-restart','native-slot-restart','native-gateway-restart','native-bank-restart'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
@@ -4029,6 +4030,7 @@ async function showHardwareProfile(id){
       <label>Model<input name="model" value="${esc(device.model)}" maxlength="256"></label>
       <label>Firmware<input name="firmware" value="${esc(device.firmware)}" maxlength="256"></label>
       <label>Profile<select name="profile_id"><option value="">Automatic</option>${options}</select></label>
+      ${profileSummary(device)}
       ${device.kind==='gateway'?'<p class="field-hint">OpenGoIP selects supported commands for known firmware. Select a tested profile for other firmware.</p>':''}
       ${goip1Profiles.includes(device.profile_id)?'<p>This firmware supports SMS, USSD menus, dial tests and line restart.</p>':''}
       ${device.kind==='gateway'&&device.capacity===1&&device.firmware?.startsWith('GHSFVT-')&&!device.profile_id?'<p class="field-hint">Built-in dial tests: model GoIP-1 with firmware GHSFVT-1.1-68-2 (G610) or GHSFVT-1.1-68-9 (M26).</p>':''}
@@ -4054,6 +4056,8 @@ function newNativeProfile(id){
         <label><input type="checkbox" name="capability" value="softsim.t0"> Use SoftSIM with direct T=0</label>
         <label><input type="checkbox" name="capability" value="pcsc.t0"> Bind a PC/SC terminal via HTTPS (T=0, Long Command)</label>
       </fieldset>
+      <p class="field-hint">OpenGoIP can use this PC/SC test on other gateways with the same model and firmware.
+        Select only PC/SC to keep automatic modem settings on a detected gateway.</p>
       <p class="field-hint">Use a test report for the installed firmware. The profile uses native UTF-8 datagrams and supports one SMS segment per request.</p>
     </div>
     <p id="form-error" class="error" role="alert"></p>
@@ -4317,11 +4321,21 @@ function webLoginPane(data,id){
   </form>`;
 }
 
+function profileSummary(data){
+  const name=firmwareProfiles(data.kind,data.capacity).find(([key])=>key===data.provision_profile)?.[1];
+  const detected=name?'Detected firmware profile · '+esc(name):'No matching firmware profile from the latest status report.';
+  const pcsc=data.pcsc_profile_id?
+    'PC/SC · '+(data.pcsc_profile_source==='automatic'?'Automatic':'Manual')+' · T=0 requires Long Command on the line.':
+    'PC/SC · No matching profile selected. Check the hardware test for this model and firmware.';
+  return `<p class="field-hint">${detected}</p>${data.kind==='gateway'?`<p class="field-hint">${pcsc}</p>`:''}`;
+}
+
 function preferencesPane(data,id){
   const setup=data.setup;
   const enabled=Boolean(setup?.provision_url);
   const services=Object.entries(deviceServices).filter(([name])=>name!=='sms'||data.kind==='gateway');
   const profiles=firmwareProfiles(data.kind,data.capacity);
+  if(data.provision_profile||setup?.profile==='auto')profiles.unshift(['auto','Automatic · use the device status report']);
   const provision=profiles.length?`<label class="setup-checkbox"><input type="checkbox" name="publish"
       ${enabled?'checked':''}> Enable Auto-provision</label>
     <fieldset data-provision-settings ${enabled?'':'hidden disabled'}>
@@ -4341,6 +4355,7 @@ function preferencesPane(data,id){
     </fieldset>`:'<p class="field-hint">Auto-provision has no firmware profile for this device capacity.</p>';
   const body=`<label>Serial number<input name="serial" maxlength="64" value="${esc(data.serial)}"></label>
     <p class="field-hint">The serial number is the PPTP username. If it is empty, the first authorized profile download can fill it in.</p>
+    ${profileSummary(data)}
     ${provision}`;
   return deviceSettingsForm(id,'general',body,'<button type="submit" class="primary">Save device settings</button>');
 }
@@ -6770,14 +6785,24 @@ if(form.id==='traffic-filters'){
       if(form.dataset.newNativeProfile){
         const capabilities=new FormData(form).getAll('capability');
         if(!capabilities.length)throw Error('Select at least one operation tested on this firmware');
+        const pcscOnly=capabilities.length===1&&capabilities[0]==='pcsc.t0';
         if(capabilities.includes('pcsc.t0'))capabilities.push('sim.bind');
+        const device=pcscOnly&&await api('devices/'+encodeURIComponent(id));
+        const automatic=device&&device.provision_profile&&!device.pcsc_profile_id&&
+          (!device.profile_id||goip1Profiles.includes(device.profile_id))&&
+          values.model===device.model&&values.firmware===device.firmware;
+        const model=automatic&&device.model.toLowerCase()==='goip'?'GoIP-'+device.capacity:values.model;
         const {items}=await api('device-profiles?limit=500');
         const previous=items.filter(item=>item.code==='native-sms-utf8');
         const revision=1+Math.max(0,...previous.map(item=>item.revision));
         const profile=await api('device-profiles',{method:'POST',body:JSON.stringify({
-          ...{model:values.model,firmware:values.firmware},code:'native-sms-utf8',revision,
+          model,firmware:values.firmware,code:'native-sms-utf8',revision,
           device_kind:'gateway',evidence_kind:'hardware',evidence_ref:data.evidence_ref,capabilities,
         })});
+        if(automatic){
+          await showHardwareProfile(id);
+          toast('PC/SC test saved. Check the automatic profile selection.');return;
+        }
         values.profile_id=profile.id;
       }
       await api('devices/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(values)});

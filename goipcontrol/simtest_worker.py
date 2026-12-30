@@ -124,6 +124,8 @@ def finish(settings, check, result, active=None, uptime_seconds=None):
                          (check['generation'], check['nonce'], check['checked_at'])).fetchone()
         if not row:
             return False
+        if result == 'identity_changed':
+            device_identity.reject_template(db, check['id'], check['checked_at'])
         now = row['stamp']
         pending = row['outcome'] == 'pending'
         if active is None:

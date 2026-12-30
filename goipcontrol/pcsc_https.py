@@ -40,11 +40,11 @@ OWNER = f"""SELECT p.source_id,p.agent_id,p.connection_epoch,p.card_epoch,p.gene
     JOIN sims s ON s.id=p.sim_id AND s.enabled=1 AND s.group_id=a.group_id AND s.source_id=src.id
     JOIN bindings b ON b.id=p.binding_id AND b.generation=p.generation AND b.sim_id=s.id AND b.desired_state='bound'
     JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 AND d.group_id=a.group_id
-    JOIN device_profiles f ON f.id=d.profile_id AND f.model=d.model AND f.firmware=d.firmware
+    JOIN pcsc_gateway_profiles pc ON pc.device_id=d.id
     JOIN native_sim_routes n ON n.binding_id=b.id AND n.pcsc_fence=p.fence AND n.generation=p.generation
     JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2 AND c.line_session_id=n.line_session
     JOIN job_attempts attempt ON attempt.id=n.attempt_id AND attempt.job_id=p.job_id
-    JOIN job_plans plan ON plan.job_id=p.job_id AND plan.profile_id=f.id
+    JOIN job_plans plan ON plan.job_id=p.job_id AND plan.profile_id=pc.profile_id
     JOIN external_job_authority auth ON auth.job_id=p.job_id
     JOIN external_tokens manager ON manager.id=auth.token_id
     WHERE {ACTIVE} AND p.ended_at IS NULL AND p.expires_at>clock_timestamp() AND n.closed_at IS NULL
@@ -54,7 +54,7 @@ OWNER = f"""SELECT p.source_id,p.agent_id,p.connection_epoch,p.card_epoch,p.gene
                 WHERE mm.user_id=manager.principal_id AND mm.group_id=a.group_id AND mu.enabled=1 AND mu.role='operator')
     AND r.source_id=src.id AND r.sim_id=s.id AND r.state='present' AND src.kind='pcsc_reader'
     AND p.connection_epoch=a.connection_epoch AND p.card_epoch=r.card_epoch
-    AND jsonb_exists(f.capabilities,'sim.bind') AND f.evidence_kind='hardware' AND jsonb_exists(f.capabilities,'pcsc.t0') AND c.data_format='long'"""
+    AND c.data_format='long'"""
 
 
 def connect(db, actor, agent, body):

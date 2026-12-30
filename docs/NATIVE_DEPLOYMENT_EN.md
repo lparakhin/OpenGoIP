@@ -868,6 +868,12 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 129 adds [automatic profile selection](DEVICE_AUTO_PROVISION_EN.md#automatic-selection-from-device-status).
+Keep the existing RADMIN and web login settings. Wait for a complete status report after the upgrade.
+Check **Device setup → Device & Auto-provision**. Existing manual selections stay in place.
+For a PC terminal, check the [per-line capability](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
+A SIM bank does not need a PC/SC terminal profile.
+
 Schema 128 adds [external client access](EXTERNAL_DEVELOPER_API_EN.md), group traffic events and HTTPS reader sessions.
 Keep the existing gateway wrapping key and share it with the API and native Remote SIM listener.
 Use HTTPS and allow outbound requests from each reader PC to the HTTPS origin.

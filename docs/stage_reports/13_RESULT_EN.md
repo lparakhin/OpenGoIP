@@ -1,5 +1,48 @@
 # Stage 13 result
 
+## Automatic device profiles
+
+API-A01, API-Q04, PCSC-19, PCSC-20, PCSC-28 and PCSC-30.
+
+[Migration 129](../../goipcontrol/migrations/129_automatic_profiles.sql) stores the template and
+physical layout on a current identity report. [Device identity](../../goipcontrol/device_identity.py)
+uses one complete report. A consistent partial report can retain a previous selection.
+Reports from a previous login or an older check cannot restore a rejected template.
+The [profile renderer](../../goipcontrol/device_setup.py) checks the selected template each time
+the device requests an automatic configuration. It keeps the operator's service and source settings.
+
+The server checks one effective PC/SC profile in the [capability response](../../goipcontrol/external_status.py),
+[binding check](../../goipcontrol/pcsc_api.py), [plan](../../goipcontrol/jobs.py),
+[relay](../../goipcontrol/native_pcsc.py) and [HTTPS exchange](../../goipcontrol/pcsc_https.py).
+It never copies SMS, USSD or call permissions into the general profile.
+A manual profile takes precedence. With automatic selection, two matching tests block access.
+The job and active lease must still match the selected profile. See the [integration guide](../EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
+
+### Checks for migration 129
+
+Use a private PostgreSQL socket with `GOIP_TEST_DATABASE_URL` and `PYTHONPATH=tests_postgres:tests:.`.
+
+- `python3 -m unittest -v test_service_api test_external_integrations test_pcsc_integration test_gateway_calls test_foundation.PostgresTests.test_runtime_openapi_and_english_portal test_gateway_registration.GatewayRegistrationTests.test_token_menu_requires_the_original_credential_and_the_current_step test_device_setup test_gateway_uptime test_simtest` passed 103 tests.
+  [Setup tests](../../tests_postgres/test_device_setup.py) verify four template families, persistent URLs,
+  rejection after a serial change and explicit service selection. [API tests](../../tests_postgres/test_service_api.py)
+  cover ambiguous tests, layout changes, firmware changes, short lines and two active readers on one token.
+- `python3 -m unittest -v test_gateway_uptime.UptimeTests.test_invalid_page_recovers_only_with_matching_identity_after_cooldown test_simtest.SimtestTests.test_bank_resources_resume_on_008_after_device_verification test_simtest.SimtestTests.test_bank_resources_resume_after_new_login_check_only_if_enabled test_service_api.ServiceAPI.test_one_token_parallel_gateway_routes` passed four focused checks after adding assertions for delayed reports,
+  bank upgrades and loss of the live reader grant.
+- `python3 -m unittest -v test_native_remote_web test_remote_sim_registration.RemoteSimRegistrationTests.test_gst_recovery_deadline_follows_only_the_same_line_and_binding test_remote_sim_registration.RemoteSimRegistrationTests.test_smbt32_startup_reports_release_pending_quota_for_gateway_behind_same_nat test_remote_sim_registration.RemoteSimRegistrationTests.test_framed_binding_exchange_confirmation_and_release test_remote_sim_registration.RemoteSimRegistrationTests.test_legacy_binding_uses_only_enrolled_base_id_and_password test_remote_sim_registration.RemoteSimRegistrationTests.test_gateway_reset_can_start_a_physical_route_between_keepalives test_remote_sim_registration.RemoteSimRegistrationTests.test_smbt32_assignment_refreshes_only_the_selected_endpoints` passed 13 tests of Remote Web and physical bank routes with simulated endpoints.
+- `python3 tools/build_openapi.py --check` and `python3 tools/check_external_api.py` passed.
+  The latter checked JSON samples for all 73 operations. `python3 tools/check_dev.py` passed
+  508 application and 60 reference tests.
+  [Template tests](../../tests/test_automatic_profiles.py) cover the supported versions and line counts.
+- `npm ci --offline --no-audit --no-fund`, `npm run check:portal`, `npm run test:ui` and
+  `GOIP_TEST_BACKEND=postgres npm run test:ui` passed. A focused Chromium run used the
+  [HTTPS fixture](../../tools/english_ui_fixture.py) with two simulated four-line gateways.
+  It checked the mobile template selector, automatic reuse on the second gateway and shared token management.
+- `python3 -m unittest discover -s tools/firmware_lab -p test_pcsc_transport.py -v` checked
+  the Long Command option in ten gateway images. The images did not change.
+
+No test connected to a physical SIM, gateway or bank. These checks do not qualify a hardware profile.
+The server must have a real T=0 test record for the hardware and firmware before a live binding.
+
 ## Shared reader tokens
 
 API-A01, API-A02, API-Q01, API-Q04, PCSC-19 to PCSC-24, PCSC-28 and PCSC-29.

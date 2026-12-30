@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 129](stage_reports/13_RESULT_EN.md#automatic-device-profiles) selects
+[provisioning templates](DEVICE_AUTO_PROVISION_EN.md#automatic-selection-from-device-status)
+from authenticated gateway and bank reports. The PC/SC path can use an existing matching
+hardware test automatically. The portal and external API show the effective choice.
+The update leaves firmware, service credentials and manual templates in place.
+
 [Schema 128](stage_reports/13_RESULT_EN.md#external-clients-and-pc-terminals) adds a dedicated
 [Bearer contract](openapi-external.json) and an [integration guide](EXTERNAL_DEVELOPER_API_EN.md).
 The portal can issue and revoke application tokens. External clients can monitor devices,

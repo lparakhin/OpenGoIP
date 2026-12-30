@@ -6355,6 +6355,24 @@
                     "enabled": {
                       "type": "boolean"
                     },
+                    "provision_profile": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "pcsc_profile_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "pcsc_profile_source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "profile_id": {
                       "type": [
                         "string",

@@ -183,12 +183,22 @@ class UptimeTests(PostgresCase):
             self.assertEqual(uptime.measurement(check, 200, b'var uptime_s="42";'), ('invalid', None))
             version = 'GHSFVT-1.1-68-11-OGIP007'
             page = ('简体中文 <script>var uptime_s="42";</script><table><tr><td id="sn">GOIP-TEST</td>'
-                    f'<td id="version">{version}</td><td id="l1_gsm_status">Y</td></tr></table>').encode()
+                    f'<td id="version">{version}</td><td id="model">GoIP</td>'
+                    '<td id="l1_gsm_status">Y</td></tr></table>').encode()
             self.assertEqual(uptime.measurement(check, 200, page.replace(b'TEST', b'OTHER'))[0], 'identity_changed')
             uptime.finish(self.settings, check, *uptime.measurement(check, 200, page))
             self.assertEqual(self.report()['result'], 'ok')
             self.assertEqual(db.execute('SELECT firmware FROM devices WHERE id=?', (self.device,)).fetchone()['firmware'],
                              version)
+            profile = lambda: device_identity.assigned_profiles(db, self.device)['provision_profile']
+            self.assertEqual(profile(), 'goip1-ghsfvt')
+            uptime.finish(self.settings, dict(check, nonce=b'changed'), 'identity_changed')
+            self.assertEqual(profile(), 'goip1-ghsfvt')
+            uptime.finish(self.settings, check, 'identity_changed')
+            self.assertIsNone(profile())
+            # A delayed result for the rejected observation cannot restore the profile.
+            uptime.finish(self.settings, check, *uptime.measurement(check, 200, page))
+            self.assertIsNone(profile())
 
     def test_firmware_transition_and_rollback_keep_the_same_gateway(self):
         original = 'GHSFVT-1.1-68-2'

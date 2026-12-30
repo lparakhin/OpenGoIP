@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from goipcontrol import device_setup, gateway_registration, provision_listener
+from goipcontrol import device_identity, device_setup, gateway_registration, provision_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.postgres_backup import pause_restored_access
 from portal.api import dispatch
@@ -53,6 +53,57 @@ class DeviceSetupTests(PostgresCase):
     def firmware(self, source=SOURCE, *, network=ALLOWED_SITES):
         return TestClient(provision_listener.create_app(self.settings, network),
                           client=(source, 4400), base_url=f'http://{ADDRESS}:3977')
+
+    def test_automatic_gateway_and_bank_templates(self):
+        migrate(self.settings)
+        cases = [
+            ('gateway', 1, 'GoIP', device_identity.GHS_LIVE[-1], 'goip1-ghsfvt'),
+            ('gateway', 4, 'GoIP', device_identity.GST_MONITOR_FIX, 'goip-gst'),
+            ('gateway', 8, 'GoIP8', 'GS-4.01-102', 'goip-gs'),
+            ('simbank', 32, 'SMBT-32', device_identity.BANK_LIVE, 'smbt32'),
+        ]
+        with self.client() as portal, self.firmware() as client:
+            headers = self.login(portal)
+            for i, (kind, capacity, model, version, template) in enumerate(cases):
+                serial = f'Autoconfig{i}'
+                body = fixture(kind, capacity, serial, base=717+i)
+                body['setup']['provision'] = None
+                created = self.submit(portal, headers, body)
+                self.assertEqual(created.status_code, 200, created.text[:160])
+                ident = created.json()['id']
+                path = self.path(ident)
+                preferences = {'serial':serial, 'provision':{
+                    'profile':'auto', 'refresh_seconds':600, 'source_ip':SOURCE, 'services':['sim']}}
+                def publish():
+                    return portal.patch(path, json=preferences, headers={**headers, 'Idempotency-Key':uuid4().hex})
+                self.assertEqual(publish().status_code, 422)
+                with Connection(self.settings) as db, db.write_transaction():
+                    now = db.execute('SELECT clock_timestamp() AS t').fetchone()['t']
+                    fields = dict(serial=serial, firmware=version, model=model)
+                    if kind == 'gateway':
+                        fields.update(reported_capacity=capacity, capacity_source='xml')
+                    device_identity.save(db, ident, now, fields)
+                saved = portal.get(path).json()
+                self.assertEqual(saved['provision_profile'], template)
+                self.assertIsNone(saved['pcsc_profile_id'])
+                self.assertIsNone(saved['setup']['provision_url'])
+                self.assertEqual(portal.get(path.removesuffix('/setup')).json()['provision_profile'], template)
+                self.assertEqual(publish().status_code, 200)
+                url = portal.get(path).json()['setup']['provision_url']
+                response = client.get(url + serial + '.cfg')
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('SMB_MODE="cli"' if kind == 'simbank' else 'SIMPIPE="2"', response.text)
+                self.assertEqual('SMB_SVR1=' in response.text, template == 'goip-gst')
+                self.assertNotIn('RADMIN_ENABLE', response.text)
+                self.assertNotIn('SMS_CLI', response.text)
+                with Connection(self.settings) as db, db.write_transaction():
+                    device_identity.save(db, ident, now, fields)
+                self.assertEqual(publish().status_code, 200)
+                self.assertEqual(portal.get(path).json()['setup']['provision_url'], url)
+                with Connection(self.settings) as db, db.write_transaction():
+                    device_identity.save(db, ident, now, dict(serial='Different'))
+                self.assertIsNone(portal.get(path).json()['provision_profile'])
+                self.assertEqual(client.get(url + serial + '.cfg').status_code, 404)
 
     def test_profile_download_via_own_tunnel_address(self):
         migrate(self.settings)

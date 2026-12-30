@@ -42,6 +42,7 @@ BANK_MPPE128 = 'SMBT32-1.01-4-10-OGIP007'
 BANK_LIVE = 'SMBT32-1.01-4-10-OGIP008'
 BANK_RESOURCE_FIRMWARE = (BANK_RESOURCES, BANK_MCC, BANK_MPPE, BANK_MONITOR, BANK_MPPE128, BANK_LIVE)
 BANK_FIRMWARE = ('SMBT32-1.01-4-10', *BANK_RESOURCE_FIRMWARE)
+BANK_MODELS = {'SMBT32', 'SMBT-32', 'SMB32TVS'}
 GST_RESOURCES = 'GST1610-1.01-70-19-OGIP002'
 GST_REGIONAL = 'GST1610-1.01-70-19-OGIP005'
 GST_MONITOR = 'GST1610-1.01-70-19-OGIP006'
@@ -207,9 +208,8 @@ def same_gateway_update(device, fields):
 
 def same_bank_update(device, fields):
     """Require a complete status page from the same supported bank."""
-    models = {'SMBT32', 'SMBT-32', 'SMB32TVS'}
     return (device.get('serial') and fields.get('serial') == device['serial']
-            and fields.get('model', '').upper() in models
+            and fields.get('model', '').upper() in BANK_MODELS
             and (not device.get('model') or device['model'].upper() == fields['model'].upper())
             and 1 <= device['capacity'] <= 32
             and device['firmware'] in BANK_FIRMWARE and fields.get('firmware') in BANK_FIRMWARE
@@ -295,7 +295,69 @@ def update_firmware(db, device_id, values, observed_at, *, key=None):
           device['firmware'] + ' -> ' + values['firmware'])
 
 
+def assigned_profiles(db, device_id):
+    """Return only the effective assignments for a device in the caller's scope."""
+    return db.execute(
+        'SELECT detected.profile AS provision_profile,pc.profile_id AS pcsc_profile_id,pc.origin AS pcsc_profile_source '
+        'FROM devices d LEFT JOIN detected_device_profiles detected ON detected.device_id=d.id '
+        'LEFT JOIN pcsc_gateway_profiles pc ON pc.device_id=d.id WHERE d.id=?', (device_id,),
+    ).fetchone()
+
+
+def provisioning_template(device, fields):
+    """Match one complete authenticated status response to the physical device."""
+    capacity, firmware = device['capacity'], device['firmware']
+    model, reported = device['model'].upper(), fields.get('model', '').upper()
+    if not device['enabled'] or not all(fields.get(k) and fields[k] == device[k] for k in ('serial', 'firmware')):
+        return None
+    if device['kind'] == 'simbank':
+        if capacity == 32 and model in BANK_MODELS and reported in BANK_MODELS and firmware in BANK_FIRMWARE:
+            return 'smbt32'
+        return None
+    names = {'GOIP', f'GOIP-{capacity}', f'GOIP{capacity}'}
+    if capacity == 1:
+        names.update(('GOIP-1 WITH G610', 'GOIP-1 WITH M26'))
+    if (device['kind'] != 'gateway' or model not in names or reported not in names
+            or (' WITH ' in reported and ' WITH ' in model and reported != model)
+            or fields.get('reported_capacity', capacity) != capacity):
+        return None
+    if capacity == 1 and firmware in GHS_FIRMWARE:
+        return 'goip1-ghsfvt'
+    if fields.get('reported_capacity') != capacity:
+        return None
+    if capacity in (4, 8, 16, 32) and firmware in GST_FIRMWARE:
+        return 'goip-gst'
+    if capacity in (1, 4, 8) and firmware == 'GS-4.01-102':
+        return 'goip-gs'
+    return None
+
+
+def reject_template(db, device_id, checked_at):
+    # The worker must first check the login generation and probe time.
+    db.execute('UPDATE device_identity_reports SET provision_profile=NULL,provision_model=NULL,'
+               'provision_capacity=NULL,provision_rejected_at=? WHERE device_id=? AND observed_at<=? '
+               'AND (provision_rejected_at IS NULL OR provision_rejected_at<=?)',
+               (checked_at, device_id, checked_at, checked_at))
+
+
+def select_template(db, device, fields, previous):
+    # Partial reports can retain the same choice. Never combine partial
+    # responses to make a new choice or retain one after a conflict.
+    if not all(fields.get(k) for k in FIELDS) or (
+            device['kind'] == 'gateway' and device['firmware'] not in GHS_FIRMWARE
+            and not fields.get('reported_capacity')):
+        if (all(not fields.get(k) or fields[k] == previous.get(k) for k in FIELDS)
+                and fields.get('reported_capacity', device['capacity']) == device['capacity']):
+            return
+    template = provisioning_template(device, fields)
+    db.execute('UPDATE device_identity_reports SET provision_profile=?,provision_capacity=?,provision_model=? '
+               'WHERE device_id=? AND (provision_rejected_at IS NULL OR observed_at>provision_rejected_at)',
+               (template, device['capacity'] if template else None, device['model'] if template else None, device['id']))
+
+
 def save(db, device_id, observed_at, values, *, key=None):
+    previous = db.execute('SELECT serial,firmware,model FROM device_identity_reports WHERE device_id=? FOR UPDATE',
+                          (device_id,)).fetchone()
     report = db.execute(
         'INSERT INTO device_identity_reports (device_id,serial,firmware,model,observed_at) VALUES(?,?,?,?,?) '
         "ON CONFLICT (device_id) DO UPDATE SET serial=COALESCE(NULLIF(EXCLUDED.serial,''),device_identity_reports.serial),"
@@ -310,7 +372,7 @@ def save(db, device_id, observed_at, values, *, key=None):
             "UPDATE devices SET serial=COALESCE(NULLIF(serial,''),?), "
             "firmware=CASE WHEN profile_id IS NULL AND firmware='' THEN ? ELSE firmware END, "
             "model=CASE WHEN profile_id IS NULL AND model='' THEN ? ELSE model END WHERE id=? "
-            "RETURNING id,kind,capacity,serial,firmware,enabled",
+            "RETURNING id,kind,capacity,serial,firmware,model,enabled",
             (report['serial'], report['firmware'], report['model'], device_id),
         ).fetchone()
         # A status subset cannot change a confirmed hardware layout.
@@ -318,6 +380,8 @@ def save(db, device_id, observed_at, values, *, key=None):
                 and values.get('reported_capacity')
                 and all(not report[k] or report[k] == device[k] for k in ('serial', 'firmware'))):
             save_ports(db, device, observed_at, values['reported_capacity'], values['capacity_source'], key)
+            device['capacity'] = max(device['capacity'], values['reported_capacity'])
+        select_template(db, device, values, previous or {})
 
 
 def save_ports(db, device, observed_at, count, source, key):

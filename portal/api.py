@@ -398,6 +398,9 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
                 inventory.inventory_status(db,user,collection,[item])
             if collection=='devices' and scoped:
                 add_device_observations(db,[item])
+                if user['role']=='admin':
+                    from goipcontrol.device_identity import assigned_profiles
+                    item.update(assigned_profiles(db,item['id']))
             return redact(db,user,collection,item)
         raise APIError(404,'Unknown API')
     if method not in ('POST','PATCH'):raise APIError(405,'Method not supported')

@@ -1,5 +1,18 @@
 # Development progress
 
+## Automatic device profiles
+
+API-A01, API-Q04, PCSC-19, PCSC-20, PCSC-28 and PCSC-30.
+
+[Migration 129](../goipcontrol/migrations/129_automatic_profiles.sql) and the
+[status reader](../goipcontrol/device_identity.py) select the firmware template from one device report.
+The PC/SC path reuses a single matching hardware test. A manual selection takes precedence.
+See [Stage 13](stage_reports/13_RESULT_EN.md#automatic-device-profiles) for commands, evidence and limits.
+PostgreSQL runs passed 103 tests and 13 additional Remote Web and bank tests.
+`python3 tools/check_external_api.py` checked 73 operations.
+Chromium showed automatic selection on a second gateway. The tests used simulated devices.
+A physical PC/SC test remains necessary for each hardware and firmware combination.
+
 ## Shared reader tokens
 
 API-A01, API-A02, API-Q01, API-Q04, PCSC-19 to PCSC-24, PCSC-28 and PCSC-29.

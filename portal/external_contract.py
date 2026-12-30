@@ -219,6 +219,7 @@ RESULTS = {
     'pcsc-readers': page(ref('Reader')), 'pcsc-readers/{id}': ref('Reader'),
     'pcsc-agents': page(ref('Agent')), 'pcsc-agents/{id}': ref('Agent'),
     'devices/{id}/capabilities': record(device_id=ID, model=TEXT, firmware=TEXT, enabled=BOOL,
+        provision_profile=NULL_TEXT, pcsc_profile_id=NULL_TEXT, pcsc_profile_source=NULL_TEXT,
         profile_id=NULL_TEXT, profile_matches=BOOL, evidence_kind=NULL_TEXT, capabilities=array(TEXT),
         lines=array(record(line_id=ID, ordinal=INT, long_command=BOOL, pcsc_configured=BOOL))),
     'devices/{id}/monitoring': ref('Monitoring'), 'ussd/{id}/transcript': ref('Transcript'),

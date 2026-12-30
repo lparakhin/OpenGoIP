@@ -308,6 +308,64 @@ class ServiceAPI(NetworkFixture):
         self.send(old, body, 401, token)
         self.assertFalse(self.get(reader)['connected'])
 
+    def test_pcsc_profile_follows_verified_identity_only(self):
+        from datetime import timedelta
+        from goipcontrol import device_identity as identity
+        from pydantic import SecretStr
+        self.settings.gateway_wrapping_key = SecretStr('45'*32)
+        model, firmware = 'GoIP-4', identity.GST_LIVE
+        device = self.post('devices', {'name':'Automatic','kind':'gateway','capacity':4,'group_id':self.group})['id']
+        route = 'devices/'+device+'/capabilities'
+        self.post('devices/'+device+'/registration', {'protocol':'sim','line':0,'source_ip':'127.0.0.1',
+                  'transport':'tcp','base_id':732,'secret':'fixture-sim-password','data_format':'long'})
+        fields = dict(serial='GST4', model='GoIP', firmware=firmware, reported_capacity=4, capacity_source='xml')
+        with Connection(self.settings) as db:
+            now = db.execute('SELECT clock_timestamp() AS t').fetchone()['t']
+
+        def observe(seconds, **values):
+            with Connection(self.settings) as db, db.write_transaction():
+                identity.save(db, device, now+timedelta(seconds=seconds), values)
+            return self.get(route)
+
+        def admit(revision, version, name=model):
+            return self.post('device-profiles', {
+                'code':'native-sms-utf8','revision':revision,'model':name,'firmware':version,'device_kind':'gateway',
+                'evidence_kind':'hardware','evidence_ref':'Synthetic fixture',
+                'capabilities':['pcsc.t0','sim.bind','sms.send'],
+            })['id']
+
+        self.assertIsNone(observe(0, serial='GST4', firmware=firmware)['provision_profile'])
+        self.assertIsNone(observe(1, model='GoIP', reported_capacity=4, capacity_source='xml')['provision_profile'])
+        self.assertIsNone(observe(2, **fields)['pcsc_profile_id'])
+        admit(1, firmware, 'GoIP-8')
+        self.assertIsNone(self.get(route)['pcsc_profile_id'])
+        profile = admit(2, firmware)
+        current = self.get(route)
+        self.assertEqual((current['pcsc_profile_id'], current['pcsc_profile_source']), (profile, 'automatic'))
+        self.assertEqual(current['capabilities'], [])
+        self.assertIsNone(current['profile_id'])
+        self.assertTrue(all(line['pcsc_configured'] for line in current['lines']))
+        self.assertEqual(observe(3, serial='GST4')['pcsc_profile_id'], profile)
+        self.assertEqual(observe(2, serial='OLD')['pcsc_profile_id'], profile)
+        self.assertIsNone(observe(4, **dict(fields, reported_capacity=8))['pcsc_profile_id'])
+        self.assertIsNone(observe(5, serial='GST4')['pcsc_profile_id'])
+        self.assertEqual(observe(6, **fields)['pcsc_profile_id'], profile)
+        self.assertIsNone(observe(7, **dict(fields, firmware=identity.GST_MONITOR_FIX))['pcsc_profile_id'])
+        updated = admit(3, identity.GST_MONITOR_FIX)
+        self.assertEqual(self.get(route)['pcsc_profile_id'], updated)
+        with Connection(self.settings) as db:
+            db.execute("UPDATE remote_sim_credentials SET data_format='short' WHERE device_id=? AND ordinal=1", (device,))
+        self.assertEqual([x['pcsc_configured'] for x in self.get(route)['lines']], [False, True, True, True])
+        admit(4, identity.GST_MONITOR_FIX)
+        self.assertIsNone(self.get(route)['pcsc_profile_id'])
+        with Connection(self.settings) as db:
+            db.execute('UPDATE devices SET model=?,profile_id=? WHERE id=?', (model,updated,device))
+        self.assertEqual(self.get(route)['pcsc_profile_source'], 'manual')
+        self.assertEqual(observe(8, **dict(fields, firmware=identity.GST_MONITOR_FIX))['pcsc_profile_id'], updated)
+        with Connection(self.settings) as db:
+            db.execute('UPDATE devices SET enabled=0 WHERE id=?', (device,))
+        self.assertIsNone(self.get(route)['pcsc_profile_id'])
+
     def test_gateway_release_name_cannot_admit_a_reader(self):
         _, _, sim, epochs = self.https_fixture()
         for base, capacity, model, firmware in [(728, 1, 'GoIP-1', 'GHSFVT-1.1-68-11-OGIP008'),
@@ -323,7 +381,7 @@ class ServiceAPI(NetworkFixture):
                 self.send('bindings', dict(epochs, sim_id=sim, line_id=line['line_id']), 409)
 
     def native_route(self, sim, epochs, relay=None, *, profile_code='native-sim-framed',
-                     model='Test', firmware='Fixture v1', capacity=1):
+                     model='Test', firmware='Fixture v1', capacity=1, automatic=False):
         from unittest.mock import Mock
         from goipcontrol import native_sim_relay
         from goipcore import sim_transport as wire
@@ -333,11 +391,22 @@ class ServiceAPI(NetworkFixture):
             'evidence_kind':'hardware','evidence_ref':'Synthetic admission test','capabilities':['pcsc.t0','sim.bind'],
         })['id']
         device = self.post('devices', {'name':'Desk line '+link, 'kind':'gateway','model':model,'firmware':firmware,
-                           'capacity':capacity,'group_id':self.group,'profile_id':profile})['id']
+                           'capacity':capacity,'group_id':self.group,'profile_id':None if automatic else profile})['id']
+        if automatic:
+            from goipcontrol import device_identity
+            with Connection(self.settings) as db, db.write_transaction():
+                now = db.execute('SELECT clock_timestamp() AS t').fetchone()['t']
+                device_identity.save(db, device, now, dict(serial='TEST'+link, firmware=firmware,
+                                      model='GoIP', reported_capacity=capacity, capacity_source='xml'))
         self.post('devices/'+device+'/registration', {'protocol':'sim','line':0,'source_ip':'127.0.0.1',
                   'transport':'tcp','base_id':729 if relay else 728,'secret':'fixture-sim-password','data_format':'long'})
         capabilities = self.get('devices/'+device+'/capabilities')
-        self.assertTrue(capabilities['profile_matches'])
+        self.assertEqual(capabilities['profile_matches'], not automatic)
+        self.assertEqual(capabilities['pcsc_profile_id'], profile)
+        self.assertEqual(capabilities['pcsc_profile_source'], 'automatic' if automatic else 'manual')
+        if automatic:
+            self.assertIsNone(capabilities['profile_id'])
+            self.assertEqual(capabilities['provision_profile'], 'goip1-ghsfvt' if capacity == 1 else 'goip-gst')
         self.assertEqual(len(capabilities['lines']), capacity)
         self.assertTrue(all(row['pcsc_configured'] for row in capabilities['lines']))
         line = capabilities['lines'][0]['line_id']
@@ -364,9 +433,9 @@ class ServiceAPI(NetworkFixture):
         # Exercise the portal's profile type in this isolated test schema.
         # These are simulated gateway messages. No equipment qualification is implied.
         relay, first, _ = self.native_route(*left[2:], profile_code='native-sms-utf8',
-                                            model='GoIP-1', firmware='GHSFVT-1.1-68-11-OGIP008')
+                                            model='GoIP-1', firmware='GHSFVT-1.1-68-11-OGIP008', automatic=True)
         _, second, _ = self.native_route(*right[2:], relay, profile_code='native-sms-utf8',
-                                         model='GoIP-4', firmware='GST1610-1.01-70-19-OGIP009', capacity=4)
+                                         model='GoIP-4', firmware='GST1610-1.01-70-19-OGIP009', capacity=4, automatic=True)
         peer = ('127.0.0.1', 10000)
 
         async def run_pair(seq, payloads, results):
@@ -414,6 +483,13 @@ class ServiceAPI(NetworkFixture):
             self.assertFalse(self.get(left[1])['leased'])
             self.assertTrue(self.get(right[1])['leased'])
             self.assertTrue(self.get(right[1])['identified'])
+            from goipcontrol import device_identity, pcsc_https
+            with Connection(self.settings) as db, db.write_transaction():
+                self.assertTrue(db.execute(pcsc_https.OWNER).fetchone())
+                now = db.execute('SELECT clock_timestamp() AS t').fetchone()['t']
+                device = db.execute("SELECT id FROM devices WHERE serial='TESTlink2'").fetchone()['id']
+                device_identity.reject_template(db, device, now)
+                self.assertIsNone(db.execute(pcsc_https.OWNER).fetchone())
 
         asyncio.run(exercise())
 

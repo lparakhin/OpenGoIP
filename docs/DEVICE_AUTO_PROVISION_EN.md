@@ -2,6 +2,32 @@
 
 Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry and the credentials for the selected services. For a device in inventory, select **Device setup** in its row. Select **Remote SIM**, **SMS Server**, or **RADMIN** to edit the credentials and check the last accepted registration. **SMS Server** appears on gateways. Use **Web login** on a gateway to [detect the physical lines](NATIVE_DEPLOYMENT_EN.md#detect-physical-gateway-lines). Open **Device & Auto-provision** to edit the serial number and firmware profile. Check that the profile supports the detected line count before you publish it.
 
+## Automatic selection from device status
+
+The server selects a template when it receives a complete status report from an enabled device.
+Use the normal RADMIN and web login settings. A scheduled status read or an authenticated status
+page through Remote Web supplies the report. An inbound connection or a serial number alone
+does not identify the firmware. After migration 129, wait for the next complete report.
+
+| Device status | Physical layout | Detected template |
+| --- | --- | --- |
+| Supported GHSFVT 68 series | 1 line | `goip1-ghsfvt` |
+| Supported GST1610 70 series | 4, 8, 16 or 32 lines in the report | `goip-gst` |
+| GS-4.01-102 | 1, 4 or 8 lines in the report | `goip-gs` |
+| Supported SMBT32 1.01-4-10 | 32 slots | `smbt32` |
+
+The [identity reader](../goipcontrol/device_identity.py) lists the supported versions.
+Check **Hardware profile** or **Device setup → Device & Auto-provision**. The server saves
+the template without changing passwords, opening a download URL or enabling services.
+For a new download, leave **Firmware profile** on **Automatic**. Select the required services
+and save. The portal sends `profile: "auto"` in the provisioning settings.
+The listener checks the current template on every request. It returns HTTP 404 if a report
+contradicts the device identity. A matching complete report can restore the same URL.
+A manual firmware template remains selected until you change it.
+
+The [PC/SC test](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding) applies only to
+gateway lines with Long Command. A detected template does not certify a card exchange.
+
 ## Start the listeners
 
 Use the native installer to start the firmware listeners. The installer finds the public IPv4 address, binds the listeners to that address, and opens the host firewall ports. Keep the gateway wrapping key in the protected platform environment. Devices can connect from sites with outbound NAT and changing public addresses. [VPS installation](NATIVE_DEPLOYMENT_EN.md)

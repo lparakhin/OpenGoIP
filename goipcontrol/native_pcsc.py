@@ -10,7 +10,8 @@ LIVE_PAIR = f"""
       m.line_session_id AS line_session,m.data_format,d.firmware,d.capacity,
       {jobs.ghsfvt_softsim_ready('m')} AS ghsfvt
     FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1
-    JOIN device_profiles f ON f.id=d.profile_id AND f.model=d.model AND f.firmware=d.firmware
+    JOIN pcsc_gateway_profiles pc ON pc.device_id=d.id
+    JOIN device_profiles f ON f.id=pc.profile_id
     JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND s.group_id=d.group_id AND s.slot_id IS NULL
     JOIN sim_sources src ON src.id=s.source_id AND src.enabled=1 AND src.group_id=d.group_id
     JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='present'
@@ -18,8 +19,7 @@ LIVE_PAIR = f"""
     JOIN external_tokens t ON t.id=a.exchange_token_id
     JOIN remote_sim_credentials m ON m.device_id=d.id AND m.ordinal=l.ordinal AND m.role=2 AND {jobs.SIM_LINE_TRANSPORT}
     WHERE b.desired_state='bound' AND src.kind='pcsc_reader' AND m.line_session_id IS NOT NULL
-    AND m.data_format='long' AND f.evidence_kind='hardware' AND jsonb_exists(f.capabilities,'pcsc.t0')
-    AND jsonb_exists(f.capabilities,'sim.bind') AND {pcsc_https.ACTIVE}
+    AND m.data_format='long' AND {pcsc_https.ACTIVE}
     AND (s.imsi<>'' OR s.iccid<>'')
 """
 

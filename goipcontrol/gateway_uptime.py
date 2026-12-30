@@ -267,7 +267,9 @@ def finish(settings, check, status, seconds=None, fields=None):
             'UPDATE gateway_uptime SET result=? WHERE generation=? AND nonce=? AND checked_at=?',
             (status, check['generation'], check['nonce'], check['checked_at']),
         )
-        if saved.rowcount and fields:
+        if saved.rowcount and status in ('identity_changed', 'firmware_changed'):
+            device_identity.reject_template(db, check['device_id'], check['checked_at'])
+        elif saved.rowcount and fields:
             device_identity.save(db, check['device_id'], check['checked_at'], fields,
                                  key=registration.wrapping_key(settings))
         if saved.rowcount and seconds is not None:

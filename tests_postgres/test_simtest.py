@@ -827,6 +827,10 @@ class SimtestTests(PostgresCase):
             page = BANK.replace(b'SMBT32-1.01-4-10', version.encode()) + (
                 b'<tr><td>Hardware Model</td><td>SMBT-32</td></tr>')
             self.assertFalse(worker.bank_identity(self.settings, self.wrapping, check, page))
+            with Connection(self.settings) as db:
+                profiles = worker.device_identity.assigned_profiles(db, ident)
+                self.assertEqual(profiles['provision_profile'], 'smbt32')
+                self.assertIsNone(profiles['pcsc_profile_id'])
             return worker.claim(self.settings, self.bank)
 
         with Connection(self.settings) as db:

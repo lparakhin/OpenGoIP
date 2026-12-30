@@ -62,7 +62,9 @@ SOFTSIM_BENCH_CONFIRMED = f'EXISTS ({SOFTSIM_BENCH_SUCCESS} AND tested.line_id=l
 SIM_ROUTE_PROFILE = (
     f"(p.profile_id='{ENROLLED_SIM_PROFILE}' OR "
     f"(p.profile_id='{GHSFVT_BENCH_PROFILE}' AND {GHSFVT_BENCH_DEVICE}) OR "
-    '(d.profile_id=p.profile_id AND f.model=d.model AND f.firmware=d.firmware))'
+    '(r.pcsc_fence IS NOT NULL AND EXISTS (SELECT 1 FROM pcsc_gateway_profiles pc '
+    'WHERE pc.device_id=d.id AND pc.profile_id=p.profile_id)) OR '
+    '(r.pcsc_fence IS NULL AND d.profile_id=p.profile_id AND f.model=d.model AND f.firmware=d.firmware))'
 )
 
 
@@ -258,13 +260,13 @@ def plan_snapshot(db, job, *, mode='simulation'):
                 if job['kind'] != 'sim.unbind' and not source['enabled']:
                     raise QueueError('The SIM source is disabled')
                 if mode == 'sim_native' and job['kind'] == 'sim.bind' and source['kind'] == 'pcsc_reader':
-                    if (not profile or profile['evidence_kind'] != 'hardware' or endpoint['data_format'] != 'long'
-                            or profile['model'] != device['model'] or profile['firmware'] != device['firmware']
-                            or PCSC_T0 not in profile['capabilities'] or 'sim.bind' not in profile['capabilities']
+                    pcsc = db.execute('SELECT profile_id FROM pcsc_gateway_profiles WHERE device_id=?',
+                                      (device_id,)).fetchone()
+                    if (not pcsc or endpoint['data_format'] != 'long'
                             or not db.execute("SELECT 1 FROM external_job_authority WHERE job_id=? "
                                               "AND snapshot->>'pcsc_source'=?", (job['id'], source_id)).fetchone()):
                         raise QueueError('The PC/SC route requires an admitted T=0 profile and a reader grant')
-                    profile_id = profile['id']
+                    profile_id = pcsc['profile_id']
                 if mode == 'sim_native' and job['kind'] == 'sim.bind' and source['kind'] == 'software_sim':
                     bench_endpoint = (device['capacity'] == 1 and device['firmware'] in ('', GHSFVT_BENCH_FIRMWARE)
                                       and endpoint['data_format'] == 'long')

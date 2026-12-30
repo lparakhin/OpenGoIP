@@ -8,7 +8,7 @@ from portal.api import create
 from portal.db import uid
 from portal.resources import APIError, audit, integer
 
-from . import gateway_registration as registration, remote_sim_registration as remote_sim, simtest
+from . import device_identity, gateway_registration as registration, remote_sim_registration as remote_sim, simtest
 from .device_networks import parse_ipv4
 
 
@@ -61,7 +61,8 @@ def read(db, settings, user, ident):
             proof = token(registration.wrapping_key(settings), token_id)
             address = settings.server_ipv4 or setup['server_ip']
             setup['provision_url'] = f"http://{address}:{PORT}/cfg/{token_id}.{proof}?"
-    return {**result, 'capacity': device['capacity'], 'serial': device['serial'], 'setup': setup,
+    return {**result, **device_identity.assigned_profiles(db, ident),
+            'capacity': device['capacity'], 'serial': device['serial'], 'setup': setup,
             'server_address': settings.server_ipv4}
 
 
@@ -115,10 +116,14 @@ def provision_profile(device, previous, serial, provision, portal_host):
         server = parse_ipv4(portal_host)
     except ValueError:
         raise APIError(422, 'The platform has no public IPv4 address for Auto-provision') from None
-    profile = provision['profile']
+    profile = provision.get('profile', 'auto')
     limits = PROFILES.get(profile) if isinstance(profile, str) else None
-    if (limits is None or device['kind'] != limits[0] or not limits[1] <= device['capacity'] <= limits[2]
-            or not isinstance(serial, str) or (serial and not SERIAL.fullmatch(serial))):
+    if profile == 'auto':
+        if not device['serial'] or (serial and serial != device['serial']):
+            raise APIError(422, 'Wait for a status report with the current serial number')
+    elif limits is None or device['kind'] != limits[0] or not limits[1] <= device['capacity'] <= limits[2]:
+        raise APIError(422, 'Select a firmware profile that matches the device, line count, and serial number')
+    if not isinstance(serial, str) or (serial and not SERIAL.fullmatch(serial)):
         raise APIError(422, 'Select a firmware profile that matches the device, line count, and serial number')
     serial = serial or device['serial']
     refresh = integer(provision, 'refresh_seconds', None, 0, 86400)
@@ -164,7 +169,7 @@ def configure(db, user, device, key, body, portal_host):
     profile, refresh = (previous['profile'], previous['refresh_seconds']) if previous else (None, 0)
     token_id = None
     if provision is not None:
-        if not isinstance(provision, dict) or not {'profile', 'refresh_seconds'} <= provision.keys() <= {
+        if not isinstance(provision, dict) or not {'refresh_seconds'} <= provision.keys() <= {
             'profile', 'refresh_seconds', 'serial',
         }:
             raise APIError(422, 'Complete the Auto-provision settings')
@@ -199,6 +204,8 @@ def update_preferences(db, user, device, key, body, portal_host):
     if provision is None:
         db.execute('UPDATE device_setup SET server_ip=NULL,token_id=NULL,last_download=NULL WHERE device_id=?', (ident,))
     else:
+        if isinstance(provision, dict):
+            provision = {'profile': 'auto', **provision}
         fields(provision, {'profile', 'refresh_seconds', 'source_ip', 'services'})
         selected = provision['services']
         allowed = SERVICES if device['kind'] == 'gateway' else ('radmin', 'sim')
@@ -256,6 +263,11 @@ def write(db, settings, user, ident, body, idem, portal_host=None, *, preference
 
 
 def render(db, key, ident, server, source, profile, refresh, capacity, radmin, sms, sim):
+    if profile == 'auto':
+        match = db.execute('SELECT profile FROM detected_device_profiles WHERE device_id=?', (ident,)).fetchone()
+        if not match:
+            raise APIError(422, 'Wait for a complete status report or select a firmware profile')
+        profile = match['profile']
     _, minimum, maximum = PROFILES[profile]
     if not minimum <= capacity <= maximum:
         raise APIError(422, 'Select an Auto-provision profile for the detected line count')

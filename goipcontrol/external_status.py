@@ -2,7 +2,7 @@
 from portal import api as shared, inventory
 from portal.resources import APIError, row
 
-from . import external_auth as auth, gateway_uptime, system_logs, ussd_sessions
+from . import device_identity, external_auth as auth, gateway_uptime, system_logs, ussd_sessions
 
 
 FIELDS = {
@@ -56,16 +56,15 @@ def capabilities(db, actor, device_id, query):
     matched = bool(profile and (profile['device_kind'], profile['model'], profile['firmware']) ==
                    (device['kind'], device['model'], device['firmware']))
     declared = profile['capabilities'] if matched else []
-    admitted = (device['kind'] == 'gateway' and matched and profile['evidence_kind'] == 'hardware'
-                and {'pcsc.t0', 'sim.bind'}.issubset(declared))
+    assignments = device_identity.assigned_profiles(db, device_id)
     lines = db.execute("""SELECT l.id AS line_id,l.ordinal,COALESCE(c.data_format='long',false) AS long_command
                         FROM lines l LEFT JOIN remote_sim_credentials c
                         ON c.device_id=l.device_id AND c.ordinal=l.ordinal AND c.role=2
                         WHERE l.device_id=? AND l.ordinal BETWEEN 1 AND ? ORDER BY l.ordinal""",
                        (device_id, device['capacity'])).fetchall()
     for line in lines:
-        line['pcsc_configured'] = bool(device['enabled'] and admitted and line['long_command'])
-    return {'device_id': device_id, 'model': device['model'], 'firmware': device['firmware'],
+        line['pcsc_configured'] = bool(assignments['pcsc_profile_id'] and line['long_command'])
+    return {**assignments, 'device_id': device_id, 'model': device['model'], 'firmware': device['firmware'],
             'enabled': bool(device['enabled']), 'profile_id': device['profile_id'], 'profile_matches': matched,
             'evidence_kind': profile['evidence_kind'] if profile else None, 'capabilities': declared, 'lines': lines}
 

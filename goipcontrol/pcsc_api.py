@@ -149,12 +149,10 @@ def binding_stamp(db, actor, body):
                   'WHERE r.source_id=? AND a.exchange_principal_id IS NOT NULL', (source['id'],)).fetchone():
         if not (sim['imsi'] or sim['iccid']):
             raise APIError(409, 'Set the SIM identity before gateway confirmation')
-        if not db.execute("""SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id JOIN device_profiles f
-              ON f.id=d.profile_id AND f.model=d.model AND f.firmware=d.firmware
+        if not db.execute("""SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id JOIN pcsc_gateway_profiles pc
+              ON pc.device_id=d.id
               JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2
-              WHERE l.id=? AND d.enabled=1 AND d.group_id=? AND f.evidence_kind='hardware'
-              AND c.data_format='long' AND jsonb_exists(f.capabilities,'pcsc.t0')
-              AND jsonb_exists(f.capabilities,'sim.bind')""", (string(body['line_id'],64), sim['group_id'])).fetchone():
+              WHERE l.id=? AND d.enabled=1 AND d.group_id=? AND c.data_format='long'""", (string(body['line_id'],64), sim['group_id'])).fetchone():
             raise APIError(409, 'Select an admitted PC/SC T=0 line in this group with Long Command enabled')
     connection, card = epochs(body)
     stamp = {'pcsc_source': source['id'], 'sim_id': sim['id'], 'connection_epoch': connection,
