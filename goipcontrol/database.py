@@ -148,6 +148,7 @@ MIGRATIONS = (
     Migration(127, '127_gateway_forms.sql'),
     Migration(128, '128_external_clients.sql'),
     Migration(129, '129_automatic_profiles.sql'),
+    Migration(130, '130_pcsc_first_bind.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

@@ -28,6 +28,8 @@ def device_assignment(db, ident, body):
     values = {**device, **body, 'group_id': group}
     site = site_assignment(db, values, group)
     profile = foreign(db, values, 'profile_id', 'device_profiles', optional=True)
+    if profile == 'pcsc-auto-t0':
+        raise APIError(422, 'The server selects the PC/SC adapter during binding.')
     if profile in DETECTED_IDS:
         raise APIError(422, 'The gateway reports the modem for each line automatically.')
     if profile is None and device['profile_id'] in GHSFVT_IDS:

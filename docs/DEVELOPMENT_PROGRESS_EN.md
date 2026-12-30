@@ -1,5 +1,20 @@
 # Development progress
 
+## Automatic PC/SC verification
+
+API-A01, API-A02, API-Q04, PCSC-19 to PCSC-21, PCSC-24 and PCSC-28 to PCSC-30.
+
+[Migration 130](../goipcontrol/migrations/130_pcsc_first_bind.sql) and the
+[relay](../goipcontrol/native_pcsc.py) save a group profile on the first successful
+HTTPS reader binding. The [API guide](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding)
+explains the line flags. See [Stage 13](stage_reports/13_RESULT_EN.md#automatic-pcsc-verification)
+and [Stage 09](stage_reports/09_RESULT_EN.md#first-binding-with-an-https-terminal) for evidence.
+`python3 tools/check_dev.py` passed 508 application and 60 reference tests.
+The PostgreSQL run passed 106 tests and 13 additional Remote Web and bank tests.
+`python3 tools/check_external_api.py` checked 73 operations with 17 test scenarios.
+The PostgreSQL and Chromium tests used simulated endpoints. A physical exchange and cellular
+registration remain deployment checks.
+
 ## Automatic device profiles
 
 API-A01, API-Q04, PCSC-19, PCSC-20, PCSC-28 and PCSC-30.

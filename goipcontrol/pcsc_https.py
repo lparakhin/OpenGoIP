@@ -40,15 +40,16 @@ OWNER = f"""SELECT p.source_id,p.agent_id,p.connection_epoch,p.card_epoch,p.gene
     JOIN sims s ON s.id=p.sim_id AND s.enabled=1 AND s.group_id=a.group_id AND s.source_id=src.id
     JOIN bindings b ON b.id=p.binding_id AND b.generation=p.generation AND b.sim_id=s.id AND b.desired_state='bound'
     JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1 AND d.group_id=a.group_id
-    JOIN pcsc_gateway_profiles pc ON pc.device_id=d.id
+    JOIN pcsc_job_profiles pc ON pc.job_id=p.job_id AND pc.line_id=l.id AND pc.source_id=p.source_id
     JOIN native_sim_routes n ON n.binding_id=b.id AND n.pcsc_fence=p.fence AND n.generation=p.generation
     JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2 AND c.line_session_id=n.line_session
     JOIN job_attempts attempt ON attempt.id=n.attempt_id AND attempt.job_id=p.job_id
-    JOIN job_plans plan ON plan.job_id=p.job_id AND plan.profile_id=pc.profile_id
+    JOIN job_plans plan ON plan.job_id=p.job_id AND plan.profile_id=pc.adapter
     JOIN external_job_authority auth ON auth.job_id=p.job_id
     JOIN external_tokens manager ON manager.id=auth.token_id
     WHERE {ACTIVE} AND p.ended_at IS NULL AND p.expires_at>clock_timestamp() AND n.closed_at IS NULL
-    AND (attempt.phase='succeeded' OR (attempt.phase='dispatching' AND attempt.lease_until>clock_timestamp()))
+    AND ((attempt.phase='succeeded' AND pc.profile_id IS NOT NULL)
+         OR (attempt.phase='dispatching' AND attempt.lease_until>clock_timestamp()))
     AND manager.revoked_at IS NULL AND manager.expires_at>clock_timestamp()
     AND EXISTS (SELECT 1 FROM group_memberships mm JOIN users mu ON mu.id=mm.user_id
                 WHERE mm.user_id=manager.principal_id AND mm.group_id=a.group_id AND mu.enabled=1 AND mu.role='operator')

@@ -1,5 +1,18 @@
 # Stage 09 result
 
+## First binding with an HTTPS terminal
+
+PCSC-19 to PCSC-21, PCSC-24, PCSC-28 to PCSC-30.
+
+[Schema 130](../../goipcontrol/migrations/130_pcsc_first_bind.sql) separates the first binding
+from an accepted group profile. The [T=0 bridge](../../goipcore/pcsc_bridge.py) checks the ATR.
+The [relay](../../goipcontrol/native_sim_relay.py) records a reset and the first successful read.
+The [PC/SC adapter](../../goipcontrol/native_pcsc.py) checks the current reader lease before confirmation.
+Discovery and card exchange alone cannot verify the gateway path.
+The [Stage 13 report](13_RESULT_EN.md#automatic-pcsc-verification) lists the API checks and results.
+The tests use simulated readers and gateways. Physical latency and network registration remain untested.
+The certificate agent still uses the separate [mTLS procedure](../PCSC_AGENT_LAB_EN.md).
+
 The PC/SC agent and provider are complete for the offline stage. The loopback lab uses the same framed TLS connection, reader lease, and card provider contract as the agent. It substitutes a mock Resource Manager driver for the physical reader. [PC/SC lab guide](../PCSC_AGENT_LAB_EN.md)
 
 ## Requirements and evidence

@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from goipcore.pcsc_bridge import GoIPSimBridge
+from portal.db import uid
 from . import jobs, native_softsim, pcsc_https
 
 LIVE_PAIR = f"""
@@ -10,8 +11,8 @@ LIVE_PAIR = f"""
       m.line_session_id AS line_session,m.data_format,d.firmware,d.capacity,
       {jobs.ghsfvt_softsim_ready('m')} AS ghsfvt
     FROM bindings b JOIN lines l ON l.id=b.line_id JOIN devices d ON d.id=l.device_id AND d.enabled=1
-    JOIN pcsc_gateway_profiles pc ON pc.device_id=d.id
-    JOIN device_profiles f ON f.id=pc.profile_id
+    JOIN pcsc_line_profiles pc ON pc.line_id=l.id
+    JOIN device_profiles f ON f.id=pc.adapter
     JOIN sims s ON s.id=b.sim_id AND s.enabled=1 AND s.group_id=d.group_id AND s.slot_id IS NULL
     JOIN sim_sources src ON src.id=s.source_id AND src.enabled=1 AND src.group_id=d.group_id
     JOIN pcsc_readers r ON r.source_id=src.id AND r.sim_id=s.id AND r.state='present'
@@ -67,6 +68,39 @@ def open_card(db, settings, pair, job):
         raise ValueError('This reader already has an owner')
     grant = CardGrant(pair['sim_id'], owner['fence'])
     return native_softsim.LocalCard(ReaderCard(pcsc_https.Provider(settings, grant.fence), grant), long_command=True)
+
+
+def confirm(db, route, iccid, imsi):
+    """Check a matching report in the same transaction that completes the binding."""
+    if not valid(db, route['pcsc_fence']):
+        return False
+    if not route['unique_imsi'] and not (iccid and iccid == route['iccid']):
+        return False
+    # The reset checkpoint follows a validated T=0 ATR. Check the first
+    # successful read and the authenticated report for the same reset.
+    test = db.execute("""
+        SELECT pc.adapter,pc.profile_id,pc.device_id,
+            n.atr_at>=n.reset_at AND n.card_at>=n.atr_at AND g.observed_at>=n.card_at
+            AND g.iccid IS NOT DISTINCT FROM ? AND g.imsi IS NOT DISTINCT FROM ?
+            AND c.generation=g.generation AND c.peer_ip=g.peer_ip AND c.peer_port=g.peer_port AS confirmed
+        FROM pcsc_job_profiles pc JOIN lines l ON l.id=pc.line_id
+        JOIN native_sim_routes n ON n.job_id=pc.job_id AND n.pcsc_fence=?
+        JOIN gateway_sim_observations g ON g.line_id=l.id
+        LEFT JOIN gateway_credentials c ON c.device_id=l.device_id AND c.line=l.ordinal AND c.protocol='sms'
+        WHERE pc.job_id=?""", (iccid, imsi, route['pcsc_fence'], route['job_id'])).fetchone()
+    if not test:
+        return False
+    if test['adapter'] != 'pcsc-auto-t0':
+        return True
+    if not test['confirmed']:
+        return False
+    if not test['profile_id']:
+        # Simultaneous lines can verify the same model. Keep the first evidence.
+        db.execute("""INSERT INTO pcsc_verified_profiles(id,group_id,model,capacity,firmware,job_id)
+                      SELECT ?,group_id,model,capacity,firmware,? FROM pcsc_auto_targets WHERE device_id=?
+                      ON CONFLICT (group_id,model,capacity,firmware) DO NOTHING""",
+                   (uid(), route['job_id'], test['device_id']))
+    return True
 
 
 def valid(db, fence):

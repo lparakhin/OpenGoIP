@@ -25,8 +25,11 @@ The listener checks the current template on every request. It returns HTTP 404 i
 contradicts the device identity. A matching complete report can restore the same URL.
 A manual firmware template remains selected until you change it.
 
-The [PC/SC test](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding) applies only to
-gateway lines with Long Command. A detected template does not certify a card exchange.
+For a PC reader, see the [automatic binding test](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
+GHSFVT OGIP008 and GST1610 70-19 OGIP008 or OGIP009 can use the test. Enable Long Command
+and SMS Server reports on the target line. Leave the hardware profile on **Automatic**.
+The server checks the first HTTPS reader binding and saves the result after a matching gateway report.
+The firmware template alone cannot confirm a card exchange. A SIM bank does not need this test.
 
 ## Start the listeners
 

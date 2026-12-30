@@ -17,6 +17,18 @@ from . import external_status, gateway_calls, pcsc_api
 
 ROOT='/api/v1/'
 
+# Expose verified profiles through the same inventory contract. Never make a
+# group test assignable as a general profile or export the internal adapter.
+PROFILE_CATALOG = """(
+    SELECT id,code,revision,device_kind,model,firmware,evidence_kind,capabilities,created_at,_row_order
+    FROM device_profiles WHERE id<>'pcsc-auto-t0'
+    UNION ALL
+    SELECT v.id,'pcsc-t0-'||v.id,1,'gateway',v.model,v.firmware,'hardware',
+           '["pcsc.t0","sim.bind"]'::jsonb,to_jsonb(v.verified_at)#>>'{}',v._row_order
+    FROM pcsc_verified_profiles v WHERE EXISTS (
+        SELECT 1 FROM group_memberships m WHERE m.user_id=? AND m.group_id=v.group_id)
+    ) AS device_profiles"""
+
 
 def limit(query):
     try:
@@ -84,7 +96,11 @@ def catalog(db,actor,table,query):
         where.append('_row_order<?')
         params.append(after)
     size=limit(query)
-    values=db.execute(f'SELECT * FROM {table} WHERE '+' AND '.join(where)+' ORDER BY _row_order DESC LIMIT ?',
+    source=table
+    if table=='device_profiles':
+        source=PROFILE_CATALOG
+        params.insert(0,actor['id'])
+    values=db.execute(f'SELECT * FROM {source} WHERE '+' AND '.join(where)+' ORDER BY _row_order DESC LIMIT ?',
                       (*params,size+1)).fetchall()
     visible=values[:size]
     updates={}
@@ -185,6 +201,11 @@ def read(db,actor,path,query):
     if len(tail)==2:
         if query:
             raise APIError(422,'The resource detail has no filters')
+        if table=='device_profiles':
+            record=db.execute(f'SELECT * FROM {PROFILE_CATALOG} WHERE id=?',(actor['id'],tail[1])).fetchone()
+            if not record:
+                raise APIError(404,'Profile not found')
+            return project(db,actor,table,record)
         item=project(db,actor,table,row(db,table,tail[1],actor))
         external_status.enrich(db,actor,table,[item])
         return item

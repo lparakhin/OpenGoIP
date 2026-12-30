@@ -1,5 +1,12 @@
 # Development stage status
 
+[Schema 130](stage_reports/13_RESULT_EN.md#automatic-pcsc-verification) tests a PC terminal
+on its first HTTPS reader binding to an eligible gateway. Read the
+[line flags](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding) before binding.
+Only a live T=0 exchange and a matching new gateway report can save a group profile.
+The server keeps manual profiles and the mTLS agent path. A deployment still needs real devices
+to confirm physical timing and cellular service.
+
 [Schema 129](stage_reports/13_RESULT_EN.md#automatic-device-profiles) selects
 [provisioning templates](DEVICE_AUTO_PROVISION_EN.md#automatic-selection-from-device-status)
 from authenticated gateway and bank reports. The PC/SC path can use an existing matching

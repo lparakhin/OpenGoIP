@@ -11,7 +11,7 @@ Use the `x-required-scope` value for each operation. The full portal contract al
 
 ## Start with a read-only request
 
-1. Apply the server update through migration 129. Use the existing HTTPS origin.
+1. Apply the server update through migration 130. Use the existing HTTPS origin.
 2. As a portal administrator, open **Integrations → API tokens → New service identity**.
 3. Select only the groups for this application. Create the identity. Save its ID.
 4. Select `inventory.read`, `network.read`, `bindings.read` and `monitoring.read`. Select the lifetime and **Issue token**.
@@ -238,7 +238,8 @@ The option alone cannot confirm the modem, reader, card protocol or network timi
 get_goip devices/DEVICE_ID/capabilities
 ```
 
-Read the entry for your `line_id`. For example, a detected four-line gateway can return these fields.
+Read the entry for your `line_id`. This example shows some fields for the first line of a detected gateway.
+The server can test the first binding without a manual hardware profile.
 
 ```json
 {
@@ -246,52 +247,61 @@ Read the entry for your `line_id`. For example, a detected four-line gateway can
   "firmware": "GST1610-1.01-70-19-OGIP009",
   "provision_profile": "goip-gst",
   "profile_id": null,
-  "profile_matches": false,
-  "pcsc_profile_id": "TESTED_PROFILE_ID",
-  "pcsc_profile_source": "automatic",
+  "pcsc_auto_eligible": true,
+  "pcsc_profile_id": null,
+  "pcsc_profile_source": null,
+  "pcsc_verified_at": null,
   "lines": [
-    {"line_id": "LINE_ID", "ordinal": 1, "long_command": true, "pcsc_configured": true}
+    {"line_id": "LINE_ID", "ordinal": 1, "long_command": true, "pcsc_configured": false, "pcsc_trial_available": true}
   ]
 }
 ```
 
-This example shows only the first line and some of the device fields.
+| `pcsc_configured` | `pcsc_trial_available` | Action |
+| --- | --- | --- |
+| `true` | `false` | Use the selected profile. Each new binding still needs a fresh SIM report. |
+| `false` | `true` | Send the normal binding request once. Keep the PC exchange loop running during the test. |
+| `false` | `false` | Check the device report, group, profile selection and line settings. HTTP 409 can indicate a missing prerequisite. |
+
+Use the management token for the capability check and binding. Never give it to the reader loop.
+No separate test endpoint, approval request or extra card command is necessary.
+
+1. Wait for a complete authenticated status report. The server must recognize the model, serial number,
+   line count and exact firmware. The automatic test supports the gateway releases listed above.
+2. Keep the general hardware profile on **Automatic**. Enable **Long Command** on the gateway
+   and the server. Configure **SMS Server** reports for the same line. No SMS message is sent.
+3. [Identify the card and bind the line](#confirm-the-card-and-bind-the-line). Use a known ICCID or a unique IMSI.
+   HTTP 202 acknowledges the request. Check `GET /api/v1/jobs/{job_id}` for the result.
+4. The server checks the reset and T=0 ATR. It waits for a successful data read and a new authenticated
+   gateway report for the assigned SIM. An old report, a reset alone or a cellular login alone cannot pass.
+5. On success, read the capabilities again. Expect `pcsc_profile_source: "verified"`, a profile ID,
+   a verification time and `pcsc_configured: true` for the line. The reader keeps its lease.
+   Check cellular registration separately.
+
+The server stores one test per group, model, line count and firmware version. It keeps the first successful
+job reference. It stores no card bytes in the profile. A second terminal can use the same profile.
+Each terminal still needs its own reader, card, session and line. A firmware change requires a matching
+profile for that version. A SIM bank supplies its own slots and has no PC/SC gateway profile.
 
 | Field | Meaning |
 | --- | --- |
-| `provision_profile` | The server detected `goip1-ghsfvt`, `goip-gst`, `goip-gs` or `smbt32` from a device status report. A null value means that no template matches the current device. |
-| `profile_id`, `profile_matches`, `evidence_kind`, `capabilities` | These fields describe the general device profile. Keep the per-line modem settings independent of PC/SC. |
-| `pcsc_profile_id` | The effective tested gateway profile for PC/SC. Use `GET /api/v1/device-profiles/{id}` for details. A SIM bank has no PC/SC gateway profile. |
-| `pcsc_profile_source` | `automatic` for one matching test, `manual` for an assigned test, or `null` if the server cannot select a test. |
-| `lines[].pcsc_configured` | Check this field before requesting a PC/SC binding. It can be true when the general `profile_id` is null. |
+| `provision_profile` | The firmware template from the device report. A null value means that no template matches. |
+| `profile_id`, `profile_matches`, `evidence_kind`, `capabilities` | General device profile. PC/SC verification does not change modem or messaging permissions. |
+| `pcsc_auto_eligible` | The gateway can use automatic verification. Check the two line flags for the actual line. |
+| `pcsc_profile_id` | The selected PC/SC profile. Use `GET /api/v1/device-profiles/{id}` for details. |
+| `pcsc_profile_source` | `verified` for a successful first binding, `automatic` for one matching hardware test, `manual` for an assigned test, or `null`. |
+| `pcsc_verified_at` | Server time of the first successful automatic test with time zone. Otherwise null. |
+| `lines[].long_command` | Server line setting. Check the corresponding setting on the gateway. |
 
-After an upgrade, wait for a complete authenticated status report from each device.
-The server can select the PC/SC profile when the test arrives first or when the device reports first.
-A bank supplies its own slots. A PC terminal needs no bank for its reader.
+A timeout, a card replacement or loss of the reader lease cannot create a profile. Check the job
+and the current binding before another request. Never repeat an uncertain card command.
+A conflicting device report blocks automatic access. A successful test for another line cannot
+confirm this binding.
 
-The `long_command` flag reports the server configuration. Check the same setting on the gateway.
-`pcsc_configured: true` means that the enabled gateway and line meet the configuration checks.
-It does not confirm a live reader, a successful card exchange or cellular registration.
-The server rejects a binding without the required profile or Long Command with HTTP 409.
-
-A hardware profile is a server record for an exact gateway model and firmware version.
-It must have `evidence_kind: hardware` and both `pcsc.t0` and `sim.bind`.
-Use a real test reference for the model and firmware. Check the T=0 reset and ATR, card responses,
-a fresh matching SIM report from the gateway and release on a controlled bench. Record the modem,
-reader, card protocol and timing. A firmware version or a simulated test cannot replace this evidence.
-Open **Hardware profile → Add tested profile** for the gateway. Enter the test reference and
-select **Bind a PC/SC terminal via HTTPS**. This option sets both capabilities.
-For a detected gateway that uses automatic selection, select only PC/SC for the first test.
-Keep the reported model and firmware. For a generic `GoIP` model the portal adds the physical
-line count to the test model, for example `GoIP-4`. The general device profile stays in place.
-Other gateways with the same model and firmware can use the test automatically.
-Additional operations or a manual profile assignment can change the general device profile.
-
-If several tests match, select the correct tested profile explicitly. The server will not guess.
-A firmware change requires a matching test for the new version. A short-command line stays
-unavailable for PC/SC. A conflicting identity report blocks automatic access.
-The server checks the profile again during the exchange. If a reader loses its lease, stop
-the local card exchange. Read the device capabilities and reader state before a new binding.
+For other firmware, an administrator can use **Hardware profile → Add tested profile**.
+Enter real hardware test evidence for the exact model and version. Select **Bind a PC/SC terminal via HTTPS**.
+This sets `pcsc.t0` and `sim.bind`. If several hardware tests match, select the correct profile explicitly.
+A manual selection takes precedence. A test from a different group cannot grant automatic access.
 
 Keep the existing `GOIP_GATEWAY_WRAPPING_KEY` available to the API and the native SIM listener. The HTTPS path supports short
 T=0 APDUs on the admitted GoIP path. It does not provide an arbitrary APDU console or an IMS route.

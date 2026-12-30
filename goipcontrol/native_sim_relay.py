@@ -359,7 +359,7 @@ def observe_gateway(db, line_id, iccid, imsi):
         f'AND {ACTIVE_ASSIGNMENT} FOR UPDATE OF r', (line_id,),
     ).fetchone()
     if link and matches_card(link, iccid, imsi) and (iccid == link['iccid'] or link['unique_imsi']):
-        if link['pcsc_fence'] is not None and not native_pcsc.valid(db, link['pcsc_fence']):
+        if link['pcsc_fence'] is not None and not native_pcsc.confirm(db, link, iccid, imsi):
             return
         if link['bank_session'] is not None:
             pair = db.execute(LIVE_PAIR + 'AND b.id=? AND m.line_session_id=? AND ns.connection_id=?',
@@ -1947,7 +1947,8 @@ class NativeRelay:
 
     def checkpoint(self, route, session, peer, frame, stage, reason):
         with self.connect(self.settings) as db, db.write_transaction():
-            update = {'reset': 'reset_at=clock_timestamp(),atr_at=NULL,card_at=NULL,terminal_profile=NULL,toolkit=NULL',
+            atr = 'statement_timestamp()' if route.pcsc else 'NULL'
+            update = {'reset': f'reset_at=statement_timestamp(),atr_at={atr},card_at=NULL,terminal_profile=NULL,toolkit=NULL',
                       'card': 'card_at=clock_timestamp(),gst_recovery_misses=0'}[stage]
             current = db.execute(f'UPDATE native_sim_routes SET {update},observed_at=clock_timestamp() '
                                  'WHERE binding_id=? AND generation=? AND line_session=? AND closed_at IS NULL '

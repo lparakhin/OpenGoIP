@@ -298,9 +298,12 @@ def update_firmware(db, device_id, values, observed_at, *, key=None):
 def assigned_profiles(db, device_id):
     """Return only the effective assignments for a device in the caller's scope."""
     return db.execute(
-        'SELECT detected.profile AS provision_profile,pc.profile_id AS pcsc_profile_id,pc.origin AS pcsc_profile_source '
-        'FROM devices d LEFT JOIN detected_device_profiles detected ON detected.device_id=d.id '
-        'LEFT JOIN pcsc_gateway_profiles pc ON pc.device_id=d.id WHERE d.id=?', (device_id,),
+        "SELECT detected.profile AS provision_profile,COALESCE(pc.profile_id,t.profile_id) AS pcsc_profile_id,"
+        "CASE WHEN t.profile_id IS NOT NULL THEN 'verified' ELSE pc.origin END AS pcsc_profile_source,"
+        "to_jsonb(t.verified_at) AS pcsc_verified_at,t.device_id IS NOT NULL AS pcsc_auto_eligible "
+        "FROM devices d LEFT JOIN detected_device_profiles detected ON detected.device_id=d.id "
+        "LEFT JOIN pcsc_gateway_profiles pc ON pc.device_id=d.id "
+        "LEFT JOIN pcsc_auto_targets t ON t.device_id=d.id WHERE d.id=?", (device_id,),
     ).fetchone()
 
 

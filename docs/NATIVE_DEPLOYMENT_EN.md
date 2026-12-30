@@ -868,6 +868,13 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 130 adds [automatic PC/SC verification](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
+Use the same server version for the API, gateway listener and Remote SIM listener. Keep the existing wrapping key.
+Wait for a complete device report. Check Long Command and SMS Server reports on the target line.
+Send a normal HTTPS reader binding when `pcsc_trial_available` or `pcsc_configured` is true.
+The first successful test saves a profile in the gateway group. No firmware update is necessary
+for the listed OGIP008 and OGIP009 releases. The upgrade itself sends no commands to a reader.
+
 Schema 129 adds [automatic profile selection](DEVICE_AUTO_PROVISION_EN.md#automatic-selection-from-device-status).
 Keep the existing RADMIN and web login settings. Wait for a complete status report after the upgrade.
 Check **Device setup → Device & Auto-provision**. Existing manual selections stay in place.

@@ -57,13 +57,14 @@ def capabilities(db, actor, device_id, query):
                    (device['kind'], device['model'], device['firmware']))
     declared = profile['capabilities'] if matched else []
     assignments = device_identity.assigned_profiles(db, device_id)
-    lines = db.execute("""SELECT l.id AS line_id,l.ordinal,COALESCE(c.data_format='long',false) AS long_command
+    lines = db.execute("""SELECT l.id AS line_id,l.ordinal,COALESCE(c.data_format='long',false) AS long_command,
+                               pc.profile_id IS NOT NULL AS pcsc_configured,
+                               pc.line_id IS NOT NULL AND pc.profile_id IS NULL AS pcsc_trial_available
                         FROM lines l LEFT JOIN remote_sim_credentials c
                         ON c.device_id=l.device_id AND c.ordinal=l.ordinal AND c.role=2
+                        LEFT JOIN pcsc_line_profiles pc ON pc.line_id=l.id
                         WHERE l.device_id=? AND l.ordinal BETWEEN 1 AND ? ORDER BY l.ordinal""",
                        (device_id, device['capacity'])).fetchall()
-    for line in lines:
-        line['pcsc_configured'] = bool(assignments['pcsc_profile_id'] and line['long_command'])
     return {**assignments, 'device_id': device_id, 'model': device['model'], 'firmware': device['firmware'],
             'enabled': bool(device['enabled']), 'profile_id': device['profile_id'], 'profile_matches': matched,
             'evidence_kind': profile['evidence_kind'] if profile else None, 'capabilities': declared, 'lines': lines}

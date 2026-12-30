@@ -1,5 +1,53 @@
 # Stage 13 result
 
+## Automatic PC/SC verification
+
+API-A01, API-A02, API-Q04, PCSC-19 to PCSC-21, PCSC-24 and PCSC-28 to PCSC-30.
+
+[Migration 130](../../goipcontrol/migrations/130_pcsc_first_bind.sql) adds a separate T=0 adapter
+for an authorized HTTPS reader binding. Only a known gateway with a complete status report,
+Long Command and SMS reports on the target line can use the adapter. See the
+[first binding procedure](../EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
+The [binding request](../../goipcontrol/pcsc_api.py) records the current device identity
+and both credential generations. The [job](../../goipcontrol/jobs.py) and the
+[reader lease](../../goipcontrol/pcsc_https.py) must still match this request.
+
+The [relay](../../goipcontrol/native_sim_relay.py) sends the validated T=0 ATR and a successful
+read response to the gateway. The [confirmation check](../../goipcontrol/native_pcsc.py)
+requires a fresh authenticated report for the assigned SIM on the same line and session.
+The server stores the first successful job reference and the profile in the binding transaction.
+Each group has separate profiles by model, line count and firmware. A simultaneous test must
+confirm its own card. The server sends no extra test APDUs. The test does not grant AT, SMS
+or call permissions. No new firmware is necessary for the listed gateway releases.
+
+### Checks for migration 130
+
+Use a private PostgreSQL socket with `GOIP_TEST_DATABASE_URL` and `PYTHONPATH=tests_postgres:tests:.`.
+
+- `python3 -m unittest -v test_service_api test_external_integrations test_pcsc_integration test_gateway_calls test_foundation.PostgresTests.test_runtime_openapi_and_english_portal test_gateway_registration.GatewayRegistrationTests.test_token_menu_requires_the_original_credential_and_the_current_step test_device_setup test_gateway_uptime test_simtest` passed 106 PostgreSQL tests. The credential change case ran separately with the contract tests.
+- [Service tests](../../tests_postgres/test_service_api.py) cover the migration from 129,
+  HTTPS with a local CA, concurrent terminals, rejected reports, card removal, credential
+  changes and group isolation. An old sequence, a wrong SIM and a wrong password cannot
+  verify a profile. The same terminal can continue after confirmation and release its lease.
+- The [external catalog](../../goipcontrol/external_api.py) and
+  [capability response](../../goipcontrol/external_status.py) show the verified profile.
+  `python3 tools/build_openapi.py --check` passed. `python3 tools/check_external_api.py`
+  checked JSON samples for all 73 operations. The 17 API scenarios include a credential
+  change before dispatch. The final schema check repeated the first binding, identity
+  selection and credential tests.
+- `python3 -m unittest -v test_native_remote_web test_remote_sim_registration.RemoteSimRegistrationTests.test_gst_recovery_deadline_follows_only_the_same_line_and_binding test_remote_sim_registration.RemoteSimRegistrationTests.test_smbt32_startup_reports_release_pending_quota_for_gateway_behind_same_nat test_remote_sim_registration.RemoteSimRegistrationTests.test_framed_binding_exchange_confirmation_and_release test_remote_sim_registration.RemoteSimRegistrationTests.test_legacy_binding_uses_only_enrolled_base_id_and_password test_remote_sim_registration.RemoteSimRegistrationTests.test_gateway_reset_can_start_a_physical_route_between_keepalives test_remote_sim_registration.RemoteSimRegistrationTests.test_smbt32_assignment_refreshes_only_the_selected_endpoints` passed 13 tests of Remote Web and physical bank routes with simulated endpoints.
+- `python3 tools/check_dev.py` passed 508 application and 60 reference tests.
+- `npm ci --offline --no-audit --no-fund`, `npm run check:portal`, `npm run test:ui` and
+  `GOIP_TEST_BACKEND=postgres npm run test:ui` passed. The PostgreSQL DOM check covered
+  27 sections and 22 dialogs. Chromium showed the first test instructions and the
+  verification time at 390 and 1366 pixels. It also checked the manual profile fallback.
+- `python3 -m unittest discover -s tools/firmware_lab -p test_pcsc_transport.py -v` checked
+  Long Command settings in ten gateway images. This is a static check.
+
+The tests used isolated databases, simulated gateways and simulated readers. No deployment
+or physical card test ran. The first live binding performs the equipment check. It cannot
+guarantee cellular registration or service latency.
+
 ## Automatic device profiles
 
 API-A01, API-Q04, PCSC-19, PCSC-20, PCSC-28 and PCSC-30.
@@ -41,7 +89,7 @@ Use a private PostgreSQL socket with `GOIP_TEST_DATABASE_URL` and `PYTHONPATH=te
   the Long Command option in ten gateway images. The images did not change.
 
 No test connected to a physical SIM, gateway or bank. These checks do not qualify a hardware profile.
-The server must have a real T=0 test record for the hardware and firmware before a live binding.
+Schema 129 required a prior T=0 test record. Schema 130 can perform the test during binding.
 
 ## Shared reader tokens
 

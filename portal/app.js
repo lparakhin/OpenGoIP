@@ -4019,7 +4019,7 @@ function deviceSetupRequest(form,data){
 async function showHardwareProfile(id){
   const [device,profiles]=await Promise.all([api('devices/'+encodeURIComponent(id)),api('device-profiles?limit=500')]);
   cache.devices[id]=device;
-  const builtInProfiles=[...goip1Profiles,'enrolled-remote-sim-tcp',
+  const builtInProfiles=[...goip1Profiles,'enrolled-remote-sim-tcp','pcsc-auto-t0',
     'ghsfvt-68-2-softsim-bench','native-line-restart','native-slot-restart','native-gateway-restart','native-bank-restart'];
   const options=profiles.items.filter(item=>item.device_kind===device.kind&&
     !/^(gs|gst|ghsfvt)-radio-/.test(item.id)&&!builtInProfiles.includes(item.id)).map(item=>
@@ -4324,9 +4324,13 @@ function webLoginPane(data,id){
 function profileSummary(data){
   const name=firmwareProfiles(data.kind,data.capacity).find(([key])=>key===data.provision_profile)?.[1];
   const detected=name?'Detected firmware profile · '+esc(name):'No matching firmware profile from the latest status report.';
-  const pcsc=data.pcsc_profile_id?
-    'PC/SC · '+(data.pcsc_profile_source==='automatic'?'Automatic':'Manual')+' · T=0 requires Long Command on the line.':
-    'PC/SC · No matching profile selected. Check the hardware test for this model and firmware.';
+  const pcsc=data.pcsc_profile_source==='verified'?
+    'PC/SC · Verified on first binding · '+esc(date(data.pcsc_verified_at,true))+' UTC'+' · Use Long Command and SMS reports on the line.':
+    data.pcsc_profile_id?
+      'PC/SC · '+(data.pcsc_profile_source==='automatic'?'Automatic':'Manual')+' · T=0 requires Long Command on the line.':
+      data.pcsc_auto_eligible?
+        'PC/SC · The first binding tests T=0 automatically. Enable Long Command and SMS reports on the line.':
+        'PC/SC · No matching profile selected. Check the gateway status, model and firmware.';
   return `<p class="field-hint">${detected}</p>${data.kind==='gateway'?`<p class="field-hint">${pcsc}</p>`:''}`;
 }
 

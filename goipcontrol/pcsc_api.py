@@ -145,18 +145,21 @@ def binding_stamp(db, actor, body):
         return None
     if not all(field in body for field in EPOCHS):
         raise APIError(422, 'Read the PC/SC connection_epoch and card_epoch before binding')
+    line = string(body['line_id'], 64)
+    profile = None
     if db.execute('SELECT 1 FROM pcsc_readers r JOIN pcsc_agents a ON a.id=r.agent_id '
                   'WHERE r.source_id=? AND a.exchange_principal_id IS NOT NULL', (source['id'],)).fetchone():
         if not (sim['imsi'] or sim['iccid']):
             raise APIError(409, 'Set the SIM identity before gateway confirmation')
-        if not db.execute("""SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id JOIN pcsc_gateway_profiles pc
-              ON pc.device_id=d.id
-              JOIN remote_sim_credentials c ON c.device_id=d.id AND c.ordinal=l.ordinal AND c.role=2
-              WHERE l.id=? AND d.enabled=1 AND d.group_id=? AND c.data_format='long'""", (string(body['line_id'],64), sim['group_id'])).fetchone():
-            raise APIError(409, 'Select an admitted PC/SC T=0 line in this group with Long Command enabled')
+        profile = db.execute("""SELECT pc.target FROM pcsc_line_profiles pc JOIN devices d ON d.id=pc.device_id
+                                WHERE pc.line_id=? AND d.group_id=?""", (line, sim['group_id'])).fetchone()
+        if not profile:
+            raise APIError(409, 'Check the PC/SC profile and Long Command. A first test needs gateway status and SMS reports.')
     connection, card = epochs(body)
     stamp = {'pcsc_source': source['id'], 'sim_id': sim['id'], 'connection_epoch': connection,
-             'card_epoch': card, 'line_id': string(body['line_id'], 64)}
+             'card_epoch': card, 'line_id': line}
+    if profile and profile['target'] is not None:
+        stamp['pcsc_target'] = profile['target']
     if not current(db, actor, stamp):
         raise APIError(409, 'The PC/SC assignment is not current or the reader is unavailable')
     return stamp

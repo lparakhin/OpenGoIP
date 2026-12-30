@@ -6371,7 +6371,25 @@
                       "type": [
                         "string",
                         "null"
-                      ]
+                      ],
+                      "enum": [
+                        "manual",
+                        "automatic",
+                        "verified",
+                        null
+                      ],
+                      "description": "Verified means a successful first binding in this group."
+                    },
+                    "pcsc_verified_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "pcsc_auto_eligible": {
+                      "type": "boolean",
+                      "description": "The gateway supports automatic verification. Check the line flags."
                     },
                     "profile_id": {
                       "type": [
@@ -6411,7 +6429,12 @@
                             "type": "boolean"
                           },
                           "pcsc_configured": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "The line has a selected PC/SC profile."
+                          },
+                          "pcsc_trial_available": {
+                            "type": "boolean",
+                            "description": "A normal binding request can start the first T=0 test."
                           }
                         },
                         "required": []
