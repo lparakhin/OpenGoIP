@@ -1,0 +1,240 @@
+"""Per-line SIP admission, call reservations and recording metadata."""
+from dataclasses import dataclass, field
+import json
+import re
+import secrets
+from uuid import uuid4
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from portal.resources import audit
+
+from . import gateway_sim
+from .database import Connection
+
+
+WAV = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.wav')
+FINAL = ('ended', 'rejected', 'cancelled', 'no_ack', 'idle', 'timeout', 'failed', 'interrupted')
+TUNNEL_HOST = '10.243.84.1'
+SIP_SERVER = f'{TUNNEL_HOST}:5060'
+
+# This service is tunnel-only. A missing fixed public source must never
+# implicitly admit a SIP client on the Internet.
+ACCOUNTS = """
+    FROM voice_accounts a JOIN lines l ON l.id=a.line_id
+    JOIN devices d ON d.id=l.device_id AND d.enabled=1 AND d.kind='gateway'
+        AND l.ordinal BETWEEN 1 AND d.capacity
+    JOIN pptp_tunnel_sources t ON t.device_id=d.id AND a.enabled
+"""
+REGISTERED = ACCOUNTS + """
+    JOIN voice_registrations r ON r.line_id=a.line_id AND r.generation=a.generation
+        AND r.peer_ip=t.address AND r.expires_at>clock_timestamp()
+"""
+
+
+@dataclass(frozen=True)
+class VoiceCredential:
+    username: str
+    password: str = field(repr=False)
+    line_id: str
+    generation: str
+    mode: str
+    prompt: str | None
+    actions: dict[str, str]
+    max_seconds: int
+    target: str
+
+
+def _policy(target, mode, enabled, prompt, actions, max_seconds, rotate):
+    if not isinstance(target, str) or not re.fullmatch('[0-9]{1,20}', target):
+        raise ValueError('Use 1 to 20 digits for the destination.')
+    if mode not in ('reject', 'record', 'ivr') or type(enabled) is not bool or type(rotate) is not bool:
+        raise ValueError('Invalid voice policy.')
+    if type(max_seconds) is not int or not 10 <= max_seconds <= 3600:
+        raise ValueError('Use a time limit from 10 to 3600 seconds.')
+    if prompt is not None and (not isinstance(prompt, str) or not WAV.fullmatch(prompt)):
+        raise ValueError('Use a local WAV file name for the prompt.')
+    if not isinstance(actions, dict) or any(
+        not isinstance(digit, str) or not re.fullmatch(r'[0-9*#]', digit)
+        or action not in ('record', 'hangup', 'repeat') for digit, action in actions.items()
+    ):
+        raise ValueError('Invalid IVR digit or action.')
+    if mode == 'ivr' and (not prompt or not actions):
+        raise ValueError('Select a prompt and at least one action for the IVR.')
+    if mode != 'ivr' and actions:
+        raise ValueError('Only IVR mode uses digit actions.')
+
+
+def _aad(line_id, username, generation):
+    return f'voice\0{line_id}\0{username}\0{generation}'.encode()
+
+
+def _confirmed(db, line_id):
+    report = gateway_sim.binding_reports(db, [line_id]).get(line_id)
+    if (report and report['desired_state'] == report['observed_state'] == 'bound'
+            and report['registration_state'] == 'registered'):
+        return report['binding_id'], report['generation'], report['sim_id']
+    return None
+
+
+def _busy(db, line_id):
+    # An incoming GSM call can already have an SMS Server RING report or
+    # module_busy. Those observations do not constitute a competing owner.
+    return db.execute("""
+        SELECT 1 FROM lines l WHERE l.id=? AND (
+            EXISTS (SELECT FROM active_job_scopes j WHERE j.device_id=l.device_id
+                    AND (j.modem_line_id IS NULL OR j.modem_line_id=l.id))
+            OR EXISTS (SELECT FROM gateway_radio_owners o WHERE o.line_id=l.id)
+            OR EXISTS (SELECT FROM reserved_call_lines x WHERE x.line_id=l.id)
+            OR EXISTS (SELECT FROM activity_calls c WHERE c.line_id=l.id AND c.closed_at IS NULL)
+            OR EXISTS (SELECT FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL)
+        )
+    """, (line_id,)).fetchone()
+
+
+class VoiceStore:
+    def __init__(self, settings, key: bytes):
+        self.settings = settings
+        self.cipher = AESGCM(key)
+
+    def _credential(self, row):
+        blob = row['ciphertext']
+        aad = _aad(row['line_id'], row['username'], row['generation'])
+        password = self.cipher.decrypt(blob[:12], blob[12:], aad).decode('ascii')
+        return VoiceCredential(row['username'], password, row['line_id'], row['generation'],
+                               row['mode'], row['prompt'], row['actions'], row['max_seconds'], row['target'])
+
+    def configure(self, line_id: str, *, target: str, mode: str = 'reject', enabled: bool = False,
+                  prompt: str | None = None, actions: dict[str, str] | None = None,
+                  max_seconds: int = 60, rotate: bool = False) -> VoiceCredential:
+        """Local administrator operation. Keep the line password unless explicitly rotated."""
+        actions = {} if actions is None else actions
+        _policy(target, mode, enabled, prompt, actions, max_seconds, rotate)
+        with Connection(self.settings) as db, db.write_transaction():
+            if not db.execute("""
+                SELECT 1 FROM lines l JOIN devices d ON d.id=l.device_id
+                LEFT JOIN pptp_tunnel_sources t ON t.device_id=d.id
+                WHERE l.id=? AND d.kind='gateway' AND l.ordinal BETWEEN 1 AND d.capacity
+                AND (NOT ? OR (d.enabled=1 AND t.address IS NOT NULL))
+            """, (line_id, enabled)).fetchone():
+                raise ValueError('Select a gateway line. To enable voice, assign a PPTP address first.')
+            if db.execute('SELECT 1 FROM voice_accounts WHERE target=? AND line_id<>?', (target, line_id)).fetchone():
+                raise ValueError('Another voice line already uses this destination.')
+            old = db.execute('SELECT * FROM voice_accounts WHERE line_id=?', (line_id,)).fetchone()
+            username = old['username'] if old else 'v' + uuid4().hex[:15]
+            password = self._credential(old).password if old and not rotate else secrets.token_hex(12)
+            generation = uuid4().hex
+            nonce = secrets.token_bytes(12)
+            blob = nonce + self.cipher.encrypt(nonce, password.encode(), _aad(line_id, username, generation))
+            db.execute('DELETE FROM voice_registrations WHERE line_id=?', (line_id,))
+            db.execute("""
+                INSERT INTO voice_accounts(line_id,username,generation,ciphertext,enabled,target,mode,prompt,actions,max_seconds)
+                VALUES(?,?,?,?,?,?,?,?,?::jsonb,?)
+                ON CONFLICT(line_id) DO UPDATE SET generation=excluded.generation,ciphertext=excluded.ciphertext,
+                    enabled=excluded.enabled,target=excluded.target,mode=excluded.mode,prompt=excluded.prompt,
+                    actions=excluded.actions,max_seconds=excluded.max_seconds
+            """, (line_id, username, generation, blob, enabled, target, mode, prompt, json.dumps(actions), max_seconds))
+            audit(db, {'username': 'system'}, 'voice.configure', line_id, f'enabled={enabled} mode={mode} rotate={rotate}')
+            return VoiceCredential(username, password, line_id, generation, mode, prompt, actions, max_seconds, target)
+
+    def credential(self, username: str, ip: str) -> VoiceCredential | None:
+        with Connection(self.settings) as db:
+            row = db.execute('SELECT a.* ' + ACCOUNTS + ' WHERE a.username=? AND host(t.address)=?',
+                             (username, ip)).fetchone()
+            return self._credential(row) if row else None
+
+    def register(self, credential: VoiceCredential, peer: tuple, call_id: str, cseq: int,
+                 expires: int, contact: str) -> bool:
+        """Called only after SIP authentication. Keep the CSeq fence on deregistration."""
+        if not (0 <= cseq < 2**31 and 0 <= expires <= 86400 and 0 < peer[1] <= 65535):
+            return False
+        with Connection(self.settings) as db, db.write_transaction():
+            return db.execute("""
+                INSERT INTO voice_registrations AS old(line_id,generation,peer_ip,peer_port,call_id,cseq,contact,expires_at)
+                SELECT a.line_id,a.generation,t.address,?,?,?,?,clock_timestamp()+?*interval '1 second'
+            """ + ACCOUNTS + """
+                WHERE a.line_id=? AND a.generation=? AND host(t.address)=?
+                ON CONFLICT(line_id) DO UPDATE SET generation=excluded.generation,
+                    peer_ip=excluded.peer_ip,peer_port=excluded.peer_port,call_id=excluded.call_id,
+                    cseq=excluded.cseq,contact=excluded.contact,expires_at=excluded.expires_at
+                WHERE old.call_id<>excluded.call_id OR old.cseq<excluded.cseq
+            """, (peer[1], call_id, cseq, contact, expires, credential.line_id,
+                  credential.generation, peer[0])).rowcount == 1
+
+    def begin(self, credential: VoiceCredential, peer: tuple, call_id: str,
+              caller: str | None, called: str) -> str | None:
+        line = credential.line_id
+        with Connection(self.settings) as db, db.write_transaction():
+            # PPTP firmware can choose a new local SIP port. Require a fresh
+            # registration on the assigned tunnel and a separately authenticated
+            # INVITE. The dialog itself stays pinned to its original socket.
+            row = db.execute('SELECT a.* ' + REGISTERED + """
+                WHERE a.line_id=? AND a.generation=? AND a.target=? AND host(r.peer_ip)=?
+            """, (line, credential.generation, called, peer[0])).fetchone()
+            if not row or self._credential(row) != credential or _busy(db, line):
+                return None
+            assignment = _confirmed(db, line)
+            if not assignment:
+                return None
+            self._expire(db)
+            uid = uuid4().hex
+            inserted = db.execute("""
+                INSERT INTO voice_calls(id,line_id,generation,binding_id,binding_generation,sim_id,
+                                        peer_ip,peer_port,call_id,caller,called,mode,deadline)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,clock_timestamp()+interval '40 seconds')
+                ON CONFLICT DO NOTHING
+            """, (uid, line, credential.generation, *assignment, *peer, call_id, caller, called, credential.mode))
+            return uid if inserted.rowcount else None
+
+    @staticmethod
+    def _live(db, uid):
+        row = db.execute('SELECT v.* ' + REGISTERED + """
+            JOIN voice_calls v ON v.line_id=a.line_id AND v.generation=a.generation
+                AND v.peer_ip=r.peer_ip
+            WHERE v.id=? AND v.ended_at IS NULL AND v.deadline>clock_timestamp()
+              AND NOT EXISTS (SELECT FROM gateway_outgoing_lines o WHERE o.line_id=v.line_id)
+        """, (uid,)).fetchone()
+        return bool(row and _confirmed(db, row['line_id']) ==
+                    (row['binding_id'], row['binding_generation'], row['sim_id']))
+
+    def current(self, uid: str) -> bool:
+        with Connection(self.settings) as db:
+            return self._live(db, uid)
+
+    def answered(self, uid: str) -> bool:
+        with Connection(self.settings) as db, db.write_transaction():
+            if not self._live(db, uid):
+                return False
+            return db.execute("""
+                UPDATE voice_calls v SET answered_at=clock_timestamp(),status='answered',
+                    deadline=clock_timestamp()+(a.max_seconds+10)*interval '1 second'
+                FROM voice_accounts a WHERE a.line_id=v.line_id AND a.generation=v.generation
+                AND v.id=? AND v.status='ringing' AND v.deadline>clock_timestamp()
+            """, (uid,)).rowcount == 1
+
+    def finish(self, uid: str, status: str, digit_count: int, recording: str | None, *, audio_received=False):
+        if status not in FINAL or type(digit_count) is not int or digit_count < 0:
+            raise ValueError('Invalid voice call result.')
+        if recording is not None and not WAV.fullmatch(recording):
+            raise ValueError('Use a local WAV file name for the recording.')
+        with Connection(self.settings) as db, db.write_transaction():
+            db.execute("""
+                UPDATE voice_calls SET ended_at=clock_timestamp(),status=?,digit_count=?,recording=?,audio_received=?
+                WHERE id=? AND ended_at IS NULL
+            """, (status, digit_count, recording, audio_received, uid))
+
+    @staticmethod
+    def _expire(db):
+        db.execute("UPDATE voice_calls SET status='interrupted',ended_at=clock_timestamp() "
+                   "WHERE ended_at IS NULL AND deadline<=clock_timestamp()")
+
+    def sweep(self):
+        with Connection(self.settings) as db, db.write_transaction():
+            self._expire(db)
+            db.execute("DELETE FROM voice_registrations WHERE expires_at<clock_timestamp()-interval '1 day'")
+
+    def recover(self):
+        """Run once after acquiring the exclusive SIP socket. Never replay a call."""
+        with Connection(self.settings) as db, db.write_transaction():
+            db.execute("UPDATE voice_calls SET status='interrupted',ended_at=clock_timestamp() WHERE ended_at IS NULL")
+            db.execute('DELETE FROM voice_registrations')

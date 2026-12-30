@@ -428,6 +428,8 @@ class JobQueue:
                 "AND (plan.modem_line_id IS NULL OR a.modem_line_id IS NULL OR a.modem_line_id=plan.modem_line_id)) "
                 'AND NOT EXISTS (SELECT 1 FROM gateway_radio_owners o WHERE o.device_id=plan.device_id '
                 'AND (plan.modem_line_id IS NULL OR o.line_id=plan.modem_line_id)) '
+                'AND NOT EXISTS (SELECT 1 FROM active_voice_lines v WHERE v.device_id=plan.device_id '
+                'AND (plan.modem_line_id IS NULL OR v.line_id=plan.modem_line_id)) '
                 'AND NOT EXISTS (SELECT 1 FROM activity_calls c JOIN lines l ON l.id=c.line_id WHERE c.closed_at IS NULL '
                 'AND (c.line_id=plan.line_id OR (plan.line_id IS NULL AND l.device_id=plan.device_id))) '
                 'AND NOT EXISTS (SELECT 1 FROM calls c JOIN lines l ON l.id=c.line_id '

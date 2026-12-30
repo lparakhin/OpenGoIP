@@ -28,6 +28,7 @@ from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
 from .remote_lease import control as remote_control, native_config
 from .settings import Settings
+from . import voice_api
 
 
 MAX_BODY = 1_000_000
@@ -197,6 +198,15 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if method in ('POST', 'PATCH', 'DELETE'):
             auth.check_csrf(user, request.headers.get('x-csrf-token', ''))
             auth.check_origin(origin, host)
+        if match := voice_api.ROUTE.fullmatch(path):
+            if wallboard is not None:
+                raise APIError(403, 'Use a portal session to read voice calls.')
+            if method != 'GET':
+                raise APIError(405, 'Use GET to read voice calls.')
+            https = request.scope['scheme'] == 'https'
+            if match[2]:
+                return voice_api.download(db, user, match[1], match[2], https=https)
+            return response(voice_api.read(db, user, match[1], https=https))
         if path in (firmware.ROOT, firmware.UPLOAD):
             if wallboard is not None or request.scope['scheme'] != 'https' or user['role'] != 'admin':
                 raise APIError(403, 'Firmware management requires an HTTPS administrator session.')

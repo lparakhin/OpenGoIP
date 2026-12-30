@@ -11,6 +11,7 @@ NO_ACTIVE_LINE_WORK = (
     "AND j.kind NOT IN ('sim.bind','sim.unbind') AND j.status IN ('queued','claimed','dispatching')) "
     'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.binding_id=b.id AND t.ended_at IS NULL) '
     'AND NOT EXISTS (SELECT 1 FROM activity_calls c WHERE c.line_id=b.line_id AND c.closed_at IS NULL) '
+    'AND NOT EXISTS (SELECT 1 FROM active_voice_lines v WHERE v.line_id=b.line_id) '
 )
 
 
@@ -24,7 +25,13 @@ def require_available_sim(db, sim, *, for_ims=False):
         raise APIError(409, 'The selected SIM has no eligible slot or the bank reports a different card')
 
 
+def require_voice_idle(db, line_id):
+    if db.execute('SELECT 1 FROM active_voice_lines WHERE line_id=?', (line_id,)).fetchone():
+        raise APIError(409, 'Wait for the voice call to end before changing this assignment.')
+
+
 def require_unowned(db, binding):
+    require_voice_idle(db, binding['line_id'])
     if db.execute(
         'SELECT 1 FROM activity_calls WHERE line_id=? AND closed_at IS NULL', (binding['line_id'],),
     ).fetchone():

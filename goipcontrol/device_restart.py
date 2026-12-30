@@ -52,6 +52,7 @@ def lines_busy(db, target_id, exclude='', *, whole=False):
         "EXISTS (SELECT 1 FROM calls c WHERE c.line_id=l.id AND (c.status IN ('queued','checking','waiting') "
         'OR c.reserve_until>clock_timestamp())) OR '
         'EXISTS (SELECT 1 FROM activity_calls c WHERE c.line_id=l.id AND c.closed_at IS NULL) OR '
+        'EXISTS (SELECT 1 FROM active_voice_lines v WHERE v.line_id=l.id) OR '
         'EXISTS (SELECT 1 FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL) OR '
         'EXISTS (SELECT 1 FROM line_registration_checks x WHERE x.line_id=l.id AND x.lease_until>clock_timestamp()) OR '
         'EXISTS (SELECT 1 FROM line_pdp_defaults x WHERE x.line_id=l.id AND x.lease_until>clock_timestamp()))',

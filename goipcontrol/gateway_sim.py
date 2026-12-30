@@ -168,6 +168,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
     records = db.execute(
         f"SELECT CASE WHEN g.cell_info IS NOT NULL THEN {profile} END AS radio_profile,"
         'l.id AS line_id,l.device_id,d.enabled AS gateway_enabled,b.id AS binding_id,b.generation,'
+        'EXISTS (SELECT FROM reserved_call_lines rc WHERE rc.line_id=l.id) AS dial_busy,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,g.location_since,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
         'manual.applied AND g.operator_seen_at<manual.dispatch_started_at AS operator_predates_selection,'
@@ -361,7 +362,9 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False):
             'line_packet_attached': report['packet_attached'] if show_line_radio else None,
             'ussd_admitted': report['ussd_admitted'],
             'ussd_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['ussd_admitted'],
-            'dial_ready': report['desired_state'] == 'bound' and registration == 'registered' and report['dial_admitted'],
+            'dial_busy': report['dial_busy'],
+            'dial_ready': report['desired_state'] == 'bound' and registration == 'registered'
+            and report['dial_admitted'] and not report['dial_busy'],
             'dial_admitted': report['dial_admitted'],
         }
         # Use a numeric COPS reply only in the same registration and session.

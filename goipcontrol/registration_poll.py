@@ -120,6 +120,7 @@ def due(db, admissions):
         'AND NOT EXISTS (SELECT 1 FROM gateway_radio_changes x JOIN gateway_credentials c USING(generation) '
         "WHERE c.device_id=d.id AND x.state='queued' AND x.drain_until>clock_timestamp()) "
         'AND NOT EXISTS (SELECT 1 FROM activity_calls a WHERE a.line_id=l.id AND a.closed_at IS NULL) '
+        'AND NOT EXISTS (SELECT 1 FROM active_voice_lines v WHERE v.line_id=l.id) '
         'AND NOT EXISTS (SELECT 1 FROM activity_attachments t WHERE t.line_id=l.id AND t.ended_at IS NULL) '
         'AND NOT EXISTS (SELECT 1 FROM calls x WHERE x.line_id=l.id AND x.reserve_until>clock_timestamp()) '
         "AND NOT EXISTS (SELECT 1 FROM gateway_call_history h WHERE h.line_id=l.id AND h.ended_at IS NULL "

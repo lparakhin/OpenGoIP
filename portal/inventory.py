@@ -528,6 +528,7 @@ def inventory_status(db, user, collection, items):
                 item.update({key: value for key, value in modem.items() if key != 'line_id'})
             item['ussd_ready'] = report['binding_id'] in allowed and report['ussd_ready']
             item['dial_ready'] = report['binding_id'] in allowed and report['dial_ready']
+            item['dial_busy'] = report['binding_id'] in allowed and report['dial_busy']
             item['ussd_menu_supported'] = report['dial_admitted']
             item.update(roaming.get(item['id'], {}))
             item.update(packets.get(item['id'], {}))

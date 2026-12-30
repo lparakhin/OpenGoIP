@@ -38,6 +38,7 @@ PARENTS = {
     'ussd': (('line_id', 'lines', True), ('sim_id', 'sims', True)),
     'calls': (('line_id', 'lines', False),),
     'gateway_call_history': (('line_id', 'lines', True), ('sim_id', 'sims', True)),
+    'voice_calls': (('line_id', 'lines', False), ('sim_id', 'sims', False)),
     'remotes': (('device_id', 'devices', False),),
     'configs': (('device_id', 'devices', False),),
 }

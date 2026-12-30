@@ -2134,9 +2134,10 @@ function showDialTest(){
     const registered=line?.binding_state==='bound'&&line.registration_state==='registered';
     form.querySelector('[data-dial-hint]').textContent=!line?'Select a line.':
       !registered?'The line needs a confirmed SIM and current cellular registration.':
+      line.dial_busy?'This line has a pending or active call. Wait for the line to become free.':
       !line.dial_ready?'Dial tests are unavailable for this line. Check the hardware profile and cellular registration.':
-      'The gateway applies the duration. Its reply confirms that it accepted the dial request.';
-    form.querySelector('[data-dial-setup]').innerHTML=registered&&!line.dial_ready&&me.role==='admin'?
+      'The gateway dials through SMS Server. Its reply confirms that it accepted the test request. The inbound SIP service stays separate.';
+    form.querySelector('[data-dial-setup]').innerHTML=registered&&!line.dial_ready&&!line.dial_busy&&me.role==='admin'?
       `<button type="button" data-hardware-settings="${esc(line.device_id)}">Hardware profile</button>`:'';
     form.querySelector('[type=submit]').disabled=!line?.dial_ready;
   };
@@ -6308,10 +6309,54 @@ function lineCardSections(record){
     <div class="line-diagnostic-body">${atr}${trace}</div></details>`:'');
 }
 
+async function loadLineVoice(section){
+  const content=section.querySelector('[data-voice-content]');
+  const button=section.querySelector('[data-voice-refresh]');
+  if(button.disabled)return;
+  button.disabled=true;
+  const path='lines/'+encodeURIComponent(section.dataset.lineVoice)+'/voice';
+  try{
+    const data=await api(path,{cache:'no-store'});
+    if(!section.isConnected)return;
+    const states={unconfigured:'Not configured',disabled:'Disabled',registered:'Registered',unregistered:'Not registered'};
+    const modes={ivr:'IVR',record:'Record',reject:'Reject'};
+    const rows=data.items.map(item=>{
+      const link=item.recording_id&&me.role==='admin'&&location.protocol==='https:'?
+        `<a href="/api/v1/${esc(path)}/${encodeURIComponent(item.recording_id)}" download>Download WAV</a>`:
+        item.recorded?'Recorded':'—';
+      return `<tr><td>${date(item.started_at,true)}</td><td>${esc(modes[item.mode])}</td>
+        <td>${esc(item.status==='no_ack'?'No ACK':item.status)}</td>
+        <td>${item.audio_received===true?'Received':item.audio_received===false?'No audio':'—'}</td>
+        <td>${item.gsm_report?'Matched':'—'}</td><td>${link}</td></tr>`;
+    }).join('');
+    content.innerHTML=`<p>Inbound SIP over PPTP · ${esc(data.sip_over_pptp)} UDP · <strong>${esc(states[data.registration])}</strong>
+      ${data.mode?' · '+esc(modes[data.mode]):''}</p>`+
+      (rows?`<div class="table-wrap"><table aria-label="Recent SIP sessions">
+        <thead><tr><th>Start · UTC</th><th>Mode</th><th>Status</th><th>RTP audio</th><th>GSM report</th><th>Recording</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>`:'<p class="muted">No visible SIP sessions.</p>');
+  }catch(error){
+    content.textContent=error.message;
+  }finally{
+    button.disabled=false;
+  }
+}
+document.addEventListener('toggle',event=>{
+  if(event.target.matches?.('details[data-line-voice]')&&event.target.open)void loadLineVoice(event.target);
+},true);
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-voice-refresh]');
+  if(button)void loadLineVoice(button.closest('[data-line-voice]'));
+});
+
 function lineLayout(record,radio,cards){
   return `<div class="line-layout">
     <section class="device-status" data-line-summary="${esc(record.id)}">${lineStatus(record)}</section>
     <details data-line-network class="line-toolkit"><summary>Network details</summary></details>
+    ${summaryEnabled?`<details class="line-toolkit" data-line-voice="${esc(record.id)}">
+      <summary>SIP and voice recordings</summary>
+      <div class="line-diagnostic-body"><div data-voice-content aria-live="polite">Reading SIP status…</div>
+        <button type="button" class="small" data-voice-refresh>Refresh</button></div>
+    </details>`:''}
     ${radio?lineRadioPanel(record.id):''}
     ${cards}
     <details class="line-toolkit" data-line-identifiers><summary>Gateway and SIM Bank details</summary>
@@ -6565,7 +6610,7 @@ function detail(id){
     logs.addEventListener('toggle',()=>void refreshSystemLog(logs));
   }
 }
-async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label>${summaryEnabled?'<p class="field-hint">The time zone sets the timestamps for Telegram SMS, status reports and alerts.</p>':''}<label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">${summaryEnabled?'Daily cleanup removes eligible integration events and deliveries after this period. The IMS log uses this period only if the server administrator enables IMS cleanup. SMS, jobs and audit records are kept.':'This development server saves the value without running cleanup.'}</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Voice / Relay','Phase 2']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
+async function serverPage(s){const data=await api('server');$('#content').innerHTML=pageHead(s)+notice()+`<div class="settings-layout"><section class="panel"><div class="panel-title"><h2>Platform settings</h2></div><form id="settings-form" class="settings-form"><label>Portal name<input name="portal_name" value="${esc(data.settings.portal_name)}" required ${me.role==='admin'?'':'disabled'}></label><label>Time zone<input name="timezone" value="${esc(data.settings.timezone)}" ${me.role==='admin'?'':'disabled'}></label>${summaryEnabled?'<p class="field-hint">The time zone sets the timestamps for Telegram SMS, status reports and alerts.</p>':''}<label>Retention policy, days<input name="retention_days" type="number" min="1" max="3650" value="${esc(data.settings.retention_days)}" ${me.role==='admin'?'':'disabled'}></label><p class="field-hint">${summaryEnabled?'Daily cleanup removes eligible integration events and deliveries after this period. The IMS log uses this period only if the server administrator enables IMS cleanup. SMS, jobs and audit records are kept.':'This development server saves the value without running cleanup.'}</p>${me.role==='admin'?'<button class="primary" type="submit">Save settings</button>':''}</form></section><section class="panel"><div class="panel-title"><h2>Component status</h2></div>${[['Portal and API','Running'],['Database',esc(data.database)+' · schema v'+esc(data.schema_version)],['Native devices',summaryEnabled?'See Device connections':'Not connected'],['Worker jobs',data.worker_mode==='simulation'?'Manual simulation':'Not connected'],['Inbound SIP / RTP','Optional · See GoIP lines']].map(([name,value])=>`<div class="module-row"><span>${name}</span><span class="badge">${value}</span></div>`).join('')}<div class="module-row"><div>Inventory export<small>Excludes passwords, sessions, and message content from SMS.</small></div>${me.role==='admin'?'<button data-action="export">Download JSON</button>':''}</div></section></div>`;}
 document.addEventListener('click',async e=>{const button=e.target.closest('button,a');if(!button)return;try{if(button.hasAttribute('data-close')){$('#modal').close();return;}if(button.dataset.setupTab){
     selectDeviceSetupPane(button.dataset.setupTab);return;
   }if(button.dataset.openDeviceSetup){

@@ -27,6 +27,7 @@ POOL = ipaddress.IPv4Network('10.243.84.0/24')
 LOCAL = str(POOL[1])
 PEER_ADDRESSES = tuple(str(POOL[n]) for n in range(10, 250))
 SERVICE = 'opengoip-pptp.service'
+VOICE = Path('/etc/systemd/system/opengoip-pptp.service.wants/opengoip-voice.service')
 SIM_SERVICE = 'opengoip@remote-sim-listen.service'
 SIM_PORTS = {('udp', '56011'): 'udp', ('tcp', '56012'): 'tcp',
              ('udp', '56211'): 'udp_rc4', ('tcp', '56212'): 'tcp_rc4'}
@@ -503,7 +504,8 @@ def apply_firewall(state, public):
     current = status(state, public, 10)
     if not current['active']:
         raise RequestError(409, 'PPTP stopped while the firewall rules were being applied.')
-    if any(current['firewall'].get(key) not in ('present', 'not_required') for key in ('tcp_1723', 'gre', 'ntp')):
+    required = ('tcp_1723', 'gre', 'ntp') + (('sip', 'rtp') if VOICE.is_file() else ())
+    if any(current['firewall'].get(key) not in ('present', 'not_required') for key in required):
         raise RequestError(503, 'PPTP ingress rules could not be verified.')
     if current['firewall'].get('source_guard') != 'present':
         raise RequestError(503, 'The tunnel source guard could not be verified.')
@@ -552,6 +554,24 @@ def firewall(public, peers=()):
     # peer's source IP so the listeners can apply their per-device restrictions.
     elements = ', '.join(f'{index} . {address}' for index, address in peers)
     peer_elements = f'        elements = {{ {elements} }};\n' if elements else ''
+    # NTP and voice bind to the PPP address. Limit each port to a live
+    # interface/address pair, including on hosts with a permissive input policy.
+    ports = ('123', '5060', '20000-20199') if VOICE.is_file() else ('123',)
+    local_udp = '\n'.join(
+        f'        iif . ip saddr @peers ip daddr {LOCAL} udp dport {port} counter accept\n'
+        f'        ip daddr {LOCAL} udp dport {port} counter drop'
+        for port in ports
+    )
+    # Keep replies and RTP off the WAN if the peer route disappears mid-call.
+    output = ''
+    if ports[1:]:
+        rules = '\n'.join(
+            f'        oif . ip daddr @peers ip saddr {LOCAL} udp sport {port} counter accept\n'
+            f'        ip saddr {LOCAL} udp sport {port} counter drop'
+            for port in ports[1:]
+        )
+        output = ('    chain output {\n        type filter hook output priority filter - 10; policy accept;\n'
+                  + rules + '\n    }\n')
     pptp_syn = f'ip daddr {public} tcp dport 1723 ct state new tcp flags & (fin | syn | rst | ack) == syn'
     return f'''
 add table inet {TABLE}
@@ -579,8 +599,7 @@ table inet {TABLE} {{
     }}
     chain input {{
         type filter hook input priority filter - 10; policy accept;
-        iif . ip saddr @peers ip daddr {LOCAL} udp dport 123 counter accept
-        ip daddr {LOCAL} udp dport 123 counter drop
+{local_udp}
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} tcp dport {{ 1920, 3977, 56012, 56212 }} accept
         iif . ip saddr @peers ct original ip daddr {LOCAL} ip daddr {public} udp dport {{ 44444, 56011, 56211 }} accept
         # GoIP pppmon checks its PPP peer with 192-byte ICMP echo requests.
@@ -588,7 +607,7 @@ table inet {TABLE} {{
         iifname "ogpptp*" drop
         {pptp_syn} update @pptp_client_rate {{ ip saddr limit rate over 4/second burst 24 packets }} counter drop
     }}
-    chain forward {{
+{output}    chain forward {{
         type filter hook forward priority filter - 10; policy accept;
         iifname "ogpptp*" drop
         oifname "ogpptp*" drop

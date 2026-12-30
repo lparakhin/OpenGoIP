@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 132](stage_reports/15_RESULT_EN.md#inbound-gsm-voice) adds an optional
+[inbound GSM voice service](INBOUND_VOICE_EN.md) for physical GoIP lines on the
+device VPN. The UDP and PostgreSQL tests passed. Verify the
+[SIP and RTP paths](VOICE_FIRMWARE_EN.md) on the installed firmware before service use.
+Outbound SIP calls, general routing and voice billing remain outside this release.
+
 [Schema 131](stage_reports/13_RESULT_EN.md#automatic-gateway-settings) adds
 [Long Command and SMS Server](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings) to new
 gateway profiles in the portal. Existing profiles keep their service selection.

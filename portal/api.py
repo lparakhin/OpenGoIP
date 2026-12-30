@@ -284,6 +284,9 @@ def action(db,user,kind,ident,body):
             binding_management.retire(db,target)
             result=create(db,user,'bindings',body) if operation=='replace' else {'id':ident}
     elif kind=='bindings' and operation=='release':
+        if getattr(db,'group_scopes',False):
+            from goipcontrol.binding_management import require_voice_idle
+            require_voice_idle(db,target['line_id'])
         if getattr(db,'group_scopes',False) and db.execute(
             'SELECT run_id FROM activity_calls WHERE line_id=? AND closed_at IS NULL',(target['line_id'],)
         ).fetchone():raise APIError(409,'Reconcile the owned activity call before releasing this line')

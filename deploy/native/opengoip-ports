@@ -11,6 +11,10 @@ pptp_local=10.243.84.1
 pptp_interfaces='ogpptp*'
 pptp_source_priority=-11
 mode=${1:-native}
+voice=false
+if [[ -f /etc/systemd/system/opengoip-pptp.service.wants/opengoip-voice.service || $mode == pptp-close ]]; then
+    voice=true
+fi
 case "$mode" in
     native|pptp-open|pptp-close|pptp-status) ;;
     *) printf 'Usage: opengoip-ports [native|pptp-open|pptp-close|pptp-status]\n' >&2; exit 2 ;;
@@ -51,7 +55,12 @@ manage_pptp_firewalld() {
     local prefix="rule priority=\"-70\" family=\"ipv4\" destination address=\"$address/32\""
     # Dynamic PPP interfaces use the default zone. The VPN table also checks
     # the exact interface and assigned peer address before this rule can apply.
-    local ntp="rule priority=\"-70\" family=\"ipv4\" source address=\"$pptp_network\" destination address=\"$pptp_local/32\" port port=\"123\" protocol=\"udp\" accept"
+    local tunnel="rule priority=\"-70\" family=\"ipv4\" source address=\"$pptp_network\" destination address=\"$pptp_local/32\""
+    local local_rules=("$tunnel port port=\"123\" protocol=\"udp\" accept")
+    if $voice; then
+        local_rules+=("$tunnel port port=\"5060\" protocol=\"udp\" accept"
+                      "$tunnel port port=\"20000-20199\" protocol=\"udp\" accept")
+    fi
     local rules=(
         "$prefix port port=\"1723\" protocol=\"tcp\" accept"
         "$prefix protocol value=\"gre\" accept"
@@ -62,16 +71,16 @@ manage_pptp_firewalld() {
         for rule in "${rules[@]}"; do
             states+=("$(rule_status firewall-cmd --zone="$zone" --query-rich-rule="$rule")")
         done
-        states+=("$(rule_status firewall-cmd --query-rich-rule="$ntp")")
+        for rule in "${local_rules[@]}"; do states+=("$(rule_status firewall-cmd --query-rich-rule="$rule")"); done
         manage_nft firewalld "${states[@]}"
     elif [[ $mode == pptp-open ]]; then
         zone=$(uplink_zone)
         for rule in "${rules[@]}"; do firewall-cmd --zone="$zone" --add-rich-rule="$rule"; done
-        firewall-cmd --add-rich-rule="$ntp"
+        for rule in "${local_rules[@]}"; do firewall-cmd --add-rich-rule="$rule"; done
     else
         zones=$(firewall-cmd --get-zones)
         for zone in $zones; do
-            for rule in "${rules[@]}" "$ntp"; do
+            for rule in "${rules[@]}" "${local_rules[@]}"; do
                 if firewall-cmd --zone="$zone" --query-rich-rule="$rule" >/dev/null; then
                     firewall-cmd --zone="$zone" --remove-rich-rule="$rule"
                 else
@@ -85,13 +94,15 @@ manage_pptp_firewalld() {
 
 manage_pptp_ufw() {
     local proto
-    local -a rule states=()
+    local -a rule states=() protocols=(tcp gre ntp)
+    if $voice; then protocols+=(sip rtp); fi
+    local -A port=([ntp]=123 [sip]=5060 [rtp]=20000:20199)
     iptables -w 5 -S ufw-before-input >/dev/null
-    for proto in tcp gre ntp; do
+    for proto in "${protocols[@]}"; do
         rule=(-d "$address" -p "$proto")
         if [[ $proto == tcp ]]; then rule+=(--dport 1723); fi
-        if [[ $proto == ntp ]]; then
-            rule=(-i ogpptp+ -s "$pptp_network" -d "$pptp_local" -p udp --dport 123)
+        if [[ -v port[$proto] ]]; then
+            rule=(-i ogpptp+ -s "$pptp_network" -d "$pptp_local" -p udp --dport "${port[$proto]}")
         fi
         rule+=(-m comment --comment "opengoip-pptp-$proto" -j ACCEPT)
         if [[ $mode == pptp-status ]]; then
@@ -133,15 +144,16 @@ NFT
 
 manage_nft() {
     python3 - "$mode" "$address" "${tcp[*]}" "${udp[*]}" "${device_tcp[*]}" \
-        "$pptp_source_table" "$pptp_network" "$pptp_interfaces" "$pptp_source_priority" "$@" <<'PY'
+        "$pptp_source_table" "$pptp_network" "$pptp_interfaces" "$pptp_source_priority" "$voice" "$@" <<'PY'
 import ipaddress
 import json
 import subprocess
 import sys
 
-mode, address, tcp, udp, device_tcp, guard_table, network, interfaces, priority, *ingress_status = sys.argv[1:]
+mode, address, tcp, udp, device_tcp, guard_table, network, interfaces, priority, voice, *ingress_status = sys.argv[1:]
 address = str(ipaddress.IPv4Address(address))
-reported_ingress = dict(zip(('backend', 'tcp_1723', 'gre', 'ntp'), ingress_status))
+labels = ('tcp_1723', 'gre', 'ntp') + (('sip', 'rtp') if voice == 'true' else ())
+reported_ingress = dict(zip(('backend', *labels), ingress_status))
 try:
     objects = json.loads(subprocess.check_output(['nft', '-j', '-a', 'list', 'ruleset']))['nftables']
 except (OSError, ValueError, subprocess.SubprocessError):
@@ -160,10 +172,13 @@ pptp_rules = {
     'opengoip-vpn-pptp-gre': match('ip', 'protocol', 47),
     'opengoip-vpn-ntp': match('udp', 'dport', 123),
 }
+if voice == 'true':
+    pptp_rules['opengoip-vpn-sip'] = match('udp', 'dport', 5060)
+    pptp_rules['opengoip-vpn-rtp'] = match('udp', 'dport', {'range': [20000, 20199]})
 
 
 def ingress_expression(condition):
-    if condition == pptp_rules['opengoip-vpn-ntp']:
+    if condition['match']['left']['payload']['protocol'] == 'udp':
         subnet = ipaddress.IPv4Network(network)
         return [{'match': {'left': {'meta': {'key': 'iifname'}}, 'op': '==', 'right': interfaces}},
                 match('ip', 'saddr', {'prefix': {'addr': str(subnet.network_address), 'len': subnet.prefixlen}}),
@@ -229,7 +244,7 @@ if mode == 'pptp-status':
         result = reported_ingress
     else:
         result = {'backend': 'nftables'}
-        for label, (tag, condition) in zip(('tcp_1723', 'gre', 'ntp'), pptp_rules.items()):
+        for label, (tag, condition) in zip(labels, pptp_rules.items(), strict=True):
             covered = {
                 (rule['family'], rule['table'], rule['chain'])
                 for item in objects if (rule := item.get('rule')) and managed_ingress(rule, tag, condition)

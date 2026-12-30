@@ -1,5 +1,17 @@
 # Development progress
 
+## Inbound GSM voice
+
+DIST-03 to DIST-05, ACT-09 to ACT-13, ACT-T10, SEC-03, LANG-01 and LANG-02.
+
+[Schema 132](../goipcontrol/migrations/132_voice.sql) and the [SIP service](../goipcore/voice/server.py)
+add a per-line menu and private recording to the [native installation](INBOUND_VOICE_EN.md).
+The [stage report](stage_reports/15_RESULT_EN.md#inbound-gsm-voice) gives commands and evidence.
+`python3 tools/check_dev.py` passed 531 tests and 60 additional checks.
+The focused PostgreSQL run passed 20 tests. `npm run test:ui` and the OpenAPI check passed.
+The [firmware review](VOICE_FIRMWARE_EN.md) covers 56 packages. Live routing,
+audio and device interoperability still need equipment checks.
+
 ## Automatic gateway settings
 
 API-A01, API-Q04, INV-01 to INV-04, PCSC-19, PCSC-20 and PCSC-28 to PCSC-30.

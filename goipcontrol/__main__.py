@@ -25,6 +25,8 @@ from .settings import Settings
 def main():
     parser = argparse.ArgumentParser(description='GoIP Control PostgreSQL administration')
     commands = parser.add_subparsers(dest='command', required=True)
+    from . import voice
+    voice.arguments(commands)
     commands.add_parser('migrate', help='Apply database migrations')
     admin = commands.add_parser('init-admin', help='Create an administrator')
     admin.add_argument('username')
@@ -69,7 +71,9 @@ def main():
             args.host = args.host or settings.server_ipv4 or '127.0.0.1'
             args.allow_network = listener_networks(
                 args.host, args.allow_network or os.environ.get('GOIP_DEVICE_NETWORK'))
-        if args.command == 'migrate':
+        if args.command in ('voice-line', 'voice-status', 'voice-listen'):
+            voice.command(settings, args)
+        elif args.command == 'migrate':
             migrate(settings)
             print('Database migrations are current.')
         elif args.command == 'init-admin':

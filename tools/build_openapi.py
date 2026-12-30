@@ -15,6 +15,12 @@ if __name__ == '__main__':
     args = parser.parse_args()
     document = contract(postgres=True)
     paths = document['paths']
+    voice = '/api/v1/lines/{id}/voice'
+    overview = paths[voice]['get']['responses']['200']['content']['application/json']['schema']['properties']
+    recording = paths[voice + '/{recording_id}']['get']['responses']['200']['content']
+    if ('sip_over_pptp' not in overview or 'audio_received' not in overview['items']['items']['properties']
+            or 'audio/wav' not in recording):
+        parser.exit(1, 'Document the voice endpoint, incoming media evidence and WAV download.\n')
     toolkit = paths['/api/v1/lines/{id}/toolkit']['get']['responses']['200']['content']['application/json']['schema']
     if toolkit['properties']['checked_at'].get('format') != 'date-time' or 'menu_check' not in toolkit['properties']:
         parser.exit(1, 'Document the STK registration check time.\n')

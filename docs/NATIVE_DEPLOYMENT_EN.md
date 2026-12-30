@@ -4,6 +4,13 @@ Use Ubuntu or Debian with systemd, Python 3.12 or later, and PostgreSQL 15 or la
 
 For an existing VPS with systemd services, follow [Upgrade a native installation](#upgrade-a-native-installation). If the VPS still runs the Compose installation, follow [Move an existing Compose installation](#move-an-existing-compose-installation-to-this-installer).
 
+## Optional voice service
+
+For incoming GSM calls, see [Inbound GSM calls on GoIP](INBOUND_VOICE_EN.md).
+Use `--with-pptp --with-voice` to install the listener on the device VPN.
+The first installation can reconnect VPN clients. Configure each line separately.
+The installer leaves gateway SIP settings unchanged.
+
 ## Install on a new VPS
 
 Run these steps as root on the VPS. Use an unused directory at `/srv/opengoip`.

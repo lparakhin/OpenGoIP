@@ -14,6 +14,7 @@ cert_name=opengoip-ip
 webroot=/var/www/opengoip-acme
 tls_mode=acme
 with_pptp=false
+with_voice=false
 device_network=
 backup=
 keys=
@@ -58,6 +59,10 @@ pptp_unchanged() {
     local current=("$prefix"/current/lib/python*/site-packages)
     local candidate=("$release"/lib/python*/site-packages)
     [[ $with_pptp == true && ! $backup && ! $keys && $same_network == true ]] || return 1
+    # First enrollment changes the tunnel firewall even if the script already exists.
+    if [[ ${with_voice:-false} == true && ! -f "$root/etc/systemd/system/opengoip-pptp.service.wants/opengoip-voice.service" ]]; then
+        return 1
+    fi
     [[ ${#current[@]} == 1 && ${#candidate[@]} == 1 ]] || return 1
     [[ ${current[0]#*/lib/} == "${candidate[0]#*/lib/}" ]] || return 1
     for name in goipcontrol/{__init__,pptp_server,pptp_ppp,pptp_ntp}.py goipcore/{__init__,pptp,pptp_crypto,remote}.py; do
@@ -85,6 +90,7 @@ stop_application() {
         # and Requires the ports unit. Do not stop either unit on this path.
         systemctl stop opengoip-firewall-check.timer opengoip-firewall-check.service
         systemctl stop opengoip-pptp-sync.timer opengoip-prune.timer
+        if [[ ${with_voice:-false} == true ]]; then systemctl stop opengoip-voice.service; fi
         systemctl stop 'opengoip@*.service' opengoip-vowifi.service
     else
         keep_pptp=false
@@ -96,13 +102,14 @@ while (( $# )); do
     case "$1" in
         --local-cert) tls_mode=local; shift ;;
         --with-pptp) with_pptp=true; shift ;;
+        --with-voice) with_voice=true; with_pptp=true; shift ;;
         --device-network)
             [[ $# -ge 2 && -n ${2//[[:space:]]/} ]] || fail 'Specify the device source networks.'
             device_network=$2
             shift 2 ;;
         --restore) [[ $# -ge 2 ]] || fail 'Specify a backup directory.'; backup=$2; shift 2 ;;
         --keys-from) [[ $# -ge 2 ]] || fail 'Specify the previous portal environment file.'; keys=$2; shift 2 ;;
-        --help) printf '%s\n' 'Usage: install-native.sh [--device-network CIDR,...] [--local-cert] [--with-pptp] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
+        --help) printf '%s\n' 'Usage: install-native.sh [--device-network CIDR,...] [--local-cert] [--with-pptp] [--with-voice] [--restore BACKUP --keys-from PORTAL_ENV]'; exit ;;
         *) fail "Unknown option: $1" ;;
     esac
 done
@@ -127,6 +134,10 @@ fi
 
 # Validate the intended policy before package changes, migrations or service stops.
 if [[ -f /etc/systemd/system/opengoip-pptp-control.socket ]]; then with_pptp=true; fi
+if [[ -f /etc/systemd/system/opengoip-pptp.service.wants/opengoip-voice.service ]]; then
+    with_voice=true
+    with_pptp=true
+fi
 if [[ ! $device_network && -f $env_file ]]; then
     device_network=$(sed -n 's/^GOIP_DEVICE_NETWORK=//p' "$env_file" | tail -n 1)
 fi
@@ -287,6 +298,13 @@ if [[ $with_pptp == true ]]; then
     install -m 0755 "$native/opengoip-pptp" /usr/local/libexec/
     install -m 0644 "$native/opengoip-pptp.service" "$native/opengoip-pptp-control.socket" \
         "$native/opengoip-pptp-control@.service" "$native/opengoip-pptp-sync.timer" /etc/systemd/system/
+fi
+if $with_voice; then
+    install -d -m 0700 -o opengoip -g opengoip "$state/voice" "$state/voice/prompts" "$state/voice/recordings"
+    if [[ ! -e "$state/voice/prompts/voice-demo.wav" ]]; then
+        install -m 0600 -o opengoip -g opengoip "$native/voice-demo.wav" "$state/voice/prompts/"
+    fi
+    install -m 0644 "$native/opengoip-voice.service" /etc/systemd/system/
 fi
 systemctl daemon-reload
 
@@ -492,6 +510,7 @@ PY
     /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp initialize-startup "$pptp_preference"
     systemctl enable opengoip-pptp.service opengoip-pptp-control.socket opengoip-pptp-sync.timer
 fi
+if $with_voice; then systemctl enable opengoip-voice.service; fi
 systemctl enable opengoip-vowifi.service ||
     printf '%s\n' 'Warning: could not enable opengoip-vowifi.service.' >&2
 systemctl enable --now opengoip.target
@@ -511,6 +530,21 @@ systemctl is-active --quiet opengoip-vowifi.service ||
 if [[ $with_pptp == true ]]; then
     GOIP_SERVER_IPV4="$server_ip" /usr/bin/python3 -I /usr/local/libexec/opengoip-pptp report listener ||
         printf '%s\n' 'Could not read the PPTP status. Run journalctl -u opengoip-pptp.service -b.' >&2
+fi
+if $with_voice; then
+    if systemctl is-active --quiet opengoip-pptp.service; then
+        # A retained VPN is already running. Its new Wants dependency needs an explicit start.
+        systemctl start opengoip-voice.service
+        # Type=exec reports that Python started before it binds the SIP socket.
+        for attempt in {1..10}; do
+            if systemctl is-active --quiet opengoip-voice.service &&
+                    ss -H -lun 'src 10.243.84.1 sport = :5060' | grep . >/dev/null; then break; fi
+            (( attempt < 10 )) || fail 'Check journalctl -u opengoip-voice.service. The tunnel SIP listener is unavailable.'
+            sleep 1
+        done
+    else
+        printf '%s\n' 'Voice will start when the device VPN is active.'
+    fi
 fi
 
 for service in serve gateway-listen remote-sim-listen provision-listen telegram-forward; do

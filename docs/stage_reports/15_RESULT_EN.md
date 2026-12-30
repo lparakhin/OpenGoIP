@@ -2,6 +2,58 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Inbound GSM voice
+
+DIST-03 to DIST-05, ACT-09 to ACT-13, ACT-T10, SEC-03, LANG-01 and LANG-02.
+This is a limited [phase 2](../ACCEPTANCE_EN.md#phase-2) implementation.
+The reference plan and PR 17 at `58286b70` informed the design. That proposal
+uses an earlier schema and returns busy on INVITE. This change uses an
+independent implementation and [migration 132](../../goipcontrol/migrations/132_voice.sql).
+It leaves all lines disabled at upgrade.
+
+* [Signaling](../../goipcore/voice/server.py) handles a subset of RFC 3261 over
+  UDP. [Media](../../goipcore/voice/media.py) supports G.711, RTP sequence and
+  timing checks, RFC 4733 events, SIP INFO menu actions and private stereo WAV files.
+  The server waits for ACK before it starts audio.
+* [Line ownership](../../goipcontrol/voice_store.py) checks the authenticated
+  tunnel address, registration, SIM assignment and modem reservation.
+  [Native dial](../../goipcontrol/native_call.py) keeps its original transport.
+  A second line can accept a call on the same gateway. The GSM journal remains
+  independent. The view links only unique incoming matches.
+* [Portal access](../../goipcontrol/voice_api.py) checks group membership.
+  Only a signed-in administrator can download recordings over HTTPS.
+  [Deployment](../INBOUND_VOICE_EN.md) requires explicit enrollment.
+  The [firmware evidence](../VOICE_FIRMWARE_EN.md) covers 50 gateway packages,
+  six bank packages and three additional research images. Set the SIP destination
+  to the PPP peer. A route to the public PPTP endpoint can use the WAN.
+
+### Voice verification
+
+* `python3 tools/check_dev.py` passed 531 tests and 60 additional checks.
+  [UDP tests](../../tests/test_voice_server.py) exercise four lines on one socket,
+  authentication, duplicate requests, cancellation, missing ACK and timeouts.
+  [Media tests](../../tests/test_voice_media.py) check audio, key handling, loss
+  and storage errors. [Deployment tests](../../tests/test_voice_deploy.py)
+  check service dependencies and generated firewall rules with test doubles.
+* With `GOIP_TEST_DATABASE_URL` set to a disposable PostgreSQL cluster,
+  the following 20 tests passed. They include the SIP-to-WAV path, restore,
+  access control, both orders of modem contention and GSM journal correlation.
+
+```bash
+PYTHONPATH=tests_postgres python3 -m unittest -v test_voice_store test_voice_api test_gateway_calls \
+  test_gateway_registration.GatewayRegistrationTests.test_sip_voice_and_native_dial_never_share_a_modem \
+  test_gateway_registration.GatewayRegistrationTests.test_native_dial_requires_idle_and_correlates_gateway_ack
+```
+
+* `npm run check:portal`, `npm run test:ui` and `python3 tools/build_openapi.py --check`
+  passed. The UI test uses the DOM. Visual inspection is pending.
+
+Check actual VPN routes, firewalls, the offered media port, two-way audio,
+DTMF, the gateway's caller identity and recovery after a tunnel outage on
+authorized equipment. The offline checks do not establish device compatibility.
+A local call that sends no indication to OpenGoIP can escape the busy check.
+The service has no outgoing SIP, general PBX or billing function.
+
 ## Modem poll timing and gateway settings
 
 ARCH-04, GS-001, GS-002, ATREF-004, ATREF-006, ATREF-007, SIM-04, SIM-06,

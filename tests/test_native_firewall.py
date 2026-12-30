@@ -145,6 +145,22 @@ esac
         drop = {'rule': dict(family='inet', table=check.TUNNEL, chain='input', expr=[
             {'match': {'left': {'meta': {'key': 'iifname'}}, 'op': '==', 'right': 'ogpptp*'}}, {'drop': None}])}
         self.assertTrue(check.tunnel_rules(objects + [drop], SERVER))
+        voice = []
+        for port in (5060, {'range': [20000, 20199]}):
+            target = [ntp[0], check.match('udp', 'dport', port)]
+            for expr in ([peer, *target, {'accept': None}], [*target, {'drop': None}]):
+                voice.append({'rule': dict(family='inet', table=check.TUNNEL, chain='input', expr=expr)})
+            dest = {'concat': [{'meta': {'key': 'oif'}}, {'payload': {'protocol': 'ip', 'field': 'daddr'}}]}
+            route = {'match': {'op': '==', 'left': dest, 'right': '@peers'}}
+            origin = [check.match('ip', 'saddr', '10.243.84.1'), check.match('udp', 'sport', port)]
+            for expr in ([route, *origin, {'accept': None}], [*origin, {'drop': None}]):
+                voice.append({'rule': dict(family='inet', table=check.TUNNEL, chain='output', expr=expr)})
+        with patch.dict(check.tunnel_rules.__globals__, VOICE=__file__):
+            self.assertFalse(check.tunnel_rules(objects + [drop], SERVER))
+            self.assertTrue(check.tunnel_rules(objects[:2] + voice + objects[2:] + [drop], SERVER))
+            for index in range(len(voice)):
+                reduced = voice[:index] + voice[index+1:]
+                self.assertFalse(check.tunnel_rules(objects[:2] + reduced + objects[2:] + [drop], SERVER))
         self.assertFalse(check.tunnel_rules(objects[:-1] + [drop, objects[-1]], SERVER))
         for index, value in ((0, {}), (2, check.match('ip', 'length', 256)), (4, check.match('icmp', 'code', 1)),
                              (5, {}), (7, {'drop': None})):

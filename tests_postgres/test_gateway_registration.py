@@ -973,6 +973,45 @@ class GatewayRegistrationTests(PostgresCase):
                 self.assertFalse(cell_locations.tick(self.settings))
                 self.assertEqual(lookup.call_count, 3)
 
+    def test_sip_voice_and_native_dial_never_share_a_modem(self):
+        from goipcontrol.voice_store import VoiceStore
+
+        with self.client() as admin:
+            line, peer, worker, write = self.native_bench(admin, GHSFVT_DIAL_BENCH)
+            sip = ('10.243.84.10', 5060)
+            with Connection(self.settings) as db:
+                db.execute('INSERT INTO pptp_tunnel_sources(device_id,address) VALUES(?,?)', (self.device, sip[0]))
+            store = VoiceStore(self.settings, bytes.fromhex('a1' * 32))
+            cred = store.configure(line, target='201', mode='record', enabled=True)
+            self.assertTrue(store.register(cred, sip, 'registration', 1, 60, 'sip:test@192.0.2.1'))
+            body = {'line_id': line, 'destination': '+12025550123', 'duration_seconds': 5}
+            live = store.begin(cred, sip, 'inbound', body['destination'], '201')
+            self.assertIsNotNone(live)
+            write('calls', body, expected=409)
+            self.assertTrue(store.answered(live))
+            report = admin.get('/api/v1/lines/' + line).json()
+            self.assertTrue(report['dial_busy'])
+            self.assertFalse(report['dial_ready'])
+            write('calls', body, expected=409)
+            self.assertEqual(worker.poll(), [])
+            store.finish(live, 'ended', 0, None)
+            self.assertTrue(admin.get('/api/v1/lines/' + line).json()['dial_ready'])
+
+            write('calls', body, expected=202)
+            self.assertIsNone(store.begin(cred, sip, 'queued', None, '201'))
+            [(probe, address)] = worker.poll()
+            self.assertEqual(address, peer)
+            self.assertIsNone(store.begin(cred, sip, 'checking', None, '201'))
+            [packet] = worker.receive(b'get_gsm_state ' + probe.split()[1] + b' IDLE', peer)
+            self.assertTrue(packet.startswith(b'DIAL '))
+            self.assertIsNone(store.begin(cred, sip, 'waiting', None, '201'))
+            worker.receive(b'DIAL ' + packet.split()[1] + b' ok', peer)
+            self.assertIsNone(store.begin(cred, sip, 'accepted', None, '201'))
+            self.assertEqual(worker.poll(), [])
+            with Connection(self.settings) as db:
+                self.assertEqual(db.execute('SELECT count(*) AS n FROM calls').fetchone()['n'], 1)
+                self.assertEqual(db.execute('SELECT count(*) AS n FROM voice_calls').fetchone()['n'], 1)
+
     def test_native_dial_requires_idle_and_correlates_gateway_ack(self):
         with self.client() as admin:
             line, peer, worker, write = self.native_bench(admin, GHSFVT_DIAL_BENCH)

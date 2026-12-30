@@ -1,0 +1,416 @@
+"""Inbound GoIP calls. One asyncio event loop owns the SIP dialogs and RTP ports."""
+
+import asyncio
+from dataclasses import dataclass
+import logging
+from pathlib import Path
+import re
+import secrets
+import wave
+
+from goipcore.ims import ProtocolError
+from goipcore.ims.sip import get, serialize, tag
+from .media import Media
+from .sdp import Offer
+from .sip import ALLOW, Challenges, Message, authorization, sip_uri, user
+
+LOG = logging.getLogger(__name__)
+
+
+@dataclass
+class Exchange:
+    peer: tuple
+    request: Message
+    local_tag: str
+    deadline: float
+    code: int = 0
+    reply: bytes = b''
+    retry: float | None = None
+    interval: float = 0.5
+    acknowledged: bool = False
+
+
+@dataclass
+class Call:
+    uid: str
+    exchange: Exchange
+    account: object
+    media: Media
+    prompt: Path | None
+    sequence: int
+    check_at: float
+    answered: float | None = None
+    recording: str | None = None
+    digits: int = 0
+    checking: bool = False
+
+
+def check_prompt(directory, name):
+    if not name:
+        return None
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.wav', name):
+        raise ValueError('Invalid prompt file name.')
+    path = directory / 'prompts' / name
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('The prompt is missing.')
+    with wave.open(str(path), 'rb') as audio:
+        if (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) != (1, 2, 8000) or not audio.getnframes():
+            raise ValueError('Supply a mono 8 kHz 16-bit PCM prompt.')
+    return path
+
+
+class VoiceServer(asyncio.DatagramProtocol):
+    """The directory is synchronous. Only database tasks run outside this event loop."""
+
+    def __init__(self, store, host, port, ports, directory, allowed):
+        self.store, self.host, self.port = store, host, port
+        self.ports, self.directory, self.allowed = ports, directory, allowed
+        self.challenges = Challenges()
+        self.transactions = {}
+        self.calls = {}
+        self.byes = {}
+        self.tasks = set()
+        self.closing = False
+        self.loop = asyncio.get_running_loop()
+        self.contact = f'Contact: <sip:voice@{host}:{port}>'
+
+    def connection_made(self, transport):
+        self.transport = transport
+
+    def _submit(self, operation):
+        task = self.loop.create_task(operation)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
+    def datagram_received(self, packet, peer):
+        if self.closing or not self.allowed(peer[0]):
+            return
+        try:
+            msg = Message.read(packet)
+            if msg.status:
+                if msg.method == 'BYE' and msg.status >= 200:
+                    self.byes.pop((peer, msg.branch, msg.call_id), None)
+                return
+            if msg.method == 'ACK':
+                self._ack(msg, peer)
+                return
+            key = msg.tx(peer)
+            if old := self.transactions.get(key):
+                if old.reply:
+                    self.transport.sendto(old.reply, peer)
+                return
+            if len(self.transactions) >= 4096 or len(self.tasks) >= 128:
+                self.transport.sendto(msg.response(peer, 503, secrets.token_hex(8), ('Retry-After: 5',)), peer)
+                return
+            tx = Exchange(peer, msg, tag(msg.to) or secrets.token_hex(10), self.loop.time() + 40)
+            self.transactions[key] = tx
+            self._dispatch(tx)
+        except (ValueError, ProtocolError):
+            # A malformed datagram has no reliable return path.
+            return
+
+    def _reply(self, tx, code, extra=(), sdp=b''):
+        tx.code = code
+        tx.reply = tx.request.response(tx.peer, code, tx.local_tag, extra, sdp)
+        if code >= 200:
+            now = self.loop.time()
+            tx.deadline = now + 32
+            if tx.request.method == 'INVITE':
+                tx.retry = now + 0.5
+        self.transport.sendto(tx.reply, tx.peer)
+
+    def _dialog(self, msg, peer):
+        call = self.calls.get((peer, msg.call_id))
+        if (call and tag(msg.to) == call.exchange.local_tag
+                and tag(msg.origin) == tag(call.exchange.request.origin)):
+            return call
+        return None
+
+    def _dispatch(self, tx):
+        msg, peer = tx.request, tx.peer
+        if msg.method == 'CANCEL':
+            invite = self.transactions.get(msg.tx(peer, 'INVITE'))
+            if not invite or msg.uri != invite.request.uri:
+                self._reply(tx, 481)
+                return
+            tx.local_tag = invite.local_tag
+            self._reply(tx, 200)
+            if invite.code < 200:
+                self._reply(invite, 487)
+            return
+        if msg.method == 'OPTIONS':
+            self._reply(tx, 200, (ALLOW, 'Accept: application/sdp'))
+            return
+        if msg.method in ('BYE', 'INFO') or (msg.method == 'INVITE' and tag(msg.to)):
+            self._in_dialog(tx)
+            return
+        if msg.method not in ('REGISTER', 'INVITE'):
+            self._reply(tx, 501, (ALLOW,))
+            return
+        if 'require' in msg.headers:
+            self._reply(tx, 420, ('Unsupported: ' + ', '.join(msg.headers['require']),))
+            return
+        fields = authorization(msg)
+        if not fields:
+            self._challenge(tx)
+            return
+        if msg.method == 'INVITE':
+            for other in self.transactions.values():
+                r = other.request
+                if (other is not tx and r.method == 'INVITE' and other.peer[0] == peer[0]
+                        and r.call_id == msg.call_id and r.cseq == msg.cseq and tag(r.origin) == tag(msg.origin)):
+                    self._reply(tx, 482)
+                    return
+            self._reply(tx, 100)
+        self._submit(self._authorize(tx, fields))
+
+    def _challenge(self, tx):
+        self._reply(tx, 401, (self.challenges.issue(tx.peer[0], self.loop.time()),))
+
+    async def _authorize(self, tx, fields):
+        msg, peer = tx.request, tx.peer
+        try:
+            account = await asyncio.to_thread(self.store.credential, fields['username'], peer[0])
+            if self.closing or tx.code >= 200:
+                return
+            if not account or not self.challenges.verify(msg, fields, account, peer[0], self.loop.time()):
+                self._challenge(tx)
+                return
+            if msg.method == 'REGISTER':
+                if user(sip_uri(msg.to)) != account.username:
+                    self._reply(tx, 403)
+                    return
+                contact, expires = msg.registration()
+                if 0 < expires < 30:
+                    self._reply(tx, 423, ('Min-Expires: 30',))
+                    return
+                ok = await asyncio.to_thread(self.store.register, account, peer, msg.call_id, msg.cseq, expires, contact)
+                extra = (f'Contact: <{contact}>;expires={expires}',) if expires and ok else ()
+                self._reply(tx, 200 if ok else 400, extra)
+            else:
+                await self._invite(tx, account)
+        except (ValueError, ProtocolError):
+            if tx.code < 200:
+                self._reply(tx, 400)
+        except Exception as exc:
+            LOG.error('Voice request failed (%s).', type(exc).__name__)
+            if tx.code < 200:
+                self._reply(tx, 503)
+
+    async def _invite(self, tx, account):
+        msg, peer = tx.request, tx.peer
+        key = peer, msg.call_id
+        if user(msg.uri) != account.target or user(sip_uri(msg.to)) != account.target:
+            self._reply(tx, 404)
+            return
+        if key in self.calls:
+            self._reply(tx, 486)
+            return
+        sip_uri(get(msg.headers, 'contact'))
+        caller = user(sip_uri(msg.origin))
+        if not re.fullmatch(r'\+?[0-9*#]{1,32}', caller):
+            caller = None
+        if account.mode != 'reject':
+            if get(msg.headers, 'content-type', '').split(';')[0].strip().lower() != 'application/sdp':
+                self._reply(tx, 415)
+                return
+            try:
+                offer = Offer.parse(msg.body)
+            except (ValueError, ProtocolError):
+                self._reply(tx, 488)
+                return
+        uid = await asyncio.to_thread(self.store.begin, account, peer, msg.call_id, caller, account.target)
+        if not uid:
+            if tx.code < 200:
+                self._reply(tx, 486)
+            return
+        media = None
+        reason = 'failed'
+        try:
+            if tx.code >= 200 or self.closing:
+                reason = 'cancelled'
+                return
+            if account.mode == 'reject':
+                self._reply(tx, 486)
+                reason = 'rejected'
+                return
+            prompt = check_prompt(self.directory, account.prompt)
+            self._reply(tx, 180)
+            media = await Media.open(self.host, self.ports, peer[0], offer.port, offer.codec, offer.event,
+                                     lambda digit: self._digit(key, digit))
+            if tx.code >= 200 or self.closing:
+                reason = 'cancelled'
+                return
+            answer = offer.answer(self.host, media.port)
+            self.calls[key] = Call(uid, tx, account, media, prompt, msg.cseq, self.loop.time() + 5)
+            self._reply(tx, 200, (self.contact, ALLOW), answer)
+        except (OSError, EOFError, ValueError, wave.Error):
+            if tx.code < 200:
+                self._reply(tx, 480)
+        finally:
+            if key not in self.calls or self.calls[key].uid != uid:
+                if media:
+                    media.close()
+                await asyncio.to_thread(self.store.finish, uid, reason, 0, None)
+
+    def _ack(self, msg, peer):
+        tx = self.transactions.get(msg.tx(peer, 'INVITE'))
+        if tx and tx.code >= 300 and tag(msg.to) == tx.local_tag:
+            tx.retry = None
+            tx.deadline = self.loop.time() + 5
+            return
+        call = self._dialog(msg, peer)
+        if not call or call.exchange.request.cseq != msg.cseq or call.exchange.acknowledged:
+            return
+        call.exchange.acknowledged = True
+        call.exchange.retry = None
+        self._submit(self._answer(call))
+
+    async def _answer(self, call):
+        key = call.exchange.peer, call.exchange.request.call_id
+        try:
+            ok = await asyncio.to_thread(self.store.answered, call.uid)
+            if self.calls.get(key) is not call:
+                return
+            if ok is False:
+                self._end(key, 'interrupted')
+                return
+            path = self._recording(call) if call.account.mode == 'record' else None
+            call.media.start(call.prompt, path)
+            call.recording = path.name if path else None
+            call.answered = self.loop.time()
+        except Exception as exc:
+            LOG.error('Voice answer failed (%s).', type(exc).__name__)
+            self._end(key, 'failed')
+
+    def _recording(self, call):
+        return self.directory / 'recordings' / f'{call.uid}.wav'
+
+    def _in_dialog(self, tx):
+        msg = tx.request
+        call = self._dialog(msg, tx.peer)
+        if not call:
+            self._reply(tx, 481)
+            return
+        if msg.cseq <= call.sequence:
+            self._reply(tx, 500)
+            return
+        call.sequence = msg.cseq
+        key = tx.peer, msg.call_id
+        if msg.method == 'BYE':
+            self._reply(tx, 200)
+            self._end(key, 'ended', send_bye=False)
+        elif msg.method == 'INFO':
+            digit = msg.info_digit()
+            if digit and call.answered is not None:
+                self._reply(tx, 200)
+                self._digit(key, digit)
+            else:
+                self._reply(tx, 415 if not digit else 480)
+        else:
+            # Keep the original media agreement. No hold or codec change in this profile.
+            self._reply(tx, 488)
+
+    def _digit(self, key, digit):
+        call = self.calls.get(key)
+        if not call or call.answered is None:
+            return
+        call.digits += 1
+        action = call.account.actions.get(digit)
+        if action == 'hangup':
+            self._end(key, 'ended')
+        elif not call.recording:
+            try:
+                if action == 'record':
+                    path = self._recording(call)
+                    call.media.record(path)
+                    call.recording = path.name
+                elif action == 'repeat' and call.prompt:
+                    call.media.play(call.prompt)
+            except (OSError, EOFError, ValueError, RuntimeError, wave.Error):
+                self._end(key, 'failed')
+
+    def _end(self, key, reason, *, send_bye=True):
+        call = self.calls.pop(key, None)
+        if not call:
+            return
+        tx = call.exchange
+        tx.retry = None
+        call.media.close()
+        if call.media.error:
+            reason = 'failed'
+        self._submit(self._finish(call, reason))
+        if send_bye:
+            msg = tx.request
+            branch = 'z9hG4bK-' + secrets.token_hex(12)
+            uri = sip_uri(get(msg.headers, 'contact'))
+            packet = serialize([
+                f'BYE {uri} SIP/2.0', f'Via: SIP/2.0/UDP {self.host}:{self.port};branch={branch};rport',
+                f'From: {msg.to};tag={tx.local_tag}', f'To: {msg.origin}', f'Call-ID: {msg.call_id}',
+                'CSeq: 1 BYE', 'Max-Forwards: 70',
+            ])
+            now = self.loop.time()
+            self.byes[tx.peer, branch, msg.call_id] = (packet, now + 0.5, 0.5, now + 32)
+            self.transport.sendto(packet, tx.peer)
+
+    async def _finish(self, call, reason):
+        try:
+            await asyncio.to_thread(self.store.finish, call.uid, reason, call.digits, call.recording,
+                                    audio_received=call.media.audio_received)
+        except Exception as exc:
+            # The database deadline also releases this reservation after a failure.
+            LOG.error('Cannot finalize voice session (%s).', type(exc).__name__)
+
+    async def _check(self, key, call):
+        try:
+            current = await asyncio.to_thread(self.store.current, call.uid)
+        except Exception as exc:
+            LOG.error('Cannot check the voice assignment (%s).', type(exc).__name__)
+            current = False
+        if self.calls.get(key) is call:
+            if not current:
+                self._end(key, 'interrupted')
+            call.checking = False
+
+    def tick(self, now):
+        for key, tx in list(self.transactions.items()):
+            if now >= tx.deadline:
+                del self.transactions[key]
+                if tx.code < 200:
+                    self._reply(tx, 503)
+                continue
+            if tx.retry is not None and tx.retry <= now:
+                self.transport.sendto(tx.reply, tx.peer)
+                tx.interval = min(4, tx.interval * 2)
+                tx.retry = now + tx.interval
+        for key, (packet, retry, interval, deadline) in list(self.byes.items()):
+            if now >= deadline:
+                del self.byes[key]
+            elif now >= retry:
+                self.transport.sendto(packet, key[0])
+                interval = min(4, interval * 2)
+                self.byes[key] = packet, now + interval, interval, deadline
+        for key, call in list(self.calls.items()):
+            if call.media.error:
+                self._end(key, 'failed')
+            elif call.answered is None and now >= call.exchange.deadline:
+                self._end(key, 'no_ack')
+            elif call.answered is not None and now - call.answered >= call.account.max_seconds:
+                self._end(key, 'timeout')
+            elif call.answered is not None and now - (call.media.last_rx or call.answered) >= 15:
+                self._end(key, 'idle')
+            elif now >= call.check_at and not call.checking:
+                call.check_at = now + 5
+                call.checking = True
+                self._submit(self._check(key, call))
+
+    async def shutdown(self):
+        self.closing = True
+        for key in list(self.calls):
+            self._end(key, 'interrupted')
+        while self.tasks:
+            # A batch of already completed tasks need not yield to their done callbacks.
+            batch = tuple(self.tasks)
+            await asyncio.gather(*batch, return_exceptions=True)
+            self.tasks.difference_update(batch)
+        self.transport.close()

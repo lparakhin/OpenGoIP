@@ -31,6 +31,9 @@ def issue(db, line_id, plan=None):
         return 'The assigned SIM must be registered before dialing.'
     if not report['dial_admitted']:
         return PROFILE_REQUIRED
+    if db.execute('SELECT FROM active_voice_lines WHERE line_id=? UNION ALL '
+                  'SELECT FROM gateway_outgoing_lines WHERE line_id=?', (line_id, line_id)).fetchone() is not None:
+        return 'The line has an active voice call.'
     return None
 
 
@@ -55,9 +58,7 @@ def create(db, user, ident, body):
 
 
 def busy(db, line_id):
-    return db.execute("SELECT id FROM calls WHERE line_id=? AND "
-                      "(status IN ('queued','checking','waiting') OR reserve_until>clock_timestamp())",
-                      (line_id,)).fetchone() is not None
+    return db.execute("SELECT line_id FROM reserved_call_lines WHERE line_id=?", (line_id,)).fetchone() is not None
 
 
 def dial_packet(native_id, key, destination, duration):

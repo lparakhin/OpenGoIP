@@ -63,6 +63,7 @@ def capability(db, line, capability_name):
 
 def busy(db, line, device):
     return bool(db.execute("SELECT id FROM job_attempts WHERE device_id=? AND phase IN ('claimed','dispatching')", (device,)).fetchone()
+                or db.execute('SELECT 1 FROM active_voice_lines WHERE line_id=?', (line,)).fetchone()
                 or db.execute('SELECT run_id FROM activity_calls WHERE line_id=? AND closed_at IS NULL', (line,)).fetchone())
 
 

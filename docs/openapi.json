@@ -2612,7 +2612,11 @@
                               },
                               "dial_ready": {
                                 "type": "boolean",
-                                "description": "The assigned SIM is registered and the gateway has the dial test profile."
+                                "description": "The SIM is registered, the gateway supports dial tests and the line has no call reservation."
+                              },
+                              "dial_busy": {
+                                "type": "boolean",
+                                "description": "A gateway call, dial test or inbound SIP session reserves this line."
                               },
                               "ussd_menu_supported": {
                                 "type": "boolean",
@@ -2893,7 +2897,11 @@
                     },
                     "dial_ready": {
                       "type": "boolean",
-                      "description": "The assigned SIM is registered and the gateway has the dial test profile."
+                      "description": "The SIM is registered, the gateway supports dial tests and the line has no call reservation."
+                    },
+                    "dial_busy": {
+                      "type": "boolean",
+                      "description": "A gateway call, dial test or inbound SIP session reserves this line."
                     },
                     "ussd_menu_supported": {
                       "type": "boolean",
@@ -36037,6 +36045,380 @@
           ]
         },
         "x-required-scope": "ussd.execute"
+      }
+    },
+    "/api/v1/lines/{id}/voice": {
+      "get": {
+        "summary": "Read SIP registration and the last ten visible voice sessions",
+        "description": "The session must have access to the line and to the SIM of each call. Only HTTPS administrators receive recording identifiers.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "registration": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "",
+                      "enum": [
+                        "unconfigured",
+                        "disabled",
+                        "registered",
+                        "unregistered"
+                      ],
+                      "minLength": 1
+                    },
+                    "sip_over_pptp": {
+                      "type": "string",
+                      "maxLength": 256,
+                      "description": "Internal SIP proxy and registrar for gateway lines. Use UDP.",
+                      "minLength": 1
+                    },
+                    "mode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 256,
+                          "description": "",
+                          "enum": [
+                            "reject",
+                            "record",
+                            "ivr"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 10,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "started_at": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "format": "date-time",
+                            "minLength": 1
+                          },
+                          "mode": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "enum": [
+                              "reject",
+                              "record",
+                              "ivr"
+                            ],
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": "",
+                            "enum": [
+                              "ringing",
+                              "answered",
+                              "ended",
+                              "rejected",
+                              "cancelled",
+                              "no_ack",
+                              "idle",
+                              "timeout",
+                              "failed",
+                              "interrupted"
+                            ],
+                            "minLength": 1
+                          },
+                          "recorded": {
+                            "type": "boolean"
+                          },
+                          "recording_id": {
+                            "type": "string",
+                            "maxLength": 32,
+                            "description": "Identifier for an available recording.",
+                            "pattern": "^[a-f0-9]{32}$"
+                          },
+                          "audio_received": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ],
+                            "description": "The completed call received valid G.711 RTP from the assigned PPTP peer."
+                          },
+                          "gsm_report": {
+                            "type": "boolean",
+                            "description": "One matching GSM call report in the time window."
+                          }
+                        },
+                        "required": [
+                          "started_at",
+                          "mode",
+                          "status",
+                          "recorded",
+                          "gsm_report",
+                          "audio_received"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "registration",
+                    "mode",
+                    "items",
+                    "sip_over_pptp"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/lines/{id}/voice/{recording_id}": {
+      "get": {
+        "summary": "Download a completed voice recording",
+        "description": "Requires an HTTPS administrator session. The portal audits each download.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "Identifier for an available recording.",
+              "pattern": "^[a-f0-9]{32}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/call-history": {

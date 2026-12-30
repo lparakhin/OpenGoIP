@@ -4,6 +4,12 @@ An independent platform for SIM/Remote SIM, SMS/USSD, RADMIN, and distributed Go
 
 This is a separate English edition of the 0.17 development repository. The working portal, API messages, editable documentation, and development prompts use English. Original firmware, vendor manuals, source snapshots, and research evidence retain their original language and bytes. Russian SMS/USSD fixtures remain valid payload examples.
 
+## Answer incoming GSM calls
+
+Follow the [inbound voice guide](docs/INBOUND_VOICE_EN.md) to enable the optional SIP listener,
+configure a line, play a menu and record audio. Check the [gateway VPN settings](docs/VOICE_FIRMWARE_EN.md)
+before the first call.
+
 ## Connect an external application
 
 See the [HTTPS API guide](docs/EXTERNAL_DEVELOPER_API_EN.md) and [external OpenAPI contract](docs/openapi-external.json).

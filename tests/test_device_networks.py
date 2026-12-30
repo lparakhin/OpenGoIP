@@ -48,6 +48,12 @@ stop_application
                                       capture_output=True, check=True, text=True).stdout
 
             commands = update()
+            self.assertIn('stop opengoip.target', update(with_voice='true'))
+            voice_unit = root / 'etc/systemd/system/opengoip-pptp.service.wants/opengoip-voice.service'
+            voice_unit.parent.mkdir()
+            voice_unit.touch()
+            self.assertNotIn('stop opengoip.target', update(with_voice='true'))
+            self.assertIn('stop opengoip-voice.service', update(with_voice='true'))
             self.assertNotIn('stop opengoip.target', commands)
             self.assertNotIn('restart opengoip-ports.service', commands)
             self.assertIn('enable --now opengoip-firewall-check.timer', commands)

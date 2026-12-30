@@ -15,6 +15,7 @@ DEVICE = {'tcp': [1920, 3977, 56012, 56212], 'udp': [44444, 56011, 56211]}
 PUBLIC = {**DEVICE, 'tcp': sorted([80, 443, 8443, *DEVICE['tcp']])}
 TUNNEL = 'opengoip_pptp'
 GUARD = 'opengoip_pptp_source'
+VOICE = '/etc/systemd/system/opengoip-pptp.service.wants/opengoip-voice.service'
 
 
 def command(*args, check=True):
@@ -96,18 +97,31 @@ def tunnel_rules(objects, address):
     # A full nftables reload can remove the destination translation even when
     # firewalld still lists the listener ports. Only authenticated peers use it.
     pending = {(chain, proto) for chain in ('prerouting', 'input') for proto in DEVICE}
-    ntp = [match('ip', 'daddr', '10.243.84.1'), match('udp', 'dport', 123)]
     pair = {'concat': [{'meta': {'key': 'iif'}}, {'payload': {'protocol': 'ip', 'field': 'saddr'}}]}
     peer = {'match': {'op': '==', 'left': pair, 'right': '@peers'}}
     echo = False
-    ntp_rules = [[peer, *ntp, {'accept': None}], [*ntp, {'drop': None}]]
+    local_rules = []
+    outbound = []
+    destination = {'concat': [{'meta': {'key': 'oif'}}, {'payload': {'protocol': 'ip', 'field': 'daddr'}}]}
+    route = {'match': {'op': '==', 'left': destination, 'right': '@peers'}}
+    voice_ports = [5060, {'range': [20000, 20199]}] if os.path.isfile(VOICE) else []
+    for port in voice_ports:
+        local = [match('ip', 'saddr', '10.243.84.1'), match('udp', 'sport', port)]
+        outbound.extend([[route, *local, {'accept': None}], [*local, {'drop': None}]])
+    for port in [123, *voice_ports]:
+        local = [match('ip', 'daddr', '10.243.84.1'), match('udp', 'dport', port)]
+        local_rules.extend([[peer, *local, {'accept': None}], [*local, {'drop': None}]])
     for (family, table, chain), rule in paths(objects):
-        if family != 'inet' or table != TUNNEL or chain not in ('prerouting', 'input'):
+        if family != 'inet' or table != TUNNEL or chain not in ('prerouting', 'input', 'output'):
             continue
         expr = [entry for entry in rule['expr'] if 'counter' not in entry]
+        if chain == 'output':
+            if not outbound or expr != outbound.pop(0):
+                return False
+            continue
         if chain == 'input':
-            if ntp_rules:
-                if expr != ntp_rules.pop(0):
+            if local_rules:
+                if expr != local_rules.pop(0):
                     return False
                 continue
             if not echo and any('drop' in entry or 'reject' in entry for entry in expr):
@@ -125,7 +139,7 @@ def tunnel_rules(objects, address):
         for proto, ports in DEVICE.items():
             if match(proto, 'dport', {'set': ports}) in expr:
                 pending.discard((chain, proto))
-    return not pending and not ntp_rules and echo
+    return not pending and not local_rules and not outbound and echo
 
 
 def inspect(address):
@@ -133,7 +147,8 @@ def inspect(address):
     objects = json.loads(command('nft', '-j', 'list', 'ruleset').stdout)['nftables']
     native = (status['source_guard'] == 'present' and firewall_ports(status['backend'], objects, address))
     active = command('systemctl', 'is-active', '--quiet', 'opengoip-pptp.service', check=False).returncode == 0
-    vpn = not active or (all(status.get(key) in ('present', 'not_required') for key in ('tcp_1723', 'gre', 'ntp'))
+    required = ('tcp_1723', 'gre', 'ntp') + (('sip', 'rtp') if os.path.isfile(VOICE) else ())
+    vpn = not active or (all(status.get(key) in ('present', 'not_required') for key in required)
                          and tunnel_rules(objects, address))
     return native, vpn
 

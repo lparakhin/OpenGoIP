@@ -1312,6 +1312,31 @@ schemas['DialTest'] = request({
     'duration_seconds': {'type': 'integer', 'minimum': 1, 'maximum': 60, 'default': 5},
 }, ('line_id', 'destination'))
 schemas['DialTest']['additionalProperties'] = False
+voice_route = '/api/v1/lines/{id}/voice'
+recording_route = voice_route + '/{recording_id}'
+voice_id = string('Identifier for an available recording.', 32, pattern='^[a-f0-9]{32}$')
+voice_mode = ['reject', 'record', 'ivr']
+operation('get', voice_route, 'Read SIP registration and the last ten visible voice sessions',
+          description='The session must have access to the line and to the SIM of each call. '
+                      'Only HTTPS administrators receive recording identifiers.')
+paths[voice_route]['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'registration': string(enum=['unconfigured', 'disabled', 'registered', 'unregistered']),
+    'sip_over_pptp': string('Internal SIP proxy and registrar for gateway lines. Use UDP.'),
+    'mode': {'anyOf': [string(enum=voice_mode), {'type': 'null'}]},
+    'items': {'type': 'array', 'maxItems': 10, 'items': request({
+        'started_at': string(format='date-time'), 'mode': string(enum=voice_mode),
+        'status': string(enum=['ringing', 'answered', 'ended', 'rejected', 'cancelled', 'no_ack',
+                               'idle', 'timeout', 'failed', 'interrupted']),
+        'recorded': {'type': 'boolean'}, 'recording_id': voice_id,
+        'audio_received': {'type': ['boolean', 'null'], 'description': 'The completed call received valid G.711 RTP from the assigned PPTP peer.'},
+        'gsm_report': {'type': 'boolean', 'description': 'One matching GSM call report in the time window.'},
+    }, ('started_at', 'mode', 'status', 'recorded', 'gsm_report', 'audio_received'))},
+}, ('registration', 'mode', 'items', 'sip_over_pptp'))
+operation('get', recording_route, 'Download a completed voice recording',
+          description='Requires an HTTPS administrator session. The portal audits each download.',
+          params=({'name': 'recording_id', 'in': 'path', 'required': True, 'schema': voice_id},))
+paths[recording_route]['get']['responses']['200']['content'] = {
+    'audio/wav': {'schema': {'type': 'string', 'format': 'binary'}}}
 history_route = '/api/v1/call-history'
 operation('get', history_route, 'List GoIP calls and incoming VoWiFi calls',
           description='GSM call reports over SMS Server and incoming IMS voice calls. Group scope applies. Viewers cannot read or search numbers '
@@ -1765,7 +1790,8 @@ for resource, properties in (
                'can_reinitialize_sim': {'type': 'boolean', 'description': 'The administrator can select C40 for this SIM route. Dispatch requires an idle line.'},
                'imei_report_source': {'type': 'string', 'enum': ['sms', 'sim']},
                'sim_source_kind': string('Provider type of the assigned SIM. Only visible with access to the assignment.'),
-               'dial_ready': {'type': 'boolean', 'description': 'The assigned SIM is registered and the gateway has the dial test profile.'},
+               'dial_ready': {'type': 'boolean', 'description': 'The SIM is registered, the gateway supports dial tests and the line has no call reservation.'},
+               'dial_busy': {'type': 'boolean', 'description': 'A gateway call, dial test or inbound SIP session reserves this line.'},
                'ussd_menu_supported': {'type': 'boolean', 'description': 'The admitted gateway firmware supports operator USSD replies.'},
                'imei_reported_at': string(format='date-time')}),
 ):
