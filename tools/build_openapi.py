@@ -48,6 +48,11 @@ if __name__ == '__main__':
             parser.exit(1, 'Document subscription countries, serving networks and separate roaming evidence.\n')
     if 'post' not in paths.get('/api/v1/dashboards/cell-operator', {}):
         parser.exit(1, 'Document the line-specific serving network code for the map.\n')
+    for schema in ('DeviceSetup', 'DeviceSetupPreferences'):
+        provision = document['components']['schemas'][schema]['properties']['provision']['anyOf'][0]
+        if (provision['properties']['gateway_defaults']['type'] != 'boolean'
+                or 'auto' not in provision['properties']['profile']['enum']):
+            parser.exit(1, 'Document automatic gateway settings and template selection.\n')
     registration = paths['/api/v1/devices/{id}/registration']['post']['requestBody']['content']['application/json']['schema']
     if not any(set(option['required']) == {'protocol', 'lines', 'base_id', 'secret'}
                and option['properties']['secret']['writeOnly'] and option['properties']['base_id']['type'] == 'string'

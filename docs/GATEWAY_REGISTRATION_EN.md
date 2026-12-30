@@ -4,7 +4,7 @@ Use the PostgreSQL portal. SMS and RADMIN registration require schema 16 or late
 
 **Remote SIM** has its own server address, base ID, password, transport, and listener. It requires schema 17. [Remote SIM registration](REMOTE_SIM_REGISTRATION_EN.md)
 
-Open **Device setup** to configure RADMIN, SMS Server, and Remote SIM on a gateway. Optional Auto-provision publishes selected saved settings to the approved device address. [Device setup and Auto-provision](DEVICE_AUTO_PROVISION_EN.md)
+Open **Device setup** to configure RADMIN, SMS Server, and Remote SIM on a gateway. [Auto-provision](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings) can create missing credentials and publish Long Command and SMS Server settings for all physical gateway lines. For manual setup, use the procedures below.
 
 ## Prepare the server
 

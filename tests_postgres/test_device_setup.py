@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from goipcontrol import device_identity, device_setup, gateway_registration, provision_listener
+from goipcontrol import device_identity, device_setup, gateway_listener, gateway_registration, provision_listener
 from goipcontrol.database import Connection, migrate
 from goipcontrol.postgres_backup import pause_restored_access
 from portal.api import dispatch
@@ -104,6 +104,187 @@ class DeviceSetupTests(PostgresCase):
                     device_identity.save(db, ident, now, dict(serial='Different'))
                 self.assertIsNone(portal.get(path).json()['provision_profile'])
                 self.assertEqual(client.get(url + serial + '.cfg').status_code, 404)
+
+    def test_gateway_defaults_from_inventory_to_authenticated_line_reports(self):
+        migrate(self.settings)
+        key = gateway_registration.wrapping_key(self.settings)
+        cases = [
+            (1, 'goip1-ghsfvt', device_identity.GHS_LIVE[-1]),
+            (4, 'goip-gst', device_identity.GST_LIVE),
+            (8, 'goip-gs', 'GS-4.01-102'),
+            (16, 'goip-gst', device_identity.GST_MONITOR_FIX),
+            (32, 'goip-gst', device_identity.GST_MONITOR_FIX),
+        ]
+        with self.client() as portal, self.firmware() as client:
+            headers = self.login(portal)
+            group = self.submit(portal, headers, {'name': 'Gateway profiles'}, '/api/v1/groups').json()['id']
+            for count, template, firmware in cases:
+                serial = f'Auto{count}'
+                body = fixture(capacity=count, serial=serial, profile=template)
+                body['group_id'] = group
+                setup = body['setup']
+                setup.update(sim=None, sms=None)
+                setup['provision']['gateway_defaults'] = True
+                created = self.submit(portal, headers, body, idem=serial)
+                self.assertEqual(created.status_code, 200, created.text)
+                self.assertEqual(self.submit(portal, headers, body, idem=serial).json(), created.json())
+                ident = created.json()['id']
+                path = self.path(ident)
+                meta = portal.get(path).json()
+                self.assertTrue(all(meta['setup'][k] for k in ('sim','sms','gateway_defaults','radmin')))
+                self.assertEqual([x['data_format'] for x in meta['sim']], ['long'] * count)
+                fetch = meta['setup']['provision_url'] + serial + '.cfg'
+                profile = client.get(fetch)
+                self.assertEqual(profile.status_code, 200)
+                cfg = {k: v.strip('"') for k, v in (row.split('=', 1) for row in profile.text.splitlines())}
+                self.assertEqual((cfg['SIMPIPE'], cfg['RMSIM_ENABLE'], cfg['SMB_SVR']), ('2','1',ADDRESS))
+                self.assertEqual(int(cfg['SMB_ID']), meta['sim'][0]['base_id'])
+                self.assertNotIn(cfg['SMB_KEY'], str(meta))
+                with Connection(self.settings) as db, db.write_transaction():
+                    now = db.execute('SELECT clock_timestamp() AS t').fetchone()['t']
+                    device_identity.save(db, ident, now, dict(serial=serial, firmware=firmware,
+                        model='GoIP', reported_capacity=count, capacity_source='xml'), key=key)
+                    ready = db.execute('SELECT profile_id FROM pcsc_line_profiles WHERE device_id=?', (ident,)).fetchall()
+                    self.assertEqual(len(ready), 0 if template == 'goip-gs' else count)
+                    self.assertFalse(any(row['profile_id'] for row in ready))
+                    self.assertFalse(db.execute('SELECT 1 FROM pcsc_verified_profiles').fetchone())
+                    sim = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=?', (ident,)).fetchall()
+                    self.assertTrue(all(device_setup.remote_sim.decrypt(key, row)[0].decode() == cfg['SMB_KEY']
+                                        for row in sim))
+                passwords = set()
+                for line in range(1, count + 1):
+                    prefix = f'L{line}_SMS_'
+                    self.assertEqual([cfg[prefix+k] for k in ('SENDER','SERVER','PORT')], ['1', ADDRESS, '44444'])
+                    wire_id, password = cfg[prefix+'CLI_ID'], cfg[prefix+'CLI_PASSWD']
+                    self.assertEqual(int(wire_id), meta['sim'][line-1]['wire_id'])
+                    self.assertNotIn(password, str(meta))
+                    passwords.add(password)
+                    packet = f'req:12;id:{wire_id};pass:{password};gsm_status:LOGIN;signal:24;pro:Lab;'.encode()
+                    self.assertTrue(gateway_listener.sms_registration(self.settings, key, packet, SOURCE, 15000+line))
+                self.assertEqual(len(passwords), count)
+                self.assertNotIn(cfg['SMB_KEY'], passwords)
+                self.assertEqual(self.submit(portal, headers, setup, path).status_code, 200)
+                after = portal.get(path).json()
+                sms = [x for x in after['items'] if x['protocol'] == 'sms']
+                self.assertEqual(len(sms), count)
+                self.assertTrue(all(x['last_seen'] for x in sms))
+                self.assertTrue(client.get(fetch).content == profile.content)
+                with Connection(self.settings) as db:
+                    logs = str(db.execute('SELECT * FROM audit').fetchall()) + str(
+                        db.execute('SELECT response FROM idempotency').fetchall())
+                    self.assertFalse(any(s in logs for s in passwords | {cfg['SMB_KEY']}))
+
+    def test_gateway_defaults_on_a_saved_profile_keep_custom_ids_and_deny_source_changes(self):
+        migrate(self.settings)
+        body = fixture(serial='Short')
+        setup = body['setup']
+        setup['sim']['data_format'] = 'short'
+        setup['sms'] = None
+        with self.client() as portal, self.firmware() as client:
+            headers = self.login(portal)
+            created = self.submit(portal, headers, body)
+            ident = created.json()['id']
+            path = self.path(ident)
+            registration = f'/api/v1/devices/{ident}/registration'
+            url = portal.get(path).json()['setup']['provision_url']
+            fetch = url + 'Short.cfg'
+            self.assertIn('SIMPIPE="1"', client.get(fetch).text)
+            saved = {'protocol':'sms', 'line':2, 'wire_id':'keep-me', 'secret':'custom', 'source_ip':OTHER_SITE}
+            self.assertEqual(self.submit(portal, headers, saved, registration).status_code, 200)
+            preferences = {'serial':'Short', 'provision':{
+                'gateway_defaults':True, 'profile':'goip-gst', 'source_ip':SOURCE,
+                'refresh_seconds':900, 'services':[]}}
+            def publish():
+                return portal.patch(path, json=preferences, headers={**headers, 'Idempotency-Key':uuid4().hex})
+
+            self.assertEqual(publish().status_code, 422)
+            meta = portal.get(path).json()
+            self.assertFalse(meta['setup']['gateway_defaults'])
+            self.assertTrue(all(x['data_format'] == 'short' for x in meta['sim']))
+            self.assertEqual(len(meta['items']), 2)
+            self.assertNotIn('SMS_CLI', client.get(fetch).text)
+            saved['source_ip'] = SOURCE
+            self.assertEqual(self.submit(portal, headers, saved, registration).status_code, 200)
+            other = fixture(serial='Collision', base=704)
+            other['setup']['sms'][0]['wire_id'] = '70301'
+            self.assertEqual(self.submit(portal, headers, other).status_code, 200)
+            self.assertEqual(publish().status_code, 200)
+            meta = portal.get(path).json()
+            self.assertTrue(meta['setup']['gateway_defaults'])
+            self.assertIsNone(meta['setup']['last_download'])
+            self.assertEqual(meta['setup']['provision_url'], url)
+            self.assertTrue(all(x['data_format'] == 'long' for x in meta['sim']))
+            cfg = client.get(fetch).text
+            for field in ('SIMPIPE="2"','SMB_ID="703"','SMB_KEY="fixture-sim-secret"','SMB_RC4_KEY="fixture-rc4-key"',
+                          'L2_SMS_CLI_ID="keep-me"', 'L2_SMS_CLI_PASSWD="custom"'):
+                self.assertIn(field, cfg)
+            self.assertNotIn('L1_SMS_CLI_ID="70301"', cfg)
+            self.assertNotIn('RADMIN_ENABLE', cfg)
+            self.assertEqual(publish().status_code, 200)
+            self.assertTrue(client.get(fetch).text == cfg)
+            short = {**setup['sim'], 'protocol':'sim', 'line':0, 'source_ip':SOURCE}
+            self.assertEqual(self.submit(portal, headers, short, registration).status_code, 422)
+            self.assertTrue(client.get(fetch).text == cfg)
+            revoked = portal.request('DELETE', registration, json={'protocol':'sms', 'line':2},
+                                     headers={**headers, 'Idempotency-Key':'revoke'})
+            self.assertEqual(revoked.status_code, 200)
+            self.assertEqual(client.get(fetch).status_code, 404)
+            self.assertFalse(any(x.get('line') == 2 for x in portal.get(path).json()['items']))
+            preferences['provision'].update(gateway_defaults=False, services=['sim'])
+            self.assertEqual(publish().status_code, 200)
+            self.assertEqual(self.submit(portal, headers, short, registration).status_code, 200)
+            self.assertIn('SIMPIPE="1"', client.get(fetch).text)
+            self.assertNotIn('SMS_CLI', client.get(fetch).text)
+
+    def test_gateway_defaults_follow_detected_lines_without_replacing_active_accounts(self):
+        migrate(self.settings)
+        body = fixture(capacity=4, serial='Grow')
+        body['setup']['provision']['gateway_defaults'] = True
+        key = gateway_registration.wrapping_key(self.settings)
+        with self.client() as portal, self.firmware() as client:
+            headers = self.login(portal)
+            ident = self.submit(portal, headers, body).json()['id']
+            path = self.path(ident)
+            fetch = portal.get(path).json()['setup']['provision_url'] + 'Grow.cfg'
+            self.assertNotIn('L5_SMS_CLI_ID', client.get(fetch).text)
+            with Connection(self.settings) as db, db.write_transaction():
+                def generations():
+                    return db.execute(
+                        "SELECT generation FROM gateway_credentials WHERE device_id=? AND line<=4 "
+                        "UNION SELECT generation FROM remote_sim_credentials WHERE device_id=? AND ordinal<=4 "
+                        "ORDER BY generation", (ident,ident)).fetchall()
+
+                before = generations()
+                now = db.execute('SELECT clock_timestamp() AS t').fetchone()['t']
+                fields = dict(serial='Grow', model='GoIP', firmware=device_identity.GST_MONITOR_FIX,
+                              reported_capacity=8, capacity_source='xml')
+                device_identity.save(db, ident, now, fields, key=key)
+                device_identity.save(db, ident, now, fields, key=key)
+                self.assertEqual(before, generations())
+            cfg = client.get(fetch).text
+            self.assertIn('L4_SMS_CLI_ID="Grow-4"', cfg)
+            self.assertIn('L8_SMS_CLI_ID="70308"', cfg)
+            self.assertNotIn('L9_SMS_CLI_ID', cfg)
+            self.assertEqual(len(portal.get(path).json()['sim']), 8)
+
+    def test_gateway_defaults_require_admin_and_gateway_and_valid_template(self):
+        migrate(self.settings)
+        with self.client() as portal:
+            headers = self.login(portal)
+            for body, value in [(fixture('simbank',32,profile='smbt32'), True), (fixture(), 'true'), (fixture(), None)]:
+                body['setup']['provision']['gateway_defaults'] = value
+                self.assertEqual(self.submit(portal, headers, body).status_code, 422)
+            body = fixture()
+            body['setup']['provision'].update(gateway_defaults=True, profile='auto')
+            body['setup'].update(sms=None, sim=None, radmin=None)
+            self.assertEqual(self.submit(portal, headers, body).status_code, 422)
+            body['setup']['provision']['profile'] = 'goip-gst'
+            with self.client() as viewer:
+                self.assertEqual(self.submit(viewer, self.login(viewer, 'viewer'), body).status_code, 403)
+            with Connection(self.settings) as db:
+                for table in ('devices','device_setup','gateway_credentials','remote_sim_credentials'):
+                    self.assertIsNone(db.execute(f'SELECT 1 FROM {table}').fetchone())
+            self.assertEqual(self.submit(portal, headers, body).status_code, 200)
 
     def test_profile_download_via_own_tunnel_address(self):
         migrate(self.settings)
@@ -406,8 +587,19 @@ class DeviceSetupTests(PostgresCase):
         migrate(self.settings, target=18)
         body = fixture()
         user = {'id': self.admin, 'role': 'admin', 'username': 'admin'}
-        with Connection(self.settings) as db:
-            ident = device_setup.write(db, self.settings, user, None, body, 'schema18-gateway')['id']
+        # Populate the original shape. New saves require the current schema.
+        with Connection(self.settings) as db, db.write_transaction():
+            setup = body.pop('setup')
+            ident = device_setup.create(db, user, 'devices', body)['id']
+            key = gateway_registration.wrapping_key(self.settings)
+            device = gateway_registration.device(db, user, ident)
+            device_setup.save_legacy(db, user, ident, 'radmin', 0, key, setup['radmin'], SOURCE, None)
+            for item in setup['sms']:
+                device_setup.save_legacy(db, user, ident, 'sms', item['line'], key, item, SOURCE, None)
+            device_setup.save_sim(db, device, key, setup['sim'], SOURCE)
+            db.execute("INSERT INTO device_setup VALUES(?,?,?,true,true,true,'goip-gst',900,?,NULL)",
+                       (ident, ADDRESS, SOURCE, uuid4().hex))
+            body['setup'] = setup
         migrate(self.settings)
         with (self.client() as portal, self.firmware(network='0.0.0.0/0') as fixed,
               self.firmware(OTHER_SITE, network='0.0.0.0/0') as changed):
@@ -417,6 +609,7 @@ class DeviceSetupTests(PostgresCase):
             url = saved['setup']['provision_url']
             fetch = url + 'FIXTURE123.cfg&type=5vt'
             self.assertEqual(saved['setup']['source_ip'], SOURCE)
+            self.assertFalse(saved['setup']['gateway_defaults'])
             self.assertEqual(fixed.get(fetch).status_code, 200)
             self.assertEqual(changed.get(fetch).status_code, 404)
             update = deepcopy(body['setup'])

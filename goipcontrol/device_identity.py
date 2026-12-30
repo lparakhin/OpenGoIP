@@ -8,7 +8,7 @@ from goipcore.sim_identity import IMEI, identity
 from portal.db import uid
 from portal.resources import audit
 
-from . import remote_sim_registration
+from . import gateway_provision, remote_sim_registration
 
 
 GATEWAY_STATUS = '/default/en_US/status.xml'
@@ -404,6 +404,8 @@ def save_ports(db, device, observed_at, count, source, key):
     audit(db, actor, 'gateway.lines.expanded', ident, f'{previous} to {count} via {source}')
     if not remote_sim_registration.extend_gateway(db, device, key):
         audit(db, actor, 'gateway.lines.sim_setup_required', ident)
+    else:
+        gateway_provision.extend_sms(db, actor, {**device, 'capacity': count}, key, previous)
 
 
 def save_imei(db, device_id, ordinal, source, generation, value):

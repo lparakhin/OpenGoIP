@@ -359,7 +359,7 @@ If the portal shows **NTP paused**, check `timedatectl show -p NTPSynchronized -
 ## Add equipment and check its connection
 
 1. Open **GoIP gateways** or **SIM Bank** and select **Add gateway** or **Add SIM Bank**.
-2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Use **Inventory options** to reserve lines or slots before the first status report. Enable **SMS Server** or **Remote SIM** if the device uses those services. On a multiport gateway, use **Generate SMS Client IDs** to enter one SMS base ID and password. Clear this option to set each line separately.
+2. Enter the RADMIN ID and key for a gateway, or the Remote SIM base ID and password for a SIMbank. Use **Inventory options** to reserve lines or slots before the first status report. For a gateway, [Auto-provision](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings) can configure Remote SIM with Long Command and SMS Server on all lines. For manual setup on a multiport gateway, use **Generate SMS Client IDs** to enter one SMS base ID and password. Clear this option to set each line separately.
 3. For manual setup, copy the server address from **Device setup** and use it in the firmware. Match the ID, credential, and protocol for each service. To let the device download its configuration, select **Device & Auto-provision**, enter the serial number, enable Auto-provision, and use **Copy Provision Server URL** after you save the settings.
 4. Open **Device connections**. Filter by device, service, or result. The log shows the source IPv4 address and port seen by the listener. For devices behind NAT, these are the public endpoint values. A Remote SIM rejection can also show its cause, reported wire ID, and message number. Use **All devices** to see these attempts.
 
@@ -378,7 +378,7 @@ Select a device name to open its card. Administrators can select **Device setup*
 
 Schema 106 preserves existing lines, confirmed counts and assignments. OpenGoIP accepts 1, 4, 8, 16 or 32 consecutive line numbers from a complete status table. It ignores gaps, conflicting columns and filtered reports. The first valid count stays fixed. If the inventory already contains more lines, the list shows both counts and preserves all records. The serial number helps verify device identity. It does not specify the count.
 
-OpenGoIP adds missing lines and extends an existing Remote SIM base ID if the new endpoints are valid. If the audit log shows `gateway.lines.sim_setup_required`, check **Device setup → Remote SIM**. In **Device setup → SMS Server**, select [All unconfigured lines](GATEWAY_REGISTRATION_EN.md#generate-sms-client-ids) to generate SMS Client IDs for the new lines. If you use Auto-provision, check that the selected profile supports the detected count.
+OpenGoIP adds missing lines and extends an existing Remote SIM base ID if the new endpoints are valid. If the audit log shows `gateway.lines.sim_setup_required`, check **Device setup → Remote SIM**. An active automatic gateway profile also adds SMS Server accounts for the new lines. If the audit log shows `gateway.lines.sms_setup_required`, check the source address and save the profile again. For manual setup in **Device setup → SMS Server**, select [All unconfigured lines](GATEWAY_REGISTRATION_EN.md#generate-sms-client-ids) to generate SMS Client IDs for the new lines. If you use Auto-provision, check that the selected profile supports the detected count.
 
 ### Remove a gateway or SIM Bank from the inventory
 
@@ -867,6 +867,12 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 `tcp_transport_timeout` records a timeout reported by the operating system for the TCP connection. TCP keepalive probes can cause this event when the device stops replying. Check the selected slot for a new A1 registration. A VPS capture can show whether that slot starts a new TCP session. [Capture procedure](#read-equipment-details-and-inspect-traffic)
 
 ## Upgrade a native installation
+
+Schema 131 adds [automatic Long Command and SMS Server setup](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings).
+The upgrade keeps existing profiles unchanged. To update a published gateway, open
+**Device setup → Device & Auto-provision**, select **Set up Long Command and SMS Server on all lines**
+and save. Check the next download and the registrations. A change from Short Command requires
+the gateway to reconnect. Use the same server version for the portal and all device listeners.
 
 Schema 130 adds [automatic PC/SC verification](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
 Use the same server version for the API, gateway listener and Remote SIM listener. Keep the existing wrapping key.

@@ -1,5 +1,19 @@
 # Development progress
 
+## Automatic gateway settings
+
+API-A01, API-Q04, INV-01 to INV-04, PCSC-19, PCSC-20 and PCSC-28 to PCSC-30.
+
+[Migration 131](../goipcontrol/migrations/131_gateway_provision.sql) and the
+[profile service](../goipcontrol/gateway_provision.py) add automatic Long Command and SMS Server
+settings for physical gateway lines. See the [procedure](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings)
+and [Stage 13](stage_reports/13_RESULT_EN.md#automatic-gateway-settings) for evidence.
+`python3 tools/check_dev.py` passed 508 application and 60 reference tests.
+`python3 tools/check_external_api.py` checked 73 operations in 17 scenarios.
+The PostgreSQL run passed 51 tests. Profile tests used 61 simulated lines.
+Chromium checked new and existing gateways.
+A static check covered ten gateway packages. Installation and physical verification remain open.
+
 ## Automatic PC/SC verification
 
 API-A01, API-A02, API-Q04, PCSC-19 to PCSC-21, PCSC-24 and PCSC-28 to PCSC-30.

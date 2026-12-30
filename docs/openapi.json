@@ -39762,6 +39762,9 @@
                         "sim": {
                           "type": "boolean"
                         },
+                        "gateway_defaults": {
+                          "type": "boolean"
+                        },
                         "server_ip": {
                           "type": [
                             "string",
@@ -39785,13 +39788,13 @@
                             "null"
                           ],
                           "enum": [
+                            "auto",
                             "goip1-ghsfvt",
                             "goip-gst",
                             "goip-gs",
                             "smbt32",
                             null
-                          ],
-                          "minLength": 1
+                          ]
                         },
                         "refresh_seconds": {
                           "type": "integer",
@@ -39928,7 +39931,7 @@
       },
       "post": {
         "summary": "Save device setup",
-        "description": "Administrator access over HTTPS. Updates the selected services atomically. Use null to omit a service or stop Auto-provision.",
+        "description": "Administrator access over HTTPS. Save the selected services together. With gateway_defaults, null for sim or sms requests automatic setup. Set provision to null to stop Auto-provision.",
         "responses": {
           "200": {
             "description": "Success",
@@ -46605,17 +46608,21 @@
                   "profile": {
                     "type": "string",
                     "enum": [
+                      "auto",
                       "goip1-ghsfvt",
                       "goip-gst",
                       "goip-gs",
                       "smbt32"
-                    ],
-                    "minLength": 1
+                    ]
                   },
                   "refresh_seconds": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 86400
+                  },
+                  "gateway_defaults": {
+                    "type": "boolean",
+                    "description": "Gateways only. Include Remote SIM with Long Command and SMS Server for all physical lines. Use existing credentials and create missing ones. Omit to keep the previous selection. New profiles in the portal send true. Earlier API clients select services explicitly."
                   },
                   "serial": {
                     "type": "string",
@@ -46624,7 +46631,6 @@
                   }
                 },
                 "required": [
-                  "profile",
                   "refresh_seconds"
                 ]
               },
@@ -46655,15 +46661,19 @@
               {
                 "type": "object",
                 "properties": {
+                  "gateway_defaults": {
+                    "type": "boolean",
+                    "description": "Gateways only. Include Remote SIM with Long Command and SMS Server for all physical lines. Use existing credentials and create missing ones. Omit to keep the previous selection. New profiles in the portal send true. Earlier API clients select services explicitly."
+                  },
                   "profile": {
                     "type": "string",
                     "enum": [
+                      "auto",
                       "goip1-ghsfvt",
                       "goip-gst",
                       "goip-gs",
                       "smbt32"
-                    ],
-                    "minLength": 1
+                    ]
                   },
                   "refresh_seconds": {
                     "type": "integer",
@@ -46690,8 +46700,8 @@
                   },
                   "services": {
                     "type": "array",
-                    "minItems": 1,
                     "uniqueItems": true,
+                    "description": "Use an empty list only with automatic gateway settings. Add radmin to include RADMIN.",
                     "items": {
                       "type": "string",
                       "enum": [
@@ -46703,7 +46713,6 @@
                   }
                 },
                 "required": [
-                  "profile",
                   "refresh_seconds",
                   "source_ip",
                   "services"

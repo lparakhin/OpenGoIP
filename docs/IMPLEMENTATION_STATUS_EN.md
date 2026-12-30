@@ -1,5 +1,11 @@
 # Development stage status
 
+[Schema 131](stage_reports/13_RESULT_EN.md#automatic-gateway-settings) adds
+[Long Command and SMS Server](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings) to new
+gateway profiles in the portal. Existing profiles keep their service selection.
+Check the download and the registrations on the equipment. The API reports the configured
+accounts and the last accepted SMS Server registration separately.
+
 [Schema 130](stage_reports/13_RESULT_EN.md#automatic-pcsc-verification) tests a PC terminal
 on its first HTTPS reader binding to an eligible gateway. Read the
 [line flags](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding) before binding.

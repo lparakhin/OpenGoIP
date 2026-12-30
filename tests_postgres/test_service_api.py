@@ -386,7 +386,7 @@ class ServiceAPI(NetworkFixture):
                 self.send('bindings', dict(epochs, sim_id=sim, line_id=line['line_id']), 409)
 
     def native_route(self, sim, epochs, relay=None, *, profile_code='native-sim-framed',
-                     model='Test', firmware='Fixture v1', capacity=1, automatic=False, first_use=False):
+                     model='Test', firmware='Fixture v1', capacity=1, automatic=False, first_use=False, provision=False):
         from unittest.mock import Mock
         from goipcontrol import native_sim_relay
         from goipcore import sim_transport as wire
@@ -411,8 +411,17 @@ class ServiceAPI(NetworkFixture):
             self.assertTrue(caps['pcsc_auto_eligible'])
             self.assertFalse(any(row['pcsc_trial_available'] for row in caps['lines']))
             self.send('bindings', dict(epochs, sim_id=sim, line_id=caps['lines'][0]['line_id']), 409)
-            self.post('devices/'+device+'/registration', {'protocol':'sms', 'line':1, 'wire_id':link+'-sms',
-                      'source_ip':'127.0.0.1', 'secret':'fixture-sms-password'})
+            self.assertFalse(caps['lines'][0]['sms_configured'])
+            if provision:
+                self.settings.server_ipv4 = '127.0.0.1'
+                result = self.portal.patch('/api/v1/devices/'+device+'/setup', json={
+                    'serial':'TEST'+link, 'provision':{'profile':'auto','refresh_seconds':600,
+                        'source_ip':'127.0.0.1','services':[],'gateway_defaults':True}},
+                    headers={**self.csrf,'Idempotency-Key':uuid4().hex})
+                self.assertEqual(result.status_code, 200, result.text)
+            else:
+                self.post('devices/'+device+'/registration', {'protocol':'sms', 'line':1, 'wire_id':link+'-sms',
+                          'source_ip':'127.0.0.1', 'secret':'fixture-sms-password'})
         capabilities = self.get('devices/'+device+'/capabilities')
         self.assertEqual(capabilities['profile_matches'], not automatic)
         self.assertEqual(capabilities['pcsc_profile_id'], profile)
@@ -703,7 +712,7 @@ class ServiceAPI(NetworkFixture):
         client.poll()
         epochs = dict(connection_epoch=2, card_epoch=1)
         self.send(reader+'/identify', dict(epochs, sim_id=sim))
-        options = dict(first_use=True, model='GoIP', firmware='GHSFVT-1.1-68-11-OGIP008') if first_use else {}
+        options = dict(first_use=True, provision=True, model='GoIP', firmware='GHSFVT-1.1-68-11-OGIP008') if first_use else {}
         relay, session, binding = self.native_route(sim, epochs, **options)
         resource = 'bindings/' + binding['id']
         line = self.get(resource)['line_id']
@@ -712,10 +721,26 @@ class ServiceAPI(NetworkFixture):
         if not first_use:
             self.post('devices/'+device+'/registration', {'protocol':'sms', 'line':1, 'wire_id':'desk-sms',
                       'source_ip':'127.0.0.1', 'secret':'fixture-sms-password'})
-        wire_id = 'link-sms' if first_use else 'desk-sms'
+        wire_id, password = 'desk-sms', 'fixture-sms-password'
+        if first_use:
+            from fastapi.testclient import TestClient
+            from goipcontrol import provision_listener
+
+            setup = self.read('/api/v1/devices/'+device+'/setup')['setup']
+            with TestClient(provision_listener.create_app(self.settings, '127.0.0.1/32'),
+                            client=('127.0.0.1', 4400)) as gateway:
+                profile = gateway.get(setup['provision_url']+'TESTlink.cfg')
+            self.assertEqual(profile.status_code, 200)
+            cfg = {k:v.strip('"') for k,v in (row.split('=',1) for row in profile.text.splitlines())}
+            self.assertEqual(cfg['SIMPIPE'], '2')
+            wire_id, password = cfg['L1_SMS_CLI_ID'], cfg['L1_SMS_CLI_PASSWD']
+            ready = self.get(caps)
+            self.assertTrue(ready['lines'][0]['sms_configured'])
+            self.assertIsNone(ready['lines'][0]['sms_last_seen'])
+            self.assertNotIn(password, str(ready))
 
         def report(sequence, identity='270020000000001'):
-            self.assertTrue(self.terminal_report(wire_id, sequence, identity))
+            self.assertTrue(self.terminal_report(wire_id, sequence, identity, password))
 
         report(1)
         self.assertNotEqual(self.get(resource)['binding_state'], 'bound')
@@ -746,6 +771,7 @@ class ServiceAPI(NetworkFixture):
         if first_use:
             verified = self.get(caps)
             self.assertEqual(verified['pcsc_profile_source'], 'verified')
+            self.assertTrue(verified['lines'][0]['sms_last_seen'])
             self.assertTrue(verified['pcsc_profile_id'])
             self.assertIn('T', verified['pcsc_verified_at'])
             self.assertTrue(verified['lines'][0]['pcsc_configured'])

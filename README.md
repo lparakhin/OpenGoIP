@@ -9,6 +9,7 @@ This is a separate English edition of the 0.17 development repository. The worki
 See the [HTTPS API guide](docs/EXTERNAL_DEVELOPER_API_EN.md) and [external OpenAPI contract](docs/openapi-external.json).
 They cover Bearer access, status, binding, hardware monitoring, SMS, USSD, calls and PC/SC terminal sessions.
 The [reference client](goipcore/pcsc_https_client.py) runs on the PC with the reader.
+[Auto-provision](docs/DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings) can set up Long Command and SMS Server on all physical lines.
 Supported gateways can [verify PC/SC on the first binding](docs/EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
 
 ## Start development

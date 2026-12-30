@@ -1,5 +1,45 @@
 # Stage 13 result
 
+## Automatic gateway settings
+
+API-A01, API-Q04, INV-01 to INV-04, PCSC-19, PCSC-20 and PCSC-28 to PCSC-30.
+
+[Migration 131](../../goipcontrol/migrations/131_gateway_provision.sql) keeps the service selection
+for existing URLs. [Device setup](../../goipcontrol/device_setup.py) applies the
+[automatic settings](../../goipcontrol/gateway_provision.py) in the administrator's transaction.
+The [portal](../../portal/app.js) selects this option for a new gateway profile.
+The [procedure](../DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings) describes the saved
+credentials, the source restriction and the change from Short Command. The
+[status reader](../../goipcontrol/device_identity.py) extends an active automatic profile when
+it detects more physical lines. A download cannot create credentials or restore revoked access.
+The [legacy importer](../../goipcontrol/legacy_import.py) recognizes the built-in PC/SC
+adapter from migration 130 when it checks an empty database.
+
+### Checks for migration 131
+
+Use a private PostgreSQL socket with `GOIP_TEST_DATABASE_URL` and `PYTHONPATH=tests_postgres:tests:.`.
+
+- `python3 -m unittest -v test_foundation test_device_setup test_gateway_uptime test_gateway_registration.GatewayRegistrationTests.test_sms_series_preserves_configured_lines_and_uses_physical_numbers test_gateway_registration.GatewayRegistrationTests.test_sms_series_validates_preview_and_rolls_back_on_last_conflict test_gateway_registration.GatewayRegistrationTests.test_native_authentication_over_udp_and_tcp test_gateway_registration.GatewayRegistrationTests.test_unchanged_device_passwords_keep_the_other_sessions test_gateway_registration.GatewayRegistrationTests.test_write_only_configuration_and_revocation test_remote_sim_registration.RemoteSimUpgradeTests test_remote_sim_registration.RemoteSimRegistrationTests.test_wire_registration` passed 51 tests. These include the runtime API and both legacy import cases.
+- [Device tests](../../tests_postgres/test_device_setup.py) checked 1, 4, 8, 16 and 32 lines.
+  All 61 simulated SMS registrations used credentials from the downloaded profiles.
+  The tests cover repeated saves, a Short Command profile, a conflicting source restriction,
+  ID collisions, revocation, discovery of additional lines, an earlier schema and a SIM bank.
+- `python3 tools/check_external_api.py` passed 17 scenarios and checked 73 operations.
+  The [HTTPS terminal test](../../tests_postgres/test_service_api.py) used a generated SMS account
+  for its first T=0 binding. The [capability response](../../goipcontrol/external_status.py)
+  reports the account and the last accepted registration separately.
+- `python3 -m unittest discover -s tools/firmware_lab -p test_pcsc_transport.py -v` checked
+  [Long Command and all five SMS fields](../../tools/firmware_lab/test_pcsc_transport.py)
+  in four GHSFVT and six GST1610 packages. This is a static check of OGIP008 and OGIP009.
+- `python3 tools/check_dev.py` passed 508 application and 60 reference tests.
+  `python3 tools/build_openapi.py --check`, `npm ci --offline --no-audit --no-fund`,
+  `npm run check:portal`, `npm run test:ui` and `GOIP_TEST_BACKEND=postgres npm run test:ui` passed.
+  Chromium checked automatic setup for a new gateway and a detected four-line gateway.
+  It also checked the manual selection and the exclusion of the SIM bank at widths of 390 and 1366 pixels.
+
+A hardware test must confirm profile application and live registrations.
+No physical device, SIM, external SMS destination or VPS was used.
+
 ## Automatic PC/SC verification
 
 API-A01, API-A02, API-Q04, PCSC-19 to PCSC-21, PCSC-24 and PCSC-28 to PCSC-30.

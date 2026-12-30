@@ -8,7 +8,7 @@ from portal.api import create
 from portal.db import uid
 from portal.resources import APIError, audit, integer
 
-from . import device_identity, gateway_registration as registration, remote_sim_registration as remote_sim, simtest
+from . import device_identity, gateway_provision, gateway_registration as registration, remote_sim_registration as remote_sim, simtest
 from .device_networks import parse_ipv4
 
 
@@ -51,7 +51,7 @@ def read(db, settings, user, ident):
         if login and login[0]:
             result['web_username'] = login[0]
     setup = db.execute(
-        'SELECT server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id,last_download::text AS last_download '
+        'SELECT server_ip,source_ip,radmin,sms,sim,gateway_defaults,profile,refresh_seconds,token_id,last_download::text AS last_download '
         'FROM device_setup WHERE device_id=?', (ident,),
     ).fetchone()
     if setup is not None:
@@ -137,14 +137,15 @@ def save_serial(db, device, serial):
         db.execute('UPDATE devices SET serial=? WHERE id=?', (serial, device['id']))
 
 
-def store_setup(db, ident, server, source, active, profile, refresh, token_id):
+def store_setup(db, ident, server, source, active, profile, refresh, token_id, defaults):
     db.execute(
-        'INSERT INTO device_setup(device_id,server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id) '
-        'VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET '
+        'INSERT INTO device_setup(device_id,server_ip,source_ip,radmin,sms,sim,profile,refresh_seconds,token_id,gateway_defaults) '
+        'VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET gateway_defaults=excluded.gateway_defaults,'
         'server_ip=excluded.server_ip,source_ip=excluded.source_ip,radmin=excluded.radmin,sms=excluded.sms,'
         'sim=excluded.sim,profile=excluded.profile,refresh_seconds=excluded.refresh_seconds,token_id=excluded.token_id,'
-        'last_download=CASE WHEN device_setup.token_id=excluded.token_id THEN device_setup.last_download END',
-        (ident, server, source, *active, profile, refresh, token_id),
+        'last_download=CASE WHEN device_setup.token_id=excluded.token_id AND device_setup.gateway_defaults=excluded.gateway_defaults '
+        'THEN device_setup.last_download END',
+        (ident, server, source, *active, profile, refresh, token_id, defaults),
     )
 
 
@@ -159,8 +160,6 @@ def configure(db, user, device, key, body, portal_host):
     source = source_address(body['source_ip'])
     radmin, sms, sim, provision = (body[name] for name in ('radmin', 'sms', 'sim', 'provision'))
     ordinals = list(range(1, device['capacity'] + 1))
-    if not (radmin is not None or sms is not None or sim is not None):
-        raise APIError(422, 'Select at least one device service')
     if sms is not None and (kind != 'gateway' or not isinstance(sms, list) or len(sms) != len(ordinals)
                             or any(not isinstance(item, dict) or type(item.get('line')) is not int for item in sms)
                             or sorted(item['line'] for item in sms) != ordinals):
@@ -170,12 +169,19 @@ def configure(db, user, device, key, body, portal_host):
     token_id = None
     if provision is not None:
         if not isinstance(provision, dict) or not {'refresh_seconds'} <= provision.keys() <= {
-            'profile', 'refresh_seconds', 'serial',
+            'profile', 'refresh_seconds', 'serial', 'gateway_defaults',
         }:
             raise APIError(422, 'Complete the Auto-provision settings')
         serial, server, profile, refresh, token_id = provision_profile(
             device, previous, serial or provision.get('serial', ''), provision, portal_host,
         )
+    defaults = gateway_provision.enabled(device, provision, previous)
+    if not defaults and radmin is None and sms is None and sim is None:
+        raise APIError(422, 'Select at least one device service')
+    if defaults and isinstance(sim, dict):
+        if sim.get('data_format', 'long') != 'long':
+            raise APIError(422, 'Turn off automatic gateway settings to use Short Command')
+        sim = {**sim, 'data_format': 'long'}
     save_serial(db, device, serial)
 
     entries = {(entry['protocol'], entry['line']): entry for entry in db.execute(
@@ -189,10 +195,12 @@ def configure(db, user, device, key, body, portal_host):
     if sim is not None:
         save_sim(db, device, key, sim, source)
 
-    active = (radmin is not None, sms is not None, sim is not None)
+    if defaults:
+        gateway_provision.prepare(db, user, device, key, source)
+    active = (radmin is not None, defaults or sms is not None, defaults or sim is not None)
     if token_id:
         render(db, key, ident, server, source, profile, refresh, device['capacity'], *active)
-    store_setup(db, ident, server, source, active, profile, refresh, token_id)
+    store_setup(db, ident, server, source, active, profile, refresh, token_id, defaults)
     audit(db, user, 'device.setup.saved', ident)
 
 
@@ -202,22 +210,27 @@ def update_preferences(db, user, device, key, body, portal_host):
     validate_serial(serial)
     ident = device['id']
     if provision is None:
-        db.execute('UPDATE device_setup SET server_ip=NULL,token_id=NULL,last_download=NULL WHERE device_id=?', (ident,))
+        db.execute('UPDATE device_setup SET server_ip=NULL,token_id=NULL,last_download=NULL,gateway_defaults=false WHERE device_id=?', (ident,))
     else:
-        if isinstance(provision, dict):
-            provision = {'profile': 'auto', **provision}
-        fields(provision, {'profile', 'refresh_seconds', 'source_ip', 'services'})
+        previous = db.execute('SELECT * FROM device_setup WHERE device_id=?', (ident,)).fetchone()
+        if not isinstance(provision, dict):
+            raise APIError(422, 'Complete the Auto-provision settings')
+        defaults = gateway_provision.enabled(device, provision, previous)
+        provision = {'profile': 'auto', 'gateway_defaults': defaults, **provision}
+        fields(provision, {'profile', 'refresh_seconds', 'source_ip', 'services', 'gateway_defaults'})
         selected = provision['services']
         allowed = SERVICES if device['kind'] == 'gateway' else ('radmin', 'sim')
-        if (not isinstance(selected, list) or not 1 <= len(selected) <= len(allowed)
+        if (not isinstance(selected, list) or (not selected and not defaults) or len(selected) > len(allowed)
                 or any(name not in allowed for name in selected) or len(set(selected)) != len(selected)):
             raise APIError(422, 'Select the saved services to include in Auto-provision')
         source = source_address(provision['source_ip'])
-        previous = db.execute('SELECT * FROM device_setup WHERE device_id=?', (ident,)).fetchone()
         serial, server, profile, refresh, token_id = provision_profile(device, previous, serial, provision, portal_host)
+        if defaults:
+            gateway_provision.prepare(db, user, device, key, source)
+            selected = [*selected, 'sim', 'sms']
         active = tuple(name in selected for name in SERVICES)
         render(db, key, ident, server, source, profile, refresh, device['capacity'], *active)
-        store_setup(db, ident, server, source, active, profile, refresh, token_id)
+        store_setup(db, ident, server, source, active, profile, refresh, token_id, defaults)
     save_serial(db, device, serial)
     audit(db, user, 'device.setup.saved', ident)
 

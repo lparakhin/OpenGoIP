@@ -85,7 +85,7 @@ def import_sqlite(path: Path, settings: Settings) -> dict[str, int]:
                 if table == 'settings':
                     continue
                 if table == 'device_profiles':
-                    profiles = [ENROLLED_SIM_PROFILE, GHSFVT_BENCH_PROFILE, *GHSFVT_IDS,
+                    profiles = [ENROLLED_SIM_PROFILE, 'pcsc-auto-t0', GHSFVT_BENCH_PROFILE, *GHSFVT_IDS,
                                 RESTART_PROFILE, SLOT_RESTART_PROFILE, *DEVICE_RESTART_PROFILES.values(),
                                 *DETECTED_IDS]
                     if target.execute('SELECT 1 FROM device_profiles WHERE NOT (id = ANY(?)) LIMIT 1',

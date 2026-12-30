@@ -6426,7 +6426,19 @@
                             "type": "integer"
                           },
                           "long_command": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "The server has Long Command settings for this line."
+                          },
+                          "sms_configured": {
+                            "type": "boolean",
+                            "description": "The server has an SMS Server account for this line."
+                          },
+                          "sms_last_seen": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Last accepted SMS Server registration for the current account."
                           },
                           "pcsc_configured": {
                             "type": "boolean",

@@ -220,6 +220,11 @@ def write(db, settings, user, device_id, method, body, idem, https):
                 entry = db.execute('SELECT * FROM remote_sim_credentials WHERE device_id=? ORDER BY ordinal LIMIT 1',
                                    (device_id,)).fetchone()
                 body = remote_sim_registration.with_saved_options(body, entry)
+                if body.get('data_format') == 'short' and db.execute(
+                    'SELECT 1 FROM device_setup WHERE device_id=? AND gateway_defaults AND token_id IS NOT NULL',
+                    (device_id,),
+                ).fetchone():
+                    raise APIError(422, 'Turn off automatic gateway settings to use Short Command')
                 if entry and (body['secret'] == '' or body['encryption_key'] == ''):
                     password, cipher = remote_sim_registration.decrypt(key, entry)
                     body = body.copy()

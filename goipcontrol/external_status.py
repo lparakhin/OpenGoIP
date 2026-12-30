@@ -58,10 +58,12 @@ def capabilities(db, actor, device_id, query):
     declared = profile['capabilities'] if matched else []
     assignments = device_identity.assigned_profiles(db, device_id)
     lines = db.execute("""SELECT l.id AS line_id,l.ordinal,COALESCE(c.data_format='long',false) AS long_command,
+                               sms.device_id IS NOT NULL AS sms_configured, sms.last_seen::text AS sms_last_seen,
                                pc.profile_id IS NOT NULL AS pcsc_configured,
                                pc.line_id IS NOT NULL AND pc.profile_id IS NULL AS pcsc_trial_available
                         FROM lines l LEFT JOIN remote_sim_credentials c
                         ON c.device_id=l.device_id AND c.ordinal=l.ordinal AND c.role=2
+                        LEFT JOIN gateway_credentials sms ON sms.device_id=l.device_id AND sms.protocol='sms' AND sms.line=l.ordinal
                         LEFT JOIN pcsc_line_profiles pc ON pc.line_id=l.id
                         WHERE l.device_id=? AND l.ordinal BETWEEN 1 AND ? ORDER BY l.ordinal""",
                        (device_id, device['capacity'])).fetchall()

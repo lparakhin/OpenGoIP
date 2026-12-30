@@ -3900,7 +3900,7 @@ async function toggleCredential(button){
 }
 function setupService(name,label,on,body){
   return `<section class="device-setup-service">
-    <label><input type="checkbox" data-setup-service="${name}" ${on?'checked':''}> ${label}</label>
+    <label><input type="checkbox" data-setup-service="${name}" ${on?'checked':''}> <span>${label}</span></label>
     <fieldset data-setup-fields="${name}" ${on?'':'disabled hidden'}>${body}</fieldset>
   </section>`;
 }
@@ -3933,6 +3933,12 @@ function setupSmsRows(count,previous=[]){
     </fieldset>`;
   }).join('');
 }
+function gatewayDefaults(checked){
+  return `<label class="setup-checkbox"><input type="checkbox" name="setup_gateway_defaults" ${checked?'checked':''}>
+      Set up Long Command and SMS Server on all lines</label>
+    <p class="field-hint">OpenGoIP includes Remote SIM and SMS Server in the profile. It keeps saved credentials
+      and creates missing ones. The gateway applies the settings when it loads the profile.</p>`;
+}
 function setupSections(capacity,primary){
   const radminSection=setupService('radmin','RADMIN · TCP 1920',primary==='radmin',`
       <label>Remote Server ID<input name="setup_radmin_id" required maxlength="128"></label>
@@ -3953,6 +3959,7 @@ function setupSections(capacity,primary){
   return `${primary==='sim'?simSection+radminSection+smsSection:radminSection+smsSection+simSection}
     ${setupService('provision','Auto-provision · HTTP 3977',false,`
       <label>Firmware profile<select name="setup_profile" required></select></label>
+      ${primary==='sim'?'':gatewayDefaults(true)}
       <label>Refresh interval, seconds<input name="setup_refresh" type="number" min="0" max="86400" required value="600"></label>
       <p class="field-hint">Leave the device serial number empty to learn it from the first authorized profile download.</p>`)}
     <details><summary>Source address restriction</summary>
@@ -3974,7 +3981,13 @@ function syncDeviceSetup(form){
     if(toggle.dataset.setupService==='sms')toggle.closest('section').hidden=bank;
     inputs.hidden=inputs.disabled=!toggle.checked||(bank&&toggle.dataset.setupService==='sms');
   }
-  outer.querySelector('[data-setup-format]').hidden=bank;
+  const defaults=!bank&&form.elements.setup_gateway_defaults?.checked&&!outer.querySelector('[data-setup-fields="provision"]').disabled;
+  outer.querySelector('[data-setup-format]').hidden=bank||defaults;
+  for(const name of ['sim','sms']){
+    const option=outer.querySelector(`[data-setup-service="${name}"]`);
+    const label=name==='sim'?'Remote SIM':'SMS Server · UDP 44444';
+    option.nextElementSibling.textContent=defaults?'Use custom '+(name==='sms'?'SMS Server':label)+' credentials':label;
+  }
   syncRegistrationCipher(form);
   const rows=outer.querySelector('[data-setup-sms-rows]');
   const rowCount=bank||!Number.isInteger(count)?0:Math.min(256,Math.max(0,count));
@@ -4005,6 +4018,7 @@ function deviceSetupRequest(form,data){
   const selected=name=>!form.querySelector(`[data-setup-fields="${name}"]`).disabled;
   const count=Number(data.capacity);
   const automatic=!form.querySelector('[data-sms-series]').disabled;
+  const defaults=Boolean(data.kind==='gateway'&&selected('provision')&&form.elements.setup_gateway_defaults?.checked);
   return {
     source_ip:data.setup_source?.trim()||null,
     radmin:selected('radmin')?{wire_id:data.setup_radmin_id,secret:data.setup_radmin_secret}:null,
@@ -4012,8 +4026,8 @@ function deviceSetupRequest(form,data){
       wire_id:automatic?smsClientId(data.setup_sms_base_id,i+1):data[`setup_sms_id_${i+1}`],
       secret:automatic?data.setup_sms_secret:data[`setup_sms_secret_${i+1}`]})):null,
     sim:selected('sim')?{base_id:Number(data.setup_base_id),transport:data.setup_cipher?'tcp_rc4':'tcp',
-      secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:data.kind==='simbank'?'':data.setup_format}:null,
-    provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh)}:null,
+      secret:data.setup_sim_secret,encryption_key:data.setup_cipher||'',data_format:data.kind==='simbank'?'':defaults?'long':data.setup_format}:null,
+    provision:selected('provision')?{profile:data.setup_profile,refresh_seconds:Number(data.setup_refresh),gateway_defaults:defaults}:null,
   };
 }
 async function showHardwareProfile(id){
@@ -4271,7 +4285,7 @@ function credentialPane(data,id,protocol,line){
       {...saved,field:'encryption_key'}:null})}
     ${bank?'<input name="data_format" type="hidden" value="">':
       `<label>SIM Data Format<select name="data_format"><option value="long">Long Command</option>
-        <option value="short" ${entry?.data_format==='short'?'selected':''}>Short Command</option></select></label>`}`:'';
+        <option value="short" ${entry?.data_format==='short'?'selected':''} ${data.setup?.gateway_defaults&&data.setup.provision_url?'disabled':''}>Short Command</option></select></label>`}`:'';
   const fields=automatic?smsSeriesFields(missing):idField+
     credentialInput('secret',sim?'SIM password':sms?'SMS password':'Remote Server Key',sim?63:128,{required:!entry,saved});
   const body=`${lineInput}${automatic?'':`<p class="field-hint">${acceptedRegistration(last)}</p>`}${endpointList}
@@ -4329,7 +4343,7 @@ function profileSummary(data){
     data.pcsc_profile_id?
       'PC/SC · '+(data.pcsc_profile_source==='automatic'?'Automatic':'Manual')+' · T=0 requires Long Command on the line.':
       data.pcsc_auto_eligible?
-        'PC/SC · The first binding tests T=0 automatically. Enable Long Command and SMS reports on the line.':
+        'PC/SC · The first binding tests T=0 automatically. Auto-provision can set up Long Command and SMS Server.':
         'PC/SC · No matching profile selected. Check the gateway status, model and firmware.';
   return `<p class="field-hint">${detected}</p>${data.kind==='gateway'?`<p class="field-hint">${pcsc}</p>`:''}`;
 }
@@ -4339,6 +4353,8 @@ function preferencesPane(data,id){
   const enabled=Boolean(setup?.provision_url);
   const services=Object.entries(deviceServices).filter(([name])=>name!=='sms'||data.kind==='gateway');
   const profiles=firmwareProfiles(data.kind,data.capacity);
+  const sources=new Set([...data.sim,...data.items].map(entry=>entry.source_ip));
+  const source=setup?setup.source_ip:sources.size===1?[...sources][0]:null;
   if(data.provision_profile||setup?.profile==='auto')profiles.unshift(['auto','Automatic · use the device status report']);
   const provision=profiles.length?`<label class="setup-checkbox"><input type="checkbox" name="publish"
       ${enabled?'checked':''}> Enable Auto-provision</label>
@@ -4347,11 +4363,14 @@ function preferencesPane(data,id){
         `<option value="${value}" ${setup?.profile===value?'selected':''}>${label}</option>`).join('')}</select></label>
       <label>Refresh interval, seconds<input name="refresh_seconds" type="number" min="0" max="86400" required
         value="${setup?.profile?setup.refresh_seconds:600}"></label>
+      ${data.kind==='gateway'?gatewayDefaults(!enabled||setup.gateway_defaults):''}
+      ${data.kind==='gateway'&&data.sim.some(item=>item.data_format==='short')?
+        '<p class="field-hint" data-format-change>Saving switches this gateway from Short Command to Long Command. Schedule the change when all lines are idle.</p>':''}
       <fieldset class="device-setup-line"><legend>Services in the firmware profile</legend>
         ${services.map(([name,label])=>`<label class="setup-checkbox"><input type="checkbox" name="services"
           value="${name}" ${setup?.[name]?'checked':''}> ${label}</label>`).join('')}
       </fieldset>
-      ${sourceAddressField('source_ip',setup?.source_ip)}
+      ${sourceAddressField('source_ip',source)}
       <p class="field-hint">Use the same source address restriction as the services in this profile.</p>
       ${enabled?`<label>Provision Server URL<input data-provision-url type="password" readonly value="${esc(setup.provision_url)}"></label>
         <button type="button" data-copy-provision>Copy Provision Server URL</button>
@@ -4395,10 +4414,27 @@ function bindDeviceSetupPane(form,data,id){
     replacement.elements.line.focus();
   });
   const publish=form.elements.publish;
-  if(publish)publish.addEventListener('change',()=>{
-    const options=form.querySelector('[data-provision-settings]');
-    options.disabled=options.hidden=!publish.checked;
-  });
+  if(publish){
+    const defaults=form.elements.setup_gateway_defaults;
+    const sync=()=>{
+      const options=form.querySelector('[data-provision-settings]');
+      options.disabled=options.hidden=!publish.checked;
+      const warning=options.querySelector('[data-format-change]');
+      if(warning)warning.hidden=!defaults.checked;
+      for(const field of options.querySelectorAll('input[name="services"]:not([value="radmin"])')){
+        if(defaults?.checked&&!field.disabled){
+          field.dataset.previous=String(field.checked);
+          field.disabled=field.checked=true;
+        }else if(!defaults?.checked&&field.disabled){
+          field.checked=field.dataset.previous==='true';
+          field.disabled=false;
+        }
+      }
+    };
+    publish.addEventListener('change',sync);
+    defaults?.addEventListener('change',sync);
+    sync();
+  }
 }
 
 function replaceDeviceSetupPane(form,data,id,line){
@@ -4415,6 +4451,14 @@ function replaceDeviceSetupPane(form,data,id,line){
 async function refreshDeviceSetupPane(form,id,line){
   const data=await api('devices/'+encodeURIComponent(id)+'/setup');
   if(form.isConnected&&$('#modal').open){
+    if(form.dataset.devicePane==='general'&&data.kind==='gateway'){
+      const short=form.parentElement.querySelector('[name="data_format"] option[value="short"]');
+      if(short)short.disabled=Boolean(data.setup?.gateway_defaults);
+      if(data.setup?.gateway_defaults)for(const name of ['sim','sms']){
+        const service=form.parentElement.querySelector(`[data-device-pane="${name}"]`);
+        replaceDeviceSetupPane(service,data,id);
+      }
+    }
     const web=form.parentElement.querySelector('[data-device-pane="web"]');
     if(web&&form.dataset.protocol==='radmin'){
       const visible=!web.hidden;
@@ -6834,7 +6878,7 @@ if(form.id==='traffic-filters'){
       const id=form.dataset.devicePreferences;
       const provision=form.elements.publish?.checked?{
         profile:data.profile,refresh_seconds:Number(data.refresh_seconds),source_ip:data.source_ip.trim()||null,
-        services:new FormData(form).getAll('services'),
+        services:new FormData(form).getAll('services'),gateway_defaults:Boolean(form.elements.setup_gateway_defaults?.checked),
       }:null;
       await api('devices/'+encodeURIComponent(id)+'/setup',{
         method:'PATCH',body:JSON.stringify({serial:data.serial.trim(),provision}),
@@ -6844,7 +6888,7 @@ if(form.id==='traffic-filters'){
       const setup=deviceSetupRequest(form,data);
       const inventory=Object.fromEntries(Object.entries(data).filter(([name])=>!name.startsWith('setup_')));
       inventory.capacity=Number(inventory.capacity);
-      inventory.name=inventory.name.trim()||setup.radmin?.wire_id||String(setup.sim?.base_id??setup.sms?.[0]?.wire_id??'');
+      inventory.name=inventory.name.trim()||setup.radmin?.wire_id||String(setup.sim?.base_id??setup.sms?.[0]?.wire_id??'')||inventory.serial.trim();
       const result=await api('devices',{method:'POST',body:JSON.stringify({...inventory,setup})});
       for(const input of form.querySelectorAll('[data-credential],[data-revealed]'))input.value='';
       await load();
@@ -6867,7 +6911,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='search'){search=e.target.value;offset=0;clearTimeout(window.searchTimer);window.searchTimer=setTimeout(async()=>{await listPage(specs[route()]);const input=$('#search');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length);}},300);}});
 document.addEventListener('change',e=>{
   if(e.target.id==='select-all')document.querySelectorAll('.row-select').forEach(x=>x.checked=e.target.checked);
-  if(e.target.matches('[data-enable-setup],[data-setup-service],[data-sms-auto],[name="kind"],[name="capacity"],#entity-form [data-use-cipher]')){
+  if(e.target.matches('[data-enable-setup],[data-setup-service],[name="setup_gateway_defaults"],[data-sms-auto],[name="kind"],[name="capacity"],#entity-form [data-use-cipher]')){
     const form=e.target.closest('#entity-form');
     if(form)syncDeviceSetup(form);
   }

@@ -1779,7 +1779,11 @@ for resource, properties in (
 setup_sim = {name: field for name, field in remote_sim_credentials['properties'].items()
              if name not in ('protocol', 'line', 'source_ip')}
 setup_sim['secret'] = {**setup_secret, 'maxLength': 63}
-firmware_profile = {'type': 'string', 'enum': ['goip1-ghsfvt', 'goip-gst', 'goip-gs', 'smbt32']}
+firmware_profile = {'type': 'string', 'enum': ['auto', 'goip1-ghsfvt', 'goip-gst', 'goip-gs', 'smbt32']}
+gateway_defaults = {'type': 'boolean', 'description': (
+    'Gateways only. Include Remote SIM with Long Command and SMS Server for all physical lines. '
+    'Use existing credentials and create missing ones. Omit to keep the previous selection. '
+    'New profiles in the portal send true. Earlier API clients select services explicitly.')}
 refresh_interval = {'type': 'integer', 'minimum': 0, 'maximum': 86400}
 setup_fields = {
     'server_ip': {'type': ['string', 'null'], 'format': 'ipv4',
@@ -1792,9 +1796,9 @@ setup_fields = {
         'line': {**gateway_transport['line'], 'minimum': 1, 'description': 'Physical SMS line number.'},
     }, ('wire_id', 'secret', 'line'))},
     'sim': {'anyOf': [request(setup_sim, ('base_id', 'secret')), {'type': 'null'}]},
-    'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval,
+    'provision': {'anyOf': [request({'profile': firmware_profile, 'refresh_seconds': refresh_interval, 'gateway_defaults': gateway_defaults,
                                    'serial': string('Omit or leave empty to keep the saved serial. If there is no saved serial, the first authorized download supplies it.', limit=64)},
-                                   ('profile', 'refresh_seconds')), {'type': 'null'}]},
+                                   ('refresh_seconds',)), {'type': 'null'}]},
 }
 schemas['DeviceSetup'] = request(setup_fields, ('radmin', 'sms', 'sim', 'provision'))
 schemas['DeviceCreate']['properties']['setup'] = {'$ref': '#/components/schemas/DeviceSetup'}
@@ -1805,7 +1809,7 @@ paths[setup_route]['get']['responses']['200']['content']['application/json']['sc
         'web_username': {'type': 'string', 'description': 'Saved SIM Bank web username for administrator setup.'},
         'web_login_saved': {'type': 'boolean', 'description': 'The current RADMIN registration has a saved gateway or SIM Bank web login.'},
         'setup': {'type': ['object', 'null'], 'properties': {
-            **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim')},
+            **{name: {'type': 'boolean'} for name in ('radmin', 'sms', 'sim', 'gateway_defaults')},
             'server_ip': setup_fields['server_ip'], 'source_ip': source_restriction,
             'profile': {**firmware_profile, 'type': ['string', 'null'], 'enum': firmware_profile['enum'] + [None]},
             'refresh_seconds': refresh_interval, 'last_download': registration_time,
@@ -1814,14 +1818,16 @@ paths[setup_route]['get']['responses']['200']['content']['application/json']['sc
     },
 }
 operation('post', setup_route, 'Save device setup', 'DeviceSetup',
-          description='Administrator access over HTTPS. Updates the selected services atomically. Use null to omit a service or stop Auto-provision.')
+          description='Administrator access over HTTPS. Save the selected services together. With gateway_defaults, null for sim or sms requests automatic setup. Set provision to null to stop Auto-provision.')
 setup_provision_preferences = request({
+    'gateway_defaults': gateway_defaults,
     'profile': firmware_profile,
     'refresh_seconds': refresh_interval,
     'source_ip': source_field,
-    'services': {'type': 'array', 'minItems': 1, 'uniqueItems': True,
+    'services': {'type': 'array', 'uniqueItems': True,
+                 'description': 'Use an empty list only with automatic gateway settings. Add radmin to include RADMIN.',
                  'items': {'type': 'string', 'enum': ['radmin', 'sms', 'sim']}},
-}, ('profile', 'refresh_seconds', 'source_ip', 'services'))
+}, ('refresh_seconds', 'source_ip', 'services'))
 schemas['DeviceSetupPreferences'] = request({
     'serial': {**setup_fields['serial'], 'minLength': 0},
     'provision': {'anyOf': [setup_provision_preferences, {'type': 'null'}]},

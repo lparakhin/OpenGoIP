@@ -2,6 +2,67 @@
 
 Open **Add gateway** or **Add SIM Bank**. One save creates the inventory entry and the credentials for the selected services. For a device in inventory, select **Device setup** in its row. Select **Remote SIM**, **SMS Server**, or **RADMIN** to edit the credentials and check the last accepted registration. **SMS Server** appears on gateways. Use **Web login** on a gateway to [detect the physical lines](NATIVE_DEPLOYMENT_EN.md#detect-physical-gateway-lines). Open **Device & Auto-provision** to edit the serial number and firmware profile. Check that the profile supports the detected line count before you publish it.
 
+## Automatic gateway settings
+
+In **Device setup → Device & Auto-provision**, enable **Auto-provision**. For a new gateway
+profile the portal selects **Set up Long Command and SMS Server on all lines**. Save the profile
+and configure its URL on the gateway. The gateway must download and apply the file.
+For a profile published before schema 131, select this option once and save. An upgrade
+or a status report alone does not add services to an existing URL.
+
+- The server keeps existing Remote SIM credentials and uses Long Command (`SIMPIPE="2"`).
+  If there is no account, it creates a numeric base ID and a random password for TCP.
+  A change from Short Command invalidates the previous Remote SIM sessions.
+  Schedule this change when the lines are idle. To keep Short Command, clear the option
+  and select the required services yourself.
+- The server sets `L<n>_SMS_SENDER="1"`, the platform address and UDP port 44444 on each
+  physical line. It keeps existing client IDs and passwords. Missing lines get a separate
+  random password each. The server uses the Remote SIM channel number for each new SMS ID
+  if all required IDs are free. Otherwise it uses a free series with two-digit line numbers.
+  You can supply custom credentials when you add a gateway.
+- The profile and all included accounts must have the same source address restriction.
+  A conflict cancels the entire save. Check the service settings before you try again.
+  Repeated downloads do not change credentials. Revocation blocks an incomplete profile.
+  To create a replacement account, save the automatic settings again.
+- If a complete status report adds physical lines to a managed gateway, the server adds
+  accounts for those lines. It does not restore credentials revoked on an existing line.
+  Check the template after a line count change. Use a matching template before the next download.
+- RADMIN remains a separate choice. SIM banks have no gateway line settings.
+  No test SMS, AT command or binding request is sent when you save the profile.
+
+Protect the device network. The firmware downloads the credentials over HTTP. The native SMS Server
+protocol also sends credentials in clear text. Keep the URL and configuration file private.
+
+Check **Last profile response**. Then read the gateway settings and check **Device connections**
+for accepted Remote SIM and SMS Server registrations. A profile download does not confirm
+that the device applied the file. An SMS Server registration does not verify a card.
+
+### Administrator API
+
+Use the portal administrator session over HTTPS, the `X-CSRF-Token` header and a new `Idempotency-Key`.
+To publish the detected template, send `PATCH /api/v1/devices/{id}/setup` after a complete status report.
+This example uses the saved serial and no direct source restriction. Set `source_ip` to the matching
+IPv4 address if you restrict direct connections.
+
+```json
+{
+  "serial": "",
+  "provision": {
+    "profile": "auto",
+    "refresh_seconds": 600,
+    "source_ip": null,
+    "gateway_defaults": true,
+    "services": []
+  }
+}
+```
+
+Add `"radmin"` to `services` to include a saved RADMIN account. A combined creation request
+can use `setup.provision.gateway_defaults` with `setup.sim` and `setup.sms` set to `null`.
+Use `GET /api/v1/devices/{id}/setup` to check `setup.gateway_defaults` and the selected services.
+If an earlier client omits the option, the server keeps the saved mode. The initial API mode
+without the field is manual. External Bearer tokens cannot publish a configuration or read its URL.
+
 ## Automatic selection from device status
 
 The server selects a template when it receives a complete status report from an enabled device.
@@ -26,8 +87,9 @@ contradicts the device identity. A matching complete report can restore the same
 A manual firmware template remains selected until you change it.
 
 For a PC reader, see the [automatic binding test](EXTERNAL_DEVELOPER_API_EN.md#check-the-gateway-before-binding).
-GHSFVT OGIP008 and GST1610 70-19 OGIP008 or OGIP009 can use the test. Enable Long Command
-and SMS Server reports on the target line. Leave the hardware profile on **Automatic**.
+GHSFVT OGIP008 and GST1610 70-19 OGIP008 or OGIP009 can use the test. Use the
+[automatic gateway settings](#automatic-gateway-settings) for Long Command and SMS Server.
+Leave the hardware profile on **Automatic**.
 The server checks the first HTTPS reader binding and saves the result after a matching gateway report.
 The firmware template alone cannot confirm a card exchange. A SIM bank does not need this test.
 
@@ -42,7 +104,7 @@ To change a saved source restriction, open the service in **Device setup** and e
 ## Save the device settings
 
 1. Enter the ID and password from the device. A new gateway has RADMIN selected. A new SIMbank has Remote SIM selected. Open **Inventory options** to change the line or slot count.
-2. Select any other services that this device uses. For **SMS Server** on a multiport gateway, use **Generate SMS Client IDs**. Enter the SMS base ID and one SMS password. Check the two-digit line numbers in the preview. Clear this option to enter separate IDs and passwords. For Remote SIM, enter the numeric base ID and SIM password. On the creation form, open **Remote SIM options** to set the optional Encryption Key or Short Command format. Select TCP or UDP on the equipment.
+2. For automatic setup, select **Auto-provision** and keep the [gateway settings](#automatic-gateway-settings) selected. For manual setup, select the services that this device uses. For **SMS Server** on a multiport gateway, use **Generate SMS Client IDs**. Enter the SMS base ID and one SMS password. Check the two-digit line numbers in the preview. Clear this option to enter separate IDs and passwords. For Remote SIM, enter the numeric base ID and SIM password. On the creation form, open **Remote SIM options** to set the optional Encryption Key or Short Command format. Select TCP or UDP on the equipment.
 3. To publish a profile for an existing device, open **Device setup → Device & Auto-provision**. Enable **Auto-provision** and select the saved services to include. Use the same source address restriction as those services. Enter the exact device serial number or leave the field empty to learn it from the first authorized download. Select the firmware profile. Set the refresh interval in seconds. Use `0` to turn off scheduled refresh.
 4. The profile uses the installed platform IPv4 address. For manual registration, use that same address on the device.
 5. Select **Save device settings**. If you enabled Auto-provision, use **Copy Provision Server URL** and keep the final `?` in the URL.

@@ -268,8 +268,9 @@ No separate test endpoint, approval request or extra card command is necessary.
 
 1. Wait for a complete authenticated status report. The server must recognize the model, serial number,
    line count and exact firmware. The automatic test supports the gateway releases listed above.
-2. Keep the general hardware profile on **Automatic**. Enable **Long Command** on the gateway
-   and the server. Configure **SMS Server** reports for the same line. No SMS message is sent.
+2. Keep the general hardware profile on **Automatic**. Use [Auto-provision](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings)
+   to configure Long Command and SMS Server on each gateway line. Check that the gateway has applied
+   the profile. No SMS message is sent.
 3. [Identify the card and bind the line](#confirm-the-card-and-bind-the-line). Use a known ICCID or a unique IMSI.
    HTTP 202 acknowledges the request. Check `GET /api/v1/jobs/{job_id}` for the result.
 4. The server checks the reset and T=0 ATR. It waits for a successful data read and a new authenticated
@@ -292,6 +293,8 @@ profile for that version. A SIM bank supplies its own slots and has no PC/SC gat
 | `pcsc_profile_source` | `verified` for a successful first binding, `automatic` for one matching hardware test, `manual` for an assigned test, or `null`. |
 | `pcsc_verified_at` | Server time of the first successful automatic test with time zone. Otherwise null. |
 | `lines[].long_command` | Server line setting. Check the corresponding setting on the gateway. |
+| `lines[].sms_configured` | The server has an SMS Server account for this line. |
+| `lines[].sms_last_seen` | Last accepted SMS Server registration for the current account, or null. Check the time after a profile change. |
 
 A timeout, a card replacement or loss of the reader lease cannot create a profile. Check the job
 and the current binding before another request. Never repeat an uncertain card command.

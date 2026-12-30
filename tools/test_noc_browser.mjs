@@ -1872,12 +1872,23 @@ try {
   assert.equal(await cipher.evaluate(input=>input.validity.valueMissing),true);
   await form.getByLabel('Use Encryption Key').uncheck();
   await form.getByLabel('Auto-provision').check();
+  const automaticServices='Set up Long Command and SMS Server on all lines';
+  assert.ok(await form.getByLabel(automaticServices).isChecked());
+  await form.getByLabel(automaticServices).uncheck();
+  assert.ok(await form.getByLabel('Remote SIM',{exact:true}).isChecked());
+  await form.getByLabel(automaticServices).check();
   await form.getByLabel('Serial number',{exact:true}).fill('BrowserGST0123');
   assert.equal(await form.getByLabel('Firmware profile').inputValue(),'goip-gst');
   const setupSaved=page.waitForResponse(response=>response.url().endsWith('/api/v1/devices')&&response.request().method()==='POST');
   await save.click();
   assert.equal((await setupSaved).status(),200);
   await selectSettings('Device & Auto-provision');
+  assert.ok(await currentSettings.getByLabel(automaticServices).isChecked());
+  for(const name of ['SMS Server','Remote SIM']){
+    const selected=currentSettings.getByLabel(name,{exact:true});
+    assert.ok(await selected.isChecked());
+    assert.ok(await selected.isDisabled());
+  }
   const provisionUrl=currentSettings.getByLabel('Provision Server URL');
   await provisionUrl.waitFor();
   assert.ok((await provisionUrl.inputValue()).startsWith(`http://${new URL(fixture.url).hostname}:3977/cfg/`));
