@@ -80,10 +80,9 @@ def device(db, actor, device_id, query):
     node = {'id': device_id}
     shared.add_device_observations(db, [node])
     info = db.execute(system_logs.DEVICE, (device_id,)).fetchone()
-    log = db.execute('SELECT nonce FROM device_system_logs WHERE generation=?',
-                     (info['generation'],)).fetchone() if info else None
-    status = system_logs.resource_status(db, info, log, query.get('history_version'))
+    status = system_logs.resource_status(db, info, query.get('history_version'))
     status.pop('login_state', None)
+    status.pop('recovery_id', None)
     uptime = gateway_uptime.reports(db, [device_id], diagnostics=False).get(device_id)
     if uptime:
         uptime = {k: uptime[k] for k in ('enabled', 'fresh', 'observed_at', 'seconds', 'boot_at', 'connected')}

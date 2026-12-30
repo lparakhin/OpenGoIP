@@ -4331,7 +4331,7 @@
       },
       "post": {
         "summary": "Create ussd",
-        "description": "A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the selected line. The portal detects menu options and input prompts in each supported gateway response. The operator chooses whether to send a reply.",
+        "description": "A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the selected line. The portal detects menu options and input prompts in each supported gateway response. The operator chooses whether to send a reply. The initial GoIP USSD command expires five minutes after job creation or at an earlier Bearer valid_until. An open dialogue uses its own reply deadline.",
         "responses": {
           "400": {
             "description": "Invalid request or missing Idempotency-Key",
@@ -14276,6 +14276,24 @@
               },
               "history_version": {
                 "type": "string"
+              },
+              "phase": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attempted_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "next_attempt_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": []

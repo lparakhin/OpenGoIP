@@ -36,8 +36,17 @@ BANK_READY = "b.ciphertext IS NOT NULL AND b.result IN ('ok','busy') AND b.seria
 RESOURCE_LOGIN = f"""(
     (d.kind='gateway' AND {WEB_READY}) OR (d.kind='simbank' AND {BANK_READY})
 )"""
-# A console error follows a successful login. Do not retry an uncertain login.
-RESOURCE_DUE = "r.state IN ('waiting','console') AND r.due_at<=clock_timestamp()"
+# Workers commit the password boundary before writing to the socket. Reclaim a
+# lost worker only outside this boundary. Legacy attempts have no phase.
+RESOURCE_DUE = """r.due_at<=clock_timestamp() AND (
+    r.state IN ('waiting','console') OR (r.state='login' AND r.phase IN ('connecting','reading'))
+)"""
+# A PPTP check that expired between steps can never claim the terminal again.
+# Keep blocking on real sign-in failures and unresolved diagnostic sessions.
+CONSOLE_RESERVED = """EXISTS (
+    SELECT FROM device_system_logs s WHERE s.generation=r.generation AND s.nonce IS NOT NULL
+      AND NOT (s.mode='pptp' AND s.state='waiting' AND s.pptp_until<=clock_timestamp())
+)"""
 RESOURCE_ELIGIBLE = f"""
     FROM gateway_resources r JOIN ({DEVICES}) d USING(generation)
     JOIN gateway_credentials c USING(generation)
@@ -110,6 +119,12 @@ def console_nonce(db, key, generation, *, bank=None):
     return web['nonce']
 
 
+def recovery_id(row):
+    """Tie an administrator's confirmation to the failed attempt on this grant."""
+    return hashlib.sha256(repr((row['generation'], row['nonce'], row['serial'], row['firmware'],
+                                row['session_id'], row['due_at'], row['state'])).encode()).hexdigest()
+
+
 def configure(db, settings, user, ident, body, idem):
     registration.device(db, user, ident)
     if not idem or len(idem) > 200:
@@ -135,12 +150,27 @@ def configure(db, settings, user, ident, body, idem):
         action = body.get('action')
         gsm = action == 'start-gsm' and body.keys() == {'action'}
         pptp = action == 'check-pptp' and body.keys() == {'action'}
-        if action == 'start-resources' and body.keys() == {'action'}:
+        retry = action == 'retry-resources' and body.keys() == {'action', 'recovery_id'}
+        if retry or (action == 'start-resources' and body.keys() == {'action'}):
             if not (device['available'] and device['supported'] and device['resources_supported']
                     and settings.secure_cookie and device['pinned']):
                 raise APIError(409, 'Check the resource monitoring profile and the RADMIN source address or PPTP assignment.')
             nonce = console_nonce(db, key, gen, bank=device if device['kind'] == 'simbank' else None)
-            if not db.execute("""
+            if retry:
+                # Never turn a stopped monitor back on, clear a rejection, or
+                # change a newer attempt from another open device card.
+                prior = db.execute("""
+                    SELECT * FROM gateway_resources WHERE generation=? AND nonce=? AND serial=? AND firmware=?
+                      AND (state='unconfirmed' OR (state='login' AND due_at<=clock_timestamp()
+                           AND (phase IS NULL OR phase='authenticating'))) FOR UPDATE
+                """, (gen, nonce, device['serial'], device['firmware'])).fetchone()
+                if not prior or body['recovery_id'] != recovery_id(prior):
+                    raise APIError(409, 'Monitoring changed. Check the current device status.')
+                db.execute("""
+                    UPDATE gateway_resources SET state='waiting',session_id=NULL,phase=NULL,due_at=clock_timestamp()
+                    WHERE generation=?
+                """, (gen,))
+            elif not db.execute("""
                 INSERT INTO gateway_resources(generation,serial,firmware,nonce)
                 VALUES(?,?,?,?) ON CONFLICT DO NOTHING
             """, (gen, device['serial'], device['firmware'], nonce)).rowcount:
@@ -202,10 +232,12 @@ def unpack(key, row):
     return json.loads(index), text.decode()
 
 
-def resource_status(db, device, log, known=None):
+def resource_status(db, device, known=None):
     supported = bool(device and device['available'] and device['supported'] and device['resources_supported'])
-    row = db.execute("""
-        SELECT r.*, r.due_at < now() AS overdue, r.sampled_at >= now()-interval '6 minutes' AS fresh,
+    row = db.execute(f"""
+        SELECT r.*, r.due_at <= now() AS overdue, r.sampled_at >= now()-interval '6 minutes' AS fresh,
+               greatest(0,floor(extract(epoch FROM now()-r.sampled_at)))::bigint AS age_seconds,
+               {CONSOLE_RESERVED} AS console_reserved,
                h.disk_total_kib,h.disk_free_kib,h.disk_readonly
         FROM gateway_resources r LEFT JOIN resource_history h USING(generation,serial,sampled_at)
         WHERE r.generation=?
@@ -243,19 +275,26 @@ def resource_status(db, device, log, known=None):
         return dict(result, state='identity_changed')
     state = row['state']
     if state == 'login' and row['overdue']:
-        state = 'unconfirmed'
-    if state == 'waiting':
+        state = 'retry' if row['phase'] in ('connecting', 'reading') else 'unconfirmed'
+    if state == 'unconfirmed' and device['web_login_available'] and device['pinned']:
+        result['recovery_id'] = recovery_id(row)
+    if state in ('waiting', 'retry', 'console'):
         if not device['web_login_available']:
             state = 'verifying' if device['kind'] == 'simbank' and device['bank_result'] is None else 'web_login'
-        elif log and log['nonce']:
+        elif row['console_reserved']:
             state = 'paused'
         elif device['terminal_allowed'] is False:
             state = 'source'
-        elif row['sampled_at'] and not row['overdue']:
+        elif state == 'waiting' and row['phase'] == 'connecting':
+            state = 'retry'
+        elif state == 'waiting' and row['sampled_at'] and not row['overdue']:
             state = 'scheduled'
+    result.update(phase=row['phase'], attempted_at=row['attempted_at'].isoformat() if row['attempted_at'] else None,
+                  next_attempt_at=row['due_at'].isoformat() if state in ('scheduled','retry','console','waiting') else None)
     if row['sampled_at']:
         result['sample'] = {'cpu_percent': row['busy_tenths'] / 10, 'total_kib': row['total_kib'],
-                            'free_kib': row['free_kib'], 'at': row['sampled_at'].isoformat(), 'fresh': row['fresh']}
+                            'free_kib': row['free_kib'], 'at': row['sampled_at'].isoformat(), 'fresh': row['fresh'],
+                            'age_seconds': row['age_seconds']}
         if row['disk_total_kib'] is not None:
             result['sample'].update({k: row[k] for k in ('disk_total_kib', 'disk_free_kib', 'disk_readonly')})
     return dict(result, state=state)
@@ -284,7 +323,7 @@ def report(db, settings, user, ident, download=False, history_version=None):
     return {'supported': supported, 'pinned': bool(device and device['pinned']),
             'pptp_supported': bool(supported and device['pptp_supported']),
             'pptp_step': row['pptp_step'] if row else None,
-            'resources': resource_status(db, device, row, history_version),
+            'resources': resource_status(db, device, history_version),
             **{k: device[k] if device else None for k in ('terminal_ip','tunnel_ip','terminal_allowed')},
             'web_login_available': bool(device and device['available'] and device['supported']
                                         and device['web_login_available']),
@@ -383,13 +422,14 @@ def claim(settings, generation, source):
             # An active log or a PPTP check owns the console, even between commands.
             row = db.execute("SELECT r.*,b.bank_seal_nonce,coalesce(u.ciphertext,b.ciphertext) AS web_ciphertext " + RESOURCE_ELIGIBLE + f"""
                 AND {RESOURCE_DUE}
-                AND NOT EXISTS (SELECT FROM device_system_logs s WHERE s.generation=r.generation AND s.nonce IS NOT NULL)
+                AND NOT {CONSOLE_RESERVED}
                 FOR UPDATE OF r SKIP LOCKED
             """, (generation, source)).fetchone()
             if row:
                 row.update(mode='resources', session_id=uuid4(), source=source)
                 db.execute("""
-                    UPDATE gateway_resources SET state='login',session_id=?,due_at=clock_timestamp()+interval '60 seconds'
+                    UPDATE gateway_resources SET state='login',session_id=?,phase='connecting',
+                        attempted_at=clock_timestamp(),due_at=clock_timestamp()+interval '60 seconds'
                     WHERE generation=?
                 """, (row['session_id'], generation))
             return row
@@ -418,6 +458,19 @@ def check(db, row):
 def authorized(settings, row):
     with Connection(settings) as db:
         check(db, row)
+
+
+def resource_phase(settings, row, phase):
+    """Recheck the grant and commit the new phase before the next socket write."""
+    with Connection(settings) as db, db.raw.transaction():
+        check(db, row)
+        changed = db.execute("""
+            UPDATE gateway_resources SET phase=?
+            WHERE generation=? AND session_id=? AND nonce=? AND due_at>clock_timestamp() AND phase=?
+        """, (phase, row['generation'], row['session_id'], row['nonce'],
+              'connecting' if phase == 'authenticating' else 'authenticating'))
+        if not changed.rowcount:
+            raise Revoked
 
 
 def save(settings, key, row, files, secrets):
@@ -462,7 +515,7 @@ def save_resources(settings, row, sample):
     with Connection(settings) as db, db.raw.transaction():
         check(db, row)
         db.execute("""
-            WITH fresh AS (UPDATE gateway_resources SET state='waiting', session_id=NULL,
+            WITH fresh AS (UPDATE gateway_resources SET state='waiting', session_id=NULL,phase=NULL,
                 due_at=clock_timestamp()+interval '5 minutes', sampled_at=clock_timestamp(),
                 busy_tenths=?, total_kib=?, free_kib=?
             WHERE generation=? AND session_id=? AND nonce=? RETURNING *)
@@ -480,9 +533,10 @@ def finish(settings, row, state, login_stage=None, login_timeout=None):
             # Keep the last reading across an interrupted, authenticated command.
             db.execute("""
                 UPDATE gateway_resources SET state=?,session_id=NULL,
-                    due_at=CASE WHEN ?='console' THEN clock_timestamp()+interval '5 minutes' ELSE due_at END
+                    due_at=CASE WHEN ?='console' THEN clock_timestamp()+interval '5 minutes'
+                                WHEN ?='disconnected' THEN clock_timestamp()+interval '60 seconds' ELSE due_at END
                 WHERE generation=? AND session_id=? AND nonce=?
-            """, ('waiting' if state == 'disconnected' else state, state,
+            """, ('waiting' if state == 'disconnected' else state, state, state,
                   row['generation'], row['session_id'], row['nonce']))
             return
         db.execute("""
@@ -496,7 +550,13 @@ async def collect(settings, key, row, stream, transport_key):
     async def authorize():
         await asyncio.to_thread(authorized, settings, row)
 
-    state = 'unconfirmed'
+    async def before_password():
+        nonlocal state
+        await asyncio.to_thread(resource_phase, settings, row, 'authenticating')
+        state = 'unconfirmed'
+
+    resources = row['mode'] == 'resources'
+    state = 'disconnected' if resources else 'unconfirmed'
     login_stage = login_timeout = None
     client = Telnet(stream)
     try:
@@ -510,10 +570,11 @@ async def collect(settings, key, row, stream, transport_key):
             username, password = login.split(b'\n', 1)
         async with asyncio.timeout(15):
             await authorize()
-            await client.login(username, password, authorize, gsm=console)
+            await client.login(username, password, authorize, gsm=console,
+                               before_password=before_password if resources else None)
         state = 'console'
-        if row['mode'] == 'resources':
-            await authorize()
+        if resources:
+            await asyncio.to_thread(resource_phase, settings, row, 'reading')
             sample = await client.resource_snapshot()
             await asyncio.to_thread(save_resources, settings, row, sample)
             return

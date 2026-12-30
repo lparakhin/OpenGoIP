@@ -221,7 +221,7 @@ def take_resource_monitor(db, generation):
     return db.execute("""
         DELETE FROM gateway_resources WHERE generation=?
         RETURNING generation,serial,firmware,nonce,
-            CASE WHEN state='login' AND due_at<=clock_timestamp() THEN 'unconfirmed'
+            CASE WHEN state='login' AND (phase IS NULL OR phase='authenticating') THEN 'unconfirmed'
                  WHEN state='login' THEN 'waiting' ELSE state END AS state
     """, (generation,)).fetchone()
 

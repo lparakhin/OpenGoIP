@@ -68,10 +68,10 @@ without the field is manual. External Bearer tokens cannot publish a configurati
 Install the [inbound voice service](INBOUND_VOICE_EN.md#enable-the-listener)
 and assign a PPTP account to the gateway. Save the previous calling settings.
 **Set up SIP over PPTP on all lines** replaces the SIP contacts, shared NAT
-and media settings. The portal selects it for new gateway profiles when voice
-is installed. Select it once for a previously published profile. In an API
-request use `provision.sip`. If you omit this field, the server keeps the
-previous selection. It defaults to false on creation through the API.
+and media settings. The portal and API leave SIP off for new profiles,
+even when the voice service is installed. Select it explicitly to provision
+SIP. In an API request use `provision.sip`. If you omit this field, the
+server keeps the previous selection.
 
 Use the private **Provision Server URL** from the portal. The listener includes
 SIP credentials only for the assigned tunnel address. A permitted public request

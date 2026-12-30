@@ -234,7 +234,7 @@ class Media(asyncio.DatagramProtocol):
         self._on_digit = on_digit
         self._source = None
         self._candidate = None
-        self._retired = deque(maxlen=8)
+        self._recent = deque(maxlen=64)
         self._sequences = deque(maxlen=64)
         self._events = deque(maxlen=32)
         self._ssrc = randbits(32)
@@ -320,23 +320,27 @@ class Media(asyncio.DatagramProtocol):
         if packet.ssrc == self._source:
             self._candidate = None
             return packet.sequence not in self._sequences
-        if packet.ssrc in self._retired:
+        # A gateway can return to a previous SSRC. Remember packet identities,
+        # not a ban on the source. Late duplicates cannot confirm a handoff.
+        if (packet.ssrc, packet.sequence, packet.timestamp) in self._recent:
+            self._candidate = None
             return False
         count = 1
         if self._candidate:
-            source, sequence, seen = self._candidate
-            if source == packet.ssrc and (packet.sequence - sequence) % 65536 == 1:
+            source, sequence, timestamp, seen = self._candidate
+            # RFC 4733 sends repeated event ends with different sequences
+            # but a single timestamp. They do not prove a source transition.
+            if (source == packet.ssrc and (packet.sequence - sequence) % 65536 == 1
+                    and _distance(packet.timestamp, timestamp) > 0):
                 count += seen
         if count < 3:
-            self._candidate = packet.ssrc, packet.sequence, count
+            self._candidate = packet.ssrc, packet.sequence, packet.timestamp, count
             return False
         # A new source uses an independent timestamp and sequence space.
         # Drop the probation packets and never replay a previous IVR action.
-        self._retired.append(self._source)
         self._source = packet.ssrc
         self._candidate = self._record_from = self._received_until = None
         self._sequences.clear()
-        self._events.clear()
         self._jitter = AudioFrames(self._silence)
         return True
 
@@ -372,10 +376,12 @@ class Media(asyncio.DatagramProtocol):
             self.audio_received = True
         elif packet.pt == self._dtmf_pt:
             # A tone has one timestamp, including the repeated end packets.
-            if flags & 128 and packet.timestamp not in self._events:
-                self._events.append(packet.timestamp)
+            identity = packet.ssrc, packet.timestamp
+            if flags & 128 and identity not in self._events:
+                self._events.append(identity)
                 digit = DIGITS[event]
         self._sequences.append(packet.sequence)
+        self._recent.append((packet.ssrc, packet.sequence, packet.timestamp))
         end = (packet.timestamp + duration) % 2**32
         if self._received_until is None or _distance(end, self._received_until) > 0:
             self._received_until = end

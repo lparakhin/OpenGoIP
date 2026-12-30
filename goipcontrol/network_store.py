@@ -322,7 +322,7 @@ def projection(context, now, catalog, current, reports, operators, policy, gatew
     )}
     # Use only the current gateway session. Never write these readings to the ledger.
     if gateway and gateway['line_gsm_state'] == 'registered':
-        cops = gateway.get('line_cops')
+        cops = gateway.get('line_cops') or gateway.get('display_cops')
         if (cops and online and cops['valid_until'] > now and cops['epoch'] == epoch
                 and cops['profile'] == context['profile_id'] and gateway['binding_id'] == context['binding_id']
                 and gateway['generation'] == context['binding_generation']):

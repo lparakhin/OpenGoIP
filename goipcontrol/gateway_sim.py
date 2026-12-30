@@ -55,6 +55,15 @@ RESUMED_SOFTSIM = (
 )
 
 
+def confirmed_operator(report):
+    """Return a numeric COPS result only within its original registration."""
+    creg = report['line_creg']
+    if creg and creg['fresh'] and creg['operator_plmn']:
+        return dict(plmn=creg['operator_plmn'], operator=creg['operator_name'],
+                    epoch=creg['epoch'], observed_at=creg['observed_at'])
+    return report.get('line_cops') or report.get('display_cops')
+
+
 def confirmed_operator_alias(db, generation, operator):
     # A gateway LOGIN can switch between the two COPS output formats. Only
     # the current modem session can establish that they identify one network.
@@ -70,11 +79,11 @@ def confirmed_operator_alias(db, generation, operator):
         return None
     line = previous['line_id']
     report = binding_reports(db, [line])[line]
-    creg = report['line_creg']
-    if (report['line_gsm_state'] != 'registered' or not creg or not creg['fresh']
-            or (previous['module_logout_at'] and previous['module_logout_at'] >= creg['observed_at'])):
+    cops = confirmed_operator(report)
+    if (report['line_gsm_state'] != 'registered' or not cops
+            or (previous['module_logout_at'] and previous['module_logout_at'] >= cops['observed_at'])):
         return None
-    known = {value.casefold() for value in (creg['operator_name'], creg['operator_plmn']) if value}
+    known = {value.casefold() for value in (cops['operator'], cops['plmn']) if value}
     old = previous['serving_operator']
     if operator.casefold() in known and (not old or old.casefold() in known):
         return old or ''
@@ -178,6 +187,8 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False, a
         'EXISTS (SELECT FROM reserved_call_lines rc WHERE rc.line_id=l.id) AS dial_busy,'
         'b.desired_state,b.observed_state AS adapter_state,b.sim_id,g.observed_at,g.registration,g.registration_since,g.location_since,'
         'radio.observed_at AS creg_at,radio.observation AS radio_result,sess.epoch AS radio_epoch,d.profile_id,'
+        'manual.last_attempt>greatest(manual.dispatch_started_at,probe.observed_at) AS read_interrupted,'
+        'g.operator_seen_at<manual.last_selection AS old_name,'
         'manual.applied AND g.operator_seen_at<manual.dispatch_started_at AS operator_predates_selection,'
         'sess.network_valid_until>clock_timestamp() AS network_fresh,'
         "LEAST(sess.network_valid_until,g.observed_at+interval '60 seconds',"
@@ -240,11 +251,15 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False, a
         'LEFT JOIN gateway_sim_observations g ON g.line_id=l.id '
         "LEFT JOIN gateway_credentials c ON c.generation=g.generation AND c.protocol='sms' "
         'AND c.device_id=l.device_id AND c.line=l.ordinal '
-        # A later operator change or failed manual read supersedes a background
-        # response, even when the manual operation returned no CREG result.
+        # A failed read without a modem response invalidates command admission,
+        # but cannot change the serving PLMN. An attempted selection always
+        # supersedes earlier evidence, even when the outcome is unknown.
         'LEFT JOIN sms_lab_sessions sess ON sess.line_id=l.id AND sess.retired_at IS NULL '
         'LEFT JOIN LATERAL ('
-        'SELECT r.observed_at,r.observation,a.dispatch_started_at,'
+        'SELECT r.observed_at,r.observation,max(a.dispatch_started_at) OVER () AS last_attempt,'
+        "max(a.dispatch_started_at) FILTER (WHERE j.payload::jsonb->>'action'='apply') OVER () AS last_selection,"
+        "CASE WHEN j.payload::jsonb->>'action'='apply' OR r.observation IS NOT NULL "
+        'THEN a.dispatch_started_at END AS dispatch_started_at,'
         "j.status='succeeded' AND j.payload::jsonb->>'action'='apply' AND r.observation->>'_sms_epoch'=sess.epoch::text "
         'AS applied FROM jobs j JOIN job_plans p ON p.job_id=j.id '
         'JOIN job_attempts a ON a.job_id=j.id '
@@ -253,7 +268,8 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False, a
         "AND j.payload::jsonb->>'action' IN ('read','apply') AND j.status IN ('succeeded','failed','unknown') "
         f'AND p.binding_id=b.id AND p.binding_generation=b.generation AND p.profile_id={sms_profiles.LINE_PROFILE} '
         'AND a.dispatch_started_at>=COALESCE(route.card_at,b.created_at::timestamptz) '
-        'ORDER BY j._row_order DESC LIMIT 1) manual ON TRUE '
+        'AND (module_sim.module_logout_at IS NULL OR a.dispatch_started_at>module_sim.module_logout_at) '
+        'ORDER BY dispatch_started_at DESC NULLS LAST LIMIT 1) manual ON TRUE '
         'LEFT JOIN line_registration_checks probe ON probe.line_id=l.id AND probe.epoch=sess.epoch '
         f'AND probe.profile_id={sms_profiles.LINE_PROFILE} AND probe.binding_id IS NOT DISTINCT FROM b.id '
         'AND (module_sim.module_logout_at IS NULL OR probe.started_at>module_sim.module_logout_at) '
@@ -296,7 +312,9 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False, a
         reject = None
         creg = None
         local = report['binding_id'] is None and line_fresh and bool(report['gateway_imsi'] or report['gateway_iccid'])
-        stat = (report['radio_result'] or {}).get('registration') if report['desired_state'] == 'bound' or local else None
+        radio = report['radio_result'] or {}
+        radio_name = radio.get('operator_name') or radio.get('_display_name')
+        stat = radio.get('registration') if not report['read_interrupted'] and (report['desired_state'] == 'bound' or local) else None
         if (active and matched and stat == 3 and report['creg_fresh'] and
                 (registration != 'registered' or report['creg_at'] > report['observed_at'])):
             registration = 'denied'
@@ -311,7 +329,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False, a
                     'profile': report['profile_id'], 'fresh': report['network_fresh'],
                     'valid_until': report['registration_valid_until'],
                     'selection_mode': report['radio_result'].get('mode'),
-                    'operator_name': report['radio_result'].get('operator_name'),
+                    'operator_name': radio_name,
                     'operator_plmn': report['radio_result'].get('value')}
         operator = report['serving_operator']
         if creg and creg['fresh'] and (not operator or operator == creg['operator_plmn']
@@ -335,6 +353,7 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False, a
             'registration_state': registration,
             'registration_reject': reject,
             'line_creg': creg,
+            'line_login_name': report['serving_operator'] if active and matched and not report['old_name'] else None,
             'serving_operator': report['serving_operator'] if active and matched else None,
             'gateway_msisdn': report['msisdn'] if show_card else None,
             'gateway_iccid': report['gateway_iccid'] if show_card else None,
@@ -376,21 +395,38 @@ def binding_reports(db, line_ids, *, include_local_card=False, location=False, a
         }
         # Use a numeric COPS reply only in the same registration and session.
         # A current LOGIN and the matched SIM must independently confirm the line.
-        radio = report['radio_result'] or {}
-        if (stat is None and radio.get('value') and radio.get('mode') in ('auto', 'manual', 'fallback')
-                and (registration == 'registered' or local) and show_line_radio and report['network_fresh']):
-            values[report['line_id']]['line_cops'] = dict(
-                plmn=radio['value'], operator=radio.get('operator_name'), epoch=report['radio_epoch'],
-                profile=report['profile_id'], observed_at=report['creg_at'], valid_until=report['registration_valid_until'])
+        registered = (registration == 'registered' or (local and report['registration'] == 'registered'))
+        current = registered and show_line_radio and report['network_fresh']
+        if (current and not report['read_interrupted'] and stat is None
+                and radio.get('mode') in ('auto', 'manual', 'fallback')):
+            if radio.get('value'):
+                values[report['line_id']]['line_cops'] = dict(
+                    plmn=radio['value'], operator=radio_name, epoch=report['radio_epoch'],
+                    profile=report['profile_id'], observed_at=report['creg_at'], valid_until=report['registration_valid_until'])
+        if current and report['registration_since']:
+            # An interrupted status read must not erase the only roaming
+            # evidence on modems that returned CREG but no numeric COPS.
+            # Keep it out of line_creg, which also authorizes commands.
             prior = radio.get('_display_creg')
-            if (prior and prior['stat'] in (1, 5) and report['registration'] == 'registered'
-                    and report['registration_since']):
+            if report['read_interrupted'] and radio.get('registration') in (1, 5):
+                prior = dict(stat=radio['registration'], at=report['creg_at'].isoformat())
+            if stat is None and prior and prior['stat'] in (1, 5):
                 at = datetime.fromisoformat(prior['at'])
                 if report['registration_since'] <= at <= report['creg_at']:
                     values[report['line_id']]['display_creg'] = dict(
                         stat=prior['stat'], observed_at=at, epoch=report['radio_epoch'], profile=report['profile_id'],
                         fresh=True, valid_until=report['registration_valid_until'],
-                        operator_plmn=radio['value'], operator_name=radio.get('operator_name'))
+                        operator_plmn=radio.get('value'), operator_name=radio_name)
+            prior = radio.get('_display_cops')
+            if (report['read_interrupted'] and radio.get('value') and radio.get('registration') in (None, 1, 5)
+                    and radio.get('mode') in ('auto', 'manual', 'fallback')):
+                prior = dict(plmn=radio['value'], operator=radio_name, at=report['creg_at'].isoformat())
+            if prior:
+                at = datetime.fromisoformat(prior['at'])
+                if report['registration_since'] <= at <= report['creg_at']:
+                    values[report['line_id']]['display_cops'] = dict(
+                        plmn=prior['plmn'], operator=prior['operator'], epoch=report['radio_epoch'],
+                        profile=report['profile_id'], observed_at=at, valid_until=report['registration_valid_until'])
         # A modem can report cached identifiers and LOGOUT after a reconnect
         # before it requests A50. Keep this evidence out of SIM authorization.
         if awaiting_sim and fresh and active and report['matches'] and not report['mismatch']:

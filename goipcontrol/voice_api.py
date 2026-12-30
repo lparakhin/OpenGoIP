@@ -121,13 +121,15 @@ def download(db, user, line_id, recording_id, *, https):
         raise
 
 
-def write(db, settings, user, line_id, payload, idem, *, upload=False):
+def write(db, settings, user, line_id, payload, idem, *, action):
     if user['role'] != 'admin':
         raise APIError(403, 'Only an administrator can edit voice settings.')
     if not idem or len(idem) > 200:
         raise APIError(400, 'Required: Idempotency-Key')
-    scope = f'POST/api/v1/lines/{line_id}/voice' + ('/prompts' if upload else '')
-    digest = hashlib.sha256(payload if upload else json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    path = f'/api/v1/lines/{line_id}/voice'
+    scope = {'save': 'POST' + path, 'upload': 'POST' + path + '/prompts',
+             'delete': 'DELETE' + path + '/prompts'}[action]
+    digest = hashlib.sha256(payload if action == 'upload' else json.dumps(payload, sort_keys=True).encode()).hexdigest()
     with db.write_transaction():
         actor = db.execute("SELECT id,username,role FROM users WHERE id=? AND enabled=1 AND role='admin'",
                            (user['id'],)).fetchone()
@@ -140,7 +142,11 @@ def write(db, settings, user, line_id, payload, idem, *, upload=False):
             if prior['fingerprint'] != digest:
                 raise APIError(409, 'Idempotency-Key was used with different content.')
             return json.loads(prior['response'])
-        if upload:
+        if action == 'delete':
+            voice_prompts.remove(db, payload)
+            result = {'deleted': payload}
+            audit(db, actor, 'voice.prompt.delete', line_id, payload)
+        elif action == 'upload':
             result = {'prompt': voice_prompts.upload(payload)}
             audit(db, actor, 'voice.prompt.upload', line_id)
         else:
@@ -151,7 +157,9 @@ def write(db, settings, user, line_id, payload, idem, *, upload=False):
                 raise APIError(409, 'Voice settings changed. Reload this line and try again.')
             if payload['enabled'] and not voice_prompts.installed():
                 raise APIError(409, 'Install the voice service before enabling this line.')
-            if payload['enabled'] and payload['prompt'] is not None and payload['prompt'] not in voice_prompts.available():
+            prompt = payload['prompt']
+            if (payload['enabled'] and isinstance(prompt, str) and not voice_prompts.UPLOADED.fullmatch(prompt)
+                    and prompt not in voice_prompts.available()):
                 raise APIError(422, 'Choose an available WAV prompt.')
             if db.execute('SELECT 1 FROM active_voice_lines WHERE line_id=?', (line_id,)).fetchone():
                 raise APIError(409, 'Wait for the current voice call to end.')

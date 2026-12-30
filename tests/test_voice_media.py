@@ -203,6 +203,50 @@ class MediaLoopback(unittest.IsolatedAsyncioTestCase):
         left, _ = channels(out)
         self.assertEqual(left, SILENCE + decode_g711('PCMA', b'\xaa' * SAMPLES))
 
+    async def test_returning_source_requires_fresh_sequential_media_and_does_not_repeat_ivr(self):
+        out = self.root / 'return.wav'
+        self.media.start(recording=out)
+        peer = self.peer.getsockname()
+
+        def audio(source, seq, ts, value=0xaa):
+            self.media.datagram_received(RTP(8, seq, ts, source, bytes([value]) * SAMPLES).encode(), peer)
+
+        def tone(seq, ts):
+            self.media.datagram_received(RTP(105, seq, ts, 10, pack('!BBH', 2, 128, SAMPLES)).encode(), peer)
+
+        for n in range(3):
+            audio(10, n, 1000 + n * SAMPLES)
+        tone(3, 1480)
+        for n in range(3):
+            audio(20, n, n * SAMPLES)
+        activity = self.media.last_rx
+        # A late copy of the old audio and repeated ends of one tone must not
+        # reclaim the source, trigger another IVR action or extend the deadline.
+        for n in range(3):
+            audio(10, n, 1000 + n * SAMPLES)
+        for n in range(4, 7):
+            tone(n, 1480)
+        self.assertEqual((self.media._source, self.media.last_rx, self.digits), (20, activity, ['2']))
+        audio(10, 7, 640)
+        audio(10, 8, 800)
+        audio(20, 3, 480)  # Current media interrupts probation.
+        activity = self.media.last_rx
+        audio(10, 9, 960)
+        self.assertEqual(self.media._source, 20)
+        # The returning gateway can restart both counters and wrap them.
+        audio(10, 65534, 2**32 - 320)
+        audio(10, 65535, 2**32 - 160)
+        self.assertEqual((self.media._source, self.media.last_rx), (20, activity))
+        audio(10, 0, 0, 0x2a)
+        self.assertEqual(self.media._source, 10)
+        self.assertGreater(self.media.last_rx, activity)
+        tone(1, 1480)
+        tone(2, 2000)
+        self.assertEqual(self.digits, ['2', '2'])
+        self.media.close()
+        left, _ = channels(out)
+        self.assertEqual(left, SILENCE + decode_g711('PCMA', b'\x2a' * SAMPLES))
+
     async def test_reassemble_10_and_30_ms_across_wrap_reordering_and_loss(self):
         out = self.root / 'variable.wav'
         self.media.start(recording=out)

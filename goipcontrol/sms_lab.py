@@ -2,6 +2,7 @@
 from dataclasses import asdict, dataclass, field
 import hashlib
 import json
+from time import monotonic
 
 from goipcore import sms_wire as wire
 from goipcore import telemetry
@@ -12,7 +13,7 @@ from .database import Connection
 from .external_auth import dispatch_allowed
 from .integration_events import add_inbound_event
 from .jobs import (
-    Lease, QueueError, active_attempt, change_status, close_attempt, fail_expired_sms,
+    Lease, QueueError, active_attempt, change_status, close_attempt, fail_expired_sms, fail_expired_ussd,
     sms_expired, snapshot_matches, start_attempt,
 )
 from .ussd_sessions import menu_prompt
@@ -278,14 +279,45 @@ def announce_next(db, job_id, profile):
     return wire.announce(part['native_id'], part['text'], profile)
 
 
-def send_ussd_step(db, job_id, admission, command):
+class InitialUssd(bytes):
+    """Keep the original submission window across commit and the asyncio handoff."""
+    def __new__(cls, packet, lease, native_id, deadline):
+        data = super().__new__(cls, packet)
+        data.lease, data.native_id, data.deadline = lease, native_id, deadline
+        return data
+
+
+def send_ussd_step(db, job_id, admission, command, *, initial_lease=None):
     wire.encode_text(command, admission.profile, command=True)
-    step = db.execute(
-        "INSERT INTO sms_lab_ussd_steps (job_id,phase,command,sent_at) "
-        "VALUES(?,'waiting',?,clock_timestamp()) RETURNING native_id", (job_id, command),
-    ).fetchone()
+    insert = "INSERT INTO sms_lab_ussd_steps (job_id,phase,command,sent_at) "
+    if initial_lease:
+        # Use the database clock and include time spent waiting for the query.
+        started = monotonic()
+        step = db.execute(
+            "WITH budget AS (SELECT extract(epoch FROM least(d.expires_at,a.lease_until)-clock_timestamp())::float8 "
+            "AS seconds FROM ussd_submission_deadlines d JOIN job_attempts a USING (job_id) "
+            "WHERE d.job_id=? AND a.id=? AND a.phase='dispatching') " + insert +
+            "SELECT ?,'waiting',?,clock_timestamp() FROM budget WHERE seconds>0 "
+            "RETURNING native_id,(SELECT seconds FROM budget) AS seconds",
+            (job_id, initial_lease.attempt_id, job_id, command),
+        ).fetchone()
+        if not step:
+            return None
+    else:
+        # Once sent, the dialogue uses the independent modem response window.
+        step = db.execute(insert + "VALUES(?,'waiting',?,clock_timestamp()) RETURNING native_id",
+                          (job_id, command)).fetchone()
     touch(db, job_id, admission.profile, admission.profile.ussd_result_seconds)
-    return wire.ussd(step['native_id'], admission.key, command, admission.profile)
+    packet = wire.ussd(step['native_id'], admission.key, command, admission.profile)
+    if initial_lease and admission.mode == SMS_NATIVE:
+        return InitialUssd(packet, initial_lease, step['native_id'], started + step['seconds'])
+    return packet
+
+
+def expire_unsent_ussd(db, lease):
+    db.execute("UPDATE sms_lab_runs SET state='failed' WHERE job_id=?", (lease.job_id,))
+    close_attempt(db, lease.attempt_id, 'failed', require_lease=True)
+    fail_expired_ussd(db, lease.job_id)
 
 
 def stop_expired_handshake(db, lease, part):
@@ -580,9 +612,12 @@ class SmsLedger:
             if plan['kind'] == 'ussd.start':
                 request = db.execute('SELECT command FROM ussd WHERE id=?', (plan['target_id'],)).fetchone()
                 try:
-                    packet = send_ussd_step(db, lease.job_id, admission, request['command'])
+                    packet = send_ussd_step(db, lease.job_id, admission, request['command'], initial_lease=lease)
                 except ValueError:
                     finish(db, lease, 'failed')
+                    return ()
+                if packet is None:
+                    expire_unsent_ussd(db, lease)
                     return ()
                 if admission.mode == SMS_NATIVE:
                     db.execute("UPDATE ussd SET status='waiting' WHERE id=?", (plan['target_id'],))

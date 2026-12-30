@@ -1,5 +1,23 @@
 # Development progress
 
+## Resource monitoring, registration checks and second review
+
+FW-01, SIM-04, SIM-06, GS-001, ATREF-004, ATREF-006, DIST-10, ROAM-03,
+SEC-03, API-J01 to API-J07, ACT-09 to ACT-13, ACT-T10, UI-02 and LANG-01.
+
+Schema 137 records console progress. It lets the server recover interrupted
+resource reads and gives administrators a way to resume an unconfirmed sign-in.
+The registration worker waits for the modem, resumes deferred FPLMN reads and
+keeps confirmed PLMN and roaming evidence across incomplete replies. Schema 138
+limits the start of GoIP USSD to five minutes. The [second review](REVIEW_2026_12_30_EN.md#second-review)
+also covers returning RTP sources, SIP opt-in and prompt deletion.
+
+The [verification record](stage_reports/15_RESULT_EN.md#resource-monitoring-registration-checks-and-second-review)
+lists the PostgreSQL, portal and protocol checks. The 282 distinct PostgreSQL
+tests across batches and reruns, 571 application tests, 60 reference tests,
+DOM checks and Chromium scenarios passed. The installer and the devices
+still need field verification. Compressed SMS remain stored without decoding.
+
 ## Repository review follow-up, 30 December 2026
 
 API-J01 to API-J07, SEC-03, SEC-04, INV-01 to INV-04, DIST-03 to DIST-05,

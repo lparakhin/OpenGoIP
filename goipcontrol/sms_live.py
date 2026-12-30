@@ -15,7 +15,9 @@ from . import line_restart, native_call, registration_poll, sms_profiles
 from .database import Connection
 from .jobs import JobQueue, QueueError, active_attempt, change_status, close_attempt, queue_in_transaction
 from .native_radio import NativeRadio
-from .sms_lab import Admission, SmsLedger, SMS_NATIVE, admitted_session, identity_stamp, lease_for
+from .sms_lab import (
+    Admission, InitialUssd, SmsLedger, SMS_NATIVE, admitted_session, expire_unsent_ussd, identity_stamp, lease_for,
+)
 
 
 LOG = logging.getLogger(__name__)
@@ -274,6 +276,14 @@ class NativeSms:
         with Connection(self.settings) as db, db.write_transaction():
             registration_poll.request_refresh(db)
 
+    def discard_unsent_ussd(self, packet):
+        with Connection(self.settings) as db, db.write_transaction():
+            active_attempt(db, packet.lease, ('dispatching',))
+            if db.execute("UPDATE sms_lab_ussd_steps SET sent_at=NULL,phase='failed' "
+                          "WHERE native_id=? AND job_id=? AND phase='waiting'",
+                          (packet.native_id, packet.lease.job_id)).rowcount:
+                expire_unsent_ussd(db, packet.lease)
+
     async def run(self, send):
         starting = True
         while True:
@@ -282,6 +292,9 @@ class NativeSms:
                     await asyncio.to_thread(self.start_listener)
                     starting = False
                 for packet, peer in await asyncio.to_thread(self.poll):
+                    if isinstance(packet, InitialUssd) and monotonic() >= packet.deadline:
+                        await asyncio.to_thread(self.discard_unsent_ussd, packet)
+                        continue
                     send(packet, peer)
             except QueueError:
                 LOG.info('A native SMS or USSD job lost its session or lease')

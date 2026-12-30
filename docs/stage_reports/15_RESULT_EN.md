@@ -2,6 +2,73 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## Resource monitoring, registration checks and second review
+
+FW-01, SIM-04, SIM-06, GS-001, ATREF-004, ATREF-006, DIST-10, ROAM-03,
+SEC-03, API-J01 to API-J07, ACT-09 to ACT-13, ACT-T10, UI-02 and LANG-01.
+
+The two GoIP-1 reports had an unconfirmed sign-in and an expired login.
+Both still had a registered management channel and a successful web check.
+The bank had a scheduled reading. The prior worker could leave the console
+blocked indefinitely. The old rows cannot identify the original interruption
+or show whether the worker sent the password.
+
+* [Migration 137](../../goipcontrol/migrations/137_resource_recovery.sql) and
+  [collection](../../goipcontrol/system_logs.py) distinguish connection, password
+  exchange and counter reads. A worker can take over an expired connection or read.
+  An uncertain sign-in requires one administrator confirmation. A rejected login
+  still requires correction. Recovery retains the sample and seven-day history.
+* [Gateway polls](../../goipcontrol/radio_audit.py) now keep the expected replies
+  in order for each modem. [Registration reads](../../goipcontrol/registration_reads.py)
+  distinguish pending work from a SIM command with an unknown outcome.
+  A later authenticated report can resume a deferred EF_FPLMN read after backoff.
+  A portal visit does not start the read. An uncertain SIM exchange does not repeat.
+* [Registration evidence](../../goipcontrol/registration_poll.py) keeps the
+  original time of a numeric COPS result or CREG observation when the other
+  query fails. The check requires the same line, card, session and registration.
+  [PDP admission](../../goipcontrol/pdp_defaults.py) cannot rely on a display value alone.
+* [Migration 138](../../goipcontrol/migrations/138_ussd_deadlines.sql) covers
+  existing and new GoIP USSD jobs. The worker checks the initial deadline in the
+  queue, when it records the first step and before UDP transmission. See the
+  [second review](../REVIEW_2026_12_30_EN.md#second-review) for N1 to N4 and DCS 0x20.
+
+### Verification
+
+Use the locked dependencies and a disposable PostgreSQL instance. Set
+`GOIP_TEST_DATABASE_URL` to that instance and `PYTHONPATH=tests_postgres` for the
+database runs. Run each module with `python3 -m unittest -v`.
+
+* `test_system_logs`, `test_gateway_uptime` and `test_simtest` covered a closed
+  channel, interrupted workers, protected credentials, stale recovery requests,
+  active diagnostics and bank verification.
+* `test_gateway_registration` and `test_network_observations` covered modem queues,
+  partial operator reads, automatic checks without a portal and assignment changes.
+  The M26 roaming case failed on an intermediate revision. It passed after the
+  query compared the most recent attempt with the applicable completed read.
+  A second test expected a failed read to erase a confirmed roaming flag.
+  The updated test checks that the original timestamp survives the read error,
+  the failed operation grants no new command authority and an explicit
+  registration denial clears the flag. Both that test and the case with
+  CREG 5 and no numeric PLMN passed.
+* `test_voice_line_settings`, `test_voice_store`, `test_sms_safety`, `test_sms_worker`,
+  `test_service_api.ServiceAPI.test_contract_catalog_and_scope` and
+  `test_vowifi.Lines.test_unreadable_sms_is_saved_once_with_safe_diagnostics_and_no_delivery`
+  cover the second review. The loopback tests use synthetic messages and audio.
+* `python3 tools/check_dev.py` runs application and reference tests.
+  `npm ci`, `npm run check:portal`, `npm run test:ui` and `npm run test:browser`
+  check the portal. The DOM suite uses 27 sections and 22 dialogs. The Chromium
+  scenarios use a local server. Run `python3 tools/build_openapi.py --check` and
+  `python3 tools/repository_checks.py --verify-manifest` for delivery.
+
+The application suite passed 571 tests and the reference suite passed 60.
+Across the database batches and targeted reruns, 282 distinct PostgreSQL
+tests passed, including two dashboard and two subscription activity checks.
+The portal build, DOM and browser checks passed. Both OpenAPI files matched
+the generator. The portal contract has 188 paths and 243 operations.
+
+No VPS, gateway, SIM bank, subscriber card or public carrier was used.
+The test with DCS 0x20 establishes byte preservation only.
+
 ## Repository review follow-up
 
 API-J01 to API-J07, SEC-03, SEC-04, INV-01 to INV-04, DIST-03 to DIST-05,

@@ -7,9 +7,9 @@ from uuid import uuid4
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from portal.resources import audit
+from portal.resources import APIError, audit
 
-from . import gateway_sim
+from . import gateway_sim, voice_prompts
 from .database import Connection
 from .settings import REGISTRATION_GAP_SECONDS
 
@@ -142,6 +142,14 @@ class VoiceAccounts:
         if db.execute('SELECT 1 FROM voice_accounts WHERE target=? AND line_id<>?', (target, line_id)).fetchone():
             raise ValueError('Another voice line already uses this destination.')
         old = db.execute('SELECT * FROM voice_accounts WHERE line_id=?', (line_id,)).fetchone()
+        # A draft can outlive a portal upload. Still allow a line to be
+        # disabled with its existing settings when the service is offline.
+        if (prompt and voice_prompts.UPLOADED.fullmatch(prompt)
+                and (enabled or not old or old['prompt'] != prompt)):
+            try:
+                voice_prompts.preview(prompt)
+            except APIError as exc:
+                raise ValueError('Choose an available WAV prompt.') from exc
         if db.execute('SELECT 1 FROM active_voice_lines WHERE line_id=?', (line_id,)).fetchone():
             raise ValueError('Wait for the current voice call to end.')
         username = old['username'] if old else 'v' + uuid4().hex[:15]

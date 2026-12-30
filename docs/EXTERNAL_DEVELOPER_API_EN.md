@@ -96,6 +96,10 @@ Call history and the network summary use `limit` and `offset`. Reader lists use 
 Show `serving_plmn` next to the operator. Preserve leading zeros.
 Check the observed registration separately from the reader connection, binding, GPRS attachment and PDP activation.
 An unknown or stale observation does not confirm home service. A missing hardware sample does not mean zero load.
+For device monitoring, compare `sample.age_seconds` with the six-minute freshness window.
+Check `phase`, `attempted_at` and `next_attempt_at` when polling stops. A `retry` can run
+automatically. An `unconfirmed` console sign-in needs an administrator to check the saved
+login and resume monitoring from the portal. The Bearer response omits the recovery ID.
 
 ## Submit a command
 
@@ -130,6 +134,9 @@ For a PC reader, include both epochs as shown below. Wait for `binding_state` to
 Read `generation` from the assignment. Supply this value as `expected_generation`.
 For SMS and USSD, also specify `sim_id` to reject a changed assignment.
 The optional `valid_until` deadline for job creation must be within 24 hours. The default is ten minutes.
+The first GoIP USSD command expires five minutes after job creation. An earlier
+`valid_until` shortens this interval. If the gateway stays offline, the job fails
+without sending the command. An open dialogue uses its own reply deadline.
 
 | POST path | JSON body |
 |---|---|

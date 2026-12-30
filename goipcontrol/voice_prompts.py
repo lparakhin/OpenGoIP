@@ -18,6 +18,7 @@ MAX_BYTES = 2 * 1024 * 1024
 MAX_FILES = 64
 MAX_STORAGE = 64 * 1024 * 1024
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.wav')
+UPLOADED = re.compile(r'prompt-[a-f0-9]{64}\.wav')
 PCM = pack('<HHIIHH', 1, 1, 8000, 16000, 2, 16)
 PCM_GUID = bytes.fromhex('0100000000001000800000aa00389b71')
 
@@ -142,8 +143,32 @@ def available() -> list[str]:
     return result
 
 
+def _name(data):
+    return 'prompt-' + sha256(data).hexdigest() + '.wav'
+
+
+def remove(db, name: str):
+    """Run under the same database write lock as line edits and CLI configuration."""
+    if not UPLOADED.fullmatch(name):
+        raise APIError(422, 'Only prompts uploaded from the portal can be deleted.')
+    if db.execute('SELECT 1 FROM voice_accounts WHERE prompt=? LIMIT 1', (name,)).fetchone():
+        raise APIError(409, 'A saved line still uses this prompt. Change its settings first, even if calls are off.')
+    try:
+        with _directory() as directory:
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            data = _read(directory, name)
+            if not data or _name(data) != name or _canonical(data) != data:
+                raise APIError(409, 'The prompt file changed. Check the prompt directory.')
+            os.unlink(name, dir_fd=directory)
+            os.fsync(directory)
+    except FileNotFoundError:
+        raise APIError(404, 'Prompt unavailable.') from None
+    except OSError:
+        raise APIError(503, 'Cannot delete the prompt. Check the prompt directory.') from None
+
+
 def _save(directory, data):
-    name = 'prompt-' + sha256(data).hexdigest() + '.wav'
+    name = _name(data)
     # Serialize the quota and publication across portal processes. A duplicate
     # succeeds even at the limit. No file name comes from the HTTP client.
     fcntl.flock(directory, fcntl.LOCK_EX)
@@ -159,7 +184,7 @@ def _save(directory, data):
                 count += 1
                 used += info.st_size
     if count >= MAX_FILES or used + len(data) > MAX_STORAGE:
-        raise APIError(409, 'The prompt directory is full. Ask an administrator to remove unused prompts.')
+        raise APIError(409, 'The prompt directory is full. Select an unused upload and choose Delete prompt.')
     temp = '.upload-' + secrets.token_hex(16)
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
     try:

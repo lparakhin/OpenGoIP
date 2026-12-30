@@ -305,6 +305,14 @@ If the initial packet check needs more evidence, the worker gives the SIM checks
 turn before another packet status query. A manual FPLMN reading also becomes read-only
 after five minutes. It stays visible only on the same SIM and modem session.
 
+The line card shows **Automatic read pending** if the worker deferred the FPLMN command.
+Keep the portal closed if necessary. After a later authenticated LOGIN the worker can try
+again if it did not send the command, or if the SIM confirmed the file information and
+the worker did not send the read command. The first delay is 30 seconds. Each subsequent
+delay doubles to a maximum of eight minutes. The worker checks the assignment and card
+session again. An unknown result after dispatch cannot start this retry. A complete
+reading shows **Read after registration**. Opening the panel only retrieves the server data.
+
 If the gateway misses ATSTART, the worker can open one replacement session for packet
 data or an automatic card read. It must first receive STOP confirmation. The replacement
 keeps the original deadline and uses a new identifier. An expired lease after transmission
@@ -340,8 +348,12 @@ A first identical echo cannot tell the server which sender requested the command
   finish. On an unexpected write it holds the next command until the gateway returns
   a final result and the one-second hold expires. A new gateway write starts a new hold.
   `ATSTART`, `ATALIVE` and `ATSTOP` control the bridge. They carry no modem command.
-* If a queued command cannot start within ten seconds of this wait, the worker stops
-  the check. The original lease and session limits still apply. An unfinished write
+* The server tracks the expected replies to consecutive gateway polls in order.
+  For example, it waits for both the packet registration result and the attachment
+  result when the gateway sends `AT+CGREG?` and `AT+CGATT?`.
+  More than 128 pending polls block further commands for that session.
+  The worker waits up to 30 seconds for an automatic FPLMN command and ten seconds
+  for other commands. The lease and session limits still apply. An unfinished write
   blocks new work on that line for up to 30 seconds from the last observation.
   The hold survives a change of worker on the same SMS Server session.
 * For a read of FPLMN or STK, the parser can separate a recognized gateway query

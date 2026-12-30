@@ -77,7 +77,8 @@ class GsmLoginUpgradeTests(PostgresCase):
             previous = db.execute("SELECT * FROM gateway_resources").fetchone()
         migrate(self.settings)
         with Connection(self.settings) as db:
-            self.assertEqual(db.execute("SELECT * FROM gateway_resources").fetchone(), previous)
+            self.assertEqual(db.execute("SELECT * FROM gateway_resources").fetchone(),
+                             dict(previous, attempted_at=None, phase=None))
             db.execute("UPDATE device_simtest SET firmware=?", (replacement,))
             self.assertIsNone(db.execute("SELECT * FROM gateway_resources").fetchone())
 
@@ -512,10 +513,108 @@ class SystemLogTests(PostgresCase):
         self.write(self.path, {'action':'start-resources'})
         self.assertIsNotNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
         with Connection(self.settings) as db:
-            db.execute("UPDATE gateway_resources SET due_at=now()-interval '1 minute'")
+            db.execute("UPDATE gateway_resources SET phase=NULL,attempted_at=NULL,due_at=now()-interval '1 minute'")
         self.observe_gateway(device_identity.GHS_MONITOR[-1], 1)
         self.assertEqual(self.status()['resources']['state'], 'unconfirmed')
         self.assertIsNone(system_logs.claim(self.settings, self.gen, '127.0.0.1'))
+
+    def start_monitor(self):
+        self.enroll(firmware=device_identity.GHS_LIVE[-1])
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+
+    def resource_claim(self):
+        return system_logs.claim(self.settings, self.gen, '127.0.0.1')
+
+    def expire_attempt(self):
+        with Connection(self.settings) as db:
+            db.execute("UPDATE gateway_resources SET due_at=now()-interval '1 minute'")
+
+    def run_monitor(self, replies):
+        stream = Mock(write=AsyncMock(), read=AsyncMock(side_effect=replies))
+        asyncio.run(system_logs.collect(self.settings, self.wrapping, self.resource_claim(), stream, self.key))
+        return [call.args[0] for call in stream.write.await_args_list]
+
+    def test_drop_before_password_retries_on_another_channel(self):
+        self.start_monitor()
+        for replies in ([b''], [b'Login: ', TimeoutError()]):
+            sent = self.run_monitor(replies)
+            self.assertNotIn(b'synthetic-log-credential\r\n', sent)
+            status = self.status()['resources']
+            self.assertEqual((status['state'], status['phase']), ('retry','connecting'))
+            self.assertGreater(status['next_attempt_at'], status['attempted_at'])
+            self.assertIsNone(self.resource_claim())
+            self.expire_attempt()
+        self.run_monitor([b'Login: ', b'Password: ', b'Enter command: ',
+                          b'cpu 1 0 2 3\r\ncpu 2 0 3 5\r\nMemTotal: 14100 kB\r\nMemFree: 1420 kB\r\nEnter command: '])
+        status = self.status()['resources']
+        self.assertEqual(status['state'], 'scheduled')
+        self.assertEqual(status['history'][0]['free_kib'], 1420)
+
+    def test_expired_safe_workers_are_reclaimed_and_fenced(self):
+        self.start_monitor()
+        old = self.resource_claim()
+        for phase in ('connecting','reading'):
+            if phase == 'reading':
+                system_logs.resource_phase(self.settings, old, 'authenticating')
+                system_logs.resource_phase(self.settings, old, 'reading')
+            self.assertIsNone(self.resource_claim())
+            self.expire_attempt()
+            status = self.status()['resources']
+            self.assertEqual((status['state'], status['phase']), ('retry',phase))
+            new = self.resource_claim()
+            with self.assertRaises(system_logs.Revoked):
+                system_logs.resource_phase(self.settings, old, 'authenticating')
+            with self.assertRaises(system_logs.Revoked):
+                system_logs.save_resources(self.settings, old, Sample(10,2048,512))
+            system_logs.finish(self.settings, old, 'denied')
+            system_logs.authorized(self.settings, new)
+            old = new
+
+    def test_legacy_or_uncertain_login_requires_one_current_confirmation(self):
+        self.start_monitor()
+        system_logs.save_resources(self.settings, self.resource_claim(), Sample(10,2048,512))
+        self.expire_attempt()
+        for phase in (None, 'authenticating', 'lost_reply'):
+            if phase == 'lost_reply':
+                self.run_monitor([b'Login: ', b'Password: ', b''])
+            else:
+                row = self.resource_claim()
+                if phase:
+                    system_logs.resource_phase(self.settings, row, phase)
+                else:
+                    with Connection(self.settings) as db:
+                        db.execute("UPDATE gateway_resources SET phase=NULL, attempted_at=NULL")
+                self.assertNotIn('recovery_id', self.status()['resources'])
+            self.expire_attempt()
+            self.assertIsNone(self.resource_claim())
+            status = self.status()['resources']
+            self.assertEqual(status['state'], 'unconfirmed')
+            resume = {'action':'retry-resources','recovery_id':status['recovery_id']}
+            self.write(self.path, dict(resume, recovery_id='0'*64), status=409)
+            self.write(self.path, resume)
+            self.write(self.path, resume, status=409)
+            self.assertEqual(self.status()['resources']['history'], status['history'])
+            self.assertEqual(self.status()['resources']['sample']['free_kib'], 512)
+        self.run_monitor([b'Login: ', b'Password: ', b'Login incorrect\r\n'])
+        self.expire_attempt()
+        self.assertIsNone(self.resource_claim())
+        self.assertEqual(self.status()['resources']['state'], 'denied')
+        self.assertNotIn('recovery_id', self.status()['resources'])
+        self.write(self.path, resume, status=409)
+        self.write(self.path, {'action':'stop-resources'})
+        self.write(self.path, resume, status=409)
+
+    def test_expired_waiting_pptp_check_releases_resource_console(self):
+        self.enroll(capacity=4, firmware=device_identity.GST_MONITOR_FIX)
+        self.web_login()
+        self.write(self.path, {'action':'start-resources'})
+        self.write(self.path, {'action':'check-pptp'})
+        self.assertEqual(self.status()['resources']['state'], 'paused')
+        with Connection(self.settings) as db:
+            db.execute("UPDATE device_system_logs SET pptp_until=now()-interval '1 second'")
+        self.assertEqual(self.status()['resources']['state'], 'waiting')
+        self.assertEqual(self.resource_claim()['mode'], 'resources')
 
     def test_history_keeps_every_sample_and_fences_old_sources(self):
         self.enroll(capacity=4, firmware=device_identity.GST_MONITOR)
@@ -533,6 +632,7 @@ class SystemLogTests(PostgresCase):
         self.assertEqual([p['disk_free_kib'] for p in resources['history']], [0, 1000])
         cached = self.portal.get(self.route, headers={'If-Resource-History':resources['history_version']}).json()['resources']
         self.assertNotIn('history', cached)
+        self.assertGreaterEqual(cached['sample'].pop('age_seconds'), resources['sample'].pop('age_seconds'))
         self.assertEqual(cached['sample'], resources['sample'])
         self.write(self.path, {'action':'stop-resources'})
         self.assertEqual(self.status()['resources']['history'], resources['history'])
@@ -573,6 +673,7 @@ class SystemLogTests(PostgresCase):
         self.assertNotIn('private-argv', str(state))
         r = state['resources']
         self.assertEqual(r['state'], 'scheduled')
+        self.assertIn(r['sample'].pop('age_seconds'), range(60))
         self.assertEqual(r['history'], [{k: v for k, v in r['sample'].items() if k != 'fresh'}])
         self.assertEqual(r['sample'], {'at':r['sample']['at'], 'fresh':True, 'cpu_percent':35.0,
                                       'total_kib':173656, 'free_kib':164024})

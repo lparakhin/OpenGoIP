@@ -274,9 +274,17 @@ A change to firmware without the resource command ends monitoring.
 6. If the status page was incomplete, allow at least three minutes for another identity check.
    Keep the existing web login. The gateway check uses the General page on GoIP-1.
    The bank check reads the device status before it reads the SIMTEST form.
+   The status above the graph shows the last complete reading, its age and the next eligible check.
+   If the connection closes before the server sends the password, it waits one minute for another attempt.
    If a command stops after a successful console login, the next reading is due after five minutes.
-   The server keeps the last complete reading and its timestamp. A rejected or unconfirmed console
-   login requires operator review. Check the device identity and login before you restart monitoring.
+   If the worker exits, a new worker can take over an expired attempt that was connecting or reading counters.
+   A pending log collection or PPTP check takes priority. An expired PPTP check between steps releases the console.
+
+   For **Sign-in unconfirmed**, verify the device identity and the saved admin login.
+   Select **Resume monitoring** once and confirm. This keeps the current reading and the history.
+   This step also applies to an expired login from before schema 137. The previous server did not
+   record whether it sent the password. An unanswered password never triggers an automatic sign-in.
+   For **Login rejected**, correct the saved login and enable monitoring again.
    **RADMIN connected** reports the management channel. To check a VPN, open **PPTP account**.
    The local SMBT32 OGIP007 page can show a tunnel address and a fixed MPPE label together with
    **Disconnect**. OGIP008 reads the current CCP result. Compare it with the live session on the server.

@@ -9,6 +9,7 @@ from portal.resources import audit
 SYSTEM = {'username': 'system'}
 QUIET_SECONDS = 1
 UNFINISHED_SECONDS = 30
+MAX_GATEWAY_PENDING = 128
 PDP_WRITES = {
     packet_data.ATTACH_GPRS: 'pdp.auto_attach',
     'AT+CGDCONT=1,"IP",""': 'pdp.auto_define',
@@ -18,7 +19,8 @@ PDP_WRITES = {
 
 def gateway_activity(db, run, payload):
     """Record only a fixed label for an unexpected write on the authenticated AT stream."""
-    if b'write:AT' not in payload and not run.gateway_pending:
+    pending = run.gateway_pending
+    if b'write:AT' not in payload and not pending:
         return
     expected = b'write:' + run.command.encode() if run.phase == 'command' else None
     during = ('stk' if run.toolkit else 'fplmn' if run.sim_file else 'pdp' if run.pdp
@@ -33,25 +35,28 @@ def gateway_activity(db, run, payload):
             labels.append(line[6:].decode('ascii') if line in radio_wire.POLL_REPLIES else 'other')
             if run.clock:
                 run.clock.observe(labels[-1], monotonic())
-            run.gateway_pending += 1
-            run.gateway_reply = radio_wire.POLL_REPLIES.get(line)
-        elif run.gateway_reply and line.startswith(run.gateway_reply) and line[len(run.gateway_reply):].strip():
-            run.gateway_reply = None
-        elif run.gateway_pending and (line in (b'OK', b'ERROR', b'NO CARRIER')
-                                      or line.startswith((b'+CME ERROR:', b'+CMS ERROR:'))):
-            # A bare OK may still be the final result of the server command.
-            if line == b'OK' and run.gateway_reply:
-                continue
-            run.gateway_pending -= 1
-            run.gateway_reply = None
+            # A gateway can announce both CGREG? and CGATT? before the first
+            # reply. Keep their reply prefixes in order. Never store arguments.
+            if len(pending) <= MAX_GATEWAY_PENDING:
+                pending.append(radio_wire.POLL_REPLIES.get(line))
+        elif pending and len(pending) <= MAX_GATEWAY_PENDING:
+            # On overflow keep the hold until this session ends. Dropping
+            # an older query could release the modem on an unrelated OK.
+            prefix = pending[0]
+            if prefix and line.startswith(prefix) and line[len(prefix):].strip():
+                pending[0] = None
+            elif ((line == b'OK' and prefix is None) or line in (b'ERROR', b'NO CARRIER')
+                  or line.startswith((b'+CME ERROR:', b'+CMS ERROR:'))):
+                pending.popleft()
     if not labels and not run.guard:
         return
     if run.phase == 'command' and run.sim_stream and run.sim_stream.poll:
         # A queued gateway query can precede the OK for our SIM read.
         # The hold runs from the gateway's own final result.
-        run.gateway_pending = max(1, run.gateway_pending)
+        if not pending:
+            pending.append(None if run.sim_stream.answered else run.sim_stream.poll)
     run.guard = True
-    seconds = UNFINISHED_SECONDS if run.gateway_pending else QUIET_SECONDS
+    seconds = UNFINISHED_SECONDS if pending else QUIET_SECONDS
     if labels:
         db.execute(
             "UPDATE sms_lab_sessions SET gateway_at_until=clock_timestamp()+?*interval '1 second',"

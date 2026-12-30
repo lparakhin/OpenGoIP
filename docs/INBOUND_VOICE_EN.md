@@ -39,9 +39,9 @@ start on an unused line with an approved device profile.
    can stop reporting incoming GSM calls in the native log.
 2. Connect the gateway to its assigned PPTP tunnel. Sign in to the portal as an
    administrator over HTTPS. In **Device setup → Device & Auto-provision**, select
-   **Auto-provision** and **Set up SIP over PPTP on all lines**. The portal selects
-   SIP for new gateway profiles when the service is installed. Migration 133 leaves
-   existing profiles unchanged. Select the option once for those profiles.
+   **Auto-provision** and **Set up SIP over PPTP on all lines**. New profiles
+   start with SIP off even if the listener is installed. The portal keeps
+   the saved choice when you edit a published profile.
 3. Save and copy the **Provision Server URL** to the gateway. Use the private
    address `10.243.84.1:3977` with the full path and final question mark from the
    portal. Replace any previous public URL. Keep the URL private. Each modem gets a
@@ -202,9 +202,11 @@ the assignment and credentials every five seconds during the call.
   the old sequence limit. Use a new Call-ID or a higher sequence number.
 * The RTP idle limit is 15 seconds. Valid comfort noise and negotiated
   telephone events count as activity. Only G.711 packets count as received
-  audio. One UDP error does not end a call. A new RTP source identifier
-  (SSRC) requires three consecutive valid packets from the same IP address
-  and port. The listener then resets the audio buffer and sequence tracking.
+  audio. One UDP error does not end a call. A new or returning RTP source
+  identifier (SSRC) requires three valid packets with consecutive sequence
+  numbers and advancing timestamps from the same IP address and port.
+  The listener then resets the audio buffer and sequence tracking. It keeps
+  the recent DTMF event history across the change.
 
 The listener processes ACK and valid in-dialog BYE even when it cannot admit
 new work. A missing ACK after 32 seconds releases the line. During orderly
@@ -227,7 +229,13 @@ For an administrator over HTTPS it also returns the policy and its revision.
 Use `POST` on that path to save the complete policy with its revision. Use
 `POST /api/v1/lines/{id}/voice/prompts` with a raw `audio/wav` body to add
 a prompt. Use `GET /api/v1/lines/{id}/voice/prompts/{name}` to play it.
-Both writes require an HTTPS administrator session, `X-CSRF-Token` and an
+To free space, open **Shared prompts**, select an unused upload, choose
+**Delete prompt** and confirm. To delete it through the API, use
+`DELETE /api/v1/lines/{id}/voice/prompts/{name}` without a request body.
+This removes the file immediately. A reference in any saved line policy,
+including a disabled line, blocks deletion with HTTP 409. Save a replacement
+first. The portal protects the demo and administrator-installed files.
+All writes require an HTTPS administrator session, `X-CSRF-Token` and an
 `Idempotency-Key` for the operation. The portal never returns SIP passwords.
 `GET /api/v1/lines/{id}/voice/{recording_id}` requires an administrator session
 over HTTPS. Downloads are audited. No voice download permission is added to

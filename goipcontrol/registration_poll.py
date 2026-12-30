@@ -5,8 +5,8 @@ import json
 
 from goipcore.network import reported_plmn
 
-from . import fplmn_store, gst_modems, pdp_defaults, radio_config, sms_profiles, toolkit_store
-from .gateway_sim import binding_reports
+from . import fplmn_store, gst_modems, pdp_defaults, radio_config, registration_reads, sms_profiles, toolkit_store
+from .gateway_sim import binding_reports, confirmed_operator
 from .sms_lab import admitted_session
 
 
@@ -97,8 +97,14 @@ def next_phase(db, entry, report, *, states=None):
                     and (epoch := toolkit_card(db, entry['line_id']))
                     and (entry['stk_due'] or entry['stk_epoch'] != epoch)):
                 return Phase.TOOLKIT
-            if ('fplmn' not in reads or entry['refresh_file']) and fplmn_store.card_epoch(db, entry['line_id'], report):
-                return Phase.FORBIDDEN
+            file = reads.get('fplmn')
+            # The route can change while the modem stays registered. An
+            # old read marker cannot stand in for a result on the new card.
+            due = not file or entry['refresh_file'] or (entry['retry_file'] and registration_reads.file_deferred(file))
+            if due or entry['retry_radio']:
+                card = fplmn_store.card_epoch(db, entry['line_id'], report)
+                if card and (due or file.get('card') != card):
+                    return Phase.FORBIDDEN
             if entry['retry_packet']:
                 return Phase.PACKET
     return Phase.REGISTRATION if repair else Phase.IDLE
@@ -141,8 +147,17 @@ def due(db, admissions):
         "greatest(r.refresh_after,n.reset_at)>COALESCE((r.reads->'pdp'->>'created_at')::timestamptz,r.started_at) AS refresh_packet, "
         "(n.reset_at>(r.reads->'fplmn'->>'created_at')::timestamptz OR "
         "(r.refresh_after>(r.reads->'fplmn'->>'created_at')::timestamptz AND "
-        "((r.reads->'fplmn'->>'observed_at')::timestamptz<=r.refresh_after-interval '5 minutes' "
-        "OR r.reads->'fplmn'->>'status' IN ('failed','unknown')))) AS refresh_file, "
+        "((r.reads#>>'{fplmn,status}'='succeeded' AND "
+        "(r.reads#>>'{fplmn,observed_at}')::timestamptz<=r.refresh_after-interval '5 minutes') "
+        "OR r.reads#>>'{fplmn,status}'='failed'))) AS refresh_file, "
+        # Do not replay an uncertain SIM command. A deferred attempt never
+        # sent the next CRSM. Older workers only proved this at quiet timeout.
+        # Require a later gateway LOGIN and back off from 30 s to 8 minutes.
+        "(r.reads#>>'{fplmn,status}' IN ('dispatching','unknown') AND "
+        "r.reads#>>'{fplmn,deferred}' IS DISTINCT FROM 'false' AND "
+        "g.observed_at>=COALESCE((r.reads#>>'{fplmn,observed_at}')::timestamptz,"
+        "(r.reads#>>'{fplmn,created_at}')::timestamptz)+interval '30 seconds'*"
+        "(1<<COALESCE((r.reads#>>'{fplmn,backoff}')::int,0))) AS retry_file, "
         "(g.packet_attached IS NOT FALSE AND (ps.active IS NULL OR ps.attached IS FALSE OR ps.started_at<n.reset_at "
         "OR ps.started_at<g.registration_since OR ps.epoch<>s.epoch OR ps.profile_id<>a.profile_id) "
         "AND g.observed_at>=greatest((r.reads->'pdp'->>'created_at')::timestamptz,ps.started_at)+interval '60 seconds'*(1<<r.packet_backoff)) "
@@ -177,7 +192,7 @@ def due(db, admissions):
         'AND s.network_valid_until>clock_timestamp() '
         ') candidates WHERE creg_due OR refresh_radio OR retry_radio OR (packet_ready '
         'AND (pdp_due OR resume_attached OR recovery_apn IS NOT NULL OR (read_ready AND '
-        "(refresh_packet OR refresh_file OR retry_packet OR stk_due OR NOT jsonb_exists(reads,'pdp') "
+        "(refresh_packet OR refresh_file OR retry_file OR retry_packet OR stk_due OR NOT jsonb_exists(reads,'pdp') "
         "OR NOT jsonb_exists(reads,'fplmn'))))) "
         'ORDER BY last_turn_at NULLS FIRST,line_id', (READ_DELAY,),
     ).fetchall()
@@ -275,17 +290,39 @@ def current(db, run):
 
 
 def display_observation(db, run):
-    """A COPS-only repair can complete a name without replacing a valid CREG."""
+    """Keep independent CREG and COPS evidence through a partial repair."""
     value = run.observation
-    if (run.registration_at or not run.operator_first or not value.get('value')
-            or value.get('mode') not in ('auto', 'manual', 'fallback')):
+    if value.get('registration') not in (None, 1, 5) or value.get('mode') == 'deregistered':
+        return value
+    numeric = value.get('value')
+    name = value.get('operator_name')
+    if numeric and name and run.registration_at:
         return value
     previous = binding_reports(db, [run.admission.line_id])[run.admission.line_id]
+    cops = confirmed_operator(previous)
+    if not numeric and cops and cops['epoch'] == run.epoch:
+        # A new name without an established alias can mean a network change.
+        # Never attach the old PLMN to it or date the PLMN with the new CREG.
+        if name and name.casefold() != (cops['operator'] or '').casefold():
+            return value
+        value = dict(value, _display_cops={'plmn': cops['plmn'], 'operator': cops['operator'],
+                                           'at': cops['observed_at'].isoformat()})
+    if value.get('mode') not in ('auto', 'manual', 'fallback'):
+        return value
+    # A read-only numeric COPS can coincide with a named LOGIN. Record that
+    # pair so LOGIN in numeric format and then name format does not look like
+    # two network changes. Never derive a PLMN from a name alone.
+    if numeric and not name and (not cops or cops['plmn'] == numeric):
+        alias = previous['line_login_name'] or (cops or {}).get('operator')
+        if alias and not reported_plmn(alias):
+            value = dict(value, _display_name=alias)
+    if run.registration_at:
+        return value
     creg = previous['line_creg'] or previous.get('display_creg')
     if not creg or not creg['fresh'] or creg['epoch'] != run.epoch:
         return value
-    if creg['operator_plmn']:
-        same_network = creg['operator_plmn'] == value['value']
+    if numeric and creg['operator_plmn']:
+        same_network = creg['operator_plmn'] == numeric
     else:
         name = creg['operator_name'] or previous['line_operator']
         same_network = name and name.casefold() == (value.get('operator_name') or '').casefold()
@@ -337,9 +374,7 @@ def settings(db, line_id, report):
     ).fetchone()
     if not saved or not saved['observation'] or saved['observation'].get('registration') not in (None, 1, 5):
         return {}
-    operator = saved['observation'].copy()
-    operator.pop('_sms_epoch', None)
-    operator.pop('_display_creg', None)
+    operator = {key: value for key, value in saved['observation'].items() if not key.startswith('_')}
     lock = operator.pop('bcch', None)
     return {
         target: dict(target=target, observed_at=saved['observed_at'].isoformat(), observation=result,

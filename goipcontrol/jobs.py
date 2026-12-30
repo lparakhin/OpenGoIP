@@ -106,6 +106,7 @@ def change_status(db, job_id, status, reason):
 
 
 SMS_EXPIRED = 'The SMS expired before transmission.'
+USSD_EXPIRED = 'The USSD request expired before transmission.'
 
 
 def sms_expired(db, job_id):
@@ -121,6 +122,37 @@ def fail_expired_sms(db, job_id, *, submitted=False):
     # labels even an expired request as simulated.
     db.execute("UPDATE messages SET status=? WHERE id=(SELECT target_id FROM jobs WHERE id=?) "
                "AND status IN ('waiting_adapter','queued','simulated')", (status, job_id))
+
+
+def ussd_expired(db, job_id):
+    return db.execute('SELECT 1 FROM ussd_submission_deadlines WHERE job_id=? AND expires_at<=clock_timestamp()',
+                      (job_id,)).fetchone() is not None
+
+
+def fail_expired_ussd(db, job_id):
+    # Release the line even without an admitted adapter. Set the result before
+    # the lab trigger can report a simulated exchange that never started.
+    db.execute("UPDATE ussd SET status='failed' WHERE id=(SELECT target_id FROM jobs WHERE id=?) "
+               "AND status IN ('waiting_adapter','queued')", (job_id,))
+    change_status(db, job_id, 'failed', USSD_EXPIRED)
+
+
+def expire_queued_ussd(db, line_id=None):
+    """Release unsent USSD requests under the job lock, even with no gateway."""
+    abandoned = 0
+    for row in db.execute(
+        'SELECT d.job_id,a.id AS attempt FROM ussd_submission_deadlines d '
+        'JOIN ussd u ON u.id=d.session_id '
+        "LEFT JOIN job_attempts a ON a.job_id=d.job_id AND a.phase='claimed' "
+        "WHERE d.status IN ('waiting_adapter','queued','claimed') AND d.expires_at<=clock_timestamp() "
+        + ('AND u.line_id=? ' if line_id else '') + 'ORDER BY d.expires_at LIMIT 100',
+        (line_id,) if line_id else (),
+    ).fetchall():
+        if row['attempt']:
+            close_attempt(db, row['attempt'], 'abandoned')
+            abandoned += 1
+        fail_expired_ussd(db, row['job_id'])
+    return abandoned
 
 
 def plan_snapshot(db, job, *, mode='simulation'):
@@ -382,6 +414,10 @@ def start_attempt(db, lease):
         close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
         fail_expired_sms(db, lease.job_id)
         return False
+    if ussd_expired(db, lease.job_id):
+        close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
+        fail_expired_ussd(db, lease.job_id)
+        return False
     if not snapshot_matches(db, lease.job_id) or not dispatch_allowed(db, lease.job_id):
         close_attempt(db, lease.attempt_id, 'abandoned', require_lease=True)
         change_status(db, lease.job_id, 'failed', 'Authorization or the target snapshot changed before execution')
@@ -499,6 +535,9 @@ class JobQueue:
             if queued['kind'] == 'sms.send' and sms_expired(db, job_id):
                 fail_expired_sms(db, job_id)
                 return None
+            if queued['kind'] == 'ussd.start' and ussd_expired(db, job_id):
+                fail_expired_ussd(db, job_id)
+                return None
             attempt_id = uid()
             attempt = db.execute(
                 'INSERT INTO job_attempts (id,job_id,device_id,fence,worker_id,phase,claimed_at,lease_until) '
@@ -542,6 +581,7 @@ class JobQueue:
 
     def recover(self) -> int:
         with self.connect(self.settings) as db, db.write_transaction():
+            abandoned = expire_queued_ussd(db)
             for item in db.execute(
                 "SELECT job_id FROM sms_submission_deadlines WHERE status IN ('queued','waiting_adapter') "
                 "AND expires_at<=clock_timestamp() ORDER BY expires_at LIMIT 100"
@@ -576,6 +616,8 @@ class JobQueue:
                     close_attempt(db, attempt['id'], 'abandoned')
                     if attempt['kind'] == 'sms.send' and sms_expired(db, attempt['job_id']):
                         fail_expired_sms(db, attempt['job_id'])
+                    elif attempt['kind'] == 'ussd.start' and ussd_expired(db, attempt['job_id']):
+                        fail_expired_ussd(db, attempt['job_id'])
                     else:
                         change_status(db, attempt['job_id'], 'queued', 'The lease expired before execution')
                 elif attempt['kind'] == 'sms.send' and recover_expired_sms(db, attempt):
@@ -589,4 +631,4 @@ class JobQueue:
                         reconcile_job(db, attempt['job_id'])
                         reason = 'The radio session expired. The result is unknown. Waiting for a new gateway report.'
                     change_status(db, attempt['job_id'], 'unknown', reason)
-            return len(attempts)
+            return len(attempts) + abandoned

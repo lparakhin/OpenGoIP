@@ -222,6 +222,8 @@ def create(db,user,kind,body):
                 row(db,'sims',binding['sim_id'],user)
             if not synthetic and (issue:=ussd_issue(db,line)):
                 raise APIError(409,issue)
+            from goipcontrol.jobs import expire_queued_ussd
+            expire_queued_ussd(db,line)
         busy=db.execute("SELECT id FROM ussd WHERE line_id=? AND status IN ('waiting_adapter','waiting','interactive')",(line,)).fetchone()
         if busy:raise APIError(409,'The line already has a USSD-job')
         db.execute('INSERT INTO ussd(id,line_id,command,status,created_at) VALUES(?,?,?,?,?)',(ident,line,command,'waiting_adapter',created))

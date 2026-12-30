@@ -6,7 +6,7 @@ Use the current PostgreSQL schema and the FastAPI entry point. See the [PostgreS
 
 Open **GoIP gateways** and select a gateway. **Serving networks** shows one row for each visible
 line. A registered line can show an operator name, a numeric MCC and MNC, or both. For example,
-`MCC 001 · MNC 010` and `MCC 001 · MNC 10` identify different networks. Keep the codes as text
+`001010` and `00110` identify different networks. Keep the codes as text
 when you import a CSV file. The SIM summary export adds **Serving operator** and **Serving PLMN**.
 The network export adds `serving_operator`.
 
@@ -101,6 +101,11 @@ A numeric COPS result can supply the serving PLMN even if CREG fails again. The 
 and notifications use a five- or six-digit string such as `27001` or `001010`.
 A network name alone cannot identify a PLMN. With a fresh LOGIN for the matching SIM,
 the numeric serving code can establish home or roaming even if the modem omits CREG.
+
+If a later status check returns only CREG or a read fails, the display can keep the
+last confirmed numeric operator for the same registration. It keeps the original
+observation time. A new assignment, modem session, network selection or conflicting
+operator invalidates this evidence. A display value alone cannot authorize a PDP change.
 
 A LOGIN report can omit the operator. With continuous registration, the server can show the last
 gateway label for up to 90 seconds after receipt. An empty report cannot extend that time.

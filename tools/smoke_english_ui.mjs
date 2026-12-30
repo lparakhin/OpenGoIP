@@ -201,6 +201,82 @@ try {
   assert.equal(resourceCard.querySelectorAll('.flash circle').length,1);
   showMetrics({...metrics,sample:flash,history_version:'first'});
   assert.equal(resourceCard.querySelectorAll('.cpu circle').length,1);
+  const resourceNote=resourceCard.querySelector('[data-resource-note]');
+  const resourceTimes=resourceCard.querySelector('[data-resource-times]');
+  assert(resourceNote.compareDocumentPosition(resourceCard.querySelector('[data-resource-history]')) &
+    window.Node.DOCUMENT_POSITION_FOLLOWING);
+  const delayed={...metrics,history_version:'first',sample:{...flash,fresh:false,age_seconds:3850},
+    attempted_at:'2026-12-27T01:04:00Z',next_attempt_at:'2026-12-27T01:06:00Z',state:'retry'};
+  showMetrics(delayed);
+  assert.match(resourceCard.textContent,/Retry scheduled/);
+  assert.match(resourceNote.textContent,/before OpenGoIP sent the password/);
+  assert.match(resourceTimes.textContent,/Stale · Reading age 01:04:10/);
+  assert.match(resourceTimes.textContent,/Last attempt 27\/12, 01:04:00 UTC · Retry from 27\/12, 01:06:00 UTC/);
+  showMetrics({...delayed,phase:'reading'});
+  assert.match(resourceNote.textContent,/after sign-in/);
+  window.renderResources(resourceCard,null);
+  assert.match(resourceCard.textContent,/Refresh failed/);
+  assert.equal(resourceCard.querySelector('[data-disk]').textContent,'0 KiB / 2.00 MiB');
+  assert.equal(resourceCard.querySelectorAll('.cpu circle').length,1);
+  assert(resourceCard.querySelector('[data-resource-action]').hidden && resourceTimes.hidden);
+  for(const [phase,label] of [['connecting','Connecting'],['authenticating','Signing in'],['reading','Reading the device']]){
+    showMetrics({...delayed,state:'login',phase,next_attempt_at:null});
+    assert(resourceNote.textContent.includes(label));
+    assert(!resourceCard.querySelector('[data-resource-action]').hidden);
+  }
+  const resume=resourceCard.querySelector('[data-resource-retry]');
+  assert(resume.hidden);
+  showMetrics({...delayed,state:'unconfirmed',next_attempt_at:null,recovery_id:'a'.repeat(64)});
+  assert(!resume.hidden);
+  assert.equal(resume.dataset.recoveryId,'a'.repeat(64));
+  assert.match(resourceCard.textContent,/Sign-in unconfirmed/);
+  assert.match(resourceNote.textContent,/verify access.*Resume monitoring/);
+  assert.doesNotMatch(resourceTimes.textContent,/Retry from/);
+  {
+    const fetch=window.fetch,confirm=window.confirm,posts=[];
+    const panel=document.createElement('details');
+    panel.dataset.systemLog='test-resource';
+    try{
+      window.fetch=async (url,options)=>{
+        assert.equal(url,'/api/v1/devices/test-resource/system-log');
+        assert.ok(options.headers['Idempotency-Key']);
+        posts.push(JSON.parse(options.body));
+        return Response.json({ok:true});
+      };
+      window.confirm=()=>false;
+      await window.resourceAction(resume,panel);
+      assert.equal(posts.length,0);
+      window.confirm=()=>true;
+      await window.resourceAction(resume,panel);
+      assert.deepEqual(posts,[{action:'retry-resources',recovery_id:'a'.repeat(64)}]);
+    }finally{
+      window.fetch=fetch;
+      window.confirm=confirm;
+    }
+  }
+  window.renderResources(resourceCard,{pinned:true,web_login_available:false,registered_at:'2026-12-27T01:02:45Z',
+    resources:{...delayed,state:'denied',login_state:'invalid',next_attempt_at:null}});
+  assert.match(resourceNote.textContent,/rejected the console login/);
+  assert(resume.hidden&&!resume.dataset.recoveryId);
+  {
+    const radio=document.createElement('div');
+    radio.innerHTML=window.lineRadioPanel('fixture');
+    const file=radio.querySelector('[data-fplmn]');
+    const reading={request:{target:'fplmn',action:'read'},source:'registration',status:'unknown',retry_pending:true};
+    const state={data:{available:true,fplmn_supported:true,operations:[reading]},reads:new Set(),fplmn:{}};
+    window.showFplmn(radio,state,null);
+    assert(!file.open);
+    assert.match(file.querySelector('[data-file-state]').textContent,/Automatic read pending/);
+    assert.equal(file.dataset.snapshot,'');
+    Object.assign(reading,{id:'verified',status:'succeeded',retry_pending:false,observed_at:metrics.sample.at,
+      observation:{fplmn:['00102',null,null,null]}});
+    window.showFplmn(radio,state,null);
+    assert(!file.open);
+    assert.match(file.querySelector('[data-file-state]').textContent,/1 listed/);
+    assert.match(file.querySelector('[data-fplmn-status]').textContent,/Read after registration/);
+    assert.equal(file.dataset.snapshot,'verified');
+  }
+  assert.match(resourceTimes.textContent,/Last Telnet registration 27\/12, 01:02:45 UTC/);
   window.renderResources(resourceCard,{pinned:true,web_login_available:false,
     resources:{...metrics,login_state:'firmware_changed',state:'web_login'}});
   assert.match(resourceCard.textContent,/verification of the new firmware/);
@@ -222,6 +298,10 @@ try {
   window.renderResources(bankCard, {resources:metrics,pinned:true,web_login_available:true});
   assert.match(bankCard.textContent,/64.0 MiB/);
   assert.equal(bankCard.querySelector('button').value,'stop-resources');
+  window.renderResources(bankCard, {resources:{...delayed,state:'console'},pinned:true,web_login_available:true});
+  assert.match(bankCard.textContent,/Retry scheduled/);
+  assert.match(bankCard.textContent,/console reading was incomplete/);
+  assert.match(bankCard.textContent,/Stale/);
   const classify = window.classifyGatewayLog;
   assert.equal(classify('ata: It is time to reboot!').cause, 'scheduled');
   assert.equal(classify('svcd: no packet receive, rebooting...').cause, 'network');
@@ -694,6 +774,7 @@ try {
   }
   // Use the real line controls with a simulated HTTPS administrator and no live SIP service.
   const voicePath='/api/v1/lines/line-1/voice';
+  const unused='prompt-'+'a'.repeat(64)+'.wav';
   const originalFetch=window.fetch, originalURL=window.location.href;
   const account=window.eval('me');
   const originalRole=account.role;
@@ -701,7 +782,7 @@ try {
   const voiceBox=document.createElement('div');
   document.body.append(voiceBox);
   const policy={enabled:false,mode:'ivr',prompt:'demo.wav',actions:{'1':'record','*':'repeat','#':'hangup'},
-    max_seconds:60,revision:null,prompts:['demo.wav'],tunnel:true,service_installed:true,
+    max_seconds:60,revision:null,prompts:['demo.wav',unused],tunnel:true,service_installed:true,
     sip_provision:false,provisioned_at:null,sim_status:'unassigned'};
   const calls=[];
   const voice=key=>voiceBox.querySelector('[data-voice-'+key+']');
@@ -712,6 +793,11 @@ try {
   try{
     window.fetch=async(path,options={})=>{
       if(!path.startsWith(voicePath))return originalFetch(path,options);
+      if(options.method==='DELETE'){
+        calls.push({path,options});
+        policy.prompts=policy.prompts.filter(name=>name!==unused);
+        return Response.json({deleted:unused});
+      }
       if(options.method==='POST'){
         calls.push({path,options});
         if(path===voicePath+'/prompts'){
@@ -740,7 +826,12 @@ try {
     account.voice_installed=true;
     const prefs=document.createElement('div');
     const gateway={kind:'gateway',capacity:4,items:[],sim:[],serial:'fixture'};
+    prefs.innerHTML=window.setupSections(4,'radmin');
+    assert.equal(prefs.querySelector('[name="setup_sip"]').checked,false);
     prefs.innerHTML=window.preferencesPane(gateway,'gw');
+    assert.equal(prefs.querySelector('[name="setup_sip"]').checked,false);
+    prefs.innerHTML=window.preferencesPane({...gateway,setup:{profile:'goip-gst',refresh_seconds:600,
+      provision_url:'http://192.0.2.1:3977/',gateway_defaults:true,sip:true}},'gw');
     assert.equal(prefs.querySelector('[name="setup_sip"]').checked,true);
     prefs.innerHTML=window.preferencesPane({...gateway,setup:{profile:'goip-gst',refresh_seconds:600,
       provision_url:'http://192.0.2.1:3977/',gateway_defaults:true,sip:false}},'gw');
@@ -757,6 +848,7 @@ try {
     policy.sim_status='confirmed';
     assert.equal(voice('setup').textContent,'Device setup');
     assert.equal(voice('preview').getAttribute('src'),voicePath+'/prompts/demo.wav');
+    assert.equal(voice('delete').hidden,true);
     assert.equal(voiceBox.querySelectorAll('[data-voice-key]').length,12);
     assert.equal(voiceBox.querySelectorAll('form').length,0);
     voice('enabled').click();
@@ -787,6 +879,26 @@ try {
     assert.deepEqual(JSON.parse(calls[2].options.body),{enabled:true,mode:'record',max_seconds:135,
       revision:'saved-2',prompt:null,actions:{}});
     choose(voice('limit'),'70');
+    choose(voice('mode'),'reject');
+    assert.equal(voice('library').open,false);
+    voice('library').open=true;
+    choose(voice('prompt'),unused);
+    assert.equal(voice('delete').hidden,false);
+    const savedConfirm=window.confirm;
+    try{
+      window.confirm=()=>false;
+      voice('delete').click();
+      assert.equal(calls.length,3);
+      window.confirm=()=>true;
+      voice('delete').click();
+      await waitFor(()=>voice('note').textContent.includes('Prompt deleted'),'remove shared prompt');
+      assert.equal(calls[3].path,voicePath+'/prompts/'+unused);
+      assert.equal(calls[3].options.method,'DELETE');
+      assert.ok(calls[3].options.headers['X-CSRF-Token']&&calls[3].options.headers['Idempotency-Key']);
+      assert.equal(voice('prompt').value,'');
+      assert.equal(voice('delete').hidden,true);
+      assert.equal(voice('limit').value,'70');
+    }finally{window.confirm=savedConfirm;}
     policy.revision='updated-elsewhere';
     await window.loadLineVoice(section);
     assert.equal(voice('limit').value,'70');

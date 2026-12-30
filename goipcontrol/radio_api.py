@@ -150,7 +150,8 @@ def read(db, settings, user, line_id):
         "SELECT id,status,reason,request,created_at,observed_at,observation FROM ("
         "SELECT DISTINCT ON (j.payload::jsonb->>'target',j.payload::jsonb->>'action') "
         "j.id,j.status,j.reason,j.payload::jsonb AS request,j.created_at,j._row_order,"
-        "r.observed_at, r.observation-'_sms_epoch'-'_card_epoch' AS observation FROM jobs j JOIN job_plans p ON p.job_id=j.id "
+        "r.observed_at, r.observation-ARRAY['_sms_epoch','_card_epoch','_display_creg','_display_cops','_display_name'] AS observation "
+        "FROM jobs j JOIN job_plans p ON p.job_id=j.id "
         'LEFT JOIN line_radio_results r ON r.job_id=j.id '
         "WHERE j.target_id=? AND j.kind='radio.control' AND p.binding_id=? AND p.binding_generation=? AND p.profile_id=? "
         "ORDER BY j.payload::jsonb->>'target',j.payload::jsonb->>'action',j._row_order DESC"

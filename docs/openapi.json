@@ -6306,7 +6306,7 @@
       },
       "post": {
         "summary": "Create ussd",
-        "description": "A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the selected line. The portal detects menu options and input prompts in each supported gateway response. The operator chooses whether to send a reply.",
+        "description": "A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the selected line. The portal detects menu options and input prompts in each supported gateway response. The operator chooses whether to send a reply. The initial GoIP USSD command expires five minutes after job creation or at an earlier Bearer valid_until. An open dialogue uses its own reply deadline.",
         "responses": {
           "200": {
             "description": "Success",
@@ -17934,6 +17934,10 @@
                             "type": "boolean",
                             "description": "Read EF_FPLMN again before a change."
                           },
+                          "retry_pending": {
+                            "type": "boolean",
+                            "description": "The server can resume a deferred FPLMN read after an eligible heartbeat."
+                          },
                           "request": {
                             "$ref": "#/components/schemas/RadioRequest"
                           },
@@ -18135,7 +18139,7 @@
       },
       "post": {
         "summary": "Queue a GoIP radio operation or save IPv4 preferences",
-        "description": "Requires an HTTPS administrator session and a matching GoIP-1 profile or a recent authenticated GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. The gateway must confirm the assigned SIM in a current SMS Server report. Manual selection uses mode 1 and can request a network marked forbidden. A confirmed operator change also updates the port on a gateway with a verified settings form. The gprs action changes GPRS registration for all ports and requires explicit confirmation. The mode and registration are independent. Read EF_FPLMN separately. Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M25, M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. On all admitted profiles, automatic IPv4 activation at home is on by default. It can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
+        "description": "Requires an HTTPS administrator session and a matching GoIP-1 profile or a recent authenticated GHSFVT, GST1610 or GS modem report for this port. Check each capability before use. The gateway must confirm the assigned SIM in a current SMS Server report. Manual selection uses mode 1 and can request a network marked forbidden. A confirmed operator change also updates the port on a gateway with a verified settings form. The gprs action changes GPRS registration for all ports and requires explicit confirmation. The mode and registration are independent. The worker reads EF_FPLMN after registration. Opening the line returns the saved result. A manual read can refresh it. Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. Operator selection works with or without registration. BCCH uses GTBCCH on G610 and QuecCell on M25, M26 and M35. PDP changes require a current snapshot. Configure only inactive or unused contexts. The defaults action stores the policy for the current SIM assignment. On all admitted profiles, automatic IPv4 activation at home is on by default. It can request GPRS attachment once per registration when the modem confirms it is detached. Roaming requires explicit opt-in. Switching off context 1 also disables automatic activation. After a confirmed CME 148 and detach, two positive GPRS reports at least one minute apart permit one recovery check of the unchanged IPv4 context. Saving preferences does not disconnect active contexts. Activation can incur operator charges. The server verifies each change with new queries. BCCH scans and manual locks also require GSM registration. If registration stops, you can release a confirmed BCCH lock. After an unconfirmed setting, read the setting again.",
         "responses": {
           "200": {
             "description": "Saved IPv4 preferences or queued a gateway GPRS change. Check gateway_settings for readback.",
@@ -36849,6 +36853,168 @@
             }
           }
         ]
+      },
+      "delete": {
+        "summary": "Delete an unused voice prompt from the shared library",
+        "description": "HTTPS administrators only. Only portal uploads can be deleted. A saved reference on any line, including disabled lines, returns 409. This affects the shared library immediately.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "description": "A local PCM WAV prompt name.",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\\.wav$",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "description": "",
+              "pattern": "^prompt-[a-f0-9]{64}\\.wav$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ]
       }
     },
     "/api/v1/lines/{id}/voice/{recording_id}": {
@@ -39279,7 +39445,7 @@
     "/api/v1/devices/{id}/system-log": {
       "post": {
         "summary": "Start or stop collection, or delete the device log",
-        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login. On supported gateways and SIM Banks, start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. An active collector or PPTP check takes priority. Stop-resources removes the grant. Readings remain available for seven days.",
+        "description": "HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. Use start with a separate service login to read system files. Use start-gsm without credentials to sign in as ctlcmd with the saved gateway web admin password. OpenGoIP sends infogsmall once per session for all lines on supported 1, 4, 8, 16 and 32-port gateways. This replaces the active debug stream and disables SIP tracing. On supported GST gateways with 4, 8, 16 or 32 ports, check-pptp uses the saved web login with ctlcmd to run ps and route once each in separate sessions. Stop active collection first. The check expires after two minutes. Only fixed process and route indicators enter the log. Stop removes any service login. Delete also removes the log. Both actions keep the gateway monitoring login. On supported gateways and SIM Banks, start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. Use retry-resources with the current recovery_id after you verify access for an unconfirmed login. An active collector or PPTP check takes priority. Stop-resources removes the grant. Readings remain available for seven days.",
         "responses": {
           "200": {
             "description": "Success",
@@ -39480,6 +39646,25 @@
                     "type": "object",
                     "properties": {
                       "action": {
+                        "const": "retry-resources"
+                      },
+                      "recovery_id": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "description": "",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "recovery_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
                         "const": "check-pptp"
                       }
                     },
@@ -39593,6 +39778,7 @@
                             "waiting",
                             "login",
                             "scheduled",
+                            "retry",
                             "verifying",
                             "paused",
                             "identity_changed",
@@ -39604,6 +39790,34 @@
                             "invalid",
                             "credential_error"
                           ]
+                        },
+                        "phase": {
+                          "enum": [
+                            "connecting",
+                            "authenticating",
+                            "reading",
+                            null
+                          ]
+                        },
+                        "attempted_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "next_attempt_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "description": "Earliest time to check on a free, authorized terminal channel."
+                        },
+                        "recovery_id": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "Identifies the unconfirmed sign-in for an administrator to review."
                         },
                         "firmware": {
                           "type": [
@@ -39714,6 +39928,10 @@
                                 "fresh": {
                                   "type": "boolean",
                                   "description": "The sample is at most six minutes old."
+                                },
+                                "age_seconds": {
+                                  "type": "integer",
+                                  "minimum": 0
                                 }
                               },
                               "required": [

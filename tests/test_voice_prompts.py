@@ -7,7 +7,7 @@ from pathlib import Path
 from struct import pack
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import wave
 
 from goipcontrol import voice_prompts as prompts
@@ -120,6 +120,26 @@ class VoicePrompts(unittest.TestCase):
         hard.chmod(0o600)
         (self.directory / 'link.wav').hardlink_to(hard)
         self.assertEqual(prompts.available(), [self.demo.name])
+
+    def test_deletion_rejects_unmanaged_changed_or_linked_files(self):
+        db = Mock()
+        db.execute.return_value.fetchone.return_value = None
+        name = prompts.upload(wav())
+        file = self.directory / name
+        for unsafe in (self.demo.name, '../' + name, '/' + name, 'prompt-test.wav'):
+            with self.assertRaises(APIError):
+                prompts.remove(db, unsafe)
+        db.execute.assert_not_called()
+        file.write_bytes(wav(200))
+        with self.assertRaises(APIError):
+            prompts.remove(db, name)
+        self.assertEqual(file.read_bytes(), wav(200))
+        file.unlink()
+        file.symlink_to(self.demo)
+        with self.assertRaises(APIError):
+            prompts.remove(db, name)
+        self.assertTrue(file.is_symlink())
+        self.assertEqual(self.demo.read_bytes(), DEMO.read_bytes())
 
     def test_parallel_upload_quota_and_retry(self):
         data = wav()

@@ -8,6 +8,11 @@ from portal.db import uid
 from . import sms_profiles
 
 
+def file_deferred(item):
+    """Older workers proved non-dispatch only when waiting for a quiet channel."""
+    return item.get('deferred', item.get('reason') == 'The gateway AT channel did not become idle in time.')
+
+
 def menu_check(lines):
     """Keep availability only. A modem cache can contain text from a previous SIM."""
     if len(lines) != 1:
@@ -54,17 +59,32 @@ def reserve(db, run, seconds):
             (run.session_id, seconds, run.card_epoch, run.admission.line_id),
         )
         return
-    # Mark the attempt before sending ATSTART. An expired lease must never
-    # cause a second automatic SIM file exchange on the same registration.
+    # ATSTART opens the bridge, but sends no modem command. Keep that
+    # distinction durable across a restart, until the first CRSM dispatch.
     db.execute(
         "UPDATE line_registration_checks SET phase=?,last_turn_at=clock_timestamp(),"
         "packet_backoff=CASE WHEN ? AND jsonb_exists(reads,'pdp') THEN least(4,packet_backoff+1) ELSE packet_backoff END,"
         'session_id=?,lease_until=clock_timestamp()+? * interval \'1 second\','
         'reads=reads || jsonb_build_object(?::text,jsonb_build_object('
         "'id',?::text,'created_at',clock_timestamp(),'status','dispatching','card',?::text,"
-        "'expires_at',clock_timestamp()+? * interval '1 second')) WHERE line_id=?",
-        (run.read_target, run.read_target == 'pdp', run.session_id, seconds, run.read_target, uid(), run.card_epoch, seconds, run.admission.line_id),
+        "'expires_at',clock_timestamp()+? * interval '1 second') || "
+        "CASE WHEN ? THEN jsonb_build_object('deferred',true,'backoff',"
+        "CASE WHEN reads#>>'{fplmn,card}'=? AND reads#>>'{fplmn,status}' IN ('dispatching','unknown') "
+        "THEN least(4,COALESCE((reads#>>'{fplmn,backoff}')::int,0)+1) ELSE 0 END) "
+        "ELSE '{}'::jsonb END) WHERE line_id=?",
+        (run.read_target, run.read_target == 'pdp', run.session_id, seconds, run.read_target, uid(), run.card_epoch,
+         seconds, run.read_target == 'fplmn', run.card_epoch, run.admission.line_id),
     )
+
+
+def defer_file(db, run, deferred):
+    """Only mark a command unsent before dispatch or after a complete INFO reply."""
+    return db.execute(
+        "UPDATE line_registration_checks SET reads=jsonb_set(reads,'{fplmn,deferred}',to_jsonb(?::boolean)) "
+        "WHERE line_id=? AND session_id=? AND lease_until>clock_timestamp() AND phase='fplmn' "
+        "AND reads#>>'{fplmn,card}'=? AND reads#>>'{fplmn,status}'='dispatching'",
+        (deferred, run.admission.line_id, run.session_id, run.card_epoch),
+    ).rowcount == 1
 
 
 def finish(db, run, status, reason):
@@ -130,10 +150,15 @@ def saved(db, line, report):
             from .fplmn_store import card_epoch
             if not card or card != card_epoch(db, line, report):
                 continue
-            if row['expired']:
+            if item['status'] == 'succeeded' and row['expired']:
                 item['refresh_required'] = True
         if item['status'] == 'dispatching' and not row['busy']:
             item.update(status='unknown', reason='The automatic read expired. Check the line again.')
+        if target == 'fplmn':
+            if item['status'] == 'unknown' and file_deferred(item):
+                item['retry_pending'] = True
+            item.pop('deferred', None)
+            item.pop('backoff', None)
         results[target] = dict(item, request={'target': target, 'action': 'read'}, source='registration',
                                observation=item.get('observation'), observed_at=item.get('observed_at'),
                                reason=item.get('reason'))

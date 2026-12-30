@@ -487,7 +487,8 @@ operation('post', radio_path, 'Queue a GoIP radio operation or save IPv4 prefere
                       'Manual selection uses mode 1 and can request a network marked forbidden. '
                       'A confirmed operator change also updates the port on a gateway with a verified settings form. '
                       'The gprs action changes GPRS registration for all ports and requires explicit confirmation. '
-                      'The mode and registration are independent. Read EF_FPLMN separately. '
+                      'The mode and registration are independent. The worker reads EF_FPLMN after registration. '
+                      'Opening the line returns the saved result. A manual read can refresh it. '
                       'Clear requires confirmation and a fresh snapshot. Each SIM file write has a readback check. '
                       'Operator selection works with or without registration. BCCH uses GTBCCH on G610 '
                       'and QuecCell on M25, M26 and M35. '
@@ -547,6 +548,7 @@ paths[radio_path]['get']['responses']['200']['content']['application/json']['sch
         'id': string(), 'status': string(), 'reason': {'type': ['string', 'null']},
         'source': string('The worker started this read after registration.', enum=['registration']),
         'refresh_required': {'type': 'boolean', 'description': 'Read EF_FPLMN again before a change.'},
+        'retry_pending': {'type': 'boolean', 'description': 'The server can resume a deferred FPLMN read after an eligible heartbeat.'},
         'request': {'$ref': '#/components/schemas/RadioRequest'}, 'created_at': string(format='date-time'),
         'observed_at': {'type': ['string', 'null'], 'format': 'date-time'},
         'observation': {'anyOf': [radio_observation, {'type': 'null'}]},
@@ -1309,7 +1311,8 @@ paths['/api/v1/ussd/{id}/actions']['post']['responses']['202'] = {
 paths['/api/v1/ussd']['post']['description'] = (
     'A native request requires admitted gateway firmware and current cellular registration for the assigned SIM on the '
     'selected line. The portal detects menu options and input prompts in each supported gateway response. '
-    'The operator chooses whether to send a reply.'
+    'The operator chooses whether to send a reply. The initial GoIP USSD command expires five minutes after job '
+    'creation or at an earlier Bearer valid_until. An open dialogue uses its own reply deadline.'
 )
 schemas['DialTest'] = request({
     'line_id': refid(),
@@ -1352,6 +1355,14 @@ operation('get', preview_route, 'Preview a prompt in the server library',
           params=({'name': 'name', 'in': 'path', 'required': True, 'schema': voice_prompt},))
 paths[preview_route]['get']['responses']['200']['content'] = {
     'audio/wav': {'schema': {'type': 'string', 'format': 'binary'}}}
+operation('delete', preview_route, 'Delete an unused voice prompt from the shared library',
+          description='HTTPS administrators only. Only portal uploads can be deleted. A saved reference on any '
+                      'line, including disabled lines, returns 409. This affects the shared library immediately.',
+          params=({'name': 'name', 'in': 'path', 'required': True,
+                   'schema': string(pattern=r'^prompt-[a-f0-9]{64}\.wav$')},))
+del paths[preview_route]['delete']['requestBody']
+paths[preview_route]['delete']['responses']['200']['content']['application/json']['schema'] = request(
+    {'deleted': voice_prompt}, ('deleted',))
 operation('get', voice_route, 'Read SIP registration and the last ten visible voice sessions',
           description='The session must have access to the line and to the SIM of each call. '
                       'Only HTTPS administrators receive recording identifiers.')
@@ -1661,6 +1672,8 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
      'additionalProperties': False},
     {**request({'action': {'const': 'start-gsm'}}, ('action',)), 'additionalProperties': False},
     {**request({'action': {'enum':['start-resources','stop-resources']}}, ('action',)), 'additionalProperties': False},
+    {**request({'action': {'const': 'retry-resources'}, 'recovery_id': string(limit=64)},
+               ('action','recovery_id')), 'additionalProperties': False},
     {**request({'action': {'const': 'check-pptp'}}, ('action',)), 'additionalProperties': False},
     {**request({'action': {'enum': ['stop','delete']}}, ('action',)), 'additionalProperties': False}
 ]}, description='HTTPS administrators only. The device must have a fixed RADMIN source or a matched PPTP peer. '
@@ -1673,6 +1686,7 @@ operation('post', log_path, 'Start or stop collection, or delete the device log'
                 'indicators enter the log. Stop removes any service login. Delete also removes the log. '
                 'Both actions keep the gateway monitoring login. On supported gateways and SIM Banks, '
                 'start-resources schedules infogsmres with the saved admin login every five minutes. A bank requires a successful SIMTEST status check. '
+                'Use retry-resources with the current recovery_id after you verify access for an unconfirmed login. '
                 'An active collector or PPTP check takes priority. Stop-resources removes the grant. Readings remain available for seven days.')
 operation('get', log_path, 'Read device log collection status')
 operation('get', log_path+'/entries', 'Download filtered system log text as an administrator')
@@ -1701,15 +1715,21 @@ paths[log_path]['get']['responses']['200']['content']['application/json']['schem
     'pptp_supported': {'type':'boolean', 'description':'The gateway profile permits a one-time PPTP check.'},
     'resources': request({
         'supported': {'type': 'boolean'}, 'enabled': {'type': 'boolean'},
-        'state': {'enum':['off','waiting','login','scheduled','verifying','paused','identity_changed','source','web_login',
+        'state': {'enum':['off','waiting','login','scheduled','retry','verifying','paused','identity_changed','source','web_login',
                          'denied','unconfirmed','console','invalid','credential_error']},
+        'phase': {'enum':['connecting','authenticating','reading',None]},
+        'attempted_at': {'type':['string','null'],'format':'date-time'},
+        'next_attempt_at': {'type':['string','null'],'format':'date-time',
+                            'description':'Earliest time to check on a free, authorized terminal channel.'},
+        'recovery_id': string('Identifies the unconfirmed sign-in for an administrator to review.', limit=64),
         'firmware': {'type':['string','null'], 'description':'Current device firmware used for the resource profile.'},
         'login_state': {'type':['string','null'], 'description':'Latest web check for the gateway or SIM bank.'},
         'history_version': string(limit=64),
         'history': {'type':'array','description':'Every complete reading in the last seven days in time order.',
                     'items':request(reading_fields, reading_required)},
         'sample': {'oneOf':[{'type':'null'},request({
-            **reading_fields, 'fresh': {'type':'boolean','description':'The sample is at most six minutes old.'}
+            **reading_fields, 'fresh': {'type':'boolean','description':'The sample is at most six minutes old.'},
+            'age_seconds': {'type':'integer','minimum':0}
         }, (*reading_required,'fresh'))]}
     }, ('supported','enabled','state','sample')),
     'pptp_step': {'enum':['ps','route','done',None]},

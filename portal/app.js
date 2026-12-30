@@ -3971,7 +3971,7 @@ function setupSections(capacity,primary){
   return `${primary==='sim'?simSection+radminSection+smsSection:radminSection+smsSection+simSection}
     ${setupService('provision','Auto-provision · HTTP 3977',false,`
       <label>Firmware profile<select name="setup_profile" required></select></label>
-      ${primary==='sim'?'':gatewayDefaults(true)+gatewaySip(Boolean(me?.voice_installed))}
+      ${primary==='sim'?'':gatewayDefaults(true)+gatewaySip(false)}
       <label>Refresh interval, seconds<input name="setup_refresh" type="number" min="0" max="86400" required value="600"></label>
       <p class="field-hint">Leave the device serial number empty to learn it from the first authorized profile download.</p>`)}
     <details><summary>Source address restriction</summary>
@@ -4382,7 +4382,7 @@ function preferencesPane(data,id){
       <label>Refresh interval, seconds<input name="refresh_seconds" type="number" min="0" max="86400" required
         value="${setup?.profile?setup.refresh_seconds:600}"></label>
       ${data.kind==='gateway'?gatewayDefaults(!enabled||setup.gateway_defaults)+
-        gatewaySip(enabled?setup.sip:Boolean(me?.voice_installed)):''}
+        gatewaySip(enabled&&setup.sip):''}
       ${data.kind==='gateway'&&data.sim.some(item=>item.data_format==='short')?
         '<p class="field-hint" data-format-change>Saving switches this gateway from Short Command to Long Command. Schedule the change when all lines are idle.</p>':''}
       <fieldset class="device-setup-line"><legend>Services in the firmware profile</legend>
@@ -4943,16 +4943,19 @@ function showFplmn(section,state,busy){
   area.hidden=!data?.available||!data.fplmn_supported;
   const last=data?.operations.find(item=>item.request.target==='fplmn');
   const pending=busy?.target==='fplmn';
+  const deferred=!loadError&&!fplmn.error&&last?.source==='registration'&&last.retry_pending;
   const blocked=Boolean(busy||loadError||state.reads.size||area.hidden);
   const readOnly=blocked||Boolean(last?.refresh_required);
   const slots=last?.status==='succeeded'&&!pending&&!fplmn.error?last.observation?.fplmn:null;
   const codes=[...new Set((slots||[]).filter(Boolean))];
   const status=pending?(busy.action==='read'?'Reading FPLMN…':'Updating and verifying FPLMN…'):
+    deferred?'OpenGoIP will read FPLMN automatically when the modem is available. You can close this panel.':
     fplmn.error||(slots?[codes.length?codes.length+(codes.length===1?' forbidden network':' forbidden networks'):'FPLMN is empty',date(last.observed_at),
+      last.source==='registration'?'Read after registration':'',
       last.refresh_required?'Read FPLMN again before a change.':last.request.action==='clear'?'Verified on the SIM':''].filter(Boolean).join(' · '):
       last?.reason||(data?.gateway_report?.registration==='registered'?
         'Waiting for the automatic FPLMN read on the current SIM.':'Read the SIM before you change the list. A reading is valid for 5 minutes.'));
-  const brief=pending?'In progress':loadError||fplmn.error||['failed','unknown'].includes(last?.status)?'Check required':
+  const brief=pending?'In progress':deferred?'Automatic read pending':loadError||fplmn.error||['failed','unknown'].includes(last?.status)?'Check required':
     slots?(codes.length?codes.length+' listed':'Empty')+(last.refresh_required?' · Read only':''):'Waiting for a reading';
   setRadioText(area.querySelector('[data-file-state]'),brief);
   setRadioText(area.querySelector('[data-fplmn-status]'),status);
@@ -5637,31 +5640,55 @@ function resourcePanel(bank){
       <div><small>Free flash / total</small><strong data-disk>—</strong></div>
       <div><small>Last reading · UTC</small><strong data-sample-time>—</strong></div>
     </div>
-    <div data-resource-history hidden></div>
     <p class="field-hint" data-resource-note aria-live="polite">Checking monitoring status…</p>
+    <p class="field-hint" data-resource-times hidden></p>
     <p class="error" role="alert"></p>
-    <div class="modal-actions"><button type="button" data-resource-action hidden></button></div>
+    <div data-resource-history hidden></div>
+    <div class="modal-actions">
+      <button type="button" data-resource-action hidden></button>
+      <button type="button" data-resource-retry value="retry-resources" hidden>Resume monitoring</button>
+    </div>
   </section>`;
 }
 function renderResources(card,status){
   const r=status?.resources,s=r?.sample;
   const button=card.querySelector('[data-resource-action]');
-  const ready=r?.supported&&status.pinned&&status.web_login_available;
-  const missingTools=/^(GHSFVT-|SMBT32-)/.test(r?.firmware||'')&&/-OGIP00[67]$/.test(r.firmware);
-  const gstHang=/^GST1610-1\.01-70-19-OGIP00[678]$/.test(r?.firmware||'');
+  const resume=card.querySelector('[data-resource-retry]');
+  resume.hidden=true;
+  delete resume.dataset.recoveryId;
+  const note=card.querySelector('[data-resource-note]'),times=card.querySelector('[data-resource-times]');
+  const indicator=card.querySelector('[data-resource-badge]');
+  if(!r){
+    // Keep the last sample and graph together. Status and controls need a fresh response.
+    indicator.innerHTML=badge('failed','Refresh failed');
+    note.textContent='Monitoring status unavailable. Any displayed readings are from the last successful refresh.';
+    times.hidden=button.hidden=true;
+    return;
+  }
+  const ready=r.supported&&status.pinned&&status.web_login_available;
+  if(ready&&r.enabled&&r.state==='unconfirmed'&&r.recovery_id){
+    resume.hidden=false;
+    resume.dataset.recoveryId=r.recovery_id;
+  }
+  const missingTools=/^(GHSFVT-|SMBT32-)/.test(r.firmware||'')&&/-OGIP00[67]$/.test(r.firmware);
+  const gstHang=/^GST1610-1\.01-70-19-OGIP00[678]$/.test(r.firmware||'');
+  const phase={connecting:'Connecting to the console…',authenticating:'Signing in to the console…',reading:'Reading the device counters…'};
   const messages={
-    waiting:'Waiting for an authorized Telnet connection.',login:'Reading the device counters…',
+    waiting:'Waiting for an authorized Telnet connection.',login:phase[r.phase]||'Checking device resources…',
+    retry:r.phase==='reading'?'The previous reading stopped after sign-in. OpenGoIP will try again.':
+      'The attempt stopped before OpenGoIP sent the password. OpenGoIP will try again.',
     scheduled:'OpenGoIP checks every 5 minutes. Free memory excludes buffers and cache.',
     paused:'Monitoring will resume when the log collector or PPTP check releases the console.',
     identity_changed:'Check the device identity and firmware before you restart monitoring.',
     source:'Check the fixed RADMIN address or the assigned PPTP tunnel.',
     verifying:'Monitoring will resume after OpenGoIP verifies the saved SIM Bank login on the new firmware.',
     web_login:'Check the saved web admin login.',
-    denied:'The device rejected the login. Check the web admin password.',
-    console:missingTools?'The device signed in but returned incomplete counters. This firmware can lack the required BusyBox tools. Use the matching OGIP008 build. OpenGoIP will check again in 5 minutes.':
-      'The console reading was incomplete. OpenGoIP will check again in 5 minutes.',
+    denied:'The device rejected the console login. Check the web admin password.',
+    console:missingTools?'The console returned incomplete counters. This firmware can lack the required BusyBox tools. Use the matching OGIP008 build.':
+      'The console reading was incomplete. OpenGoIP waits 5 minutes before it tries again.',
     invalid:'The console response was invalid. Check service access before you restart monitoring.',
-    unconfirmed:'Sign-in unconfirmed. Check service access before you restart monitoring.',
+    unconfirmed:'OpenGoIP could not confirm the console login. Automatic attempts stopped. Check service access.'+
+      (resume.hidden?'':' After you verify access, select Resume monitoring.'),
     credential_error:'Cannot read the saved login. Check the server key.'
   };
   const loginHint=card.dataset.bank==='true'?'Save the admin login under Device setup → Web login and wait for a successful SIMTEST check.':
@@ -5669,41 +5696,58 @@ function renderResources(card,status){
   const simtest=card.closest('[data-bank-card]')?.querySelector('#simtest-form');
   const bankHint=simtest?.querySelector('[value=check]:not([hidden])')?
     'Select Check now under SIMTEST to read the bank firmware. Check Hardware profile if the version differs.':loginHint;
-  const retryPage=r?.login_state==='invalid'?'The device page was incomplete. OpenGoIP will check again after 3 minutes.':'';
-  const loginIssue=retryPage||((card.dataset.bank==='true'&&r?.login_state)?(simtestErrors[r.login_state]||'Waiting for bank verification.'):
-    r?.login_state==='firmware_changed'?'Waiting for verification of the new firmware. Check Gateway uptime.':
-    uptimeIssues[r?.login_state]||loginHint);
-  const problem=!r?'Monitoring status unavailable.':retryPage||(!r.supported?(card.dataset.bank==='true'?
+  const retryPage=r.login_state==='invalid'?'The device page was incomplete. OpenGoIP will check the page again after 3 minutes.':'';
+  const loginIssue=card.dataset.bank==='true'&&r.login_state?(simtestErrors[r.login_state]||'Waiting for bank verification.'):
+    r.login_state==='firmware_changed'?'Waiting for verification of the new firmware. Check Gateway uptime.':
+    uptimeIssues[r.login_state]||loginHint;
+  const problem=retryPage||(!r.supported?(card.dataset.bank==='true'?
     'CPU and memory readings require SMBT32 4-10 OGIP002, OGIP003, OGIP005, OGIP006, OGIP007 or OGIP008. '+bankHint:
     r.firmware==='GST1610-1.01-70-15'?'The reported 70-15 firmware has no resource command. Verify the local version and DSP before choosing a compatible 70-19 lab build.':
     'Check the gateway hardware profile and use a supported OGIP002, OGIP003, OGIP004, OGIP005, OGIP006, OGIP007, OGIP008 or GST1610 OGIP009 build.'):
     !status.pinned?messages.source:r.state==='verifying'?messages.verifying:!status.web_login_available?loginIssue:'');
-  const notice=r?.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
+  const notice=r.enabled?messages[r.state]:'OpenGoIP can read CPU load and free memory every 5 minutes over RADMIN Telnet.';
   const current=s?.fresh&&['scheduled','login','waiting'].includes(r.state);
-  const label=!r||(!r.supported&&!r.enabled)?'Unavailable':!r.enabled?'Off':r.state==='paused'?'Paused':s&&!s.fresh?'Stale':
-    current?'Active':r.state==='console'?'Retry scheduled':r.state==='login'?'Reading':r.state==='verifying'?'Verifying':r.state==='waiting'?'Waiting':'Check settings';
-  card.querySelector('[data-resource-badge]').innerHTML=badge(current?'active':r?.enabled?'starting':'',label);
+  const retry=['retry','console'].includes(r.state);
+  const blocked={denied:'Login rejected',unconfirmed:'Sign-in unconfirmed',invalid:'Invalid response',credential_error:'Login unavailable'}[r.state];
+  const label=!r.enabled?(r.supported?'Off':'Unavailable'):blocked||(r.state==='paused'?'Paused':
+    retry?(r.next_attempt_at?'Retry scheduled':'Retry pending'):s&&!s.fresh?'Stale':
+    current?'Active':r.state==='login'?'Checking':r.state==='verifying'?'Verifying':r.state==='waiting'?'Waiting':'Check settings');
+  indicator.innerHTML=badge(blocked?'failed':current?'active':r.enabled?'starting':'',label);
   card.querySelector('[data-cpu]').textContent=s?s.cpu_percent.toFixed(1)+'%':'—';
   const mib=kib=>(kib/1024).toFixed(1);
   card.querySelector('[data-memory]').textContent=s?mib(s.free_kib)+' / '+mib(s.total_kib)+' MiB':'—';
   card.querySelector('[data-sample-time]').textContent=s?date(s.at,true):'—';
   card.querySelector('[data-disk]').textContent=diskReading(s);
   resourceHistory(card,r);
-  card.querySelector('[data-resource-note]').textContent=[s&&!s.fresh?'Last reading is more than 6 minutes old.':'',problem||notice,
+  const guidance=problem&&(!r.enabled||['scheduled','waiting','web_login'].includes(r.state))?'':notice;
+  const message=[guidance,problem!==guidance?problem:'',
     gstHang?'The monitoring command can hang after it prints the counters. Check the DSP before you test the matching GST1610 OGIP009 build.':'',
     s&&s.fresh&&s.disk_total_kib==null?'Flash counters were unavailable. Check the mounted flash filesystem and firmware version.':''].filter(Boolean).join(' ');
-  button.hidden=!ready&&!r?.enabled;
-  button.textContent=r?.enabled?'Stop resource monitoring':'Monitor CPU and memory';
-  button.value=r?.enabled?'stop-resources':'start-resources';
+  if(note.textContent!==message)note.textContent=message;
+  const age=Number.isInteger(s?.age_seconds)?'Reading age '+uptimeDuration(s.age_seconds):s&&!s.fresh?'Reading age over 6 minutes':'';
+  times.textContent=[s&&!s.fresh&&label!=='Stale'?'Stale':'',age,
+    r.attempted_at?'Last attempt '+date(r.attempted_at,true)+' UTC':'',
+    r.next_attempt_at?(retry?'Retry from ':'Next check from ')+date(r.next_attempt_at,true)+' UTC':'',
+    r.enabled&&status.registered_at&&!current?'Last Telnet registration '+date(status.registered_at,true)+' UTC':''
+  ].filter(Boolean).join(' · ');
+  times.hidden=!times.textContent;
+  button.hidden=!ready&&!r.enabled;
+  button.textContent=r.enabled?'Stop resource monitoring':'Monitor CPU and memory';
+  button.value=r.enabled?'stop-resources':'start-resources';
 }
 async function resourceAction(button,panel){
   const error=button.closest('[data-resources]').querySelector('[role=alert]');
   error.textContent='';
   const action=button.value;
+  const body={action};
+  if(action==='retry-resources'){
+    if(!button.dataset.recoveryId||!window.confirm('Have you verified the saved admin login? Resume monitoring with this password?'))return;
+    body.recovery_id=button.dataset.recoveryId;
+  }
   if(action==='start-resources'&&!window.confirm('Read CPU and memory every 5 minutes as ctlcmd with the saved web admin password? Monitoring pauses during log collection and PPTP checks. It resumes after a verified update to supported firmware on this device.'))return;
   button.disabled=true;
   try{
-    await api(logPath(panel),{method:'POST',body:JSON.stringify({action})});
+    await api(logPath(panel),{method:'POST',body:JSON.stringify(body)});
     await refreshSystemLog(panel);
   }catch(e){error.textContent=e.message;}
   finally{button.disabled=false;}
@@ -6381,16 +6425,21 @@ function renderVoicePolicy(section,path,policy){
       <label data-voice-answer>Time limit (10–3600 s)<input type="number" min="10" max="3600" required
         data-voice-limit value="${esc(policy.max_seconds)}"></label>
     </div>
-    <div data-voice-answer>
+    <details data-voice-library ${policy.mode==='reject'?'':'open'}>
+      <summary>Shared prompts</summary>
       <div class="voice-fields">
         <label>Prompt<select data-voice-prompt>
           <option value="">No prompt</option>${prompts.map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}
         </select></label>
         <label>Upload a WAV prompt<input data-voice-upload type="file" accept=".wav,audio/wav"></label>
       </div>
-      <audio data-voice-preview controls preload="none" aria-label="Preview the selected prompt" hidden></audio>
-      <p class="muted">Mono PCM16 at 8 kHz, up to 2 MiB. Selecting a file adds it to the shared library. Save settings to use it.</p>
-    </div>
+      <div class="voice-buttons">
+        <audio data-voice-preview controls preload="none" aria-label="Preview the selected prompt" hidden></audio>
+        <button type="button" data-voice-delete hidden>Delete prompt</button>
+      </div>
+      <p class="muted">Mono PCM16 at 8 kHz, up to 2 MiB. Uploads and deletions affect the library immediately.
+        Save settings to use a prompt for the voice menu or recording.</p>
+    </details>
     <div data-voice-menu>
       <h4>Key actions</h4>
       <div class="voice-keys">${keys}</div>
@@ -6414,7 +6463,8 @@ function renderVoicePolicy(section,path,policy){
     for(const node of editor.querySelectorAll('[data-voice-answer]'))node.hidden=reject;
     get('menu').hidden=!ivr;
     const player=get('preview');
-    player.hidden=reject||!prompt.value;
+    player.hidden=!prompt.value;
+    get('delete').hidden=!/^prompt-[0-9a-f]{64}\.wav$/.test(prompt.value);
     if(player.hidden)player.removeAttribute('src');
     else{
       const src='/api/v1/'+path+'/prompts/'+encodeURIComponent(prompt.value);
@@ -6435,6 +6485,7 @@ function renderVoicePolicy(section,path,policy){
   }
   editor.addEventListener('input',event=>{if(event.target!==file)markDraft();});
   editor.addEventListener('change',event=>{if(event.target!==file)markDraft();});
+  mode.addEventListener('change',()=>{get('library').open=mode.value!=='reject';});
   function pending(busy){
     refresh.disabled=editor.disabled=busy;
   }
@@ -6442,6 +6493,20 @@ function renderVoicePolicy(section,path,policy){
     note.textContent=error.message;
     pending(false);
   }
+  get('delete').onclick=async()=>{
+    const name=prompt.value;
+    if(!name||!window.confirm('Delete '+name+' from the shared library for all lines? This cannot be undone.'))return;
+    pending(true);
+    note.textContent='Deleting prompt…';
+    try{
+      await api(path+'/prompts/'+encodeURIComponent(name),{method:'DELETE'});
+      prompt.remove(prompt.selectedIndex);
+      prompt.value=policy.prompt&&policy.prompt!==name?policy.prompt:'';
+      update();
+      pending(false);
+      note.textContent='Prompt deleted from the shared library. Line settings have not been saved.';
+    }catch(error){reportError(error);}
+  };
   file.addEventListener('change',async()=>{
     const wav=file.files[0];
     if(!wav)return;
@@ -6813,6 +6878,8 @@ function detail(id){
     const monitor=$('#modal-content [data-resource-action]');
     if(monitor){
       monitor.addEventListener('click',()=>void resourceAction(monitor,logs));
+      const resume=$('#modal-content [data-resource-retry]');
+      resume.addEventListener('click',()=>void resourceAction(resume,logs));
       void refreshSystemLog(logs);
     }
     logs.addEventListener('toggle',()=>void refreshSystemLog(logs));

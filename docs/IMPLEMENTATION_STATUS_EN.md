@@ -1,5 +1,12 @@
 # Development stage status
 
+[Schemas 137 and 138](stage_reports/15_RESULT_EN.md#resource-monitoring-registration-checks-and-second-review)
+add console recovery and a five-minute limit on initial GoIP USSD transmission.
+For a sign-in left unconfirmed by an older release, verify the login and select
+**Resume monitoring** once per device. The [second review](REVIEW_2026_12_30_EN.md#second-review)
+covers media continuity, SIP opt-in, shared WAV files and compressed SMS.
+Gateway registration checks run without an open line panel. Hardware verification remains open.
+
 [Schema 136](stage_reports/15_RESULT_EN.md#repository-review-follow-up) adds
 per-call withdrawal after SIP deregistration. Schemas 134 and 135 add GoIP
 message deadlines, malformed text storage and bounded replay history. See the

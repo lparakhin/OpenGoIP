@@ -201,6 +201,44 @@ class VoiceProvisionTests(PostgresCase):
             self.assertEqual(client.post(path, content=content, headers={**headers, **wav}).status_code, 403)
             self.assertEqual(client.post(self.voice, json=self.body(), headers={**headers, 'Idempotency-Key':'v'}).status_code, 403)
 
+    def test_delete_unused_upload_across_lines_and_reclaim_quota(self):
+        self.create()
+        path = self.voice + '/prompts/'
+        other = '/api/v1/lines/' + self.lines[1] + '/voice/prompts/'
+        content = self.demo.read_bytes()
+        name = voice_prompts.upload(content)
+        headers = {**self.headers, 'Idempotency-Key': 'remove'}
+        self.assertEqual(self.admin.delete(path + name, headers=self.headers).status_code, 400)
+        self.assertEqual(self.admin.delete(path + name, headers={'Idempotency-Key':'no-csrf'}).status_code, 403)
+        self.assertEqual(self.admin.delete(path + self.demo.name, headers=headers).status_code, 422)
+        self.seed_user('viewer', 'viewer')
+        with self.client() as client:
+            viewer = self.login(client, 'viewer')
+            self.assertEqual(client.delete(path + name, headers={**viewer, 'Idempotency-Key':'v'}).status_code, 403)
+        self.assertEqual(self.post(self.voice, self.body(enabled=True, prompt=name)).status_code, 200)
+        self.assertEqual(self.admin.delete(other + name, headers=headers).status_code, 409)
+        with patch.object(voice_prompts, 'VOICE_UNIT', self.prompts / 'offline'):
+            self.assertEqual(self.post(self.voice, self.body(enabled=False)).status_code, 200)
+        self.assertFalse(self.policy()['enabled'])
+        self.assertEqual(self.admin.delete(other + name, headers=headers).status_code, 409)
+        self.assertTrue((self.prompts / name).is_file())
+        self.assertEqual(self.post(self.voice, self.body(prompt=self.demo.name)).status_code, 200)
+        with patch.object(voice_prompts, 'MAX_FILES', 2):
+            new = content[:-2] + bytes([content[-2] ^ 1, content[-1]])
+            def upload():
+                return self.admin.post(path[:-1], headers={**self.headers, 'Content-Type':'audio/wav',
+                                                           'Idempotency-Key':uuid4().hex}, content=new)
+            self.assertEqual(upload().status_code, 409)
+            self.assertEqual(self.admin.delete(other + name, headers=headers).json(), {'deleted': name})
+            self.assertEqual(self.admin.get(path + name).status_code, 404)
+            self.assertEqual(self.post(self.voice, self.body(enabled=False, prompt=name)).status_code, 422)
+            self.assertEqual(upload().status_code, 200)
+        # A retry cannot delete a new copy of the same WAV uploaded later.
+        self.assertEqual(voice_prompts.upload(content), name)
+        self.assertEqual(self.admin.delete(other + name, headers=headers).json(), {'deleted': name})
+        self.assertIn(name, self.policy()['prompts'])
+        self.assertTrue(self.demo.is_file())
+
     def test_incoming_call_only_blocks_its_own_policy_and_tunnel_is_required(self):
         self.create()
         self.assertEqual(self.post(self.voice, self.body(enabled=True)).status_code, 200)

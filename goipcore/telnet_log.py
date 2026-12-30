@@ -203,7 +203,7 @@ class Telnet:
             data += decoded
         raise LogError('invalid')
 
-    async def login(self, username, password, authorize, *, gsm=False):
+    async def login(self, username, password, authorize, *, gsm=False, before_password=None):
         # GST BusyBox consumes ordinary IAC options in groups of three. A two-byte
         # NOP can take the first byte of the next reply. Request suppress-go-ahead
         # (RFC 858) and treat the peer's WILL SGA as the acknowledgment.
@@ -215,7 +215,7 @@ class Telnet:
         self.login_stage = 'password'
         await self.stream.write(username + b'\r\n')
         await self.until(PASSWORD, reject=True)
-        await authorize()
+        await (before_password or authorize)()
         self.login_stage = 'command' if gsm else 'shell'
         await self.stream.write(password + b'\r\n')
         if gsm:

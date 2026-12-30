@@ -56,6 +56,11 @@ def activation_states(db, reports):
             continue
         # A COPS-only repair requires a real comparison, not a stale voice report.
         creg = native[line]['line_creg']
+        # A retained PLMN can restrict a new CREG result. It cannot grant
+        # access on its own or turn a fresh roaming indication into home.
+        if native[line].get('display_cops') and (not creg or not creg['fresh']
+                or (creg['stat'] == 5 and voice['roaming_state'] != 'roaming')):
+            continue
         if not (creg and creg['fresh']) and voice['roaming_basis'] not in ('imsi_plmn', 'equivalent_home_plmn'):
             continue
         if voice['policy']['revision'] is None or voice['policy']['activity_allowed']:

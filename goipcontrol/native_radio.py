@@ -179,8 +179,7 @@ class Run:
     operator_recovered: bool = False
     command_tail: bytes = field(default=b'', repr=False)
     sim_stream: radio_wire.SimReadStream | None = field(default=None, repr=False)
-    gateway_pending: int = 0
-    gateway_reply: bytes | None = None
+    gateway_pending: deque[bytes | None] = field(default_factory=deque)
     own_write_seen: bool = False
     guard: bool = False
     clock: modem_timing.PollClock | None = None
@@ -230,7 +229,9 @@ class NativeRadio:
                 if not card_epoch:
                     return None
                 sim_file = fplmn.Exchange(request)
-            seconds = SESSION_SECONDS
+            # The automatic file read needs two 30-second queries, the
+            # quiet windows and a bounded ATSTART recovery, never a write.
+            seconds = 160 if read_target == 'fplmn' else SESSION_SECONDS
             probe = None
             if read_target == 'stk':
                 seconds = 75
@@ -416,14 +417,19 @@ class NativeRadio:
                 reason += ' SIM Toolkit restoration is pending. Select Read menu on this port to restore settings.'
             db.execute("UPDATE line_toolkit_sessions SET prompt=NULL,menu=NULL,action=NULL,state='closed' WHERE job_id=?",
                        (run.job_id,))
+        target, action = run.request.get('target'), run.request.get('action')
         if run.observation:
+            result = run.observation
+            if target == 'operator' and action == 'read' and stopped:
+                # The numeric response or CREG can be missing independently.
+                # Keep the read scoped to the modem epoch, even without CREG.
+                result = dict(registration_poll.display_observation(db, run), _sms_epoch=run.epoch)
             db.execute('INSERT INTO line_radio_results(job_id,observation,observed_at) '
                        'VALUES(?,?::jsonb,COALESCE(?,clock_timestamp()))',
-                       (run.job_id, json.dumps(run.observation), run.registration_at))
+                       (run.job_id, json.dumps(result), run.registration_at or run.operator_at))
         if run.pdp and outcome != 'succeeded' and not run.observation:
             # Await a fresh LOGIN, then read the current state without replaying the job.
             registration_poll.reconcile_job(db, run.job_id)
-        target, action = run.request.get('target'), run.request.get('action')
         if target in ('operator', 'bcch') and action in ('apply', 'read'):
             check_network = target == 'operator' and (
                 action == 'apply' or not run.observation.get('value') or run.observation.get('registration') not in (1, 5))
@@ -627,8 +633,14 @@ class NativeRadio:
         if self.waiting(db, run):
             # Retain the lease and the command in the deque. No ATCMD is built
             # until the gateway finishes and the channel stays quiet.
+            if run.read_target == 'fplmn' and run.command == fplmn.INFO:
+                # INFO succeeded. READ is still queued behind a firmware poll.
+                registration_reads.defer_file(db, run, True)
             run.resume_phase, run.phase = run.phase, 'quiet'
-            run.deadline = min(run.end, monotonic() + 10)
+            # A sequence of gateway polls can span multiple ten-second
+            # cycles. Stay on this bridge and drain their replies in order.
+            wait = radio_audit.UNFINISHED_SECONDS if run.read_target == 'fplmn' else 10
+            run.deadline = min(run.end, monotonic() + wait)
             return ()
         # Recheck the SIM and the operation prerequisites immediately before a change.
         if run.job_id is not None and (run.phase == 'starting' or (run.pdp and run.remaining[0] == run.pdp.write) or
@@ -704,6 +716,8 @@ class NativeRadio:
                     return self.close(run, *run.sim_file.stop(issue))
             run.sim_file.writing = True
         packet = run.packet(b'ATCMD', run.command)
+        if run.read_target == 'fplmn' and not registration_reads.defer_file(db, run, False):
+            return self.close(run, 'unknown', 'The FPLMN check lost its lease before dispatch.')
         if run.job_id is None and run.pdp and run.command == run.pdp.write:
             pdp_defaults.reserve_change(db, run, SESSION_SECONDS)
             run.write_sent = True
@@ -1015,9 +1029,11 @@ class NativeRadio:
             else:
                 return self.read_failure(db, run, 'PLMN unavailable.')
             return self.step(db, run)
-        if run.operator_first and run.command == 'AT+COPS?':
+        if run.command == 'AT+COPS?' and (run.operator_first or
+                (run.request.get('target') == 'operator' and run.request.get('action') == 'read')):
             run.operator_at = db.execute('SELECT clock_timestamp() AS at').fetchone()['at']
-            result['_sms_epoch'] = run.epoch
+            if run.operator_first:
+                result['_sms_epoch'] = run.epoch
         if run.command == 'AT+COPS?' and not run.format_changed:
             pending = db.execute(
                 'SELECT operator_restore_format FROM gateway_credentials '

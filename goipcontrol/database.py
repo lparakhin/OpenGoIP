@@ -155,6 +155,8 @@ MIGRATIONS = (
     Migration(134, '134_sms_safety.sql'),
     Migration(135, '135_portal_retention.sql'),
     Migration(136, '136_voice_withdrawal.sql'),
+    Migration(137, '137_resource_recovery.sql'),
+    Migration(138, '138_ussd_deadlines.sql'),
 )
 CURRENT_VERSION = MIGRATIONS[-1].version
 WRITE_LOCK = 572019571

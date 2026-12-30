@@ -1511,21 +1511,28 @@ class Lines(SimFixture):
 
     def test_unreadable_sms_is_saved_once_with_safe_diagnostics_and_no_delivery(self):
         session, store = self.receiving_sms()
-        body = deliver(dcs=4,raw=b'private-binary-payload')
-        for _ in range(2):
-            store.received(parse_sms(body),'transaction','1 MESSAGE')
-        [item] = self.http.get('/api/v1/messages').json()['items']
-        self.assertEqual(item['status'],'unsupported_encoding')
-        data = self.http.get('/api/v1/messages/'+item['id']).json()
-        self.assertIn('TP-DCS 0x04',data['text'])
+        frames = {4: deliver(dcs=4, raw=b'private-binary-payload'),
+                  0x20: deliver(dcs=0x20, raw=(b'private-compressed\x00\xff' * 7))}
+        for dcs, body in frames.items():
+            for _ in range(2):
+                store.received(parse_sms(body),f'transaction-{dcs}','1 MESSAGE')
+        items = self.http.get('/api/v1/messages').json()['items']
+        self.assertEqual(len(items), 2)
         session.heartbeat(True)
         log = self.download()
-        self.assertEqual(log.count('TP-DCS 0x04'),1)
-        self.assertNotIn('private-binary',log+str(data))
-        self.assertNotIn('tpdu',data)
         with Connection(self.settings) as db:
-            [saved] = db.execute('SELECT * FROM vowifi_sms_undecoded').fetchall()
-            self.assertEqual((saved['message_id'],saved['dcs'],saved['tpdu']), (item['id'],4,body[8:]))
+            saved = {row['message_id']:row for row in db.execute('SELECT * FROM vowifi_sms_undecoded')}
+            self.assertCountEqual([row['dcs'] for row in saved.values()], frames)
+            for item in items:
+                self.assertEqual(item['status'],'unsupported_encoding')
+                data = self.http.get('/api/v1/messages/'+item['id']).json()
+                row = saved[item['id']]
+                dcs = row['dcs']
+                self.assertEqual(row['tpdu'], frames[dcs][8:])
+                self.assertIn(f'TP-DCS 0x{dcs:02X}', data['text'])
+                self.assertEqual(log.count(f'TP-DCS 0x{dcs:02X}'), 1)
+                self.assertNotIn('private-', log + str(item) + str(data))
+                self.assertNotIn('tpdu', data)
             self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
 
     def test_expired_or_replaced_parts_cannot_complete_a_new_sms(self):
