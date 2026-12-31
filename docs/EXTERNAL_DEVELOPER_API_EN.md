@@ -182,6 +182,12 @@ Use an HTTP client that can set an Authorization header. An empty page is normal
 | `binding.changed`, `job.updated` | Check the assignment or job and its attempts. |
 | `pcsc.agent.changed`, `pcsc.reader.changed`, `pcsc.lease.changed` | Check the agent by agent ID or the reader by SIM source ID. |
 
+The server decodes compressed [IMS SMS](VOWIFI_EN.md#incoming-ims-sms) after assembly.
+With `messages.body.read`, a message record can include `text_recovered=true`.
+In this case, `text` contains the decoded single-part message from the archive.
+The original `status` stays `unsupported_encoding`. Reading the archive does not
+create a new event or repeat forwarding. The API never returns the raw TPDU.
+
 An interactive USSD request needs a supported gateway profile. Use the original token and the last `native_id` as `step_id`.
 An expired step cannot accept a selection. The history also includes received network notifications.
 The call feed contains signaling records and timestamps. It carries no audio. The gateway must send call reports.

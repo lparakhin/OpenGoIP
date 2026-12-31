@@ -170,21 +170,23 @@ def assemble(db, line, report, receipt):
                           part.reference.hex(), part.total])
     # A retransmission can use a new SIP transaction. TP-SCTS can differ
     # between parts, so use it only to identify a repeat of the same part.
-    # PostgreSQL text cannot hold isolated surrogates. Tag raw parts in
-    # the digest column so no user text can be mistaken for an envelope.
+    # Keep binary frames separate from text until all parts are available.
+    # A tag outside the body prevents user text from becoming an envelope.
     body = json.dumps([report.fragment.hex(), report.undecoded.hex()]) if report.fragment else report.text
     entry = bool(report.fragment), body
-    digest = ('utf16:' if report.fragment else '') + fingerprint([report.timestamp.hex(), body])
+    compressed = report.dcs & 0xe0 == 0x20
+    tag = 'cds:' if compressed else 'utf16:' if report.fragment else ''
+    digest = tag + fingerprint([report.timestamp.hex(), body])
     key = ident, stream
     if db.execute('SELECT 1 FROM vowifi_sms_fragments WHERE line_id=? AND receipt=?',
                   (ident, receipt)).fetchone():
         return
     rows = db.execute(
-        'SELECT part,body,digest,expires_at FROM vowifi_sms_fragments WHERE line_id=? AND stream=? '
+        'SELECT part,body,digest,expires_at,receipt FROM vowifi_sms_fragments WHERE line_id=? AND stream=? '
         'AND expires_at>statement_timestamp() AND (body IS NOT NULL OR (part=? AND digest=?)) FOR UPDATE',
         (*key, part.part, digest),
     ).fetchall()
-    pieces = {row['part']: (row['digest'].startswith('utf16:'), row['body'])
+    pieces = {row['part']: (row['digest'].startswith(('utf16:', 'cds:')), row['body'])
               for row in rows if row['body'] is not None}
     if any(row['body'] is None for row in rows) or pieces.get(part.part) == entry:
         return
@@ -208,7 +210,23 @@ def assemble(db, line, report, receipt):
         return
     # Keep only replay markers after all parts and the inbox row commit together.
     db.execute('UPDATE vowifi_sms_fragments SET body=NULL WHERE line_id=? AND stream=? AND body IS NOT NULL', key)
-    return complete_sms(report, [pieces[i] for i in range(1, part.total+1)])
+    ordered = [pieces[i] for i in range(1, part.total+1)]
+    if not compressed:
+        return [(receipt, complete_sms(report, ordered))]
+    frames = [json.loads(body) for _, body in ordered]
+    payloads = [bytes.fromhex(fragment) for fragment, _ in frames]
+    try:
+        # TS 23.040 section 3.9. Only the last TP-UD can be short.
+        if any(len(payload) != 140 for payload in payloads[:-1]):
+            raise ValueError('Short compressed segment.')
+        text = sms.compressed_text(b''.join(data[1+data[0]:] for data in payloads))
+    except ValueError:
+        # Preserve every original TPDU and receipt without forwarding a partial text.
+        receipts = {row['part']: row['receipt'] for row in rows if row['body'] is not None}
+        receipts[part.part] = receipt
+        return [(receipts[n], replace(report, kind='unsupported', undecoded=bytes.fromhex(tpdu)))
+                for n, (_, tpdu) in enumerate(frames, 1)]
+    return [(receipt, replace(report, text=text, fragment=b'', undecoded=b''))]
 
 
 class Store:
@@ -367,37 +385,45 @@ class Store:
                 self.line['trace'].events.clear()
                 return
             receipt = fingerprint([call_id, cseq])
-            if report.concat:
-                report = assemble(db, self.line, report, receipt)
-                if report is None:
-                    return
-            text = report.text
-            status = 'received'
-            if report.kind == 'unsupported':
-                status = 'unsupported_encoding'
-                text = f'Cannot decode the incoming SMS (TP-DCS 0x{report.dcs:02X}).'
-            row = db.execute(
-                'INSERT INTO messages(id,direction,vowifi_id,sim_id,sender,text,smsc,status,created_at,ims_receipt) '
-                "VALUES(?,'incoming',?,?,?,?,?,?,clock_timestamp()::text,?) "
-                'ON CONFLICT DO NOTHING RETURNING id,created_at::timestamptz AS received',
-                (uid(), ident, sim, report.peer, text, report.centre, status, receipt),
-            ).fetchone()
-            if not row:
+            messages = assemble(db, self.line, report, receipt) if report.concat else [(receipt, report)]
+            if not messages:
                 return
-            if report.kind == 'unsupported':
-                db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
-                           (row['id'], report.dcs, report.undecoded))
-                self.line['trace'].service('sms', text + ' Saved in the inbox without forwarding.')
+            diagnostic = False
+            for key, message in messages:
+                if self._save_message(db, key, message):
+                    diagnostic = True
+            if diagnostic:
                 append_events(db, self.line)
-            else:
-                if report.concat:
-                    self.line['trace'].service('sms', f'Assembled {report.concat.total} incoming SMS parts.')
-                try:
-                    with db.raw.transaction():
-                        failed = integrations.queue_sms(db, self.settings, row['id'], None, sim, None, row['received'])
-                except Exception:
-                    failed = True
-                if failed:
-                    db.execute('UPDATE messages SET forward_failed=TRUE WHERE id=?', (row['id'],))
-        if report.kind == 'unsupported':
+        if diagnostic:
             self.line['trace'].events.clear()
+
+    def _save_message(self, db, receipt, report):
+        """Return True if an unreadable frame added a diagnostic event."""
+        ident, sim = self.line['id'], self.line['sim_id']
+        text = report.text
+        status = 'received'
+        if report.kind == 'unsupported':
+            status = 'unsupported_encoding'
+            text = f'Cannot decode the incoming SMS (TP-DCS 0x{report.dcs:02X}).'
+        row = db.execute(
+            'INSERT INTO messages(id,direction,vowifi_id,sim_id,sender,text,smsc,status,created_at,ims_receipt) '
+            "VALUES(?,'incoming',?,?,?,?,?,?,clock_timestamp()::text,?) "
+            'ON CONFLICT DO NOTHING RETURNING id,created_at::timestamptz AS received',
+            (uid(), ident, sim, report.peer, text, report.centre, status, receipt),
+        ).fetchone()
+        if not row:
+            return
+        if report.kind == 'unsupported':
+            db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
+                       (row['id'], report.dcs, report.undecoded))
+            self.line['trace'].service('sms', text + ' Saved in the inbox without forwarding.')
+            return True
+        if report.concat:
+            self.line['trace'].service('sms', f'Assembled {report.concat.total} incoming SMS parts.')
+        try:
+            with db.raw.transaction():
+                failed = integrations.queue_sms(db, self.settings, row['id'], None, sim, None, row['received'])
+        except Exception:
+            failed = True
+        if failed:
+            db.execute('UPDATE messages SET forward_failed=TRUE WHERE id=?', (row['id'],))

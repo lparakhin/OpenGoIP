@@ -86,6 +86,49 @@ class VoiceStoreTests(PostgresCase):
         self.store.finish(first, 'interrupted', 0, None)
         self.assertTrue(self.store.answered(self.invite(one, 'new-dialog')))
 
+    def test_digest_challenge_allows_one_reboot_after_exact_withdrawal(self):
+        cred = self.enroll()
+
+        def challenge():
+            return self.store.registration_version(cred.username, self.peer[0])
+
+        def renew(cseq, version, expires=60):
+            return self.store.register(cred, self.peer, 'reg', cseq, expires, 'sip:gw@host', version=version)
+
+        self.assertIsNone(self.store.registration_version(cred.username, '192.0.2.1'))
+        self.assertTrue(renew(900, challenge()))
+        before = challenge()
+        self.assertFalse(renew(1, before))
+        uid = self.invite(cred)
+        self.assertTrue(self.store.answered(uid))
+        self.assertTrue(renew(901, before, 0))
+        withdrawn = challenge()
+        self.assertFalse(self.store.current(uid))
+        self.assertIsNone(renew(902, before))
+        self.assertFalse(renew(1, withdrawn, 0))
+        self.assertFalse(renew(1, None))
+        self.assertEqual(challenge(), withdrawn)
+
+        # Both packets passed Digest before either reached the database.
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda seq: renew(seq, withdrawn), (1, 2)))
+        self.assertCountEqual(results, [challenge(), None])
+        self.assertFalse(self.store.current(uid))
+        self.assertIsNone(self.invite(cred, 'too-soon'))
+        self.store.finish(uid, 'interrupted', 0, None)
+        new = self.invite(cred, 'next')
+        self.assertTrue(self.store.answered(new))
+        self.assertIsNone(renew(903, before, 0))
+        self.assertIsNone(renew(904, withdrawn, 0))
+        self.assertFalse(renew(1, challenge()))
+        self.assertTrue(self.store.current(new))
+
+        # Identical Call-ID, CSeq and Contact can recur on the next boot.
+        self.assertTrue(renew(901, challenge(), 0))
+        self.assertIsNone(renew(1, withdrawn))
+        self.assertTrue(renew(1, challenge()))
+        self.assertFalse(self.store.current(new))
+
     def test_answered_call_tolerates_only_short_gaps_not_revocations(self):
         one, two = self.enroll(), self.enroll(2)
         uid = self.invite(one)
@@ -395,14 +438,19 @@ class VoiceStoreTests(PostgresCase):
                 server.datagram_received(packet.replace(b'line1', account.username.encode()), self.peer)
 
             try:
-                for method, data in [('REGISTER', b''), ('INVITE', offer(client.getsockname()[1]))]:
-                    first = request(method, 1, 1, body=data)
+                # The gateway signs out, reboots with the same Call-ID and
+                # a lower CSeq, then receives a call on the same line.
+                for method, seq, expires, data in [
+                    ('REGISTER', 900, 60, b''), ('REGISTER', 902, 0, b''), ('REGISTER', 1, 60, b''),
+                    ('INVITE', 1, 60, offer(client.getsockname()[1])),
+                ]:
+                    first = request(method, 1, seq, body=data, expires=expires)
                     send(first)
                     to, challenge = await expect(401)
                     if method == 'INVITE':
                         send(request('ACK', 1, 1, branch='1-INVITE-1', to=to))
                     auth = credentials(1, method, first.split()[1].decode(), challenge, account.password, account.username)
-                    send(request(method, 1, 2, auth=auth, body=data))
+                    send(request(method, 1, seq + 1, auth=auth, body=data, expires=expires))
                     if method == 'INVITE':
                         await expect(100)
                         await expect(180)

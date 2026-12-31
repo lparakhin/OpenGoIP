@@ -1,5 +1,12 @@
 # Development stage status
 
+The [SIP and SMS follow-up](stage_reports/15_RESULT_EN.md#sip-sequence-restart-and-compressed-ims-sms)
+uses schema 138. A gateway can restart CSeq with its original Call-ID after
+it answers a fresh challenge for the current withdrawal. The IMS worker reads
+compressed text after assembly. Authorized users can also read recovered
+single-part messages in the archive. Existing equipment needs no firmware
+change for these server features. Physical gateway and carrier tests remain open.
+
 [Schemas 137 and 138](stage_reports/15_RESULT_EN.md#resource-monitoring-registration-checks-and-second-review)
 add console recovery and a five-minute limit on initial GoIP USSD transmission.
 For a sign-in left unconfirmed by an older release, verify the login and select

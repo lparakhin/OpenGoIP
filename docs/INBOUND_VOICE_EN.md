@@ -197,9 +197,13 @@ the assignment and credentials every five seconds during the call.
   memory with the original call end time and retries the database update at intervals of 1 to 10 seconds.
   It never repeats a call or a recording. A forced stop or a prolonged
   database outage at shutdown can lose pending metadata.
-* A gateway can restart the REGISTER sequence number with the same Call-ID
-  after a registration expires naturally. An explicit deregistration keeps
-  the old sequence limit. Use a new Call-ID or a higher sequence number.
+* After an explicit deregistration, a gateway can reuse its Call-ID and
+  restart the REGISTER sequence. It must answer a new Digest challenge.
+  The server checks that the account and the deregistration are still current.
+  A delayed response can cause a new 401 challenge with `stale=true`.
+  An active registration still requires a higher CSeq for the same Call-ID.
+  Natural expiry also permits a sequence restart. A new registration cannot
+  restore a withdrawn call.
 * The RTP idle limit is 15 seconds. Valid comfort noise and negotiated
   telephone events count as activity. Only G.711 packets count as received
   audio. One UDP error does not end a call. A new or returning RTP source

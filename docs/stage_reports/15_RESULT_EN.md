@@ -2,6 +2,60 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## SIP sequence restart and compressed IMS SMS
+
+V3, I4, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.
+This server change uses schema 138.
+
+* The [listener](../../goipcore/voice/server.py) binds a REGISTER challenge
+  to the tunnel address, username, account generation and registration version.
+  The [store](../../goipcontrol/voice_store.py) checks the version again in the
+  write transaction. After a withdrawal a positive REGISTER can restart CSeq
+  with the same Call-ID. An old response cannot reinstate a withdrawn call.
+  On logout the listener removes cached replies for that user and address.
+* The [decoder](../../goipcore/ims/compression.py) and
+  [parameter tables](../../goipcore/ims/compression_tables.py) implement
+  [TS 23.042](https://www.etsi.org/deliver/etsi_ts/123000_123099/123042/17.00.00_60/ts_123042v170000p.pdf)
+  sections 5 and 6 and annexes A, B and R. The
+  [TPDU parser](../../goipcore/ims/sms.py) and [assembler](../../goipcontrol/vowifi_services.py)
+  follow [TS 23.040](https://www.etsi.org/deliver/etsi_ts/123000_123099/123040/17.02.00_60/ts_123040v170200p.pdf)
+  sections 3.9 and 9.2.3.16. They exclude user data headers and count compressed
+  octets. Only a complete, supported text can enter the forwarding queue.
+* The [archive projection](../../portal/api.py) runs on the authorized page
+  or message. It does not update stored content, repeat events or expose
+  raw bytes. See [IMS limits](../VOWIFI_EN.md#incoming-ims-sms).
+
+### Verification of V3 and I4
+
+* Run `python3 tools/check_sms_compression.py ts_123042v170000p0.zip` with
+  the original [ETSI electronic supplement](https://www.etsi.org/deliver/etsi_ts/123000_123099/123042/17.00.00_60/ts_123042v170000p0.zip).
+  All 304 decompressed streams matched the DS fields byte for byte. The files
+  test the default, UCS2, binary and English profiles. A separate
+  [unit check](../../tests/test_sms_compression.py) covers a German dictionary entry.
+  A local run of 30,000 valid and truncated parser inputs had no unexpected exceptions.
+* Run `python3 tools/check_dev.py` with the locked dependencies. All 579 application
+  tests and 60 reference tests passed, including [SIP replay tests](../../tests/test_voice_server.py).
+  Run `python3 tools/build_openapi.py --check` to compare both API contracts.
+* Set `GOIP_TEST_DATABASE_URL` to a disposable database and `PYTHONPATH=tests_postgres`.
+  Run `python3 -m unittest -v test_voice_store`, the SMS and multipart cases in
+  `test_vowifi.Lines` and `test_external_integrations.ExternalTests.test_bearer_permissions_paging_idempotency_and_limits`.
+  All 26 selected tests passed. The [voice trace](../../tests_postgres/test_voice_store.py)
+  registered with CSeq 2 after logout at 903 and recorded a synthetic call.
+  [IMS tests](../../tests_postgres/test_vowifi.py) cover out-of-order parts,
+  failure retention, single forwarding, read-only recovery and access scopes.
+* Both OpenAPI files matched the generator. The additional PostgreSQL test
+  `test_service_api.ServiceAPI.test_contract_catalog_and_scope` passed.
+  The checks with `npm ci`, `npm run check:portal` and `npm run test:ui`
+  passed. The PostgreSQL DOM test checked 27 sections and 22 dialogs.
+  The Chromium run with `npm run test:browser` passed, including the SMS
+  inbox and call workspace. The delivery check with
+  `python3 tools/repository_checks.py --verify-manifest` verified 26,716 files.
+
+The server tests used loopback traffic. No VPS, subscriber card or gateway
+was accessed. Verify real reboot identifiers and operator-generated compressed
+messages on authorized equipment. The native GoIP SMS Server supplies text.
+The decoder requires a TPDU and applies to the IMS path.
+
 ## Resource monitoring, registration checks and second review
 
 FW-01, SIM-04, SIM-06, GS-001, ATREF-004, ATREF-006, DIST-10, ROAM-03,

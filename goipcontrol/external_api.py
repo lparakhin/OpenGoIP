@@ -164,6 +164,7 @@ def read(db,actor,path,query):
         item=integration_events.public(event)
         if event['resource_type']=='message':
             message=project(db,actor,'messages',row(db,'messages',event['resource_id'],actor))
+            external_status.enrich(db,actor,'messages',[message])
             item['data']={key:message[key] for key in ('sender','text','sender_timestamp') if key in message}
         elif event['resource_type']=='inbox':
             saved=db.execute("SELECT text,metadata->>'srcnum' AS sender FROM sms_lab_events WHERE id=?",

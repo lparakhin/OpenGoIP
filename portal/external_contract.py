@@ -177,6 +177,7 @@ EXTRA = {
     'sims': dict(enabled=INT, assignment_available=BOOL, assignment_eligible=BOOL, auto_discovered=BOOL, softsim=BOOL),
     'sim-sources': dict(enabled=INT),
     'bindings': dict(generation=INT),
+    'messages': dict(text_recovered=BOOL),
     'ussd': dict(interactive=BOOL),
 }
 NAMES = {key: key.title().replace('-', '') + 'Item' for key in COLUMNS}

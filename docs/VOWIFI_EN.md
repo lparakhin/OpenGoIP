@@ -185,9 +185,21 @@ The worker accepts 8-bit and 16-bit concatenation references and can reassemble 
 
 The server creates one inbox entry and queues one delivery per configured Telegram chat after all parts arrive. The Telegram sender can split a very long text to fit its own size limit. A repeated SIP transaction does not create a second entry.
 
-The worker decodes GSM-7 class messages (0xF0, 0xF1, 0xF3) and stored message-waiting notifications (groups D and E). Group C requests discard. The worker records the indication in **IMS Log** without saving or forwarding the body. Compressed SMS (including 0x20) remains unsupported.
+The worker decodes GSM-7 class messages (0xF0, 0xF1, 0xF3) and stored message-waiting notifications (groups D and E). Group C requests discard. The worker records the indication in **IMS Log** without saving or forwarding the body.
 
-If the worker cannot decode the text, **SMS → Inbox** shows **Unsupported encoding** with the TP-DCS code. **VoWiFi lines → IMS Log** shows the code without message contents. PostgreSQL keeps the original TPDU with the inbox entry. The portal API and Telegram exclude these bytes. A malformed protocol frame still receives SIP 400.
+The worker reads compressed text in the general data coding group, including TP-DCS 0x20.
+It uses the compression header to select GSM-7, UCS2 or a supported code page.
+For a multipart SMS, the worker removes each user data header and decodes the complete stream once.
+The decoder supports the default, English and German profiles in TS 23.042. Binary data,
+SIM class 2, port-addressed data and unknown profiles stay out of text forwarding.
+The decoder limits input to 35,700 octets and output to 81,600 octets.
+
+When a saved single-part message can now be decoded, **SMS → Inbox** shows
+**Decoded from archive**. Opening it does not change the stored record or send a notification.
+Search still uses the original stored text. The server does not combine old, separately
+archived parts. They have no verified assembly history.
+
+If the worker cannot decode the text, **SMS → Inbox** shows **Unsupported encoding** with the TP-DCS code. **VoWiFi lines → IMS Log** shows the code without message contents. PostgreSQL keeps the original TPDU with the inbox entry. If a complete compressed stream cannot be decoded, the server saves each original part separately. The portal API and Telegram exclude these bytes. A malformed protocol frame still receives SIP 400.
 
 ### Service requests through the API
 

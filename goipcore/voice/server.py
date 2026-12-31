@@ -31,6 +31,7 @@ class Exchange:
     retry: float | None = None
     interval: float = 0.5
     acknowledged: bool = False
+    registration_user: str | None = None
 
 
 @dataclass
@@ -115,7 +116,12 @@ class VoiceServer(asyncio.DatagramProtocol):
                 self._ack(msg, peer)
                 return
             key = msg.tx(peer)
-            if old := self.transactions.get(key):
+            if msg.method == 'REGISTER':
+                # The first REGISTER after reboot can reuse all transaction
+                # identifiers. Only identical packets are retransmissions.
+                key += (packet,)
+            old = self.transactions.get(key)
+            if old and (msg.method != 'REGISTER' or self.loop.time() < old.deadline):
                 if old.reply:
                     self.transport.sendto(old.reply, peer)
                 return
@@ -175,10 +181,7 @@ class VoiceServer(asyncio.DatagramProtocol):
             self._reply(tx, 420, ('Unsupported: ' + ', '.join(msg.headers['require']),))
             return
         fields = authorization(msg)
-        if not fields:
-            self._challenge(tx)
-            return
-        if msg.method == 'INVITE':
+        if fields and msg.method == 'INVITE':
             for other in self.transactions.values():
                 r = other.request
                 if (other is not tx and r.method == 'INVITE' and other.peer[0] == peer[0]
@@ -188,29 +191,32 @@ class VoiceServer(asyncio.DatagramProtocol):
             self._reply(tx, 100)
         self._submit(self._authorize(tx, fields))
 
-    def _challenge(self, tx):
-        self._reply(tx, 401, (self.challenges.issue(tx.peer[0], self.loop.time()),))
+    async def _challenge(self, tx, *, stale=False):
+        version = None
+        if tx.registration_user is not None:
+            version = await asyncio.to_thread(self.store.registration_version, tx.registration_user, tx.peer[0])
+        if not self.closing and tx.code < 200:
+            header = self.challenges.issue(tx.peer[0], self.loop.time(), username=tx.registration_user,
+                                           registration=version, stale=stale)
+            self._reply(tx, 401, (header,))
 
     async def _authorize(self, tx, fields):
         msg, peer = tx.request, tx.peer
         try:
+            if msg.method == 'REGISTER':
+                tx.registration_user = user(sip_uri(msg.to))
+            if not fields:
+                await self._challenge(tx)
+                return
             account = await asyncio.to_thread(self.store.credential, fields['username'], peer[0])
             if self.closing or tx.code >= 200:
                 return
-            if not account or not self.challenges.verify(msg, fields, account, peer[0], self.loop.time()):
-                self._challenge(tx)
+            challenge = account and self.challenges.verify(msg, fields, account, peer[0], self.loop.time())
+            if not challenge:
+                await self._challenge(tx)
                 return
             if msg.method == 'REGISTER':
-                if user(sip_uri(msg.to)) != account.username:
-                    self._reply(tx, 403)
-                    return
-                contact, expires = msg.registration()
-                if 0 < expires < 30:
-                    self._reply(tx, 423, ('Min-Expires: 30',))
-                    return
-                ok = await asyncio.to_thread(self.store.register, account, peer, msg.call_id, msg.cseq, expires, contact)
-                extra = (f'Contact: <{contact}>;expires={expires}',) if expires and ok else ()
-                self._reply(tx, 200 if ok else 400, extra)
+                await self._register(tx, account, challenge)
             else:
                 await self._invite(tx, account)
         except (ValueError, ProtocolError):
@@ -220,6 +226,37 @@ class VoiceServer(asyncio.DatagramProtocol):
             LOG.error('Voice request failed (%s).', type(exc).__name__)
             if tx.code < 200:
                 self._reply(tx, 503)
+
+    async def _register(self, tx, account, challenge):
+        msg, peer = tx.request, tx.peer
+        if tx.registration_user != account.username:
+            self._reply(tx, 403)
+            return
+        contact, expires = msg.registration()
+        if 0 < expires < 30:
+            self._reply(tx, 423, ('Min-Expires: 30',))
+            return
+        expires_at = self.loop.time() + expires
+        version = await asyncio.to_thread(self.store.register, account, peer, msg.call_id, msg.cseq, expires,
+                                          contact, version=challenge.registration)
+        if version is None:
+            await self._challenge(tx, stale=True)
+        elif not version:
+            self._reply(tx, 400)
+        elif expires:
+            # Permit higher nonce counts for refresh and logout on this
+            # nonce only. Never advance it across a withdrawal.
+            challenge.registration = version
+            self._reply(tx, 200, (f'Contact: <{contact}>;expires={expires}',))
+            # A 30-second registration can expire before the usual 32-second cache.
+            tx.deadline = min(tx.deadline, expires_at)
+        else:
+            # The next boot can repeat the initial, unsigned REGISTER exactly.
+            # Its nonce must describe this withdrawal, even if the To tag changed.
+            for key, old in list(self.transactions.items()):
+                if old.code >= 200 and old.peer[0] == peer[0] and old.registration_user == account.username:
+                    del self.transactions[key]
+            self._reply(tx, 200)
 
     async def _invite(self, tx, account):
         msg, peer = tx.request, tx.peer

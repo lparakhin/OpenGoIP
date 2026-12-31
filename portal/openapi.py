@@ -1436,7 +1436,9 @@ for route in ('/api/v1/messages','/api/v1/messages/{id}'):
     paths[route]['get']['description'] += (
         ' Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more '
         'Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one '
-        'message after assembly. An unsupported_encoding result includes the TP-DCS code in the text field. '
+        'message after successful assembly and decoding. The server decodes compressed text per TS 23.042. '
+        'An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case '
+        'text contains a previously stored single-part SMS. Filters use the original status and stored text. '
         'Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original '
         'invalid message body for seven days. The API does not expose undecoded bytes.')
 paths['/api/v1/settings']['patch']['description'] = (

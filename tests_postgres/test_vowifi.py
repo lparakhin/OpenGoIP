@@ -1509,6 +1509,47 @@ class Lines(SimFixture):
         self.assertIn('Assembled 3 incoming SMS parts',self.download())
         self.assertNotIn('середина',self.download())
 
+    def test_compressed_sms_inbox_assembles_before_decoding_and_forwards_once(self):
+        session, store = self.receiving_sms()
+        # A repeated 'A' takes one bit after the first two characters. The
+        # uncompressed UDH has both a 16-bit reference and another information element.
+        data = bytes.fromhex('7882') + b'\xff' * 132 + b'\0'
+        def part(n, fragment):
+            header = bytes.fromhex('09 700100 0804 00ff 02') + bytes([n])
+            return parse_sms(deliver(dcs=0x20, header=header, raw=fragment))
+        end = part(2, data[130:])
+        store.received(end, 'end', '1 MESSAGE')
+        store.received(end, 'repeat-end', '1 MESSAGE')
+        with Connection(self.settings) as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM messages').fetchone())
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
+        start = part(1, data[:130])
+        store.received(start, 'start', '1 MESSAGE')
+        store.received(start, 'repeat-start', '1 MESSAGE')
+        for _ in range(2):
+            store.received(parse_sms(deliver(dcs=0x20, raw=bytes.fromhex('f8241000'))), 'single', '1 MESSAGE')
+        items = self.http.get('/api/v1/messages').json()['items']
+        self.assertCountEqual([(i['status'], i['text']) for i in items],
+                              [('received', 'A'*1058), ('received', 'А')])
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'], 2)
+            self.assertIsNone(db.execute('SELECT 1 FROM vowifi_sms_undecoded').fetchone())
+            self.assertIsNone(db.execute('SELECT 1 FROM vowifi_sms_fragments WHERE body IS NOT NULL').fetchone())
+        session.heartbeat(True)
+        self.assertNotIn('A'*32, self.download())
+
+    def test_invalid_compressed_stream_keeps_every_tpdu_without_delivery(self):
+        _, store = self.receiving_sms()
+        frames = [deliver(dcs=0x20, header=bytes.fromhex('050003ff02') + bytes([n]), raw=part)
+                  for n, part in enumerate((b'\x78\x82' + b'\xff'*132, b'\x00\x01'), 1)]
+        for _ in range(2):
+            for n, frame in enumerate(frames):
+                store.received(parse_sms(frame), 'bad'+str(n), '1 MESSAGE')
+        with Connection(self.settings) as db:
+            self.assertCountEqual([row['tpdu'] for row in db.execute('SELECT tpdu FROM vowifi_sms_undecoded')],
+                                  [frame[8:] for frame in frames])
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
+
     def test_unreadable_sms_is_saved_once_with_safe_diagnostics_and_no_delivery(self):
         session, store = self.receiving_sms()
         frames = {4: deliver(dcs=4, raw=b'private-binary-payload'),
@@ -1533,6 +1574,61 @@ class Lines(SimFixture):
                 self.assertEqual(log.count(f'TP-DCS 0x{dcs:02X}'), 1)
                 self.assertNotIn('private-', log + str(item) + str(data))
                 self.assertNotIn('tpdu', data)
+            self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
+
+    def test_saved_compressed_sms_is_read_only_and_respects_body_permissions(self):
+        compressed = bytes.fromhex('78 82 07')  # GSM-7 A
+        single = deliver(dcs=0x20, raw=compressed)[8:]
+        part = deliver(dcs=0x20, raw=compressed, header=bytes.fromhex('05 00 03 01 02 01'))[8:]
+        diagnostic = 'Cannot decode the incoming SMS (TP-DCS 0x20).'
+        with Connection(self.settings) as db:
+            for ident, tpdu in [('part', part), ('truncated', single[:5]), ('complete', single)]:
+                db.execute("INSERT INTO messages(id,direction,vowifi_id,ims_receipt,sim_id,sender,text,status,created_at) "
+                           "VALUES(?,'incoming',?,?,?,'+12345',?,'unsupported_encoding',now()::text)",
+                           (ident, self.ident, ident, self.sim_id, diagnostic))
+                db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)', (ident, 0x20, tpdu))
+            events = "SELECT resource_id,id,data FROM integration_events WHERE event_type='sms.received' ORDER BY seq"
+            original = db.execute(events).fetchall()
+            inbox = '/api/v1/inbox/' + next(e['id'] for e in original if e['resource_id']=='complete')
+        path = '/api/v1/messages'
+        items = self.http.get(path, params={'line_id':'wifi:'+self.ident}).json()['items']
+        self.assertEqual({i['id']:i['text'] for i in items}, {'complete':'A','part':diagnostic,'truncated':diagnostic})
+        item = self.http.get(path+'/complete').json()
+        self.assertEqual(item, items[0])
+        self.assertEqual(item['status'], 'unsupported_encoding')
+        self.assertTrue(item['text_recovered'])
+        self.assertNotIn('text_recovered', items[1])
+        self.assertNotIn('tpdu', item)
+        self.assertNotIn('ims_receipt', item)
+
+        viewer = self.seed_user('viewer', 'viewer')
+        with self.client() as client:
+            self.login(client, 'viewer')
+            self.assertEqual(client.get(path+'/complete').status_code, 404)
+            with Connection(self.settings) as db:
+                db.execute('INSERT INTO group_memberships(group_id,user_id) VALUES(?,?)', (self.group,viewer))
+            self.assertEqual(client.get(path+'/complete').json()['text'], '[no permission to read message text]')
+
+        principal = self.post('integration-principals', {'label':'Inbox','groups':[self.group]})['id']
+        with self.client() as client:
+            for scopes in (['messages.read'], ['messages.read','messages.body.read']):
+                token = self.post(f'integration-principals/{principal}/tokens', {'scopes':scopes,'duration_seconds':600})
+                auth = {'Authorization':'Bearer '+token['token']}
+                result = client.get(path+'/complete', headers=auth).json()
+                self.assertEqual(result.get('text_recovered',False), 'messages.body.read' in scopes)
+                self.assertEqual(result, client.get(path, headers=auth, params={'limit':1}).json()['items'][0])
+                for entry in (result, client.get(inbox, headers=auth).json()['data']):
+                    self.assertNotIn('sender', entry)
+                    self.assertNotIn('tpdu', entry)
+                    if 'messages.body.read' in scopes:
+                        self.assertEqual(entry['text'], 'A')
+                    else:
+                        self.assertNotIn('text', entry)
+        with Connection(self.settings) as db:
+            saved = db.execute("SELECT text,tpdu FROM messages JOIN vowifi_sms_undecoded ON message_id=id "
+                               "WHERE id='complete'").fetchone()
+            self.assertEqual(saved, {'text':diagnostic,'tpdu':single})
+            self.assertEqual(db.execute(events).fetchall(), original)
             self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
 
     def test_expired_or_replaced_parts_cannot_complete_a_new_sms(self):

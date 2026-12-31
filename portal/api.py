@@ -65,7 +65,33 @@ def list_items(db,user,collection,query):
     page=values[offset:offset+limit]
     if collection=='devices' and page and getattr(db,'group_scopes',False):
         add_device_observations(db,page)
+    if collection=='messages':
+        add_saved_sms_text(db,user,page)
     return {'items':page,'total':len(values),'offset':offset,'limit':limit}
+
+def add_saved_sms_text(db,user,page):
+    """Decode complete IMS messages on the visible page. Keep their original receipt status."""
+    if user['role']=='viewer' or not getattr(db,'group_scopes',False):
+        return
+    pending = {item['id']:item for item in page if item.get('vowifi_id') and 'text' in item
+               and item['direction']=='incoming' and item['status']=='unsupported_encoding'}
+    if not pending:
+        return
+    from goipcore.ims.sms import parse_tpdu
+    scope, params = visibility(db,user,'messages')
+    for saved in db.execute(
+        'SELECT u.message_id,u.dcs,u.tpdu,messages.sender FROM vowifi_sms_undecoded u '
+        f'JOIN messages ON messages.id=u.message_id WHERE u.message_id=ANY(?) AND {scope}', (list(pending),*params)
+    ):
+        if saved['dcs'] & 0xe0 != 0x20:
+            continue
+        try:
+            report = parse_tpdu(saved['tpdu'])
+        except ValueError:
+            continue
+        if (report.kind=='incoming' and report.text and (report.concat is None or report.concat.total == 1)
+                and report.dcs==saved['dcs'] and report.peer==saved['sender']):
+            pending[saved['message_id']].update(text=report.text, text_recovered=True)
 
 def add_device_observations(db,page):
     ids=[item['id'] for item in page]
@@ -409,6 +435,8 @@ def dispatch(db,user,method,path,body=None,query=None,idem=None):
                 if user['role']=='admin':
                     from goipcontrol.device_identity import assigned_profiles
                     item.update(assigned_profiles(db,item['id']))
+            if collection=='messages':
+                add_saved_sms_text(db,user,[item])
             return redact(db,user,collection,item)
         raise APIError(404,'Unknown API')
     if method not in ('POST','PATCH'):raise APIError(405,'Method not supported')

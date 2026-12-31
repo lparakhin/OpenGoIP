@@ -238,6 +238,7 @@ function gatewayCapacity({capacity,reported_capacity:reported}){
   return capacity+(reported===capacity?' · Detected':' · Gateway reports '+reported);
 }
 function cell(key,value,record=null){
+  if(key==='status'&&value==='unsupported_encoding'&&record?.text_recovered)return badge(value,'Decoded from archive');
   if(key==='ordinal'&&record&&cache.devices?.[record.device_id]?.kind==='gateway')return esc(linePosition(record));
   if(key==='transport_state'&&record?.kind==='gateway')return esc(deviceConnection(record));
   if(key==='last_seen'&&record?.registration)return date(latestContact(record),true);
@@ -6162,7 +6163,7 @@ async function refreshServingLines(){
 function detailFields(record,line){
   const fields=line?lineFields.filter(key=>Object.hasOwn(record,key)&&(record[key]!=null||key==='last_seen')):
     Object.keys(record).filter(key=>(key!=='observed_imsis'||record.multi_imsi)&&
-      !['text','redacted_text','password','can_manage_assignment','can_restart_assignment','can_reinitialize_sim',
+      !['text','text_recovered','redacted_text','password','can_manage_assignment','can_restart_assignment','can_reinitialize_sim',
       'serving_plmn','assignment_eligible','saved_identifiers','saved_iccid','usim_read_at','registration_reject','vowifi_id',
       'uptime','simtest','bank_read','card_timing','slot_atr','slot_atr_source','slot_atr_at','identity_note','identity_read_at','identity_read','slot_in_use'].includes(key));
   return fields.map(key=>`<div><small>${esc(key==='line_id'&&record.vowifi_id?'Line':(line&&lineLabels[key])||labels[key]||captions[key]||key)}</small><p>${cell(key,record[key],record)}</p></div>`).join('');

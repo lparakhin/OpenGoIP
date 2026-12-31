@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 import json
 import re
 import secrets
+from typing import Literal
 from uuid import uuid4
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -199,9 +200,24 @@ class VoiceStore(VoiceAccounts):
                              (username, ip)).fetchone()
             return self.decrypt(row) if row else None
 
+    @staticmethod
+    def _registration_version(db, username, ip):
+        # PostgreSQL assigns a new xmin to every committed replacement of the
+        # row. Use it only for the lifetime of a Digest challenge (90 seconds).
+        row = db.execute('SELECT a.generation,r.xmin::text AS revision ' + ACCOUNTS + """
+            LEFT JOIN voice_registrations r ON r.line_id=a.line_id
+            WHERE a.username=? AND host(t.address)=?
+        """, (username, ip)).fetchone()
+        return (row['generation'], row['revision']) if row else None
+
+    def registration_version(self, username: str, ip: str) -> tuple[str, str | None] | None:
+        with Connection(self.settings) as db:
+            return self._registration_version(db, username, ip)
+
     def register(self, credential: VoiceCredential, peer: tuple, call_id: str, cseq: int,
-                 expires: int, contact: str) -> bool:
-        """Called only after SIP authentication. Keep the CSeq fence on deregistration."""
+                 expires: int, contact: str, *,
+                 version: tuple[str, str | None] | None = None) -> tuple[str, str] | Literal[False] | None:
+        """Return the new version, False for a refusal or None for a stale Digest challenge."""
         if not (0 <= cseq < 2**31 and 0 <= expires <= 86400 and 0 < peer[1] <= 65535):
             return False
         # A zero lifetime explicitly withdraws the binding even with a named
@@ -211,6 +227,10 @@ class VoiceStore(VoiceAccounts):
         elif contact == '*':
             return False
         with Connection(self.settings) as db, db.write_transaction():
+            # Serialize the comparison with all registration and policy writes.
+            # A delayed high CSeq must not undo a reset or withdraw a new login.
+            if version is not None and version != self._registration_version(db, credential.username, peer[0]):
+                return None
             accepted = db.execute("""
                 INSERT INTO voice_registrations AS old(line_id,generation,peer_ip,peer_port,call_id,cseq,contact,expires_at)
                 SELECT a.line_id,a.generation,t.address,?,?,?,?,clock_timestamp()+?*interval '1 second'
@@ -221,16 +241,20 @@ class VoiceStore(VoiceAccounts):
                     cseq=excluded.cseq,contact=excluded.contact,expires_at=excluded.expires_at
                 WHERE old.call_id<>excluded.call_id OR old.cseq<excluded.cseq
                    OR (old.contact<>'*' AND old.expires_at<=clock_timestamp())
+                   OR (old.contact='*' AND excluded.contact<>'*' AND ?)
+                RETURNING generation,xmin::text AS revision
             """, (peer[1], call_id, cseq, contact, expires, credential.line_id,
-                  credential.generation, peer[0])).rowcount == 1
-            if accepted and expires == 0:
+                  credential.generation, peer[0], version is not None)).fetchone()
+            if not accepted:
+                return False
+            if expires == 0:
                 # Do not release the reservation before the listener stops media.
                 # A new REGISTER must not revive this dialog between checks.
                 db.execute("""
                     UPDATE voice_calls SET withdrawn=true
                     WHERE line_id=? AND generation=? AND ended_at IS NULL
                 """, (credential.line_id, credential.generation))
-            return accepted
+            return accepted['generation'], accepted['revision']
 
     def begin(self, credential: VoiceCredential, peer: tuple, call_id: str,
               caller: str | None, called: str) -> str | None:

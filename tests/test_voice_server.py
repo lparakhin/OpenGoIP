@@ -26,15 +26,22 @@ class Directory:
                       mode='ivr', prompt='menu.wav', max_seconds=60,
                       actions={'1': 'record', '2': 'repeat', '#': 'hangup'}) for i in range(1, 5)}
         self.sessions, self.active, self.completed = {}, {}, {}
+        self.versions = {}
         self.valid = True
         self.audio = set()
 
     def credential(self, name, ip):
         return self.lines.get(name)
 
-    def register(self, account, peer, call_id, cseq, expires, contact):
+    def registration_version(self, name, ip):
+        return (name, self.versions.get(name)) if name in self.lines else None
+
+    def register(self, account, peer, call_id, cseq, expires, contact, *, version):
+        if version != self.registration_version(account.username, peer[0]):
+            return None
+        self.versions[account.username] = str(int(version[1] or 0) + 1)
         self.sessions[account.username] = peer if expires else None
-        return True
+        return self.registration_version(account.username, peer[0])
 
     def begin(self, account, peer, call_id, caller, called):
         if self.sessions.get(account.username) != peer or account.username in self.active:
@@ -67,7 +74,7 @@ def offer(port):
             f'm=audio {port} RTP/AVP 8 0 112\r\na=rtpmap:112 telephone-event/8000\r\na=ptime:20\r\n').encode()
 
 
-def request(method, n, seq, *, auth='', to='', body=b'', branch=None, target=None):
+def request(method, n, seq, *, auth='', to='', body=b'', branch=None, target=None, expires=60):
     target = target or f'200{n}'
     uri = 'sip:example.test' if method == 'REGISTER' else f'sip:{target}@example.test'
     branch = branch or f'{n}-{method}-{seq}'
@@ -76,7 +83,7 @@ def request(method, n, seq, *, auth='', to='', body=b'', branch=None, target=Non
              f'From: <sip:{"line"+str(n) if registration else "4412345"}@example.test>;tag=caller{n}',
              f'To: {to or ("<sip:line"+str(n)+"@example.test>" if registration else "<"+uri+">")}',
              f'Call-ID: {"reg" if registration else "gsm"}-{n}', f'CSeq: {seq} {method}',
-             f'Contact: <sip:line{n}@192.168.1.1:5060>', 'Expires: 60']
+             f'Contact: <sip:line{n}@192.168.1.1:5060>', f'Expires: {expires}']
     if auth:
         lines.append('Authorization: ' + auth)
     if body:
@@ -84,7 +91,7 @@ def request(method, n, seq, *, auth='', to='', body=b'', branch=None, target=Non
     return serialize(lines, body)
 
 
-def credentials(n, method, uri, challenge, password=None, username=None):
+def credentials(n, method, uri, challenge, password=None, username=None, *, count=1):
     nonce = re.search(r'nonce="([^"]+)"', challenge)[1]
 
     def md5(s):
@@ -93,9 +100,9 @@ def credentials(n, method, uri, challenge, password=None, username=None):
     username = username or f'line{n}'
     a1 = md5(f'{username}:opengoip:{password or "pass"+str(n)}')
     a2 = md5(f'{method}:{uri}')
-    digest = md5(f'{a1}:{nonce}:00000001:goip:auth:{a2}')
+    digest = md5(f'{a1}:{nonce}:{count:08x}:goip:auth:{a2}')
     return (f'Digest username="{username}",realm="opengoip",nonce="{nonce}",uri="{uri}",'
-            f'response="{digest}",qop=auth,nc=00000001,cnonce="goip"')
+            f'response="{digest}",qop=auth,nc={count:08x},cnonce="goip"')
 
 
 class Voice(unittest.IsolatedAsyncioTestCase):
@@ -365,6 +372,64 @@ class Voice(unittest.IsolatedAsyncioTestCase):
         await self.receive(100)
         await self.receive(404)
         self.assertFalse(self.store.active)
+
+    async def test_register_reboot_reuses_transaction_ids_but_requires_a_current_challenge(self):
+        first = await self.register(1)
+        other = await self.register(2)
+        await self.send(request('REGISTER', 1, 50, to='<tel:1234>'))
+        await self.receive(400)
+
+        async def sign(seq, expires):
+            await self.send(request('REGISTER', 1, seq, expires=expires))
+            headers, _ = await self.receive(401)
+            auth = credentials(1, 'REGISTER', 'sip:example.test', headers['www-authenticate'][0])
+            return request('REGISTER', 1, seq + 1, expires=expires, auth=auth)
+
+        # Valid, previously unseen Digest responses can arrive out of order.
+        refresh = await sign(920, 60)
+        withdrawal = await sign(930, 0)
+        logout = await sign(900, 0)
+        await self.send(logout.replace(b'To: <sip:line1@example.test>',
+                                       b'To: "Gateway" <sip:line1@example.test>;tag=logout'))
+        await self.receive(200)
+        await self.send(other)
+        await self.receive(200)
+        await self.send(refresh)
+        headers, _ = await self.receive(401)
+        self.assertIn('stale=true', headers['www-authenticate'][0])
+        self.assertIsNone(self.store.sessions['line1'])
+
+        # Repeat the first Call-ID, CSeq, branch, From tag and source port.
+        after = await self.register(1)
+        self.assertNotEqual(first, after)
+        await self.send(withdrawal)
+        headers, _ = await self.receive(401)
+        self.assertIn('stale=true', headers['www-authenticate'][0])
+        await self.send(first)
+        await self.receive(401)
+        await self.send(after)
+        await self.receive(200)
+        self.assertEqual(self.store.sessions['line1'], self.sip.getsockname())
+        self.assertEqual(self.store.versions['line1'], '3')
+
+    async def test_nonce_count_can_advance_on_refresh_but_not_across_logout(self):
+        first = await self.register(1)
+        for count, expires, code in ((2, 60, 200), (3, 0, 200), (4, 60, 401)):
+            auth = credentials(1, 'REGISTER', 'sip:example.test', first.decode(), count=count)
+            await self.send(request('REGISTER', 1, count + 1, expires=expires, auth=auth))
+            await self.receive(code)
+        self.assertIsNone(self.store.sessions['line1'])
+
+    async def test_success_cache_does_not_outlive_short_registration(self):
+        short = await self.signed(1, 'REGISTER', expires=30)
+        await self.send(short)
+        await self.receive(200)
+        normal = await self.register(2)
+        self.server.tick(self.loop.time() + 31)
+        await self.send(short)
+        await self.receive(401)
+        await self.send(normal)
+        await self.receive(200)
 
     async def test_reject_policy_without_media(self):
         self.store.lines['line1'].mode = 'reject'

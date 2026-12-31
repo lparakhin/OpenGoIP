@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 import re
 
+from .compression import decompress
+
 
 ALPHABET = ("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !\"#¤%&'()*+,-./0123456789"
             ":;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà")
@@ -87,17 +89,35 @@ def gsm7(data, start, count):
     if count < 0 or (start+count)*7 > len(data)*8:
         raise ValueError()
     bits = int.from_bytes(data, 'little') >> (start*7)
+    return _gsm_chars((bits >> (7*i)) & 127 for i in range(count))
+
+
+def _gsm_chars(values, *, strict=False):
     result, escape = [], False
-    for _ in range(count):
-        val, bits = bits & 127, bits >> 7
+    for val in values:
         if escape:
+            if strict and val not in EXT:
+                raise ValueError('Unknown GSM escape.')
             result.append(EXT.get(val, ' '))
             escape = False
         elif val == 27:
             escape = True
         else:
             result.append(ALPHABET[val])
+    if strict and escape:
+        raise ValueError('Truncated GSM escape.')
     return ''.join(result)
+
+
+def compressed_text(data):
+    """TS 23.040 section 3.9. Only the compression header selects the alphabet."""
+    encoding, raw = decompress(data)
+    if encoding == 'binary':
+        raise ValueError('Binary compressed data.')
+    text = _gsm_chars(raw, strict=True) if encoding == 'gsm7' else raw.decode(encoding)
+    if not text or '\0' in text:
+        raise ValueError('Invalid compressed text.')
+    return text
 
 
 def address(raw, size=None):
@@ -175,7 +195,11 @@ def parse(data):
     if end+2 >= len(data) or data[end] or data[end+1] != len(data)-end-2:
         raise ValueError()
     centre = address(data[3:end]) if end > 3 else ''
-    tp = data[end+2:]
+    return parse_tpdu(data[end+2:], ref, centre)
+
+
+def parse_tpdu(tp: bytes, ref=0, centre='') -> Report:
+    """Parse an incoming TPDU from an RP frame or the retained IMS inbox."""
     if len(tp) < 5 or tp[0] & 3 not in (0, 2):
         raise ValueError()
     report = bool(tp[0] & 2)
@@ -198,7 +222,12 @@ def parse(data):
 
     # TS 23.038 section 4. In the message-waiting groups bit 3 indicates
     # activity, not the alphabet. Group C requests discard after indication.
-    if dcs in (0xF0, 0xF1, 0xF3):
+    compressed = dcs & 0xe0 == 0x20
+    if compressed:
+        if dcs & 0x13 == 0x12 or len(payload) != length:
+            return unsupported()
+        alphabet = None
+    elif dcs in (0xF0, 0xF1, 0xF3):
         alphabet = 0
     elif (dcs & 0xF4) in (0xC0, 0xD0, 0xE0):
         alphabet = 8 if dcs >= 0xE0 else 0
@@ -206,7 +235,7 @@ def parse(data):
         alphabet = dcs & 0x0c
         if not dcs & 0xe0 and alphabet == 4 and len(payload) != length:
             raise ValueError()
-        # Compression (including 0x20), binary, SIM class 2 and reserved DCS.
+        # Binary, SIM class 2 and reserved DCS.
         if dcs & 0xe0 or dcs & 0x13 == 0x12 or alphabet not in (0, 8):
             return unsupported()
     offset, concat, ports = 0, None, b''
@@ -215,9 +244,21 @@ def parse(data):
             raise ValueError()
         offset = 1 + payload[0]
         concat, ports, national = user_header(payload[1:offset])
-        if national and alphabet == 0:
+        if national and (alphabet == 0 or compressed):
             return unsupported()
-    if alphabet == 8 and len(payload) == length:
+    if compressed:
+        if ports or offset == len(payload):
+            return unsupported()
+        if concat and concat.total > 1:
+            # Keep each uncompressed UDH to check the TP-UD size during assembly.
+            # Only the first part has the compression header and the last has the footer.
+            return Report('incoming', ref, peer, centre=centre, dcs=dcs, concat=concat,
+                          timestamp=tp[end+2:end+9], fragment=payload, undecoded=tp)
+        try:
+            text = compressed_text(payload[offset:])
+        except ValueError:
+            return unsupported()
+    elif alphabet == 8 and len(payload) == length:
         try:
             text = payload[offset:].decode('utf-16-be')
         except UnicodeDecodeError:

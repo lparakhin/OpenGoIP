@@ -21,6 +21,9 @@ def enrich(db, actor, kind, items):
     if not items:
         return
     scopes = actor['scopes']
+    if kind == 'messages' and 'messages.body.read' in scopes:
+        shared.add_saved_sms_text(db, actor, items)
+        return
     if kind == 'devices' and 'monitoring.read' in scopes:
         nodes = [dict(id=item['id']) for item in items]
         shared.add_device_observations(db, nodes)

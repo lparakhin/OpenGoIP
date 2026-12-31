@@ -319,6 +319,10 @@ try {
   form.elements.password.value = fixture.password;
   form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await waitFor(() => document.querySelectorAll('#nav a').length === (backend === 'postgres' ? 27 : 20), 'navigation');
+  const recovered = {status:'unsupported_encoding', text_recovered:true};
+  assert.match(window.cell('status',recovered.status,recovered), /Decoded from archive/);
+  assert.match(window.cell('status',recovered.status), /Unsupported encoding/);
+  assert.doesNotMatch(window.detailFields(recovered,false), /text_recovered/);
   const interrupted = {presence:'present',identity_read:'interrupted',identity_note:'SIM Bank reset (ATR) timed out.'};
   assert.equal(window.slotIdentity(interrupted), 'Reset timed out');
   interrupted.identity_note = 'SIM Bank card command timed out. TCP acknowledgment was pending.';

@@ -133,27 +133,39 @@ def authorization(message):
     return pairs
 
 
+@dataclass
+class Challenge:
+    ip: str
+    deadline: float
+    username: str | None
+    registration: tuple[str, str | None] | None
+    count: int = 0
+
+
 class Challenges:
     """Short-lived server nonces. Existing GoIP SIP clients use Digest MD5 over PPTP."""
 
     def __init__(self):
         self.issued = OrderedDict()
 
-    def issue(self, ip, now):
-        while self.issued and (len(self.issued) >= 1024 or next(iter(self.issued.values()))[1] <= now):
+    def issue(self, ip, now, *, username=None, registration=None, stale=False):
+        while self.issued and (len(self.issued) >= 1024 or next(iter(self.issued.values())).deadline <= now):
             self.issued.popitem(last=False)
         nonce = secrets.token_hex(24)
-        self.issued[nonce] = (ip, now + 90, 0, None)
-        return f'WWW-Authenticate: Digest realm="{REALM}",nonce="{nonce}",algorithm=MD5,qop="auth"'
+        self.issued[nonce] = Challenge(ip, now + 90, username, registration)
+        header = f'WWW-Authenticate: Digest realm="{REALM}",nonce="{nonce}",algorithm=MD5,qop="auth"'
+        return header + (',stale=true' if stale else '')
 
-    def verify(self, message, fields, credential, ip, now):
+    def verify(self, message, fields, credential, ip, now) -> Challenge | None:
         nonce = fields.get('nonce', '')
         entry = self.issued.get(nonce)
-        if not entry or entry[0] != ip or entry[1] <= now or entry[3] not in (None, credential.username):
-            return False
+        if not entry or entry.ip != ip or entry.deadline <= now or entry.username not in (None, credential.username):
+            return None
+        if message.method == 'REGISTER' and entry.registration is None:
+            return None
         if (fields.get('uri') != message.uri or fields.get('realm') != REALM
                 or fields.get('username') != credential.username or fields.get('algorithm', 'MD5').upper() != 'MD5'):
-            return False
+            return None
 
         def digest(value):
             return hashlib.md5(value.encode()).hexdigest()
@@ -169,9 +181,9 @@ class Challenges:
             count = 2**32
             expected = digest(f'{a1}:{nonce}:{a2}')
         else:
-            return False
+            return None
         actual = fields.get('response', '').lower()
-        if count <= entry[2] or not re.fullmatch('[0-9a-f]{32}', actual) or not hmac.compare_digest(actual, expected):
-            return False
-        self.issued[nonce] = (ip, entry[1], count, credential.username)
-        return True
+        if count <= entry.count or not re.fullmatch('[0-9a-f]{32}', actual) or not hmac.compare_digest(actual, expected):
+            return None
+        entry.count, entry.username = count, credential.username
+        return entry

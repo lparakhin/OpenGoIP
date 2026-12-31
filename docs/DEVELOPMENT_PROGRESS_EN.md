@@ -1,5 +1,16 @@
 # Development progress
 
+## SIP sequence restart and compressed IMS SMS
+
+V3, I4, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.
+
+The SIP listener checks a fresh challenge against the current registration.
+The [IMS worker](../goipcontrol/vowifi_services.py) assembles the compressed
+stream before decoding. The portal and Bearer API recover complete stored
+single-part messages on read. The original delivery state stays unchanged.
+The [stage report](stage_reports/15_RESULT_EN.md#sip-sequence-restart-and-compressed-ims-sms)
+lists the checks, the official test archive and the remaining hardware work.
+
 ## Resource monitoring, registration checks and second review
 
 FW-01, SIM-04, SIM-06, GS-001, ATREF-004, ATREF-006, DIST-10, ROAM-03,
@@ -16,7 +27,7 @@ The [verification record](stage_reports/15_RESULT_EN.md#resource-monitoring-regi
 lists the PostgreSQL, portal and protocol checks. The 282 distinct PostgreSQL
 tests across batches and reruns, 571 application tests, 60 reference tests,
 DOM checks and Chromium scenarios passed. The installer and the devices
-still need field verification. Compressed SMS remain stored without decoding.
+still need field verification. This earlier release stored compressed SMS without decoding.
 
 ## Repository review follow-up, 30 December 2026
 
