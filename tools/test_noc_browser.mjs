@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { checkSimRoutes } from './test_sim_routes.mjs';
 import { checkBankCard } from './test_bank_card.mjs';
+import { checkMessageFiles } from './test_message_files.mjs';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const scratch=await mkdtemp(join(tmpdir(),'goip-noc-browser-'));
@@ -2831,6 +2832,7 @@ try {
   await page.locator('#modal').getByText('3B 00',{exact:true}).waitFor();
   await checkSimRoutes(page.context(),fixture.url);
   await checkBankCard(page.context(),fixture.url);
+  await checkMessageFiles(page.context(),fixture.url);
   assert.deepEqual(errors,[]);
   process.stdout.write(JSON.stringify({browser:'Chromium',viewports:widths,wallboard:'no page scroll at tested dimensions',
     flows:['scoped drilldown','layout save','disconnect and recovery','history','wallboard rotation','gateway and SIMbank inventory','gateway uptime and boot history','SIMbank card status controls','registration forms','four-line gateway setup and Auto-provision URL','RADMIN device list','connection log and source port','SMS inbox and compose','call workspace','SIM Toolkit menus','SIM identity and binding','SoftSIM creation and credential editing over HTTPS','USSD line availability','SIM summary contrast']})+'\n');

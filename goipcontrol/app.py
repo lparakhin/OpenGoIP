@@ -28,7 +28,7 @@ from .sim_lab import binding_status as sim_binding_status
 from .simbank import card_slot_status
 from .remote_lease import control as remote_control, native_config
 from .settings import Settings
-from . import voice_api, voice_prompts
+from . import message_files, voice_api, voice_prompts
 
 
 MAX_BODY = 1_000_000
@@ -36,6 +36,7 @@ REMOTE_CONTROL = re.compile(r'/api/v1/remotes/([^/]+)/(lease|revoke)')
 SIM_LAB_STATUS = re.compile(r'/api/v1/bindings/([^/]+)/sim-lab')
 SIMBANK_SLOT_STATUS = re.compile(r'/api/v1/slots/([^/]+)/card')
 USSD_TRANSCRIPT = re.compile(r'/api/v1/ussd/([^/]+)/transcript')
+MESSAGE_FILES = re.compile(r'/api/v1/messages/([^/]+)/(binary|mmsc|retrieve|attachments/([1-9][0-9]?))')
 LINE_APDU = re.compile(r'/api/v1/lines/([^/]+)/apdu')
 STATIC = Path(portal.__file__).resolve().parent
 PORTAL_SCRIPT = '/assets/app-' + sha256((STATIC / 'app.js').read_bytes()).hexdigest()[:16] + '.js'
@@ -203,6 +204,26 @@ def serve_api(settings, request, data, remote_lab=None, request_id=None, measure
         if method in ('POST', 'PATCH', 'DELETE'):
             auth.check_csrf(user, request.headers.get('x-csrf-token', ''))
             auth.check_origin(origin, host)
+        if match := MESSAGE_FILES.fullmatch(path):
+            if wallboard is not None or request.scope['scheme'] != 'https' or user['role'] != 'admin':
+                raise APIError(403, 'Use an HTTPS administrator session for binary messages.')
+            if request.url.query:
+                raise APIError(422, 'Do not include query parameters.')
+            ident, action, part = match.groups()
+            if method == 'GET' and action == 'binary':
+                return response(message_files.binary(db, user, ident))
+            if method == 'GET' and part:
+                payload, disposition = message_files.attachment(db, user, ident, int(part))
+                return Response(payload, media_type='application/octet-stream', headers={
+                    **JSON_HEADERS, 'Content-Disposition': disposition, 'Content-Security-Policy': 'sandbox',
+                    'Cross-Origin-Resource-Policy': 'same-origin',
+                })
+            if method == 'POST' and action in ('mmsc', 'retrieve'):
+                if len(request.headers.getlist('idempotency-key')) != 1:
+                    raise APIError(400, 'Send one Idempotency-Key.')
+                return response(message_files.change(db, user, ident, action, parse_body(request, data),
+                                                     request.headers['idempotency-key']))
+            raise APIError(405, 'Method not allowed.')
         prompt = voice_api.PREVIEW.fullmatch(path)
         if prompt and method == 'GET':
             if wallboard is not None:

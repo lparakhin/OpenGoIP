@@ -1455,7 +1455,33 @@ for route in ('/api/v1/messages','/api/v1/messages/{id}'):
         'These records contain summaries. Card SMS proofs appear as outgoing messages with separate '
         'submission and delivery states. Only the USIM can originate a proof. '
         'Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original '
-        'invalid message body for seven days. The API does not expose undecoded bytes.')
+    'invalid message body for seven days. These routes do not expose undecoded bytes.')
+packet_path = '/api/v1/messages/{id}/'
+packet_access = 'Requires an administrator session over HTTPS. Service tokens and wallboards have no access. '
+operation('get', packet_path+'binary', 'Inspect archived IMS packets and MMS metadata',
+          description=packet_access+'Returns the available frames and fields as uppercase hex. Encrypted bytes '
+          'remain encrypted. Earlier messages may have only a TPDU. No carrier request occurs on this route.')
+packet = request({'label':string(), 'size':{'type':'integer'}, 'hex':string(limit=544, pattern='^[0-9A-F]+$')})
+file_item = request({'part':{'type':'integer'}, 'name':string(), 'content_type':string(), 'size':{'type':'integer'}})
+mms_info = request({'location':string(limit=4096), 'origin':string(limit=300), 'allowed_origin':string(limit=300),
+                    'note':string(), 'retrieved_at':{'type':['string','null'],'format':'date-time'},
+                    'attachments':{'type':'array','items':file_item}})
+paths[packet_path+'binary']['get']['responses']['200']['content']['application/json']['schema'] = request({
+    'packets':{'type':'array','items':packet}, 'mms':{'anyOf':[mms_info,{'type':'null'}]}}, ['packets','mms'])
+operation('post', packet_path+'mmsc', 'Set or clear the operator origin for the SIM in an MMS notification',
+          request({'origin':string(limit=300,minLength=0),'previous_origin':string(limit=300,minLength=0)},
+                  ['origin','previous_origin']),
+          description=packet_access+'Enter the carrier scheme, host and optional port. Use an empty string '
+          'for no origin. The previous origin must match the saved value. Returns the normalized origin.')
+operation('post', packet_path+'retrieve', 'Retrieve and store a notified MMS once',
+          request({'origin':string(limit=300)}, ['origin']),
+          description=packet_access+'The saved SIM origin and the notification origin must match this value. '
+          'The server uses the stored location. No redirects. Up to 8 MiB and 64 parts. Returns retrieved=true.')
+operation('get', packet_path+'attachments/{part}', 'Download a saved MMS attachment',
+          description=packet_access+'Use the 1-based part number from the packet view. No carrier request.',
+          params=[{'in':'path','name':'part','required':True,'schema':{'type':'integer','minimum':1,'maximum':64}}])
+paths[packet_path+'attachments/{part}']['get']['responses']['200'] = {
+    'description':'Download only', 'content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}}
 paths['/api/v1/settings']['patch']['description'] = (
     'Admin only. The time zone applies to Telegram timestamps. Daily cleanup applies retention_days to eligible '
     'integration events and deliveries. It keeps SMS, jobs and audit records.')

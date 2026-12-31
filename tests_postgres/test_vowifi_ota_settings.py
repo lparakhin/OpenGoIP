@@ -99,6 +99,16 @@ class OtaSettings(SimFixture):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()['items']
 
+    def packets(self, item, attempt=1):
+        with Connection(self.settings) as db:
+            return {row['kind']:row['packet'] for row in db.execute(
+                'SELECT kind,packet FROM ims_message_packets WHERE message_id=? AND attempt=?', (item['id'], attempt))}
+
+    def archived(self, item):
+        response = self.http.get('/api/v1/messages/' + item['id'] + '/binary')
+        self.assertEqual(response.status_code, 200)
+        return {p['label']: bytes.fromhex(p['hex']) for p in response.json()['packets']}
+
     def test_download_replay_reuses_card_response_only_on_the_original_route(self):
         wire, chip = self.bank_session(OK, OK, RECEIPT + OK)
         report = incoming()
@@ -125,7 +135,11 @@ class OtaSettings(SimFixture):
             self.assertEqual((saved['dcs'], saved['tpdu']), (report.dcs, report.tpdu))
         self.assertRaises(Interrupted, wire.incoming, 'MESSAGE', SMS_TYPE, rp_data(report.tpdu), cid='late')
         self.assertRaises(Interrupted, wire.store.receipt_route, item['id'])
-        self.assertRaises(Interrupted, wire.store.begin_por, item['id'], 1, '+1234', '+1234', 9)
+        self.assertEqual(self.packets(item), dict(mt_data=rp_data(report.tpdu), mt_reply=reply))
+        archived = self.archived(item)
+        self.assertEqual(archived['USIM response data'], RECEIPT)
+        self.assertEqual(archived['SMS TPDU'], report.tpdu)
+        self.assertRaises(Interrupted, wire.store.begin_por, item['id'], 1, '+1234', '+1234', 9, b'\x00\x09')
         self.assertFalse(self.messages('outgoing'))
 
     def test_definite_busy_allows_a_network_retry_but_never_replays_an_old_command(self):
@@ -142,7 +156,14 @@ class OtaSettings(SimFixture):
         self.assertEqual((accepted['id'], accepted['status']), (busy['id'], 'ota_accepted'))
         self.assertNotIn('9300', accepted['text'])
         with Connection(self.settings) as db:
-            db.execute("UPDATE vowifi_ota_receipts SET created_at=now()-interval '11 minutes'")
+            db.execute("UPDATE vowifi_ota_receipts SET reply=NULL,created_at=now()-interval '11 minutes'")
+        self.assertEqual(self.packets(accepted), dict(mt_data=rp_data(report.tpdu),
+                                                     mt_reply=bytes.fromhex('0403016f410300d400')))
+        self.assertEqual(self.packets(accepted, 2), dict(mt_data=rp_data(report.tpdu, 4),
+                                                        mt_reply=bytes.fromhex('020441020000')))
+        view = self.http.get('/api/v1/messages/' + accepted['id'] + '/binary').json()['packets']
+        self.assertEqual([p['hex'] for p in view if p['label'].endswith('RP reply')],
+                         ['0403016F410300D400', '020441020000'])
         wire.incoming('MESSAGE', SMS_TYPE, rp_data(report.tpdu, 5), cid='expired')
         self.assertEqual(wire.last()[2], bytes.fromhex('0405016f410300d500'))
         self.assertEqual(chip.transmit.call_count, 5)
@@ -161,12 +182,20 @@ class OtaSettings(SimFixture):
         inbox = self.messages('incoming')
         self.assertCountEqual([row['status'] for row in inbox], list(frames))
         self.assertNotIn('secret', str(inbox))
+        for item in inbox:
+            frame = frames[item['status']]
+            if item['status'] == 'message_waiting':
+                self.assertEqual(self.packets(item), {})
+            else:
+                self.assertEqual(self.packets(item), dict(mt_data=frame, mt_reply=bytes([2, frame[1], 65, 2, 0, 0])))
         self.assertFalse(self.messages('outgoing'))
         with Connection(self.settings) as db:
             self.assertIsNone(db.execute("SELECT 1 FROM integration_events WHERE event_type='sms.received'").fetchone())
             self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
         wire.incoming('MESSAGE', SMS_TYPE, ims.deliver('Text'), cid='text')
-        self.assertCountEqual([row['status'] for row in self.messages('incoming')], [*frames, 'received'])
+        inbox = self.messages('incoming')
+        self.assertCountEqual([row['status'] for row in inbox], [*frames, 'received'])
+        self.assertEqual(self.packets(next(row for row in inbox if row['status'] == 'received')), {})
 
     def test_disabled_download_is_visible_without_card_io_or_forwarding(self):
         wire, chip = self.bank_session(enabled=False)
@@ -177,6 +206,8 @@ class OtaSettings(SimFixture):
         chip.transmit.assert_not_called()
         [item] = self.messages('incoming')
         self.assertEqual(item['status'], 'ota_blocked')
+        self.assertEqual(self.packets(item), dict(mt_data=rp_data(report.tpdu, 8),
+                                                 mt_reply=bytes.fromhex('0408016f410300d500')))
         self.assertIn('Download permission off', item['text'])
         self.assertFalse(self.messages('outgoing'))
         with Connection(self.settings) as db:
@@ -190,6 +221,7 @@ class OtaSettings(SimFixture):
         self.assertEqual(chip.transmit.call_args.args[0], ota_card.envelope(report))
         [item] = self.messages('incoming')
         self.assertEqual(item['status'], 'ota_unknown')
+        self.assertEqual(self.packets(item), dict(mt_data=rp_data(report.tpdu)))
         recovered, replacement = self.bank_session(OK, recover=True)
         self.assertRaises(Interrupted, wire.store.finish_download, item['id'], 'ota_accepted',
                           bytes.fromhex('020341020000'), 0x9000, 0)
@@ -214,7 +246,13 @@ class OtaSettings(SimFixture):
         [outgoing] = self.messages('outgoing')
         self.assertEqual(outgoing['status'], 'unknown')
         self.assertNotIn(RECEIPT.hex(), str(outgoing))
-        wire.incoming('MESSAGE', SMS_TYPE, bytes([3, ref]), cid='ack')
+        self.assertEqual(self.packets(outgoing), dict(mo_data=packet))
+        ack = bytes([3, ref, 0x41, 2, 1, 0])
+        wire.incoming('MESSAGE', SMS_TYPE, ack, cid='ack')
+        self.assertEqual(self.packets(outgoing), dict(mo_data=packet, mo_reply=ack))
+        archived = self.archived(outgoing)
+        self.assertEqual(archived['SMS TPDU'], bytes([0x61, ref]) + submit()[2:])
+        self.assertEqual(archived['MO · RP reply'], ack)
         self.assertIsNone(wire.service.downloads.pending)
         self.assertEqual(chip.transmit.call_args.args[0][-3:], bytes.fromhex('830100'))
         self.assertEqual(self.messages('outgoing')[0]['status'], 'submitted')
@@ -224,7 +262,7 @@ class OtaSettings(SimFixture):
         self.assertEqual(len(wire.sent), before + 2)
         self.assertEqual(wire.last()[2], bytes.fromhex('020741020000'))
         self.assertEqual(chip.transmit.call_count, 5)
-        delivery = bytes([2, ref, 4]) + CENTRE + bytes(15)
+        delivery = bytes([2, ref, 4]) + CENTRE + bytes(15) + bytes.fromhex('06040200ff')
         wire.incoming('MESSAGE', SMS_TYPE, rp_data(delivery, 10), cid='delivery')
         [sent] = self.messages('outgoing')
         self.assertEqual((sent['id'], sent['delivery_state']), (outgoing['id'], 'delivered'))
@@ -232,12 +270,25 @@ class OtaSettings(SimFixture):
         self.assertCountEqual([row['status'] for row in inbox], ['ota_accepted', 'sms_report'])
         dr = next(row for row in inbox if row['status'] == 'sms_report')
         self.assertEqual((dr['recipient'], dr['sender'], dr['delivery_state']), ('+1234', '', 'delivered'))
+        self.assertEqual(self.packets(dr), dict(mt_data=rp_data(delivery, 10), mt_reply=bytes.fromhex('020a41020000')))
+        self.assertEqual(self.archived(dr)['SMS TPDU'], delivery)
         with Connection(self.settings) as db:
             [proof] = db.execute('SELECT message_id,incoming_id,reference,part FROM vowifi_ota_submits').fetchall()
             original = next(row for row in inbox if row['status'] == 'ota_accepted')
             self.assertEqual(proof, dict(message_id=sent['id'], incoming_id=original['id'], reference=ref, part=1))
             self.assertIsNone(db.execute('SELECT 1 FROM vowifi_operations').fetchone())
             self.assertIsNone(db.execute("SELECT 1 FROM integration_events WHERE event_type='sms.received'").fetchone())
+
+    def test_proof_keeps_complete_negative_rp_result(self):
+        command = proactive(submit())
+        wire, _ = self.bank_session(OK, OK, pending(command), command + OK, OK)
+        wire.incoming('MESSAGE', SMS_TYPE, rp_data(incoming().tpdu))
+        packet = wire.last()[2]
+        reply = bytes([5, packet[1], 2, 42, 0, 0x41, 2, 1, 0])
+        wire.incoming('MESSAGE', SMS_TYPE, reply, cid='error')
+        [outgoing] = self.messages('outgoing')
+        self.assertEqual(outgoing['status'], 'failed')
+        self.assertEqual(self.packets(outgoing), dict(mo_data=packet, mo_reply=reply))
 
     def test_pcsc_bind_equipment_idempotency_and_permissions(self):
         source = self.post('sim-sources', dict(name='Reader', kind='pcsc_reader', group_id=self.group))['id']

@@ -111,14 +111,14 @@ class Downloads:
             self.card.finish_por(por, 0x20, 0)
             return
         dialog = self.service.new({}, gateway or 'tel:' + centre)
-        message_id = self.store.begin_por(incoming, part, destination, centre, ref)
+        message_id = self.store.begin_por(incoming, part, destination, centre, ref, packet)
         self.pending = Pending(incoming, part, por, message_id, ref, dialog.cid, monotonic() + 60)
         self.service.send_binary(dialog, packet)
 
-    def complete(self, state, code, cause=None):
+    def complete(self, state, code, cause=None, *, reply=None):
         task, self.pending = self.pending, None
         self.service.transactions.pop((task.cid, 'MESSAGE', 1), None)
-        self.store.finish_por(task.message_id, state, cause)
+        self.store.finish_por(task.message_id, state, cause, reply)
         sw = self.card.finish_por(task.command, code, cause)
         if sw >> 8 == 0x91 and code == 0:
             self.proactive(task.incoming, task.part + 1, sw)

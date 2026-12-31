@@ -19,6 +19,13 @@ def _allowed(config, line):
             and line['card']['kind'] in ('dbl_sim_bank', 'pcsc_reader'))
 
 
+def save_packet(db, message, kind, packet, attempt=1):
+    """Keep the original RP frame independently of the short-lived retry cache."""
+    if packet:
+        db.execute('INSERT INTO ims_message_packets(message_id,kind,packet,attempt) VALUES(?,?,?,?) '
+                   'ON CONFLICT (message_id,attempt,kind) DO NOTHING', (message, kind, packet, attempt))
+
+
 class DownloadStore:
     def reserve_download(self, report, gateway, cid, cseq, *, available, busy):
         line = self.line
@@ -51,8 +58,9 @@ class DownloadStore:
                         return message, packet[:1] + bytes([report.ref]) + packet[2:]
                     return message, failure
                 # A definite toolkit busy response permits a fresh network attempt.
-                db.execute("UPDATE vowifi_ota_receipts SET reply=NULL,created_at=clock_timestamp() "
-                           "WHERE message_id=?", (message,))
+                retry = db.execute("UPDATE vowifi_ota_receipts SET reply=NULL,created_at=clock_timestamp(),"
+                                   "attempt=attempt+1 WHERE message_id=? RETURNING attempt", (message,)).fetchone()
+                save_packet(db, message, 'mt_data', report.rp_data, retry['attempt'])
                 db.execute("UPDATE messages SET status='ota_unknown',text=? WHERE id=?", (label, message))
                 return message, None
             if not enabled:
@@ -75,6 +83,8 @@ class DownloadStore:
                        (key, message, route, reply))
             db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
                        (message, report.dcs, report.tpdu))
+            save_packet(db, message, 'mt_data', report.rp_data)
+            save_packet(db, message, 'mt_reply', reply)
             return message, reply
 
     def finish_download(self, incoming, state, reply, sw, size):
@@ -89,7 +99,9 @@ class DownloadStore:
                              (state, detail, incoming, self.line['id'], self.line['sim_id'])).fetchone()
             if not row:
                 raise Interrupted()
-            db.execute('UPDATE vowifi_ota_receipts SET reply=? WHERE message_id=?', (reply, incoming))
+            receipt = db.execute('UPDATE vowifi_ota_receipts SET reply=? WHERE message_id=? RETURNING attempt',
+                                 (reply, incoming)).fetchone()
+            save_packet(db, incoming, 'mt_reply', reply, receipt['attempt'])
 
     def receipt_route(self, incoming):
         with Connection(self.settings) as db, db.raw.transaction():
@@ -102,7 +114,7 @@ class DownloadStore:
                 raise Interrupted()
             return config['smsc'] or row['smsc'] or '', config['sms_gateway']
 
-    def begin_por(self, incoming, part, destination, centre, ref):
+    def begin_por(self, incoming, part, destination, centre, ref, packet):
         ident = uid()
         with Connection(self.settings) as db, db.raw.transaction():
             if not _allowed(_access(db, self.line), self.line):
@@ -115,12 +127,16 @@ class DownloadStore:
                   f'OTA SMS · Proof of receipt · Part {part} · TP-MR {ref}', centre))
             db.execute('INSERT INTO vowifi_ota_submits(message_id,incoming_id,part,reference) VALUES(?,?,?,?)',
                        (ident, incoming, part, ref))
+            save_packet(db, ident, 'mo_data', packet)
         return ident
 
-    def finish_por(self, message, state, cause):
+    def finish_por(self, message, state, cause, reply):
         with Connection(self.settings) as db, db.raw.transaction():
             if not _allowed(_access(db, self.line), self.line):
                 raise Interrupted()
             detail = f' · RP-ERROR {cause}' if state == 'failed' and cause else ''
-            db.execute("UPDATE messages SET status=?,text=text||? WHERE id=? AND sim_id=? AND vowifi_id=?",
-                       (state, detail, message, self.line['sim_id'], self.line['id']))
+            row = db.execute("UPDATE messages SET status=?,text=text||? WHERE id=? AND sim_id=? AND vowifi_id=? "
+                             "RETURNING id", (state, detail, message, self.line['sim_id'], self.line['id'])).fetchone()
+            if not row:
+                raise Interrupted()
+            save_packet(db, message, 'mo_reply', reply)

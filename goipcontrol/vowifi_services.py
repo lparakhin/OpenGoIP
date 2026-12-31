@@ -16,7 +16,7 @@ from .gateway_calls import IncomingCall
 from .network_store import fingerprint
 from .vowifi import append_events
 from .vowifi_cards import current
-from .vowifi_ota import DownloadStore
+from .vowifi_ota import DownloadStore, save_packet
 
 ACTIVE = "('queued','dispatching','waiting','ringing','connected','interactive','stopping')"
 FIELDS = {
@@ -143,6 +143,13 @@ def transcript(db, request):
                 can_act=live, reply_seconds=remaining[-1] if live else None)
 
 
+def _unreadable_part(report, frame):
+    # Queued parts from before RP archiving only contain the fragment and TPDU.
+    # Never attach the last received RP-DATA to a different segment.
+    return replace(report, kind='unsupported', undecoded=bytes.fromhex(frame[1]),
+                   rp_data=bytes.fromhex(frame[2]) if len(frame) > 2 else b'')
+
+
 def complete_sms(report, parts):
     """Decode a split surrogate pair only after ordering all parts."""
     if not any(raw for raw, _ in parts):
@@ -150,8 +157,8 @@ def complete_sms(report, parts):
     units = bytearray()
     for raw, body in parts:
         if raw:
-            fragment, tpdu = json.loads(body)
-            units.extend(bytes.fromhex(fragment))
+            frame = json.loads(body)
+            units.extend(bytes.fromhex(frame[0]))
         else:
             units.extend(body.encode('utf-16-be'))
     try:
@@ -159,8 +166,8 @@ def complete_sms(report, parts):
     except UnicodeDecodeError:
         text = None
     if text is None or '\0' in text:
-        return replace(report, kind='unsupported', undecoded=bytes.fromhex(tpdu))
-    return replace(report, text=text, fragment=b'', undecoded=b'')
+        return _unreadable_part(report, frame)
+    return replace(report, text=text, fragment=b'', undecoded=b'', rp_data=b'')
 
 
 def assemble(db, line, report, receipt):
@@ -173,11 +180,15 @@ def assemble(db, line, report, receipt):
     # between parts, so use it only to identify a repeat of the same part.
     # Keep binary frames separate from text until all parts are available.
     # A tag outside the body prevents user text from becoming an envelope.
-    body = json.dumps([report.fragment.hex(), report.undecoded.hex()]) if report.fragment else report.text
-    entry = bool(report.fragment), body
+    frame = [report.fragment.hex(), report.undecoded.hex()] if report.fragment else None
+    body = json.dumps(frame) if frame else report.text
     compressed = report.dcs & 0xe0 == 0x20
     tag = 'cds:' if compressed else 'utf16:' if report.fragment else ''
     digest = tag + fingerprint([report.timestamp.hex(), body])
+    # A retransmission can change the RP reference. Keep it out of the replay digest.
+    if frame and report.rp_data:
+        body = json.dumps([*frame, report.rp_data.hex()])
+    entry = bool(report.fragment), body
     key = ident, stream
     if db.execute('SELECT 1 FROM vowifi_sms_fragments WHERE line_id=? AND receipt=?',
                   (ident, receipt)).fetchone():
@@ -215,7 +226,7 @@ def assemble(db, line, report, receipt):
     if not compressed:
         return [(receipt, complete_sms(report, ordered))]
     frames = [json.loads(body) for _, body in ordered]
-    payloads = [bytes.fromhex(fragment) for fragment, _ in frames]
+    payloads = [bytes.fromhex(frame[0]) for frame in frames]
     try:
         # TS 23.040 section 3.9. Only the last TP-UD can be short.
         if any(len(payload) != 140 for payload in payloads[:-1]):
@@ -225,9 +236,17 @@ def assemble(db, line, report, receipt):
         # Preserve every original TPDU and receipt without forwarding a partial text.
         receipts = {row['part']: row['receipt'] for row in rows if row['body'] is not None}
         receipts[part.part] = receipt
-        return [(receipts[n], replace(report, kind='unsupported', undecoded=bytes.fromhex(tpdu)))
-                for n, (_, tpdu) in enumerate(frames, 1)]
-    return [(receipt, replace(report, text=text, fragment=b'', undecoded=b''))]
+        return [(receipts[n], _unreadable_part(report, frame)) for n, frame in enumerate(frames, 1)]
+    return [(receipt, replace(report, text=text, fragment=b'', undecoded=b'', rp_data=b''))]
+
+
+def _archive_binary(db, message, report):
+    if report.undecoded:
+        db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
+                   (message, report.dcs, report.undecoded))
+    if report.rp_data:
+        save_packet(db, message, 'mt_data', report.rp_data)
+        save_packet(db, message, 'mt_reply', sms.acknowledgement(report.rp_data[1]))
 
 
 class Store(DownloadStore):
@@ -435,9 +454,8 @@ class Store(DownloadStore):
             VALUES(?,'incoming',?,?,?,?,?,?,?,?,clock_timestamp()::text,?) ON CONFLICT DO NOTHING RETURNING id
         """, (uid(), self.line['id'], self.line['sim_id'], sender, recipient, label, report.centre,
               status, delivery, receipt)).fetchone()
-        if row and report.undecoded:
-            db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
-                       (row['id'], report.dcs, report.undecoded))
+        if row:
+            _archive_binary(db, row['id'], report)
         return row
 
     def _save_message(self, db, receipt, report):
@@ -457,8 +475,7 @@ class Store(DownloadStore):
         if not row:
             return
         if report.kind == 'unsupported':
-            db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
-                       (row['id'], report.dcs, report.undecoded))
+            _archive_binary(db, row['id'], report)
             self.line['trace'].service('sms', text + ' Saved in the inbox without forwarding.')
             return True
         if report.concat:

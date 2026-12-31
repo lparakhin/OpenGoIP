@@ -6878,6 +6878,114 @@ function deviceDetailActions(record){
   </div>`;
 }
 
+function hasBinaryMessage(item){
+  return item.vowifi_id&&(
+    ['sms_report','sim_data','wap_push','unsupported_encoding'].includes(item.status)||
+    item.status?.startsWith('ota_')||
+    (item.direction==='outgoing'&&item.text?.startsWith('OTA SMS · Proof of receipt'))
+  );
+}
+
+function mmsPanel(mms,path){
+  if(!mms)return '';
+  const saved=mms.allowed_origin,ready=saved&&saved===mms.origin;
+  const files=(mms.attachments||[]).map(file=>`
+    <li><a href="/api/v1/${esc(path)}/attachments/${Number(file.part)}" download>${esc(file.name)}</a>
+      <span class="muted">${esc(file.content_type)} · ${Number(file.size).toLocaleString('en')} bytes</span></li>`).join('');
+  return `<section class="device-status mms-panel"><h3>${mms.location||files?'MMS':'WAP Push'}</h3>
+    ${mms.note?`<p>${esc(mms.note)}</p>`:''}
+    ${files?`<p>Retrieved · ${esc(date(mms.retrieved_at,true))} UTC</p>
+      <ul>${files}</ul><p class="muted">Check the sender before you open a file.</p>`:''}
+    ${mms.location?`<p class="muted">Notification location · Treat this link as private</p>
+      <code>${esc(mms.location)}</code>`:''}
+    ${mms.origin?`<details ${!files&&!ready?'open':''}><summary>Operator settings for this SIM</summary>
+      <p>Verify the MMSC address with the operator. A message can contain a false address.</p>
+      <label>Allowed MMSC origin<input type="url" autocomplete="off" maxlength="300" data-mmsc-origin
+        placeholder="https://mmsc.example" value="${esc(saved)}"></label>
+      <p class="muted">Use the scheme, host and optional port. Clear this field and save to disable retrieval.</p>
+      <button type="button" data-mms-action="mmsc">Save origin</button></details>
+      ${files?'':`<p>${ready?'The server will contact the operator. Data charges can apply.':'Save the matching operator origin to enable retrieval.'}
+      ${mms.origin.startsWith('http:')?'This operator link uses unencrypted HTTP.':''}</p>
+      <button type="button" data-mms-action="retrieve" ${ready?'':'disabled'}>Retrieve MMS</button>`}`:''}
+    <p role="status" data-mms-status></p></section>`;
+}
+
+function packetPanel(result,path){
+  const blocks=result.packets.map(({label,size,hex},i)=>`<div class="packet-block">
+    <div class="head-actions"><strong>${esc(label)} · ${Number(size)} bytes</strong>
+      <button type="button" data-packet-copy="${i}">Copy HEX</button>
+      <button type="button" data-packet-save="${i}">Save .bin</button></div>
+    <pre class="detail-text">${esc(hex.match(/.{1,2}/g)?.join(' ')||'')}</pre></div>`).join('');
+  return mmsPanel(result.mms,path)+`<section class="device-status"><h3>IMS packets</h3>
+    ${blocks?`<p class="muted">Archived bytes in HEX. Protected data stays encrypted. A prepared reply does not confirm delivery.</p>${blocks}`:
+    '<p>No packet bytes were retained for this message.</p>'}</section>`;
+}
+
+function packetBytes(hex){
+  return Uint8Array.from(hex.match(/../g)||[],value=>parseInt(value,16));
+}
+
+function saveMessageFile(blob,name){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download=name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+
+async function loadPackets(panel,id){
+  const path='messages/'+encodeURIComponent(id);
+  panel.textContent='Reading archived packets…';
+  let result;
+  try{result=await api(path+'/binary');}
+  catch(error){panel.textContent=error.message;return;}
+  if(!panel.isConnected)return;
+  panel.innerHTML=packetPanel(result,path);
+  panel.querySelectorAll('[data-packet-copy]').forEach(button=>button.onclick=async()=>{
+    try{await navigator.clipboard.writeText(result.packets[button.dataset.packetCopy].hex);toast('HEX copied.');}
+    catch{toast('Select and copy the HEX text.');}
+  });
+  panel.querySelectorAll('[data-packet-save]').forEach(button=>button.onclick=()=>{
+    const i=Number(button.dataset.packetSave);
+    const blob=new Blob([packetBytes(result.packets[i].hex)],{type:'application/octet-stream'});
+    saveMessageFile(blob,'ims-'+id+'-'+(i+1)+'.bin');
+  });
+  panel.querySelectorAll('a[download]').forEach((link,i)=>link.onclick=async event=>{
+    event.preventDefault();
+    const file=result.mms.attachments[i];
+    try{
+      const response=await fetch(link.href,{mode:'same-origin',redirect:'error',cache:'no-store'});
+      if(response.status===401){showLogin();return;}
+      if(!response.ok||response.headers.get('Content-Type')!=='application/octet-stream')throw Error();
+      const blob=await response.blob();
+      if(blob.size!==file.size)throw Error();
+      if(panel.isConnected)saveMessageFile(blob,file.name);
+    }catch{toast('Could not download the complete attachment. Reopen this message and try again.');}
+  });
+  const input=panel.querySelector('[data-mmsc-origin]');
+  if(!input)return;
+  const buttons=panel.querySelectorAll('[data-mms-action]');
+  const status=panel.querySelector('[data-mms-status]');
+  const saved=result.mms.allowed_origin;
+  const update=()=>buttons.forEach(b=>{
+    b.disabled=b.dataset.mmsAction==='retrieve'?
+      !saved||saved!==result.mms.origin||input.value.trim()!==saved:input.value.trim()===saved;
+  });
+  input.oninput=update;
+  update();
+  buttons.forEach(button=>button.onclick=async()=>{
+    const action=button.dataset.mmsAction,configure=action==='mmsc';
+    const body=configure?{origin:input.value.trim(),previous_origin:saved}:{origin:saved};
+    buttons.forEach(b=>b.disabled=true);
+    input.disabled=true;
+    status.textContent=configure?'Saving…':'Retrieving MMS…';
+    try{
+      await api(path+'/'+action,{method:'POST',body:JSON.stringify(body)});
+      if(panel.isConnected)await loadPackets(panel,id);
+    }catch(error){status.textContent=error.message;input.disabled=false;update();}
+  });
+}
+
 function detail(id){
   const s=specs[route()],r=currentRows.find(x=>x.id===id);
   if(!r)return;
@@ -6912,6 +7020,11 @@ function detail(id){
     return;
   }
   modal(title,bank?bankCard(r):`${diagnostics}<div class="detail-grid" ${r.kind==='gateway'?`data-gateway-details="${esc(id)}"`:''}>${detailFields(r,false)}</div>${r.text?`<pre class="detail-text">${esc(r.text)}</pre>`:''}${r.redacted_text?`<pre class="detail-text">${esc(r.redacted_text)}</pre>`:''}${s.table==='bindings'?`<div class="modal-actions binding-actions">${recordActions(s,r).map(action=>`<button type="button" data-op="${action.operation}" data-id="${esc(r.id)}">${action.label}</button>`).join('')}</div>`:''}${s.table==='devices'?deviceDetailActions(r):''}`);
+  if(s.table==='messages'&&summaryEnabled&&me.role==='admin'&&location.protocol==='https:'&&hasBinaryMessage(r)){
+    const panel=document.createElement('div');
+    $('#modal-content .modal-body').append(panel);
+    void loadPackets(panel,id);
+  }
   const historyPanel=$('#modal-content [data-slot-history]');
   if(historyPanel)bindSlotHistory(historyPanel);
   if(bank)bindBankCard($('#modal-content [data-bank-card]'),r);

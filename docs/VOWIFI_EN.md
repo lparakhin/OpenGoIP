@@ -210,12 +210,12 @@ Each complete text message appears once. Service entries show the following info
 |---|---|
 | **Delivery report** | The network supplied an SMS status report. The entry includes TP-MR and TP-ST, even if the server cannot identify one outgoing message. |
 | **Message waiting** | The operator set or cleared an indication and requested that the terminal discard the body. |
-| **WAP Push** | A binary SMS addresses port 2948. This can be an [MMS notification](MMS_GATEWAY_AUDIT_EN.md#mms-notifications-on-vowifi). The server does not open links or download the content. |
+| **WAP Push** | A binary SMS addresses port 2948. An administrator can [retrieve MMS attachments](#inspect-ims-packets-and-retrieve-mms) after the server identifies a complete notification. |
 | **SIM data** | The SMS has the SIM download identifier and an unsupported coding scheme. The server keeps it out of the card and text paths. |
 | **OTA** or **USIM** result | The server received an SMS-PP download. Check the card status word if available. |
 
 These entries do not generate Telegram messages or `sms.received` events. The server
-stores binary TPDUs separately. The portal, API and IMS log do not include the binary payload.
+stores binary packets separately. The message list, Bearer API and IMS log omit the payload.
 SIP responses, RP acknowledgements and protocol errors update the related transaction.
 They do not represent additional incoming SMS.
 
@@ -245,6 +245,44 @@ the card exchange. It cannot confirm that the operator applied a change.
 * If the USIM requests a separate SMS, the worker accepts only a binary PoR with a valid response header. It requests a delivery report for each part. It reports the RP result to the USIM before it sends the next part.
 * **Submitted** requires RP-ACK. The worker records delivery only for a unique match on the line, SIM, recipient and reference within 24 hours. An ambiguous report stays in **Inbox**.
 * The worker recognizes the same TPDU for the same SIM, including after a worker restart. It can reuse a saved reply on the same route for ten minutes. A definite busy result permits another network attempt. An uncertain result does not trigger a second download or automatic resubmission.
+
+### Inspect IMS packets and retrieve MMS
+
+Sign in to the HTTPS portal as an administrator. Open **SMS → Inbox** and open
+the message. For an outgoing proof of receipt, use **SMS → Outbox**. In
+**IMS packets**, select **Copy HEX** for continuous hexadecimal text or
+**Save .bin** for the exact bytes of one entry.
+
+The archive can contain RP-DATA, an RP reply, the SMS TPDU, TP-UD, its header
+and the remaining payload. Some entries are fields of the same packet.
+The immediate SMS-DELIVER-REPORT can include USIM response data. A new
+attempt after a busy USIM has its own entries. A prepared packet alone
+cannot confirm delivery. Encrypted data stays encrypted.
+
+The upgrade keeps existing TPDUs and available OTA replies. Missing earlier
+frames cannot be recovered. Access to the archive creates an audit entry
+without packet bytes. Protect database backups, copied HEX and downloaded files.
+
+To get an MMS, the operator must deliver the WAP Push over IMS. The server
+must have direct access to the operator's public MMSC. The server does not use
+the IMS tunnel, an MMS APN or a carrier proxy for the request.
+
+1. Open a **WAP Push** in **Inbox**. The server checks the notification locally.
+   Keep the location private. It can contain a one-time access token.
+2. Verify the MMSC address with the operator. Under **Operator settings for this SIM**,
+   enter the scheme, host and optional port, for example `https://mmsc.example`.
+   Select **Save origin**. Do not copy an unverified origin from an SMS.
+3. Select **Retrieve MMS**. The operator can charge for this request. HTTP exposes
+   the location and content in transit. Use HTTPS when the operator supports it.
+4. Select a filename to download a stored part. Check the sender before opening
+   a file. Subsequent downloads use the saved message. To disable new retrievals,
+   clear **Allowed MMSC origin** and save.
+
+The worker accepts a single body or a supported multipart `M-Retrieve.conf`
+with up to 64 parts and 8 MiB total. It does not follow redirects or fetch
+links inside attachments. The request expires after 15 seconds. The server
+does not retry a failed request automatically. Check the [MMS limitations](MMS_GATEWAY_AUDIT_EN.md#mms-notifications-on-vowifi)
+if the operator requires a private route.
 
 ### Service requests through the API
 

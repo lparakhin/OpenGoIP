@@ -885,6 +885,11 @@ On plain TCP, `tcp_header_timeout` identifies a header that did not arrive in fu
 
 ## Upgrade a native installation
 
+Schema 140 adds the [IMS packet archive and MMS retrieval](VOWIFI_EN.md#inspect-ims-packets-and-retrieve-mms).
+Upgrade the portal and IMS worker together. The upgrade keeps existing TPDUs and available OTA replies.
+It does not contact an MMSC. For retrieval, verify the operator origin before you save it for each SIM.
+Allow storage for up to 8 MiB per retrieved MMS and include these data in your backup plan.
+
 Schema 131 adds [automatic Long Command and SMS Server setup](DEVICE_AUTO_PROVISION_EN.md#automatic-gateway-settings).
 The upgrade keeps existing profiles unchanged. To update a published gateway, open
 **Device setup → Device & Auto-provision**, select **Set up Long Command and SMS Server on all lines**

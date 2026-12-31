@@ -517,6 +517,16 @@ fieldset.integration-options { border: 1px solid var(--line); border-radius: 6px
 #integration-connection-form label small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 #modal:has(.gateway-uptime){width:min(840px,96vw)}
 .device-status{font-size:13px;overflow-wrap:anywhere}
+.packet-block,.mms-panel details{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.packet-block .head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.packet-block strong{margin-right:auto}
+.packet-block pre.detail-text{white-space:pre-wrap;line-height:1.55;word-break:normal;overflow-wrap:anywhere}
+.mms-panel summary{cursor:pointer;font-weight:600}
+.mms-panel input{display:block;width:100%;margin-top:6px}
+.mms-panel ul{padding-left:20px}
+.mms-panel li{padding-block:5px}
+.mms-panel li a{margin-right:8px;text-decoration:underline}
+.mms-panel [role=status]:empty{display:none}
 .device-status .table-wrap{max-height:300px;margin-top:12px}
 .device-status table{font-size:12px;min-width:0}
 .device-status th,.device-status td{padding:7px 5px;border-color:var(--line)}

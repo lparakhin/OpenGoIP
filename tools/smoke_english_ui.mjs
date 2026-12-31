@@ -328,6 +328,21 @@ try {
     ota_accepted:'USIM accepted',ota_warning:'USIM warning',ota_failed:'USIM rejected',
     sms_report:'Delivery report',message_waiting:'Message waiting',wap_push:'WAP Push',sim_data:'SIM data',
   }))assert.ok(window.cell('status',status).includes('>'+label+'<'));
+  assert.ok(window.hasBinaryMessage({vowifi_id:'v',status:'ota_accepted'}));
+  assert.ok(window.hasBinaryMessage({vowifi_id:'v',direction:'outgoing',text:'OTA SMS · Proof of receipt · Part 1'}));
+  assert.ok(!window.hasBinaryMessage({status:'received'}));
+  assert.deepEqual([...window.packetBytes('0001FF80')],[0,1,255,128]);
+  const packets=document.createElement('section');
+  const operator={location:'https://mmsc.example/<img>',origin:'https://mmsc.example',allowed_origin:''};
+  packets.innerHTML=window.packetPanel({packets:[{label:'RP-DATA',size:3,hex:'00FF80'}],mms:operator},'messages/one');
+  assert.equal(packets.querySelector('pre').textContent,'00 FF 80');
+  assert.equal(packets.querySelector('[data-mmsc-origin]').value,'');
+  assert.ok(packets.querySelector('[data-mms-action=retrieve]').disabled);
+  assert.ok(!packets.querySelector('a,img'));
+  packets.innerHTML=window.mmsPanel({...operator,retrieved_at:'2026-01-01T00:00:00Z',
+    attachments:[{part:1,name:'<img>.jpg',content_type:'<script>',size:3}]},'messages/one');
+  assert.ok(!packets.querySelector('img,script,[data-mms-action=retrieve]'));
+  assert.equal(packets.querySelector('a[download]').getAttribute('href'),'/api/v1/messages/one/attachments/1');
   const folders = document.createElement('section');
   folders.innerHTML = window.trafficToolbar({table:'messages'},
     new window.URLSearchParams('direction=incoming&status=received&line_id=wifi:test'));
@@ -810,6 +825,37 @@ try {
   const voicePath='/api/v1/lines/line-1/voice';
   const unused='prompt-'+'a'.repeat(64)+'.wav';
   const originalFetch=window.fetch, originalURL=window.location.href;
+  const preview=document.createElement('div');
+  document.body.append(preview);
+  const posts=[];
+  try{
+    const mms={...operator,location:'https://mmsc.example/p?key=private',attachments:[]};
+    window.fetch=async(path,options={})=>{
+      if(!path.startsWith('/api/v1/messages/one/'))return originalFetch(path,options);
+      if(path.endsWith('/binary'))return Response.json({packets:[],mms});
+      assert.equal(options.method,'POST');
+      assert.ok(options.headers['X-CSRF-Token']&&options.headers['Idempotency-Key']);
+      const body=JSON.parse(options.body);
+      posts.push(body);
+      if(path.endsWith('/mmsc'))mms.allowed_origin=body.origin;
+      if(path.endsWith('/retrieve')){
+        mms.retrieved_at='2026-01-02T03:04:05Z';
+        mms.attachments=[{part:1,name:'photo.jpg',content_type:'image/jpeg',size:50}];
+      }
+      return Response.json({});
+    };
+    await window.loadPackets(preview,'one');
+    assert.equal(posts.length,0);
+    const originInput=preview.querySelector('[data-mmsc-origin]');
+    originInput.value=mms.origin;
+    originInput.dispatchEvent(new window.Event('input'));
+    preview.querySelector('[data-mms-action=mmsc]').click();
+    await waitFor(()=>preview.querySelector('[data-mms-action=retrieve]:enabled'),'MMSC approval');
+    preview.querySelector('[data-mms-action=retrieve]').click();
+    await waitFor(()=>preview.querySelector('a[download]'),'MMS file link');
+    assert.deepEqual(posts,[{origin:mms.origin,previous_origin:''},{origin:mms.origin}]);
+    assert.equal(preview.querySelector('a[download]').textContent,'photo.jpg');
+  }finally{window.fetch=originalFetch;preview.remove();}
   const account=window.eval('me');
   const originalRole=account.role;
   const previousVoiceInstalled=account.voice_installed;

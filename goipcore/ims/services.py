@@ -391,8 +391,8 @@ class Services:
             pending = self.downloads.pending
             if pending and pending.ref == report.ref and (not related or related == [pending.cid]):
                 if report.kind == 'ack':
-                    return '200 OK', lambda: self.downloads.complete('submitted', 0)
-                return '200 OK', lambda: self.downloads.complete('failed', 0x35, report.status)
+                    return '200 OK', lambda: self.downloads.complete('submitted', 0, reply=body)
+                return '200 OK', lambda: self.downloads.complete('failed', 0x35, report.status, reply=body)
             if (d and d.job['action'] == 'sms' and report.ref == self.ref
                     and (not related or related == [d.cid])):
                 if report.kind == 'ack':
@@ -411,7 +411,7 @@ class Services:
         if report.kind == 'ota':
             return '200 OK', self.downloads.receive(report, gateway, cid, get(headers, 'cseq'))
         self.store.received(report, cid, get(headers, 'cseq'))
-        reply = bytes((2, report.ref, 0x41, 2, 0, 0))
+        reply = sms.acknowledgement(report.ref)
         return '200 OK', lambda: self.report(gateway, cid, reply)
 
     def incoming(self, method, headers, body, tcp, server):

@@ -1,5 +1,15 @@
 # Development progress
 
+## IMS packet archive and MMS retrieval
+
+I4, SIM-04, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.
+
+Schema 140 separates [archived packets](../goipcontrol/migrations/140_message_packets.sql)
+from the USIM retry cache. An administrator can [inspect IMS packets and download MMS files](VOWIFI_EN.md#inspect-ims-packets-and-retrieve-mms).
+The [README](../README.md) includes the dashboard, setup, upgrade and client guides.
+The [stage report](stage_reports/15_RESULT_EN.md#ims-packet-archive-and-mms-retrieval)
+records the checks, recipient permissions and carrier limits.
+
 ## IMS service messages and USIM downloads
 
 I4, SIM-04, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.

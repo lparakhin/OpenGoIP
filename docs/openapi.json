@@ -5451,7 +5451,7 @@
     "/api/v1/messages": {
       "get": {
         "summary": "List messages",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming IMS records include sms_report, message_waiting, sim_data, wap_push and OTA results (ota_blocked, ota_busy, ota_unknown, ota_warning, ota_accepted, ota_failed). These records contain summaries. Card SMS proofs appear as outgoing messages with separate submission and delivery states. Only the USIM can originate a proof. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming IMS records include sms_report, message_waiting, sim_data, wap_push and OTA results (ota_blocked, ota_busy, ota_unknown, ota_warning, ota_accepted, ota_failed). These records contain summaries. Card SMS proofs appear as outgoing messages with separate submission and delivery states. Only the USIM can originate a proof. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. These routes do not expose undecoded bytes.",
         "responses": {
           "200": {
             "description": "Success",
@@ -5913,7 +5913,7 @@
     "/api/v1/messages/{id}": {
       "get": {
         "summary": "Get messages",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming IMS records include sms_report, message_waiting, sim_data, wap_push and OTA results (ota_blocked, ota_busy, ota_unknown, ota_warning, ota_accepted, ota_failed). These records contain summaries. Card SMS proofs appear as outgoing messages with separate submission and delivery states. Only the USIM can originate a proof. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming IMS records include sms_report, message_waiting, sim_data, wap_push and OTA results (ota_blocked, ota_busy, ota_unknown, ota_warning, ota_accepted, ota_failed). These records contain summaries. Card SMS proofs appear as outgoing messages with separate submission and delivery states. Only the USIM can originate a proof. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. These routes do not expose undecoded bytes.",
         "responses": {
           "200": {
             "description": "Success",
@@ -37839,6 +37839,688 @@
           }
         ],
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/messages/{id}/binary": {
+      "get": {
+        "summary": "Inspect archived IMS packets and MMS metadata",
+        "description": "Requires an administrator session over HTTPS. Service tokens and wallboards have no access. Returns the available frames and fields as uppercase hex. Encrypted bytes remain encrypted. Earlier messages may have only a TPDU. No carrier request occurs on this route.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "packets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string",
+                            "maxLength": 256,
+                            "description": ""
+                          },
+                          "size": {
+                            "type": "integer"
+                          },
+                          "hex": {
+                            "type": "string",
+                            "maxLength": 544,
+                            "description": "",
+                            "pattern": "^[0-9A-F]+$"
+                          }
+                        },
+                        "required": []
+                      }
+                    },
+                    "mms": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "location": {
+                              "type": "string",
+                              "maxLength": 4096,
+                              "description": ""
+                            },
+                            "origin": {
+                              "type": "string",
+                              "maxLength": 300,
+                              "description": ""
+                            },
+                            "allowed_origin": {
+                              "type": "string",
+                              "maxLength": 300,
+                              "description": ""
+                            },
+                            "note": {
+                              "type": "string",
+                              "maxLength": 256,
+                              "description": ""
+                            },
+                            "retrieved_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            },
+                            "attachments": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "part": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "maxLength": 256,
+                                    "description": ""
+                                  },
+                                  "content_type": {
+                                    "type": "string",
+                                    "maxLength": 256,
+                                    "description": ""
+                                  },
+                                  "size": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": []
+                              }
+                            }
+                          },
+                          "required": []
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "packets",
+                    "mms"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/messages/{id}/mmsc": {
+      "post": {
+        "summary": "Set or clear the operator origin for the SIM in an MMS notification",
+        "description": "Requires an administrator session over HTTPS. Service tokens and wallboards have no access. Enter the carrier scheme, host and optional port. Use an empty string for no origin. The previous origin must match the saved value. Returns the normalized origin.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "",
+                    "minLength": 0
+                  },
+                  "previous_origin": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "",
+                    "minLength": 0
+                  }
+                },
+                "required": [
+                  "origin",
+                  "previous_origin"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/{id}/retrieve": {
+      "post": {
+        "summary": "Retrieve and store a notified MMS once",
+        "description": "Requires an administrator session over HTTPS. Service tokens and wallboards have no access. The saved SIM origin and the notification origin must match this value. The server uses the stored location. No redirects. Up to 8 MiB and 64 parts. Returns retrieved=true.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "origin"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/messages/{id}/attachments/{part}": {
+      "get": {
+        "summary": "Download a saved MMS attachment",
+        "description": "Requires an administrator session over HTTPS. Service tokens and wallboards have no access. Use the 1-based part number from the packet view. No carrier request.",
+        "responses": {
+          "200": {
+            "description": "Download only",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or missing Idempotency-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions, CSRF, or Origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Uniqueness, state, or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request size limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Expected application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Field validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database temporarily unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            }
+          },
           {
             "name": "id",
             "in": "path",

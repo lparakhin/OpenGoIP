@@ -1,6 +1,6 @@
 """SMS over IMS. TS 24.341, TS 24.011 and TS 23.040."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import re
 
 from .compression import decompress
@@ -180,6 +180,12 @@ class Report:
     fragment: bytes = field(default=b'', repr=False)
     tpdu: bytes = field(default=b'', repr=False)
     rp_oa: bytes = field(default=b'', repr=False)
+    rp_data: bytes = field(default=b'', repr=False, compare=False)
+
+
+def acknowledgement(ref):
+    """RP-ACK with an empty SMS-DELIVER-REPORT for a non-download message."""
+    return bytes((2, ref, 0x41, 2, 0, 0))
 
 
 def parse(data):
@@ -203,7 +209,12 @@ def parse(data):
     if end+2 >= len(data) or data[end] or data[end+1] != len(data)-end-2:
         raise ValueError()
     centre = address(data[3:end]) if end > 3 else ''
-    return parse_tpdu(data[end+2:], ref, centre, rp_oa=data[3:end])
+    report = parse_tpdu(data[end+2:], ref, centre, rp_oa=data[3:end])
+    # Keep wire bytes, including the original RP address and any optional
+    # status report fields. Discard indications and decoded text stay out.
+    if report.kind in ('ota', 'delivery') or report.undecoded:
+        return replace(report, rp_data=bytes(data))
+    return report
 
 
 def parse_tpdu(tp: bytes, ref=0, centre='', *, rp_oa=b'') -> Report:

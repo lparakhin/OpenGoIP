@@ -1,11 +1,16 @@
 # Development stage status
 
+[Schema 140](stage_reports/15_RESULT_EN.md#ims-packet-archive-and-mms-retrieval)
+adds [packet downloads and MMS retrieval](VOWIFI_EN.md#inspect-ims-packets-and-retrieve-mms)
+for HTTPS portal administrators. Retrieval requires a trusted public MMSC
+origin for the SIM. The [MMS audit](MMS_GATEWAY_AUDIT_EN.md) covers 52
+gateway images and explains the limits of the native SMS Server path.
+MMS sending and private MMS APN access remain unavailable.
+
 [Schema 139](stage_reports/15_RESULT_EN.md#ims-service-messages-and-usim-downloads)
 adds [binary IMS downloads](VOWIFI_EN.md#binary-ota-sms-and-proof-of-receipt)
 for an authorized physical USIM. The inbox includes service indications and
-delivery reports. The [MMS audit](MMS_GATEWAY_AUDIT_EN.md) covers 52 gateway
-images. The server can recognize WAP Push traffic over IMS. MMS retrieval
-and sending remain unavailable. Carrier and physical USIM tests remain open.
+delivery reports. Carrier and physical USIM tests remain open.
 
 The [SIP and SMS follow-up](stage_reports/15_RESULT_EN.md#sip-sequence-restart-and-compressed-ims-sms)
 uses schema 138. A gateway can restart CSeq with its original Call-ID after

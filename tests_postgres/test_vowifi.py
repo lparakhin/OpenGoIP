@@ -1555,12 +1555,16 @@ class Lines(SimFixture):
         _, store = self.receiving_sms()
         frames = [deliver(dcs=0x20, header=bytes.fromhex('050003ff02') + bytes([n]), raw=part)
                   for n, part in enumerate((b'\x78\x82' + b'\xff'*132, b'\x00\x01'), 1)]
+        frames = [frame[:1] + bytes([n]) + frame[2:] for n, frame in enumerate(frames, 7)]
         for _ in range(2):
             for n, frame in enumerate(frames):
                 store.received(parse_sms(frame), 'bad'+str(n), '1 MESSAGE')
         with Connection(self.settings) as db:
-            self.assertCountEqual([row['tpdu'] for row in db.execute('SELECT tpdu FROM vowifi_sms_undecoded')],
-                                  [frame[8:] for frame in frames])
+            rows = db.execute("SELECT u.tpdu,d.packet AS data,r.packet AS reply FROM vowifi_sms_undecoded u "
+                              "JOIN ims_message_packets d USING(message_id) JOIN ims_message_packets r USING(message_id) "
+                              "WHERE d.kind='mt_data' AND r.kind='mt_reply'")
+            self.assertCountEqual([(row['tpdu'], row['data'], row['reply']) for row in rows],
+                                  [(frame[8:], frame, bytes([2, frame[1], 65, 2, 0, 0])) for frame in frames])
             self.assertIsNone(db.execute('SELECT 1 FROM integration_deliveries').fetchone())
 
     def test_unreadable_sms_is_saved_once_with_safe_diagnostics_and_no_delivery(self):
@@ -1583,6 +1587,9 @@ class Lines(SimFixture):
                 row = saved[item['id']]
                 dcs = row['dcs']
                 self.assertEqual(row['tpdu'], frames[dcs][8:])
+                packet = db.execute("SELECT packet FROM ims_message_packets WHERE message_id=? AND kind='mt_data'",
+                                    (item['id'],)).fetchone()
+                self.assertEqual(packet['packet'], frames[dcs])
                 self.assertIn(f'TP-DCS 0x{dcs:02X}', data['text'])
                 self.assertEqual(log.count(f'TP-DCS 0x{dcs:02X}'), 1)
                 self.assertNotIn('private-', log + str(item) + str(data))

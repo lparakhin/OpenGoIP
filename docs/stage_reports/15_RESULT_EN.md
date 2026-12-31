@@ -2,6 +2,47 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## IMS packet archive and MMS retrieval
+
+I4, SIM-04, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.
+
+* [Migration 140](../../goipcontrol/migrations/140_message_packets.sql) retains
+  replies that still exist at upgrade. The [IMS worker](../../goipcontrol/vowifi_services.py)
+  records binary MT frames and prepared replies. The [OTA store](../../goipcontrol/vowifi_ota.py)
+  keeps separate attempts after a busy USIM, outgoing proofs and network replies.
+  Expiry of the ten-minute retry cache does not remove these archived frames.
+* The [administrator view](../../portal/app.js) uses [session routes](../../goipcontrol/app.py)
+  over HTTPS. The [service](../../goipcontrol/message_files.py) checks message access,
+  assembles WAP segments and reserves each retrieval before network I/O.
+  Neither archive access nor a download submits an SMS or sends a card command.
+* The [MMSC client](../../goipcontrol/mmsc.py) limits the destination to a public
+  address at the exact origin saved for the SIM. The [parser](../../goipcore/ims/mms.py)
+  reads a WSP notification and the returned MMS body. The browser downloads
+  the parts as files. The [operator guide](../VOWIFI_EN.md#inspect-ims-packets-and-retrieve-mms)
+  covers setup, costs and limits.
+
+Verification used synthetic SMS, simulated cards and a mock MMSC.
+
+* `python3 tools/check_dev.py` passed 612 application tests and 60 reference
+  tests. These include the [MMS parser](../../tests/test_mms.py) and
+  [HTTP transport](../../tests/test_mmsc.py). The wheel includes the new modules,
+  portal assets and migration. `python3 tools/build_openapi.py --check` checks
+  the portal and external contracts.
+* The PostgreSQL run with `python -m unittest` passed 78 tests, including
+  `test_foundation`, [test_message_files](../../tests_postgres/test_message_files.py),
+  [test_vowifi_ota_settings](../../tests_postgres/test_vowifi_ota_settings.py),
+  `test_vowifi.Upgrade`, `test_vowifi_bank` and selected IMS and Bearer API tests.
+  Coverage includes migration from schema 139, concurrent retrieval, a revoked origin,
+  unavailable carrier, permissions, idempotency and byte preservation.
+* `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The DOM
+  checks covered SQLite and PostgreSQL. The [Chromium test](../../tools/test_message_files.mjs)
+  opened a 390-pixel inbox, saved a test origin, requested an MMS and compared
+  the downloaded file and packet with the original bytes.
+
+No public carrier request, real USIM, firmware update or VPS change was
+part of these tests. Private carrier routes, MMS submission and recovery of
+previously discarded bytes are outside this release.
+
 ## IMS service messages and USIM downloads
 
 I4, SIM-04, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.

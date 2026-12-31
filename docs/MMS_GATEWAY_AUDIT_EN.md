@@ -39,7 +39,10 @@ The [VoWiFi line](VOWIFI_EN.md#use-sms-ussd-and-calls) can receive a notificatio
 2. The [SMS parser](../goipcore/ims/sms.py#L236) checks the destination port in the 16-bit addressing field of a supported binary SMS. Port 2948 (`0x0B84`) identifies WAP Push traffic. Other applications can use the same port. The port alone cannot confirm an MMS notification.
 3. The [inbox](../goipcontrol/vowifi_services.py#L407) shows **WAP Push** with status `wap_push` and the coding scheme. The server retains the TPDU in PostgreSQL. It does not forward the binary payload as text, send it to the SIM or open a link from the message.
 
-**MMS retrieval and sending remain unavailable.** A client would have to validate the WAP headers and MMS notification, then use an operator-approved MM1 data route to the MMSC. The operator can require a separate MMS APN and proxy. The [VoWiFi tunnel](../goipcore/ims/ike.py#L122) targets the IMS APN. Successful IMS registration and an SMS acknowledgement give no evidence that the MMSC is reachable or that the handset has downloaded any attachments.
+4. On an administrator request, the [notification parser](../goipcore/ims/mms.py) checks WSP and `M-Notification.ind`. The [inbox service](../goipcontrol/message_files.py) joins matching segments for the same SIM, line, sender, SMS centre, coding and reference within one hour. Incomplete or ambiguous messages cannot trigger retrieval.
+5. After [operator setup](VOWIFI_EN.md#inspect-ims-packets-and-retrieve-mms), **Retrieve MMS** sends one HTTP or HTTPS GET from the server. The [transport](../goipcontrol/mmsc.py) checks the saved origin and public IP addresses. It connects to a checked address and rejects redirects. The server saves a supported `M-Retrieve.conf` and serves its parts as downloads.
+
+**Carrier limits.** The [VoWiFi tunnel](../goipcore/ims/ike.py#L122) targets the IMS APN. The server cannot reach an MMSC that requires a separate private MMS APN, carrier proxy or subscriber source address through this feature. MMS submission, automatic acknowledgements to the MMSC and nested multipart bodies are outside this implementation. A successful SMS acknowledgement does not confirm retrieval.
 
 ## Repeat the scan
 
