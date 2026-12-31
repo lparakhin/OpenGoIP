@@ -213,6 +213,23 @@ class VirtualSlot(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.sent), 1)
         await self.slot.release()
 
+    async def test_t0_download_busy_before_body_does_not_close_or_replay(self):
+        await self.reset()
+        request = bytes.fromhex('80c2000002d10000')
+        first = asyncio.create_task(self.slot.exchange(request))
+        self.assertEqual((await self.next_frame()).payload, request[:5])
+        await self.reply('9300')
+        self.assertEqual(await first, bytes.fromhex('9300'))
+        self.assertTrue(self.pending.empty())
+        second = asyncio.create_task(self.slot.exchange(request))
+        self.assertEqual((await self.next_frame()).payload, request[:5])
+        await self.reply('c2')
+        self.assertEqual((await self.next_frame()).payload, request[5:-1])
+        await self.reply('9000')
+        self.assertEqual(await second, bytes.fromhex('9000'))
+        await self.slot.release()
+        self.bank.writer.close.assert_not_called()
+
     async def test_t0_fragmented_select_and_read(self):
         await self.reset()
         select = asyncio.create_task(self.slot.exchange(bytes.fromhex('00a40004023f0000')))

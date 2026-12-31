@@ -76,7 +76,7 @@ def claim(db, kinds, *, readers=None):
             db.execute(f'INSERT INTO vowifi_workers VALUES(?,{LEASE}) ON CONFLICT(kind) DO UPDATE '
                        'SET available_until=EXCLUDED.available_until', (kind,))
         for row in db.execute("SELECT id,sim_id,generation,card_snapshot,state,services,recovery_key,recovery_tries,"
-                              "equipment_ciphertext,force_udp "
+                              "equipment_ciphertext,force_udp,ota_sms "
                               "FROM vowifi_lines WHERE state IN ('queued','waiting') "
                               "AND NOT backoff_deactivated AND (backoff_until IS NULL OR backoff_until<=clock_timestamp()) "
                               "AND (recovery_at IS NULL OR recovery_at<=clock_timestamp()) "

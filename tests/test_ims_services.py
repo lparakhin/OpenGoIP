@@ -144,7 +144,8 @@ class ServicesTest(unittest.TestCase):
             self.assertIn(b'\x05\x91\x21\x43\xf5\0\x08\x0c', body)
             self.respond(202)
             self.assertEqual(self.store.update.call_args.args[1], 'waiting')
-            self.incoming('MESSAGE', 'application/vnd.3gpp.sms', bytes([kind,ref,1,42]), cid=str(kind))
+            packet = bytes([kind,ref]) if kind == 3 else bytes([kind,ref,1,42])
+            self.incoming('MESSAGE', 'application/vnd.3gpp.sms', packet, cid=str(kind))
             self.assertEqual(self.store.update.call_args.args[1], expected)
             self.assertIsNone(self.service.dialog)
         for text in ('', 'a'*161, 'Б'*71, '😀'*36):

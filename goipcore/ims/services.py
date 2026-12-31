@@ -10,6 +10,7 @@ from . import sms
 from .dialog import ICSI, MMTEL, TestAudio, USSI, ussi_offer, ussi_text, xml
 from .esp import check
 from .incoming_calls import IncomingCalls
+from .ota import Downloads
 from .sip import T1, T2, TIMER_F, get, match_response, serialize, tag
 
 SMS_TYPE = 'application/vnd.3gpp.sms'
@@ -95,6 +96,27 @@ class Services:
         self.responses = {}
         self.poll_at = 0
         self.ref = randbelow(256)
+        self.downloads = Downloads(self)
+        self.last_ref = self.ref
+
+    def next_ref(self):
+        # TP-MR and RP-MR are shared with a possible in-flight user SMS.
+        used = set()
+        if self.dialog and self.dialog.job['action'] == 'sms':
+            used.add(self.ref)
+        if self.downloads.pending:
+            used.add(self.downloads.pending.ref)
+        while True:
+            self.last_ref = (self.last_ref + 1) % 256
+            if self.last_ref not in used:
+                return self.last_ref
+
+    def send_binary(self, dialog, body, extra=()):
+        self.request(dialog, 'MESSAGE', (*extra, 'Content-Type: ' + SMS_TYPE,
+                                         'Content-Transfer-Encoding: binary'), body)
+
+    def report(self, gateway, cid, body):
+        self.send_binary(self.new({}, gateway), body, ('In-Reply-To: ' + cid,))
 
     @property
     def endpoint(self):
@@ -164,13 +186,13 @@ class Services:
 
     def send_part(self, d, now):
         job = d.job
-        self.ref = (self.ref + 1) % 256
+        self.ref = self.next_ref()
         d.part += 1
         total = len(d.parts)
         body = sms.submit(job['recipient'], job['smsc'], d.parts[d.part-1], self.ref,
                           group=d.group, total=total, part=d.part, dcs=sms.coding(job['text']))
         self.store.reference(job, self.ref, d.part, total)
-        self.request(d, 'MESSAGE', ('Content-Type: ' + SMS_TYPE, 'Content-Transfer-Encoding: binary'), body)
+        self.send_binary(d, body)
         self.dialog, d.deadline = d, now + 60
         self.update(d, 'waiting', f'SMS part {d.part}/{total}. Waiting for the network response.')
 
@@ -239,6 +261,7 @@ class Services:
                 due = min(due, d.audio.due)
             if d is self.dialog:
                 due = min(due, d.deadline)
+        due = min(due, self.downloads.tick(now))
         for key, tx in list(self.transactions.items()):
             method = key[1]
             if now >= tx.started + 90:
@@ -270,6 +293,12 @@ class Services:
             return True
         if code >= 200 and method != 'INVITE':
             del self.transactions[key]
+        pending = self.downloads.pending
+        if pending and d.cid == pending.cid and method == 'MESSAGE':
+            # SIP accepts transport. Only the RP result confirms submission.
+            if code >= 300:
+                self.downloads.complete('failed', 0x21, 0)
+            return True
         if method == 'INVITE' and code < 200:
             d.provisional = True
         if d is not self.dialog and method == 'INVITE' and code >= 200:
@@ -359,6 +388,11 @@ class Services:
         d = self.dialog
         if report.kind in ('ack', 'error'):
             related = headers.get('in-reply-to', [])
+            pending = self.downloads.pending
+            if pending and pending.ref == report.ref and (not related or related == [pending.cid]):
+                if report.kind == 'ack':
+                    return '200 OK', lambda: self.downloads.complete('submitted', 0)
+                return '200 OK', lambda: self.downloads.complete('failed', 0x35, report.status)
             if (d and d.job['action'] == 'sms' and report.ref == self.ref
                     and (not related or related == [d.cid])):
                 if report.kind == 'ack':
@@ -374,10 +408,11 @@ class Services:
         if not gateway:
             return '400 Bad Request', None
         cid = get(headers, 'call-id')
+        if report.kind == 'ota':
+            return '200 OK', self.downloads.receive(report, gateway, cid, get(headers, 'cseq'))
         self.store.received(report, cid, get(headers, 'cseq'))
         reply = bytes((2, report.ref, 0x41, 2, 0, 0))
-        return '200 OK', lambda: self.request(self.new({}, gateway), 'MESSAGE', (
-            'In-Reply-To: ' + cid, 'Content-Type: ' + SMS_TYPE, 'Content-Transfer-Encoding: binary'), reply)
+        return '200 OK', lambda: self.report(gateway, cid, reply)
 
     def incoming(self, method, headers, body, tcp, server):
         key = get(headers, 'call-id'), get(headers, 'cseq'), headers['via'][0]

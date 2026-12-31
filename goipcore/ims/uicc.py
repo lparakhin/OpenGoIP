@@ -6,7 +6,7 @@ from time import monotonic_ns
 
 from ..network import ef_ad_mnc_length
 from ..sim_identity import ICCID, IMSI, identity
-from . import ProtocolError, require
+from . import ProtocolError, ota_card, require
 from .diagnostics import Trace
 
 USIM = bytes.fromhex('a0000000871002')
@@ -91,16 +91,21 @@ class Uicc:
         self.usim_ready = False
         self.compact_select = card.bank
         self.commands = self.get_responses = 0
+        self.sms_pp_available = False
+        self._fetch_sw = self._por = self._details = self._continuation = None
 
-    def command(self, operation, apdu=None):
+    def command(self, operation, apdu=None, *, exchange=None):
         """Only report the operation name, status word, response size and elapsed time."""
         started = monotonic_ns()
         try:
-            if apdu is None:
+            if exchange is not None:
+                result = exchange()
+            elif apdu is None:
                 self.card.reset()
                 self.trace.card_step(operation, monotonic_ns() - started)
                 return
-            result = self.card.transmit(apdu)
+            else:
+                result = self.card.transmit(apdu)
         except Exception as exc:
             label = 'Timeout' if isinstance(exc, TimeoutError) else 'No valid response'
             self.trace.card_step(operation, monotonic_ns() - started, error=label)
@@ -108,6 +113,92 @@ class Uicc:
         self.trace.card_step(operation, monotonic_ns() - started,
                              sw=int.from_bytes(result[-2:]), size=len(result) - 2)
         return result
+
+    def _toolkit(self, operation, exchange):
+        """Check the current owner before each command. Never repeat a download."""
+        self.check(True)
+        self.commands += 1
+        result = self.command(operation, exchange=exchange)
+        data = result[:-2]
+        for _ in range(4):
+            if result[-2] != 0x61:
+                break
+            self.check(True)
+            self.get_responses += 1
+            result = self.command('GET RESPONSE · ' + operation, b'\x00\xc0\0\0' + result[-1:])
+            data += result[:-2]
+            require(len(data) <= 256, 'USIM toolkit reply exceeds the short response limit.')
+        require(result[-2] != 0x61, 'Incomplete USIM toolkit response.')
+        return int.from_bytes(result[-2:]), data
+
+    def _fetch(self, sw):
+        status, data = self._toolkit('FETCH', lambda: self.card.sms_pp_fetch(sw))
+        require(status == 0x9000 and len(data) == ((sw & 255) or 256), 'Invalid USIM FETCH response.')
+        try:
+            return ota_card.proactive(data)
+        except ValueError:
+            raise ProtocolError('Invalid USIM command header.') from None
+
+    def _finish(self, details, result, cause=None):
+        sw, _ = self._toolkit('TERMINAL RESPONSE', lambda: self.card.sms_pp_finish(details, result, cause))
+        return sw
+
+    def _decline(self, sw):
+        # A profile, a terminal response or an ordinary APDU can signal an unrelated command.
+        # Explicitly decline it. Never offer an unsolicited SMS to the network.
+        for _ in range(4):
+            if sw >> 8 != 0x91:
+                break
+            details, _ = self._fetch(sw)
+            sw = self._finish(details, 0x30)
+        require(sw >> 8 != 0x91, 'Too many unsolicited USIM commands.')
+        return sw
+
+    def _sms_pp_profile(self, ust):
+        # TS 31.102 EF_UST service 28. Only the opted-in physical channel
+        # can advertise data download and a proof of receipt to this USIM.
+        if not (getattr(self.card, 'sms_pp_enabled', False) is True and len(ust) >= 4 and ust[3] & 8):
+            return
+        sw, _ = self._toolkit('TERMINAL PROFILE', self.card.sms_pp_profile)
+        self.sms_pp_available = self._decline(sw) == 0x9000
+
+    def sms_pp(self, report):
+        require(self.sms_pp_available and self.usim and self._fetch_sw is None and self._por is None,
+                'USIM SMS-PP data download is unavailable.')
+        # The last AKA can have selected the ISIM. Always reselect the USIM.
+        self.select_root(self.usim)
+        sw, response = self._toolkit('SMS-PP DOWNLOAD', lambda: self.card.sms_pp_download(report))
+        if sw >> 8 == 0x91:
+            self._fetch_sw = sw
+        return sw, response
+
+    def fetch_por(self, sw):
+        """Consume exactly one proactive indication caused by this download."""
+        if self._fetch_sw is None or sw != self._fetch_sw:
+            return None
+        self._fetch_sw = None
+        details, fields = self._fetch(sw)
+        try:
+            self._por, self._continuation = ota_card.proof(details[1], fields, self._continuation)
+        except ValueError:
+            self._continuation = None
+            result = 0x32 if details[1][1] == 0x13 else 0x30
+            self._decline(self._finish(details, result))
+            return None
+        self._details = details
+        return self._por
+
+    def finish_por(self, por, result, cause=None):
+        """A terminal result belongs to one fetched command and is never retried."""
+        require(por is not None and por is self._por, 'No matching USIM proof of receipt.')
+        details = self._details
+        self._por = self._details = None
+        sw = self._finish(details, result, cause)
+        if result == 0 and self._continuation and sw >> 8 == 0x91:
+            self._fetch_sw = sw
+            return sw
+        self._continuation = None
+        return self._decline(sw)
 
     def send(self, operation, apdu, *, optional=False):
         self.usim_ready = False
@@ -131,6 +222,13 @@ class Uicc:
         status = int.from_bytes(result[-2:])
         if auth:
             self.trace.auth_status(status)
+        if self.sms_pp_available and status >> 8 == 0x91:
+            # Normal completion with an unsolicited indication. While an OTA
+            # command owns FETCH or awaits its terminal response, leave that
+            # exchange intact. Only its response can announce the next part.
+            if self._fetch_sw is not None or self._por is not None:
+                return data
+            status = self._decline(status)
         if status != 0x9000:
             hint = {0x6982: 'Check the PIN state and file access.',
                     0x6983: 'The card reports a blocked authentication method.',
@@ -294,6 +392,7 @@ class Uicc:
         domain = 'ims.' + plmn(imsi, length) + '.3gppnetwork.org'
         impi = imsi + '@' + domain
         impu = 'sip:' + impi
+        self._sms_pp_profile(ust)
         if self.isim:
             self.select_root(self.isim)
             def value(ef):

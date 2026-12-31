@@ -5451,7 +5451,7 @@
     "/api/v1/messages": {
       "get": {
         "summary": "List messages",
-        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
+        "description": "limit is capped at500. Filters device_id,line_id,sim_id,direction,kind,status apply where the field exists. Users require admin. SMS bodies are hidden from viewer. For Bearer requests, use a cursor and the filters that apply to this resource. Bearer access requires HTTPS, the operation scope, and current group access. Incoming native reports can include smsc and sender_timestamp. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming IMS records include sms_report, message_waiting, sim_data, wap_push and OTA results (ota_blocked, ota_busy, ota_unknown, ota_warning, ota_accepted, ota_failed). These records contain summaries. Card SMS proofs appear as outgoing messages with separate submission and delivery states. Only the USIM can originate a proof. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
         "responses": {
           "200": {
             "description": "Success",
@@ -5913,7 +5913,7 @@
     "/api/v1/messages/{id}": {
       "get": {
         "summary": "Get messages",
-        "description": " Bearer access requires HTTPS, the operation scope, and current group access. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
+        "description": " Bearer access requires HTTPS, the operation scope, and current group access. Administrators see forward_failed=true when the server could not queue an incoming SMS for one or more Telegram chats. This flag does not report the delivery result. Incoming IMS SMS parts appear as one message after successful assembly and decoding. The server decodes compressed text per TS 23.042. An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case text contains a previously stored single-part SMS. Filters use the original status and stored text. Incoming IMS records include sms_report, message_waiting, sim_data, wap_push and OTA results (ota_blocked, ota_busy, ota_unknown, ota_warning, ota_accepted, ota_failed). These records contain summaries. Card SMS proofs appear as outgoing messages with separate submission and delivery states. Only the USIM can originate a proof. Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original invalid message body for seven days. The API does not expose undecoded bytes.",
         "responses": {
           "200": {
             "description": "Success",
@@ -14922,6 +14922,10 @@
                           "force_udp": {
                             "type": "boolean"
                           },
+                          "ota_sms": {
+                            "type": "boolean",
+                            "description": "Permission for OTA SMS on this SIM assignment."
+                          },
                           "ims_msisdn": {
                             "type": [
                               "string",
@@ -15355,6 +15359,10 @@
                         "type": "boolean",
                         "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
                       },
+                      "ota_sms": {
+                        "type": "boolean",
+                        "description": "Pass incoming binary OTA SMS to the physical USIM in a SIM Bank or PC/SC reader. Requires IMS services. The USIM can change its settings and send automatic replies. Outgoing SMS charges can apply. Off for new assignments. Omit to keep the setting. Releasing the SIM or disabling services clears permission."
+                      },
                       "services": {
                         "type": "boolean",
                         "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
@@ -15364,7 +15372,27 @@
                       "action",
                       "sim_id"
                     ],
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "if": {
+                      "required": [
+                        "ota_sms"
+                      ],
+                      "properties": {
+                        "ota_sms": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "services": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "services"
+                      ]
+                    }
                   },
                   {
                     "type": "object",
@@ -15466,6 +15494,10 @@
                         "type": "boolean",
                         "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
                       },
+                      "ota_sms": {
+                        "type": "boolean",
+                        "description": "Pass incoming binary OTA SMS to the physical USIM in a SIM Bank or PC/SC reader. Requires IMS services. The USIM can change its settings and send automatic replies. Outgoing SMS charges can apply. Off for new assignments. Omit to keep the setting. Releasing the SIM or disabling services clears permission."
+                      },
                       "services": {
                         "type": "boolean",
                         "description": "Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration."
@@ -15476,7 +15508,24 @@
                       "id",
                       "generation"
                     ],
-                    "additionalProperties": false
+                    "additionalProperties": false,
+                    "if": {
+                      "required": [
+                        "ota_sms"
+                      ],
+                      "properties": {
+                        "ota_sms": {
+                          "const": true
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "services": {
+                          "const": true
+                        }
+                      }
+                    }
                   },
                   {
                     "type": "object",
@@ -15503,6 +15552,10 @@
                       "force_udp": {
                         "type": "boolean",
                         "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
+                      },
+                      "ota_sms": {
+                        "type": "boolean",
+                        "description": "Pass incoming binary OTA SMS to the physical USIM in a SIM Bank or PC/SC reader. Requires IMS services. The USIM can change its settings and send automatic replies. Outgoing SMS charges can apply. Off for new assignments. Omit to keep the setting. Releasing the SIM or disabling services clears permission."
                       }
                     },
                     "required": [
@@ -15585,6 +15638,10 @@
                       "force_udp": {
                         "type": "boolean",
                         "description": "Request UDP encapsulation of ESP on this assignment. Off for new assignments. Omit to keep the current setting."
+                      },
+                      "ota_sms": {
+                        "type": "boolean",
+                        "description": "Pass incoming binary OTA SMS to the physical USIM in a SIM Bank or PC/SC reader. Requires IMS services. The USIM can change its settings and send automatic replies. Outgoing SMS charges can apply. Off for new assignments. Omit to keep the setting. Releasing the SIM or disabling services clears permission."
                       }
                     },
                     "required": [
@@ -15602,6 +15659,11 @@
                       {
                         "required": [
                           "force_udp"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "ota_sms"
                         ]
                       }
                     ]
@@ -16069,6 +16131,10 @@
                     },
                     "force_udp": {
                       "type": "boolean"
+                    },
+                    "ota_sms": {
+                      "type": "boolean",
+                      "description": "Permission for OTA SMS on this SIM assignment."
                     },
                     "ims_msisdn": {
                       "type": [

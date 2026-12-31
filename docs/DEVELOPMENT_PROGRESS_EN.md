@@ -1,5 +1,16 @@
 # Development progress
 
+## IMS service messages and USIM downloads
+
+I4, SIM-04, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.
+
+Schema 139 keeps an incoming receipt before card access. The worker can
+return an immediate [USIM response](VOWIFI_EN.md#binary-ota-sms-and-proof-of-receipt)
+or send a card-requested proof. The inbox includes service records even
+when the administrator has disabled downloads. See the [static MMS audit](MMS_GATEWAY_AUDIT_EN.md)
+and [verification report](stage_reports/15_RESULT_EN.md#ims-service-messages-and-usim-downloads)
+for the tested paths and hardware limitations.
+
 ## SIP sequence restart and compressed IMS SMS
 
 V3, I4, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.

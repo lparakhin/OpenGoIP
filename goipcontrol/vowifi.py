@@ -202,7 +202,7 @@ def details(db, user, ident):
     """Read the assignment and current identity without SIM, SIP or gateway requests."""
     require_admin(user)
     line = db.execute(f"""
-        SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.smsc,l.sms_gateway,l.force_udp,{EQUIPMENT_TYPE},
+        SELECT l.id,l.sim_id,l.state,l.reason,l.generation,l.updated_at,l.services,l.ota_sms,l.smsc,l.sms_gateway,l.force_udp,{EQUIPMENT_TYPE},
                l.expired,l.restart_pending,l.recovery_at,l.ims_session,clock_timestamp() AS checked_at,s.label,s.phone,
                s.iccid AS inventory_iccid,s.imsi AS inventory_imsi,s.slot_id,d.name AS bank_name,sl.ordinal,c.wire_id,
                COALESCE(src.kind,CASE WHEN s.slot_id IS NOT NULL OR starts_with(l.recovery_key,'slot:') THEN 'dbl_sim_bank' END) AS kind,
@@ -379,7 +379,7 @@ def read(db, user):
                                            "UNION ALL " + CARD_SESSIONS)}
     lines = []
     # Keep assigned lines in the same order on both pages. Disconnected lines retain their SIM.
-    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,smsc,sms_gateway,force_udp,restart_pending,'
+    for line in db.execute('SELECT id,name,sim_id,generation,state,reason,updated_at,services,ota_sms,smsc,sms_gateway,force_udp,restart_pending,'
                            "recovery_at,starts_with(recovery_key,'slot:') AS bank_recovery,"
                            'binding_number IS NOT NULL AS automatic,ims_session,clock_timestamp() AS checked_at,'
                            f'{EQUIPMENT_TYPE},{EXPIRED} AS expired FROM vowifi_lines '
@@ -568,7 +568,7 @@ def change(db, body):
     elif not sim:
         raise APIError(409, 'Assign a SIM first.')
     elif action == 'release':
-        db.execute('UPDATE vowifi_lines SET equipment_ciphertext=NULL,force_udp=FALSE,'
+        db.execute('UPDATE vowifi_lines SET equipment_ciphertext=NULL,force_udp=FALSE,ota_sms=FALSE,'
                    'backoff_until=NULL,backoff_deactivated=FALSE WHERE id=?', (ident,))
         sim = None
     elif action == 'register':
@@ -594,8 +594,7 @@ def write(db, settings, user, body, idem):
     if action in ('bind', 'register', 'restart', 'equipment'):
         if isinstance(body.get('equipment_identity'), str):
             optional.add('equipment_identity')
-        if type(body.get('force_udp')) is bool:
-            optional.add('force_udp')
+        optional.update(field for field in ('force_udp', 'ota_sms') if type(body.get(field)) is bool)
         if action == 'equipment' and not optional:
             raise APIError(422, 'Select a VoWiFi setting to update.')
     if set(body) != keys | {'action'} | optional or any(not isinstance(body[k], str) for k in keys - {'generation'}) or (
@@ -626,7 +625,16 @@ def write(db, settings, user, body, idem):
         if 'force_udp' in optional:
             db.execute('UPDATE vowifi_lines SET force_udp=? WHERE id=?', (body['force_udp'], ident))
         if 'services' in optional:
-            db.execute('UPDATE vowifi_lines SET services=? WHERE id=?', (body['services'], ident))
+            db.execute('UPDATE vowifi_lines SET services=?,ota_sms=ota_sms AND ? WHERE id=?',
+                       (body['services'], body['services'], ident))
+        if 'ota_sms' in optional:
+            if body['ota_sms']:
+                # Check the effective service mode after bind/register, in the same transaction.
+                line = db.execute(f'SELECT l.services,c.kind FROM vowifi_lines l JOIN ({CARD}) c '
+                                  'ON c.id=l.sim_id WHERE l.id=?', (ident,)).fetchone()
+                if not line or not line['services'] or line['kind'] not in ('dbl_sim_bank', 'pcsc_reader'):
+                    raise APIError(422, 'OTA SMS requires IMS services and a physical USIM in a SIM Bank or PC/SC reader.')
+            db.execute('UPDATE vowifi_lines SET ota_sms=? WHERE id=?', (body['ota_sms'], ident))
         audit(db, actor, 'vowifi.' + action, ident)
         result = {'id': ident, 'action': action}
         db.execute('INSERT INTO idempotency VALUES(?,?,?,?,?)', (*key, mark, json.dumps(result)))

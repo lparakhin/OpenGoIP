@@ -32,6 +32,18 @@ import test_softsim_integration as soft
 
 
 class Upgrade(PostgresCase):
+    def test_from_138_does_not_authorize_downloads_on_existing_lines(self):
+        migrate(self.settings, target=138)
+        with Connection(self.settings) as db:
+            db.execute("INSERT INTO sims(id,label,created_at) VALUES('reserved','Card',now()::text)")
+            db.execute("INSERT INTO vowifi_lines(id,name,sim_id,services) "
+                       "VALUES('existing','Line','reserved',TRUE)")
+        migrate(self.settings)
+        with Connection(self.settings) as db:
+            self.assertEqual(db.execute("SELECT sim_id,services,ota_sms FROM vowifi_lines "
+                                        "WHERE id='existing'").fetchone(),
+                             dict(sim_id='reserved', services=True, ota_sms=False))
+
     def test_from_103_keeps_profile_and_starts_without_group_preferences(self):
         migrate(self.settings, target=103)
         with Connection(self.settings) as db:
@@ -1306,7 +1318,8 @@ class Lines(SimFixture):
         for cid in ('first','first','second'):
             store.received(Report('incoming',2,'+55555','Привет','+98765'),cid,'1 MESSAGE')
         messages = self.http.get('/api/v1/messages',params={'line_id':'wifi:'+self.ident}).json()['items']
-        self.assertEqual([m['direction'] for m in messages],['incoming','incoming','outgoing'])
+        self.assertEqual([m['direction'] for m in messages],['incoming','incoming','incoming','outgoing'])
+        self.assertEqual(messages[2]['status'], 'sms_report')
         self.assertEqual(messages[-1]['delivery_state'],'delivered')
         self.assertTrue(all('ims_receipt' not in m for m in messages))
         ussd = self.post(api,dict(action='ussd',command='*111#',generation=generation))['id']
@@ -1668,7 +1681,7 @@ class Lines(SimFixture):
         job = store.claim(idle=True)
         store.reference(job,10,1,2)
         def result():
-            return self.http.get('/api/v1/messages').json()['items'][0]['delivery_state']
+            return self.http.get('/api/v1/messages?direction=outgoing').json()['items'][0]['delivery_state']
         store.received(Report('delivery',1,'+12345',message_ref=10),'report','1 MESSAGE')
         self.assertEqual(result(),'unknown')
         store.reference(job,11,2,2)
@@ -1903,14 +1916,16 @@ class Lines(SimFixture):
         store.received(part(7, 3, bytes.fromhex('de000021')), 'duplicate', '1 MESSAGE')
         store.received(part(7, 1, bytes.fromhex('0041')), 'first', '1 MESSAGE')
         with Connection(self.settings) as db:
-            self.assertIsNone(db.execute('SELECT 1 FROM messages').fetchone())
+            [notice] = db.execute('SELECT status,text FROM messages').fetchall()
+            self.assertEqual(notice['status'], 'message_waiting')
+            self.assertIn('Network requested body discard', notice['text'])
         store.received(part(7, 2, bytes.fromhex('d83d')), 'middle', '1 MESSAGE')
         store.received(part(7, 3, bytes.fromhex('de000021')), 'late', '1 MESSAGE')
         store.received(part(8, 1, bytes.fromhex('d83d')), 'invalid', '1 MESSAGE')
         store.received(part(8, 2, bytes.fromhex('0041')), 'next', '1 MESSAGE')
         store.received(part(8, 3, bytes.fromhex('0021')), 'end', '1 MESSAGE')
         with Connection(self.settings) as db:
-            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 2)
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM messages').fetchone()['n'], 3)
             self.assertEqual(db.execute("SELECT text FROM messages WHERE status='received'").fetchone()['text'], 'A😀!')
             self.assertEqual(db.execute('SELECT count(*) AS n FROM integration_deliveries').fetchone()['n'], 1)
             self.assertEqual(db.execute('SELECT tpdu FROM vowifi_sms_undecoded').fetchone()['tpdu'],

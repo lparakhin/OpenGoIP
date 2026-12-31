@@ -1,6 +1,6 @@
-"""Text SMS over IMS. TS 24.341, TS 24.011 and TS 23.040."""
+"""SMS over IMS. TS 24.341, TS 24.011 and TS 23.040."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 
 from .compression import decompress
@@ -176,8 +176,10 @@ class Report:
     concat: Concat | None = None
     ports: bytes = b''
     timestamp: bytes = b''
-    undecoded: bytes = b''
-    fragment: bytes = b''
+    undecoded: bytes = field(default=b'', repr=False)
+    fragment: bytes = field(default=b'', repr=False)
+    tpdu: bytes = field(default=b'', repr=False)
+    rp_oa: bytes = field(default=b'', repr=False)
 
 
 def parse(data):
@@ -185,20 +187,26 @@ def parse(data):
     if len(data) < 2:
         raise ValueError()
     kind, ref = data[:2]
-    if kind == 3:
-        return Report('ack', ref)
-    if kind == 5 and len(data) >= 4 and 0 < data[2] <= len(data)-3:
-        return Report('error', ref, status=data[3] & 127)
+    if kind in (3, 5):
+        offset = 2
+        if kind == 5:
+            if len(data) < 4 or not 1 <= data[2] <= min(2, len(data)-3):
+                raise ValueError('Invalid RP cause.')
+            offset = 3 + data[2]
+        extra = data[offset:]
+        if extra and (len(extra) < 3 or extra[0] != 0x41 or extra[1] != len(extra)-2):
+            raise ValueError('Invalid RP user data.')
+        return Report('ack', ref) if kind == 3 else Report('error', ref, status=data[3] & 127)
     if kind != 1 or len(data) < 6:
         raise ValueError()
     end = 3 + data[2]
     if end+2 >= len(data) or data[end] or data[end+1] != len(data)-end-2:
         raise ValueError()
     centre = address(data[3:end]) if end > 3 else ''
-    return parse_tpdu(data[end+2:], ref, centre)
+    return parse_tpdu(data[end+2:], ref, centre, rp_oa=data[3:end])
 
 
-def parse_tpdu(tp: bytes, ref=0, centre='') -> Report:
+def parse_tpdu(tp: bytes, ref=0, centre='', *, rp_oa=b'') -> Report:
     """Parse an incoming TPDU from an RP frame or the retained IMS inbox."""
     if len(tp) < 5 or tp[0] & 3 not in (0, 2):
         raise ValueError()
@@ -211,7 +219,7 @@ def parse_tpdu(tp: bytes, ref=0, centre='') -> Report:
         if len(tp) < end+15:
             raise ValueError()
         return Report('delivery', ref, peer, centre=centre, status=tp[end+14], message_ref=tp[1])
-    if len(tp) < end+10 or tp[end] == 0x7f:
+    if len(tp) < end+10:
         raise ValueError()
     dcs, length, payload = tp[end+1], tp[end+9], tp[end+10:]
     if len(payload) > 140 or length > 160 or bool(length) != bool(payload):
@@ -219,6 +227,27 @@ def parse_tpdu(tp: bytes, ref=0, centre='') -> Report:
 
     def unsupported():
         return Report('unsupported', ref, peer, centre=centre, dcs=dcs, undecoded=tp)
+
+    # TS 23.040 section 9.2.3.9. Only SIM data download with binary class 2
+    # can enter the USIM path. Each TPDU goes to the card with its own UDH.
+    if tp[end] == 0x7f and dcs in (0x16, 0xf6):
+        if not payload or length != len(payload):
+            raise ValueError('Invalid binary SMS length.')
+        if tp[0] & 64:
+            if payload[0]+1 >= length:
+                raise ValueError('Invalid download header.')
+            user_header(payload[1:1+payload[0]])
+        return Report('ota', ref, peer, centre=centre, dcs=dcs, tpdu=tp, rp_oa=rp_oa)
+    if tp[end] == 0x7f:
+        # A non-download coding must never turn SIM traffic into user text.
+        return Report('sim_data', ref, peer, centre=centre, dcs=dcs, undecoded=tp)
+
+    # Keep binary WAP port traffic visible. A port alone does not identify MMS.
+    if (dcs in (4, 0x14, 0x15, 0x17, 0xf4, 0xf5, 0xf7) and tp[0] & 64
+            and payload and length == len(payload) and payload[0] < length):
+        _, ports, _ = user_header(payload[1:1+payload[0]])
+        if len(ports) == 4 and ports[:2] == b'\x0b\x84':
+            return Report('wap', ref, peer, centre=centre, dcs=dcs, ports=ports, undecoded=tp)
 
     # TS 23.038 section 4. In the message-waiting groups bit 3 indicates
     # activity, not the alphabet. Group C requests discard after indication.

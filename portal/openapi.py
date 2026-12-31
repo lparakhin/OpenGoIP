@@ -307,11 +307,21 @@ for action in ('bind', 'create', 'assign', 'release', 'register', 'restart', 'di
             'description': 'IMEI (15 digits) or IMEISV (16 digits). Omit to keep the value. Send an empty string to remove it.'}
         args['force_udp'] = {'type': 'boolean', 'description': 'Request UDP encapsulation of ESP on this assignment. '
                              'Off for new assignments. Omit to keep the current setting.'}
+        args['ota_sms'] = {'type': 'boolean', 'description':
+                           'Pass incoming binary OTA SMS to the physical USIM in a SIM Bank or PC/SC reader. '
+                           'Requires IMS services. The USIM can change its settings and send automatic replies. '
+                           'Outgoing SMS charges can apply. Off for new assignments. Omit to keep the setting. '
+                           'Releasing the SIM or disabling services clears permission.'}
     if action in ('bind','register'):
         args['services'] = {'type':'boolean','description':'Enable SMS over IMS, USSD, incoming call alerts and outgoing dial tests for this registration.'}
     wifi_ops.append({**request(args, required), 'additionalProperties': False})
+    if action in ('bind', 'register'):
+        wifi_ops[-1]['if'] = {'required': ['ota_sms'], 'properties': {'ota_sms': {'const': True}}}
+        wifi_ops[-1]['then'] = {'properties': {'services': {'const': True}}}
+        if action == 'bind':
+            wifi_ops[-1]['then']['required'] = ['services']
     if action == 'equipment':
-        wifi_ops[-1]['anyOf'] = [{'required': ['equipment_identity']}, {'required': ['force_udp']}]
+        wifi_ops[-1]['anyOf'] = [{'required': [key]} for key in ('equipment_identity', 'force_udp', 'ota_sms')]
 operation('get', wifi, 'List virtual lines, free SIMs and IMS workers',
           description='HTTPS administrators only. Lists free SIMs from all banks, enabled SoftSIM profiles and '
                       'identified cards in connected PC/SC readers. Does not contact cards or networks.')
@@ -328,6 +338,7 @@ wifi_card = {'id': string(), 'label': string(), 'kind': string(), 'source_label'
              'identified': {'type': 'boolean'}}
 wifi_line = {'id': string(), 'name': string(limit=64), 'generation': {'type': 'integer'},
              'force_udp': {'type': 'boolean'},
+             'ota_sms': {'type': 'boolean', 'description': 'Permission for OTA SMS on this SIM assignment.'},
              'ims_msisdn': {'type': ['string', 'null'], 'description': 'Unique international number in the current P-Associated-URI identities.'},
              'phone': {'type': ['string', 'null'], 'description': 'Current IMS number or the saved inventory number.'},
              'equipment_type': {'enum': ['IMEI', 'IMEISV', None], 'description': 'Saved equipment identity type only.'},
@@ -397,7 +408,7 @@ wifi_session = request({
 paths[wifi_details]['get']['responses']['200']['content']['application/json']['schema'] = request({
     **{k: deepcopy(wifi_line[k]) for k in ('id', 'sim_id', 'generation', 'state', 'reason', 'updated_at', 'services', 'restart_pending',
                                 'smsc', 'sms_gateway', 'label', 'kind', 'available', 'worker', 'recovery_at', 'equipment_type',
-                                'force_udp', 'ims_msisdn')},
+                                'force_udp', 'ota_sms', 'ims_msisdn')},
     **{k: wifi_optional for k in ('source_name', 'bank_name', 'phone', 'inventory_iccid', 'inventory_imsi')},
     'checked_at': string(format='date-time'), 'wire_id': {'type': ['integer', 'null']},
     'ordinal': {'type': ['integer', 'null']}, 'session': {'oneOf': [wifi_session, {'type': 'null'}]},
@@ -1439,6 +1450,10 @@ for route in ('/api/v1/messages','/api/v1/messages/{id}'):
         'message after successful assembly and decoding. The server decodes compressed text per TS 23.042. '
         'An unsupported_encoding result shows the TP-DCS code unless text_recovered is true. In that case '
         'text contains a previously stored single-part SMS. Filters use the original status and stored text. '
+        'Incoming IMS records include sms_report, message_waiting, sim_data, wap_push and OTA results '
+        '(ota_blocked, ota_busy, ota_unknown, ota_warning, ota_accepted, ota_failed). '
+        'These records contain summaries. Card SMS proofs appear as outgoing messages with separate '
+        'submission and delivery states. Only the USIM can originate a proof. '
         'Incoming GoIP SMS can contain replacement characters for invalid text. The server keeps the original '
         'invalid message body for seven days. The API does not expose undecoded bytes.')
 paths['/api/v1/settings']['patch']['description'] = (

@@ -323,6 +323,36 @@ try {
   assert.match(window.cell('status',recovered.status,recovered), /Decoded from archive/);
   assert.match(window.cell('status',recovered.status), /Unsupported encoding/);
   assert.doesNotMatch(window.detailFields(recovered,false), /text_recovered/);
+  for(const [status,label] of Object.entries({
+    ota_unknown:'USIM result unknown',ota_blocked:'OTA blocked',ota_busy:'USIM busy',
+    ota_accepted:'USIM accepted',ota_warning:'USIM warning',ota_failed:'USIM rejected',
+    sms_report:'Delivery report',message_waiting:'Message waiting',wap_push:'WAP Push',sim_data:'SIM data',
+  }))assert.ok(window.cell('status',status).includes('>'+label+'<'));
+  const folders = document.createElement('section');
+  folders.innerHTML = window.trafficToolbar({table:'messages'},
+    new window.URLSearchParams('direction=incoming&status=received&line_id=wifi:test'));
+  const inboxLink = folders.querySelector('[aria-current="page"]');
+  assert.equal(inboxLink.textContent,'Inbox');
+  assert.equal(inboxLink.getAttribute('href'),'#messages?direction=incoming&line_id=wifi%3Atest');
+  assert.match(folders.textContent,/USIM results and delivery reports/);
+  const otaForm = document.createElement('form');
+  otaForm.innerHTML = window.imsEquipmentField() + window.imsOtaField();
+  const ota = otaForm.elements.ota_sms;
+  assert.ok(ota.disabled && !ota.checked);
+  assert.match(otaForm.textContent, /operator may charge/);
+  window.showImsOta(otaForm,true);
+  assert.equal(ota.disabled,false);
+  assert.deepEqual(Object.keys(window.imsEquipmentInput(otaForm)),[]);
+  ota.checked = true;
+  assert.equal(window.imsEquipmentInput(otaForm).ota_sms,true);
+  window.showImsOta(otaForm,false);
+  assert.ok(ota.disabled && !ota.checked);
+  assert.equal(new window.FormData(otaForm).has('ota_sms'),false);
+  assert.deepEqual(Object.keys(window.imsEquipmentInput(otaForm)),[]);
+  otaForm.innerHTML = window.imsEquipmentField() + window.imsOtaField(true);
+  window.showImsOta(otaForm,true);
+  otaForm.elements.ota_sms.checked = false;
+  assert.equal(window.imsEquipmentInput(otaForm).ota_sms,false);
   const interrupted = {presence:'present',identity_read:'interrupted',identity_note:'SIM Bank reset (ATR) timed out.'};
   assert.equal(window.slotIdentity(interrupted), 'Reset timed out');
   interrupted.identity_note = 'SIM Bank card command timed out. TCP acknowledgment was pending.';

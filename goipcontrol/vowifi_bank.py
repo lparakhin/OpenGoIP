@@ -235,7 +235,10 @@ class Slot:
             if proc >> 4 in (6, 9):
                 output.append(proc)
                 output.extend(await take(1))
-                if buffer or (write and remaining and output[-2] >> 4 == 9):
+                # The USIM can reject ENVELOPE as busy before it asks for
+                # the body. Return this definite refusal without sending data.
+                busy = apdu[:2] == b'\x80\xc2' and output == b'\x93\0'
+                if buffer or (write and remaining and output[-2] >> 4 == 9 and not busy):
                     raise Interrupted()
                 return response_apdu(bytes(output))
             if proc not in (ins, ins ^ 255) or not remaining:

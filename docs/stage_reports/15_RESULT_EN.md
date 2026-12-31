@@ -2,6 +2,63 @@
 
 The PostgreSQL portal provisions independent SMS and RADMIN credentials for each gateway. Migration 016 preserves inventory and adds encrypted credentials and per-transport registration evidence. The administration API requires a portal administrator, a session, CSRF, and HTTPS for credential changes. Metadata and audit records omit secret values. [Deployment procedure](../GATEWAY_REGISTRATION_EN.md)
 
+## IMS service messages and USIM downloads
+
+I4, SIM-04, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.
+
+* The [firmware audit](../MMS_GATEWAY_AUDIT_EN.md) checked 52 gateway and
+  seven SIM Bank images. It found a text boundary in each gateway family.
+  The inspected SMS Server interface cannot guarantee an intact WAP notification.
+  The IMS worker can identify traffic on WAP port 2948. There is no MM1 client.
+* [Migration 139](../../goipcontrol/migrations/139_ims_ota.sql) sets OTA
+  permission to false on upgrade and clears it on a change of assignment.
+  [Line settings](../VOWIFI_EN.md#binary-ota-sms-and-proof-of-receipt) require
+  IMS services and a physical USIM. The [card channel](../../goipcontrol/vowifi_cards.py)
+  exposes only the required operations. It keeps the existing restrictions on
+  general APDU access. The USIM authenticates the secured command.
+* The [worker](../../goipcore/ims/ota.py) and [USIM handler](../../goipcore/ims/uicc.py)
+  use [TS 31.111](https://www.etsi.org/deliver/etsi_ts/131100_131199/131111/17.07.00_60/ts_131111v170700p.pdf)
+  sections 6.4.10, 7.1.1 and 8.13. The [PoR parser](../../goipcore/ims/ota_card.py)
+  checks the response header and parts per
+  [TS 31.115](https://www.etsi.org/deliver/etsi_ts/131100_131199/131115/19.00.00_60/ts_131115v190000p.pdf)
+  section 4. It does not create operator commands or arbitrary SMS.
+  The service requires EF_UST service 28. When download is unavailable,
+  this implementation records the blocked attempt and returns an error.
+  It does not implement the EF_SMS storage fallback.
+* [PostgreSQL receipts](../../goipcontrol/vowifi_ota.py) bind the SIM and exact
+  incoming TPDU before card access. The server checks the current line owner,
+  generation and card. A reply is reusable on the same route for ten minutes.
+  Cleanup removes expired reply data. An uncertain result remains in history
+  and prevents a second download. Only a definite busy result permits a retry.
+* The [inbox](../../goipcontrol/vowifi_services.py) includes service messages,
+  including reports without an unambiguous outgoing match. Separate user and
+  card transactions can receive independent RP results. Delivery correlation
+  checks both sources before updating an outgoing record.
+
+### Verification of IMS service messages
+
+* Run `python3 tools/check_dev.py`. The 596 application and 60 reference
+  tests passed. The [IMS tests](../../tests/test_ims_ota.py) and
+  [USIM tests](../../tests/test_ota_card.py) include a concurrent user SMS,
+  invalid replies, timeouts, an unrelated proactive command, multipart PoR,
+  the T=0 reader and the basic channel restrictions.
+* With a disposable database, set `GOIP_TEST_DATABASE_URL` and
+  `PYTHONPATH=tests_postgres`. Run `python3 -m unittest -v test_vowifi_ota_settings test_vowifi_bank test_vowifi.Upgrade`.
+  The [synthetic SIP and card tests](../../tests_postgres/test_vowifi_ota_settings.py)
+  cover the inbox, permission reset, definite busy and owner changes. The
+  [bank tests](../../tests_postgres/test_vowifi_bank.py) cover T=0 procedure bytes.
+  The [upgrade and SMS cases](../../tests_postgres/test_vowifi.py) also check
+  multipart assembly, archive permissions and ambiguous delivery reports.
+* `python3 tools/build_openapi.py --check` verified both contracts. The checks
+  with `npm ci`, `npm run check:portal` and `npm run test:ui` passed. The DOM
+  tests covered 20 sections and 14 dialogs with SQLite and 27 sections and
+  22 dialogs with PostgreSQL. `npm run test:browser` checked Chromium flows
+  including the SMS inbox and composer.
+
+The tests used synthetic cards and a local IMS peer. Carrier routing, operator
+packet validation, billing and device interoperability require a live test with
+an authorized subscription. No firmware, VPS, SIM Bank or card was changed.
+
 ## SIP sequence restart and compressed IMS SMS
 
 V3, I4, SEC-03, ACT-09 to ACT-13, ACT-T10, API-A06, FWD-01 and TG-01.

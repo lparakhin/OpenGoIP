@@ -188,6 +188,14 @@ In this case, `text` contains the decoded single-part message from the archive.
 The original `status` stays `unsupported_encoding`. Reading the archive does not
 create a new event or repeat forwarding. The API never returns the raw TPDU.
 
+Use `GET /messages?direction=incoming` to list all authorized MT SMS types,
+including [IMS service messages](VOWIFI_EN.md#service-messages-in-the-inbox).
+Use the list for `sms_report`, `message_waiting`, `wap_push`, `sim_data` and
+`ota_*` entries. These summaries do not generate `sms.received` events.
+Card-originated proofs appear in `GET /messages?direction=outgoing`. Check
+`status` for submission and `delivery_state` for delivery. Only the USIM can
+request a proof. A portal administrator controls OTA permission for the assignment.
+
 An interactive USSD request needs a supported gateway profile. Use the original token and the last `native_id` as `step_id`.
 An expired step cannot accept a selection. The history also includes received network notifications.
 The call feed contains signaling records and timestamps. It carries no audio. The gateway must send call reports.

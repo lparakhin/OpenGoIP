@@ -1,5 +1,12 @@
 # Development stage status
 
+[Schema 139](stage_reports/15_RESULT_EN.md#ims-service-messages-and-usim-downloads)
+adds [binary IMS downloads](VOWIFI_EN.md#binary-ota-sms-and-proof-of-receipt)
+for an authorized physical USIM. The inbox includes service indications and
+delivery reports. The [MMS audit](MMS_GATEWAY_AUDIT_EN.md) covers 52 gateway
+images. The server can recognize WAP Push traffic over IMS. MMS retrieval
+and sending remain unavailable. Carrier and physical USIM tests remain open.
+
 The [SIP and SMS follow-up](stage_reports/15_RESULT_EN.md#sip-sequence-restart-and-compressed-ims-sms)
 uses schema 138. A gateway can restart CSeq with its original Call-ID after
 it answers a fresh challenge for the current withdrawal. The IMS worker reads

@@ -94,6 +94,8 @@ def prune(settings):
         db.execute("DELETE FROM native_sms_receive WHERE received_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM sms_decode_failures WHERE received_at < clock_timestamp() - interval '7 days'")
         db.execute("DELETE FROM vowifi_sms_fragments WHERE expires_at <= clock_timestamp()")
+        db.execute("UPDATE vowifi_ota_receipts SET reply=NULL WHERE reply IS NOT NULL "
+                   "AND created_at < clock_timestamp()-interval '10 minutes'")
         db.execute('DELETE FROM gateway_call_history WHERE updated_at < ? '
                    'AND (vowifi_id IS NULL OR ended_at IS NOT NULL)', (retention_cutoff(db),))
         prune_portal(db)

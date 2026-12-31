@@ -139,7 +139,7 @@ The worker reads EF_PSISMSC and EF_SMSP in DF_TELECOM on physical cards when ava
 
 For MO SMS, the server resolves the route when it accepts the request. An API client can omit `smsc` and `gateway` to use the assignment settings. The server requires a valid SMS centre. If the card supplies only the centre, the worker sends the SIP MESSAGE to `tel:` followed by that number. The TP destination stays the recipient. Repeating the same request with the same idempotency key cannot queue a second message.
 
-Only one outgoing operation can use the line at a time. For UDP, the worker can retransmit an unanswered SIP request in the same transaction for up to 32 seconds. The SIP branch, sequence number and message body stay the same. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
+Only one user operation can use the line at a time. An automatic USIM proof of receipt has its own transaction and message reference. For UDP, the worker can retransmit an unanswered SIP request in the same transaction for up to 32 seconds. The SIP branch, sequence number and message body stay the same. Incoming SMS can arrive during an outgoing operation. If the SIM or registration changes, check the last status and **IMS Log**. An interrupted operation can have an unknown result. The worker does not send it again after a restart.
 
 ### Incoming IMS calls
 
@@ -185,7 +185,7 @@ The worker accepts 8-bit and 16-bit concatenation references and can reassemble 
 
 The server creates one inbox entry and queues one delivery per configured Telegram chat after all parts arrive. The Telegram sender can split a very long text to fit its own size limit. A repeated SIP transaction does not create a second entry.
 
-The worker decodes GSM-7 class messages (0xF0, 0xF1, 0xF3) and stored message-waiting notifications (groups D and E). Group C requests discard. The worker records the indication in **IMS Log** without saving or forwarding the body.
+The worker decodes GSM-7 class messages (0xF0, 0xF1, 0xF3) and stored message-waiting notifications (groups D and E). Group C requests discard. The worker records the indication in **Inbox** and **IMS Log** without saving or forwarding the body.
 
 The worker reads compressed text in the general data coding group, including TP-DCS 0x20.
 It uses the compression header to select GSM-7, UCS2 or a supported code page.
@@ -200,6 +200,51 @@ Search still uses the original stored text. The server does not combine old, sep
 archived parts. They have no verified assembly history.
 
 If the worker cannot decode the text, **SMS → Inbox** shows **Unsupported encoding** with the TP-DCS code. **VoWiFi lines → IMS Log** shows the code without message contents. PostgreSQL keeps the original TPDU with the inbox entry. If a complete compressed stream cannot be decoded, the server saves each original part separately. The portal API and Telegram exclude these bytes. A malformed protocol frame still receives SIP 400.
+
+### Service messages in the inbox
+
+Select **SMS → Inbox** and **All lines** to see all incoming message types you can access.
+Each complete text message appears once. Service entries show the following information.
+
+| Entry | Meaning |
+|---|---|
+| **Delivery report** | The network supplied an SMS status report. The entry includes TP-MR and TP-ST, even if the server cannot identify one outgoing message. |
+| **Message waiting** | The operator set or cleared an indication and requested that the terminal discard the body. |
+| **WAP Push** | A binary SMS addresses port 2948. This can be an [MMS notification](MMS_GATEWAY_AUDIT_EN.md#mms-notifications-on-vowifi). The server does not open links or download the content. |
+| **SIM data** | The SMS has the SIM download identifier and an unsupported coding scheme. The server keeps it out of the card and text paths. |
+| **OTA** or **USIM** result | The server received an SMS-PP download. Check the card status word if available. |
+
+These entries do not generate Telegram messages or `sms.received` events. The server
+stores binary TPDUs separately. The portal, API and IMS log do not include the binary payload.
+SIP responses, RP acknowledgements and protocol errors update the related transaction.
+They do not represent additional incoming SMS.
+
+### Binary OTA SMS and proof of receipt
+
+**The operator can change USIM settings. The operator can charge for outgoing SMS.**
+Use an authorized physical USIM in a SIM Bank or PC/SC reader with exclusive access.
+SoftSIM has no physical USIM toolkit.
+
+1. Open **VoWiFi lines** and select the line settings. Enable IMS services at registration.
+2. Select **Pass binary OTA SMS to the physical USIM**. Restart the active line or register the stopped line. A restart interrupts calls and USSD.
+3. Check **SMS → Inbox** for the result. Check **SMS → Outbox** for a separate proof of receipt (PoR) if the USIM requested one.
+
+The administrator can also set `ota_sms` on `bind`, `equipment`, `register` or `restart`.
+The default is off, including on upgrade. Releasing the SIM, assigning another SIM or
+turning off IMS services clears permission. A normal restart with the same assignment keeps it.
+The USIM must advertise service 28 in EF_UST and accept the terminal profile.
+If permission or card support is missing, the worker records **OTA blocked** and
+returns a download error. It does not write EF_SMS or queue a later download.
+
+For TP-PID `0x7F` and TP-DCS `0x16` or `0xF6`, the worker saves the receipt before it
+passes the original TPDU and SMS centre address to the USIM. Each part goes directly
+to the card. Only the USIM verifies the secured packet. **USIM accepted** describes
+the card exchange. It cannot confirm that the operator applied a change.
+
+* The immediate response can carry card data in the SMS-DELIVER-REPORT. The worker returns a busy or download error when required.
+* If the USIM requests a separate SMS, the worker accepts only a binary PoR with a valid response header. It requests a delivery report for each part. It reports the RP result to the USIM before it sends the next part.
+* **Submitted** requires RP-ACK. The worker records delivery only for a unique match on the line, SIM, recipient and reference within 24 hours. An ambiguous report stays in **Inbox**.
+* The worker recognizes the same TPDU for the same SIM, including after a worker restart. It can reuse a saved reply on the same route for ten minutes. A definite busy result permits another network attempt. An uncertain result does not trigger a second download or automatic resubmission.
 
 ### Service requests through the API
 

@@ -51,6 +51,9 @@ Object.assign(captions,{forward_failed:'Telegram forwarding',smsc:'Service centr
 Object.assign(statusNames,{denied:'Registration denied',submitted:'Submitted',received:'Received',responded:'Responded',waiting:'Awaiting reply',
   modem_not_registered:'Modem · Not registered',modem_registered:'Modem · Registered',modem_unknown:'Modem · Unknown',
   unsupported_encoding:'Unsupported encoding',
+  ota_unknown:'USIM result unknown',ota_blocked:'OTA blocked',ota_busy:'USIM busy',
+  ota_accepted:'USIM accepted',ota_warning:'USIM warning',ota_failed:'USIM rejected',
+  sms_report:'Delivery report',message_waiting:'Message waiting',wap_push:'WAP Push',sim_data:'SIM data',
   notification:'Network notification',gateway_reported:'Delivery report received',awaiting_sim_report:'Waiting for SIM report'});
 const smsBenchProfile='ghsfvt-68-2-sms-bench';
 const dialBenchProfile='ghsfvt-68-2-dial-bench';
@@ -1920,10 +1923,15 @@ function trafficToolbar(spec,query){
     ['','All messages'],['incoming','Inbox'],['outgoing','Outbox'],
   ].map(([value,label])=>{
     const next=new URLSearchParams(query);
+    // A link from a report can include a status. Folder tabs show every status.
+    next.delete('status');
     if(value)next.set('direction',value);else next.delete('direction');
     return `<a href="#messages${next.size?'?'+next:''}" ${(direction||'')===value?'aria-current="page"':''}>${label}</a>`;
   }).join('')}</nav>`:'';
-  return `<section class="panel traffic-filters">${links}<form class="toolbar" id="traffic-filters">
+  const inbox=spec.table==='messages'&&direction==='incoming';
+  return `<section class="panel traffic-filters">${links}
+  ${inbox?'<p class="muted">Incoming SMS includes text, binary message summaries, USIM results and delivery reports.</p>':''}
+  <form class="toolbar" id="traffic-filters">
     <label>Line<select name="line_id"><option value="">All lines</option>${Object.values(cache.lines||{}).map(line=>
       `<option value="${esc(line.id)}" ${query.get('line_id')===line.id?'selected':''}>${esc(entityName('lines',line.id))}</option>`).join('')}${wifiOptions(query.get('line_id'),true)}</select></label>
     <button type="submit">Apply filters</button>
@@ -2332,6 +2340,7 @@ const integrationEvents={
 };
 
 const wifiSources={software_sim:'SoftSIM',pcsc_reader:'PC/SC',dbl_sim_bank:'SIM Bank'};
+const imsPhysicalCard=kind=>kind==='dbl_sim_bank'||kind==='pcsc_reader';
 const wifiManagement=()=>summaryEnabled&&me?.role==='admin'&&location.protocol==='https:';
 const wifiSourceLabel=card=>[wifiSources[card.kind],card.source_label].filter(Boolean).join(' · ');
 const wifiStates={idle:'Idle',waiting:'Waiting',card:'Reading the SIM',ike:'Connecting to the ePDG',aka:'Authenticating the tunnel',
@@ -2374,6 +2383,7 @@ function imsLineView(item){
     ['Equipment identity',item.equipment_type?item.equipment_type+' saved':'Not set'],
     ['Force UDP',item.force_udp?'On':'Off'],
     ['Mode',item.services?'SMS · USSD · Call alerts · Dial tests':'Registration only'],
+    imsPhysicalCard(item.kind)&&['Binary OTA SMS to USIM',item.ota_sms?'Allowed':'Off'],
     item.services&&['SMS service centre',item.smsc],item.services&&['SMS gateway',item.sms_gateway||(item.smsc&&'tel:'+item.smsc)],
   ]);
   const status=`<div class="ims-overview">
@@ -2438,14 +2448,36 @@ function imsEquipmentField(kind,forceUdp=false){
   </div>`;
 }
 
-function setupImsEquipment(form,settings=false){
-  const {equipment_identity:input,clear_equipment:clear,force_udp:force}=form.elements;
+function imsOtaField(allowed=false){
+  return `<div data-ims-ota hidden>
+    <label class="setup-checkbox"><input type="checkbox" name="ota_sms" disabled ${allowed?'checked':''}
+      aria-describedby="ims-ota-hint"> Pass binary OTA SMS to the physical USIM</label>
+    <small class="muted" id="ims-ota-hint">The operator can change USIM settings. The USIM can send automatic replies by SMS.
+      Your operator may charge for each outgoing SMS.</small>
+  </div>`;
+}
+
+function showImsOta(form,enabled){
+  const ota=form.elements.ota_sms;
+  ota.closest('[data-ims-ota]').hidden=ota.disabled=!enabled;
+  if(!enabled)ota.checked=false;
+}
+
+function setupImsEquipment(form,settings=false,line=null){
+  const {equipment_identity:input,clear_equipment:clear,force_udp:force,ota_sms:ota,services}=form.elements;
   if(!input)return;
   const select=form.querySelector('[data-imei-source]');
   const update=()=>{
     select.disabled=input.disabled=Boolean(clear?.checked);
-    if(settings)form.querySelector('button.primary').disabled=!input.value&&!clear?.checked&&force.checked===force.defaultChecked;
+    if(settings)form.querySelector('button.primary').disabled=!input.value&&!clear?.checked&&force.checked===force.defaultChecked&&
+      (ota.disabled||ota.checked===ota.defaultChecked);
   };
+  if(line){
+    const show=()=>showImsOta(form,imsPhysicalCard(line.kind)&&(services?services.checked:line.services));
+    if(services)services.onchange=show;
+    show();
+  }
+  ota.onchange=update;
   select.onchange=()=>{input.value=select.value;update();};
   input.oninput=()=>{select.value='';update();};
   if(clear)clear.onchange=update;
@@ -2473,10 +2505,11 @@ function setupImsEquipment(form,settings=false){
 }
 
 function imsEquipmentInput(form){
-  const {equipment_identity:input,clear_equipment:clear,force_udp:force}=form.elements;
+  const {equipment_identity:input,clear_equipment:clear,force_udp:force,ota_sms:ota}=form.elements;
   if(!force||force.disabled)return {};
   const fields={};
   if(force.checked!==force.defaultChecked)fields.force_udp=force.checked;
+  if(!ota.disabled&&ota.checked!==ota.defaultChecked)fields.ota_sms=ota.checked;
   if(clear?.checked||input.value)fields.equipment_identity=clear?.checked?'':input.value;
   return fields;
 }
@@ -2515,7 +2548,8 @@ function imsLineDetails(line,promptAction){
       settingsButton.disabled=restartButton.disabled=data.restart_pending;
       const open=action=>{
         clearTimeout(timer);
-        promptAction(action,{...line,generation:data.generation,state:data.state,equipment_type:data.equipment_type,force_udp:data.force_udp});
+        promptAction(action,{...line,generation:data.generation,state:data.state,equipment_type:data.equipment_type,
+          force_udp:data.force_udp,kind:data.kind,services:data.services,ota_sms:data.ota_sms});
       };
       restartButton.onclick=()=>open('restart');
       settingsButton.onclick=()=>open('equipment');
@@ -2723,11 +2757,12 @@ async function wifiPage(spec,ticket,bindingPanel=null){
         <p><strong>${esc(line.name)}</strong> ${esc([line.label,line.phone].filter(Boolean).join(' · '))}<br>${esc(wifiSourceLabel(line))}</p>
         ${settings||action==='register'||action==='restart'?imsEquipmentField(line.equipment_type,line.force_udp):''}
         <p class="muted">${hints[action]}</p>
-        ${action==='register'?'<label><input name="services" type="checkbox" checked> Enable SMS, USSD, incoming call alerts and dial tests</label>':''}
+        ${action==='register'?'<label class="setup-checkbox"><input name="services" type="checkbox" checked> Enable SMS, USSD, incoming call alerts and dial tests</label>':''}
+        ${settings||action==='register'||action==='restart'?imsOtaField(line.ota_sms):''}
         <p class="error" role="alert"></p><div class="modal-actions"><button type="button" data-close>Cancel</button>
         <button class="primary">${settings&&action==='restart'?'Save and restart':titles[action]}</button></div></form>`);
       const form=$('#wifi-form');
-      setupImsEquipment(form,settings);
+      setupImsEquipment(form,settings,line);
       form.onsubmit=async event=>{
         event.preventDefault();event.stopPropagation();
         if(pending||stopped)return;
@@ -4098,12 +4133,18 @@ function setupAssignmentForm(form){
   const hint=form.querySelector('.field-hint'),goipHint=hint.textContent;
   const goipOptions=sim.innerHTML,freeLines=line.options.length>1;
   const wifi=new Option('VoWiFi line','vowifi');
-  hint.insertAdjacentHTML('beforebegin',imsEquipmentField());
+  hint.insertAdjacentHTML('beforebegin',imsEquipmentField()+imsOtaField());
   const equipment=form.querySelector('[data-equipment]');
   setupImsEquipment(form);
   line.add(wifi);
   wifi.disabled=!wifiManagement();
   const cards=cache.wifiChoices?.cards.filter(card=>card.identified&&cache.sims[card.id]?.assignment_available);
+  const updateOta=()=>{
+    // Permission belongs to this card only, even when both choices are physical.
+    form.elements.ota_sms.checked=false;
+    showImsOta(form,line.value==='vowifi'&&imsPhysicalCard(cards?.find(card=>card.id===sim.value)?.kind));
+  };
+  sim.addEventListener('change',updateOta);
   if(!freeLines&&!wifi.disabled)line.value='vowifi';
   const update=()=>{
     const previous=sim.value,useWifi=line.value==='vowifi';
@@ -4114,6 +4155,7 @@ function setupAssignmentForm(form){
       for(const card of cards||[])sim.add(new Option(wifiSourceLabel(card)+' · '+entityName('sims',card.id),card.id));
     }else sim.innerHTML=goipOptions;
     if([...sim.options].some(option=>option.value===previous))sim.value=previous;
+    updateOta();
     submit.textContent=useWifi?'Assign and register':'Create job';
     submit.disabled=sim.options.length<2||(!freeLines&&!useWifi);
     const notes=[];

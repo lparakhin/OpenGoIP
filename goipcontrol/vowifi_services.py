@@ -16,6 +16,7 @@ from .gateway_calls import IncomingCall
 from .network_store import fingerprint
 from .vowifi import append_events
 from .vowifi_cards import current
+from .vowifi_ota import DownloadStore
 
 ACTIVE = "('queued','dispatching','waiting','ringing','connected','interactive','stopping')"
 FIELDS = {
@@ -229,7 +230,7 @@ def assemble(db, line, report, receipt):
     return [(receipt, replace(report, text=text, fragment=b'', undecoded=b''))]
 
 
-class Store:
+class Store(DownloadStore):
     def __init__(self, settings, line):
         self.settings, self.line = settings, line
 
@@ -358,19 +359,37 @@ class Store:
 
     def received(self, report, call_id, cseq):
         """Commit each MT receipt before SIP 200 and RP-ACK. Forward only a complete text."""
+        if report.kind == 'ota':
+            raise ValueError('SMS-PP requires a card receipt.')
         ident, sim = self.line['id'], self.line['sim_id']
         with Connection(self.settings) as db, db.raw.transaction():
             current(db, self.line)
+            receipt = fingerprint([call_id, cseq])
             if report.kind == 'delivery':
+                status = 'delivered' if report.status == 0 else 'failed' if 64 <= report.status < 128 else 'unknown'
+                if not self._indication(db, receipt, report, 'sms_report',
+                                        f'SMS status report · TP-MR {report.message_ref} · TP-ST 0x{report.status:02X}',
+                                        delivery=status):
+                    return
+                # The same reference can belong to a user SMS or a card proof.
+                # Never assign a status to either if correlation is ambiguous.
+                match = (ident, sim, report.message_ref, report.peer.lstrip('+'))
                 rows = db.execute("SELECT m.id,p.operation,p.part FROM vowifi_sms_parts p "
                                   "JOIN vowifi_operations v ON v.seq=p.operation JOIN messages m ON m.id=v.target_id "
                                   "WHERE v.line_id=? AND m.sim_id=? AND p.reference=? AND v.action='sms' "
                                   "AND ltrim(m.recipient,'+')=? "
-                                  "AND v.sent_at>clock_timestamp()-interval '1 day' LIMIT 2",
-                                  (ident, sim, report.message_ref, report.peer.lstrip('+'))).fetchall()
+                                  "AND v.sent_at>clock_timestamp()-interval '1 day' "
+                                  "UNION ALL SELECT m.id,NULL,NULL FROM vowifi_ota_submits p "
+                                  "JOIN messages m ON m.id=p.message_id WHERE m.vowifi_id=? AND m.sim_id=? "
+                                  "AND p.reference=? AND ltrim(m.recipient,'+')=? "
+                                  "AND p.sent_at>clock_timestamp()-interval '1 day' LIMIT 2",
+                                  match + match).fetchall()
                 if len(rows) == 1:
                     row = rows[0]
-                    status = 'delivered' if report.status == 0 else 'failed' if 64 <= report.status < 128 else 'unknown'
+                    if row['operation'] is None:
+                        db.execute("UPDATE messages SET delivery_state=? WHERE id=? AND delivery_state='unknown'",
+                                   (status, row['id']))
+                        return
                     db.execute("UPDATE vowifi_sms_parts SET delivery=? WHERE operation=? AND part=? AND delivery='unknown'",
                                (status, row['operation'], row['part']))
                     db.execute("UPDATE messages SET delivery_state=(SELECT CASE WHEN bool_or(delivery='failed') "
@@ -380,11 +399,20 @@ class Store:
                 return
             if report.kind == 'mwi':
                 state = 'active' if report.dcs & 8 else 'inactive'
+                self._indication(db, receipt, report, 'message_waiting',
+                                 f'Message waiting indication · {state} · Network requested body discard')
                 self.line['trace'].service('sms', f'Message waiting indication {state}. Discard requested.')
                 append_events(db, self.line)
                 self.line['trace'].events.clear()
                 return
-            receipt = fingerprint([call_id, cseq])
+            if report.kind == 'sim_data':
+                self._indication(db, receipt, report, 'sim_data',
+                                 f'SIM data · Unsupported TP-DCS 0x{report.dcs:02X} · Saved without download')
+                return
+            if report.kind == 'wap':
+                self._indication(db, receipt, report, 'wap_push',
+                                 f'WAP Push port 2948 · Binary SMS · TP-DCS 0x{report.dcs:02X}')
+                return
             messages = assemble(db, self.line, report, receipt) if report.concat else [(receipt, report)]
             if not messages:
                 return
@@ -396,6 +424,21 @@ class Store:
                 append_events(db, self.line)
         if diagnostic:
             self.line['trace'].events.clear()
+
+    def _indication(self, db, receipt, report, status, label, *, delivery='unknown'):
+        """Show MT service traffic without sending the payload to integrations."""
+        # A STATUS-REPORT contains TP-RA, the original SMS recipient.
+        sender, recipient = ('', report.peer) if report.kind == 'delivery' else (report.peer, '')
+        row = db.execute("""
+            INSERT INTO messages(id,direction,vowifi_id,sim_id,sender,recipient,text,smsc,status,
+                                 delivery_state,created_at,ims_receipt)
+            VALUES(?,'incoming',?,?,?,?,?,?,?,?,clock_timestamp()::text,?) ON CONFLICT DO NOTHING RETURNING id
+        """, (uid(), self.line['id'], self.line['sim_id'], sender, recipient, label, report.centre,
+              status, delivery, receipt)).fetchone()
+        if row and report.undecoded:
+            db.execute('INSERT INTO vowifi_sms_undecoded(message_id,dcs,tpdu) VALUES(?,?,?)',
+                       (row['id'], report.dcs, report.undecoded))
+        return row
 
     def _save_message(self, db, receipt, report):
         """Return True if an unreadable frame added a diagnostic event."""

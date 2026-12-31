@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 
 from goipcore.card_transport import response_apdu, short_apdu
+from goipcore.ims import ota_card
 from goipcore.pcsc_session import Fence
 from goipcore.softsim import ATR, GSM_TEMPLATE, USIM_TEMPLATE, CardApplications
 
@@ -39,9 +40,11 @@ def current(db, line):
 
 
 class CardChannel:
-    def __init__(self, provider, *, bank=False):
+    def __init__(self, provider, *, bank=False, sms_pp=False):
         self.provider = provider
         self.bank = bank
+        self.sms_pp_enabled = sms_pp
+        self.profile_sent = False
         self.challenges = set()
         self.started = False
 
@@ -59,6 +62,31 @@ class CardChannel:
         self.challenges.add(rand)
         apdu = bytes.fromhex('008800812210') + rand + b'\x10' + autn + b'\0'
         return response_apdu(self.provider.transmit(apdu))
+
+    def _require_toolkit(self):
+        if not self.started or not self.sms_pp_enabled or not self.profile_sent:
+            raise Interrupted()
+
+    def sms_pp_profile(self):
+        if self.profile_sent:
+            raise Interrupted()
+        self.profile_sent = True
+        self._require_toolkit()
+        return response_apdu(self.provider.transmit(ota_card.PROFILE))
+
+    def sms_pp_download(self, report):
+        self._require_toolkit()
+        return response_apdu(self.provider.transmit(ota_card.envelope(report)))
+
+    def sms_pp_fetch(self, sw):
+        self._require_toolkit()
+        if sw >> 8 != 0x91:
+            raise Interrupted()
+        return response_apdu(self.provider.transmit(bytes([0x80, 0x12, 0, 0, sw & 255])))
+
+    def sms_pp_finish(self, details, result, cause):
+        self._require_toolkit()
+        return response_apdu(self.provider.transmit(ota_card.terminal_response(details, result, cause)))
 
     def transmit(self, raw):
         apdu = short_apdu(raw)
@@ -165,6 +193,8 @@ def channel(settings, line, broker, bank):
             raise Unavailable('The SIM Bank slot is offline.')
         provider = bank(card)
     try:
-        yield CardChannel(provider, bank=card['kind'] == 'dbl_sim_bank')
+        enabled = (card['kind'] in ('pcsc_reader', 'dbl_sim_bank') and line.get('services') is True
+                   and line.get('ota_sms') is True)
+        yield CardChannel(provider, bank=card['kind'] == 'dbl_sim_bank', sms_pp=enabled)
     finally:
         provider.close()
